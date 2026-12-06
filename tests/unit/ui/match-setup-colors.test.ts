@@ -59,11 +59,11 @@ function setupDom() {
 
 afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
 
-describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
+describe('match setup: saved colors after bot vs bot', () => {
   it.each([
     { withProfile: false, play: false }, { withProfile: false, play: true },
     { withProfile: true, play: false }, { withProfile: true, play: true },
-  ])('überlebt 2p → bots → 2p und Reload (Profil: $withProfile, Spielstart: $play)', async ({ withProfile, play }) => {
+  ])('survives 2p → bots → 2p and reload (profile: $withProfile, game start: $play)', async ({ withProfile, play }) => {
     const dom = setupDom(), rng = seededRng(7);
     const app = createAppState({ createFxState, rng }), s = app.session;
     const repo = new MemoryRepository(() => 'id');
@@ -122,7 +122,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
   });
 });
 
-describe('Match-Setup: Farbpool der lokalen Reihen', () => {
+describe('match setup: color pool of the local rows', () => {
   const chipTitles = (node: ElementFake) => node.children.map(c => (c.title || 'Zufall').replace(/ \(.*\)$/, ''));
   function mount(profile: Profile | null, mode: '2p' | 'bot') {
     const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
@@ -140,21 +140,21 @@ describe('Match-Setup: Farbpool der lokalen Reihen', () => {
     id: 'p1', name: 'Anna', color: 'Rot', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
     skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'color:Gold'],
   });
-  it('listet Zufall plus besessene Farben in Katalogreihenfolge', () => {
+  it('lists random plus owned colours in catalogue order', () => {
     const dom = mount(owner(), '2p');
     for (const id of ['c-col1', 'c-col2']) expect(chipTitles(dom.get(id))).toEqual(['Zufall', 'Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau']);
   });
-  it('bietet ohne Profil nur Zufall und die fünf freien Farben', () => {
+  it('offers only random and the five free colors without a profile', () => {
     const dom = mount(null, '2p');
     expect(chipTitles(dom.get('c-col2'))).toEqual(['Zufall', 'Rot', 'Orange', 'Gelb', 'Grün', 'Blau']);
   });
-  it('gibt einem Gast neben angemeldetem Host dessen Pool (Slot 2 und #c-col2)', () => {
+  it('gives a guest next to a signed-in host the pool of that host (slot 2 and #c-col2)', () => {
     const dom = mount(owner(), '2p');
     const expected = ['Zufall', 'Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau'];
     expect(chipTitles(dom.get('c-col2'))).toEqual(expected);
     expect(chipTitles(dom.get('m-slots').children[1].children[1])).toEqual(expected);
   });
-  it('sperrt die Wahl der anderen Seite', () => {
+  it('locks the choice of the other side', () => {
     const dom = mount(owner(), '2p');
     const disabled = dom.get('c-col2').children.filter(c => c.disabled).map(c => c.title.replace(/ \(.*\)$/, ''));
     expect(disabled).toEqual(['Rot']);

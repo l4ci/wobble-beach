@@ -88,7 +88,7 @@ describe('tournament run', () => {
     startRun(t, seededRng(1));
     const cur = nextMatch(t)!;
     const only = cur.a.color;
-    // b's pool ohne a's Farbe ist leer; a's Pool ist leer
+    // b's pool without a's color is empty; a's pool is empty
     const p = matchParams(t, seededRng(4), pl => pl === cur.a ? [] : [only]);
     expect(p.colors[0]).toBe(cur.a.color);
     expect(p.colors[1]).not.toBe(p.colors[0]);
@@ -111,7 +111,7 @@ describe('tournament run', () => {
     expect([first, second, third].every(x => x !== null)).toBe(true);
     expect(t.players.reduce((n, p) => n + p.stats.games, 0)).toBe(8);
 
-    startRun(t, seededRng(3));   // Revanche, same players
+    startRun(t, seededRng(3));   // rematch, same players
     expect(t.stage).toBe('running');
     expect(t.lastResult).toBeNull();
     expect(t.players.every(p => p.stats.games === 0)).toBe(true);

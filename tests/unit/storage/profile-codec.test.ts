@@ -122,24 +122,24 @@ describe('273 saved ball migration', () => {
   it.each([undefined, null, -1, 19, 1.5, '2', {}, false])('falls back to logo for missing/malformed choice %s', ball => {
     expect(normProfile({ name: 'Old', ball }, id)!.ball).toBe(DEFAULT_BALL);
   });
-  describe('Haar oder Kopfform (alte Speicherstände)', () => {
+  describe('hair or head shape (old saves)', () => {
     const legacy = (extra: object) => JSON.stringify([{ id: 'p1', name: 'Alt', color: 'Rot', ball: DEFAULT_BALL, country: 'DE', skin: { id: 'spiky', parts: ['shorthair'] }, ...extra }]);
-    it('liest Haar + Nicht-Standardkopf als Haar + Standardkopf', () => {
+    it('reads hair + non-default head as hair + default head', () => {
       const p = decodeProfiles(legacy({ inventory: ['bumps', 'spiky', 'shorthair'] }), 'p1', id).profiles[0];
       expect(p.skin).toEqual({ id: 'bumps', parts: ['shorthair'] });
       expect(p.inventory).toEqual(expect.arrayContaining(['spiky', 'shorthair']));
     });
-    it('ohne inventory bleibt die Kopfform besessen (Besitz aus dem rohen Skin)', () => {
+    it('without inventory the head shape stays owned (ownership from the raw skin)', () => {
       const p = decodeProfiles(legacy({}), 'p1', id).profiles[0];
       expect(p.skin.id).toBe('bumps');
       expect(p.inventory).toContain('spiky');
       expect(p.inventory).toContain('shorthair');
     });
-    it('ist idempotent: erneutes Kodieren ändert den Skin nicht', () => {
+    it('is idempotent: encoding again does not change the skin', () => {
       const p = decodeProfiles(legacy({}), 'p1', id).profiles[0];
       expect(decodeProfiles(encodeProfiles([p]), 'p1', id).profiles[0]).toEqual(p);
     });
-    it('schreibt beim Laden nichts zurück: der Dekoder ist rein', () => {
+    it('writes nothing back on load: the decoder is pure', () => {
       const raw = legacy({ inventory: ['bumps', 'spiky', 'shorthair'] });
       decodeProfiles(raw, 'p1', id);
       expect(JSON.parse(raw)[0].skin).toEqual({ id: 'spiky', parts: ['shorthair'] });

@@ -27,7 +27,7 @@ const profile = {
 };
 
 const FX_OFF = { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false };
-/** Himmel, Meer und Schatten an (Tageszeit-Szenarien); Gimmicks und Partikel bleiben aus, sie hängen von Zeit und Zufall ab. */
+/** Sky, sea and shadows on (daytime scenarios); gimmicks and particles stay off because they depend on time and randomness. */
 const FX_SCENERY = { ...FX_OFF, clouds: true, sun: true, sea: true, shadows: true };
 const FX_GIMMICKS = { ...FX_SCENERY, gimmicks: true };
 
@@ -109,17 +109,17 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
   }),
-  /** Alle Kopfbedeckungen besessen: die Umkleide zeigt die sechs neuen Hüte nebeneinander (#124). */
+  /** All headwear owned: the wardrobe shows the six new hats side by side (#124). */
   playerHats: withProfile('bot', {
     ...profile,
     skin: { id: 'bumps', parts: ['wizard'] },
     inventory: ['bumps', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'],
   }),
-  /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
+  /** 130 gold, sunglasses owned: shop with affordable, too expensive and owned items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130 } }),
-  /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
+  /** Ball style 13 (donut) fixed: the match draws one of the 8 new styles. */
   playerDonut: withProfile('bot', { ...profile, ball: 13 }, 13),
-  /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
+  /** Purist mode on, profile with skin, gold and XP: none of it may be visible (#81). */
   /** A device that already has a cloud device token: signed-in Konto states reach the save endpoints. */
   playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
   /** Already linked to the account acc1: the Konto tab opens in the synced state. */
@@ -135,12 +135,12 @@ export const PRESETS: Record<string, Record<string, string>> = {
   twoPlayers: withProfile('2p'),
   /** Custom game with every rule changed from its default (#458 pause overview). */
   twoPlayersCustom: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('"custom":{"on":false,"speed":1,"sets":1,"points":15,"deuce":true,"gravity":1,"ball":1,"touches":3,"net":1,"bounce":1,"blob":1}', '"custom":{"on":true,"speed":1.5,"sets":3,"points":21,"deuce":false,"gravity":0.55,"ball":1.6,"touches":99,"net":1,"bounce":1,"blob":1}') },
-  /** Gastnamen, die im HUD zweizeilig umbrechen (#152). */
+  /** Guest names that wrap to two lines in the HUD (#152). */
   twoLongNames: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('["Volker","Gast"]', '["Maximilian Mustermann","Alexandra Beispiel"]') },
-  /** Wie twoPlayers, aber mit Himmel, Meer, Wolken, Sonne und Schatten (Tageszeit-Szenarien, #166). */
+  /** Like twoPlayers, but with sky, sea, clouds, sun and shadows (daytime scenarios, #166). */
   twoPlayersGimmicks: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_GIMMICKS) },
   twoPlayersScenery: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_SCENERY) },
-  /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
+  /** Both sides with a profile: the match end shows two reward cards. */
   twoProfiles: {
     ...withProfile('2p'),
     'bv.settings': settings('2p').replace('["__active",null]', '["prof0001","prof0002"]'),

@@ -15,15 +15,15 @@ function setup() {
   return { app, deps };
 }
 
-describe('Gutschrift läuft nur über gameOver (#19 AC-3: Abbruch zahlt nichts)', () => {
-  it('toMainMenu während des Spiels ruft recordProfileGame nicht', () => {
+describe('credit only goes through gameOver (#19 AC-3: quitting pays nothing)', () => {
+  it('toMainMenu during play does not call recordProfileGame', () => {
     const { app, deps } = setup();
     toMainMenu(app, deps);
     expect(deps.recordProfileGame).not.toHaveBeenCalled();
     expect(app.session.match.phase).toBe('menu');
     expect(app.session.match.score).toEqual([0, 0]);
   });
-  it('gameOver ruft recordProfileGame genau einmal mit Sieger und Statistik', () => {
+  it('gameOver calls recordProfileGame exactly once with winner and stats', () => {
     const { app, deps } = setup();
     gameOver(app, 0, ms, deps);
     expect(deps.recordProfileGame).toHaveBeenCalledTimes(1);

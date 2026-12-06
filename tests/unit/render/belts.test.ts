@@ -21,8 +21,8 @@ function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, fac
   return { calls, colors };
 }
 
-describe('Gürtel', () => {
-  it('liegen im Körper-Slot, folgen dem Anker und zeichnen balanciert ohne Transparenz', () => {
+describe('belts', () => {
+  it('sit in the body slot, follow the anchor and draw balanced without transparency', () => {
     for (const id of BELTS) {
       expect(PARTS[id], id).toBeDefined();
       expect(PARTS[id].id).toBe(id);
@@ -36,12 +36,12 @@ describe('Gürtel', () => {
     }
   });
 
-  it('sind symmetrisch: keine Spiegelung über facing', () => {
+  it('are symmetric: no mirroring via facing', () => {
     for (const id of BELTS) expect(PARTS[id], id).toBeDefined();
     for (const id of BELTS) expect(record(PARTS[id].draw, -1).calls).toEqual(record(PARTS[id].draw, 1).calls);
   });
 
-  it('Variantenfarbe ersetzt die Standardfarbe', () => {
+  it('variant colour replaces the default colour', () => {
     const tint = { fill: '#123456', edge: '#654321' };
     for (const id of BELTS) {
       expect(PARTS[id], id).toBeDefined();
@@ -50,7 +50,7 @@ describe('Gürtel', () => {
     }
   });
 
-  it('Shop-Items behalten Körper-Slot und Variantenfarbe im Renderer', () => {
+  it('shop items keep the body slot and variant colour in the renderer', () => {
     for (const id of BELTS) {
       expect(itemById(id), id).toBeDefined();
       const base = itemById(id)!;
@@ -66,11 +66,11 @@ describe('Gürtel', () => {
     expect(ITEMS.filter((i) => i.part === 'piratebelt' && i.id !== 'piratebelt').length).toBeGreaterThan(0);
   });
 
-  it('Schwarz und Braun sind echte dunkle Tints, nicht die Spielerpaletten', () => {
+  it('black and brown are real dark tints, not the player palettes', () => {
     expect(itemById('leatherbelt:schwarz')).toBeDefined();
     const black = itemById('leatherbelt:schwarz')!.tint!;
     expect(black.fill).not.toBe(PALETTES.Schwarz.base);
-    expect(black.edge).not.toBe(PALETTES.Schwarz.line);   // Palette hat helle Kontur
+    expect(black.edge).not.toBe(PALETTES.Schwarz.line);   // palette has a light outline
     expect(itemById('leatherbelt:braun')!.tint!.fill).not.toBe(PALETTES.Braun.base);
   });
 });

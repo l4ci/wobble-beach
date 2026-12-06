@@ -81,9 +81,9 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
   return { ...dom, session: s };
 }
 
-describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
+describe('match setup: header with participant labels', () => {
   const header = (purist: boolean): string => (mounted(purist).get('m-vs') as unknown as { html: string }).html;
-  it('zeigt Flagge, Name, Level und den Bot mit Schwierigkeit', () => {
+  it('shows flag, name, level and the bot with its difficulty', () => {
     const html = header(false);
     // Two lines per plate (#1441): mark + name, then level or difficulty.
     expect(html).toMatch(/<span class="pname"><span class="inline-icon flag-icon" data-icon="flag:AT">[^]*?<\/span><b>Anna<\/b><\/span><small>Lv 5<\/small>/);
@@ -91,31 +91,31 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
     expect(html).not.toMatch(/[\u{1F1E6}-\u{1F1FF}\u{1F916}]/u);
     expect(html).toContain('aria-label="Anna, Land: Österreich, Stufe 5"');
   });
-  it('zeigt das Level der Server-XP, solange die Wirtschaft live ist (#1983)', () => {
+  it('shows the level of the server XP while the economy is live (#1983)', () => {
     const html = (mounted(false, 'start', [], false, 99).get('m-vs') as unknown as { html: string }).html;
     expect(html).toMatch(/<b>Anna<\/b><\/span><small>Lv 1<\/small>/);
   });
-  it('Purist blendet das Level in Text und Sprachlabel aus, die Flagge bleibt', () => {
+  it('purist hides the level in text and spoken label; the flag stays', () => {
     const html = header(true);
     expect(html).toMatch(/data-icon="flag:AT"[^]*Anna/);
     expect(html).not.toMatch(/Lv|Stufe/);
   });
 });
 
-describe('Match-Setup als Board', () => {
-  it('schließt über das X der Karte (#m-back.pclose), ohne eigenen Zurück-Button', () => {
+describe('match setup as a board', () => {
+  it('closes via the X of the card (#m-back.pclose), without its own back button', () => {
     const markup = mounted(false).markup();
     expect(markup).toMatch(/<button id="m-back" class="pclose"/);
     expect(markup).not.toContain('class="back btn"');
   });
-  it('zeigt aus der Pause das Schloss neben gesperrten Zeilen und den Hinweis', () => {
+  it('from the pause, shows the lock next to locked rows and the hint', () => {
     const dom = mounted(false, 'pause');
     expect(dom.get('l-sets')?.html).toContain('class="lockmark"');
     expect(dom.get('l-diff')?.html).toContain('class="lockmark"');
     expect(dom.get('m-locked-hint')?.hidden).toBe(false);
     expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Spiel nicht ändern.');
   });
-  it('kehrt beim Schließen über den Heimweg zurück, auch in die Pause', () => {
+  it('returns via the home path on close, also into the pause', () => {
     for (const mode of ['pause', 'start'] as const) {
       const shown: string[] = [];
       const dom = mounted(false, mode, shown);
@@ -124,7 +124,7 @@ describe('Match-Setup als Board', () => {
       expect(shown).toEqual([mode === 'pause' ? 'home:m-pause' : 'home:m-sub']);
     }
   });
-  it('zeigt vor dem Spiel weder Schloss noch Hinweis', () => {
+  it('shows neither lock nor hint before the game', () => {
     const dom = mounted(false);
     expect(dom.get('l-sets')?.html).not.toContain('lockmark');
     expect(dom.get('m-locked-hint')?.hidden).toBe(true);

@@ -1,71 +1,71 @@
 # Wobble Beach
 
-Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wobble Beach.html` ist abgeschlossen; `legacy/` ist eingefroren (nie ändern) und dient nur noch als Quelle der Golden-Fixtures (`pnpm gen:golden`).
+Browser beach volleyball. TypeScript + Vite, pnpm 11. The refactor from `legacy/Wobble Beach.html` is done; `legacy/` is frozen (never edit) and only sources golden fixtures (`pnpm gen:golden`).
 
-## Befehle
+## Commands
 
 ```
-pnpm dev          # Vite Dev-Server
-pnpm build        # Produktions-Build nach dist/ (ohne Debug-Hook)
-pnpm build:test   # wie build, mit `?wbdebug=1`-Hook für die Suites (auch build:cloud:test); Produktion setzt WB_DEBUG_HOOK nie
+pnpm dev          # Vite dev server
+pnpm build        # production build to dist/ (no debug hook)
+pnpm build:test   # build + `?wbdebug=1` hook for suites (also build:cloud:test); production never sets WB_DEBUG_HOOK
 pnpm typecheck    # tsc --noEmit
-pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:coverage  # Coverage je Verzeichnis für storage, net, sim, profile; Untergrenze für storage (nicht in check; Server: pnpm -F @wobble/server test:coverage)
-pnpm test:visual  # build + Playwright: 302 Pixel-Szenarien (darunter 16 `crop-*`-Ausschnitte für kleine Icon-Flächen, siehe tests/visual/README.md) gegen gespeicherte Referenzbilder + Verhaltens-Specs
-pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
-pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen; Online-App-Specs brauchen `pnpm build:test && pnpm build:cloud:test`
-pnpm lint         # ESLint (typescript-eslint): floating promises, `any` ohne `// legacy:`-Kommentar, `.only` in Tests; keine Formatregeln
+pnpm test         # Vitest unit tests, incl. architecture test
+pnpm test:coverage  # per-dir coverage: storage, net, sim, profile; floor for storage (not in check; server: pnpm -F @wobble/server test:coverage)
+pnpm test:visual  # build + Playwright: 302 pixel scenarios (incl. 16 `crop-*` small-icon crops, see tests/visual/README.md) vs refs + behaviour specs
+pnpm test:visual:refs  # regenerate refs (intended look change only, own commit)
+pnpm test:engines # sim harness: checksums compared in chromium, webkit, Node; online app specs need `pnpm build:test && pnpm build:cloud:test`
+pnpm lint         # ESLint (typescript-eslint): floating promises, `any` without `// legacy:` comment, `.only` in tests; no format rules
 pnpm check        # typecheck + lint + test + build
-pnpm test:assets  # node --test: Asset-Skripte und Teilbilder (nacheinander, teilen Port 5199)
-pnpm test:deploy  # Produktions-Caddyfile gegen gebautes `dist` (Sprachpfade, Redirect, Cache-Header, Preview-Weiterleitung; braucht Caddy oder Docker, `pnpm test:deploy:build` baut selbst) und Gegenprobe mit beschädigtem Caddyfile
-pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; nach test:visual und test:engines, eigene Ports und Build-Ordner
-pnpm gate         # ganzes Gate in einem Lauf: baut dist und dist-cloud einmal, unabhängige Schritte parallel (--jobs N, --serial, --plan); Protokolle in tests/visual/__out__/gate
-pnpm gate:changed # wie gate, aber nur die Schritte, die die geänderten Pfade betreffen (Regeln in scripts/gate-lib.mjs; unbekannter Pfad: alles; --base REF)
-pnpm gate:history # Auswertung von gate-history.jsonl (jeder Gate-Lauf hängt eine Zeile an, in `$(rota git tmp-dir)`; Abschnitt „drift“: nicht erneuerte Pixel-Abweichungen mit erstem..letztem Datum): rote Quote, Laufzeit, rote Schritte, fehlgeschlagene Tests nach Häufigkeit, Flake-Signal bei gleichem HEAD (--since DATUM, --json)
-pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
-pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
+pnpm test:assets  # node --test: asset scripts and part images (serial, share port 5199)
+pnpm test:deploy  # production Caddyfile vs built `dist` (language paths, redirect, cache headers, preview forwarding; needs Caddy or Docker, `pnpm test:deploy:build` builds first) + broken-Caddyfile counter-check
+pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; after test:visual and test:engines, own ports and build dirs
+pnpm gate         # full gate: builds dist and dist-cloud once, independent steps parallel (--jobs N, --serial, --plan); logs in tests/visual/__out__/gate
+pnpm gate:changed # gate, only steps hit by changed paths (rules in scripts/gate-lib.mjs; unknown path: all; --base REF)
+pnpm gate:history # report on gate-history.jsonl (one line per gate run, in `$(rota git tmp-dir)`; "drift" section: unrenewed pixel diffs, first..last date): red rate, duration, red steps, failed tests by count, flake signal at same HEAD (--since DATE, --json)
+pnpm asset:sheet <part-id> [--out f.png]  # contact sheet + fit check of a cosmetic part (skill new-cosmetic)
+pnpm gen:golden   # regenerate golden fixtures from instrumented legacy copy
 ```
 
-## Verifikation
+## Verification
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` führt dieselben Schritte aus, mit gemeinsamem Build und parallel (Zahl der Tests je Schritt steht in der Zusammenfassung). Ausnahme im Merge-Gate von rota (Versuch seit 2026-11-20, `rota change classify <branch>` zeigt die Stufe): reine Doku-Änderungen laufen durch `test.docs`; kleine Änderungen (unter 400 Zeilen, kein Pfad aus `change.riskyPaths`: Referenzbilder, Migrationen, `deploy/`, `src/sim/`, `packages/shared/`, Lockfile, Gate-Skripte) laufen durch `pnpm check && pnpm check:ui-library` ohne Browser-Suites. Dafür läuft das ganze Gate (`pnpm gate`, nie `gate:changed`) auf `main` am Ende jeder Runde und vor jedem Release; jeder dort gefundene Fehler wird als durchgerutscht gezählt. Läuft ein Gate, ist Port 4173 belegt (`PORT=<freier Block aus 27 Ports> pnpm gate` weicht aus). Die visuelle Toleranz (0.001) wird nicht erhöht. Das Gate meldet Drift (Cluster über 2 Pixel innerhalb der Toleranz) ohne Fehlschlag; Drift wird gesammelt am Rundenende nach dem Look in einem Rutsch erneuert (`pnpm visual:drift` listet sie). Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert. Review-Screenshots und Belegbilder nie committen; Bilder im Repository sind nur Referenzbilder in `tests/visual/__refs__` und Katalogbilder in `docs/item-images`.
+Each change passes `pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites`; `pnpm gate` runs the same steps in parallel on one shared build (summary: tests per step). Exception in rota's merge gate (trial since 2026-11-20; `rota change classify <branch>` shows the tier): docs-only changes run `test.docs`; small changes (under 400 lines, no `change.riskyPaths` path: reference images, migrations, `deploy/`, `src/sim/`, `packages/shared/`, lockfile, gate scripts) run `pnpm check && pnpm check:ui-library`, no browser suites. So the full gate (`pnpm gate`, never `gate:changed`) runs on `main` at every round end and before every release; each failure there counts as an escape. A running gate holds port 4173 (`PORT=<free block of 27 ports> pnpm gate` avoids it). Never raise the visual tolerance (0.001). The gate reports drift (clusters over 2 pixels within tolerance) without failing; drift is renewed in one batch at round end after the look (`pnpm visual:drift` lists it). On a scenario diff, the code is wrong, not the test. `compare: 'ref'` scenarios compare against `tests/visual/__refs__`; refs are renewed only in their own commit. Never commit review screenshots or proof images; repo images are only refs in `tests/visual/__refs__` and catalog images in `docs/item-images`.
 
-UI-Pixelregel: Eine Änderung, die Pixel oder die Ausgabe der UI-Library ändern kann, zeigt im PR gezielte Läufe der betroffenen Visual-Szenarien und UI-Library-Specs (`--grep`, nie die ganze Suite) mit Zahlen. Gewollte Pixeländerungen werden in einem eigenen Commit nur mit Bildern erneuert und im PR unter „## Refs renewed“ je mit einer Zeile gelistet. Neue, entfernte oder umklassifizierte Katalog-Fälle ändern ihre eigene Zeile `<id> <Klasse>` in `tests/ui-library/catalog-classification.txt` (geprüft von `tests/ui-library/icon-set.spec.ts`; keine gemeinsame Summe). Erneuerte Referenzen brauchen den Blick des Maintainers vor dem Merge.
+UI pixel rule: a change that can alter pixels or UI-library output shows in the PR targeted runs of affected visual scenarios and UI-library specs (`--grep`, never the whole suite) with counts. Intended pixel changes get their own images-only commit, one line each under "## Refs renewed" in the PR. New, removed or reclassified catalog cases change their own `<id> <class>` line in `tests/ui-library/catalog-classification.txt` (checked by `tests/ui-library/icon-set.spec.ts`; no shared total). Renewed refs need the maintainer's look before merge.
 
-## Modulregeln
+## Module rules
 
-- Import-Richtung (Details im Architektur-Test `tests/unit/architecture/import-direction.test.ts`, er schlägt bei Verstoß fehl): `config data sim storage tournament profile game` importieren zur Laufzeit nichts aus `render ui audio fx input app` (Ausnahmen stehen im Test). `ui` importiert nie `game`. `render fx audio input` importieren nie `ui` oder `game`. Nur `src/main.ts` importiert `app/`.
-- Schichtenordnung (Rangtabelle im selben Test): `i18n` < `config` < `sim` < `data` < `tournament` < `profile` < `storage` < `net` < `game` < `audio` < `fx` < `render` < `input` < `ui` < `app` < `main.ts`. Eine Schicht importiert nur Schichten gleichen oder niedrigeren Rangs; Ausnahmen stehen mit Grund im Test. `net` importiert nur `net`, `sim`, `config` und `@wobble/shared`.
-- Der Client importiert den Wire-Vertrag über `@wobble/shared`, `@wobble/shared/protocol` oder `@wobble/shared/text`, nie per relativem Pfad nach `packages/`.
-- `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` sind browserfrei: kein `document`, `window`, `localStorage`. `game/loop.ts` darf `requestAnimationFrame`.
-- `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
-- Engine-abhängige `Math`-Funktionen (`sin`, `hypot`, `pow` u. ä.) nutzt `src/sim` nur über `sim/math.ts`.
-- Persistenz über `SaveRepository` (`storage/`); Replays über den separaten `ReplayStore`. Validierung und Migration liegen in den Codecs.
-- `any` nur mit Kommentar `// legacy:` und Grund.
-- Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 
-- Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul.
-- `app/` verdrahtet alle Schichten (Host, Persistenz, Profil-Service, Bootstrap).
-- Skins und Gesichter sind reine Render-Daten (`render/skins/`); `sim/` kennt sie nicht. Teile dürfen über die Kollisionskreise ragen.
+- Import direction (architecture test `tests/unit/architecture/import-direction.test.ts` fails on violation): `config data sim storage tournament profile game` import nothing at runtime from `render ui audio fx input app` (exceptions in the test). `ui` never imports `game`. `render fx audio input` never import `ui` or `game`. Only `src/main.ts` imports `app/`.
+- Layer order (rank table in the same test): `i18n` < `config` < `sim` < `data` < `tournament` < `profile` < `storage` < `net` < `game` < `audio` < `fx` < `render` < `input` < `ui` < `app` < `main.ts`. A layer imports only equal or lower ranks; exceptions with reasons are in the test. `net` imports only `net`, `sim`, `config` and `@wobble/shared`.
+- The client imports the wire contract via `@wobble/shared`, `@wobble/shared/protocol` or `@wobble/shared/text`, never by relative path into `packages/`.
+- `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` are browser-free: no `document`, `window`, `localStorage`. `game/loop.ts` may use `requestAnimationFrame`.
+- `Math.random`, `new Date`, `setTimeout` etc. are banned in `src/{config,data,sim,storage,tournament,profile,game}`. Exceptions: `sim/rng.ts` (random source), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Allowed in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (e.g. `new Date().getHours()` in `app/profile-service.ts`). The sim draws randomness only from the injected `Rng`.
+- `src/sim` uses engine-dependent `Math` functions (`sin`, `hypot`, `pow` etc.) only via `sim/math.ts`.
+- Persistence via `SaveRepository` (`storage/`); replays via the separate `ReplayStore`. Validation and migration live in the codecs.
+- `any` only with a `// legacy:` comment and reason.
+- Screens in `ui/screens/` are template + handlers + `render()`.
+- Shared game/session state lives in `game/state.ts`, read via live getters. Screen-local navigation state (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, onboarding draft) lives in the screen module.
+- `app/` wires all layers (host, persistence, profile service, bootstrap).
+- Skins and faces are pure render data (`render/skins/`); unknown to `sim/`. Parts may extend past the collision circles.
 
 ## UI: Library first
 
-- Neue UI und UI-Änderungen zuerst in `tools/ui-library` darstellen und prüfen, bevor sie im Spiel verwendet werden. Bestehende Varianten und Zustände bei Änderungen mitpflegen.
-- Spiel und Katalog verwenden dieselbe kanonische Implementierung: Produktions-CSS, Templates, Komponenten-Factories und Renderer. Keine kopierte Beispiel-Implementierung; Fixture-Adapter dürfen nur Kontext und sichere Aktions-Ports bereitstellen.
-- Neue Screens/Komponenten auf einen ausführbaren Case mit Zuständen abbilden: Case-Ids und Zustände in `tools/ui-library/cases/<gruppe>.decl.ts` deklarieren, Zuordnungen im `obligations`-Export dieser Datei. `tools/ui-library/obligations.ts` hält nur gemeinsame Helfer, Registry-Listen, Einträge, deren Cases in mehreren Gruppen liegen, und begründete Ausnahmen (geprüft von `tests/unit/ui-library/case-declarations.test.ts`). `pnpm check:ui-library` schlägt bei neuen ungemappten Modulen, Controls oder Zuständen fehl, auch bei reinen Text-Komponenten. Nichtvisuelle Hilfsmodule brauchen eine konkrete begründete Ausnahme.
-- Vor Abgabe `pnpm check:ui-library` und `pnpm test:ui-library` ausführen. Der statische Check erkennt fehlende Einträge; die Browser-Tests prüfen die Beispiele. Er beweist weder die zeitliche Reihenfolge der Arbeit noch vollständige visuelle Parität. Ablauf und Grenzen: [docs/ui-library.md](docs/ui-library.md).
+- Show and check new or changed UI in `tools/ui-library` before game use. Keep existing variants and states current.
+- Game and catalog share one canonical implementation: production CSS, templates, component factories, renderers. No copied sample implementation; fixture adapters only supply context and safe action ports.
+- Map new screens/components to a runnable case with states: declare case ids and states in `tools/ui-library/cases/<group>.decl.ts`, mappings in that file's `obligations` export. `tools/ui-library/obligations.ts` holds only shared helpers, registry lists, cross-group entries, and justified exceptions (checked by `tests/unit/ui-library/case-declarations.test.ts`). `pnpm check:ui-library` fails on new unmapped modules, controls or states, even text-only components. Non-visual helper modules need a concrete justified exception.
+- Before handoff, run `pnpm check:ui-library` and `pnpm test:ui-library`. The static check finds missing entries but proves neither work order nor full visual parity; browser tests check the examples. Workflow and limits: [docs/ui-library.md](docs/ui-library.md).
 
-## Zeiger
+## Pointers
 
-- Entwicklung und Ordnerstruktur: `docs/development.md`
-- Verbindliche Import-Regeln: `tests/unit/architecture/import-direction.test.ts` (Modulregeln oben)
-- Architektur, bewusste Legacy-Eigenheiten, Test-Harness: `KNOWLEDGE.md`
+- Development and folder layout: `docs/development.md`
+- Binding import rules: `tests/unit/architecture/import-direction.test.ts` (module rules above)
+- Architecture, intended legacy quirks, test harness: `KNOWLEDGE.md`
 
 ## Git
 
-- Betreff im Imperativ, höchstens 72 Zeichen; Body erklärt das Warum.
-- Pfade explizit stagen, kein `git add .` oder `-A`.
-- Kein `Co-Authored-By`-Trailer.
-- Kein `--force` auf geteilten Branches.
+- Imperative subject, max 72 chars; body explains why.
+- Stage explicit paths, no `git add .` or `-A`.
+- No `Co-Authored-By` trailer.
+- No `--force` on shared branches.
 
 <!-- rota-skills-start -->
 ## rota

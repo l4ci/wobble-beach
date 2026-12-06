@@ -14,7 +14,7 @@ const INK = '#1d2340', SKY = '#5fc8ff', SAND = '#f4d58a';
 // ---------- favicon.svg: only the ball, on rounded sky and beach (64×64) ----------
 const ball = (cx, cy, size) => {
   const s = size / 100, x = cx - size / 2, y = cy - size / 2;
-  return `<circle cx="${cx}" cy="${cy + 1.5}" r="${47.5 * s}" fill="${INK}"/>`   // flacher Schatten wie im Logo
+  return `<circle cx="${cx}" cy="${cy + 1.5}" r="${47.5 * s}" fill="${INK}"/>`   // flat shadow as in the logo
     + `<g transform="translate(${x} ${y}) scale(${s})">${BALL_PANELS}${BALL_TOP}</g>`;
 };
 const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -37,8 +37,8 @@ html,body{margin:0;background:transparent}
 .logo .w{display:block}
 ${extraCss}</style></head><body>${body}</body></html>`;
 
-// App-Icon: Entwurf in 512 px, verlustfrei auf 180 px skaliert. Quadratisch und randlos,
-// weil iOS die Ecken selbst maskiert (sonst schneidet die Maske eine Kontur an).
+// App icon: drawn at 512 px, scaled losslessly to 180 px. Square and borderless,
+// because iOS masks the corners itself (otherwise the mask clips an outline).
 const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class="shadow"></div>
   <div class="logo tight" style="font-size:172px;transform:translate(4px,30px) rotate(-5deg);margin-top:-36px">${logoWord('W●B', 'w1')}</div></div>`, `
 .ic{width:512px;height:512px;position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(${SKY} 0 64%,${SAND} 64%);transform:scale(${px / 512});transform-origin:0 0}
@@ -46,7 +46,7 @@ const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class=
 .ic .shadow{position:absolute;left:50%;top:76%;width:300px;height:44px;margin-left:-150px;border-radius:50%;background:rgba(120,80,30,.28)}
 .logo.tight .w>*{margin:0 -.045em}`);
 
-// OG-Bild: bisherige Strandszene ohne den alten Schriftzug, darüber das Menü-Logo.
+// OG image: the previous beach scene without the old lettering, with the menu logo on top.
 const FIGURES = [{ x: 300, y: 500, scale: 2.4 }, { x: 900, y: 500, scale: 2.4 }];
 const figureShadow = (x, y) => `<ellipse cx="${x}" cy="${y + 4}" rx="100" ry="16" fill="rgba(0,0,0,.18)"/>`;
 const scene = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0">
@@ -64,7 +64,7 @@ const og = page(`<div class="og">${scene}<canvas id="fig" width="1200" height="6
 .og{position:relative;width:1200px;height:630px;overflow:hidden}
 .og .logo{position:absolute;left:0;right:0;top:22px;text-align:center;transform:rotate(-4deg)}`);
 
-// README-Logo: transparent, 2× für scharfe Darstellung; Rand für Kontur, Schatten und Neigung.
+// README logo: transparent, 2× for sharp display; margin for outline, shadow and tilt.
 const readme = page(`<div class="pad"><div class="logo" style="font-size:80px;transform:rotate(-4deg)">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
 .pad{display:inline-block;padding:28px 30px 34px}`);
 

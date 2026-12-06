@@ -43,14 +43,14 @@ describe('tickGame hud', () => {
   });
 });
 
-describe('Menü betreten setzt Gesichter und Skins zurück', () => {
+describe('entering the menu resets faces and skins', () => {
   const custom = { id: 'bumps', parts: ['cap'] };
   const prof = { skin: custom } as Profile;
   for (const [name, run] of [
     ['toMainMenu', (app: AppState) => toMainMenu(app, { rng: seededRng(1), openMenu() {} })],
   ] as const) {
     for (const withProfile of [true, false]) {
-      it(`${name} ${withProfile ? 'mit' : 'ohne'} Profil`, () => {
+      it(`${name} ${withProfile ? 'with' : 'without'} profile`, () => {
         const { app } = setup();
         app.session.profile = withProfile ? prof : null;
         setFace(app.session.faces, 0, 'cheer', -1);

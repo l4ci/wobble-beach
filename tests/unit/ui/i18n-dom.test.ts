@@ -4,7 +4,7 @@ import { applyI18n } from '../../../src/ui/i18n-dom';
 
 afterEach(() => setLang('de'));
 
-/** Browserfreie Attrappe: zählt Schreibzugriffe auf textContent (jeder ersetzt den Textknoten). */
+/** Browser-free fake: counts writes to textContent (each one replaces the text node). */
 function fakeLabel(key: string) {
   const el = { writes: 0, text: '', getAttribute: (name: string) => name === 'data-i18n' ? key : null,
     get textContent() { return el.text; }, set textContent(v: string) { el.writes++; el.text = v; } };
@@ -15,7 +15,7 @@ const rootOf = (label: ReturnType<typeof fakeLabel>) => ({
 }) as unknown as ParentNode;
 
 describe('applyI18n', () => {
-  it('lässt unveränderten Text unberührt, damit ein laufender Klick seinen Textknoten behält (WebKit verwirft sonst den Klick)', () => {
+  it('leaves unchanged text alone so a click in progress keeps its text node (WebKit drops the click otherwise)', () => {
     setLang('en');
     const label = fakeLabel('screens.common.back');
     applyI18n(rootOf(label));
@@ -23,7 +23,7 @@ describe('applyI18n', () => {
     applyI18n(rootOf(label));
     expect(label.writes).toBe(1);
   });
-  it('schreibt neu, sobald die Sprache wechselt', () => {
+  it('rewrites once the language changes', () => {
     setLang('en');
     const label = fakeLabel('screens.common.back');
     applyI18n(rootOf(label));

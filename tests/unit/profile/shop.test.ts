@@ -96,7 +96,7 @@ describe('buy', () => {
     expect(st.gold).toBe(180);
     expect(p.inventory).toEqual(['bumps', 'sunglasses', 'roundeyes:blau']);
   });
-  it('kauft Goldkettchen und Metallvarianten, ersetzt Lei und behält den Gürtel', () => {
+  it('buys the gold chain and metal variants, replaces the lei and keeps the belt', () => {
     const ids = ['goldchain', 'goldchain:silber', 'goldchain:roségold'];
     expect(bodyItems().filter(i => i.part === 'goldchain').map(i => i.id)).toEqual(ids);
     const p = profile(['bumps', 'lei', 'leatherbelt']);

@@ -8,7 +8,7 @@ describe('shuffle', () => {
     const out = shuffle(src, rng);
     expect(rng.count).toBe(src.length - 1);
     expect([...out].sort((a, b) => a - b)).toEqual(src);
-    expect(src).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);   // Eingabe unverändert
+    expect(src).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);   // input unchanged
   });
   it('draws nothing for fewer than two items', () => {
     const rng = sequenceRng([]);

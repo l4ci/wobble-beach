@@ -18,7 +18,7 @@ const ids = (nodes: Node[]) => nodes.map(n => n.id || n.dataset.mode || n.classN
 const rootOf = (screen: ReturnType<typeof playScreen>) => screen.modes.el as unknown as Node;
 
 describe('play menu groups (#1439)', () => {
-  it('banner, Online, Allein, Zu zweit an einem Gerät: in this order, each group labelled by its visible heading', () => {
+  it('banner, Online, Solo, Two on one device: in this order, each group labelled by its visible heading', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const cards = root.querySelector('.cards')!;
     expect(cards.children.map(label)).toEqual(['weekly-event', 'mg-online', 'mg-solo', 'mg-local']);

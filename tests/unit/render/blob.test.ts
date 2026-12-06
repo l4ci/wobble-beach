@@ -13,7 +13,7 @@ beforeAll(() => {
 
 interface Frame { scaled: boolean }
 
-/** Zeichnet Aufrufe mit; führt Save-Stack und Skalierung je Frame mit. */
+/** Records calls; tracks the save stack and scaling per frame. */
 function record() {
   const stack: Frame[] = [{ scaled: false }];
   const strokes: { lineWidth: number; scaled: boolean }[] = [];
@@ -42,7 +42,7 @@ function record() {
 }
 
 describe('drawBlob', () => {
-  it('zieht die Kontur mit konstanter Breite ohne aktive Verformungs-Skalierung', () => {
+  it('strokes the outline at constant width without active deformation scaling', () => {
     const b = {
       x: 300, y: 400, vx: 0, vy: 0, onGround: true, cd: 0, color: '#e8a', light: '#fcd', name: 'x',
       wobV: 0, swayV: 0,
@@ -60,7 +60,7 @@ describe('drawBlob', () => {
     expect(r.minDepth()).toBe(0);
   });
 
-  it('Zeichenreihenfolge der Slots: Haar < Kopf < Körper < Hals < Mund < Augenlinie', () => {
+  it('slot draw order: hair < head < body < neck < mouth < eye line', () => {
     const b = {
       x: 300, y: 400, vx: 0, vy: 0, onGround: true, cd: 0, color: '#e8a', light: '#fcd', name: 'x',
       wobV: 0, swayV: 0,
@@ -70,7 +70,7 @@ describe('drawBlob', () => {
     const order: string[] = [];
     const mk = (id: string, anchor: Anchor): SkinPart => ({ id, anchor, swatch: '#000000', draw: () => { order.push(id); } });
     const base = resolveSkin(DEFAULT_SKIN_REF);
-    // Absichtlich in umgekehrter Reihenfolge der Slots, damit nur PART_ORDER sortiert
+    // Deliberately in reverse slot order, so only PART_ORDER sorts
     const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'neck'), mk('gürtel', 'body'), mk('hut', 'head-top'), mk('haar', 'hair')] };
     drawBlob(record().ctx, b, 0, {
       shadow: null, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },

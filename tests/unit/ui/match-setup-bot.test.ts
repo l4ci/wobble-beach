@@ -74,17 +74,17 @@ function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots') {
   return { dom, s };
 }
 
-describe('Match-Setup vs Bot: keine Eingabe- und Spielerzeile (#545)', () => {
-  it.each([{ label: 'mit Profil', profile: owner() }, { label: 'als Gast', profile: null }])('blendet Eingabe und Spieler aus ($label)', ({ profile }) => {
+describe('match setup vs bot: no input and player row (#545)', () => {
+  it.each([{ label: 'with profile', profile: owner() }, { label: 'as guest', profile: null }])('hides input and players ($label)', ({ profile }) => {
     const { dom } = mount(profile, 'bot');
     expect(dom.get('m-input').style.display).toBe('none');
     expect(dom.get('m-names').style.display).toBe('none');
   });
-  it('nimmt Name und Farbe aus dem aktiven Profil', () => {
+  it('takes name and colour from the active profile', () => {
     const { s } = mount(owner(), 'bot');
     expect([s.playerNames[0], s.playerColor]).toEqual(['Anna', 'Rot']);
   });
-  it('lässt andere Modi unverändert (Turnier-Eingabe bleibt sichtbar, 2p zeigt Slots)', () => {
+  it('leaves other modes unchanged (tournament input stays visible, 2p shows slots)', () => {
     const { dom } = mount(null, '2p');
     expect(dom.get('m-slots').hidden).toBe(false);
     expect(dom.get('m-input').style.display).toBe('none');

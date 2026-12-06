@@ -7,73 +7,73 @@ import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { eyesForItem, PARTS } from '../../../src/render/skins/registry';
 
 describe('ITEMS', () => {
-  it('hat eindeutige ids', () => {
+  it('has unique ids', () => {
     const ids = ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it('Slot passt zum Anker des Teils', () => {
+  it('slot matches the anchor of the part', () => {
     const slotOf = { hair: 'hair', 'head-top': 'head-top', 'eye-line': 'eye-line', mouth: 'mouth', neck: 'neck', body: 'body' } as const;
     for (const i of ITEMS.filter((x) => x.slot !== 'headShape' && x.slot !== 'eyes')) {
       expect(PARTS[i.part], i.id).toBeDefined();
       expect(slotOf[PARTS[i.part].anchor], i.id).toBe(i.slot);
     }
   });
-  it('jedes Augenprodukt löst ohne Overlay auf', () => {
+  it('every eyes product resolves without an overlay', () => {
     for (const i of ITEMS.filter(x => x.slot === 'eyes')) {
       expect(eyesForItem(i.id)?.id, i.id).toBe(i.part);
       expect(eyesForItem(i.id)?.draw, i.id).toBeTypeOf('function');
     }
   });
-  it('jede Kopfform im Katalog hat eine Zeichnung', () => {
+  it('every head shape in the catalog has a drawing', () => {
     for (const i of ITEMS.filter((x) => x.slot === 'headShape')) expect(HEAD_SHAPES[i.id], i.id).toBeDefined();
   });
-  it('bumps bleibt frei; Kopfformen und einfache Teile folgen ihren Stufen', () => {
+  it('bumps stays free; head shapes and simple parts follow their tiers', () => {
     expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
     expect(itemById('bumps')!.price).toBe(0);
     expect(itemById('plain')!.price).toBe(240);
     for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(({ sunglasses: 20, cap: 60, headband: 60, lei: 40 } as Record<string, number>)[id]);
     expect(itemById('cap:rot')!.price).toBe(60);
   });
-  it('Variante trägt Farbe aus den Paletten', () => {
+  it('variant carries a colour from the palettes', () => {
     expect(itemById('cap:rot')!.tint).toEqual({ fill: PALETTES.Rot.base, edge: PALETTES.Rot.line });
     expect(itemById('sunglasses:rosa')!.tint).toEqual({ fill: PALETTES.Pink.base, edge: PALETTES.Pink.line });
     expect(itemById('cap')!.tint).toBeUndefined();
   });
-  it('itemById kennt Unbekanntes nicht', () => { expect(itemById('hat-of-doom')).toBeUndefined(); });
+  it('itemById does not know unknown ids', () => { expect(itemById('hat-of-doom')).toBeUndefined(); });
 });
 
 describe('ownedFromSkin', () => {
-  it('Kopfform und Teile, nur bekannte', () => {
+  it('head shape and parts, known ones only', () => {
     expect(ownedFromSkin({ id: 'plain', parts: ['cap', 'cap:rot', 'nope'] })).toEqual(['plain', 'cap', 'cap:rot']);
     expect(ownedFromSkin({ id: 'bumps', parts: [] })).toEqual(['bumps']);
   });
 });
 
-describe('Haar oder Kopfform', () => {
-  it('normSkinRef: Haar und Nicht-Standardkopf → Haar auf dem Standardkopf', () => {
+describe('hair or head shape', () => {
+  it('normSkinRef: hair and non-default head → hair on the default head', () => {
     expect(normSkinRef({ id: 'spiky', parts: ['cap', 'shorthair'] })).toEqual({ id: 'bumps', parts: ['cap', 'shorthair'] });
   });
-  it('getöntes Haar zählt wie Basis-Haar', () => {
+  it('tinted hair counts like base hair', () => {
     expect(normSkinRef({ id: 'plain', parts: ['curls:rot'] })).toEqual({ id: 'bumps', parts: ['curls:rot'] });
   });
-  it('lässt Kopfform ohne Haar und Haar auf dem Standardkopf unberührt (idempotent, gleiche Referenz)', () => {
+  it('leaves head shape without hair and hair on the default head untouched (idempotent, same reference)', () => {
     const spiky = { id: 'spiky', parts: ['cap'] }, hair = { id: 'bumps', parts: ['shorthair'] };
     expect(exclusiveHead(spiky)).toBe(spiky);
     expect(exclusiveHead(hair)).toBe(hair);
     const once = normSkinRef({ id: 'spiky', parts: ['shorthair'] });
     expect(normSkinRef(once)).toEqual(once);
   });
-  it('Bart (Slot mouth) ist kein Haar', () => {
+  it('mustache (slot mouth) is not hair', () => {
     expect(normSkinRef({ id: 'spiky', parts: ['walrus'] })).toEqual({ id: 'spiky', parts: ['walrus'] });
   });
 });
 
-describe('ein Augen-Item je Skin', () => {
-  it('normSkinRef behält nur das erste Augen-Item, übrige Teile bleiben in Reihenfolge', () => {
+describe('one eyes item per skin', () => {
+  it('normSkinRef keeps only the first eyes item; other parts keep their order', () => {
     expect(normSkinRef({ id: 'bumps', parts: ['cap', 'roundeyes:blau', 'cateyes', 'walrus'] }))
       .toEqual({ id: 'bumps', parts: ['cap', 'roundeyes:blau', 'walrus'] });
   });
-  it('ist idempotent und lässt einzelnes Augen-Item unberührt', () => {
+  it('is idempotent and leaves a single eyes item untouched', () => {
     const once = normSkinRef({ id: 'bumps', parts: ['roundeyes', 'cyclops'] });
     expect(normSkinRef(once)).toEqual(once);
     expect(normSkinRef({ id: 'bumps', parts: ['cyclops'] })).toEqual({ id: 'bumps', parts: ['cyclops'] });

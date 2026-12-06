@@ -1,8 +1,8 @@
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// bootstrap.ts steht zwischen Persistenz und DOM-Verdrahtung. Nur die DOM-gebundenen Blätter sind ersetzt;
-// das Repository ist ein echtes MemoryRepository, dessen Laden wir werfen lassen.
+// bootstrap.ts sits between persistence and DOM wiring. Only the DOM-bound leaves are replaced;
+// the repository is a real MemoryRepository whose load we make throw.
 const calls: string[] = [];
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
@@ -18,8 +18,8 @@ import { startLoop } from '../../../src/game/loop';
 import { boot } from '../../../src/app/bootstrap';
 import type { Wired } from '../../../src/app/wiring';
 
-// Naht: boot() bekommt Kern und Aufbau als Parameter. Der Zustand ist echt (createAppState, MemoryRepository);
-// nur die Dienste, deren Aufrufe die Tests zählen, sind Attrappen. Die echte Verdrahtung (DOM, Screens) läuft hier nicht.
+// Seam: boot() takes core and setup as parameters. The state is real (createAppState, MemoryRepository);
+// only the services whose calls the tests count are fakes. The real wiring (DOM, screens) does not run here.
 let app: ReturnType<typeof createAppState>, S: ReturnType<typeof createAppState>['session'], repo: MemoryRepository;
 let accountCloud: { view: { scope: string; epoch: number } };
 const services = {
@@ -148,7 +148,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     await start(wired);
     expect(calls.indexOf('startAccount')).toBeGreaterThan(calls.indexOf('startLoop'));
   });
-  it('meldet einen Fehler beim Laden sichtbar und auf der Konsole, statt still zu hängen', async () => {
+  it('reports a load error visibly and on the console instead of hanging silently', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(repo, 'loadSettings').mockRejectedValue(new Error('storage kaputt'));
     await expect(start(wired)).resolves.toBeUndefined();

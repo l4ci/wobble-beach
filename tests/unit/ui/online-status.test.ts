@@ -66,7 +66,7 @@ describe('endModel: Ranked (#1330)', () => {
   });
 });
 
-describe('endModel: Nochmal Ranked (#1425)', () => {
+describe('endModel: "Nochmal Ranked" (#1425)', () => {
   const ranked = (rest: Partial<OnlineView> = {}, conn: Partial<OnlineView['conn']> = {}) => view({ policy: RANKED, quick: true, ...conn }, { phase: 'ended', connectionAlive: true, ...rest });
   it('where a ranked search can start, Nochmal Ranked takes the place of the locked Rematch and the no-rematch note goes', () => {
     expect(endModel('online', ranked(), undefined, true)).toMatchObject({ rankedAgain: true, rematchLabel: 'Nochmal Ranked', rematchDisabled: false, newRoom: false, note: '' });
@@ -91,7 +91,7 @@ describe('endModel: Nochmal Ranked (#1425)', () => {
   });
 });
 
-describe('mountOnlineEnd: Nochmal Ranked (#1425)', () => {
+describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const SESSION = { accountId: 'a', isAdmin: false, csrfToken: 'x' };
   function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok') {

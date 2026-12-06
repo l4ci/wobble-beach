@@ -58,7 +58,7 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
 // Build with VITE_API_ORIGIN=/api (pnpm build:cloud): the API is unreachable, the game must start and play as usual.
 const CLOUD_BUILD = '/dist-cloud/index.html';
 
-// Das Smoke-Skript klickt deutsche Beschriftungen: Browser-Sprache Deutsch (der Test „language“ unten setzt Englisch).
+// The smoke script clicks German labels: browser language German (the „language“ test below sets English).
 test.use({ locale: 'de-DE' });
 
 test('input selection desktop keeps independent choices through reload @desktop', async ({ page }) => {
@@ -429,9 +429,9 @@ test.describe('smoke', () => {
     await page.click('#m-profile1');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
-    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // Statistik ist ein eigener Screen (#520)
-    await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // nur der Pokal im Hauptmenü öffnet sie (#1235)
-    await page.click('#pf-back');   // Profil -> Menü
+    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // stats is its own screen (#520)
+    await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // only the trophy in the main menu opens it (#1235)
+    await page.click('#pf-back');   // profile -> menu
     await shown(page, '#m-step1');
     await page.click('#m-ach1');
     await shown(page, '#m-stats');
@@ -440,7 +440,7 @@ test.describe('smoke', () => {
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#st-back');   // Statistik -> Menü
+    await page.click('#st-back');   // stats -> menu
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
@@ -500,14 +500,14 @@ test.describe('smoke', () => {
   test('game-over buttons respond to a tap @mobile', async ({ page }) => {
     const errors = collectErrors(page);
     await playThroughMenus(page, '?wbdebug=1');
-    // Punktestand knapp vor dem Ziel halten, bis das Overlay erscheint (der Bot punktet gegen den untätigen Spieler)
+    // Hold the score just short of the target until the overlay appears (the bot scores against the idle player)
     await expect.poll(async () => {
       await page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
       return page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden);
     }, { timeout: 30_000, intervals: [300] }).toBe(false);
     await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
 
-    // Echter Touch (touchstart/touchend), kein synthetischer Klick: preventDefault auf touchend würde den Klick schlucken
+    // Real touch (touchstart/touchend), no synthetic click: preventDefault on touchend would swallow the click
     await page.locator('#go-new').tap();
     await expect(page.locator('#gameover')).toHaveJSProperty('hidden', true);
     expect(errors, errors.join('\n')).toEqual([]);

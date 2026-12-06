@@ -6,7 +6,7 @@ import { enScreens } from '../../../src/i18n/lang/en/screens';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 
-/** Neue Mund-Teile, die keine Haar-Schnurrbärte sind (eigene Lippenfarben). */
+/** New mouth parts that are not hair mustaches (own lip colours). */
 const MOUTH_PARTS = ['lipstick', 'biggrin'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, tint?: PartFrame['tint']) {
@@ -24,8 +24,8 @@ function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, tin
   return { calls, colors };
 }
 
-describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
-  it('ist im Slot mouth am Mund-Anker registriert, mit Basis und Farbvarianten', () => {
+describe.each(MOUTH_PARTS)('mouth part %s', (id) => {
+  it('is registered in slot mouth at the mouth anchor, with base and colour variants', () => {
     expect(PARTS[id]).toBeDefined();
     expect(PARTS[id].id).toBe(id);
     expect(PARTS[id].anchor).toBe('mouth');
@@ -40,7 +40,7 @@ describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
     expect(itemById(id)!.price).toBe(20);
   });
 
-  it('folgt dem Anker und zeichnet ausgewogen ohne Transparenz', () => {
+  it('follows the anchor and draws balanced without transparency', () => {
     const { calls, colors } = record(PARTS[id].draw);
     const n = (op: string) => calls.filter((c) => c.startsWith(`${op}(`)).length;
     expect(n('save')).toBe(n('restore'));
@@ -49,13 +49,13 @@ describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
     expect(colors.some((c) => c.includes('rgba('))).toBe(false);
   });
 
-  it('Variantenfarbe ersetzt die Standardfarbe', () => {
+  it('variant colour replaces the default colour', () => {
     const tint = { fill: '#123456', edge: '#654321' };
     expect(record(PARTS[id].draw, tint).colors).toContain('#123456');
     expect(record(PARTS[id].draw).colors).not.toContain('#123456');
   });
 
-  it('Name und Varianten sind in allen Sprachen übersetzt', () => {
+  it('name and variants are translated in all languages', () => {
     for (const lang of [deScreens, enScreens] as Record<string, string>[]) {
       expect(lang[`screens.item.${id}`], id).toBeTruthy();
       for (const i of ITEMS.filter((x) => x.part === id && x.id.includes(':'))) {
@@ -65,8 +65,8 @@ describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
   });
 });
 
-describe('Breites Grinsen', () => {
-  it('Zähne bleiben weiß, auch mit Variantenfarbe', () => {
+describe('big grin', () => {
+  it('teeth stay white, also with a variant colour', () => {
     const tint = { fill: '#123456', edge: '#654321' };
     expect(record(PARTS.biggrin.draw, tint).colors).toContain('#ffffff');
     expect(record(PARTS.biggrin.draw).colors).toContain('#ffffff');

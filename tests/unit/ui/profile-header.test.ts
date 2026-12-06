@@ -11,7 +11,7 @@ const view = (me: LeaderboardMe, status: LeaderboardView['status'] = 'ready'): L
 const listed = (rank: number): LeaderboardMe => ({ state: 'listed', row: { rank, name: 'Malik', country: 'DE', rating: 1500, games: 20, provisional: false, you: true } });
 
 describe('profileHeader (#73 AC-2)', () => {
-  it('1240 XP: Ring, Name, Balken 49 %, Resttext', () => {
+  it('1240 XP: ring, name, bar 49 %, remaining text', () => {
     const html = profileHeader(p, 1240);
     expect(html).toContain('noch <b>360 XP</b> bis Level 5');
     expect(html).toContain('width:48.6%');

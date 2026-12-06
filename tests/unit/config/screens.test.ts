@@ -7,7 +7,7 @@ import type { SettingsOriginScreen } from '../../../src/ui/settings-return';
 import { backStep } from '../../../src/ui/menu-nav';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-/** Ansichten ohne feste Adresse: Adresse hängt von Modus/Tab ab (`route()`), oder die Ansicht hat keine. */
+/** Views without a fixed path: the path depends on mode/tab (`route()`), or the view has none. */
 const ROUTELESS: readonly ScreenId[] = ['m-quests-screen', 'm-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'm-notfound', 'm-shop', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
 
 describe('screen registry', () => {

@@ -4,18 +4,18 @@ import { newPlayerInput, type InputHost } from '../../../src/input/types';
 import type { Device } from '../../../src/config/types';
 
 describe('tiltAxis', () => {
-  it('liegt in der Totzone bei 0', () => {
+  it('is 0 inside the dead zone', () => {
     expect(tiltAxis(2.9, 0)).toBe(0);
     expect(tiltAxis(-2.9, 0)).toBe(0);
   });
-  it('erreicht ±1 ab Vollausschlag und bleibt darüber begrenzt', () => {
+  it('reaches ±1 at full deflection and stays clamped beyond it', () => {
     expect(tiltAxis(15, 0)).toBe(1);
     expect(tiltAxis(-40, 0)).toBe(-1);
   });
-  it('9° liegt linear zwischen Totzone und Vollausschlag (0,5)', () => {
+  it('9° lies linearly between dead zone and full deflection (0.5)', () => {
     expect(tiltAxis(9, 0)).toBeCloseTo(0.5, 5);
   });
-  it('Neutrallage verschiebt die Null', () => {
+  it('the neutral pose shifts the zero', () => {
     expect(tiltAxis(30, 30)).toBe(0);
     expect(tiltAxis(45, 30)).toBe(1);
     expect(tiltAxis(15, 30)).toBe(-1);
@@ -24,15 +24,15 @@ describe('tiltAxis', () => {
 
 describe('tiltAngle', () => {
   const e = { beta: 10, gamma: -20 };
-  it('Querformat nutzt beta, secondary dreht das Vorzeichen', () => {
+  it('landscape uses beta, secondary flips the sign', () => {
     expect(tiltAngle(e, 'landscape-primary')).toBe(10);
     expect(tiltAngle(e, 'landscape-secondary')).toBe(-10);
   });
-  it('Hochformat nutzt gamma, secondary dreht das Vorzeichen', () => {
+  it('portrait uses gamma, secondary flips the sign', () => {
     expect(tiltAngle(e, 'portrait-primary')).toBe(-20);
     expect(tiltAngle(e, 'portrait-secondary')).toBe(20);
   });
-  it('fehlende Werte ergeben null', () => {
+  it('missing values give null', () => {
     expect(tiltAngle({ beta: null, gamma: null }, 'landscape-primary')).toBeNull();
   });
 });
@@ -77,54 +77,54 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
 }
 
 describe('createTilt', () => {
-  it('die erste Haltung ist die Neutrallage; axis wird erst im poll gesetzt', () => {
+  it('the first pose is the neutral pose; axis is set only in poll', () => {
     const s = setup({ phase: 'play' });
-    s.angle(20);                       // Neutrallage
-    s.angle(35);                       // +15° → voll rechts
-    expect(s.inputs[0].axis).toBe(0);  // noch kein poll
+    s.angle(20);                       // neutral pose
+    s.angle(35);                       // +15° → full right
+    expect(s.inputs[0].axis).toBe(0);  // no poll yet
     s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
     s.angle(5);
     s.t.poll();
     expect(s.inputs[0].axis).toBe(-1);
   });
-  it('poll fasst Seiten ohne Tilt-Gerät nicht an', () => {
+  it('poll leaves sides without a tilt device alone', () => {
     const s = setup({ devs: ['wasd', 'tilt'], phase: 'play' });
-    s.inputs[0].axis = 0.4;            // z. B. Touch-Stick/Tastatur
+    s.inputs[0].axis = 0.4;            // e.g. touch stick/keyboard
     s.angle(0); s.angle(30); s.t.poll();
     expect(s.inputs[0].axis).toBe(0.4);
     expect(s.t.has(0)).toBe(false);
   });
-  it('Phasenwechsel nach countdown setzt die Neutrallage auf die aktuelle Haltung', () => {
+  it('a phase change to countdown sets the neutral pose to the current pose', () => {
     const s = setup({ phase: 'menu' });
     s.angle(0); s.t.poll();
-    s.angle(30);                       // Haltung beim Start
+    s.angle(30);                       // pose at the start
     s.setPhase('countdown'); s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
     s.angle(45); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('visibilitychange: ein Ereignis vor der Rückkehr zählt nicht, das erste danach ist die Null', () => {
+  it('visibilitychange: an event before the return does not count, the first one after it is the zero', () => {
     const s = setup({ phase: 'play' });
     s.angle(0);
-    s.angle(80);                       // Winkel vor der Rückkehr
+    s.angle(80);                       // angle before the return
     s.show();
     s.t.poll();
-    expect(s.inputs[0].axis).toBe(0);  // kein Winkel seit Rückkehr
-    s.angle(10);                       // erste Haltung danach = Null
+    expect(s.inputs[0].axis).toBe(0);  // no angle since the return
+    s.angle(10);                       // first pose after it = zero
     s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
     s.angle(25); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('recalibrate macht die letzte Haltung zur Null', () => {
+  it('recalibrate makes the last pose the zero', () => {
     const s = setup({ phase: 'play' });
     s.angle(0); s.angle(40);
     s.t.recalibrate();
     s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
   });
-  it('Ausrichtungswechsel setzt die Neutrallage zurück', () => {
+  it('an orientation change resets the neutral pose', () => {
     const s = setup({ phase: 'play' });
     s.angle(0); s.angle(30); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
@@ -132,36 +132,36 @@ describe('createTilt', () => {
     s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
   });
-  it('ohne requestPermission (Android) gilt die Berechtigung als erteilt', async () => {
+  it('without requestPermission (Android) permission counts as granted', async () => {
     const s = setup();
     expect(s.t.permission()).toBe('granted');
     expect(await s.t.request()).toBe(true);
   });
-  it('iOS: needed bis zur Freigabe, Ablehnung meldet denied', async () => {
+  it('iOS: needed until granted, a refusal reports denied', async () => {
     const s = setup({ permission: 'denied' });
     expect(s.t.permission()).toBe('needed');
     expect(await s.t.request()).toBe(false);
     expect(s.t.permission()).toBe('denied');
     expect(s.states).toEqual(['denied']);
   });
-  it('iOS: Zusage meldet granted', async () => {
+  it('iOS: consent reports granted', async () => {
     const s = setup({ permission: 'granted' });
     expect(await s.t.request()).toBe(true);
     expect(s.states).toEqual(['granted']);
   });
-  it('Pause → Fortsetzen: Ereignisse während der Pause zählen nicht, das erste danach ist die Null', () => {
+  it('pause → resume: events during the pause do not count, the first one after it is the zero', () => {
     const s = setup({ phase: 'play' });
     s.angle(0); s.t.poll();
     s.setPhase('paused'); s.t.poll();
-    s.angle(40);                       // Gerät wird in der Pause anders gehalten
+    s.angle(40);                       // device is held differently during the pause
     s.setPhase('play'); s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
     s.angle(42); s.t.poll();
-    expect(s.inputs[0].axis).toBe(0);  // 42 ist jetzt die Null
+    expect(s.inputs[0].axis).toBe(0);  // 42 is now the zero
     s.angle(57); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('Fokus weg und zurück ohne visibilitychange: nächstes Ereignis ist die Null', () => {
+  it('focus lost and back without visibilitychange: the next event is the zero', () => {
     const s = setup({ phase: 'play' });
     s.angle(0); s.angle(10);
     s.focus();
@@ -170,17 +170,17 @@ describe('createTilt', () => {
     s.angle(65); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('Drehung: Ereignis kommt zuerst mit neuer Ausrichtung, dann poll', () => {
+  it('rotation: the event arrives first with the new orientation, then poll', () => {
     const s = setup({ phase: 'play' });
-    s.raw(30, 0); s.t.poll();          // Querformat: beta 30 ist die Null
+    s.raw(30, 0); s.t.poll();          // landscape: beta 30 is the zero
     s.setOrientation('portrait-primary');
-    s.raw(0, 0);                       // Hochformat, gamma 0 (Haltung ruhig)
+    s.raw(0, 0);                       // portrait, gamma 0 (pose steady)
     s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
     s.raw(0, 0); s.t.poll();
     expect(s.inputs[0].axis).toBe(0);
   });
-  it('Drehung: poll zuerst, dann das erste Ereignis der neuen Ausrichtung ist die Null', () => {
+  it('rotation: poll first, then the first event of the new orientation is the zero', () => {
     const s = setup({ phase: 'play' });
     s.raw(30, 0); s.t.poll();
     s.setOrientation('portrait-primary');
@@ -190,7 +190,7 @@ describe('createTilt', () => {
     s.raw(0, 20); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('Turnier: Sensor steuert nur die Tilt-Seite, bei Konflikt nur Seite 1', () => {
+  it('tournament: the sensor drives only the tilt side, on a conflict only side 1', () => {
     const s = setup({ devs: ['touch', 'tilt'], phase: 'play', tournament: true });
     s.inputs[0].axis = 0.4;
     s.angle(0); s.angle(30); s.t.poll();
