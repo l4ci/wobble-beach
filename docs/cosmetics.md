@@ -55,7 +55,7 @@ All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leavin
 <a id="kontaktbogen-und-qualitätsprüfung"></a>
 ## Contact sheet and quality checks
 
-`pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.
+`pnpm asset:sheet <teil-id>` (default output `tmp/asset-sheets/<teil-id>.png`, a gitignored scratch path) shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. Never commit the sheet (AGENTS.md, Verification); name its scratch path in the PR body. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.
 
 <a id="preisbänder-und-farbleiter"></a>
 ## Price bands and color ladder
