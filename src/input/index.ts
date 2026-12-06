@@ -59,6 +59,6 @@ export function attachInput(rawHost: InputHost): InputApi {
     },
     // Alle Eingaben zurücksetzen (z. B. beim Öffnen des Menüs)
     resetAll,
-    pad: { capture: pad.capture, state: pad.state },
+    pad: { pollMenu: () => { if (host.menuOpen()) pad.poll(); }, capture: pad.capture, state: pad.state },
   };
 }

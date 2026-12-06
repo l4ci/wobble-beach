@@ -115,6 +115,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
     zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,
     cancelZoomBar: () => h.profileScreens.zoomBar.cancel(),
+    pollReplayMenu: inputApi.pad.pollMenu,
     renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,

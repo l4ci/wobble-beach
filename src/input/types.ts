@@ -102,6 +102,8 @@ export interface InputApi {
   tilt: TiltControl;
   /** Gamepad rebinding (#838): capture the next fresh standard-pad press; `state` tells the UI whether a pad can be bound. */
   pad: {
+    /** Menu actions only, without live input sampling or tilt polling. */
+    pollMenu(): void;
     capture(onButton: (index: number) => void, onCancel: () => void): () => void;
     state(): { connected: boolean; standard: boolean };
   };
