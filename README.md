@@ -21,7 +21,7 @@ pnpm test:visual:refs  # regenerate reference images (separate commit)
 pnpm typecheck    # tsc --noEmit
 pnpm check        # typecheck + test + build
 pnpm gen:golden   # regenerate golden fixtures
-pnpm asset:sheet <teil-id>  # compact contact sheet with quality check
+pnpm asset:sheet <part-id>  # compact contact sheet with quality check
 ```
 
 ## Contents
