@@ -1,8 +1,8 @@
 import { LEVEL_STEP } from '../data/economy';
 
-/** XP, ab denen `level` beginnt. */
+/** XP at which `level` begins. */
 export function thresholdFor(level: number): number { return LEVEL_STEP * (level - 1) ** 2; }
-/** Größtes Level, dessen Schwelle ≤ xp ist. Abgeleitet, nie gespeichert. */
+/** Highest level whose threshold is ≤ xp. Derived, never stored. */
 export function levelFor(xp: number): number {
   let l = Math.floor(Math.sqrt(Math.max(0, xp) / LEVEL_STEP)) + 1;
   while (thresholdFor(l + 1) <= xp) l++;

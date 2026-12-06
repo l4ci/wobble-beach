@@ -1,4 +1,4 @@
-// Deutsche Texte der Datenmodule (Quips, Namen, Länder, Erfolge, Farben). Quelle der Schlüssel.
+// German texts of the data modules (quips, names, countries, achievements, colours). Source of the keys.
 import { deCountries } from './countries';
 export const deData = {
   ...deCountries,

@@ -3,6 +3,8 @@ import type { ReplayViewerUi } from '../contracts/replay';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
+import { icon } from '../components/icon';
+import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 import { insertScreen, type ScreenHandle } from './types';
 import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
 import { REPLAY_VIEWER_DEF } from './defs';
@@ -10,7 +12,7 @@ import { REPLAY_VIEWER_DEF } from './defs';
 export { REPLAY_VIEWER_DEF } from './defs';
 const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden aria-label="Replay">
   ${controlBarHtml({
-    heading: '<strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output>',
+    heading: '<strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output><button id="replay-hide" class="btn" aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.hideControls"><span aria-hidden="true">⌄</span></button>',
     body: `<div id="replay-timeline" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="screens.replayViewer.timeline">
       <div id="replay-progress"></div><div id="replay-marks"></div><span id="replay-thumb"></span>
     </div>`,
@@ -20,6 +22,7 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
       <button id="replay-close" class="btn" data-i18n="screens.common.back"></button>`,
     footer: '<p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
   })}
+  <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>
 </section>`;
 export function replayTime(tick: number): string {
   const seconds = Math.floor(tick / 60);
@@ -39,12 +42,26 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
   let heldButton: HTMLElement | null = null;
   let repeated = false, dragging = false;
   let marksDoc: unknown;
+  const bar = el.querySelector<HTMLElement>('.control-bar')!;
+  let controlsHidden = false;
+  function setControlsHidden(hidden: boolean, focus = false): void {
+    cancelHold(); heldButton = null; dragging = false;
+    controlsHidden = hidden; bar.hidden = hidden; $('replay-show').hidden = !hidden;
+    if (focus) $(hidden ? 'replay-show' : 'replay-hide').focus({ preventScroll: true });
+  }
+  $('replay-hide').addEventListener('click', () => setControlsHidden(true, true));
+  $('replay-show').addEventListener('click', () => setControlsHidden(false, true));
+  // Visibility belongs to this visit, including Back/URL navigation and reopening the same document.
+  new MutationObserver(() => setControlsHidden(false)).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  setControlsHidden(false);
   function cancelHold(): void { clearTimeout(delay); clearInterval(hold); delay = undefined; hold = undefined; }
   function jump(direction: number): void { if (el.hidden) { cancelHold(); return; } playback.step(direction * 300); render(); }
   function toggle(): void { playback.toggle(); render(); }
   function render(): void {
     const p = playback.view;
     applyI18n(el);
+    $('replay-hide').title = `${t('screens.replayViewer.hideControls')} (H)`;
+    $('replay-show').title = `${t('screens.replayViewer.showControls')} (H)`;
     const toggleLabel = t(p.playing ? 'screens.replayViewer.pause' : 'screens.replayViewer.play');
     if ($('replay-toggle').textContent !== toggleLabel) $('replay-toggle').textContent = toggleLabel;
     $('replay-toggle').setAttribute('aria-pressed', String(p.playing));
@@ -96,7 +113,13 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
   $('replay-close').addEventListener('click', () => { cancelHold(); playback.close(); ctx.actions.openReplays(); });
   // Capture before the global game/menu keyboard adapter; prevent native Space from double-clicking a focused button.
   window.addEventListener('keydown', e => {
-    if (el.hidden || !['Space', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) return;
+    if (el.hidden) return;
+    if (e.code === 'KeyH' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat) setControlsHidden(!controlsHidden, true);
+      return;
+    }
+    if (!['Space', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (playback.view.loading) return;
     if (e.code === 'Space') { if (!e.repeat) toggle(); }

@@ -45,17 +45,17 @@ describe('no game-supplied emoji', () => {
   });
 });
 
-describe('showIdentity: false (lokal, ein Gast)', () => {
+describe('showIdentity: false (local, one guest)', () => {
   const hidden = { showLevel: true, showIdentity: false };
-  it('zeigt nur den Namen, ohne Flagge und Level-Platzhalter', () => {
+  it('shows only the name, without flag and level placeholder', () => {
     expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toEqual({ mark: null, text: 'Volker' });
     expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toEqual({ mark: null, text: 'Gast' });
   });
-  it('gesprochen: kein „Land unbekannt“ und keine Stufe', () => {
+  it('spoken: no „Land unbekannt“ and no level', () => {
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
   });
-  it('Bots bleiben unverändert', () => {
+  it('bots stay unchanged', () => {
     expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, hidden)).toEqual({ mark: { kind: 'bot' }, text: 'BeachBob (Schwer)' });
   });
 });

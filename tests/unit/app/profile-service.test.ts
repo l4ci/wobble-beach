@@ -602,10 +602,10 @@ describe('online statistics count the played rules, not the local settings', () 
   });
 });
 
-describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankündigung', () => {
+describe('level-up (#73 AC-4): the reward card is the only announcement', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
 
-  it('ein Spiel über die Levelschwelle stellt keinen ⭐-Toast in die Warteschlange', async () => {
+  it('a game across the level threshold queues no ⭐ toast', async () => {
     S.mode = 'bot'; S.level = 1; S.setsMode = 1;
     const p = createProfile({ name: 'Lea', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.stats[p.id].xp = 99;
@@ -619,7 +619,7 @@ describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankünd
   });
 });
 
-describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
+describe('purist mode (#81 AC-5): hide, do not switch off', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
   afterEach(() => { S.purist = false; });
 
@@ -636,7 +636,7 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
     return { stored: encodeStats(await repo.loadStats(p.id)), shown: shown.length };
   };
 
-  it('gespeichertes Stats-Dokument nach einem Spiel ist in beiden Modi byte-gleich, Toasts nur ohne Modus', async () => {
+  it('saved stats document after a game is byte-identical in both modes, toasts only without the mode', async () => {
     const off = await play(false);
     vi.restoreAllMocks();
     const on = await play(true);
@@ -646,19 +646,19 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
     expect(JSON.parse(on.stored).xp).toBeGreaterThan(0);
   });
 
-  it('Einschalten, während Toasts anstehen, unterdrückt sie beim Anzeigen; Werte bleiben', async () => {
+  it('switching on while toasts are pending suppresses them on display; values stay', async () => {
     S.purist = false; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
     const p = createProfile({ name: 'Quin', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.match.score = [15, 9]; S.match.sets = [1, 0];
     vi.mocked(toast).mockClear();
     recordProfileGame(0, ST);
-    S.purist = true;   // nach dem Spiel, vor dem Anzeigen
+    S.purist = true;   // after the game, before display
     await afterToasts();
     const msgs = vi.mocked(toast).mock.calls.map(c => c[0]);
     expect(msgs.length).toBeGreaterThan(0);
     for (const m of msgs) expect(typeof m !== 'string' && m.show ? m.show() : true).toBe(false);
     expect(S.stats[p.id].xp).toBeGreaterThan(0);
-    S.purist = false;   // AC-6: Toasts wären wieder erlaubt
+    S.purist = false;   // AC-6: toasts would be allowed again
     expect(msgs.some(m => typeof m !== 'string' && m.show?.())).toBe(true);
   });
 });
@@ -780,14 +780,14 @@ describe('last profile deletion', () => {
   });
 });
 
-describe('Inventar: Vorschau und Direktkauf (#96)', () => {
+describe('inventory: preview and direct purchase (#96)', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   const setup = () => {
     const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.stats[p.id].gold = 500; S.stats[p.id].goldEarned = 500;
     return p;
   };
-  it('preview schreibt nur die Menüfigur: kein Save, Profil-Skin unverändert', async () => {
+  it('preview writes only the menu figure: no save, profile skin unchanged', async () => {
     const p = setup();
     const save = vi.spyOn(repo, 'saveProfiles');
     profileActions.preview('cap:rot');
@@ -797,7 +797,7 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     profileActions.clearPreview();
     expect(S.skins[0]).toEqual(p.skin);
   });
-  it('Kauf + equip speichert Profil und Statistik, das Profil trägt das Item', async () => {
+  it('buy + equip saves profile and stats, the profile wears the item', async () => {
     const p = setup();
     profileActions.preview('cap:rot');
     void buyItem('cap:rot'); profileActions.equip('cap:rot');
@@ -807,16 +807,16 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     expect((await repo.loadStats(p.id))?.gold).toBe(440);
     expect(S.skins[0].parts).toContain('cap:rot');
   });
-  it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
+  it('buyItem does not throw on too little gold or ownership, it returns false without change', () => {
     const p = setup();
     vi.mocked(toast).mockClear();
     expect(buyItem('cap:rot')).toBe(true);
     // #1715: a bought cap shows the head-top category icon, not a generic shopping mark.
     expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'cosmetic:cap', title: t('screens.shop.toastBought') }));
-    expect(buyItem('cap:rot')).toBe(false);   // schon besessen
+    expect(buyItem('cap:rot')).toBe(false);   // already owned
     const other = ITEMS.find(i => i.price > 0 && !p.inventory.includes(i.id))!;
     S.stats[p.id].gold = 0;
-    expect(buyItem(other.id)).toBe(false);   // zu wenig Gold
+    expect(buyItem(other.id)).toBe(false);   // too little gold
     expect(p.inventory).not.toContain(other.id);
     expect(S.stats[p.id].gold).toBe(0);
   });

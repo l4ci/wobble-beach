@@ -50,7 +50,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   const twoHumans = () => host.env.twoHumans();
   const mp0 = () => mousePlayer(host.env);
 
-  canvas.addEventListener('pointerdown', () => { beep(0.001, 0.01); });   // Audio-Unlock
+  canvas.addEventListener('pointerdown', () => { beep(0.001, 0.01); });   // audio unlock
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
@@ -58,7 +58,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (tg.closest('#app-controls, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud')) return;
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
-      // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
+      // Free menu: a click on the scene (not on a control) triggers the small effects
       if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) { host.menuSceneClick?.(point.x, point.y); host.sceneFxAt(point.x, point.y, true, e.pointerType); }
       return;
     }
@@ -88,7 +88,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     }
   }, { passive: false });
 
-  // Pointer-Lock: Maus gecaptured
+  // Pointer lock: mouse captured
   let mouseLocked = false, lockX = 200;
   document.addEventListener('pointerlockchange', () => {
     mouseLocked = document.pointerLockElement === canvas;
@@ -121,7 +121,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       if (e.pointerId === mouseSides[si].dragId) {
         const sd = mouseSides[si];
         sd.moved = mouseDragMoved(sd, e.clientX, e.clientY);
-        // Rechte Taste während gehaltener linker Taste: kommt als pointermove mit gesetztem Button-Bit
+        // Right button while the left is held: arrives as pointermove with the button bit set
         const rightNow = (e.buttons & 2) !== 0;
         if (rightNow && rightOwner < 0) rightDown(si, e.clientX, e.clientY);
         if (!rightNow && rightOwner === si) rightUp();
@@ -140,7 +140,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     for (let si = 0; si < 2; si++) {
       const sd = sides[si];
       if (e.pointerId === sd.stickId) {
-        // kurzes Tippen ohne Ziehen = Sprung (im 2-Spieler-Modus)
+        // a short tap without dragging = jump (in 2-player mode)
         if (stickTapJump(sd, twoHumans(), performance.now())) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
         stickRelease(si);
       }
@@ -163,13 +163,13 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('pointerup', pointerEnd);
   addEventListener('pointercancel', pointerEnd);
   addEventListener('blur', e => {
-    if (e.target === window) host.autoPause();   // blur von INPUT-Feldern bubbelt nicht, trotzdem nur window zählen
+    if (e.target === window) host.autoPause();   // blur of INPUT fields does not bubble; still count only window
     core.resetAll?.();
     for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { core.resetAll?.(); host.autoPause(); } });
 
-  // Doppeltippen soll nichts markieren oder zoomen
+  // a double tap must not select or zoom
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });
   addEventListener('selectstart', e => e.preventDefault());
   addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); }, { passive: false });

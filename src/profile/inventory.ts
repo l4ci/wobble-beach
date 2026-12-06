@@ -9,7 +9,7 @@ import { setLoadoutIds } from './cosmetic-sets';
 
 const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
 
-/** Item-ID im Slot, den das Profil gerade trägt (Kopfform immer, Teile nur wenn gesetzt). */
+/** Item id in the slot the profile currently wears (head shape always, parts only when set). */
 export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
   if (slot === 'headShape') return skin.id;
   return skin.parts.find((id) => slotOf(id) === slot) ?? null;
@@ -21,7 +21,7 @@ export function wornIn(skin: SkinRef, slot: ItemSlot): string | null {
   return equippedIn(skin, slot);
 }
 
-/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Haar und Kopfform schließen sich aus: Haar setzt den Standardkopf, eine Kopfform entfernt das Haar. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
+/** New skin with the item; replaces what sat in the same slot. Hair and head shape exclude each other: hair sets the default head, a head shape removes the hair. Checks no ownership (preview); throws on an unknown item. */
 export function withItem(skin: SkinRef, itemId: string): SkinRef {
   const item = itemById(itemId);
   if (!item) throw new Error(`unknown item: ${itemId}`);
@@ -29,7 +29,7 @@ export function withItem(skin: SkinRef, itemId: string): SkinRef {
   return exclusiveHead({ id: skin.id, parts: [...skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] });
 }
 
-/** Wie `withItem`, aber nur für besessene Items. Wirft bei nicht besessenem oder unbekanntem Item. */
+/** Like `withItem`, but only for owned items. Throws on an unowned or unknown item. */
 export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): SkinRef {
   if (!itemById(itemId) || !p.inventory.includes(itemId)) throw new Error(`not owned: ${itemId}`);
   return withItem(p.skin, itemId);
@@ -47,7 +47,7 @@ export function equipSet(p: Pick<Profile, 'inventory'>, setId: string): { skin: 
   };
 }
 
-/** Neuer Skin ohne Item im Slot. Die Kopfform fällt auf den freien Standard zurück. */
+/** New skin without an item in the slot. The head shape falls back to the free default. */
 export function unequip(p: Pick<Profile, 'skin'>, slot: ItemSlot): SkinRef {
   if (slot === 'headShape') return { id: defaultSkinRef().id, parts: [...p.skin.parts] };
   return { id: p.skin.id, parts: p.skin.parts.filter((id) => slotOf(id) !== slot) };

@@ -55,7 +55,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
 const rankLabel = (rank: number | { idleDays: number }): string => typeof rank === 'number' ? t('screens.profile.rank', { rank }) : t('screens.profile.rankInactive');
 const rankTitle = (rank: number | { idleDays: number }): string => typeof rank === 'number' ? '' : ` title="${esc(t('screens.leaderboard.meInactive', { days: rank.idleDays }))}"`;
 
-/** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
+/** Profile header: ring, name, progress bar and the rest to the next level. */
 /** `rank`: the leaderboard position or the inactive standing (#1699), shown only when given, as a button that opens the leaderboard. */
 export function profileHeader(profile: Profile, xp: number, rank?: number | { idleDays: number } | null): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10, m = nextMilestone(level);
@@ -74,7 +74,7 @@ export function profileRank(view: LeaderboardView | null, boardProfileId: string
   return reply.me.state === 'listed' ? reply.me.row.rank : null;
 }
 
-/** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */
+/** Title of the player overlay: the pill header names the player; purist mode has no pill and shows the plain player title. */
 export function playerTitle(progression: boolean): string {
   return progression ? '' : t('screens.title.player');
 }
@@ -90,7 +90,7 @@ export function renderCountrySelect(sel: HTMLSelectElement, value: string, previ
 /** The drawn flag of the selected country next to the picker. */
 export function showFlagPreview(preview: HTMLElement, code: string): void { preview.innerHTML = flagIcon(flagCode(code)); }
 
-/** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = ohne Level-Ring (Puristen-Modus). */
+/** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = no level ring (purist mode). */
 export function updateProfileButton(profile: Profile | null, xp: number | null): void {
   if (!profile) return;
   const pill = $('m-profile1');
@@ -108,7 +108,7 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
 export type ProfileTab = 'settings' | 'account' | 'invite';
 
 /**
- * The tab a request lands on: Konto needs the account service, and without a profile it is the only tab (an e-mail link can
+ * The tab a request lands on: the account tab needs the account service, and without a profile it is the only tab (an e-mail link can
  * arrive before onboarding). `invite`: the invite tab is offered (#1703: signed in and not Purist), else it lands on settings.
  */
 export function resolveProfileTab(next: ProfileTab, accountEnabled: boolean, hasProfile: boolean, invite = false): ProfileTab {
@@ -117,7 +117,7 @@ export function resolveProfileTab(next: ProfileTab, accountEnabled: boolean, has
   return next === 'account' && !accountEnabled ? 'settings' : next;
 }
 
-/** One tab per available pane; the invite tab (#1703) follows Konto and needs it. */
+/** One tab per available pane; the invite tab (#1703) follows the account tab and needs it. */
 export function profileTabs(hasProfile: boolean, accountEnabled: boolean, invite = false): { id: ProfileTab; label: string; controls: string; elId: string }[] {
   return [
     ...(hasProfile ? [{ id: 'settings' as const, label: t('screens.title.profile'), controls: 'pf-pane-settings', elId: 'pf-tab-settings' }] : []),
@@ -150,7 +150,7 @@ export interface ProfileHandle extends ScreenHandle {
   onTabChange?: (tab: ProfileTab) => void;
   /** Close the profile and return to its opener (step2/tour/main menu); the app's close rules call it last. */
   close(): void;
-  /** Re-render the Konto tab after an account change, only while it is visible; the invite tab comes or goes with the session. */
+  /** Re-render the account tab after an account change, only while it is visible; the invite tab comes or goes with the session. */
   renderAccount(): void;
   /** Re-render the invite tab after its invitations were read, only while it is visible. */
   renderInvite(): void;
@@ -179,7 +179,7 @@ export interface ProfilePorts extends AccountPorts {
   session: SessionView;
 }
 
-/** `close` runs for "Schließen" and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
+/** `close` runs for the Close button and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
 export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   mountHelpTip($('pf-board-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
@@ -196,14 +196,14 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   let profileFrom: ProfileFrom = 'step1';
   let shownHead: string | null = null;
 
-  /** Texte, die von der Sprache abhängen (Titel, Schließen-Knopf, Löschen-Satz). */
+  /** Texts that depend on the language (title, Close button, delete sentence). */
   function renderTabTexts(): void {
     if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
     $('pf-back').textContent = t('screens.common.close');
     if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
   }
   function renderHead(): void {
-    const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
+    const on = ctx.query.features.progression && !!s.profile;   // purist mode: no level header
     $('pf-head').style.display = on ? '' : 'none';
     if (!on) return;
     const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
@@ -222,9 +222,9 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (pfTab === 'account') accountTab.render();
     if (pfTab === 'invite') inviteTab.render();
     const profile = s.profile;
-    // An e-mail link can arrive before onboarding: only the Konto tab exists then.
+    // An e-mail link can arrive before onboarding: only the account tab exists then.
     if (!profile) { renderTabTexts(); renderHead(); return; }
-    // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
+    // switch / create profile: not mid-game (the active player would change)
     const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
     if (canSwitch) {

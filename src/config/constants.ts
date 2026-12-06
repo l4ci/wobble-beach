@@ -1,17 +1,17 @@
 export const W = 800, H = 600, GROUND = 500;
-export const INK = '#1d2340';   // Umriss-Farbe im Jelly-Stil (wie --ink im Menü)
+export const INK = '#1d2340';   // Jelly-style outline colour (like --ink in the menu)
 export const NET_X = 400, NET_W = 14, NET_TOP = 318;
 export const BALL_R0 = 28, BALL_G0 = 0.28, HIT_SPEED = 13.2, MAX_FALL = 18;
 export const BLOB_R_LOW = 31, BLOB_R_UP = 23, BLOB_LOW_Y = 31, BLOB_UP_Y = 70;
 export const BLOB_SPEED = 5.46, BLOB_JUMP = -14.2, BLOB_G0 = 0.62, BLOB_G_HOLD0 = 0.42;
 export const DEFAULT_MAX_TOUCHES = 3;
-/** Sentinel der Berührungsgrenze im Eigenen Modus: so viele Berührungen gelten als unbegrenzt (mit den Regelfeldern in `@wobble/shared`). */
+/** Touch-limit sentinel in Custom mode: this many touches counts as unlimited (with the rule fields in `@wobble/shared`). */
 export { TOUCHES_UNLIMITED } from '@wobble/shared/protocol';
-/** Simulationsschritte pro Sekunde (Tempo-Faktor 1). */
+/** Simulation steps per second (speed factor 1). */
 export const TICK_HZ = 60;
-/** Mindestvorsprung bei Verlängerung: Ein Satz endet erst bei so vielen Punkten Abstand. */
+/** Minimum lead in overtime: a set ends only at this many points apart. */
 export const DEUCE_MARGIN = 2;
-/** Neigungssteuerung (#132): Winkel gegen die Neutrallage, bis zu dem die Figur steht (Totzone) bzw. voll läuft (Vollausschlag). */
+/** Tilt control (#132): angle from the neutral position up to which the figure stands still (dead zone) or runs at full speed (full deflection). */
 export const TILT_DEAD_DEG = 3;
 export const TILT_FULL_DEG = 15;
 /** Effects volume steps 0 (silent) to 10 (full); full is the loudness before the setting existed. */

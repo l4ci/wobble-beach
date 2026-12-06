@@ -2,7 +2,7 @@ import { wrapBand } from '../wrap-band';
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 
-/** Ledergürtel an der Taille mit schlichter, mittiger Schnalle. Symmetrisch, braucht kein `facing`. */
+/** Leather belt at the waist with a plain, centred buckle. Symmetric, needs no `facing`. */
 export const leatherbelt: SkinPart = {
   id: 'leatherbelt',
   anchor: 'body', swatch: '#c58b4a',

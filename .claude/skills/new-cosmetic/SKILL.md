@@ -3,78 +3,78 @@ name: new-cosmetic
 description: Use when adding a new cosmetic item (hat, hair, mustache, eyes, glasses, belt, ...) to Wobble Beach, or a color variant of an existing part. Guides from description to a registered, fit-checked part with catalog images and a contact sheet for the PR.
 ---
 
-# Neues Cosmetic anlegen
+# Add a new cosmetic
 
-Ein Overlay-Teil = ein exportiertes `SkinPart` in `src/render/skins/parts/<id>.ts` plus Datensatz in `cosmetic-records.ts`; die Zeichnung wird automatisch entdeckt. Vorlage je Slot:
+Overlay part = exported `SkinPart` in `src/render/skins/parts/<id>.ts` plus a record in `cosmetic-records.ts`; the drawing is auto-discovered. Template per slot:
 `head-top` → `parts/cap.ts`, `hair` → `parts/hair.ts`, `mouth` → `parts/mustache.ts`, `eye-line` → `parts/sunglasses.ts`, `neck` → `parts/lei.ts`, `body` → `parts/leatherbelt.ts`.
 
-Augen sind ein eigener Produktpfad: Slot `eyes`, `EyeStyle` in `src/render/skins/eyes.ts`, Auflösung über `eyesForItem`/`Skin.eyes`. Sie ersetzen die Augen in `drawFace` und sind keine `SkinPart`-Overlays. `eye-line` bleibt der bestehende technische Brillen-Slot mit unveränderten Sonnenbrillen-IDs; die Oberfläche nennt ihn Brille/Glasses.
+Eyes are a separate path: slot `eyes`, `EyeStyle` in `src/render/skins/eyes.ts`, resolved via `eyesForItem`/`Skin.eyes`. They replace the eyes in `drawFace`; not `SkinPart` overlays. `eye-line` stays the technical glasses slot with unchanged sunglasses IDs; the UI calls it Brille/Glasses.
 
-## 1. Slot und Rahmen wählen
+## 1. Choose slot and frame
 
-| Slot / Anker | Ursprung des Teils | Rahmen (Anker-px, `SLOT_FRAMES` in `src/render/skins/fit.ts`) |
+| Slot / anchor | Part origin | Frame (anchor px, `SLOT_FRAMES` in `src/render/skins/fit.ts`) |
 | --- | --- | --- |
-| `head-top`, `hair` | Kopfscheitel | hair x ±34, y −12…38; head-top x ±48, y −42…18 |
-| `eye-line` | Mitte zwischen den Augen, Blickseite | x ±24, y −10…8 |
-| `eyes` (kein eigener Anker) | Augen im vorhandenen `eye-line`-Gesichtsframe | Augenzeichnung innerhalb des bestehenden Augenlinien-Rahmens |
-| `mouth` | 12 px unter der Augenlinie | x ±18, y −8…14 |
-| `neck` | Hals, bisheriger Schmuckanker | x ±30, y −6…14 |
-| `body` | Körper, 10 Ruhepixel unter dem Hals | x ±42, y −16…44 (bis zum Fußpunkt; Platz für spätere Kleidung) |
+| `head-top`, `hair` | crown of the head | hair x ±34, y −12…38; head-top x ±48, y −42…18 |
+| `eye-line` | between the eyes, facing side | x ±24, y −10…8 |
+| `eyes` (no own anchor) | eyes in the existing `eye-line` face frame | eye drawing inside the existing eye-line frame |
+| `mouth` | 12 px below the eye line | x ±18, y −8…14 |
+| `neck` | neck, former jewellery anchor | x ±30, y −6…14 |
+| `body` | body, 10 rest pixels below the neck | x ±42, y −16…44 (down to the foot point; room for future clothing) |
 
-Hals übernimmt den bisherigen Schmuckrahmen unverändert. Körper liegt bei `(mx, −42)`, Hals bei `(mx, −52)`; Körperteile werden vor Halsschmuck gezeichnet.
+Neck keeps the former jewellery frame. Body sits at `(mx, −42)`, neck at `(mx, −52)`; body parts draw before neck jewellery.
 
-Die Zahlen sind die Hülle der vorhandenen Teile; der neue Körperrahmen reserviert außerdem Platz für Kleidung bis zum Boden. Zeichne innerhalb; weite den Rahmen nicht auf, nur damit ein Teil passt.
+The numbers envelop existing parts; the body frame also reserves room for clothing down to the ground. Draw inside; never widen a frame to fit a part.
 
-## 2. Teil schreiben
+## 2. Write the part
 
 - `export const <id>: SkinPart = { id, anchor, swatch, draw(ctx, f) { … } }`.
-- Beginne mit `ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);` und ende mit `ctx.restore()`. Nur so folgt das Teil der Verformung.
-- Farben: `f.tint?.fill ?? <Standardfarbe>`, `f.tint?.edge ?? <Standardkante>`. Kein `globalAlpha`.
-- `swatch`: Punktfarbe der Basisvariante in Umkleide und Shop, die Standardfarbe aus derselben Konstante wie in `draw` (`const FILL = '#…'`, dann `swatch: FILL`). `tests/unit/ui/cosmetic-swatch.test.ts` prüft, dass das Teil diese Farbe zeichnet. Augen setzen `swatch` in `EYE_STYLES`.
-- Gerichtete Teile spiegeln mit `f.facing` (+1 Blick rechts, −1 links); symmetrische Teile brauchen es nicht.
-- Teile dürfen über die Kollisionskreise ragen. `sim/` kennt Skins nicht, importiere nichts aus `sim` oder `game`.
+- Start with `ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);` and end with `ctx.restore()`, so the part follows the deformation.
+- Colors: `f.tint?.fill ?? <default color>`, `f.tint?.edge ?? <default edge>`. No `globalAlpha`.
+- `swatch`: base-variant dot color in locker room and shop, from the same constant as the `draw` default (`const FILL = '#…'`, then `swatch: FILL`); `tests/unit/ui/cosmetic-swatch.test.ts` checks the part draws it. Eyes set `swatch` in `EYE_STYLES`.
+- Directional parts mirror with `f.facing` (+1 right, −1 left); symmetric parts skip it.
+- Parts may extend past the collision circles; import nothing from `sim` or `game` (skins are render data, see `AGENTS.md`).
 
-Für Augen: Eine `EyeStyle.draw` zeichnet ein Auge in lokalen Koordinaten; `drawFace` setzt Position, Skalierung, Kopfneigung und den vorhandenen Blickversatz `gx/gy`. Gestalte `neutral`, `jump`, `smash`, `lost`, `cheer` ausdrücklich. Die Form bleibt auch bei Jubel erkennbar; geschlossene Augen brauchen keine erfundene Pupille. Nur die Augenzeichnung ändern, nie den Mund oder den Standardpfad ohne `Skin.eyes`. Farben aus `f.tint`; die Basisfarbe muss sich von allen verkauften Varianten unterscheiden.
+Eyes: an `EyeStyle.draw` draws one eye in local coordinates; `drawFace` sets position, scale, head tilt and the existing gaze offset `gx/gy`. Design `neutral`, `jump`, `smash`, `lost`, `cheer` explicitly. Shape stays recognizable when cheering; closed eyes get no invented pupil. Change only the eye drawing, never the mouth or the default path without `Skin.eyes`. Colors from `f.tint`; the base color must differ from every sold variant.
 
-## 3. Registrieren (alle Stellen, nichts raten)
+## 3. Register (every place, guess nothing)
 
-Alle Katalogdaten eines Items stehen in einem Datensatz (#1431). Ein neues Teil braucht genau diese Stellen:
+An item's catalog data lives in one record (#1431). A new part needs exactly:
 
-1. Overlay-Zeichnungen als `SkinPart` aus `src/render/skins/parts/*.ts` exportieren (Schritt 2). `registry.ts` lädt diese Module per eager `import.meta.glob` und baut `PARTS` anhand von `part.id`; keine Import- oder Teileliste von Hand pflegen. Mehrere Teile pro Datei sind möglich. Exporte ohne Teil-Form (`id`, gültiger `anchor`, `swatch`, `draw`) wie `beginHat` oder `*_BASE` werden ignoriert; doppelte Teil-IDs brechen das Laden ab. Die Reihenfolge dieses Zeichenindex ist kein Katalogvertrag. Augen weiterhin in `EYE_STYLES` (`eyes.ts`), Kopfformen in `HEAD_SHAPES` (`head-shapes.ts`) registrieren.
-2. `src/data/cosmetic-records.ts`: eine Zeile in `COSMETICS`, an der Stelle, an der das Teil in Umkleide und Shop stehen soll:
-   `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<Varianten>], tints: '<Tabelle>', rarity: '<Stufe>', season: '<Saison>', release: '<Version>' }`.
-   - `slot` muss dem `anchor` des Teils entsprechen.
-   - `variants`: Namen aus `VARIANT_COLORS` (`items.ts`, Spielerpaletten). Andere Farben über `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, Haare und Bärte, Variantenliste `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe`, `shamrock` (Tabellen in `items.ts`). Eine neue Farbtabelle kommt nach `items.ts` (`TINT_TABLES`) und in den Typ `TintTable` (`cosmetic-records.ts`).
-   - `rarity` setzt den Preis (`RARITIES` in `rarity.ts`); eine Variante mit anderer Stufe steht in `variantRarity`. Ohne `rarity` wird das Item nicht verkauft.
-   - `season` nur für saisonale Items. `release`: die nächste Version (siehe `CHANGELOG.md`).
-   - Bälle (`kind: 'ball'`) und Farben (`kind: 'color'`) haben auch einen Datensatz; ihre Reihenfolge folgt `BALL_IDS` (`src/config/balls.ts`) und `COLORS` (`src/data/colors.ts`).
-3. Die Katalogversion nicht anfassen: `CATALOGUE_VERSION` (`src/profile/shop.ts`) ist eine Prüfsumme der Verkaufstabelle und ändert sich von selbst, wenn sich ändert, was der Shop verkauft (#1949).
-4. Namen in allen Sprachen unter `src/i18n/lang/*/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`) und der Kontext in `src/i18n/context/screens.ts`.
+1. Export overlay drawings as `SkinPart` from `src/render/skins/parts/*.ts` (step 2). `registry.ts` loads them via eager `import.meta.glob` and builds `PARTS` by `part.id`; no hand-kept import or part list. Several parts per file are fine. Exports without part shape (`id`, valid `anchor`, `swatch`, `draw`), e.g. `beginHat` or `*_BASE`, are ignored; duplicate IDs abort loading. This drawing index order is no catalog contract. Register eyes in `EYE_STYLES` (`eyes.ts`) and head shapes in `HEAD_SHAPES` (`head-shapes.ts`).
+2. `src/data/cosmetic-records.ts`: one line in `COSMETICS`, at the part's position in locker room and shop:
+   `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<variants>], tints: '<table>', rarity: '<tier>', season: '<season>', release: '<version>' }`.
+   - `slot` must match the part's `anchor`.
+   - `variants`: names from `VARIANT_COLORS` (`items.ts`, player palettes). Other colors via `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, hair and beards, variant list `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe`, `shamrock` (tables in `items.ts`). A new color table goes into `items.ts` (`TINT_TABLES`) and the `TintTable` type (`cosmetic-records.ts`).
+   - `rarity` sets the price (`RARITIES` in `rarity.ts`); a variant with a different tier goes in `variantRarity`. Without `rarity` the item is not sold.
+   - `season` only for seasonal items. `release`: the next version (see `CHANGELOG.md`).
+   - Balls (`kind: 'ball'`) and colors (`kind: 'color'`) have records too; their order follows `BALL_IDS` (`src/config/balls.ts`) and `COLORS` (`src/data/colors.ts`).
+3. Leave the catalog version alone: `CATALOGUE_VERSION` (`src/profile/shop.ts`) is a checksum of the sales table and changes by itself with what the shop sells (#1949).
+4. Names in all languages under `src/i18n/lang/*/screens.ts` (`screens.item.*`, if needed `screens.variant.*`) and the context in `src/i18n/context/screens.ts`.
 
-Keine Testliste und keine Zeile in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` prüft Datensätze, Zeichnungen und Anker, und der UI-Library-Katalog liest die Liste direkt. Augen bleiben außerhalb der `PARTS`-Prüfung; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
+No test list, no line in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` checks records, drawings and anchors; the UI library catalog reads the list. Eyes are outside the `PARTS` check; `items.test.ts` and `tests/assets/eyes.test.mjs` check their resolution and real expression/color pixels. Add new eye families to the canvas test's shape matrix.
 
-## 4. Passform prüfen und Kontaktbogen erzeugen
+## 4. Check fit and generate the contact sheet
 
 ```
 pnpm asset:sheet <id> --out docs/asset-sheets/<id>.png
 ```
 
-Ein Befehl rendert mit dem echten Zeichencode einen kompakten PR-Streifen: 7 Verformungszustände je einmal nach rechts (Ruhe, gestaucht, gestreckt, Neigung ±, Schrumpfen, Mix), dazu die Gegenrichtung in Ruhe, jede weitere Kopfform und jede weitere Farbvariante je einmal. Sieben Kacheln pro Reihe, danach Umbruch; Messwerte stehen darunter. `wob=+0.3` ist breit/flach (gestaucht), `wob=−0.28` schmal/hoch (gestreckt). Die interne Rastermessung prüft weiterhin alle Zustände, Kopfformen, Varianten und Richtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Hals oder Körper), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
+It renders a PR strip with the real drawing code: 7 deformation states facing right (rest, squashed, stretched, tilt ±, shrink, mix), the opposite direction at rest, and every other head shape and color variant once. Seven tiles per row; measurements below. `wob=+0.3` is wide/flat (squashed), `wob=−0.28` narrow/tall (stretched). Raster measurement covers all states, head shapes, variants and directions. Open the PNG: does the part sit on head (neck, body) in every deformation, cover eyes or mouth, tilt wrongly?
 
-Bei `eyes` ergänzt derselbe Einstieg jede Variante × alle fünf Ausdrücke × beide Blickrichtungen, Sonnenbrille darüber sowie vier Blickziele. Prüfe Formcharakter auch bei Jubel und Schlafaugen im Sprung/Smash. Augen sind wie die eigentlichen Gesichtsprodukte keine Gesichtsüberdeckung durch ein Accessoire; Farbmessungen müssen die Augenzeichnung isolieren, statt Farbe über die ganze Figur zu mitteln. Bestehende Qualitätsgrenzen nicht lockern. `node --test tests/assets/eyes.test.mjs` prüft echte Augenpixel, unveränderte Münder, Blickbewegung, Standardgesichter und dieselbe Auflösung in Spiel/Kachel/Einzelbild.
+For `eyes` the same command adds every variant × all five expressions × both directions, sunglasses on top, and four gaze targets. Check shape character for cheering and sleepy eyes in jump/smash too. Eyes, like the actual face products, are no accessory covering the face; color measurements isolate the eye drawing, not the whole figure. Do not loosen existing quality limits. `node --test tests/assets/eyes.test.mjs` checks real eye pixels, unchanged mouths, gaze movement, default faces and equal resolution in game/tile/single image.
 
-Das PNG wird auch bei einem Qualitätsfehler geschrieben. Danach endet der Befehl mit Exit 1 und nennt Regel, Item und Messwert bei:
+The PNG is written even on failure; the command then exits 1 naming rule, item and value for:
 
-- Slot-Rahmen verletzt: unveränderte Bounding Box mit alpha > 0 und 1 px Toleranz, jede Variante und beide Richtungen; leere Zeichnungen sind Fehler.
-- Spiegel-Abweichung **ab 3 %**: XOR-Pixel / Vereinigungsfläche der rechten und registriert gespiegelten linken Teilmaske. Anker und Verformungsphase stimmen überein; die ruhende Zeichnung wird auf einem festen Weltpixelraster am selben Anker gemessen. Gerichtete oder im Raster asymmetrische Formen verwenden `f.facing`.
-- Farbänderung **höchstens 30 %**: Basismaskenpixel mit RGB-Abstandssumme > 30 / alle Basismaskenpixel. Jede Variante wird mit der tatsächlichen Farbe aus `partForItem` bzw. `eyesForItem` gegen die Basis geprüft, beide Richtungen. Ohne Varianten ist der Wert nicht anwendbar.
-- Ruhe-Gesichtsüberdeckung **mehr als 2 %**: Teil-/Gesichtsschnittmenge / Gesichtsfläche; Maximum aller Varianten, Richtungen und Kopfformen. Brille (`eye-line`), Mund und Augen (`eyes`) sind ausgenommen.
+- Slot frame violated: unchanged bounding box with alpha > 0 and 1 px tolerance, every variant and both directions; empty drawings are errors.
+- Mirror deviation **from 3 %**: XOR pixels / union of the right and registered mirrored left part mask, same anchor and deformation phase; the resting drawing is measured on a fixed world-pixel raster. Directional or raster-asymmetric shapes use `f.facing`.
+- Color change **at most 30 %**: base mask pixels with RGB distance sum > 30 / all base mask pixels. Each variant is checked against the base with its actual color from `partForItem` or `eyesForItem`, both directions. Not applicable without variants.
+- Rest face coverage **over 2 %**: part/face intersection / face area; maximum over all variants, directions and head shapes. Glasses (`eye-line`), mouth and eyes (`eyes`) are exempt.
 
-Spiegel-, Farb- und Überdeckungsmasken zählen alpha > 40 bei 1 Weltpixel pro Rasterpixel; Rahmenmasken behalten alpha > 0. Der Bericht zeigt Zähler/Nenner in px und Prozent, Worst-Case-Item, Zustand, Kopfform und Richtung. Körperkontakt ist Teil-/Körperschnittmenge / Teilfläche und verwendet die echte Körperfüllkontur. Extrem-Gesichtsüberdeckung und minimaler Körperkontakt stehen als **Warnungen** im Bild und Terminal; sie ändern Exit 0 nicht und haben keinen zusätzlichen Mindestwert. Grenzen nicht lockern, sondern betroffene Zeichnungen korrigieren.
+Mirror, color and coverage masks count alpha > 40 at 1 world pixel per raster pixel; frame masks keep alpha > 0. Body contact is part/body intersection / part area and uses the real body fill contour. Extreme face coverage and minimum body contact are **warnings** in image and terminal: exit stays 0, no extra minimum. Fix drawings; never loosen limits.
 
-Fehlende Registrierung, fehlende Items und ein falscher Anker/Slot bleiben ebenfalls Fehler. Nach jeder Korrektur erneut ausführen. Reale Browser-/CLI-Proben: `node tests/assets/sheet.test.mjs` und `node tests/assets/sheet-catalogue.mjs --cli`.
+Missing registration or items and a wrong anchor/slot are errors too. Rerun after each fix. Real browser/CLI probes: `node tests/assets/sheet.test.mjs` and `node tests/assets/sheet-catalogue.mjs --cli`.
 
-## 5. Einzelbilder für den Katalog erzeugen
+## 5. Generate single images for the catalog
 
 ```
 pnpm asset:item <id>
@@ -82,40 +82,24 @@ pnpm gen:docs
 pnpm gen:docs --check
 ```
 
-`asset:item` schreibt das Basis-Item und alle seine Varianten nach `docs/item-images/`; ohne Teil-ID erzeugt es den ganzen Katalog neu. Kopfform-Items funktionieren ebenfalls (z. B. `pnpm asset:item plain`). Jedes Bild zeigt die ganze orange Figur in Ruhe, mit Blick nach rechts und ohne Bodenschatten. Normale Teile verwenden die Standard-Kopfform `bumps`, Kopfform-Items ihre eigene Kontur. Randkontakt bricht die Erzeugung ab.
+`asset:item` writes the base item and all variants to `docs/item-images/`; without an ID, the whole catalog. Head-shape items work too (`pnpm asset:item plain`). Each image shows the whole orange figure at rest, facing right, no ground shadow. Normal parts use default head shape `bumps`, head-shape items their own contour. Touching the edge aborts.
 
-Öffne die Bilder und prüfe Figur, Farbe und Ausschnitt. Committe alle erzeugten PNGs zusammen mit der generierten `docs/mechanics/items.md`. Dateinamen und Markdown-URLs werden aus der Item-ID kodiert; nicht von Hand umbenennen. `gen:docs --check` prüft fehlende Dateien ohne Browser, aber keine Bildaktualität.
+Check figure, color and crop. Commit all generated PNGs together with the generated `docs/mechanics/items.md`. File names and Markdown URLs derive from the item ID; never rename by hand. `gen:docs --check` finds missing files without a browser, not stale images.
 
-## 6. Verifikation
+## 6. Verification
 
-`pnpm check && pnpm test:visual && pnpm test:engines`. Runden-Worker führen nur gezielte Checks und `rota test run fast` aus; die vollständige Matrix läuft am Merge-Gate. Browserbefehle nutzen den zugeteilten Port (`ROTA_PORT_BASE`, für Playwright zusätzlich `PORT` und `SIGNAL_PORT`). Toleranz 0.001 bleibt unverändert; beabsichtigte UI-Änderungen erneuern nur betroffene Referenzen in einem separaten PNG-Commit.
+`pnpm check && pnpm test:visual && pnpm test:engines` (rules in `AGENTS.md` "Verification"). Round workers run only targeted checks and `rota test run fast`; the merge gate runs the full matrix. Browser commands use the assigned port (`ROTA_PORT_BASE`, for Playwright also `PORT` and `SIGNAL_PORT`).
 
-## 7. Kontaktbogen im PR
+## 7. Contact sheet in the PR
 
-Committe `docs/asset-sheets/<id>.png` und binde es im PR-Body mit der Commit-URL ein, nicht mit dem Branch-Namen (bleibt nach dem Merge gültig):
+Commit `docs/asset-sheets/<id>.png` and embed it in the PR body by commit URL, not branch name (stays valid after merge):
 
 ```
-![<id> Kontaktbogen](https://github.com/l4ci/wobble-beach/blob/<commit-sha>/docs/asset-sheets/<id>.png?raw=true)
+![<id> contact sheet](https://github.com/l4ci/wobble-beach/blob/<commit-sha>/docs/asset-sheets/<id>.png?raw=true)
 ```
 
-Der Bogen gehört in jeden PR, der ein Item oder eine Variante hinzufügt.
+Every PR adding an item or variant includes the sheet.
 
-## Kopfformen
+## Head shapes
 
-Kopfformen sind keine Overlay-Teile: in `HEAD_SHAPES` als `HeadShape.arc` und
-als Datensatz mit Slot `headShape` in `COSMETICS` (`src/data/cosmetic-records.ts`) registrieren, ohne `PARTS`-Eintrag oder Part-Anker.
-`pnpm asset:sheet <kopfform-id> --out docs/asset-sheets/<kopfform-id>.png`
-zeigt die freie Kontur und jedes aktuelle Hut-/Haar-Grundteil in allen sieben
-Zuständen und beiden Richtungen. Δ in jeder Kachel zählt sichtbare Konturpixel
-gegenüber `plain`; die CLI nennt je Teil den schlechtesten Zustand. Alle Bilder
-öffnen und prüfen: sichtbare Kontur bei offenen Bändern/Frisuren ist möglich,
-ein Durchstich durch einen geschlossenen Hut braucht eine konkrete Entscheidung.
-Bestehende Kopfformen bei identischen Eingaben pixelgenau vergleichen.
-Für die bestehenden Konturen und `spiky` prüft
-`node scripts/check-head-shapes.mjs --sheet` echte Canvas-Pixel, radiale Spitzen,
-Füllung und vollständige Kombinationsabdeckung (`pnpm test:assets` ruft das Skript
-über `tests/assets/head-shapes.test.mjs` auf; Kauf, Name und Ausrüsten prüfen
-Unit-Tests und die UI-Library). Das Skript verwendet `ROTA_PORT_BASE`; die
-eingefrorenen Pixel-Hashes nur bei einer beabsichtigten Änderung der alten
-Konturen erneuern. Der Cap-Sheet-Hash ist offen (`--cap-sheet`, TODO im Skript).
-`scripts/check-body-parts.mjs` läuft ebenfalls in `pnpm test:assets`.
+Head shapes are not overlay parts: register in `HEAD_SHAPES` as `HeadShape.arc` and as a `COSMETICS` record with slot `headShape` (`src/data/cosmetic-records.ts`), no `PARTS` entry or part anchor. `pnpm asset:sheet <kopfform-id> --out docs/asset-sheets/<kopfform-id>.png` shows the bare contour and every current hat/hair base part in all seven states, both directions; Δ per tile counts visible contour pixels against `plain`. Check all images: visible contour under open bands/hairstyles is fine; poking through a closed hat needs an explicit decision. Compare existing head shapes pixel-exact on identical inputs. For the existing contours and `spiky`, `node scripts/check-head-shapes.mjs --sheet` checks real canvas pixels, radial spikes, fill and full combination coverage (run by `pnpm test:assets` via `tests/assets/head-shapes.test.mjs`; unit tests and the UI library cover purchase, name and equip). The script uses `ROTA_PORT_BASE`; renew its frozen pixel hashes only for an intended change to the old contours. The cap-sheet hash is open (`--cap-sheet`, TODO in the script). `scripts/check-body-parts.mjs` also runs in `pnpm test:assets`.

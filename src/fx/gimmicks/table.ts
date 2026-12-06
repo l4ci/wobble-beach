@@ -81,7 +81,7 @@ export const GIMMICKS = {
   octopus,
 } satisfies { [K in GimmickType]: GimmickDef<K> };
 
-/** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */
+/** Night swap, applied after the unchanged day draw: `rng.next()` use stays the same as by day. */
 export const NIGHT_SWAP: Partial<Record<GimmickType, GimmickType>> = { gulls: 'bats', swallows: 'bats', heron: 'bats', turtle: 'hedgehog' };
 /** Applied after the night swap without drawing another random value. Forced spawns bypass both tables. */
 export const SEASON_SWAP: Record<SeasonId, Partial<Record<GimmickType, GimmickType>>> = {

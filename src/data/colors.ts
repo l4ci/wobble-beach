@@ -24,8 +24,8 @@ export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' |
   | 'Lebkuchen'
   | 'Raureif';
 
-// [Füllfarbe, helle Farbe]
-// Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
+// [fill colour, light colour]
+// Order = colour gradient (wardrobe, shop, random): red → orange → yellow → green → blue → violet → pink, neutrals last. The name is stored, never the index.
 export const COLORS: Record<ColorName, readonly [string, string]> = {
   Bordeaux: ['#8b1e3f', '#d0607f'], Rot: ['#e63946', '#ff8a94'], Koralle: ['#ff6f59', '#ffb0a3'], Pfirsich: ['#ff9f6b', '#ffd2b8'],
   Orange: ['#ff7a1a', '#ffb066'], Braun: ['#8a5a2a', '#c9955c'], Sand: ['#d9b77a', '#f2deb4'], Gold: ['#d9a400', '#ffd95c'],
@@ -55,7 +55,7 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
   Raureif: ['#d6eef8', '#ffffff'],
 };
 
-/** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
+/** Fallback colour for unknown or duplicate names (like `paletteFor`); independent of the display order. */
 export const DEFAULT_COLOR: ColorName = 'Orange';
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
@@ -101,14 +101,14 @@ export function playerTextColorOnWhite(fill: string): string {
   return readableOn(fill, WHITE_L, INK_RGB);
 }
 
-/** Reihenfolge der Ausweichfarben bei Farbkonflikten: kontrastreich, unabhängig vom Farbverlauf der Anzeige (`COLORS`). */
+/** Order of fallback colours on colour clashes: high contrast, independent of the display gradient (`COLORS`). */
 const FALLBACK_ORDER: readonly ColorName[] = [
   'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle',
   'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
   'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf', 'Schneemann',
 ];
 
-/** Erste Farbe aus `pool` (Standard: alle) in `FALLBACK_ORDER`, die nicht in `taken` ist. */
+/** First colour from `pool` (default: all) in `FALLBACK_ORDER` that is not in `taken`. */
 export const fallbackColor = (taken: readonly (ColorName | string | null)[], pool: readonly ColorName[] = COLOR_NAMES): ColorName | undefined =>
   FALLBACK_ORDER.find(c => pool.includes(c) && !taken.includes(c));
 
@@ -117,10 +117,10 @@ export const COLOR_PRICES: Readonly<Record<ColorName, number>> = Object.fromEntr
   COLOR_NAMES.map(name => [name, rarityMetadata(`color:${name}`).price]),
 ) as Record<ColorName, number>;
 
-/** Immer besessene Farben; neue Profile wählen nur aus ihnen. */
+/** Always-owned colours; new profiles choose only from them. */
 export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 
-/** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
+/** Display name in the active language. The id (`Blau`, …) stays the stored value and must never be shown. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
 /** Body patterns (#1273). The shapes are render data in `render/patterns/`; data only names them. */
@@ -149,8 +149,8 @@ export type PatternId = typeof PATTERN_IDS[number];
 /** `pattern`: a patterned skin; `base` stays its dominant colour, which Purist mode and `paletteFor` use. */
 export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean; material?: 'gold' | 'snow'; pattern?: PatternId }
 
-// Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
-// Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
+// Comic palettes. line = HSL lightness of base −20 points, saturation +8 (max 100); shade = lightness −12 points.
+// Computed by hand and stored as literals. White has a fixed grey outline, black a fixed light one; light blue and mint use lightness −30 instead of −20 because −20 stays below the minimum. Pink's line sits at 1.61, just above the contrast minimum 1.6.
 export const PALETTES: Record<ColorName, Palette> = {
   Orange: { base: '#ff7a1a', line: '#b34b00', shade: '#dc5c00', patch: '#ffb066', gloss: true },
   Blau: { base: '#2f8cff', line: '#0059c8', shade: '#006cf1', patch: '#8ac2ff', gloss: true },
@@ -206,13 +206,13 @@ export function paletteFor(fill: string): Palette {
   return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES[DEFAULT_COLOR];
 }
 
-/** Haarfarbe als Füll- und Konturfarbe eines Teils. Auch Variantenfarbe (`Tint`) von Items. */
+/** Hair colour as a part's fill and outline colour. Also the variant colour (`Tint`) of items. */
 export interface HairTint { fill: string; edge: string }
 
-/** Standardhaarfarbe (Braun): so zeichnen Frisuren und Schnurrbärte ohne Variante. */
+/** Default hair colour (brown): hairstyles and moustaches without a variant draw in it. */
 export const HAIR_BASE: HairTint = { fill: '#7a4a22', edge: '#33200e' };
 
-/** Haarfarben als Varianten; Frisuren und Schnurrbärte teilen sie, damit Haar und Bart zusammenpassen. Eigene Tints, weil die Spielerpaletten kein brauchbares Haar-Schwarz oder -Blond haben. */
+/** Hair colours as variants; hairstyles and moustaches share them so hair and beard match. Own tints, because the player palettes have no usable hair black or blond. */
 export const HAIR_TINTS: Readonly<Record<string, HairTint>> = {
   schwarz: { fill: '#2a2620', edge: '#0d0b09' },
   blond: { fill: '#e8c35a', edge: '#9a7a1c' },

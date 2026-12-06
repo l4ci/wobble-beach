@@ -4,25 +4,25 @@
   /* Reading text stays selectable and copyable (#1784 F5); game chrome (canvas, sticks, buttons) keeps `none`. */
   :is(.news-article,.credits,.pause-rules),:is(.news-article,.credits,.pause-rules) *{-webkit-user-select:text;user-select:text}
   [hidden]{display:none !important}
-  /* Echte Touch-Steuerung und Starthinweis teilen sich dieselben sicheren Anker. */
+  /* Real touch controls and the start hint share the same safe anchors. */
   .stickbox,.jumpbtn,#ctrlhint,.reactbtn{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
-  /* Maße der Touch-Grafiken: echte Steuerung und Starthinweis lesen dieselben Werte. */
+  /* Sizes of the touch graphics: real controls and the start hint read the same values. */
   :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px}
-  /* Schwebende Steuerung: erscheint dort, wo man tippt */
+  /* Floating controls: appear where you tap */
   .stickbox{position:fixed;left:0;top:0;width:var(--stick-w);height:var(--stick-h);margin:calc(var(--stick-pill) * -1) 0 0 calc(var(--stick-w) / -2);border-radius:var(--stick-pill);background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);pointer-events:none;z-index:6;display:none}
   .stickbox.active,.stickbox.idle{display:block}
-  /* Sprungknopf (#344): rein visuell, nur im festen Modus ohne Auto-Ausblenden; Tippen gilt weiter der rechten Feldhälfte */
+  /* Jump button (#344): visual only, only in fixed mode without auto-hide; a tap still counts for the right court half */
   .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:var(--jump-size);height:var(--jump-size);border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);pointer-events:none;z-index:6;display:none}
   .jumpbtn.idle{display:block}
   .jumpbtn.pressed{background:rgba(255,255,255,.45);transform:scale(.96)}
-  /* Fester Modus (#344): Anker unten links statt Touchpunkt; inline left/top werden nicht gesetzt */
+  /* Fixed mode (#344): anchor at the bottom left instead of the touch point; inline left/top are not set */
   .stickbox.fixed,.stickbox.fixed.tj-stick{margin:0;top:auto;left:var(--touch-left);bottom:var(--touch-bottom)}
   .stickbox::before,.stickbox::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.5}
   .stickbox::after{content:"▶";left:auto;right:14px}
   .knob{position:absolute;top:50%;left:50%;width:var(--knob-size);height:var(--knob-size);margin:calc(var(--knob-size) / -2) 0 0 calc(var(--knob-size) / -2);border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   .jumpfx{position:fixed;width:var(--jump-size);height:var(--jump-size);margin:calc(var(--jump-size) / -2) 0 0 calc(var(--jump-size) / -2);border-radius:50%;border:3px solid rgba(255,255,255,.8);pointer-events:none;z-index:6;animation:jfx .35s ease-out forwards}
   @keyframes jfx{from{transform:scale(.5);opacity:.9}to{transform:scale(1.3);opacity:0}}
-  /* Steuerungs-Hinweis beim Start */
+  /* Controls hint at the start */
   #ctrlhint{position:fixed;inset:0;pointer-events:none;z-index:6;transition:opacity .4s}
   #ctrlhint.off{opacity:0}
   .hintbox{position:absolute;bottom:22%;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
@@ -30,7 +30,7 @@
   .ghoststick{width:var(--stick-w);height:var(--stick-h);border-radius:var(--stick-pill);border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);position:relative}
   .ghoststick::before,.ghoststick::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.7}
   .ghoststick::after{content:"▶";left:auto;right:14px}
-  /* 51px Ausschlag je Achse + 32px Knaufradius: auch diagonal im Kreis (Radius 106px). */
+  /* 51px travel per axis + 32px knob radius: stays in the circle diagonally too (radius 106px). */
   .stickbox.tj-stick,#ctrlhint.tj-stick .ghoststick{width:var(--stick-round);height:var(--stick-round);border-radius:50%}
   .stickbox.tj-stick{margin:calc(var(--stick-round) / -2) 0 0 calc(var(--stick-round) / -2)}
   .stickbox.tj-stick::before,.stickbox.tj-stick::after,#ctrlhint.tj-stick .ghoststick::before,#ctrlhint.tj-stick .ghoststick::after{content:none}
@@ -45,7 +45,7 @@
   .tjs{display:none!important}
   @media (pointer:coarse){#ctrlhint.tj-stick .tjs{display:block!important}}
   @media (pointer:coarse){
-    /* Beschriftungen stehen über den Grafiken, damit deren Unterkante am echten Anker bleibt. */
+    /* Labels sit above the graphics so their bottom edge stays at the real anchor. */
     #ctrlhint.fixedctl:not(.pad):not(.tilt) .hintbox{bottom:var(--touch-bottom);flex-direction:column-reverse}
     #ctrlhint.fixedctl:not(.pad):not(.tilt) #hintL{left:var(--touch-left)}
     #ctrlhint.fixedctl:not(.pad):not(.tilt) #hintR{right:var(--touch-right)}
@@ -64,7 +64,7 @@
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}
-  /* Neigungssteuerung (#132) */
+  /* Tilt controls (#132) */
   .tiltonly{display:none}
   #ctrlhint.tilt .touchonly,#ctrlhint.tilt .kbonly,#ctrlhint.tilt .padonly,#ctrlhint.tilt .tjs{display:none!important}
   #ctrlhint.tilt .tiltonly{display:flex}

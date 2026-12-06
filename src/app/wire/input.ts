@@ -115,12 +115,13 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     renderMatchStatus: () => h.menuScreens.matchStatus.render(),
     zoomBarShown: () => menu.menuOpen() && !h.profileScreens.zoomBar.el.hidden,
     cancelZoomBar: () => h.profileScreens.zoomBar.cancel(),
+    pollReplayMenu: inputApi.pad.pollMenu,
     renderReplayViewer: () => { if (!h.profileScreens.replayViewer.el.hidden) h.profileScreens.replayViewer.render(); },
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
     attract: h.routing.attract,
     app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
-    // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
+    // Per tick: update the tilt buttons and the hint variant (idempotent, writes only on change)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();
       h.matchScreens.controlHint.setTilt(wanted);

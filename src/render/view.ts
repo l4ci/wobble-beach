@@ -1,12 +1,12 @@
 import { H, VIEW_ZOOM_MIN, VIEW_ZOOM_MIN_COURT_PX, W } from '../config/constants';
 
 export interface View { s: number; ox: number; oy: number; x0: number; y0: number; x1: number; y1: number; dpr: number }
-/** Kamera-Daten (Fokus in Welt, Zoom, Bildschirm-Anker als Anteil 0..1); strukturgleich zu `game/camera` (render importiert kein game). */
+/** Camera data (focus in world, zoom, screen anchor as a fraction 0..1); same shape as `game/camera` (render imports no game). */
 export interface CameraView { x: number; y: number; zoom: number; ax: number; ay: number }
 
-// Sichtbereich in Weltkoordinaten: das 800x600-Feld wird eingepasst, der Rest mit Szene aufgefüllt
+// Visible area in world coordinates: the 800x600 court is fitted, the rest filled with scene
 export const view: View = { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 };
-/** Letterbox-Fit ohne Kamera (aus `resize`); `view` ist Fit mal Court-Zoom mal Kamera. */
+/** Letterbox fit without camera (from `resize`); `view` is fit times court zoom times camera. */
 const fit = { ...view, vw: W, vh: H };
 /** The letterbox fit alone, no court zoom and no camera: DOM overlays that keep clear of the HUD stay put while the camera zooms (#1719). */
 export const fitView: Readonly<View> = fit;
@@ -28,7 +28,7 @@ export const currentCourtZoomFloor = (): number => courtZoomFloor(fit.s);
 /** The court zoom the next `applyCamera` uses; menus pass 1, the match and the replay viewer the stored or the live slider value. */
 export function setCourtZoom(zoom: number): void { courtZoom = zoom; }
 
-/** Setzt den Letterbox-Fit für einen Viewport und übernimmt ihn unverändert in `view` (Zoom 1). */
+/** Sets the letterbox fit for a viewport and copies it unchanged into `view` (zoom 1). */
 export function setFit(vw: number, vh: number, dpr: number): void {
   const s = Math.min(vw / W, vh / H), ox = (vw - W * s) / 2, oy = (vh - H * s) / 2;
   Object.assign(fit, { s, ox, oy, dpr, vw, vh, x0: -ox / s, x1: (vw - ox) / s, y0: -oy / s, y1: (vh - oy) / s });
@@ -46,14 +46,14 @@ function transform(out: View, cam: CameraView, court: number): void {
   const oy = cam.ay * fit.vh - s * cam.y;
   Object.assign(out, { s, ox, oy, dpr: fit.dpr, x0: -ox / s, x1: (fit.vw - ox) / s, y0: -oy / s, y1: (fit.vh - oy) / s });
 }
-/** Effektive Transformation = Fit mal Court-Zoom mal Kamera-Zoom um den Fokus. Für die Identitäts-Kamera ist sie der Fit. `hudView` ist dieselbe ohne Court-Zoom. */
+/** Effective transform = fit times court zoom times camera zoom around the focus. For the identity camera it is the fit. `hudView` is the same without court zoom. */
 export function applyCamera(cam: CameraView): void {
   const court = effectiveCourtZoom(courtZoom, fit.s);
   transform(view, cam, court);
   if (court === 1) Object.assign(hudView, view); else transform(hudView, cam, 1);
 }
 
-/** Bildschirm-Anker (Anteil 0..1), an dem ein Weltpunkt bei Zoom 1 liegt: Startwert eines Tweens, damit die Figur nicht springt. */
+/** Screen anchor (fraction 0..1) where a world point lies at zoom 1: start value of a tween, so the figure does not jump. */
 export function naturalAnchor(x: number, y: number): { ax: number; ay: number } {
   return { ax: (fit.ox + fit.s * x) / fit.vw, ay: (fit.oy + fit.s * y) / fit.vh };
 }

@@ -29,7 +29,7 @@ const HTML = boardHtml({
         <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
 });
 
-/** Zuschauer beenden das Spiel; nach einem menschlichen Match gibt es nichts mehr aufzugeben. */
+/** Spectators end the game; after a human match there is nothing left to give up. */
 export function pauseMainLabel(phase: string, mode: GameMode): string {
   if (mode === 'bots') return t('menu.pause.endGame');
   return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');

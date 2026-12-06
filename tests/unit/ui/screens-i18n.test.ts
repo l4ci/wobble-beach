@@ -10,7 +10,7 @@ import { newProfileStats } from '../../../src/profile/model';
 
 afterEach(() => setLang('de'));
 
-describe('Touch-Steuerung: Einstellungstexte (#344)', () => {
+describe('touch controls: settings texts (#344)', () => {
   it.each([
     ['de', 'Feste Steuerung', 'Steuerung ausblenden', 'An'],
     ['en', 'Fixed controls', 'Auto-hide controls', 'On'],
@@ -22,7 +22,7 @@ describe('Touch-Steuerung: Einstellungstexte (#344)', () => {
   });
 });
 
-describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
+describe('shop, wardrobe and game-over texts follow the language', () => {
   it('names the sunglasses category Brille/Glasses', () => {
     expect(t('screens.inv.cat.eyes')).toBe('Augen');
     expect(t('screens.inv.cat.eye-line')).toBe('Brille');
@@ -30,41 +30,41 @@ describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
     expect(t('screens.inv.cat.eyes')).toBe('Eyes');
     expect(t('screens.inv.cat.eye-line')).toBe('Glasses');
   });
-  it('itemLabel: Teil und Variante in beiden Sprachen', () => {
+  it('itemLabel: part and variant in both languages', () => {
     expect(itemLabel('cap:rot')).toBe('Kappe (Rot)');
     setLang('en');
     expect(itemLabel('cap:rot')).toBe('Cap (Red)');
     expect(itemLabel('plain')).toBe('Baldie');
   });
-  it('itemLabel: unbekanntes Teil zeigt seine ID statt eines Schlüssels', () => {
+  it('itemLabel: an unknown part shows its ID instead of a key', () => {
     setLang('en');
     expect(itemLabel('zzz:qq')).toBe('zzz (qq)');
   });
-  it('jedes Item des Katalogs hat Teil- und Variantenname in beiden Sprachen', () => {
+  it('every catalog item has a part and variant name in both languages', () => {
     for (const lang of ['de', 'en'] as const) {
       setLang(lang);
       for (const i of ITEMS) {
         const [part, variant] = i.id.split(':');
-        if (part === 'bumps') continue;   // freie Kopfform: heißt in der Umkleide screens.part.bumps, nie im Shop
+        if (part === 'bumps') continue;   // free head shape: named screens.part.bumps in the wardrobe, never in the shop
         expect(t(`screens.item.${part}` as TextKey), `${lang} ${part}`).not.toBe(`screens.item.${part}`);
         if (variant) expect(t(`screens.variant.${variant}` as TextKey), `${lang} ${variant}`).not.toBe(`screens.variant.${variant}`);
       }
     }
   });
-  it('shopButton und Spielende-Buttons', () => {
+  it('shopButton and game-over buttons', () => {
     setLang('en');
     expect(shopButton({ kind: 'short', missing: 60 })).toEqual({ label: '60 more gold', disabled: true });
     expect(shopButton({ kind: 'buyable' }).label).toBe('Buy');
     expect(gameOverButtons('tournament').map(b => b.label)).toEqual(['To the bracket']);
     expect(gameOverButtons('bot').map(b => b.label)).toEqual(['New round', 'Exit']);
   });
-  it('Geräte-Chips folgen der Sprache', () => {
+  it('device chips follow the language', () => {
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false };
     expect(profileDeviceOptions(ctx)[0].label).toBe('Maus');
     setLang('en');
     expect(profileDeviceOptions(ctx)[0].label).toBe('Mouse');
   });
-  it('geheimer Erfolg: Untertitel wird beim Freischalten in der aktiven Sprache gebaut', () => {
+  it('secret achievement: the subtitle is built in the active language on unlock', () => {
     const st = newProfileStats();
     setLang('en');
     const { unlocks } = mutateWithUnlocks({ stats: () => st, owned: () => ({ wardrobe: 0, sets: 0 }), name: 'Ann', withName: true }, stats => { stats.secret.owl = 1; });

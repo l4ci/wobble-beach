@@ -1,7 +1,7 @@
 import type { FxFlags, Settings } from '../config/types';
 import type { Daytime } from '../data/daytime';
 
-/** Was die UI auf diesem Gerät zeigt. Die einzige Stelle, die Sichtbarkeit entscheidet (#81). */
+/** What the UI shows on this device. The one place that decides visibility (#81). */
 export interface VisibleFeatures {
   /** Quest presentation only; assignment and payouts continue in Purist. */
   quests: boolean;
@@ -10,9 +10,9 @@ export interface VisibleFeatures {
   inventory: boolean;
   achievements: boolean;
   replays: boolean;
-  /** Level, XP, Gold, Level-Ring, Profil-Kopfzeile, Belohnungskarte, Level-Up-Toast. */
+  /** Level, XP, gold, level ring, profile header, reward card, level-up toast. */
   progression: boolean;
-  /** Zufällige Tageszeit zeigen; sonst gilt lokal das Mittagslicht des Menüs. */
+  /** Show the random time of day; else the menu's noon light applies locally. */
   daytimeVariation: boolean;
   /** Signed-out account hint; account access and signed-in status stay visible. */
   accountNudges: boolean;
@@ -24,7 +24,7 @@ export interface VisibleFeatures {
   career: boolean;
 }
 
-/** Puristen-Modus blendet nur aus; Werte laufen weiter (Entscheidung 2026-11-01). Die Sim kennt das nicht. */
+/** Purist mode only hides; values keep counting (decision 2026-11-01). The sim does not know about it. */
 export function visibleFeatures(s: Pick<Settings, 'purist'>): VisibleFeatures {
   const on = !s.purist;
   return { quests: on, skins: on, shop: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on, reactions: on, gimmicks: on, career: on };
@@ -34,7 +34,7 @@ export function shownFx(fx: FxFlags, f: Pick<VisibleFeatures, 'gimmicks'>): FxFl
   return f.gimmicks ? fx : { ...fx, gimmicks: false };
 }
 
-/** Lokale Beleuchtung; die Tageszeit und ihr Pin laufen in der Session unverändert weiter. */
+/** Local lighting; the time of day and its pin carry on unchanged in the session. */
 export function shownDaytime(daytime: Daytime, f: Pick<VisibleFeatures, 'daytimeVariation'>): Daytime {
   return f.daytimeVariation ? daytime : 'noon';
 }

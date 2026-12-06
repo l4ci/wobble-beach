@@ -12,7 +12,7 @@ import type { ScreenHandle } from '../ui/screens/types';
 import { inMatch } from './in-match';
 import type { AppCore } from './core';
 
-/** Was das Menü von der Verdrahtung braucht. Die Screens hängen erst nach dem Aufbau ein, daher Thunks. */
+/** What the menu needs from the wiring. The screens attach only after setup, hence thunks. */
 export interface MenuDeps {
   core: AppCore;
   router: ScreenRouter;
@@ -24,7 +24,7 @@ export interface MenuDeps {
   pauseGame(): void;
   releasePointerLock(): void;
   resetInput(): void;
-  /** Neigung verweigert: 'tilt' gilt als Touch, der Hinweis darf sie nicht anpreisen */
+  /** Tilt denied: 'tilt' counts as touch, the hint must not advertise it */
   tiltDenied(): boolean;
   /** The start menu was entered (startup, back from a match, a tournament or an online game). */
   menuEntered?(): void;
@@ -47,7 +47,7 @@ export interface Menu extends MenuKeyboard {
   refreshHelp(): void;
 }
 
-/** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
+/** Menu (start & pause): open/close, Esc one level back, keyboard navigation, mode-change defaults, chip follow-up. */
 export function createMenu(d: MenuDeps): Menu {
   const { app, S, devs, tour, match, twoHumans, applyColors } = d.core.host;
   const { saveSettings } = d.core.persistence;
@@ -56,7 +56,7 @@ export function createMenu(d: MenuDeps): Menu {
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
   installScrollFade(menuEl);
   installTextFit(menuEl);
-  menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
+  menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // mouse/touch: focus ring off again
   // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.
   document.addEventListener('pointerdown', () => noteInput('pointer'), true);
   document.addEventListener('keydown', () => noteInput('other'), true);
@@ -65,7 +65,7 @@ export function createMenu(d: MenuDeps): Menu {
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done' });
   bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });
-  // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
+  // After every chip click (after onPick): save and redraw the matching view
   configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {
     const live = inMatch(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
@@ -104,7 +104,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (match.phase === 'menu') openMenu('start');
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
     else d.pauseGame();
-    if (e.detail > 0) menuBtn.blur();   // Maus/Touch: kein Fokus zurücklassen, sonst zeigt eine spätere Taste (Esc) den Fokusring
+    if (e.detail > 0) menuBtn.blur();   // mouse/touch: leave no focus, or a later key (Esc) shows the focus ring
   });
   return { menuKey, menuAction, kbRefocus, noteInput, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }

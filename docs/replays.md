@@ -21,6 +21,8 @@ Normally completed online duels save on both devices after final checksums agree
 
 **Play** opens court, players and scoreboard. The timeline seeks and marks points. Back/forward buttons jump five seconds; holding scrubs continuously. Space toggles playback, arrows seek, Home/End jump to start/end. Playback changes no stats, streaks, XP or achievements.
 
+**Hide controls** or **H** hides the bar, leaving only the small film icon at bottom right; touch, mouse, Enter or gamepad on it shows the controls again, as does **H**. Playback and keyboard controls keep running. The bar is back on the next open.
+
 Before playback, the client resimulates and checks the final checksum. Mismatched/corrupt recordings show **Unplayable** but remain deletable. Build-version differences alone do not block playback.
 
 Countdown compatibility remains: old recordings retain countdown movement and their original first serve; new recordings store simulation version and keep Wobbles still during countdown.

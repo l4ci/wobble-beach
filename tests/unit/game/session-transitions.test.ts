@@ -41,7 +41,7 @@ function expectIdle(app: AppState) {
   expect(s.fxState.confetti.length).toBe(0);
 }
 
-describe('Übergänge nach idle teilen einen Reset', () => {
+describe('transitions to idle share one reset', () => {
   it('toMainMenu', () => {
     const { app, deps, calls } = setup(); dirty(app);
     toMainMenu(app, deps);
@@ -56,9 +56,9 @@ describe('Übergänge nach idle teilen einen Reset', () => {
   });
 });
 
-describe('Match-Reset steht einmal', () => {
+describe('the match reset exists once', () => {
   for (const [name, run] of [['newGame', newGame], ['onMatchRestarted', onMatchRestarted]] as const) {
-    it(`${name} räumt Nachricht und Konfetti`, () => {
+    it(`${name} clears message and confetti`, () => {
       const { app, deps } = setup(); dirty(app);
       run(app, deps);
       expect(app.session.hud.msgTimer).toBe(0); expect(app.session.hud.message).toBe('');
@@ -67,27 +67,27 @@ describe('Match-Reset steht einmal', () => {
   }
 });
 
-describe('Spielende, Pause und Start', () => {
-  it('startOrRestart im Turnier zeigt den Spielplan', () => {
+describe('match end, pause and start', () => {
+  it('startOrRestart in a tournament shows the bracket', () => {
     const { app, deps, calls } = setup(); dirty(app);
     app.session.mode = 'tournament';
     startOrRestart(app, deps);
     expect(app.session.match.phase).toBe('tourney');
     expectIdle(app); expect(calls).toEqual(['tourUi']);
   });
-  it('startOrRestart ohne Turnier startet ein neues Spiel', () => {
+  it('startOrRestart without a tournament starts a new game', () => {
     const { app, deps, calls } = setup(); dirty(app);
     app.session.mode = 'bot';
     startOrRestart(app, deps);
     expect(app.session.match.phase).toBe('countdown');
     expect(app.session.match.score).toEqual([0, 0]); expect(calls).toEqual([]);
   });
-  it('startOrRestart tut außerhalb von over nichts', () => {
+  it('startOrRestart does nothing outside over', () => {
     const { app, deps, calls } = setup();
     app.session.match.phase = 'play'; startOrRestart(app, deps);
     expect(app.session.match.phase).toBe('play'); expect(calls).toEqual([]);
   });
-  it('pauseGame und resumeGame stellen die Phase wieder her', () => {
+  it('pauseGame and resumeGame restore the phase', () => {
     const { app, deps, calls } = setup();
     app.session.match.phase = 'play';
     pauseGame(app, deps);
@@ -95,13 +95,13 @@ describe('Spielende, Pause und Start', () => {
     resumeGame(app, deps);
     expect(app.session.match.phase).toBe('play'); expect(calls).toEqual(['open:pause', 'close']);
   });
-  it('startMatch aus dem Menü startet ein neues Spiel', () => {
+  it('startMatch from the menu starts a new game', () => {
     const { app, deps, calls } = setup();
     app.session.mode = 'bot';
     startMatch(app, deps);
     expect(app.session.match.phase).toBe('countdown'); expect(calls).toEqual(['close', 'hint:true']);
   });
-  it('Match mitten im Rück-Tween der Umkleide startet im ersten Frame mit Zoom 1', () => {
+  it('a match started mid wardrobe return tween starts at zoom 1 in its first frame', () => {
     const { app, deps } = setup();
     app.session.mode = 'bot';
     setFit(800, 600, 1);
@@ -109,10 +109,10 @@ describe('Spielende, Pause und Start', () => {
     stepCamera(app.session.camera, 100);
     expect(app.session.camera.cur.zoom).toBeGreaterThan(1);
     startMatch(app, deps);
-    applyCamera(app.session.camera.cur);   // erster Frame des Matches, vor jedem stepCamera
+    applyCamera(app.session.camera.cur);   // first frame of the match, before any stepCamera
     expect(view.s).toBe(1); expect(view.ox).toBe(0); expect(view.oy).toBe(0);
   });
-  it('startMatch aus der Pause setzt nur fort', () => {
+  it('startMatch from pause only resumes', () => {
     const { app, deps, calls } = setup();
     app.session.match.phase = 'play'; pauseGame(app, deps); calls.length = 0;
     startMatch(app, deps);

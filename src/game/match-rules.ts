@@ -11,7 +11,7 @@ import { careerRuleInputs } from '../profile/career';
 
 // Leaf of game/: the rule inputs and match config both session and online-match read. Imports neither of them.
 
-// ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
+// ---------- Rules: thin wrappers around config/rules.ts; inputs come from the session ----------
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
@@ -45,7 +45,7 @@ export function nameOf(app: AppState, i: number): string {
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }
 
-// Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
+// simulation inputs for this tick (effective rules live, BALL_R/MAX_TOUCHES from applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
   return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
@@ -85,7 +85,7 @@ export const samePersonality = (a: PersonalityPair | undefined, b: PersonalityPa
 export function personalityField(p: PersonalityPair): { personality?: [BotPersonalityId, BotPersonalityId] } {
   return isClassicPair(p) ? {} : { personality: [p[0], p[1]] };
 }
-/** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
+/** Shared match reset (newGame, onMatchRestarted): rules, message, confetti. */
 export function resetMatchHud(app: AppState): void {
   const s = app.session;
   applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;

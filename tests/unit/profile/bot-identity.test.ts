@@ -17,7 +17,7 @@ function expectValid(identity: BotIdentity): void {
   expect([3, 4]).toContain(parts.length);
   expect(new Set(slots).size).toBe(slots.length);
   expect(slots.filter(slot => slot !== 'eyes').every(slot => EXTRA_SLOTS.includes(slot!))).toBe(true);
-  // Haar und Kopfform schließen sich aus
+  // hair and head shape exclude each other
   if (slots.includes('hair')) expect(identity.skin.id).toBe('bumps');
   expect(normSkinRef(identity.skin)).toEqual(identity.skin);
 }

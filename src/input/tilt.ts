@@ -5,33 +5,33 @@ import { sourceInputs, type InputCore, type TiltPermission } from './types';
 export type { TiltPermission } from './types';
 
 export interface TiltEvent { beta: number | null; gamma: number | null }
-/** Ereignisquelle des Adapters; im Browser `deviceorientation`/`visibilitychange`/`screen.orientation`, im Test ein Fake. */
+/** Event source of the adapter; in the browser `deviceorientation`/`visibilitychange`/`screen.orientation`, in tests a fake. */
 export interface TiltSource {
   onOrientation(cb: (e: TiltEvent) => void): void;
   onVisible(cb: () => void): void;
-  /** Fenster verliert oder gewinnt den Fokus (auch ohne visibilitychange) */
+  /** The window loses or gains focus (also without visibilitychange) */
   onFocus(cb: () => void): void;
   orientation(): string;
-  /** nur iOS (`DeviceOrientationEvent.requestPermission`); fehlt es, gilt die Berechtigung als erteilt */
+  /** iOS only (`DeviceOrientationEvent.requestPermission`); if absent, permission counts as granted */
   requestPermission?: () => Promise<'granted' | 'denied'>;
 }
 export interface TiltAdapter {
-  /** Einmal pro Tick: setzt `axis` der Tilt-Seiten aus dem zuletzt gemeldeten Winkel. */
+  /** Once per tick: sets `axis` of the tilt sides from the last reported angle. */
   poll(): void;
-  /** Wird Seite `side` gerade per Neigung gesteuert (Gerät gewählt und Berechtigung erteilt)? */
+  /** Is side `side` currently steered by tilt (device chosen and permission granted)? */
   has(side: number): boolean;
   permission(): TiltPermission;
-  /** Muss aus einem Klick-Handler laufen (iOS). Liefert, ob die Neigung nun nutzbar ist. */
+  /** Must run from a click handler (iOS). Returns whether tilt is now usable. */
   request(): Promise<boolean>;
-  /** Aktuelle Haltung wird zur Neutrallage. */
+  /** The current holding angle becomes neutral. */
   recalibrate(): void;
-  /** Tilt wurde abgelehnt: die Seite fällt auf Touch zurück. */
+  /** Tilt was denied: the side falls back to touch. */
   denied(): boolean;
 }
 
 /**
- * Neigungswinkel nach Bildschirmausrichtung. Im Querformat kippt beta die Figur nach links/rechts, im Hochformat gamma;
- * `*-secondary` ist um 180° gedreht, das Vorzeichen kehrt sich um. (Vorzeichentabelle aus der Spezifikation, nicht am Gerät geprüft.)
+ * Tilt angle by screen orientation. In landscape beta tilts the figure left/right, in portrait gamma;
+ * `*-secondary` is rotated by 180°, so the sign flips. (Sign table from the spec, not checked on a device.)
  */
 export function tiltAngle(e: TiltEvent, orientation: string): number | null {
   const landscape = orientation.startsWith('landscape');
@@ -40,12 +40,12 @@ export function tiltAngle(e: TiltEvent, orientation: string): number | null {
   return orientation.endsWith('secondary') ? -v : v;
 }
 
-/** Höhere Sensibilität verkürzt den Weg nach der unveränderten Totzone; 5 ergibt exakt 15°. */
+/** Higher sensitivity shortens the travel after the unchanged dead zone; 5 gives exactly 15°. */
 export function tiltFullDeg(sensitivity: number): number {
   return TILT_DEAD_DEG + (TILT_FULL_DEG - TILT_DEAD_DEG) * DEFAULT_TILT_SENSITIVITY / sensitivity;
 }
 
-/** Achsenwert [-1, 1] aus Winkel und Neutrallage: Totzone, dann linear bis zum Vollausschlag. */
+/** Axis value [-1, 1] from angle and neutral: dead zone, then linear up to full deflection. */
 export function tiltAxis(angleDeg: number, neutralDeg: number, fullDeg = TILT_FULL_DEG): number {
   const d = angleDeg - neutralDeg, a = Math.abs(d);
   return a < TILT_DEAD_DEG ? 0 : Math.sign(d) * Math.min(1, (a - TILT_DEAD_DEG) / (fullDeg - TILT_DEAD_DEG));
@@ -58,16 +58,16 @@ export function createTilt(
 ): TiltAdapter {
   const { host } = core;
   const inputs = sourceInputs(core, 'tilt');
-  let angle: number | null = null;     // letzter Winkel in der aktuellen Ausrichtung, seit der letzten Neutrallagen-Rücksetzung
-  let neutral: number | null = null;   // null = das nächste Ereignis ist die Neutrallage
+  let angle: number | null = null;     // last angle in the current orientation, since the last neutral reset
+  let neutral: number | null = null;   // null = the next event is the neutral
   let perm: TiltPermission = source.requestPermission ? 'needed' : 'granted';
   let lastPhase = host.phase(), lastOrientation = source.orientation();
 
   function reset(): void { angle = null; neutral = null; }
-  // 'denied' wird jedes Mal gemeldet: auch ein erneuter Versuch soll den Hinweis zeigen
+  // 'denied' is reported every time: a retry must show the hint too
   function setPerm(p: TiltPermission): void { if (p !== perm || p === 'denied') { perm = p; onPermission(p); } }
 
-  // Eine gedrehte Ausrichtung entwertet Winkel und Neutrallage (anderer Messwert, andere Achse): das nächste Ereignis ist die Null
+  // A rotated orientation voids angle and neutral (different reading, different axis): the next event is the zero
   function checkRotation(): void { const o = source.orientation(); if (o !== lastOrientation) { lastOrientation = o; reset(); } }
 
   source.onOrientation(e => {
@@ -84,7 +84,7 @@ export function createTilt(
     const phase = host.phase();
     checkRotation();
     if (phase === 'countdown' && lastPhase !== 'countdown') neutral = angle;
-    else if (lastPhase === 'paused' && phase !== 'paused') reset();   // Rückkehr aus der Pause: die Haltung von jetzt zählt
+    else if (lastPhase === 'paused' && phase !== 'paused') reset();   // back from pause: the current holding angle counts
     lastPhase = phase;
     if (perm !== 'granted' || host.menuOpen()) return;
     for (let i = 0; i < 2; i++) {
@@ -110,7 +110,7 @@ export function createTilt(
   };
 }
 
-/** Browser-Quelle: `deviceorientation`, Sichtbarkeit, `screen.orientation`; iOS-Berechtigung nur, wenn die API existiert. */
+/** Browser source: `deviceorientation`, visibility, `screen.orientation`; iOS permission only when the API exists. */
 export function browserTiltSource(): TiltSource {
   const doe = (typeof DeviceOrientationEvent === 'undefined' ? undefined : DeviceOrientationEvent) as unknown as { requestPermission?: () => Promise<'granted' | 'denied' | 'default'> } | undefined;
   return {

@@ -15,7 +15,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('reportBootFailure', () => {
-  it('loggt einmal und zeigt genau ein Alert-Overlay mit der Fehlermeldung', () => {
+  it('logs once and shows exactly one alert overlay with the error message', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     reportBootFailure(new Error('mount kaputt'));
     expect(err).toHaveBeenCalledOnce();

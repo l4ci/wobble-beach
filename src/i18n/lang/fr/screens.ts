@@ -16,6 +16,8 @@ export const frScreens = {
   "screens.fullscreen.failed": "Impossible de changer le plein écran. Réessaie dans les Paramètres.",
   "screens.replayViewer.failed": "Impossible d’ouvrir ce replay.",
   "screens.replayViewer.title": "Replay",
+  'screens.replayViewer.showControls': 'Afficher les commandes',
+  'screens.replayViewer.hideControls': 'Masquer les commandes',
   "screens.replayViewer.play": "Lire",
   "screens.replayViewer.pause": "Pause",
   "screens.replayViewer.backward": "−5 s",

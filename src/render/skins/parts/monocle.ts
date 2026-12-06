@@ -3,7 +3,7 @@ import { frontEyeCenter } from '../face';
 
 const RIM = '#d9a400', RIM_EDGE = '#7a5a00', GLINT = '#ffffff';
 
-/** Monokel am Augenlinien-Anker; ein Glas vor dem vorderen Auge, Metallrand in Variantenfarbe, Kettchen nach unten. Sitzt über `PartFrame.facing` immer auf der Blickseite. */
+/** Monocle at the eye-line anchor; one lens over the front eye, metal rim in the variant colour, small chain hanging down. Always sits on the facing side via `PartFrame.facing`. */
 export const monocle: SkinPart = {
   id: 'monocle',
   anchor: 'eye-line', swatch: RIM,

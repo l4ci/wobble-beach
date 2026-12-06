@@ -7,37 +7,37 @@ import type { AppState } from './state';
 
 const copy = (s: SkinRef | undefined): SkinRef => s ? { id: s.id, parts: [...s.parts] } : defaultSkinRef();
 
-/** Skin je Seite aus dem Profil, das dort spielt; ohne Profil der Standard-Skin. */
+/** Skin per side from the profile playing there; without a profile the default skin. */
 export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | null): void {
   if (app.session.mode === 'online') { assignOnlineSkins(app); return; }
-  const skinsOn = visibleFeatures(app.session).skins;   // Puristen-Modus: Standard-Skin für alle
+  const skinsOn = visibleFeatures(app.session).skins;   // Purist mode: default skin for everyone
   for (const i of [0, 1] as const) {
     const bot = app.session.mode === 'bots' || (app.session.mode === 'bot' && i === 1);
     app.session.skins[i] = skinsOn ? copy(bot ? app.session.botIdentities[i]?.skin : profileOf(i)?.skin) : defaultSkinRef();
   }
 }
 
-/** Online: Skin je Seite aus den Handshake-Kosmetika (`[host, guest]`); der Puristen-Modus zeigt auch hier den Standard-Skin. */
+/** Online: skin per side from the handshake cosmetics (`[host, guest]`); Purist mode shows the default skin here too. */
 export function assignOnlineSkins(app: AppState): void {
   const skinsOn = visibleFeatures(app.session).skins;
   for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(app.session.online.cosmetics[i].skin) : defaultSkinRef();
 }
 
-/** Menü-Figur = aktives Profil (Seite 0); Seite 1 trägt den Standard. */
+/** Menu figure = active profile (side 0); side 1 wears the default. */
 export function assignMenuSkins(app: AppState, profile: Profile | null): void {
   app.session.skins[0] = visibleFeatures(app.session).skins ? copy(profile?.skin) : defaultSkinRef();
   app.session.skins[1] = defaultSkinRef();
 }
 
-/** Vorschau im Inventar: die Menüfigur trägt das Item (auch ohne Besitz) auf dem gespeicherten Skin; das Profil bleibt unberührt. */
+/** Inventory preview: the menu figure wears the item (even if not owned) on the stored skin; the profile stays untouched. */
 export function previewSkin(app: AppState, profile: Profile, itemId: string): void {
   app.session.skins[0] = copy(withItem(profile.skin, itemId));
 }
 
-/** Vorschau verwerfen: die Menüfigur trägt wieder den gespeicherten Skin. */
+/** Discard the preview: the menu figure wears the stored skin again. */
 export function clearPreview(app: AppState, profile: Profile | null): void { assignMenuSkins(app, profile); }
 
-/** Ausrüsten im Menü: das Profil trägt den neuen Skin und die Menüfigur wechselt sofort. Speichern ruft der Aufrufer. */
+/** Equip in the menu: the profile wears the new skin and the menu figure changes at once. The caller saves. */
 export function equipSkin(app: AppState, profile: Profile, skin: SkinRef): void {
   profile.skin = copy(skin);
   assignMenuSkins(app, profile);

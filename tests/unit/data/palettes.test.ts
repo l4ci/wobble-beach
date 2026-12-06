@@ -44,7 +44,7 @@ describe('palettes', () => {
   it('Grau follows the formula', () => {
     expect(PALETTES['Grau']).toMatchObject({ line: '#52667e', shade: '#6c7b8d', gloss: true });
   });
-  it('Weiß uses the fixed grey outline and no gloss', () => {
+  it('"Weiß" uses the fixed grey outline and no gloss', () => {
     expect(PALETTES['Weiß']).toMatchObject({ line: '#9aa3ad', shade: '#d6dde4', gloss: false });
     expect(PALETTES['Orange'].gloss).toBe(true);
   });

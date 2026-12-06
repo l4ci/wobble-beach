@@ -3,10 +3,10 @@ import { beginHat, fillStroke } from './hat';
 
 const FILL = '#f2f4f8', EDGE = '#8d97a8', FLUFF = '#d9dee8', BAND = '#e0475d', BAND_EDGE = '#8f2333';
 
-/** Kopfkreis im Hutrahmen (Scheitel = Ursprung) und Lage der Muffs an den Kopfseiten auf Augenhöhe (eigene Teil-Hülle in `fit.ts`). */
+/** Head circle in the hat frame (crown = origin) and position of the muffs at the sides of the head at eye level (own part hull in `fit.ts`). */
 const HEAD_Y = 23, BAND_R = 24.5, BACK = { x: -22, y: 19, r: 7.6 }, FRONT = { x: 24, y: 18, r: 6.8 };
 
-/** Flauschiger Muff: Bogenrand um (cx, cy) mit Radius r, heller Innenfleck. */
+/** Fluffy muff: arc edge around (cx, cy) with radius r, light inner spot. */
 function muff(ctx: CanvasRenderingContext2D, f: PartFrame, cx: number, cy: number, r: number): void {
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -20,10 +20,10 @@ function muff(ctx: CanvasRenderingContext2D, f: PartFrame, cx: number, cy: numbe
   ctx.fillStyle = FLUFF; ctx.beginPath(); ctx.arc(cx - r * 0.2, cy + r * 0.2, r * 0.45, 0, Math.PI * 2); ctx.fill();
 }
 
-/** Winkel, ab dem der Bügel vorne hinter den Kopf taucht (über dem vorderen Auge). */
+/** Angle from which the band dips behind the head at the front (above the front eye). */
 const FRONT_BEND = 2 * Math.PI - 0.6;
 
-/** Bügel auf der Kopfkontur zwischen zwei Winkeln um die Kopfmitte. */
+/** Band on the head outline between two angles around the head centre. */
 function band(ctx: CanvasRenderingContext2D, a0: number, a1: number): void {
   ctx.lineWidth = 4.6; ctx.strokeStyle = BAND_EDGE;
   ctx.beginPath(); ctx.arc(0, HEAD_Y, BAND_R, a0, a1); ctx.stroke();
@@ -32,10 +32,10 @@ function band(ctx: CanvasRenderingContext2D, a0: number, a1: number): void {
 }
 
 /**
- * Ohrenschützer im Winter: roter Bügel liegt über dem Scheitel auf der Kopfkontur, an den Kopfseiten sitzt auf
- * Augenhöhe je ein flauschiger weißer Muff. Dreiviertelansicht über `facing` (+x = vorne): der hintere Muff liegt voll sichtbar an der
- * hinteren Kopfseite, der vordere sitzt hinter dem Kopf und schaut nur über die vordere Kontur, damit die Augen frei
- * bleiben.
+ * Winter earmuffs: a red band lies over the crown on the head outline, and at eye level on each side of the head sits
+ * a fluffy white muff. Three-quarter view via `facing` (+x = front): the rear muff is fully visible on the
+ * rear side of the head, the front one sits behind the head and only peeks over the front outline so the eyes stay
+ * clear.
  */
 export const earmuffs: SkinPart = {
   id: 'earmuffs',

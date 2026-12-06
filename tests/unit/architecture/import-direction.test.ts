@@ -36,7 +36,7 @@ const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts
 const RUNTIME_ALLOWED: Record<string, string[]> = {};
 /** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
 const TYPE_ONLY_ALLOWED: Record<string, string[]> = {};
-/** Exact exceptions render → game: the Typen `FaceKind`/`HudState` gehören game/ (Zustand), der Renderer liest sie. Type-only. */
+/** Exact exceptions render → game: the types `FaceKind`/`HudState` belong to game/ (state); the renderer reads them. Type-only. */
 const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
   'render/hud.ts': ['game/hud-state'],
   'render/draw.ts': ['game/faces'],
@@ -125,7 +125,7 @@ describe('import direction', () => {
       for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(/(^|\/)storage(\/|$)/.test(spec), `${rel(f)} imports ${spec}`).toBe(false);
     }
   });
-  it('sim kennt den Puristen-Schalter nicht: kein profile/-Import, kein `purist` (#81 AC-8)', () => {
+  it('sim does not know the purist switch: no profile/ import, no `purist` (#81 AC-8)', () => {
     const simFiles = files(join(SRC, 'sim'));
     expect(simFiles.length).toBeGreaterThan(0);
     for (const f of simFiles) {

@@ -5,11 +5,11 @@
   /* Modal dialogs keep a scroll gesture to themselves: it never chains to the page under the backdrop (#1784 F6). */
   dialog:modal,dialog::backdrop{overscroll-behavior:contain}
   dialog::backdrop{overflow:hidden}
-  #version{display:none}   /* nur Quelle für die Versionsnummer: sichtbar ist sie über dem Logo der Startseite (#m-version, #1232) und in den Einstellungen */
+  #version{display:none}   /* source of the version number only: it shows above the logo on the home screen (#m-version, #1232) and in the settings */
   #menubtn{position:fixed;top:10px;right:10px;z-index:7;padding:8px 14px;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   #menubtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   #menubtn.hidden{display:none}
-  /* ===== Menü-Theme: frei über der Szene, Jelly-Look ===== */
+  /* ===== Menu theme: free over the scene, jelly look ===== */
   :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--p-text:var(--p);--o:#2f8cff;--o-fill:#2775d6;--sun:#ffd21f;--ok-fill:#35c780;--gold-text:#795000}
   /* Surface and control tokens (#1111), with the values the rules used before.
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
@@ -67,7 +67,7 @@
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden]))::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(var(--overlay-rgb),var(--overlay-alpha));pointer-events:none;animation:dim-in-op var(--motion-panel) ease}
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
-  /* Der Titel ist das Band auf der Oberkante; der Inhalt (.cv) scrollt im Panel, sein Fuß bleibt unten stehen. .cv ist nicht positioniert und clippt darum das Schließen-X (.pclose) nicht: dessen Bezugsrahmen ist #cardwrap. */
+  /* The title is the ribbon on the top edge; the content (.cv) scrolls in the panel, its footer stays at the bottom. .cv is not positioned, so it does not clip the close X (.pclose): that one is positioned against #cardwrap. */
   .cardwrap > .cv:not(#m-inventory),.board > .board-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;border-radius:0 0 calc(var(--panel-radius) - var(--edge-w-card)) calc(var(--panel-radius) - var(--edge-w-card));scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
   /* Default bottom padding (#1234): a card without its own sticky footer keeps the footer's 20px below its last row; the footer brings its own. */
   .cardwrap > .cv:not(#m-inventory):not(:has(> .actions:not([hidden]),> .ob-body:not([hidden]) > .actions)){padding-bottom:var(--space-5)}

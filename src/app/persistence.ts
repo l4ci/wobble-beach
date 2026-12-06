@@ -7,7 +7,7 @@ import { persistStartedPlay } from './play-history';
 import type { PlayHistoryMode } from '../config/types';
 import type { AppState } from '../game/state';
 
-// ---------- Persistenz (SaveRepository) ----------
+// ---------- Persistence (SaveRepository) ----------
 const TOAST_GAP_MS = 10_000;
 /** Success stays silent; a failed save notifies at most once per `TOAST_GAP_MS` (the clock is injected, storage/ stays pure). */
 export function createSaveReporter(now: () => number, notify: () => void): (r: Promise<SaveResult>) => void {

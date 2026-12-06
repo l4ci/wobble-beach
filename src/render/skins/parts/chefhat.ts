@@ -4,9 +4,9 @@ import { beginHat, fillStroke } from './hat';
 const FILL = '#fbfaf6', EDGE = '#8f969e', SHADE = '#dfe2e6';
 
 /**
- * Kochmütze in Dreiviertelansicht: plissiertes Band um den Kopf und gebauschte Haube, die leicht nach hinten fällt.
- * Die Falten rücken zur Blickseite enger zusammen (+x auf Seite 0, −x auf Seite 1 über `PartFrame.facing`). Das Band
- * liegt auf dem Kopf, hinten tiefer als vorne; die Augen bleiben frei.
+ * Chef's hat in three-quarter view: pleated band around the head and a puffed top that falls slightly back.
+ * The pleats get closer toward the facing side (+x on side 0, −x on side 1 via `PartFrame.facing`). The band
+ * sits on the head, lower at the back than at the front; the eyes stay clear.
  */
 export const chefhat: SkinPart = {
   id: 'chefhat',
@@ -14,16 +14,16 @@ export const chefhat: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
-    // Gebauschte Haube, nach hinten geneigt
+    // puffed top, tilted back
     ctx.beginPath(); ctx.moveTo(-19, -3);
     ctx.bezierCurveTo(-37, -5, -36, -29, -20, -28);
     ctx.bezierCurveTo(-17, -40, 10, -41, 12, -29);
     ctx.bezierCurveTo(27, -29, 28, -8, 17, -5); ctx.closePath();
     fillStroke(ctx, fill, edge);
-    // Falten
+    // pleats
     ctx.strokeStyle = SHADE; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(-11, -8); ctx.quadraticCurveTo(-15, -20, -12, -29); ctx.moveTo(5, -8); ctx.quadraticCurveTo(8, -20, 5, -29); ctx.stroke();
-    // Band, hinten tiefer
+    // band, lower at the back
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(-22, 12); ctx.lineTo(-21, -3); ctx.quadraticCurveTo(-1, -9, 19, -6); ctx.lineTo(21, 7);
     ctx.quadraticCurveTo(7, 4, -6, 8); ctx.quadraticCurveTo(-15, 12, -22, 12); ctx.closePath();

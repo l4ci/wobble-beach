@@ -8,7 +8,7 @@ import { setOffer, type SetOffer } from './cosmetic-sets';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
-/** Alles, was der Shop anbietet: der Katalog ohne die freien Items, nach Slot in `ITEM_SLOT_ORDER` gruppiert (Katalogreihenfolge innerhalb des Slots). */
+/** Everything the shop offers: the catalogue without the free items, grouped by slot in `ITEM_SLOT_ORDER` (catalogue order within a slot). */
 export function shopItems(seasons: readonly SeasonId[] = []): CosmeticItem[] {
   return [...ITEM_SLOT_ORDER.flatMap((slot) => ITEMS.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons))];
 }
@@ -19,7 +19,7 @@ function itemOrThrow(id: string): CosmeticItem {
   return item;
 }
 
-/** Kaufstatus eines Items für dieses Profil; Besitz geht vor Gold. */
+/** Buy status of an item for this profile; ownership comes before gold. */
 export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: readonly SeasonId[] = []): BuyStatus {
   const item = itemOrThrow(id), { price } = item;
   if (p.inventory.includes(id)) return { kind: 'owned' };
@@ -29,7 +29,7 @@ export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: rea
   return st.gold >= price ? { kind: 'buyable' } : { kind: 'short', missing: price - st.gold };
 }
 
-/** Kauf: zieht den Preis ab und legt das Item ins Inventar. Wirft ohne Änderung, wenn besessen oder zu wenig Gold. */
+/** Purchase: deducts the price and adds the item to the inventory. Throws without change when owned or short of gold. */
 export function buy(p: Profile, st: ProfileStats, id: string, seasons: readonly SeasonId[] = []): void {
   const status = buyStatus(p, st, id, seasons);
   if (status.kind === 'owned') throw new Error(`Item bereits besessen: ${id}`);

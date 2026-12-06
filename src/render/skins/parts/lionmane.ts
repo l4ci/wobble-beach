@@ -1,22 +1,22 @@
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
-/** Warmes Goldbraun der Grundfarbe statt `HAIR_BASE` (Vorgabe #1273); Varianten bringen ihre Haarfarbe über `tint`. */
+/** Warm golden brown as the base colour instead of `HAIR_BASE` (spec #1273); variants bring their hair colour via `tint`. */
 export const LIONMANE_BASE = { fill: '#b9782a', edge: '#5e3a10' } as const;
 const FILL = LIONMANE_BASE.fill, EDGE = LIONMANE_BASE.edge;
 
-/** Mähnenscheibe hinter dem Kopf (eigene Teil-Hülle in `fit.ts`): Mitte, Radien der Büschelspitzen, Anteil der Büschelwurzeln, Zahl der Büschel. */
+/** Mane disc behind the head (own part hull in `fit.ts`): centre, radii of the tuft tips, share of the tuft roots, number of tufts. */
 const CX = 0, CY = 14, RX = 39, RY = 28.5, ROOT = 0.8, TUFTS = 18;
 
-/** Superellipse statt Ellipse: die Mähne bleibt bis unter die Wangen breit, wo der Körper sie sonst verdeckt. */
+/** Superellipse instead of an ellipse: the mane stays wide down below the cheeks, where the body would otherwise cover it. */
 const se = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.62;
 const pt = (a: number, k: number): [number, number] => [CX + RX * k * se(Math.cos(a)), CY + RY * k * se(Math.sin(a))];
 
 /**
- * Große Löwenmähne: eine runde, zottige Scheibe hinter dem Kopf rahmt ihn ringsum über Scheitel und Seiten bis unter
- * die Wangen; die Büschelspitzen schwingen leicht nach hinten (−x). Vorne liegt ein zottiger Pony auf dem Scheitel,
- * der über der Stirn endet. Die Scheibe liegt hinter Körper und Gesicht, die Augen bleiben frei; beide Teile folgen
- * über `beginHat` der Blickrichtung (`facing`) und dem gestreckten Kopf.
+ * Big lion mane: a round, shaggy disc behind the head frames it all round over the crown and sides down below
+ * the cheeks; the tuft tips swing slightly back (−x). At the front shaggy bangs lie on the crown and
+ * end above the forehead. The disc lies behind body and face, the eyes stay clear; both parts follow
+ * the view direction (`facing`) and the stretched head via `beginHat`.
  */
 export const lionmane: SkinPart = {
   id: 'lionmane',
@@ -28,12 +28,12 @@ export const lionmane: SkinPart = {
     ctx.beginPath(); ctx.moveTo(...pt(0, ROOT));
     for (let i = 0; i < TUFTS; i++) {
       const a = step * i;
-      ctx.quadraticCurveTo(...pt(a + step * 0.15, 1.04), ...pt(a - step * 0.3 + step, 1)); // Büschel nach außen, Spitze nach hinten
+      ctx.quadraticCurveTo(...pt(a + step * 0.15, 1.04), ...pt(a - step * 0.3 + step, 1)); // tufts outward, tip pointing back
       ctx.quadraticCurveTo(...pt(a + step * 0.85, 0.9), ...pt(a + step, ROOT));
     }
     ctx.closePath();
     fillStroke(ctx, fill, edge);
-    ctx.lineWidth = 1.2;                       // Zotteln: Striche von innen nach außen
+    ctx.lineWidth = 1.2;                       // shaggy strands: strokes from inside out
     ctx.beginPath();
     for (let i = 0; i < TUFTS; i++) {
       const a = step * (i + 0.5);
@@ -45,7 +45,7 @@ export const lionmane: SkinPart = {
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);
-    // Pony: folgt dem Scheitel, Unterkante in Zotteln über der Stirn
+    // bangs: follow the crown, lower edge in shaggy strands above the forehead
     ctx.beginPath(); ctx.moveTo(-21, 14);
     ctx.quadraticCurveTo(-25, -9, 0, -9); ctx.quadraticCurveTo(21, -9, 20, 9);
     ctx.quadraticCurveTo(18, 7, 16, 11); ctx.quadraticCurveTo(13, 5, 9, 9);

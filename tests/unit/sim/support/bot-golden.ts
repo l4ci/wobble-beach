@@ -85,7 +85,7 @@ export type Tick = { frame: number; state: string; score: [number, number]; draw
 export type Full = Record<string, unknown> & { frame: number; score: [number, number]; bots: BotState[]; blobs: Record<string, unknown>[] };
 export interface BotsRun { seed: number; config: typeof BOTS_CONFIG; init: Full; ticks: Tick[]; full: Record<string, Full> }
 
-const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wobV', 'swayV'] as const;   // Kosmetik kommt aus b.cos
+const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wobV', 'swayV'] as const;   // cosmetics come from b.cos
 
 function tick(m: MatchState, draws: number): Tick {
   const b = m.ball;

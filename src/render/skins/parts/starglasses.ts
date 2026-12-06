@@ -17,7 +17,7 @@ function star(ctx: CanvasRenderingContext2D, cx: number, fill: string, edge: str
   ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
-/** Sternbrille am Augenlinien-Anker; zwei fünfzackige Sterngläser in Variantenfarbe, Steg, Bügel nach hinten über `facing`. */
+/** Star glasses at the eye-line anchor; two five-pointed star lenses in the variant colour, bridge, temple to the back via `facing`. */
 export const starglasses: SkinPart = {
   id: 'starglasses',
   anchor: 'eye-line', swatch: FILL,

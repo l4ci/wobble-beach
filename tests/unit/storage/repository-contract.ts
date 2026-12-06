@@ -36,7 +36,7 @@ export function repositoryContract(name: string, make: (s: BreakableStorage) => 
       await repo.saveStreak(2, { cur: 3, best: 7 });
       expect(await repo.loadStreak(2)).toEqual({ cur: 3, best: 7 });
     });
-    it('saveProfiles meldet Quota-Fehler', async () => {
+    it('saveProfiles reports quota errors', async () => {
       const s = new BreakableStorage();
       const repo = make(s);
       s.breakWrites();

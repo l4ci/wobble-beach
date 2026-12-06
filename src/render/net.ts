@@ -2,21 +2,21 @@ import { GROUND, NET_TOP, NET_X } from '../config/constants';
 import type { Shadow } from './daytime';
 
 export function drawNet(ctx: CanvasRenderingContext2D, shadow: Shadow | null, onlyPost: boolean, netTop = NET_TOP): void {
-  // Netz: Schatten der gesamten Netzfläche (schräg nach links, mit Maschen), dann Mast + Netzstreifen
+  // Net: shadow of the whole net area (slanted to the left, with mesh), then post + net strip
   if (shadow && !onlyPost) {
-    const h = GROUND - netTop, sx = -0.95 * shadow.sx, sy = 0.16 * shadow.sy;   // Schattenrichtung und -länge je Sonnenstand (Mittag: Sonne oben rechts)
-    const side = sx < 0 ? 1 : -1;                                // Versatz der Netzränder zur Mastseite
-    const NET_H = Math.round(h * 0.4);                             // Netz hängt nur im oberen Teil (1 m von 2,55 m)
-    const kLo = (h - NET_H) / h;                                   // Anteil des Mastschattens, ab dem die Netzfläche beginnt
-    const tipX = NET_X + h * sx, tipY = GROUND + h * sy;           // Schatten der Netzoberkante
-    const Y_FAR = 474;                                             // Fuß des hinteren Mastes (an der Wasserlinie, vom vorderen verdeckt)
-    const dz = Y_FAR - GROUND;                                     // Netz läuft vom vorderen Mast nach hinten (negativ = nach oben im Bild)
-    const loX = NET_X + (tipX - NET_X) * kLo, loY = GROUND + (tipY - GROUND) * kLo;   // Schatten der Netzunterkante
+    const h = GROUND - netTop, sx = -0.95 * shadow.sx, sy = 0.16 * shadow.sy;   // Shadow direction and length per sun position (noon: sun at the top right)
+    const side = sx < 0 ? 1 : -1;                                // Offset of the net edges towards the post side
+    const NET_H = Math.round(h * 0.4);                             // The net hangs only in the upper part (1 m of 2.55 m)
+    const kLo = (h - NET_H) / h;                                   // Fraction of the post shadow where the net area starts
+    const tipX = NET_X + h * sx, tipY = GROUND + h * sy;           // Shadow of the net top edge
+    const Y_FAR = 474;                                             // Foot of the rear post (at the waterline, hidden by the front one)
+    const dz = Y_FAR - GROUND;                                     // The net runs from the front post to the back (negative = up in the image)
+    const loX = NET_X + (tipX - NET_X) * kLo, loY = GROUND + (tipY - GROUND) * kLo;   // Shadow of the net bottom edge
     ctx.lineCap = 'butt';
-    // Schatten des hinteren Mastes (gleiche Richtung, etwas schwächer)
+    // Shadow of the rear post (same direction, slightly weaker)
     ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(NET_X, Y_FAR); ctx.lineTo(tipX, tipY + dz); ctx.stroke();
-    // Netzfläche zwischen den beiden Masten: nur zwischen Unter- und Oberkante des Netzes
+    // Net area between the two posts: only between the bottom and top edge of the net
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(loX - 3 * side, loY); ctx.lineTo(tipX - 3 * side, tipY);
@@ -29,27 +29,27 @@ export function drawNet(ctx: CanvasRenderingContext2D, shadow: Shadow | null, on
       const x = NET_X + (tipX - NET_X) * k, y = GROUND + (tipY - GROUND) * k;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + dz); ctx.stroke();
     }
-    // Spannbänder oben/unten
+    // Tension bands top/bottom
     ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(tipX - side, tipY); ctx.lineTo(tipX - side, tipY + dz); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(loX - side, loY); ctx.lineTo(loX - side, loY + dz); ctx.stroke();
     ctx.restore();
-    // Schatten des vorderen Mastes (volle Länge)
+    // Shadow of the front post (full length)
     ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(NET_X, GROUND); ctx.lineTo(tipX, tipY); ctx.stroke();
   }
-  const NET_BOTTOM = netTop + Math.round((GROUND - netTop) * 0.4);   // Netzunterkante (Netz selbst ist aus dieser Perspektive verdeckt)
-  // Mast: Aluminium mit Lichtkante, Fußplatte, Kappe
+  const NET_BOTTOM = netTop + Math.round((GROUND - netTop) * 0.4);   // Net bottom edge (the net itself is hidden from this view)
+  // Post: aluminium with a highlight edge, base plate, cap
   const postG = ctx.createLinearGradient(NET_X - 6, 0, NET_X + 6, 0);
   postG.addColorStop(0, '#5f6670'); postG.addColorStop(0.35, '#d7dbe0'); postG.addColorStop(0.6, '#aeb5bd'); postG.addColorStop(1, '#545a62');
   ctx.fillStyle = postG; ctx.fillRect(NET_X - 6, netTop, 12, GROUND - netTop);
-  ctx.fillStyle = '#3f444b'; ctx.beginPath(); ctx.ellipse(NET_X, GROUND, 16, 5, 0, 0, Math.PI * 2); ctx.fill();   // Fußplatte
-  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 9, GROUND - 6, 18, 6);                                           // Fußmanschette
-  ctx.fillStyle = postG; ctx.fillRect(NET_X - 6, netTop - 6, 12, 8);                                            // Mast endet oben silbern
-  ctx.fillStyle = '#c9ced4'; ctx.fillRect(NET_X - 6, netTop - 7, 12, 2);                                          // Stirnkante
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(NET_X - 6, netTop + 6, 12, 3);                                          // Spannband oben (schmal, nur Mastbreite)
+  ctx.fillStyle = '#3f444b'; ctx.beginPath(); ctx.ellipse(NET_X, GROUND, 16, 5, 0, 0, Math.PI * 2); ctx.fill();   // base plate
+  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 9, GROUND - 6, 18, 6);                                           // foot sleeve
+  ctx.fillStyle = postG; ctx.fillRect(NET_X - 6, netTop - 6, 12, 8);                                            // the post ends silver at the top
+  ctx.fillStyle = '#c9ced4'; ctx.fillRect(NET_X - 6, netTop - 7, 12, 2);                                          // front edge
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(NET_X - 6, netTop + 6, 12, 3);                                          // top tension band (narrow, post width only)
   ctx.fillStyle = '#e63946'; ctx.fillRect(NET_X - 6, netTop + 9, 12, 1);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(NET_X - 6, NET_BOTTOM - 3, 12, 2.5);                                    // Spannband an der Netzunterkante
-  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 7, NET_BOTTOM + 1, 14, 3);                                       // Schelle
-  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 7, GROUND - 60, 14, 3);                                          // Schelle unten
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(NET_X - 6, NET_BOTTOM - 3, 12, 2.5);                                    // tension band at the net bottom edge
+  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 7, NET_BOTTOM + 1, 14, 3);                                       // clamp
+  ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 7, GROUND - 60, 14, 3);                                          // lower clamp
 }

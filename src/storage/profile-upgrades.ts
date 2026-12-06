@@ -26,7 +26,7 @@ function normSkin(s: unknown): SkinRef {
   const o = s as Record<string, unknown> | null;
   if (!o || typeof o.id !== 'string') return defaultSkinRef();
   const parts: string[] = Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [];
-  // Gültigkeit (unbekannte Kopfform, unbekannte Items) entscheidet allein der Katalog; Haar-oder-Kopfform (`exclusiveHead`) folgt beim Lesen
+  // the catalogue alone decides validity (unknown head shape, unknown items); hair-or-head-shape (`exclusiveHead`) follows on read
   return validSkinRef({ id: o.id, parts });
 }
 
@@ -36,9 +36,9 @@ export function upgradeProfileEquipment(source: Record<string, unknown>): Pick<P
   const version = source.ballEquipmentVersion;
   if (isFutureProfileVersion(version)) return null;
   const stored = normSkin(source.skin);
-  // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen, auch die Kopfform unter Haar; freie Items sind immer dabei
+  // without `inventory` (old profile) the equipped set counts as owned, also the head shape under hair; free items are always included
   const owned: string[] = Array.isArray(source.inventory) ? source.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(stored);
-  // Haar-oder-Kopfform gilt nur beim Lesen; geschrieben wird erst bei der nächsten echten Änderung (Rückkehr zur alten Version verliert nichts)
+  // hair-or-head-shape applies only on read; it is written only at the next real change (going back to the old version loses nothing)
   const skin = exclusiveHead(stored);
   const historicalBall = version === undefined ? legacyBall(source.ball) : undefined;
   // Retain the codec's property-key coercion for untyped stored colours.

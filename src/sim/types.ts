@@ -33,7 +33,7 @@ export interface MatchStats { longest: number; rally: number; smashes: [number, 
 export interface MatchState {
   phase: Phase; frame: number; timer: number; countdownN: number;
   score: [number, number]; sets: [number, number];
-  /** Endstand jedes beendeten Satzes (auch des letzten); `score` wird je Satz zurückgesetzt. */
+  /** Final score of every finished set (the last one too); `score` resets per set. */
   setScores: [number, number][]; touches: [number, number]; server: 0 | 1; hitStop: number;
   blobs: [BlobState, BlobState]; ball: BallState; bots: [BotState, BotState]; stats: MatchStats;
   maxDeficit: [number, number]; playSeconds: number; autoRestart: number; trail: { x: number; y: number }[];
@@ -58,7 +58,7 @@ export interface MatchConfig {
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
   /** Bot personality per side (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: readonly [BotPersonalityId, BotPersonalityId];
-  /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
+  /** Display names (legacy `nameOf(i)`); since #1 the sim no longer reads them, the HUD text is built in game/hud-text.ts. */
   names: [string, string];
 }
 

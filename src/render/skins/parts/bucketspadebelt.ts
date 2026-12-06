@@ -8,9 +8,9 @@ const RIM = '#f0645a', HANDLE = '#2f7fd6', HANDLE_EDGE = '#143f85', BLADE = '#2f
 const GRIP = '#f2c230', GRIP_EDGE = '#8a6200';
 
 /**
- * Eimer-und-Schaufel-Gürtel: schmaler Gurt in Sandfarbe um die Taille, an der Blickseite hängt ein roter Spielzeugeimer
- * mit Henkel und etwas Sand, an der anderen Seite steckt eine blaue Spielzeugschaufel mit gelbem Griff. Gerichtet über
- * `facing` (+x Eimer vorn auf Seite 0); der Gurt folgt der Körperkontur. Rot und Sand teilen sich mit dem Sandburghut.
+ * Bucket-and-spade belt: narrow sand-coloured strap around the waist; a red toy bucket with handle and some sand hangs
+ * on the facing side, a blue toy spade with a yellow grip sits on the other side. Oriented via `facing` (+x bucket at
+ * the front on side 0); the strap follows the body outline. Red and sand are shared with the sandcastle hat.
  */
 export const bucketspadebelt: SkinPart = {
   id: 'bucketspadebelt',
@@ -19,20 +19,20 @@ export const bucketspadebelt: SkinPart = {
     const fill = f.tint?.fill ?? TOY_RED, edge = f.tint?.edge ?? TOY_RED_EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // Gurt
+    // strap
     ctx.fillStyle = SAND; ctx.strokeStyle = SAND_EDGE;
     wrapBand(ctx, f, 3, 8, 24);
     ctx.scale(f.facing, 1);
-    // Schaufel an der Rückseite: Stiel hinter dem Gurt, Blatt nach unten
+    // spade at the back: shaft behind the strap, blade pointing down
     ctx.save(); ctx.translate(-15, 5.5); ctx.rotate(0.32);
     ctx.beginPath(); ctx.roundRect(-1.3, -11, 2.6, 13, 1.2); fillStroke(ctx, GRIP, GRIP_EDGE);
     ctx.beginPath(); ctx.roundRect(-3.2, -13.5, 6.4, 3, 1.4); fillStroke(ctx, GRIP, GRIP_EDGE);
     ctx.beginPath(); ctx.moveTo(-4.2, 2); ctx.lineTo(4.2, 2); ctx.lineTo(3.8, 10); ctx.quadraticCurveTo(0, 14.5, -3.8, 10); ctx.closePath();
     fillStroke(ctx, BLADE, BLADE_EDGE);
     ctx.restore();
-    // Schlaufe über dem Schaufelstiel
+    // loop over the spade shaft
     ctx.beginPath(); ctx.rect(-18, 2.6, 5, 6); fillStroke(ctx, SAND, SAND_EDGE);
-    // Eimer an der Blickseite: Henkel am Gurt, konischer Körper, heller Rand, Sand oben
+    // bucket on the facing side: handle on the strap, conical body, light rim, sand on top
     ctx.save(); ctx.translate(16, 3); ctx.scale(1.15, 1.15);
     ctx.beginPath(); ctx.moveTo(-6, 6); ctx.quadraticCurveTo(0, -3, 6, 6);
     ctx.strokeStyle = HANDLE_EDGE; ctx.lineWidth = 2.4; ctx.stroke();

@@ -1,6 +1,6 @@
 import type { SkinPart } from '../types';
 
-/** Schal am Hals: Wickelband quer über den Hals, hinten ein Zipfel, der auf der abgewandten Seite herunterhängt. */
+/** Scarf at the neck: wrapped band across the neck, with a tail at the back hanging down on the far side. */
 export const scarf: SkinPart = {
   id: 'scarf',
   anchor: 'neck', swatch: '#d9475f',
@@ -10,15 +10,15 @@ export const scarf: SkinPart = {
     ctx.strokeStyle = f.tint?.edge ?? '#8f2a3a';
     const fill = f.tint?.fill ?? '#d9475f';
     ctx.fillStyle = fill;
-    // Wickelband
+    // Wrapped band
     ctx.beginPath(); ctx.moveTo(-24, -2); ctx.quadraticCurveTo(0, 5, 24, -2); ctx.lineTo(24, 4);
     ctx.quadraticCurveTo(0, 11, -24, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Hängender Zipfel auf der Rückseite (−facing)
+    // Hanging tail at the back (−facing)
     ctx.save(); ctx.scale(-f.facing, 1);
     ctx.beginPath(); ctx.moveTo(14, 5); ctx.lineTo(23, 4); ctx.lineTo(25, 13); ctx.lineTo(16, 14); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.restore();
-    // Streifen auf dem Band
+    // Stripes on the band
     ctx.strokeStyle = f.tint?.edge ?? '#8f2a3a'; ctx.lineWidth = 1;
     for (const x of [-14, -6, 2, 10]) { ctx.beginPath(); ctx.moveTo(x, 1.4 + (x * x) / 130); ctx.lineTo(x, 7.6 + (x * x) / 130); ctx.stroke(); }
     ctx.restore();

@@ -10,7 +10,7 @@ export type TouchJump = 'button' | 'stick';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;
 
-/** Gespeicherte Skin-Auswahl: Kopfform-ID plus Teil-IDs; Auflösung in render/skins/registry. */
+/** Stored skin choice: head-shape id plus part ids; resolved in render/skins/registry. */
 export interface SkinRef { id: string; parts: string[] }
 
 export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean }
@@ -36,18 +36,18 @@ export interface Settings {
   muted: boolean;
   /** Effects volume, integer 0..MAX_VOLUME. */
   volume: number;
-  /** Gerätweiter Stil des Punkt-/Satzende-Tons. */
+  /** Device-wide style of the point/set-end sound. */
   pointSound: PointSoundStyle;
   vibration: boolean;
-  /** Sprung per Touch (#131): Extra-Taste (Tipp auf der anderen Hälfte) oder Stick nach oben. Gilt gerätweit. */
+  /** Touch jump (#131): extra button (tap on the other half) or stick up. Device-wide. */
   touchJump: TouchJump;
-  /** Touch-Steuerung (#344): Stick fest unten links statt schwebend; gerätweit */
+  /** Touch controls (#344): stick fixed bottom left instead of floating; device-wide */
   touchFixed: boolean;
-  /** Touch-Steuerung (#344): Steuerung nach dem Loslassen ausblenden; gerätweit */
+  /** Touch controls (#344): hide the controls after release; device-wide */
   touchAutoHide: boolean;
-  /** Gerätweite Neigungssensibilität (1–10); 5 erhält den bisherigen Verlauf. */
+  /** Device-wide tilt sensitivity (1–10); 5 keeps the previous curve. */
   tiltSensitivity: number;
-  /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
+  /** Purist mode (#81): hides skins, shop, inventory, achievements and progress locally; values keep counting. */
   purist: boolean;
   /** Shop (#1967): show owned cards (complete sets, fully bought parts); off hides them. Device-local like the other settings. */
   showOwnedInShop: boolean;
@@ -61,7 +61,7 @@ export interface Settings {
   newsRead: string[];
   /** Rebound controls (#838): device-local like the input preferences, never synced to a profile or account. */
   bindings: Bindings;
-  /** Gewählte Sprache; `null` = der Browser entscheidet (Erkennung in app/). */
+  /** Chosen language; `null` = the browser decides (detection in app/). */
   lang: Lang | null;
   fx: FxFlags;
   mode: GameMode;
@@ -88,9 +88,9 @@ export interface ProfileStats {
   /** Cumulative active simulation seconds watched in completed bot-vs-bot matches. */
   botWatchSeconds: number;
   shutouts: number; comebacks: number; turboWins: number; bo3Wins: number; cleanWins: number; maxSmashGame: number;
-  /** Geheimerfolg-Zähler, Schlüssel = Erfolgs-ID (sun, turtle, fish, ...). */
+  /** Secret achievement counters, key = achievement id (sun, turtle, fish, ...). */
   secret: Record<string, number>;
-  /** Economy: ganze Zahlen >= 0. Level wird aus `xp` abgeleitet (profile/economy), nie gespeichert. */
+  /** Economy: integers >= 0. Level is derived from `xp` (profile/economy), never stored. */
   gold: number; xp: number;
   /** Host side of the invite achievement: random token sent in `hello` (absent until the first online host), never the profile id. */
   inviteToken?: string;
@@ -127,6 +127,6 @@ export interface Profile {
   ballEquipmentVersion: 2;
   country: string;
   skin: SkinRef;
-  /** Besessene Item-IDs (Katalog folgt mit dem Shop); unbekannte IDs filtert erst der Katalog. */
+  /** Owned item ids; only the catalogue filters out unknown ids. */
   inventory: string[];
 }

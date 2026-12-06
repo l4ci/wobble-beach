@@ -8,23 +8,23 @@ const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ ski
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
 
 describe('equip', () => {
-  it('setzt ein besessenes Teil in einen freien Slot', () => {
+  it('puts an owned part into a free slot', () => {
     expect(equip(p({ id: 'bumps', parts: [] }, OWNED), 'cap')).toEqual({ id: 'bumps', parts: ['cap'] });
   });
-  it('ersetzt das Item im selben Slot (cap → cap:rot, headband → cap)', () => {
+  it('replaces the item in the same slot (cap → cap:rot, headband → cap)', () => {
     expect(equip(p({ id: 'bumps', parts: ['cap'] }, OWNED), 'cap:rot').parts).toEqual(['cap:rot']);
     expect(equip(p({ id: 'bumps', parts: ['headband', 'lei'] }, OWNED), 'cap').parts).toEqual(['lei', 'cap']);
   });
-  it('wirft bei nicht besessenem Item', () => {
+  it('throws on an item that is not owned', () => {
     expect(() => equip(p({ id: 'bumps', parts: [] }, ['bumps']), 'cap')).toThrow('not owned');
   });
-  it('wirft bei unbekannter ID', () => {
+  it('throws on an unknown ID', () => {
     expect(() => equip(p({ id: 'bumps', parts: [] }, ['hat-of-doom']), 'hat-of-doom')).toThrow('not owned');
   });
-  it('Kopfform ersetzt skin.id und lässt die Teile', () => {
+  it('a head shape replaces skin.id and keeps the parts', () => {
     expect(equip(p({ id: 'bumps', parts: ['cap'] }, OWNED), 'plain')).toEqual({ id: 'plain', parts: ['cap'] });
   });
-  it('mutiert das Profil nicht', () => {
+  it('does not mutate the profile', () => {
     const prof = p({ id: 'bumps', parts: ['cap'] }, OWNED);
     equip(prof, 'headband');
     expect(prof.skin).toEqual({ id: 'bumps', parts: ['cap'] });
@@ -32,19 +32,19 @@ describe('equip', () => {
 });
 
 describe('unequip', () => {
-  it('entfernt das Teil des Slots', () => {
+  it('removes the part in the slot', () => {
     expect(unequip(p({ id: 'bumps', parts: ['cap:rot', 'lei'] }, OWNED), 'head-top')).toEqual({ id: 'bumps', parts: ['lei'] });
   });
-  it('ist ein No-op bei leerem Slot', () => {
+  it('is a no-op on an empty slot', () => {
     expect(unequip(p({ id: 'bumps', parts: ['lei'] }, OWNED), 'eye-line').parts).toEqual(['lei']);
   });
-  it('Kopfform fällt auf den freien Standard zurück', () => {
+  it('a head shape falls back to the free default', () => {
     expect(unequip(p({ id: 'plain', parts: ['cap'] }, OWNED), 'headShape')).toEqual({ id: 'bumps', parts: ['cap'] });
   });
 });
 
 describe('equippedIn', () => {
-  it('liefert die getragene ID je Slot oder null', () => {
+  it('returns the worn ID per slot or null', () => {
     const s = { id: 'plain', parts: ['cap:rot'] };
     expect(equippedIn(s, 'headShape')).toBe('plain');
     expect(equippedIn(s, 'head-top')).toBe('cap:rot');
@@ -93,22 +93,22 @@ describe('withItem', () => {
     expect(unequip({ skin: glasses }, 'eyes').parts).toEqual(['cap', 'sunglasses:rosa']);
     expect(unequip({ skin: glasses }, 'eye-line').parts).toEqual(['cap', 'roundeyes:grün']);
   });
-  it('trägt Lei und Gürtel gleichzeitig und ersetzt nur den Gürtel', () => {
+  it('wears lei and belt together and replaces only the belt', () => {
     const lei = withItem({ id: 'bumps', parts: [] }, 'lei');
     const both = withItem(lei, 'leatherbelt');
     expect(both.parts).toEqual(['lei', 'leatherbelt']);
     expect(withItem(both, 'piratebelt:blau').parts).toEqual(['lei', 'piratebelt:blau']);
   });
-  it('ersetzt nur den Slot und prüft keinen Besitz', () => {
+  it('replaces only the slot and does not check ownership', () => {
     expect(withItem({ id: 'bumps', parts: ['lei', 'cap'] }, 'cap:rot')).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
     expect(withItem({ id: 'bumps', parts: ['cap'] }, 'plain')).toEqual({ id: 'plain', parts: ['cap'] });
   });
-  it('mutiert den Skin nicht', () => {
+  it('does not mutate the skin', () => {
     const skin = { id: 'bumps', parts: ['cap'] };
     withItem(skin, 'headband');
     expect(skin).toEqual({ id: 'bumps', parts: ['cap'] });
   });
-  it('wirft bei unbekannter ID; equip prüft weiter den Besitz', () => {
+  it('throws on an unknown ID; equip still checks ownership', () => {
     expect(() => withItem({ id: 'bumps', parts: [] }, 'hat-of-doom')).toThrow('unknown item');
     expect(() => equip(p({ id: 'bumps', parts: [] }, ['bumps']), 'cap')).toThrow('not owned');
   });
@@ -126,19 +126,19 @@ describe('equipBall', () => {
   });
 });
 
-describe('Haar oder Kopfform (exklusiv)', () => {
-  it('Haar setzt den Standardkopf unter sich', () => {
+describe('hair or head shape (exclusive)', () => {
+  it('hair puts the default head under itself', () => {
     expect(withItem({ id: 'spiky', parts: [] }, 'shorthair')).toEqual({ id: 'bumps', parts: ['shorthair'] });
     expect(withItem({ id: 'plain', parts: ['cap'] }, 'shorthair:rot')).toEqual({ id: 'bumps', parts: ['cap', 'shorthair:rot'] });
   });
-  it('Haar auf dem Standardkopf bleibt, Haarwechsel ersetzt nur das Haar', () => {
+  it('hair on the default head stays; changing hair replaces only the hair', () => {
     expect(withItem({ id: 'bumps', parts: ['shorthair'] }, 'curls')).toEqual({ id: 'bumps', parts: ['curls'] });
   });
-  it('jede Kopfform entfernt das Haar, auch der Standardkopf; andere Teile bleiben', () => {
+  it('every head shape removes the hair, the default head too; other parts stay', () => {
     expect(withItem({ id: 'bumps', parts: ['cap', 'shorthair'] }, 'spiky')).toEqual({ id: 'spiky', parts: ['cap'] });
     expect(withItem({ id: 'bumps', parts: ['shorthair:rot'] }, 'bumps')).toEqual({ id: 'bumps', parts: [] });
   });
-  it('Haar ablegen lässt den Standardkopf', () => {
+  it('taking off hair leaves the default head', () => {
     expect(unequip(p({ id: 'bumps', parts: ['shorthair', 'cap'] }, OWNED), 'hair')).toEqual({ id: 'bumps', parts: ['cap'] });
   });
 });

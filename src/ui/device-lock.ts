@@ -1,19 +1,19 @@
 import { t } from '../i18n';
 
-/** Browser-Fakten, die über die Sperre des Zwei-Spieler-Modus entscheiden (gesammelt in `deviceEnv()`, ui/device.ts). */
+/** Browser facts that decide the two-player mode lock (collected in `deviceEnv()`, ui/device.ts). */
 export interface TwoPlayerEnv {
-  /** Nur grobe Zeiger: weder `any-pointer:fine` noch `any-hover:hover`. */
+  /** Coarse pointers only: neither `any-pointer:fine` nor `any-hover:hover`. */
   coarseOnly: boolean;
-  /** Kürzere Viewport-Seite in CSS-px. */
+  /** Shorter viewport side in CSS px. */
   shortSide: number;
-  /** Anzahl verbundener Gamepads. */
+  /** Number of connected gamepads. */
   gamepads: number;
 }
 
-/** Unterhalb dieser kurzen Seite (CSS-px) gilt ein Gerät mit grobem Zeiger als Smartphone. */
+/** Below this short side (CSS px) a device with a coarse pointer counts as a smartphone. */
 export const PHONE_SHORT_SIDE = 600;
 
-/** Der geteilte Zwei-Stick-Bildschirm ist auf Smartphones ohne zweites Eingabegerät unspielbar (#79). */
+/** The split two-stick screen is unplayable on smartphones without a second input device (#79). */
 export function twoPlayerLock(env: TwoPlayerEnv): { locked: boolean; reason: string | null } {
   const locked = env.coarseOnly && env.shortSide < PHONE_SHORT_SIDE && env.gamepads === 0;
   return { locked, reason: locked ? t('menu.twoPlayerLock') : null };

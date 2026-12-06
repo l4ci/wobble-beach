@@ -13,7 +13,7 @@ export interface MenuKeyboard {
   noteInput(kind: 'pointer' | 'other'): void;
 }
 
-// Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
+// Esc = one level back, arrows = spatially to the next element, Enter/Space = activate (native on buttons)
 export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, back: () => void = () => {}): MenuKeyboard {
   // Starts true: before any interaction a screen change (page load, URL) must not move focus or show a ring.
   let pointerInput = true;
@@ -36,7 +36,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     if (!p) return null;
     return typeof p === 'function' ? p(v) : $opt(p);
   }
-  // Nach einem Ansichtswechsel ohne Zeiger (Tastatur, Screenreader, Schalter): Fokus auf das Hauptelement der neuen Ansicht
+  // After a view change without pointer (keyboard, screen reader, switch): focus on the main element of the new view
   function kbRefocus(preserveScreen?: string): void {
     if (pointerInput) return;
     const scheduledOn = document.activeElement;
@@ -67,7 +67,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (e.isComposing) return;   // This Enter commits an IME composition (#1784 F8).
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
-        if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
+        if (cur.tagName !== 'A') kbRefocus(v.id);   // buttons: native; links follow natively, without refocus
         return;
       }
       // Like the pad's confirm: only a primary the focus could reach. An open modal dialog keeps the screen's primary out of
@@ -75,7 +75,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const p = primaryOf(v); if (p && items.includes(p)) { e.preventDefault(); p.click(); kbRefocus(); }
       return;
     }
-    if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
+    if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Space without focus: nothing (no game start)
     const action = dirs[e.code]; if (!action) return;
     e.preventDefault();
     menuAction(action);
@@ -92,8 +92,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       const dx = x - cx, dy = y - cy;
       const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
-      if (along < 4) continue;                                   // liegt nicht in dieser Richtung
-      // Überlappung auf der Querachse bevorzugen (gleiche Zeile/Spalte), sonst Entfernung
+      if (along < 4) continue;                                   // not in this direction
+      // Prefer overlap on the cross axis (same row/column), else distance
       const overlap = d[0] ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top) : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
       const score = along + across * (overlap > 0 ? 0.3 : 2.5);
       if (score < bestScore) { bestScore = score; best = el; }

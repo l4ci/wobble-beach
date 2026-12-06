@@ -136,7 +136,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const rating = createRating({ api: http.origin === null ? null : createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: RATING_DEADLINE_MS, ...credentials }), session: () => identity.view.session });
   // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
   identity.subscribe(who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); });
-  // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
+  // Order: first the views, then the reactions to a real identity change (replays, then cloud).
   bindIdentityConsumers(identity, {
     profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
     replays: who => { replayService.connect(who); if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.render(); },
