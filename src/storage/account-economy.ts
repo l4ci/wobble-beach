@@ -79,8 +79,14 @@ export function readResultQueue(kv: KeyValueStore): ResultQueue {
   if (!root || !Array.isArray(root.entries)) return { version: 1, entries: [] };
   return { version: 1, entries: root.entries.flatMap(v => { const e = queued(v); return e ? [e] : []; }) };
 }
+function resultQueueDocument(entries: QueuedResult[]) {
+  // Keep the old reader able to retry the log after a rollback; current readers use the full participant list.
+  return { version: 1 as const, entries: entries.map(e => ({ ...e, ...e.participants[0] })) };
+}
+/** The actual stored character count, including the first participant's rollback compatibility fields. */
+export function resultQueueSize(entries: QueuedResult[]): number { return JSON.stringify(resultQueueDocument(entries)).length; }
 /** False when the store refused the write: the queue reports a new result it could not keep. */
-export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): boolean { return save(kv, KEYS.results, q); }
+export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): boolean { return save(kv, KEYS.results, resultQueueDocument(q.entries)); }
 
 /**
  * A shop or claim command whose request id was stored before it was sent. `target`: the item id, the set id of a set

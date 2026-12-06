@@ -1,4 +1,4 @@
-import { readResultQueue, writeResultQueue, type QueuedResult } from '../storage/account-economy';
+import { readResultQueue, resultQueueSize, writeResultQueue, type QueuedResult } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { TicketClient } from './online/match-ticket';
 import { uploadOutcome, type UploadOutcome } from './match-upload';
@@ -111,7 +111,6 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
     return Promise.all([running, direct]).then(() => undefined);
   }
 
-  const size = (entries: QueuedResult[]): number => JSON.stringify({ version: 1, entries }).length;
   /**
    * The queue with `entry` added, or null when it cannot hold it. The count is per account, so other accounts' waiting results
    * never take the signed-in account's places. Over the byte bound, other accounts' entries go first, the one that expires first
@@ -120,7 +119,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   function room(entries: QueuedResult[], entry: QueuedResult): QueuedResult[] | null {
     if (entries.filter(x => x.accountId === entry.accountId).length >= MAX_QUEUE_ENTRIES) return null;
     let next = [...entries, entry];
-    while (size(next) > MAX_QUEUE_BYTES) {
+    while (resultQueueSize(next) > MAX_QUEUE_BYTES) {
       const others = next.filter(x => x.accountId !== entry.accountId);
       if (!others.length) return null;
       const oldest = others.reduce((o, x) => (x.expiresAt < o.expiresAt ? x : o));
