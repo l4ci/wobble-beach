@@ -10,6 +10,8 @@ import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { snapshotMatch } from '../../../src/sim/snapshot';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createFrame } from '../../../src/app/frame';
+import { hudLabels } from '../../../src/render/hud';
+import { prepareParticipantMarks } from '../../../src/render/participant-marks';
 import { createAppState } from '../../../src/game/state';
 import { onlineMatch } from '../../../src/game/online-match';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -447,6 +449,10 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   }) as unknown as EffectSinks;
   const frame = createFrame({ app, scenery, ctx, hudSafeTop: () => 30, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample, look: { x: 0, y: 0 } }, sinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden, renderMatchStatus: forbidden });
   for (let i = 0; i < doc.length; i++) frame.step();
+  // The label marks decode once per module (#1460); settle them as the boot does, so the HUD does not hold the labels back
+  // when no earlier test in this file requested the same marks.
+  const marked = frame.buildScene();
+  await prepareParticipantMarks(hudLabels(marked.names, marked.levels, marked.countries, marked.rules, marked.showLevel, marked.replay).map(label => label.mark));
   frame.draw();
   const scene = frame.buildScene();
   const { BALL_STYLES } = await import('../../../src/render/ball-styles');

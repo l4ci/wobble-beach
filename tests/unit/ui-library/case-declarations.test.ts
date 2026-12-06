@@ -9,7 +9,6 @@ vi.mock('virtual:ui-library-scaffold', () => ({ default: '' }));
 
 import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
 import { caseDeclDrift } from '../../../tools/ui-library/reconcile';
-import { cases } from '../../../tools/ui-library/manifest';
 
 const directory = 'tools/ui-library/cases';
 const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !name.endsWith('.decl.ts'));
@@ -17,6 +16,9 @@ const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !na
 describe('case group declarations', () => {
   it('shares canonical state arrays with the executable manifest', async () => {
     const declarations = (await loadCaseCatalog()).caseDecls;
+    // Load the manifest from the same module registry as the declarations: after another test's
+    // vi.resetModules, a static import would still hold the old graph's state arrays.
+    const { cases } = await import('../../../tools/ui-library/manifest');
     expect(caseDeclDrift(declarations, cases)).toEqual([]);
     for (const entry of declarations) expect(cases.find(c => c.id === entry.id)?.states, entry.id).toBe(entry.states);
   });
