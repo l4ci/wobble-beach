@@ -5,6 +5,7 @@ import type { accountHarness } from './account-saves-contract';
 import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { MatchDeclared } from '@wobble/shared';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 
 const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
@@ -41,6 +42,37 @@ async function withProfile(f: Harness, proof: Harness['proof'], device: string, 
 
 export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>): void {
   contractSuite(`1078 ${name} match store contract`, () => {
+    it.each([
+      { label: 'host profile before bracket, career and cap', over: { profileId: 'foreign', bracketId: 'missing', career: CAREER_OPPONENTS[1]!.id }, kind: 'unknown-profile' },
+      { label: 'local profile before career and cap', over: { localSeat: { profileId: 'foreign', declared: declared() }, career: CAREER_OPPONENTS[1]!.id }, kind: 'unknown-profile' },
+      { label: 'bracket before career and cap', over: { bracketId: 'missing', career: CAREER_OPPONENTS[1]!.id }, kind: 'unknown-bracket' },
+      { label: 'career before cap', over: { career: CAREER_OPPONENTS[1]!.id }, kind: 'career-locked' },
+      { label: 'cap after admission', over: {}, kind: 'too-many' },
+    ])('1999 uses production issue refusal order: $label', async ({ over, kind }) => {
+      const f = await make(), m = f.store.matches;
+      await withProfile(f, f.proof, f.device, 'p1');
+      expect(await m.issue(f.proof, f.device, { ...ticket('admission'), profileId: 'p1', ...over }, 0)).toEqual({ kind });
+      expect(await m.read(f.proof, f.device, 'admission')).toBeNull();
+    });
+
+    it('1999 refuses ranked same-account before authenticating either seat', async () => {
+      const f = await make(), m = f.store.matches;
+      const host = { proof: { ...f.proof, sessionHash: 'invalid' }, device: f.device, profileId: 'foreign', declared: declared() };
+      const guest = { ...host, proof: f.proof };
+      await expect(m.issueRanked(host, guest, ticket('same', 'online'), 150, 0)).resolves.toEqual({ kind: 'same-account' });
+      expect(await m.read(f.proof, f.device, 'same')).toBeNull();
+    });
+
+    it('1999 checks both ranked profiles before the host cap and stores no refused pairing', async () => {
+      const f = await make(), m = f.store.matches, proof = await f.other(), device = await f.store.createDevice('admission-guest');
+      const host = { proof: f.proof, device: f.device, profileId: null, declared: declared() };
+      const guest = { proof, device, profileId: 'foreign', declared: declared() };
+      expect(await m.issueRanked(host, guest, ticket('ranked-admission', 'online'), 150, 0)).toEqual({ kind: 'unknown-profile' });
+      expect(await m.issueRanked(host, { ...guest, profileId: null }, ticket('ranked-admission', 'online'), 150, 0)).toEqual({ kind: 'too-many' });
+      await expect(m.issueRanked(host, { ...guest, proof: { ...proof, sessionHash: 'invalid' } }, ticket('ranked-admission', 'online'), 150, 0)).rejects.toMatchObject({ code: 'unauthorized' });
+      expect(await m.read(f.proof, f.device, 'ranked-admission')).toBeNull();
+    });
+
     it('issues tickets, caps the open ones per issuer, frees the slot at expiry and hides tickets from strangers', async () => {
       const f = await make(), m = f.store.matches;
       const a = await m.issue(f.proof, f.device, ticket('a1'), 2);

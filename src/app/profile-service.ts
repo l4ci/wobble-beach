@@ -40,7 +40,6 @@ import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
-import { MILESTONE_ITEMS } from '../data/level-rewards';
 import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
@@ -74,7 +73,6 @@ export interface ProfileServiceDeps {
 export type ProfileService = ReturnType<typeof createProfileService>;
 
 /** The items a level milestone grants (levels 5, 10, 15, 20). */
-const MILESTONE_IDS: ReadonlySet<string> = new Set(Object.values(MILESTONE_ITEMS));
 
 /** Profile, stats and achievement operations on the host's session. */
 export function createProfileService(d: ProfileServiceDeps) {
@@ -84,19 +82,6 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { reportSave, saveStatsOf } = d.persistence;
   const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
   const { activateQuestProfile, settleQuestMatch } = d.quests;
-  /**
-   * Award guard (#1346): unless the economy port awards locally (`awardsLocally`), a settlement still counts games, wins, points
-   * and achievement progress, but gold, XP and the inventory stay as they were: the server's ledger is the only writer of those numbers.
-   */
-  function keepServerEconomy<T>(p: Profile, st: ProfileStats, run: () => T): T {
-    if (d.economy.awardsLocally(p.id)) return run();
-    const { gold, xp } = st, inventory = [...p.inventory];
-    const out = run();
-    // The milestone items it just granted stay (maintainer decision on #1529, option b): the server keeps a sent one up to its level.
-    const granted = p.inventory.filter(id => MILESTONE_IDS.has(id) && !inventory.includes(id));
-    st.gold = gold; st.xp = xp; p.inventory.splice(0, p.inventory.length, ...inventory, ...granted);
-    return out;
-  }
   // ---------- Profil, Statistiken, Erfolge ----------
   // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
@@ -413,7 +398,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   const afkSettlement = createAfkSettlement({
     session: S, repo, hour: () => new Date().getHours(),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
-    reportSave, saveProfile, announceUnlocks, refreshProfileButton, keepServerEconomy,
+    reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy: d.economy,
   });
 
   /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
@@ -485,7 +470,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (let i = 0; i < 2; i++) {
       const p = profiles[i], base = awards[i]; if (!p || !base) continue;
       const st = statsOf(p);
-      const settled = keepServerEconomy(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons(), ...(i === 0 ? careerOf() : {}) }));
+      const settled = d.economy.settle(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons(), ...(i === 0 ? careerOf() : {}) }));
       saveStatsOf(p.id);
       if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
       announceUnlocks(p.id, settled.unlocks);
@@ -502,7 +487,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (tour.stage === 'done') {
       // #1667 D1: a run whose rules pay no podium raises no tournament win (the `tours` achievements read only that count).
       const first = podiumFirst(tour), awards = tournamentAwards(tour);
-      tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); keepServerEconomy(p, st, () => applyAward(st, awards[i])); }); });
+      tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); d.economy.settle(p, st, () => applyAward(st, awards[i])); }); });
     }
   }
 

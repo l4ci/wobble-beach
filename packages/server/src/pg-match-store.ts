@@ -5,14 +5,14 @@ import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, openedAtIn } from './pg-ledger';
 import { liveEconomy } from './economy-cutover';
 import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
-import { careerAdmission, careerEntriesOf, careerStepOf } from './career';
+import { careerEntriesOf, careerStepOf } from './career';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
-import { anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 export interface Row {
@@ -244,6 +244,31 @@ async function version(client: Client, after: AfterCommit, t: StoredTicket, now:
   return (await load(client, t.id, false))!;
 }
 
+/** Both issue paths hold their account locks before collecting admission facts and inserting one row. */
+async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): Promise<IssueResult> {
+  const profiles: readonly (readonly [string, string | null])[] = [[accountId, t.profileId], guest ? [guest.accountId, guest.profileId] : [accountId, t.localSeat?.profileId ?? null]];
+  let profilesOwned = true;
+  for (const [owner, id] of profiles) if (id !== null && !(await holdsProfile(client, owner, id))) profilesOwned = false;
+  // FOR SHARE excludes a concurrent registration paying the bracket (FOR UPDATE); both hold the account row first.
+  const bracket = t.bracketId ? (await client.query<{ paid_at: string | null }>(
+    'SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, accountId])).rows[0] : undefined;
+  const careerStep = t.career && t.profileId !== null ? await careerStepIn(client, accountId, t.profileId) : 0;
+  // The account lock serializes concurrent issues; only this issuer's unexpired tickets in the same cap count.
+  const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [accountId, t.issuedAt, t.mode === 'online']);
+  const admitted = admitIssue({ profilesOwned, bracketUnpaid: !!bracket && bracket.paid_at === null, careerStep, open: Number(open.rows[0]!.n), maxOpen }, t);
+  if (admitted.kind !== 'ok') return admitted;
+  const row = issuedRow(accountId, t, admitted.career, guest), seat = row.opponentDeclared;
+  await client.query(
+    `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
+      opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id,event,career,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+    [row.id, row.accountId, row.profileId, row.mode, JSON.stringify(row.rules), row.seed, row.initialFrame, row.version, row.issuedAt, row.expiresAt,
+      JSON.stringify(row.declared.loadout), JSON.stringify(row.declared.questPeriod), row.ranked,
+      row.opponentAccountId, row.opponentProfileId, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), row.bracketId,
+      row.event && JSON.stringify({ kind: row.event.kind, catalogVersion: row.event.catalogVersion, weekId: row.event.weekId, eventId: row.event.eventId }),
+      row.career && JSON.stringify({ id: row.career.id, next: row.career.next }), row.joinedAt]);
+  return { kind: 'ok', ticket: (await load(client, t.id, false))! };
+}
+
 /** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
 export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: { economyLive?: boolean } = {}): MatchStore {
   const failures = sweepFailures();
@@ -251,38 +276,7 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: 
   const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(run, afterBooked, economy.economyLive === true);
   return {
     issue(proof, device, t, maxOpen) {
-      return withAccountTransaction(pool, proof, device, async client => {
-        for (const profile of [t.profileId, t.localSeat?.profileId ?? null]) if (profile !== null && !(await holdsProfile(client, proof.accountId, profile))) return { kind: 'unknown-profile' as const };
-        // A tournament ticket names an unpaid bracket of this account (#1497); the row is read FOR SHARE, so a registration paying it
-        // (FOR UPDATE, `pgTournamentStore`) and this issue never interleave. Both already hold the account row.
-        // Checked before the open-ticket cap, as the memory store does: a bad bracket reads the same at any count.
-        if (t.bracketId) {
-          const bracket = await client.query<{ paid_at: string | null }>('SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, proof.accountId]);
-          if (t.mode !== 'tournament' || !bracket.rows[0] || bracket.rows[0].paid_at !== null) return { kind: 'unknown-bracket' as const };
-        }
-        // A career ticket (#1725): the opponent must be the profile's next one or a beaten one.
-        let career: StoredTicket['career'] = null;
-        if (t.career) {
-          const admitted = careerAdmission(t.career, t.profileId === null ? 0 : await careerStepIn(client, proof.accountId, t.profileId));
-          if (admitted.kind !== 'ok') return admitted;
-          career = admitted.career;
-        }
-        // The account row is locked by the transaction, so concurrent issues of one account count one after the other.
-        // Local and online tickets have separate caps (`sameCap`).
-        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [proof.accountId, t.issuedAt, t.mode === 'online']);
-        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
-        // A local second seat is a second profile of this same account (migration 031): the opponent columns hold it.
-        const seat = t.localSeat ? declaredCopy(t.localSeat.declared) : null;
-        await client.query(
-          `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
-            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,bracket_id,event,career) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-          [t.id, proof.accountId, t.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
-            JSON.stringify(declaredCopy(t.declared).loadout), JSON.stringify(declaredCopy(t.declared).questPeriod), t.ranked,
-            seat ? proof.accountId : null, t.localSeat?.profileId ?? null, seat && JSON.stringify(seat.loadout), seat && JSON.stringify(seat.questPeriod), t.bracketId ?? null,
-            t.event ? JSON.stringify({ kind: t.event.kind, catalogVersion: t.event.catalogVersion, weekId: t.event.weekId, eventId: t.event.eventId }) : null,
-            career && JSON.stringify({ id: career.id, next: career.next })]);
-        return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
-      });
+      return withAccountTransaction(pool, proof, device, client => issueIn(client, proof.accountId, t, maxOpen));
     },
     join(proof, device, id, input) {
       return commit(after => withAccountTransaction(pool, proof, device, async client => {
@@ -303,18 +297,8 @@ export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: 
     },
     issueRanked(host, guest, t, joinedAt, maxOpen) {
       if (host.proof.accountId === guest.proof.accountId) return Promise.resolve({ kind: 'same-account' as const });
-      return withAccountsTransaction(pool, [host, guest], async client => {
-        for (const seat of [host, guest]) if (seat.profileId !== null && !(await holdsProfile(client, seat.proof.accountId, seat.profileId))) return { kind: 'unknown-profile' as const };
-        const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [host.proof.accountId, t.issuedAt, t.mode === 'online']);
-        if (Number(open.rows[0]!.n) >= maxOpen) return { kind: 'too-many' as const };
-        const h = declaredCopy(host.declared), g = declaredCopy(guest.declared);
-        await client.query(
-          `INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,initial_frame,version,issued_at,expires_at,declared_loadout,declared_quest_period,ranked,
-            opponent_account_id,opponent_profile_id,opponent_declared_loadout,opponent_declared_quest_period,joined_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$14,$15,$16,$17)`,
-          [t.id, host.proof.accountId, host.profileId, t.mode, JSON.stringify(t.rules), t.seed, t.initialFrame, t.version, t.issuedAt, t.expiresAt,
-            JSON.stringify(h.loadout), JSON.stringify(h.questPeriod), guest.proof.accountId, guest.profileId, JSON.stringify(g.loadout), JSON.stringify(g.questPeriod), joinedAt]);
-        return { kind: 'ok' as const, ticket: (await load(client, t.id, false))! };
-      });
+      return withAccountsTransaction(pool, [host, guest], client => issueIn(client, host.proof.accountId, rankedIssueTicket(t, host), maxOpen,
+        { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt }));
     },
     voidOpen(id, now) {
       // The void line is logged after COMMIT, like every other closing (#1331).
