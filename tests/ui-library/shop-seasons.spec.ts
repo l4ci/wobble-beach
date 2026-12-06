@@ -40,3 +40,12 @@ test('shop-overlapping-seasons verifies its named tabs and single timer in the l
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(3);
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
 });
+
+// #2079: season tabs follow "Show owned items in the shop" like New.
+for (const id of ['shop-seasonal-owned-shown', 'shop-seasonal-owned-hidden']) {
+  test(`${id} verifies the bought Santa hat on the winter tab in the library (#2079)`, async ({ page }) => {
+    await navigateCase(page, id, { query: '&viewport=390x844' });
+    await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(1);   // one row per state
+    await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
+  });
+}

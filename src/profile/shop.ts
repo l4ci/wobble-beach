@@ -111,7 +111,7 @@ export const CATALOGUE_VERSION = catalogueVersionOf({ items: saleCatalogue(), se
 /** Offered items of one part (`cap`, `cap:rot`, …); a ball or colour is a group of one. */
 export interface ShopGroup { part: string; items: CosmeticItem[] }
 
-/** Groups shop items by part in their order and leaves out every group whose items are all owned (fully bought, #1061), unless `keepOwned` (the New tab, #1684). */
+/** Groups shop items by part in their order and leaves out every group whose items are all owned (fully bought, #1061), unless `keepOwned` (the New tab #1684, and season tabs while the shop shows owned items #2079). */
 export function shopGroups(items: readonly CosmeticItem[], owned: readonly string[], keepOwned = false): ShopGroup[] {
   const groups = new Map<string, CosmeticItem[]>();
   for (const item of items) {
