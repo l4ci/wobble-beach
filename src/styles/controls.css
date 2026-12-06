@@ -35,12 +35,12 @@
   :root{--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.25 1.5 6 6.25 10.75 1.5' fill='none' stroke='%231d2340' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
   .ddhost{display:flex;min-width:0;max-width:100%}
   .swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:border-box;width:4rem;height:var(--ctl-h);padding:0;border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--card);cursor:pointer;font:inherit;font-weight:700;font-size:.8125rem;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
-  .swt .swknob{position:absolute;top:3px;left:3px;width:calc(var(--ctl-h) - 12px);height:calc(var(--ctl-h) - 12px);box-sizing:border-box;border-radius:50%;background:var(--surface-fill);border:var(--edge-w) solid var(--edge);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
-  .swt .swknob svg{width:.5625rem;height:.5625rem;opacity:0;transition:opacity .12s}
+  .swt .swknob{position:absolute;top:3px;left:3px;width:calc(var(--ctl-h) - 12px);height:calc(var(--ctl-h) - 12px);box-sizing:border-box;border-radius:50%;background:var(--surface-fill);border:var(--edge-w) solid var(--edge);display:grid;place-items:center;transition:transform .15s cubic-bezier(.2,0,0,1)}
+  .swt .swknob svg{width:.5625rem;height:.5625rem;opacity:0;transform:scale(.5);filter:blur(2px);transition:opacity .12s,transform .15s cubic-bezier(.2,0,0,1),filter .12s}
   .swt .txt{position:absolute;right:.5625rem;top:50%;transform:translateY(-50%);letter-spacing:.3px}
   .swt[aria-checked=true]{background:var(--o-fill)}
   .swt[aria-checked=true] .swknob{transform:translateX(2rem)}
-  .swt[aria-checked=true] .swknob svg{opacity:1}
+  .swt[aria-checked=true] .swknob svg{opacity:1;transform:none;filter:none}
   .swt[aria-checked=true] .txt{left:.5625rem;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .swt:active,.swt.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .swt:focus-visible,.swt.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
@@ -83,6 +83,8 @@
   /* Keep the old keyboard text advance; paint the 15px drawing into the adjacent whitespace. */
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon,.dd-ic){width:.586666667em}
   .inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon,.dd-ic)>svg{width:1em;transform:translateX(-.206666667em)}
+  /* In a chip the label keeps the gap of the other chip icons (#2020): the margin adds the drawing's right overhang. */
+  .chip>.inline-icon[data-icon="device:keyboard"]:not(.input-keyboard-icon,.dd-ic){margin-right:calc(.25em + .206666667em)}
   .inline-icon.input-keyboard-icon{width:24px;height:20px;margin-right:6px}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}

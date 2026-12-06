@@ -28,7 +28,9 @@
 .quest-line[data-quest-status=credited] .quest-name,.quest-line[data-quest-status=credited] .quest-ico{opacity:.6}
 .quest-check{position:absolute;left:0;top:-3px;width:16px;height:16px;padding:2px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--ok-fill);fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
 .quest-saving{position:absolute;left:0;top:-3px;width:16px;height:16px;box-sizing:border-box;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;background:var(--sun);border-radius:50%}
-.quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,"Fredoka Fallback",sans-serif;color:var(--gold-text)}
+.quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text)}
+/* A fixed amount box up to "+150" keeps every coin at one x (#2020). */
+.quest-line .quest-amount{min-width:4ch;text-align:right}
 .quest-coin{width:14px;height:14px;flex:none}
 .quest-line .quest-updated{margin:0 0 6px}
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */

@@ -5,3 +5,5 @@
   #m-settings .tabrow{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:calc(var(--ctl-h) - 2 * var(--edge-w));width:100%;height:auto;border-radius:16px}
   #m-settings .tabrow [role=tab]{min-width:0;padding:0 .5rem}
 }
+/* The zoom percentage changes in place: tabular digits keep its width steady (#2020). */
+#settings-zoom-value{font-variant-numeric:tabular-nums}
