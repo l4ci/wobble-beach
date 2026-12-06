@@ -13,7 +13,11 @@ async function fits(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
   const metrics = await locator.evaluate(el => {
     const r = el.getBoundingClientRect();
-    return { left: r.left, right: r.right, viewport: innerWidth, textFits: el.scrollWidth <= el.clientWidth };
+    // The content must stay inside the padding box. Not `scrollWidth`: on touch screens a chip's invisible hit-area extender
+    // (#2014) overflows the chip and counts there.
+    const range = document.createRange(); range.selectNodeContents(el);
+    const text = range.getBoundingClientRect(), inner = { left: r.left + el.clientLeft, right: r.left + el.clientLeft + el.clientWidth };
+    return { left: r.left, right: r.right, viewport: innerWidth, textFits: text.left >= inner.left - 0.5 && text.right <= inner.right + 0.5 };
   });
   expect(metrics.left).toBeGreaterThanOrEqual(0);
   expect(metrics.right).toBeLessThanOrEqual(metrics.viewport);
