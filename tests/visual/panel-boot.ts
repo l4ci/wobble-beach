@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { bootPage, seedPage } from './boot-page';
 import { finishAnimations } from './scenarios';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
 
@@ -10,17 +11,14 @@ export const accountJson = (isAdmin: boolean) => ({ accountId: 'server-account',
 
 /** The real game with a stored profile, animations on. */
 export async function boot(page: Page, preset: Record<string, string> = PRESETS.player) {
-  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
-  await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
-  await page.goto('/dist/index.html?wbdebug=1');
+  await bootPage(page, { preset, clock: new Date('2026-11-16T12:00:00Z') });
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
 
 /** The admin card needs the cloud build and an admin session; its statistics fail on purpose, the card itself still opens. */
 export async function bootAdmin(page: Page) {
-  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
-  await page.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clock: new Date('2026-11-16T12:00:00Z') });
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/account') return route.fulfill({ json: accountJson(true) });

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -6,14 +7,12 @@ import { dismissFullscreenOffer, openPlay } from './menu-entry';
 async function seed(page: Page, offered: boolean) {
   await page.goto('/dist/index.html?wbdebug=1');
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
-  await page.evaluate(({ preset, offered }) => {
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true }, ({ offered }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     if (offered) settings.fullscreenOffered = true;
     else delete settings.fullscreenOffered;
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, offered });
+  }, { offered });
   await page.reload();
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
 }
@@ -250,8 +249,7 @@ test('a refused fullscreen request keeps the control off and usable @desktop @mo
 
 test('fullscreen changes and viewport resizing preserve a paused match and input after Resume @desktop', async ({ page }) => {
   await emulateFullscreen(page);
-  await page.addInitScript(preset => { Reflect.set(window, '__preset', preset); }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);

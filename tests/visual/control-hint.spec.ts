@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
@@ -31,8 +31,7 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
     }] });
   });
   preset['bv.settings'] = JSON.stringify(settings);
-  await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
-  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  await seedPage(page, { preset, clock: 'deterministic' });
   if (local) await page.addInitScript(() => {
     const mm = window.matchMedia.bind(window);
     window.matchMedia = q => {

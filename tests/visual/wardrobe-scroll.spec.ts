@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -5,9 +6,7 @@ test.use({ viewport: { width: 390, height: 600 } });
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.playerInventory);
+  await seedPage(page, { preset: PRESETS.playerInventory });
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').tap();
   await page.evaluate(() => document.fonts.ready);

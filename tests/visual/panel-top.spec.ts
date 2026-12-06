@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';
@@ -9,7 +10,7 @@ test.use({ locale: 'de-DE' });
 // #1112: the panel's close X sits 12px above the panel. While the shared app controls (menu button) are on screen the
 // panel keeps 72px of top room, so the X clears them and stays clickable.
 test('settings opened from a pause leave the close X clear of the menu button @desktop @mobile', async ({ page }) => {
-  await page.addInitScript(preset => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v as string); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clear: true });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');

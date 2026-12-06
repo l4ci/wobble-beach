@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -7,16 +8,12 @@ test.use({ locale: 'de-DE' });
 
 async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: Record<string, unknown> = {}): Promise<void> {
   // Seed once per tab: sessionStorage survives reloads, so a reload test keeps what the UI saved.
-  await page.addInitScript(({ preset, mode, extra }) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, ({ mode, extra }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     settings.touchJump = mode;
     Object.assign(settings, extra);
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, mode: touchJump, extra: overrides });
+  }, { mode: touchJump, extra: overrides });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');

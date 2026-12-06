@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -7,8 +8,7 @@ import { openPlay } from './menu-entry';
 async function finishedTournament(page: Page, lang: 'de' | 'en'): Promise<void> {
   const base = PRESETS.tournament;
   const preset = { ...base, 'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }) };
-  await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, preset);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);

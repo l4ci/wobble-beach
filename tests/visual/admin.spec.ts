@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
@@ -22,10 +23,9 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   const hits: string[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(({ preset, lang }) => {
-    localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clear: true }, ({ lang }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!); settings.lang = lang; localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, lang });
+  }, { lang });
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname; hits.push(path);
     if (path === '/api/account/logout') { admin = null; await route.fulfill({ status: 204 }); return; }

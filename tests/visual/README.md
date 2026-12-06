@@ -23,6 +23,8 @@ blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
 `inventory-tablet-hair` captures the wardrobe tiles. Run these checks with
 `pnpm exec playwright test tests/visual/compare.spec.ts --grep "wobble-hair|inventory-tablet-hair"`.
 
+Preset setup lives in `boot-page.ts`. Use `bootPage(page, { preset, clock, pins })` for the shared navigation and boot wait, or `seedPage` before an existing spec-specific navigation. `clock: 'deterministic'` installs the frozen clock on every document; a `Date` pins wall time without freezing animation. `once` preserves writes across reloads using a session or local marker, `missing` seeds only when a save key is absent, and `now: true` writes only to the current document. Custom setup receives explicit arguments and runs in the same script after the preset and guard. `determinism.js` owns the clock and random source; preset writes belong to the helper.
+
 ## Projects
 
 | Project | Browser | Viewport | Scenarios |

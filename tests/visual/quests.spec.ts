@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
@@ -26,17 +27,10 @@ test.afterAll(async () => {
 });
 
 async function boot(page: Page, purist = false) {
-  await page.addInitScript(({ preset, purist }) => {
-    if (localStorage.getItem('bv.profiles')) {
-      return;
-    }
-    for (const [key, value] of Object.entries(preset)) {
-      localStorage.setItem(key, value);
-    }
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.profiles', clock: 'deterministic' }, ({ purist }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...settings, purist, lang: 'en' }));
-  }, { preset: PRESETS.player, purist });
-  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  }, { purist });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expectBooted(page);   // the module server answers slowly while a gate runs

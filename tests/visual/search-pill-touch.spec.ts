@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -11,9 +12,7 @@ import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
  */
 async function searchThenBot(page: Page, errors: string[]): Promise<void> {
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
   await page.routeWebSocket(/.*/, () => {});
   await page.clock.install();

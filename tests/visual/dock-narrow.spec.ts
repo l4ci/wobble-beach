@@ -1,10 +1,11 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 
 // #1090 / #1126: at 320px the bottom-bar entries are narrow; the global button padding must not push the icon off-centre.
 test('narrow bottom-bar icons are centred in their buttons @desktop', async ({ page }) => {
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
+  await seedPage(page, { preset: PRESETS.playerGold });
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/dist/index.html');
   await expectBooted(page);

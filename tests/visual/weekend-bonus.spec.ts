@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -6,8 +7,7 @@ import { openPlay } from './menu-entry';
 
 for (const active of [true, false]) {
   test(`Weekend Bonus built home and play ${active ? 'active' : 'inactive'} @desktop @mobile`, async ({ page }) => {
-    await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     // Deterministic harness base is Thursday; shift only the wall clock to Sunday for the active scenario.
     await page.addInitScript(enabled => {
       const original = Date.now;
@@ -34,7 +34,7 @@ for (const active of [true, false]) {
 // #1968 AC-2/AC-3: the menu keyboard (the pad's path) reaches the badge from the event entry; Enter opens the details, Back closes them.
 test('Weekend Bonus badge: arrow focus, Enter opens, Escape returns the focus @desktop', async ({ page }) => {
   await page.clock.setFixedTime(Date.parse('2026-11-22T12:00:00Z'));
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible();

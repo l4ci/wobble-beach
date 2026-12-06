@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -33,10 +34,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
 
   test('keyboard options stay readable, selectable and keyboard accessible @desktop', async ({ page, browserName }, info) => {
     await page.goto('/dist/index.html');
-    await page.evaluate(preset => {
-      localStorage.clear();
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
     await page.reload();
     await page.click('#settings-button');
     await page.click('#settings-tab-input');

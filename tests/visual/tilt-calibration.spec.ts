@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -91,10 +92,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
   });
 
   test('native recalibration during a match preserves pause, Back and Resume @mobile', async ({ page }) => {
-    await page.addInitScript(() => {
-      (window as unknown as { __preset: object }).__preset = { 'bv.settings': JSON.stringify({ ballChoice: 2 }) };
-    });
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic' });
     await boot(page);
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await page.click('#m-play');

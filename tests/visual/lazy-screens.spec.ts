@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -9,7 +10,7 @@ test.use({ locale: 'de-DE' });
 const SHOP_SCREEN = '**/assets/shop-*.js';
 
 async function boot(page: Page) {
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
+  await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // Test builds mount the late screens before the menu; `wblazy` keeps them to their first open, as in production before idle.
   await page.goto('/dist/index.html?wblazy=1');

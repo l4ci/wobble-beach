@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted, waitForBuildBoot } from './wait-for-state';
@@ -15,11 +16,7 @@ const stored = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getI
 
 async function boot(page: Page) {
   // Seed once per tab, so a reload keeps what the app stored.
-  await page.addInitScript(preset => {
-    if (sessionStorage.getItem('zoom-seeded')) return;
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    sessionStorage.setItem('zoom-seeded', '1');
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'zoom-seeded' } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
@@ -106,11 +103,9 @@ test('a phone in portrait has no range: the entry is disabled with a note @mobil
 });
 
 test('the stored zoom applies in the replay viewer and leaves the replay list at Default @desktop', async ({ page }) => {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' }, () => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings') ?? '{}'), viewZoom: 0.5 }));
-  }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(5));
   await openReplayFixture(page);
@@ -198,11 +193,8 @@ test('a resize to a window with no range keeps the stored value through Save @de
 test('a mouse drag acts on the same field position at Default and at 50% @desktop', async ({ page, browser }) => {
   const runAt = async (zoom: number | null) => {
     const p = zoom === null ? page : await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await p.addInitScript(({ preset, zoom }) => {
-      const seeded = zoom === null ? preset : { ...preset, 'bv.settings': JSON.stringify({ ...JSON.parse(preset['bv.settings']), viewZoom: zoom }) };
-      (window as unknown as { __preset: object }).__preset = seeded;
-    }, { preset: PRESETS.player, zoom });
-    await p.addInitScript({ path: 'tests/visual/determinism.js' });
+    const preset = zoom === null ? PRESETS.player : { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), viewZoom: zoom }) };
+    await seedPage(p, { preset, clock: 'deterministic' });
     await p.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(p, test.info().timeout);
     await p.evaluate(() => window.__tick(5));
     await openPlay(p); await p.click('.modebtn[data-mode="bot"]'); await p.click('#m-play');

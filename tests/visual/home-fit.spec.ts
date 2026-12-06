@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -26,14 +27,13 @@ const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '[dat
 
 async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false, weekend = false): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await page.addInitScript(({ preset, history }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.playerGold }, ({ history }) => {
     if (history) {
       const st = JSON.parse(localStorage.getItem('bv.settings')!);
       Object.assign(st, history === 'reverse' ? { lastPlayedMode: 'online', playCounts: { bot: 12, online: 3 } } : { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
       localStorage.setItem('bv.settings', JSON.stringify(st));
     }
-  }, { preset: PRESETS.playerGold, history });
+  }, { history });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);

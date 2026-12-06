@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
@@ -5,8 +6,7 @@ import { openPlay } from './menu-entry';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player }, () => {
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.assign(window, { menuPad: pad });
     // The menu repeats a held direction after 350 ms of performance.now(). tap() freezes that clock so a slow frame cannot turn one tap into two moves.
@@ -18,7 +18,7 @@ async function boot(page: Page) {
       thawClock: () => { if (frozen !== null) { skew = realNow() - frozen; frozen = null; } },
     });
     Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
-  }, PRESETS.player);
+  });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   // The menu intro animates the controls for about half a second. Arrow navigation picks by geometry, so a press during it can land elsewhere than the same press after it.

@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -5,8 +6,7 @@ import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
-  await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(1));
