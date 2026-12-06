@@ -40,7 +40,7 @@ test('with reduced motion the panel only fades', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const frame = await open(page);
   await frame.locator('.cv:not([hidden]) > .pclose').click();
-  expect((await names(frame, '#cardwrap')).names).toEqual(['panel-fade-out']);
+  expect(await names(frame, '#cardwrap')).toEqual({ names: ['panel-fade-out'], ms: [200] });
   await frame.locator('#lib-panel-reopen').click();
   expect((await names(frame, '#cardwrap')).names).toEqual(['panel-fade']);
   // The dim keeps fading with reduced motion.
@@ -89,10 +89,11 @@ test('closing uses a shorter ease-out drop while opening keeps its lift', async 
     const animations = panel.getAnimations();
     for (const animation of animations) animation.pause();
     const drop = animations.find(a => (a as CSSAnimation).animationName === 'panel-drop')!;
-    return { duration: drop.effect!.getTiming().duration, easing: drop.effect!.getTiming().easing,
+    return { duration: drop.effect!.getTiming().duration, easing: (drop.effect as KeyframeEffect).getKeyframes()[0]!.easing,
       end: (drop.effect as KeyframeEffect).getKeyframes().at(-1) };
   });
   expect(close.duration).toBe(150);
   expect(close.easing).toBe('ease-out');
-  expect(close.end).toMatchObject({ translate: '0px 6px', scale: '0.98' });
+  expect(close.end!.translate).toMatch(/^0(?:px)? 6px$/);
+  expect(Number(close.end!.scale)).toBe(.98);
 });
