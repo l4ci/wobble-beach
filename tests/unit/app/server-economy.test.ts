@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { readResultQueue } from '../../../src/storage/account-economy';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { economyApi, economyRig, fetchVia } from './economy-rig';
@@ -22,7 +23,7 @@ async function expiredResult(economyLive: boolean) {
     now: r.now, schedule: () => undefined, changed: () => undefined, notBooked: () => { notices++; },
   });
   await economy.refresh('p1');
-  queue.enqueue({ accountId: a.id, profileId: 'p1', ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, estimate: { gold: 30, xp: 20 } });
+  queue.enqueue({ accountId: a.id, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }] });
   await queue.drain();
   expect(queue.pending('p1')).toBe(30);
   r.advance(25 * 60 * 60 * 1000);
@@ -49,7 +50,7 @@ describe('server economy: switch off, no queue', () => {
     });
     await economy.refresh('p1');
     expect(economy.live('p1')).toBe(false);
-    queue.enqueue({ accountId: a.id, profileId: 'p1', ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, estimate: { gold: 30, xp: 20 } });
+    queue.enqueue({ accountId: a.id, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }] });
     await queue.drain();
     expect(queue.pending('p1'), 'expected nothing queued with the switch off').toBe(0);
     down = false;
@@ -59,6 +60,23 @@ describe('server economy: switch off, no queue', () => {
 });
 
 describe('1533 server economy: waiting for the first read is not live', () => {
+  it('filters a ticket to confirmed live participants before storing or refreshing it', async () => {
+    const kv = memory();
+    const { economy, queue } = createServerEconomy({
+      kv, api: { usable: () => true, send: async () => ({ kind: 'ok', status: 200, body: { live: true, gold: 0, xp: 0, owned: [], revision: 0 } }) },
+      client: { submit: vi.fn().mockResolvedValue({ ok: false, status: 503 }), status: vi.fn() },
+      session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+      now: () => 0, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined,
+    });
+    await economy.refresh('p1');
+    const live = { profileId: 'p1', estimate: { gold: 30, xp: 20 } };
+    queue.enqueue({ accountId: 'a', ticketId: 'local', submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000,
+      participants: [live, { profileId: 'unconfirmed', estimate: { gold: 10, xp: 5 } }] });
+    await queue.drain();
+    expect(queue.pending('p1')).toBe(30); expect(queue.pending('unconfirmed')).toBe(0);
+    expect(readResultQueue(kv).entries[0]?.participants).toEqual([live]);
+  });
+
   it('with the switch off and no economy answer yet, a failed upload is not queued and never sent later; the award guard still holds', async () => {
     const r = await economyRig({ economyLive: false });
     const a = await r.account('waiting', 'p1');
@@ -74,7 +92,7 @@ describe('1533 server economy: waiting for the first read is not live', () => {
     // No economy read has answered: the profile waits (no local pay), but the economy is not confirmed live.
     expect(economy.live('p1'), 'expected the wait not to count as live').toBe(false);
     expect(economy.guarded('p1')).toBe(true);
-    queue.enqueue({ accountId: a.id, profileId: 'p1', ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, estimate: { gold: 30, xp: 20 } });
+    queue.enqueue({ accountId: a.id, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }] });
     await queue.drain();
     expect(queue.pending('p1'), 'expected nothing queued while waiting').toBe(0);
     down = false;

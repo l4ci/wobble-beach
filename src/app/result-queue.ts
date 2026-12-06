@@ -16,7 +16,7 @@ export interface ResultQueue {
   drain(): Promise<void>;
   /** The gold estimate of the signed-in account's waiting results of one profile. */
   pending(profileId: string): number;
-  /** The profile is gone: its waiting results of the signed-in account are dropped. */
+  /** The profile is gone: remove its effects, retaining tickets with another participant. */
   dropProfile(profileId: string): void;
 }
 export interface ResultQueueDeps {
@@ -78,7 +78,9 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
     let progress = false;
     const q = readResultQueue(kv), kept = evicted(q.entries);
     if (kept.length < q.entries.length) writeResultQueue(kv, { version: 1, entries: kept });
-    for (const e of readResultQueue(kv).entries) {
+    for (const snapshot of readResultQueue(kv).entries) {
+      const e = readResultQueue(kv).entries.find(x => same(x, snapshot));
+      if (!e) continue;
       if (!mine(e)) continue;   // another account's results wait for that account
       if (deps.now() >= e.expiresAt) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
       const step = await (e.state === 'queued' ? submit(e) : read(e));
@@ -86,8 +88,11 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       if (step === 'keep') continue;
       progress = true;
       if (step === 'pending') { replace(e, 'pending'); continue; }
-      replace(e, null);
-      if (step === 'booked') deps.onBooked(e.profileId); else deps.onNotBooked(e);
+      // Participants may have been removed while the request ran. Only those still waiting receive its effects.
+      const current = readResultQueue(kv).entries.find(x => same(x, e));
+      if (!current) continue;
+      replace(current, null);
+      if (step === 'booked') current.participants.forEach(p => deps.onBooked(p.profileId)); else deps.onNotBooked(current);
     }
     if (progress) delay = RETRY_FIRST_MS;
     if (readResultQueue(kv).entries.some(mine) && !timerSet) {
@@ -125,33 +130,39 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   }
   /** Direct sends of results the queue could not keep; `drain` waits for them too. */
   let direct: Promise<void> = Promise.resolve();
+  const directEntries = new Set<QueuedResult>();
   /**
    * A result the queue cannot keep gets one send of its own before it counts as not booked. A stored log (202 or `ticket-used`)
    * counts as booked: the server settles it without this device. Another account's result is never sent under this session.
    */
   function lastTry(entry: QueuedResult): void {
+    directEntries.add(entry);
     direct = direct.then(async () => {
-      const step: Step = mine(entry) ? await submit(entry).catch((): Step => 'keep') : 'dropped';
-      if (step === 'booked' || step === 'pending') deps.onBooked(entry.profileId); else deps.onNotBooked(entry);
+      const step: Step = mine(entry) && entry.participants.length ? await submit(entry).catch((): Step => 'keep') : 'dropped';
+      directEntries.delete(entry);
+      if (!entry.participants.length) return;
+      if ((step === 'booked' || step === 'pending') && mine(entry)) entry.participants.forEach(p => deps.onBooked(p.profileId));
+      else if (step !== 'booked' && step !== 'pending') deps.onNotBooked(entry);
     });
   }
 
   return {
     enqueue(e) {
-      const entry: QueuedResult = { ...e, state: 'queued' };
+      const entry: QueuedResult = { ...e, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: 'queued' };
+      if (!entry.participants.length) return;
       const q = readResultQueue(kv);
-      if (!q.entries.some(x => same(x, entry))) {
-        const next = room(evicted(q.entries), entry);
-        if (!next || !writeResultQueue(kv, { version: 1, entries: next })) { lastTry(entry); return; }
-      }
+      if (q.entries.some(x => same(x, entry)) || [...directEntries].some(x => same(x, entry))) return;
+      const next = room(evicted(q.entries), entry);
+      if (!next || !writeResultQueue(kv, { version: 1, entries: next })) { lastTry(entry); return; }
       if (running) again = true;
       void drain();
     },
     drain,
-    pending: profileId => readResultQueue(kv).entries.reduce((n, e) => (mine(e) && e.profileId === profileId ? n + e.estimate.gold : n), 0),
+    pending: profileId => readResultQueue(kv).entries.reduce((n, e) => n + (mine(e) ? e.participants.find(p => p.profileId === profileId)?.estimate.gold ?? 0 : 0), 0),
     dropProfile(profileId) {
       const q = readResultQueue(kv);
-      q.entries = q.entries.filter(e => !(mine(e) && e.profileId === profileId));
+      for (const e of [...q.entries, ...directEntries]) if (mine(e)) e.participants = e.participants.filter(p => p.profileId !== profileId);
+      q.entries = q.entries.filter(e => e.participants.length);
       writeResultQueue(kv, q);
     },
   };

@@ -10,8 +10,8 @@ const memory = (): KeyValueStore & { map: Map<string, string> } => {
   return { map, get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } };
 };
 const entry = (over: Partial<QueuedResult> = {}): QueuedResult => ({
-  accountId: 'a1', profileId: 'p1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 }, expiresAt: 1000,
-  estimate: { gold: 12, xp: 5 }, state: 'queued', ...over,
+  accountId: 'a1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 }, expiresAt: 1000,
+  participants: [{ profileId: 'p1', estimate: { gold: 12, xp: 5 } }], state: 'queued', ...over,
 });
 
 describe('device-local economy keys', () => {
@@ -65,6 +65,26 @@ describe('result queue', () => {
     const bad = [{ ...entry(), ticketId: 3 }, { ...entry({ ticketId: 't9' }), submission: { length: 0, body: 'x', checksum: 1 } }, { ...entry({ ticketId: 't8' }), state: 'done' }, null, entry({ ticketId: 't3' })];
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: bad }));
     expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['t3']);
+  });
+
+  it.each(['queued', 'pending'] as const)('reads old single-profile version-1 %s entries and persists the normalized ticket', state => {
+    const kv = memory();
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
+      accountId: 'a1', profileId: 'p1', ticketId: 't1', submission: { length: 3, body: 'AAAA', checksum: 7 },
+      expiresAt: 1000, estimate: { gold: 12, xp: 5 }, state,
+    }] }));
+    const q = readResultQueue(kv);
+    expect(q.entries).toEqual([entry({ state })]);
+    expect(writeResultQueue(kv, q)).toBe(true);
+    expect(readResultQueue(kv)).toEqual(q);
+  });
+
+  it('drops empty, duplicate or invalid participants without accepting a partial ticket', () => {
+    const kv = memory();
+    const invalid = [[], null, [{ profileId: '', estimate: { gold: 1, xp: 0 } }],
+      [...entry().participants, ...entry().participants], [...entry().participants, { profileId: 'p2', estimate: { gold: '10', xp: 0 } }]];
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: invalid.map(participants => ({ ...entry(), participants })) }));
+    expect(readResultQueue(kv).entries).toEqual([]);
   });
 });
 

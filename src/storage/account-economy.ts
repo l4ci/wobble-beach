@@ -10,9 +10,10 @@ import { parseQuestState } from './quest-codec';
  */
 export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number; quests?: QuestState | null }
 export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>> }
+export interface ResultParticipant { profileId: string; estimate: { gold: number; xp: number } }
 export interface QueuedResult {
-  accountId: string; profileId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
-  estimate: { gold: number; xp: number }; state: 'queued' | 'pending';
+  accountId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
+  participants: ResultParticipant[]; state: 'queued' | 'pending';
 }
 export interface ResultQueue { version: 1; entries: QueuedResult[] }
 
@@ -56,18 +57,27 @@ export function readEconomyCache(kv: KeyValueStore): EconomyCache {
 export function writeEconomyCache(kv: KeyValueStore, cache: EconomyCache): void { save(kv, KEYS.economy, cache); }
 
 const isSubmission = (v: unknown): v is MatchSubmission => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1;
-const isQueued = (v: unknown): v is QueuedResult =>
-  isObj(v) && typeof v.accountId === 'string' && v.accountId !== '' && typeof v.profileId === 'string' && v.profileId !== '' && typeof v.ticketId === 'string' && v.ticketId !== ''
-  && isSubmission(v.submission) && isInt(v.expiresAt) && isObj(v.estimate) && isInt(v.estimate.gold) && isInt(v.estimate.xp) && (v.state === 'queued' || v.state === 'pending');
+const isParticipant = (v: unknown): v is ResultParticipant =>
+  isObj(v) && typeof v.profileId === 'string' && v.profileId !== '' && isObj(v.estimate) && isInt(v.estimate.gold) && isInt(v.estimate.xp);
 
-/** The results waiting for the server. Entries that fail validation are dropped; invalid or missing data reads as an empty queue. */
+/** Old version-1 entries held one profile; normalize them to the ticket's participant list on read. */
+function queued(v: unknown): QueuedResult | null {
+  if (!isObj(v) || typeof v.accountId !== 'string' || v.accountId === '' || typeof v.ticketId !== 'string' || v.ticketId === ''
+    || !isSubmission(v.submission) || !isInt(v.expiresAt) || (v.state !== 'queued' && v.state !== 'pending')) return null;
+  const participants = v.participants === undefined && isParticipant(v) ? [v] : v.participants;
+  if (!Array.isArray(participants) || !participants.length || !participants.every(isParticipant)
+    || new Set(participants.map(p => p.profileId)).size !== participants.length) return null;
+  return {
+    accountId: v.accountId, ticketId: v.ticketId, submission: { length: v.submission.length, body: v.submission.body, checksum: v.submission.checksum },
+    expiresAt: v.expiresAt, participants: participants.map(p => ({ profileId: p.profileId, estimate: { gold: p.estimate.gold, xp: p.estimate.xp } })), state: v.state,
+  };
+}
+
+/** The results waiting for the server. Invalid entries are dropped; invalid or missing data reads as an empty queue. */
 export function readResultQueue(kv: KeyValueStore): ResultQueue {
   const root = load(kv, KEYS.results);
   if (!root || !Array.isArray(root.entries)) return { version: 1, entries: [] };
-  return { version: 1, entries: root.entries.filter(isQueued).map(e => ({
-    accountId: e.accountId, profileId: e.profileId, ticketId: e.ticketId, submission: { length: e.submission.length, body: e.submission.body, checksum: e.submission.checksum },
-    expiresAt: e.expiresAt, estimate: { gold: e.estimate.gold, xp: e.estimate.xp }, state: e.state,
-  })) };
+  return { version: 1, entries: root.entries.flatMap(v => { const e = queued(v); return e ? [e] : []; }) };
 }
 /** False when the store refused the write: the queue reports a new result it could not keep. */
 export function writeResultQueue(kv: KeyValueStore, q: ResultQueue): boolean { return save(kv, KEYS.results, q); }
