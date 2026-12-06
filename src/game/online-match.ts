@@ -14,7 +14,7 @@ import type { InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
-import { eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { MATCH_CHECKPOINT_STRIDE, eventForWeek, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
@@ -33,8 +33,11 @@ import type { ScoredAfk, ScoredDeparture } from './online-terminal';
 import type { AppState, OnlineEnd, Session } from './state';
 import type { TickDeps } from './session';
 
-/** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
-export const CHECKSUM_EVERY = 30;
+/**
+ * Ticks between two checksum checkpoints, the ticket's checkpoint stride; with the 2–4 tick delay a forged frame is flagged well
+ * inside 60 ticks.
+ */
+const CHECKSUM_EVERY = MATCH_CHECKPOINT_STRIDE;
 const CHECKPOINTS_KEPT = 40;
 /** A peer's `sync` makes this side resend at most once per this many milliseconds; a later one waits, it is not lost. */
 export const SYNC_RESEND_MS = 250;

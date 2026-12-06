@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { MATCH_CHECKPOINT_STRIDE } from '@wobble/shared/protocol';
 import { matchChain } from '../../packages/server/src/match-digest';
 import { collectErrors } from '../visual/errors';
 import { rallyLog } from './golden-logs';
@@ -12,7 +13,7 @@ const DELAY = 3, TICKS = 1200, TICKET = 'tkt_engines-1329';
 test(`match chain: both seats, delay ${DELAY}, ${TICKS} ticks with signed zeros, give the server's links`, async ({ page, browserName }) => {
   test.setTimeout(60_000);
   const log = delayedLog(signedZeros(rallyLog()), DELAY, TICKS);
-  const server = await matchChain(TICKET, TICKS, log.frames, 30);
+  const server = await matchChain(TICKET, TICKS, log.frames, MATCH_CHECKPOINT_STRIDE);
   const expected = Array.from({ length: server.length / 16 }, (_, k) => server.subarray(k * 16, k * 16 + 16).toString('hex'));
   expect(expected).toHaveLength(TICKS / 30);
   expect(log.frames.some(pair => pair.some(f => Object.is(f.axis, -0))), 'the log holds a -0 axis').toBe(true);
