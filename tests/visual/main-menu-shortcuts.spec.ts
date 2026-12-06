@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -10,10 +11,7 @@ const shown = (page: Page, selector: string) => expect(page.locator(selector)).t
 test.use({ locale: 'de-DE' });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(preset => {
-    if (localStorage.getItem('bv.identities')) return; // retain purchases and settings on reload
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.playerGold);
+  await seedPage(page, { preset: PRESETS.playerGold, missing: 'bv.identities' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(BUILD);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });

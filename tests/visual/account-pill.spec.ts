@@ -1,11 +1,10 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 
 async function boot(page: Page, cloud: boolean) {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expectBooted(page);

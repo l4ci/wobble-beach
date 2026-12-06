@@ -1,11 +1,9 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // One gold display and the rarity legend in the overlay header (#1238).
 async function open(page: Page, id: string, viewport = '1280x800'): Promise<FrameLocator> {
-  await page.goto(`/tools/ui-library/index.html?case=${id}&verify=off&viewport=${viewport}`);
-  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return page.frameLocator('iframe[title="Production UI preview"]');
+  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
 const OVERLAYS = [

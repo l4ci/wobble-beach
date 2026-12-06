@@ -1,10 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, ribbon, X, gold, the 180px grid.
 async function open(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
-  await page.goto('/tools/ui-library/frame.html?case=wardrobe-sheet&verify=off');
+  await navigateCase(page, 'wardrobe-sheet', { frame: true, query: '&verify=off' });
   await expect(page.locator('#m-inventory')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -257,7 +258,7 @@ test.describe('category swipe', () => {
 for (const [width, height, beach] of [[390, 844, [40, 300]], [1280, 800, [300, 400]]] as const) {
   test(`${width}x${height}: a tap on the gold or "Rarity ?" keeps the wardrobe open; a tap on the beach closes it`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/tools/ui-library/frame.html?case=wardrobe-dismiss&verify=off');
+    await navigateCase(page, 'wardrobe-dismiss', { frame: true, query: '&verify=off' });
     await expect(page.locator('#m-inventory')).toBeVisible();
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     const gold = await box(page, '#m-inventory > .ov-head > .gold-chip');

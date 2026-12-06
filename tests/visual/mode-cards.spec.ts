@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -7,9 +8,7 @@ const modes = ['bot', 'bots', '2p', 'tournament'] as const;
 
 for (const [mode, screen] of [['bot', '#m-step2'], ['tournament', '#m-tour'], ['career', '#m-career']] as const) {
   test(`Play entrance #1898: a first-frame press opens ${mode} after the tile moves @desktop`, async ({ page }) => {
-    await page.addInitScript(preset => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player });
     await page.goto('/dist/index.html');
     await openPlay(page);
     const point = await page.locator(`[data-mode="${mode}"]`).evaluate(el => {
@@ -30,9 +29,7 @@ for (const [mode, screen] of [['bot', '#m-step2'], ['tournament', '#m-tour'], ['
 }
 
 test('Play entrance #1898: releasing off a settled tile still cancels @desktop', async ({ page }) => {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await openPlay(page);
   await finishAnimations(page);
@@ -48,9 +45,7 @@ for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
     test('mode tiles carry one line icon and a name, no wobble pictures, and still open setup @desktop @mobile', async ({ page }, info) => {
-      await page.addInitScript(preset => {
-        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-      }, PRESETS.player);
+      await seedPage(page, { preset: PRESETS.player });
       await page.goto('/dist/index.html');
       await openPlay(page);
       await finishAnimations(page);
@@ -89,9 +84,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
   const sideBySide = height <= 520 && width >= 640;
   test(`play screen at ${width}x${height}${weekend ? ' with the weekend bonus' : ''}: banner, three groups and the Online card ${mayScroll ? 'reachable by scroll' : 'fit, nothing scrolls'} @desktop @mobile`, async ({ page }) => {
     await page.clock.setFixedTime(Date.parse(weekend ? '2026-11-22T12:00:00Z' : '2026-11-19T12:00:00Z'));
-    await page.addInitScript(preset => {
-      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-    }, PRESETS.player);
+    await seedPage(page, { preset: PRESETS.player });
     await page.setViewportSize({ width, height });
     await page.goto('/dist/index.html');
     await openPlay(page);

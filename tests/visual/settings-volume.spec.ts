@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
@@ -6,7 +7,7 @@ test.use({ viewport: { width: 667, height: 375 } });
 
 test('settings: the volume row overlaps no neighbour row and stays inside the card @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');
-  await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
   await page.click('#settings-button');
   await page.click('#settings-tab-sound');
@@ -28,7 +29,7 @@ test('settings: the volume row overlaps no neighbour row and stays inside the ca
 
 test('settings: volume edits normalize, synchronize and persist @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
-  await page.evaluate(preset => { localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
   await page.click('#settings-button');
   await page.click('#settings-tab-sound');

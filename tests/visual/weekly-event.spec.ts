@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -5,9 +6,7 @@ import { decodeSettings, defaultSettings } from '../../src/storage/settings-code
 
 async function boot(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-15T23:59:59Z'));
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   // A pre-event server cannot acknowledge the probe. It must remain a visible failure.
   await page.routeWebSocket('**/api/signal', socket => {
     socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));

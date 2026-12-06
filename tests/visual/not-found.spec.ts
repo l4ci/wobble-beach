@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
@@ -12,10 +13,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
     test.beforeEach(async ({ page }) => {
-      await page.addInitScript(preset => {
-        if (localStorage.getItem('bv.identities')) return;
-        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-      }, PRESETS.player);
+      await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities' });
       await page.emulateMedia({ reducedMotion: 'reduce' });
     });
 

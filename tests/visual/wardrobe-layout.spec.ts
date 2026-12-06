@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -9,9 +10,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.addInitScript(preset => {
-          for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
-        }, PRESETS.playerGold);
+        await seedPage(page, { preset: PRESETS.playerGold });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const layout = await page.evaluate(() => {
@@ -86,14 +85,12 @@ async function itemBounds(page: Page, color = [214, 47, 63]) {
 for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]]) {
   test(`Body preview stays clear through purchase and rotation ${width}x${height} @desktop`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(preset => {
-      for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
+    await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, () => {
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
       profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
       profiles[0].skin.parts = [];
       localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-    }, PRESETS.playerGold);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    });
     await page.goto('/dist/index.html?wbdebug=1');
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));
@@ -158,10 +155,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
   test(`tall headwear stays in the free scene ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(preset => {
-      for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
-    }, PRESETS.playerHats);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.playerHats, clock: 'deterministic' });
     await page.goto('/dist/index.html?wbdebug=1');
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));

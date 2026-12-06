@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -19,8 +20,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: locale.startsWith('de') ? 'de' : 'en', setsMode: 3, turbo: true, playerNames: [name, name] });
     // Profiles overwrite side 0's display name, so use the same long name there too.
     const profiles = JSON.parse(preset['bv.profiles']); profiles[0].name = name; preset['bv.profiles'] = JSON.stringify(profiles);
-    await page.addInitScript(({ preset, locale }) => {
-      Object.assign(window, { __preset: { ...preset, 'bv.lang': locale.startsWith('de') ? 'de' : 'en' } });
+    await seedPage(page, { preset: { ...preset, 'bv.lang': locale.startsWith('de') ? 'de' : 'en' }, clock: 'deterministic' }, () => {
       window.__setPaint = [];
       const fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
@@ -31,8 +31,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
         if (window.__setPaint.length > 2000) window.__setPaint.splice(0, 1000);
         fill.call(this, text, x, y, ...rest);
       };
-    }, { preset, locale });
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    });
     await page.goto(`/dist/index.html?wbdebug=1&lang=${locale.startsWith('de') ? 'de' : 'en'}`);
     await waitForBuildBoot(page, info.timeout);
     await page.evaluate(() => window.__wbDebug!.pinSeason(null));

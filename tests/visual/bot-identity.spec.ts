@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
@@ -9,8 +10,7 @@ test.use({ locale: 'de-DE' });
 for (const mode of ['bot', 'bots'] as const) {
   test(`participant labels: ${mode} identity survives settings and language @desktop @mobile`, async ({ page }, info) => {
     const errors = collectErrors(page);
-    await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     await page.goto('/dist/index.html?wbdebug=1');
     await page.waitForFunction(() => !!window.__wbDebug);
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });

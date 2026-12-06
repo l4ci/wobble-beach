@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -22,8 +23,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
     const errors = collectErrors(page);
     const preset = { ...PRESETS.twoLongNames };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: locale, setsMode: 3 });
-    await page.addInitScript(({ preset }) => {
-      Object.assign(window, { __preset: preset });
+    await seedPage(page, { preset, clock: 'deterministic' }, () => {
       window.__progress = { diamonds: [], ink: [] };
       const proto = CanvasRenderingContext2D.prototype;
       const fillText = proto.fillText, begin = proto.beginPath, move = proto.moveTo, line = proto.lineTo, stroke = proto.stroke;
@@ -47,8 +47,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
         window.__progress.ink.push({ text, score: /^(50|44)px /.test(this.font), name: this.textBaseline === 'top' && y >= 47 && y <= 80, x: a.x - edge, y: a.y - edge, right: b.x + edge, bottom: b.y + edge });
         fillText.call(this, text, x, y, ...rest);
       };
-    }, { preset });
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    });
     await page.goto(`/dist/index.html?wbdebug=1&lang=${locale}`);
     await waitForBuildBoot(page, info.timeout);
     await page.evaluate(() => window.__wbDebug!.pinSeason(null));

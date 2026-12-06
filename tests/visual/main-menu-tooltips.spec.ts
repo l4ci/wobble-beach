@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
@@ -9,7 +10,7 @@ test.use({ locale: 'de-DE' });
 const icons = ['m-replays1', 'm-news-icon', 'settings-button'];
 const labelled = ['m-inv1', 'm-shop1', 'm-ach1'];
 async function boot(page: Page) {
-  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.playerGold);
+  await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist/index.html');
   await expectBooted(page);

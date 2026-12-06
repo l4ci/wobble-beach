@@ -1,11 +1,11 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { openPlay, pickSetupInput } from './menu-entry';
 
 for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participant inputs still control their own player through Settings @desktop`, async ({ page }) => {
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, mode === '2p' ? PRESETS.twoPlayers : PRESETS.tournament);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: mode === '2p' ? PRESETS.twoPlayers : PRESETS.tournament, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page); await page.click(`[data-mode="${mode}"]`);
   if (mode === '2p') {

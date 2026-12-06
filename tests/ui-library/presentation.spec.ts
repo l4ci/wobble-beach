@@ -1,12 +1,11 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
-const route = '/tools/ui-library/index.html';
 const cells = (page: Page) => page.locator('#preview figure[data-state]');
 const white = 'rgb(255, 255, 255)';
 
 test('an atom case renders each declared state alone on a white sheet, one labelled iframe per state', async ({ page }) => {
-  await page.goto(`${route}?case=foundation-buttons`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'foundation-buttons');
   const states = ['primary', 'chip', 'native-disabled', 'aria-disabled'];
   await expect(page.locator('#preview iframe')).toHaveCount(states.length);
   await expect(cells(page)).toHaveCount(states.length);
@@ -31,8 +30,7 @@ test('an atom case renders each declared state alone on a white sheet, one label
 });
 
 test('a composition keeps one frame with the game context behind it', async ({ page }) => {
-  await page.goto(`${route}?case=settings-default`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'settings-default');
   await expect(page.locator('#preview iframe')).toHaveCount(1);
   await expect(cells(page)).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
@@ -44,7 +42,7 @@ test('a composition keeps one frame with the game context behind it', async ({ p
 });
 
 test('every Foundations, Controls and Feedback case is classified as an atom; screens are compositions', async ({ page }) => {
-  await page.goto(`${route}?case=__none__`);
+  await navigateCase(page, 'chips-basic', { query: '&verify=off' });
   const result = await page.evaluate(async path => {
     const { cases } = await import(path) as { cases: { id: string; group: string; presentation?: string }[] };
     return {

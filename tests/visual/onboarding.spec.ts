@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { dismissFullscreenOffer } from './menu-entry';
 import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
@@ -74,9 +75,7 @@ async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boole
 }
 
 test('welcome color previews the draft immediately without saving it @desktop @mobile', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('bv.settings', JSON.stringify({ playerColor: 'Blau', lang: 'en' }));
-  });
+  await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ playerColor: 'Blau', lang: 'en' }) } });
   await page.goto('/dist/index.html');
   await expectBooted(page, '#m-onboard');
   await page.click('#ob-new');

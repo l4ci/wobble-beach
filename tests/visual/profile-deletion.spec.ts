@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { clickHomeEntry, dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -10,10 +11,7 @@ test.use({ locale: 'en-US' });
 
 async function boot(page: Page, preset = PRESETS.player, cloud = false): Promise<void> {
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
-  await page.evaluate(preset => {
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, preset);
+  await seedPage(page, { preset, clear: true, now: true });
   await page.reload();
   await expectBooted(page);
 }

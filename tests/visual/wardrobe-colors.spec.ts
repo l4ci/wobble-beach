@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
@@ -33,8 +34,7 @@ for (const locale of ['de-DE', 'en-US']) {
       async function open(page: Page, gold: number) {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.addInitScript(({ preset, gold, lang }) => {
-          for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+        await seedPage(page, { preset: PRESETS.playerGold }, ({ gold, lang }) => {
           // The unversioned preset profile migrates on load: five free colours plus its own Blau.
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
           profiles[0].stats = { gold, goldEarned: gold };
@@ -42,7 +42,7 @@ for (const locale of ['de-DE', 'en-US']) {
           const settings = JSON.parse(localStorage.getItem('bv.settings')!);
           settings.lang = lang;
           localStorage.setItem('bv.settings', JSON.stringify(settings));
-        }, { preset: PRESETS.playerGold, gold, lang: locale === 'de-DE' ? 'de' : 'en' });
+        }, { gold, lang: locale === 'de-DE' ? 'de' : 'en' });
         await page.goto('/dist/index.html');
         await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
       }

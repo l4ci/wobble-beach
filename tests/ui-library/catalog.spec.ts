@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 import { da } from '../../src/i18n/lang/da';
@@ -9,13 +10,10 @@ import { it as itLang } from '../../src/i18n/lang/it';
 import { pl } from '../../src/i18n/lang/pl';
 import { tr } from '../../src/i18n/lang/tr';
 
-const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
 async function openCase(page: Page, id: string, extra = '') {
-  await page.goto(`${route}?case=${id}${extra}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return preview(page);
+  return navigateCase(page, id, { query: extra });
 }
 
 for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
@@ -104,7 +102,7 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
 // with no other menu mutation must still refit it.
 test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/tools/ui-library/frame.html?case=home-profile&locale=da&verify=off');
+  await navigateCase(page, 'home-profile', { frame: true, query: '&locale=da&verify=off' });
   const label = page.locator('#m-ach1 .nav-label');
   await expect(label).toHaveText('Præstationer');
   await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
@@ -284,7 +282,8 @@ test('catalog shell controls meet 40px and changing readouts use tabular figures
   for (const width of [1600, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const file of ['index.html', 'sounds.html']) {
-      await page.goto(`/tools/ui-library/${file}?case=foundation-buttons`);
+      if (file === 'index.html') await navigateCase(page, 'foundation-buttons');
+      else await page.goto(`/tools/ui-library/${file}?case=foundation-buttons`);
       await expect(page.locator(file === 'index.html' ? '#preview-state' : '#volume-readout')).not.toBeEmpty();
       const sizes = await page.locator('input, select, button, summary').evaluateAll(nodes => nodes.map(node => ({
         name: node.id || node.textContent?.trim(), height: node.getBoundingClientRect().height,
@@ -313,7 +312,7 @@ test('wardrobe outside tap closes while drawer controls keep it open', async ({ 
 });
 
 test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and viewport', async ({ page }) => {
-  await page.goto(`${route}?case=chips-basic&view=whole`);
+  await navigateCase(page, 'chips-basic', { query: '&view=whole' });
   const frame = preview(page);
   const off = frame.getByRole('button', { name: 'Aus', exact: true });
   const on = frame.getByRole('button', { name: 'An', exact: true });
@@ -441,8 +440,7 @@ for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5
 }
 
 test('range and number atom shows each complete pair in its own state frame', async ({ page }) => {
-  await page.goto(`${route}?case=foundation-range-number`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'foundation-range-number');
   for (const state of ['volume', 'tilt']) {
     const frame = page.locator(`figure[data-state="${state}"]`).frameLocator('iframe');
     await expect(frame.getByRole('slider')).toBeVisible();
@@ -551,7 +549,6 @@ test('tracer fixtures deny real network, storage, clipboard and downloads; repla
   await expect(page.locator('#events li')).toHaveCount(0);
 });
 
-
 test('tracer locked and registry colors remain current; mandatory case omission fails', async ({ page }) => {
   await openCase(page, 'chips-locked', '&view=whole');
   const locked = preview(page).locator('.chips.locked');
@@ -590,7 +587,6 @@ test('tracer locked and registry colors remain current; mandatory case omission 
   expect(facts).toBe('Error: Missing tracer cases: chips-basic');
   await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-colors.png', fullPage: true });
 });
-
 
 test('icon tooltip atom: native hover, focus, Escape, locked text and locales', async ({ page }) => {
   const frame = await openCase(page, 'icon-tooltip', '&view=whole&verify=off');
@@ -739,7 +735,7 @@ test('octopus contact sheet verifies emergence, wave and both retreats', async (
 });
 
 test('compact popups stack three and queue the fourth until dismissal', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   await page.getByRole('button', { name: 'Show queue', exact: true }).click();
   await expect(page.locator('#toast .toast-item')).toHaveCount(3);
   await expect(page.locator('#toast')).not.toContainText('Queued');
@@ -756,7 +752,7 @@ test('compact popups stack three and queue the fourth until dismissal', async ({
 });
 
 test('compact popups restore focus after timed expiry', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
   await page.clock.install(); await page.clock.pauseAt(new Date());
@@ -768,7 +764,7 @@ test('compact popups restore focus after timed expiry', async ({ page }) => {
 });
 
 test('compact popups move timed-expiry focus to a remaining popup without stealing outside focus', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=feedback-toast&verify=off');
+  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
   await page.clock.install(); await page.clock.pauseAt(new Date());
@@ -789,7 +785,7 @@ test('compact popups move timed-expiry focus to a remaining popup without steali
 });
 
 test('compact popups show during a remote pause but stay deferred during a live AFK warning', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=online-pause-remote&verify=off');
+  await navigateCase(page, 'online-pause-remote', { frame: true, query: '&verify=off' });
   await expect(page.locator('#op-note')).not.toBeEmpty();
   await page.evaluate(async () => {
     const path = '/src/ui/components/toast.ts';
@@ -816,7 +812,7 @@ test('compact popups show during a remote pause but stay deferred during a live 
 // Result board (#1204 T6, mockup C `S.resultBot`): one card sits on the narrow 520px board and fills the body column.
 // It holds three rows (name with colour, level pill, +XP/+Gold), 118px today; 124 leaves room for font metrics only.
 test('measure match-end reward card dimensions', async ({ page }) => {
-  await page.goto('/tools/ui-library/frame.html?case=game-over-awards&state=one-award');
+  await navigateCase(page, 'game-over-awards', { frame: true, query: '&state=one-award' });
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
   // The board opens with panel-lift (scale .96 to 1 with an overshoot easing); a read mid-lift measures up to 520.6 px (#1534).
   await card.evaluate(el => Promise.all(el.closest('.board')!.getAnimations().map(a => a.finished)));
@@ -839,9 +835,9 @@ test('compact popups catalog states all verify', async ({ page }) => {
       }
     });
   });
-  await page.goto(`${route}?case=feedback-toast`);
-  // State frames mount in sequence. The queue-draining state waits on the real four-second timer, so the test advances a controlled clock instead of polling real time.
+  // State frames mount in sequence. The queue-draining state waits on the real four-second timer, so the test advances a controlled clock while navigation waits for every state.
   await page.clock.install();
+  const opened = navigateCase(page, 'feedback-toast');
   const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
   for (const state of states) {
     await expect.poll(async () => {
@@ -849,12 +845,12 @@ test('compact popups catalog states all verify', async ({ page }) => {
       return page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state);
     }).toBe(true);
   }
+  await opened;
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   for (const state of states) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });
-
 
 test('compact popups keep long text readable within two lines', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -947,7 +943,6 @@ test('start wait: while a live start waits for its ticket the layer takes every 
   });
   expect(seen, 'Escape, Enter and Space reach no handler').toBe(0);
 });
-
 
 test('canvas interpolation shows previous, half-tick and current through the canonical renderer', async ({ page }, info) => {
   const frame = await openCase(page, 'canvas-interpolation');

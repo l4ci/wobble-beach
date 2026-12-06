@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import type { QuestState } from '../../src/config/quests';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
@@ -21,15 +22,15 @@ async function fits(locator: Locator): Promise<void> {
 
 for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 (${lang}) @desktop @mobile`, async ({ page }, info) => {
   if (info.project.name.includes('mobile')) await page.setViewportSize({ width: 320, height: 568 });
-  await page.addInitScript(lang => {
-    if (!localStorage.getItem('bv.settings')) localStorage.setItem('bv.settings', JSON.stringify({ lang, muted: true, ballChoice: 2 }));
+  await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ lang, muted: true, ballChoice: 2 }) }, missing: 'bv.settings' });
+  await page.addInitScript(() => {
     const native = window.matchMedia.bind(window);
     window.matchMedia = query => {
       const result = native(query);
       if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });
       return result;
     };
-  }, lang);
+  });
   await page.goto('/dist/index.html');
   await page.click('#ob-new'); await page.fill('#ob-name', 'Five sets'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await openPlay(page); await page.click('.modebtn[data-mode="bot"]');
@@ -95,8 +96,7 @@ type PaintedText = { text: string; left: number; right: number; top: number; bot
 declare global { interface Window { __bo5Text: PaintedText[] } }
 
 async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Promise<void> {
-  await page.addInitScript(({ preset, lang }) => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' }, ({ lang }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...settings, lang }));
     window.__bo5Text = [];
@@ -110,8 +110,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
       window.__bo5Text.push({ text, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)), top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)) });
       if (maxWidth === undefined) fill.call(this, text, x, y); else fill.call(this, text, x, y, maxWidth);
     };
-  }, { preset: PRESETS.player, lang });
-  await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
+  }, { lang });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await finishAnimations(page);

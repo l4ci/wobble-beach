@@ -1,12 +1,11 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { openPlay } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, preset);
+  await seedPage(page, { preset });
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
@@ -175,8 +174,7 @@ test('shared settings and menu leave the native tilt permission action clear @mo
 });
 
 test('shared settings result controls remain clear of the award notice @mobile', async ({ page }) => {
-  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.twoPlayers);
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await seedPage(page, { preset: PRESETS.twoPlayers, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await SCENARIOS.find(scenario => scenario.name === 'game-over-mobile')!.run(page);

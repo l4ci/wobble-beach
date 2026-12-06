@@ -1,18 +1,14 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
-const route = '/tools/ui-library/index.html';
-const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
 async function openCase(page: Page, id: string, extra = '') {
-  await page.goto(`${route}?case=${id}&view=whole${extra}`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  return preview(page);
+  return navigateCase(page, id, { query: `&view=whole${extra}` });
 }
 const num = async (page: Page, name: string) => Number(await page.locator('#coverage-summary').getAttribute(`data-${name}`));
 
 test('coverage summary keeps discovered, declared, rendered and verified apart and admits gaps', async ({ page }) => {
-  await page.goto(`${route}?case=chips-basic`);
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await navigateCase(page, 'chips-basic');
   await expect.poll(() => num(page, 'verified')).toBeGreaterThan(0);
   const [discovered, declared, rendered, verified, gaps] = await Promise.all(['discovered', 'declared', 'rendered', 'verified', 'gaps'].map(n => num(page, n)));
   expect(discovered).toBeGreaterThan(declared);
@@ -42,7 +38,7 @@ test('case expectations are read from the rendered frame and shown per state', a
 });
 
 test('runtime verification rejects a loading case that renders ready, wrong role and missing text', async ({ page }) => {
-  await page.goto(`${route}?case=__none__`);
+  await navigateCase(page, 'chips-basic', { query: '&verify=off' });
   const result = await page.evaluate(async path => {
     const { verifyExpectations } = await import(path) as typeof import('../../tools/ui-library/verify');
     const host = document.createElement('div');
@@ -69,10 +65,10 @@ test('runtime verification rejects a loading case that renders ready, wrong role
 const foundations = ['headings', 'text', 'links', 'buttons', 'tabs', 'icons', 'mode-icons', 'fields', 'selection', 'layout', 'motion'] as const;
 
 test('every foundation family case is browsable, source-linked and lists its mapped variants', async ({ page }) => {
-  await page.goto(`${route}?case=foundation-headings`);
+  await navigateCase(page, 'foundation-headings');
   await expect(page.getByRole('heading', { name: 'Foundations', exact: true })).toBeVisible();
   for (const family of foundations) {
-    await page.goto(`${route}?case=foundation-${family}`);
+    await navigateCase(page, `foundation-${family}`);
     await expect(page.locator('#preview-state'), family).toHaveText('Rendered');
     await expect(page.locator('#sources a').first(), family).toHaveAttribute('href', /src\/(styles|ui)\//);
     const states = await page.locator('#states').innerText();

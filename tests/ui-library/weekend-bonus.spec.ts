@@ -1,3 +1,4 @@
+import { openCase as navigateCase } from './open-case';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
@@ -28,8 +29,7 @@ const advance = (frame: Frame, ms: number) => frame.locator('body').evaluate((_,
 for (const [locale, title, badgeText, rewards] of weekendTranslations) {
   test(`Weekend Bonus translations in ${locale}`, async ({ page }) => {
     for (const id of ['home-active', 'play-active', 'summary-with']) {
-      await page.goto(`/tools/ui-library/index.html?case=weekend-bonus-${id}&locale=${locale}&viewport=390x844`);
-      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await navigateCase(page, `weekend-bonus-${id}`, { query: `&locale=${locale}&viewport=390x844` });
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
       const frame = page.frameLocator('iframe[title="Production UI preview"]');
       if (id === 'summary-with') {
@@ -55,8 +55,7 @@ for (const screen of ['home', 'play']) {
     test(`Weekend Bonus ${screen} ${state}`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', e => errors.push(e.message));
-      await page.goto(`/tools/ui-library/index.html?case=weekend-bonus-${screen}-${state}&locale=en&viewport=390x844&verify=off`);
-      await expect(page.locator('#preview-state')).toHaveText('Rendered');
+      await navigateCase(page, `weekend-bonus-${screen}-${state}`, { query: '&locale=en&viewport=390x844&verify=off' });
       const frame = page.frameLocator('iframe[title="Production UI preview"]');
       const badge = frame.locator('.weekend-bonus');
       if (state !== 'active') {
@@ -130,8 +129,7 @@ for (const screen of ['home', 'play']) {
 }
 for (const state of ['with', 'without', 'purist']) {
   test(`Weekend Bonus summary ${state}`, async ({ page }) => {
-    await page.goto(`/tools/ui-library/index.html?case=weekend-bonus-summary-${state}&locale=en&viewport=390x844&verify=off`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `weekend-bonus-summary-${state}`, { query: '&locale=en&viewport=390x844&verify=off' });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await expect(frame.locator('#gameover')).toBeVisible();
     if (state !== 'with') { await expect(frame.locator('.awline.weekend')).toHaveCount(0); return; }
@@ -146,8 +144,7 @@ for (const state of ['with', 'without', 'purist']) {
 
 test('Weekend Bonus canonical catalog cases verify all states', async ({ page }) => {
   for (const id of ['home-active', 'home-open', 'home-inactive', 'home-purist', 'play-active', 'play-open', 'play-inactive', 'play-purist', 'summary-with', 'summary-without', 'summary-purist']) {
-    await page.goto(`/tools/ui-library/index.html?case=weekend-bonus-${id}`);
-    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    await navigateCase(page, `weekend-bonus-${id}`);
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await expect(page.locator('#diagnostics')).toHaveText('');
   }

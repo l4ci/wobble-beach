@@ -1,15 +1,14 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
 async function seed(page: Page) {
   await page.goto('/dist/index.html');
-  await page.evaluate(preset => {
-    localStorage.clear();
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  await seedPage(page, { preset: PRESETS.player, now: true, clear: true }, () => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     settings.fullscreenOffered = true;
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, PRESETS.player);
+  });
   await page.reload();
   await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

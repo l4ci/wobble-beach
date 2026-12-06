@@ -1,3 +1,4 @@
+import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,8 +10,7 @@ import { waitForBuildBoot } from './wait-for-state';
 for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobile'], [844, 390, 'mobile']] as const) {
   test(`off-screen ball preview ${width}x${height} @${target}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await page.addInitScript(preset => { Reflect.set(window, '__preset', preset); }, PRESETS.player);
-    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     await page.addInitScript(() => {
       const gradient = CanvasRenderingContext2D.prototype.createRadialGradient;
       Reflect.set(window, '__ballPreviews', []);

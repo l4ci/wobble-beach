@@ -1,12 +1,11 @@
+import { seedPage } from './boot-page';
 import { expect, test, type Locator } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(preset => {
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
-  }, PRESETS.player);
+  await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await openPlay(page);
   await page.locator('.modebtn[data-mode="bots"]').click();
