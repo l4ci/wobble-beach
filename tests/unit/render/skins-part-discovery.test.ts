@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { sharedAliases } from '../../../build/checkout';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { SkinPart } from '../../../src/render/skins/types';
@@ -14,6 +14,14 @@ beforeAll(() => {
   writeFileSync(join(fixture, 'package.json'), '{"type":"module"}');
 });
 afterAll(() => rmSync(fixture, { recursive: true, force: true }));
+// Each test adds its own part file; remove it so the next test discovers only the real parts plus its own.
+const added: string[] = [];
+afterEach(() => { for (const file of added.splice(0)) rmSync(file, { force: true }); });
+function addPartFile(name: string, source: string): void {
+  const file = join(fixture, 'src/render/skins/parts', name);
+  added.push(file);
+  writeFileSync(file, source);
+}
 
 async function loadParts(): Promise<Record<string, SkinPart>> {
   const server = await createServer({
@@ -30,7 +38,7 @@ async function loadParts(): Promise<Record<string, SkinPart>> {
 
 it('discovers every overlay export from a new draw file by id, ignoring helpers', async () => {
   // No registry or record edit: exercise Vite's real discovery boundary in an isolated source tree.
-  writeFileSync(join(fixture, 'src/render/skins/parts/local-overlay.ts'), `
+  addPartFile('local-overlay.ts', `
     export const hatDrawing = { id: 'local-overlay', anchor: 'head-top', swatch: '#123456', draw() {} };
     export const bodyDrawing = { id: 'local-body', anchor: 'body', swatch: '#654321', draw() {} };
     export const BASE = { fill: '#123456', edge: '#654321' };
@@ -46,7 +54,7 @@ it('discovers every overlay export from a new draw file by id, ignoring helpers'
 });
 
 it('rejects a duplicate id instead of letting module order choose the drawing', async () => {
-  writeFileSync(join(fixture, 'src/render/skins/parts/duplicate.ts'), `
+  addPartFile('duplicate.ts', `
     export const anotherCap = { id: 'cap', anchor: 'head-top', swatch: '#abcdef', draw() {} };
   `);
   await expect(loadParts()).rejects.toThrow('Duplicate skin part id: cap');

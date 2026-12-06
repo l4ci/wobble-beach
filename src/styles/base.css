@@ -40,13 +40,13 @@
   @media (min-width:900px) and (orientation:landscape) and (pointer:fine){
     .cardwrap{max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - max(var(--panel-top,36px),var(--panel-floor,0px)) - 12px - env(safe-area-inset-bottom)),var(--card-max-height))}
   }
-  /* One open and close transition for panels (#1116, docs/design/2026-11-15-overlay-game-feel.html): fade plus a 14px lift and 4% scale in 200ms.
+  /* Panel transitions (#1116, #2019): open with a 14px lift and 4% scale in 200ms; close with a quieter 6px drop and 2% scale in 150ms.
      Opening runs when the panel is displayed; between two card screens it stays displayed and does not replay. Closing plays on the real panel (ui/panel-close.ts), so the screen behind takes input at once. The wardrobe side panel keeps its own layout and skips both. */
   .cardwrap,.board{animation:panel-fade var(--motion-panel) ease backwards,panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   #menu:has(#m-inventory:not([hidden])) .cardwrap{animation:none}
   /* Closing: the change already hid the card; panel-close.ts keeps both shown at their old box for the out animation. Without the animation (the harness) it stays invisible. */
   .cardwrap.is-closing{position:fixed;z-index:30;display:flex;max-height:none;pointer-events:none;opacity:0;
-    animation:panel-fade-out var(--motion-panel) ease,panel-drop var(--motion-panel) cubic-bezier(.3,1.3,.5,1)}
+    animation:panel-fade-out .15s ease-out,panel-drop .15s ease-out}
   /* The dim fades with the panel (decision on #1116): in on opening, out on the closing mark. --dim-level carries the level reached when a close or an opening interrupts the other.
      Plain variant: the menu's own background; home-backed variant: the scrim layer. Without the animation (the harness) the closing dim is already gone. */
   #menu:has(.cardwrap.is-closing[data-dim="plain"]){background:transparent;animation:dim-out var(--motion-panel) ease}
@@ -58,7 +58,7 @@
   @keyframes panel-fade{from{opacity:0}}
   @keyframes panel-lift{from{translate:0 14px;scale:.96}}
   @keyframes panel-fade-out{from{opacity:var(--close-opacity,1)}}
-  @keyframes panel-drop{from{translate:var(--close-translate,none);scale:var(--close-scale,none)}to{translate:0 14px;scale:.96}}
+  @keyframes panel-drop{from{translate:var(--close-translate,none);scale:var(--close-scale,none)}to{translate:0 6px;scale:.98}}
   #menu:has(.cv:not([hidden])) .cardwrap{display:flex}
   .cardwrap:has(> .ptitle > #m-title:empty){padding-top:0}
   /* Home-backed cards (#454): the logo stays behind the dim. #menu's own background would cover its children, so the scrim becomes a layer between logo and card. */

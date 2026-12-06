@@ -516,6 +516,13 @@ export const SCENARIOS: Scenario[] = [
     },
   })))),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `replay-rows-${viewport}`, preset: 'player', viewport, compare: 'ref',
+    async run(page) {
+      await openReplayListFixture(page, 2);
+      await tick(page, 2);
+    },
+  })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
     async run(page) {
       await openReplayFixture(page);
@@ -824,6 +831,18 @@ export const SCENARIOS: Scenario[] = [
       await openSetup(page, 'tournament');
       await click(page, '#t-start');
       await tick(page, 10);
+    },
+  },
+  {
+    name: 'tournament-overlay-mobile', preset: 'tournament', viewport: 'mobile', compare: 'ref',
+    run: async page => {
+      await openSetup(page, 'tournament');
+      await click(page, '#t-start');
+      await tick(page, 10);
+      const bracket = page.locator('#t-bracket .bracket').first();
+      await bracket.scrollIntoViewIfNeeded();
+      await bracket.evaluate(el => { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; });
+      await tick(page, 2);
     },
   },
   {

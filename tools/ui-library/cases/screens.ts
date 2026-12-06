@@ -708,13 +708,13 @@ const panelNoTitleCase: LibraryCase = {
 };
 
 // ---------------------------------------------------------------- Panel transition (#1116)
-// One 200 ms open and close (cross-fade, 14 px lift, 4% scale; fade only with reduced motion). It runs on the production panel and router hook.
+// Open in 200 ms (14 px lift, 4% scale); close in 150 ms (6 px drop, 2% scale, ease-out); fade only with reduced motion. It runs on the production panel and router hook.
 // States run in this order in one frame: `open` is the settled panel, `opening` closes and reopens it and reads the live animation,
 // `closing` clicks the X and reads the closing panel, `dim-in` and `dim-out` reopen and close again and read the dim animation, `reduced-motion` only labels the browser mode like foundation-motion; the behaviour is proved by the emulated-media test in tests/ui-library/panel-transition.spec.ts.
 const closeX = '.cv:not([hidden]) > .pclose';
 const panelTransitionCase: LibraryCase = {
   ...notFoundCase, ...decl('panel-transition'), title: 'Panel · open and close transition',
-  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes it with the same transition on the real panel and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings; the frame records the active mode). ${FIXTURE_NOTE}`,
+  description: `The panel fades in with a 14 px lift and 4% scale in 200 ms (--motion-panel). The frame loads with the panel settled. The corner X closes the real panel with a quieter 6 px drop and 2% scale in 150 ms, using ease-out and "Open again" replays the opening; the screen behind takes input at once. With prefers-reduced-motion: reduce the panel only cross-fades (switch it in the browser's rendering settings; the frame records the active mode). ${FIXTURE_NOTE}`,
    obligations: ['The opening, closing and reduced-motion states are reached by acts in one frame (close, reopen, close); read them in the catalog list rather than as separate frames.'],
   expectations: [
     { state: 'open', selector: '#cardwrap > .ptitle #m-title', text: '404' },

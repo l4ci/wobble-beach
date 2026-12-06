@@ -45,21 +45,31 @@ import { achTier } from '../../../src/profile/achievements';
 import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
 import { stepMatch } from '../../../src/sim/match';
 
-const hostRng = seededRng(1);
-const app = createAppState({ createFxState, rng: hostRng });
-const S = app.session, tour = S.tour;
-const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
-const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
-const { collectSettings, saveSettings, reportSave, saveProfile, saveStatsOf } = createPersistence({ app, repo, deviceRepo: repo });
-const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>();
-const claimQuest = vi.fn(async () => 0);
-const profileService = createProfileService({
-  host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
-  persistence: { reportSave, saveProfile, saveStatsOf },
-  quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
-  economy: economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }),
+/** Fresh host, session and repository for each test, so no test depends on state an earlier one left behind. */
+function hostFixture() {
+  const hostRng = seededRng(1);
+  const app = createAppState({ createFxState, rng: hostRng });
+  const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
+  const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
+  const persistence = createPersistence({ app, repo, deviceRepo: repo });
+  const { reportSave, saveProfile, saveStatsOf } = persistence;
+  const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>();
+  const claimQuest = vi.fn(async () => 0);
+  const profileService = createProfileService({
+    host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
+    persistence: { reportSave, saveProfile, saveStatsOf },
+    quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
+    economy: economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }),
+  });
+  return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, profileService, ...profileService };
+}
+let { app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
+  profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture();
+beforeEach(() => {
+  ({ app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
+    profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture());
+  vi.mocked(toast).mockClear();
 });
-const { profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = profileService;
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 /** Achievement toasts of one achievement: icon alone is ambiguous (wardrobe and sets share the hat), so match the name in the sub line too. */

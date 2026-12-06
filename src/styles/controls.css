@@ -240,3 +240,6 @@
   :is(.btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.shopitem,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip):not(:disabled,[aria-disabled=true],.on,.off,.primary,.danger,.dz,.pclose,.inv-sw,.owned,.complete,.locked,.helpbtn[aria-expanded=true],.tabrow [aria-selected=true],.sw .chip,.balls .chip,.chips.locked .chip,.inv-tile:is(.on,.picked) .inv-main):is(:hover,.hover),
   #settings-button:not(:disabled):is(:hover,.hover){background-color:#fff4dc}
 }
+
+  /* Replay actions belong to their entry; separate the next date from the preceding row. */
+  #replays-list > article + article{border-top:2px dashed var(--panel-line);padding-top:var(--space-4);margin-top:var(--space-4)}
