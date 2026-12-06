@@ -254,7 +254,7 @@ describe('guest: joins before welcome', () => {
     who = 'acc-B';   // an account switch (or a sign-out) while the match runs
     seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
     expect(unsent).toHaveBeenCalledTimes(1);
-    expect(unsent.mock.calls[0]![0], 'expected the account captured at seat creation').toMatchObject({ accountId: 'acc-A', profileId: 'p1', ticketId: 'T1' });
+    expect(unsent.mock.calls[0]![0], 'expected the account captured at seat creation').toMatchObject({ accountId: 'acc-A', participants: [expect.objectContaining({ profileId: 'p1' })], ticketId: 'T1' });
   });
 
   it('a seat that began signed out queues nothing', async () => {

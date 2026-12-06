@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { MatchVerdict, MatchTicketStatus } from '@wobble/shared/protocol';
+import type { Reply } from '../../../src/app/online/match-ticket';
+import { failure } from './ticket-reply';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { readResultQueue, type QueuedResult } from '../../../src/storage/account-economy';
@@ -16,7 +19,7 @@ async function setup() {
   const r = await economyRig({ economyLive: true });
   const a = await r.account('queue', 'p1');
   const t = await r.ticketAndLog(a, 'p1');
-  const entry = { accountId: a.id, profileId: 'p1', ticketId: t.ticket.id, submission: t.submission, expiresAt: t.ticket.expiresAt, estimate: { gold: 30, xp: 20 } };
+  const entry = { accountId: a.id, ticketId: t.ticket.id, submission: t.submission, expiresAt: t.ticket.expiresAt, participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }] };
   return { r, a, t, entry };
 }
 /** A queue on `kv` whose client sees `fault` (per request), and the book of everything it did. */
@@ -124,23 +127,6 @@ describe('result queue', () => {
     expect(await matchRows(r, a)).toHaveLength(0);
   });
 
-  it('counts the pending gold of the profile and dropProfile removes it', async () => {
-    const { r, a, entry } = await setup();
-    const kv = memory();
-    const q = queueOf(r, a, kv, { fail: () => 'before' });
-    q.queue.enqueue(entry);
-    q.queue.enqueue({ ...entry, ticketId: 'second', profileId: 'p2', estimate: { gold: 5, xp: 1 } });
-    q.queue.enqueue(entry);
-    await q.queue.drain();
-    expect(q.queue.pending('p1')).toBe(30);
-    expect(q.queue.pending('p2')).toBe(5);
-    expect(readResultQueue(kv).entries).toHaveLength(2);   // the same ticket id is queued once
-    q.queue.dropProfile('p1');
-    expect(q.queue.pending('p1')).toBe(0);
-    expect(q.queue.pending('p2')).toBe(5);
-    expect(readResultQueue(kv).entries.map(e => e.profileId)).toEqual(['p2']);
-  });
-
   it('evicts expired entries of other accounts; theirs never wait for a sign-in that will not come', async () => {
     const { r, a, entry } = await setup();
     const kv = memory();
@@ -237,5 +223,142 @@ describe('result queue', () => {
     await q.queue.drain();
     expect(q.timers.at(-1)!.ms).toBe(30_000);
     expect(KEYS.results).toBe('bv.results.v1');
+  });
+});
+
+// Controlled remote replies, with the real device store and queue, cover the shared-ticket cardinality.
+const ACCEPTED = { ok: true, status: 200, body: { status: 'accepted', result: {
+  ticketId: 'local', mode: '2p', version: 'v', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]],
+  smashes: [0, 0], ticks: 90, playSeconds: 1, checksum: 1,
+} } } satisfies Reply<MatchVerdict>;
+const localEntry = {
+  accountId: 'a', ticketId: 'local', submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000,
+  participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }, { profileId: 'p2', estimate: { gold: 10, xp: 5 } }],
+};
+function localQueue(over: { kv?: KeyValueStore; submit?: () => Promise<Reply<MatchVerdict>>; status?: () => Promise<Reply<MatchTicketStatus>>; account?: () => string | null } = {}) {
+  const kv = over.kv ?? memory(), booked: string[] = [], notBooked: QueuedResult[] = [];
+  const submit = vi.fn(over.submit ?? (async () => failure(503, 'busy'))), status = vi.fn(over.status ?? (async () => failure(503, 'busy')));
+  const queue = createResultQueue({ kv, client: { submit, status }, account: over.account ?? (() => 'a'), now: () => 0, schedule: () => undefined,
+    onBooked: id => booked.push(id), onNotBooked: e => notBooked.push(e) });
+  return { kv, queue, booked, notBooked, submit, status };
+}
+
+describe('one queued local ticket owns its participants', () => {
+  it.each(['queued', 'pending'] as const)('drains an old-format %s entry with its pending estimate and booking effect', async state => {
+    const kv = memory();
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
+      accountId: 'a', ticketId: 'local', profileId: 'p1', estimate: { gold: 30, xp: 20 },
+      submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000, state,
+    }] }));
+    const q = localQueue({ kv, submit: async () => ACCEPTED,
+      status: async () => ({ ok: true, status: 200, body: { status: 'settled', verdict: ACCEPTED.body } }) });
+    expect(q.queue.pending('p1')).toBe(30);
+    await q.queue.drain(); await q.queue.drain();
+    expect(q.queue.pending('p1')).toBe(0); expect(q.booked).toEqual(['p1']); expect(q.notBooked).toEqual([]);
+    expect(q.submit).toHaveBeenCalledTimes(state === 'queued' ? 1 : 0);
+    expect(q.status).toHaveBeenCalledTimes(state === 'pending' ? 1 : 0);
+    expect(readResultQueue(kv).entries).toEqual([]);
+  });
+
+  it('includes rollback compatibility fields in the storage byte limit', async () => {
+    const overhead = JSON.stringify({ version: 1, entries: [{ ...localEntry, state: 'queued', submission: { ...localEntry.submission, body: '' } }] }).length;
+    const q = localQueue();
+    q.queue.enqueue({ ...localEntry, submission: { ...localEntry.submission, body: 'x'.repeat(MAX_QUEUE_BYTES - overhead) } });
+    await q.queue.drain();
+    expect(q.kv.get(KEYS.results)?.length ?? 0).toBeLessThanOrEqual(MAX_QUEUE_BYTES);
+    expect(readResultQueue(q.kv).entries).toHaveLength(0);
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.notBooked).toHaveLength(1);
+  });
+
+  it.each(['pending', 'ticket-used'])('duplicate handovers retain one estimate per participant and one upload; %s then completes both once by verdict', async reply => {
+    const q = localQueue({ submit: async () => reply === 'pending' ? { ok: true, status: 202, body: { status: 'pending' } } : failure(409, 'ticket-used'),
+      status: async () => ({ ok: true, status: 200, body: { status: 'settled', verdict: ACCEPTED.body } }) });
+    q.queue.enqueue({ ...localEntry, participants: [...localEntry.participants, localEntry.participants[0]!] });
+    q.queue.enqueue(localEntry);
+    await q.queue.drain();
+    expect(q.queue.pending('p1')).toBe(30); expect(q.queue.pending('p2')).toBe(10);
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.booked).toEqual([]);
+    q.queue.enqueue(localEntry); // even a repeat after storage must not restart upload or verdict polling
+    expect(q.status).not.toHaveBeenCalled();
+    await q.queue.drain(); await q.queue.drain();
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.status).toHaveBeenCalledTimes(1);
+    expect(q.booked).toEqual(['p1', 'p2']); expect(readResultQueue(q.kv).entries).toEqual([]);
+  });
+
+  it.each(['p1', 'p2'])('removing %s keeps the other estimate and retry through reload; removing the last removes the ticket', async id => {
+    const first = localQueue(); first.queue.enqueue(localEntry); await first.queue.drain();
+    first.queue.dropProfile(id);
+    const other = id === 'p1' ? 'p2' : 'p1', gold = other === 'p1' ? 30 : 10;
+    const next = localQueue({ kv: first.kv, submit: async () => ACCEPTED });
+    expect(next.queue.pending(id)).toBe(0); expect(next.queue.pending(other)).toBe(gold);
+    expect(readResultQueue(first.kv).entries).toHaveLength(1);
+    await next.queue.drain(); expect(next.booked).toEqual([other]);
+    const removed = localQueue(); removed.queue.enqueue(localEntry); await removed.queue.drain();
+    removed.queue.dropProfile(id); removed.queue.dropProfile(other);
+    await removed.queue.drain();
+    expect(removed.submit).toHaveBeenCalledTimes(1); expect(readResultQueue(removed.kv).entries).toEqual([]);
+    expect(removed.booked).toEqual([]); expect(removed.notBooked).toEqual([]);
+  });
+
+  it.each(['p1', 'p2', 'both'])('removing %s while the upload is in flight suppresses its completion effects', async id => {
+    let answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue(localEntry);
+    if (id === 'both') { q.queue.dropProfile('p1'); q.queue.dropProfile('p2'); } else q.queue.dropProfile(id);
+    answer(ACCEPTED); await q.queue.drain();
+    expect(q.booked).toEqual(id === 'both' ? [] : [id === 'p1' ? 'p2' : 'p1']);
+    expect(q.notBooked).toEqual([]); expect(readResultQueue(q.kv).entries).toEqual([]);
+  });
+
+  it('a change of account during upload leaves the ticket and its participants for its owner', async () => {
+    let who = 'a', answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ account: () => who, submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue(localEntry); who = 'b'; answer(ACCEPTED); await q.queue.drain();
+    expect(q.booked).toEqual([]); expect(q.queue.pending('p1')).toBe(0);
+    expect(readResultQueue(q.kv).entries[0]?.participants).toEqual(localEntry.participants);
+    who = 'a'; expect(q.queue.pending('p2')).toBe(10);
+  });
+
+  it('a refused store gives duplicate handovers one fallback send and refreshes both participants', async () => {
+    const q = localQueue({ kv: { ...memory(), set: () => { throw new Error('full'); } }, submit: async () => ACCEPTED });
+    q.queue.enqueue(localEntry); q.queue.enqueue(localEntry); await q.queue.drain();
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.booked).toEqual(['p1', 'p2']); expect(q.notBooked).toEqual([]);
+  });
+
+  it('a participant removed during the fallback send receives no completion effect', async () => {
+    let answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ kv: { ...memory(), set: () => { throw new Error('full'); } },
+      submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue(localEntry); await Promise.resolve();
+    q.queue.dropProfile('p1'); answer(ACCEPTED); await q.queue.drain();
+    expect(q.booked).toEqual(['p2']); expect(q.notBooked).toEqual([]);
+  });
+
+  it('a fallback booked after an account switch calls neither completion callback', async () => {
+    let who = 'a', answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ kv: { ...memory(), set: () => { throw new Error('full'); } }, account: () => who,
+      submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue(localEntry); await Promise.resolve();
+    who = 'b'; answer(ACCEPTED); await q.queue.drain();
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.booked).toEqual([]); expect(q.notBooked).toEqual([]);
+  });
+
+  it('a profile deleted during another ticket upload is never uploaded afterwards', async () => {
+    let answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue({ ...localEntry, ticketId: 'earlier', participants: [localEntry.participants[0]!] });
+    q.queue.enqueue({ ...localEntry, participants: [localEntry.participants[1]!] });
+    q.queue.dropProfile('p2'); answer(ACCEPTED); await q.queue.drain();
+    expect(q.submit).toHaveBeenCalledTimes(1); expect(q.booked).toEqual(['p1']);
+  });
+
+  it.each(['rejected', 'void', 'expired'] as const)('a later %s verdict reports only remaining participants and removes the ticket', async verdict => {
+    const q = localQueue({ submit: async () => ({ ok: true, status: 202, body: { status: 'pending' } }),
+      status: async () => ({ ok: true, status: 200, body: verdict === 'rejected' ? { status: 'rejected', verdict: { status: 'rejected', reason: 'checksum' } }
+        : verdict === 'void' ? { status: 'void', reason: 'interrupted' } : { status: 'expired' } }) });
+    q.queue.enqueue(localEntry); await q.queue.drain(); q.queue.dropProfile('p1');
+    await q.queue.drain(); await q.queue.drain();
+    expect(q.notBooked.map(e => e.participants.map(p => p.profileId))).toEqual([['p2']]);
+    expect(q.booked).toEqual([]); expect(q.queue.pending('p2')).toBe(0); expect(readResultQueue(q.kv).entries).toEqual([]);
   });
 });

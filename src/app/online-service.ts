@@ -223,7 +223,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       onUnsent: submission => {
         if (profileId === null || accountId === null) return;
         const award = S.lastAwards[side];
-        d.unsent?.({ accountId, ticketId: ticket.id, profileId, submission, expiresAt: ticket.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } });
+        d.unsent?.({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }] });
       },
     });
     return seat;

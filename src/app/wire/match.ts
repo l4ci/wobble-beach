@@ -105,7 +105,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // A log the server did not take goes to the result queue, which takes it only for a profile whose server economy is live (AC-6: switch off, nothing changes).
-    unsent: e => { const award = S.lastAwards[e.side]; h.account.resultQueue?.enqueue({ accountId: e.accountId, ticketId: e.ticketId, profileId: e.profileId, submission: e.submission, expiresAt: e.expiresAt, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }); },
+    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => { const award = S.lastAwards[side]; return { profileId, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }; }) }),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
     settled: id => h.account.economy?.settled(id),
     log: { info: line => console.info(line), warn: line => console.warn(line) },
