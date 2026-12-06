@@ -15,8 +15,8 @@ const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;
- const links:{email:string;link:string;purpose?:string}[]=[];const store=memoryStore();const auth=memoryAuthStore();
- const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose){links.push({email,link,purpose});}}}};
+ const links:{email:string;link:string;purpose?:string;lang?:string}[]=[];const store=memoryStore();const auth=memoryAuthStore();
+ const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose,_code,lang){links.push({email,link,purpose,lang});}}}};
  const app=await buildApp(deps);
  let requested=''; // this browser's login-request cookie
  const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0]!;return r;};
@@ -24,7 +24,7 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1]!.split('&')[0]!);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
  const a=await login();const headers={origin,cookie:a.cookie,'x-csrf-token':a.csrf,authorization:'Bearer device-one'};
  const device=await store.createDevice(hash('device-one'));
- const link=async(h=headers)=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload:{}});return {response:r,token:links.at(-1)!.link.split('=')[1]!.split('&')[0]};};
+ const link=async(h=headers,payload:object={})=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload});return {response:r,token:links.at(-1)!.link.split('=')[1]!.split('&')[0]};};
  const remove=async(token:string,h=headers)=>app.inject({method:'POST',url:'/account/delete',headers:h,payload:{token,confirm:true}});
  const close=async()=>{await app.close();await rm(dir,{recursive:true,force:true});};
  return {app,deps,store,auth,links,device,headers,path,dir,a,request,confirm,login,link,remove,close,advance:(n:number)=>{now+=n;}};
@@ -121,6 +121,23 @@ describe('223 deletion revokes all cloud copies',()=>{
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
    const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
    expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);await expect(f.store.deviceBySecretHash(hash('device-one'))).rejects.toThrow('cloud-deleted');
+  }finally{await f.close();}
+ });
+});
+describe('2031 deletion mail language',()=>{
+ it.each([['fr','fr'],['da','da'],['es-MX','es'],['sv','en'],[42,'en']])('sends the deletion mail in the language the game showed (%s)',async(lang,expected)=>{
+  const f=await fixture();try{
+   const {response}=await f.link(f.headers,{lang});
+   expect(response.statusCode).toBe(202);
+   expect(f.links.at(-1)).toMatchObject({purpose:'delete',lang:expected});
+  }finally{await f.close();}
+ });
+ it('leaves a request without a language to the mailer fallback',async()=>{
+  const f=await fixture();try{
+   const {response}=await f.link();
+   expect(response.statusCode).toBe(202);
+   expect(f.links.at(-1)).toMatchObject({purpose:'delete'});
+   expect(f.links.at(-1)!.lang).toBeUndefined();
   }finally{await f.close();}
  });
 });

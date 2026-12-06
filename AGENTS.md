@@ -56,8 +56,8 @@ UI-Pixelregel: Eine Änderung, die Pixel oder die Ausgabe der UI-Library ändern
 
 ## Zeiger
 
-- Spec: `docs/superpowers/specs/2026-11-01-modular-refactor-design.md`
-- Plan: `docs/superpowers/plans/2026-11-01-modular-refactor.md`
+- Entwicklung und Ordnerstruktur: `docs/development.md`
+- Verbindliche Import-Regeln: `tests/unit/architecture/import-direction.test.ts` (Modulregeln oben)
 - Architektur, bewusste Legacy-Eigenheiten, Test-Harness: `KNOWLEDGE.md`
 
 ## Git

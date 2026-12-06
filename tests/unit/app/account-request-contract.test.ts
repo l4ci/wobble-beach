@@ -395,7 +395,7 @@ describe('requests of today (#1505)', () => {
           "url": "https://api.test/account/heartbeat",
         },
         {
-          "body": "{}",
+          "body": "{"lang":"de"}",
           "cache": "no-store",
           "credentials": "same-origin",
           "headers": [
