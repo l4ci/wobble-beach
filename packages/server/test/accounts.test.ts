@@ -603,4 +603,13 @@ describe('login email catalogue language', () => {
       expect(f.mails[0]?.lang).toBe(expected);
     } finally { await f.app.close(); }
   });
+  it('leaves a legacy request without a language to the mailer fallback (2031)', async () => {
+    const f = await fixture();
+    try {
+      const response = await f.app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email: 'player@example.com' } });
+      expect(response.statusCode).toBe(202);
+      expect(f.mails[0]).toBeDefined();
+      expect(f.mails[0]?.lang).toBeUndefined();
+    } finally { await f.app.close(); }
+  });
 });

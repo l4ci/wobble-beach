@@ -1,10 +1,9 @@
-import { detectLang, type Lang } from '@wobble/shared/languages';
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthStore } from '../auth-store';
-import type { Mailer } from '../mailer';
+import { requestedMailLang, type Mailer } from '../mailer';
 import { timingSafeEqual } from 'node:crypto';
 import { isLoginCode, newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
@@ -50,9 +49,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     // The code lives in the same grant as the link token, so both expire together and the first use of either ends both.
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
     // Legacy callers omit locale; supplied tags use only public registry entries.
-    const rawLanguage = body?.lang;
-    const language: [] | [Lang] = rawLanguage === undefined ? [] : [detectLang(typeof rawLanguage === 'string' && rawLanguage.length <= 64 ? rawLanguage : undefined)];
-    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code,...language); }
+    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code,requestedMailLang(body?.lang)); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
     return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
