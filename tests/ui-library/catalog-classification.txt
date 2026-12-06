@@ -296,6 +296,8 @@ shop-owned-hidden composition
 shop-rarity-help composition
 shop-seasonal-complete composition
 shop-seasonal-in-season composition
+shop-seasonal-owned-hidden composition
+shop-seasonal-owned-shown composition
 shop-selected composition
 shop-set-bar-none-owned composition
 shop-set-bar-some-owned composition

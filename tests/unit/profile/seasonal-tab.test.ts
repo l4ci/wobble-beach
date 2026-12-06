@@ -35,3 +35,16 @@ describe('shopTabs seasonal tab', () => {
     expect(shopTabs(owned, winter)).toContain('seasonal:winter');
   });
 });
+
+describe('season tab grouping (#2079)', () => {
+  const items = seasonalShop(['winter']), all = shopGroups(items, []), first = all[0]!, owned = first.items.map(i => i.id);
+  it('without keepOwned a fully owned part leaves the tab; a part with a colour left stays whole', () => {
+    expect(shopGroups(items, owned).map(g => g.part)).toEqual(all.slice(1).map(g => g.part));
+    if (owned.length > 1) expect(shopGroups(items, owned.slice(1)).find(g => g.part === first.part)?.items).toEqual(first.items);
+    expect(shopGroups(items, items.map(i => i.id))).toEqual([]);
+  });
+  it('with keepOwned every part stays in shop order, owned or not', () => {
+    expect(shopGroups(items, owned, true)).toEqual(all);
+    expect(shopGroups(items, items.map(i => i.id), true)).toEqual(all);
+  });
+});
