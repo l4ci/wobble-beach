@@ -109,7 +109,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
   }),
-  /** All headwear owned: the locker room shows the six new hats side by side (#124). */
+  /** All headwear owned: the wardrobe shows the six new hats side by side (#124). */
   playerHats: withProfile('bot', {
     ...profile,
     skin: { id: 'bumps', parts: ['wizard'] },

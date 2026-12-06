@@ -43,7 +43,7 @@ describe('outsideTapStep: tap on the overlay = the view X (#1142)', () => {
     for (const id of (['m-onboard', 'm-step1', null] as const)) expect(outsideTapStep(id, true)).toBeNull();
     expect(outsideTapStep('tour', false)).toBeNull();
   });
-  it('news (#1127), locker room (own logic) and pause (backdrop catches the tap) do not close here', () => {
+  it('news (#1127), wardrobe (own logic) and pause (backdrop catches the tap) do not close here', () => {
     for (const id of (['m-inventory', 'm-pause'] as const)) expect(outsideTapStep(id, false)).toBeNull();
   });
 });
