@@ -15,7 +15,7 @@
      --card was never defined; var(--card) was invalid and rendered as transparent. It is defined as that now. */
   :root{--card:transparent;--surface-fill:#fff;--edge:var(--ink);--edge-w:3px;--edge-w-card:4px;--radius-card:28px;--radius-pill:999px;--space-1:3px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--ctl-h:2rem;--ctl-gap:.5rem;--ctl-font:.9375rem;--ctl-pad:1rem}
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
-  :root{--card-max-height:760px;--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms;--motion-panel-close:150ms}
+  :root{--card-max-height:760px;--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
   /* color-scheme: the one brand look is light; native popups (select lists, range inputs) follow it on a dark OS too (#1784 F7). */
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);color-scheme:light;overflow:hidden;overflow:clip}
   /* A match started from the match-setup card leaves that card shown in the router; the hidden menu must still beat the card rule below (#1441). */
@@ -46,7 +46,7 @@
   #menu:has(#m-inventory:not([hidden])) .cardwrap{animation:none}
   /* Closing: the change already hid the card; panel-close.ts keeps both shown at their old box for the out animation. Without the animation (the harness) it stays invisible. */
   .cardwrap.is-closing{position:fixed;z-index:30;display:flex;max-height:none;pointer-events:none;opacity:0;
-    animation:panel-fade-out var(--motion-panel-close) ease-out,panel-drop var(--motion-panel-close) ease-out}
+    animation:panel-fade-out .15s ease-out,panel-drop .15s ease-out}
   /* The dim fades with the panel (decision on #1116): in on opening, out on the closing mark. --dim-level carries the level reached when a close or an opening interrupts the other.
      Plain variant: the menu's own background; home-backed variant: the scrim layer. Without the animation (the harness) the closing dim is already gone. */
   #menu:has(.cardwrap.is-closing[data-dim="plain"]){background:transparent;animation:dim-out var(--motion-panel) ease}
