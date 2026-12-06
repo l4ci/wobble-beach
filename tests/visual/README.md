@@ -111,7 +111,7 @@ Deviation from the spec: it names a `--update-refs` flag. Playwright rejects unk
 so an env var plus its own script is used instead.
 
 All scenarios now use stored refs, including onboarding, settings, profile and match setup.
-The spec originally expected pure menu scenes to stay on legacy comparisons (see D29 in `DECISION-LOG.md`).
+The spec originally expected pure menu scenes to stay on legacy comparisons. They moved to refs because the menu figure on the canvas behind each menu comes from the new renderer and no longer matches legacy.
 
 ## Scenario options
 
