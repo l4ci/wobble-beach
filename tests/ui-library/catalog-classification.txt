@@ -287,12 +287,14 @@ setup-paused composition
 setup-tournament-match composition
 setup-vs-bot-names composition
 setup-vs-two-names composition
+shop-all-bought composition
 shop-all-owned composition
 shop-all-owned-hidden composition
 shop-featured-in-season composition
 shop-featured-out-of-season composition
 shop-owned-hidden composition
 shop-rarity-help composition
+shop-seasonal-complete composition
 shop-seasonal-in-season composition
 shop-selected composition
 shop-set-bar-none-owned composition

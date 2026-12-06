@@ -164,7 +164,8 @@ it('everything bought: the New tab stays and lists the newest release as owned c
 });
 
 // #1967: owned cards hide by default; the device setting "Show owned items in the shop" brings them back.
-const ownAll = '<p class="shop-empty">Hier besitzt du schon alles</p>';
+/** The empty state of a fully bought tab or set section (#2071): the shopping-bag icon and the own-everything line; a whole tab announces it once (role="status"). */
+const emptyState = (live: boolean, text = 'Hier besitzt du schon alles') => new RegExp(`<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true"><svg [^]*?</svg></span><p>${text}</p></div>`);
 it('by default a fully bought part leaves New; the unbought parts stay (#1967 AC-1)', () => {
   const m = mount(owning(...tops)); m.screen.open();
   expect(grid(m)).not.toContain('data-part="tophat"');
@@ -190,8 +191,7 @@ it('everything bought, setting off: the New tab stays with its heading and the o
   const m = mount(owning(...saleCatalogue().map(i => i.id)), 1000, december); m.screen.open();
   expect(chips(m)).toEqual(['featured', 'seasonal:winter']);
   expect(tiles(m)).toBe(0);
-  expect(grid(m)).toMatch(/^<h2 class="shop-sec">[^<]+<\/h2><p class="shop-empty">/);
-  expect(grid(m)).toContain(ownAll);
+  expect(grid(m)).toMatch(new RegExp(`^<h2 class="shop-sec">[^<]+</h2>${emptyState(true).source}$`));
   expect(grid(m)).not.toContain('Alles gekauft');
 });
 
@@ -364,7 +364,8 @@ describe('Sets tab (#1282)', () => {
     expect(holidays.length).toBeGreaterThan(1);
     const m = mountSets(holidays.flatMap(s => s.items)); m.screen.open('sets');
     const html = m.d.get('shop-grid').innerHTML;
-    expect(html).toContain(`<h2 class="shop-sec" id="shop-setsec-holidays" data-empty="">Feiertage</h2>${ownAll}`);
+    expect(html).toMatch(new RegExp(`<h2 class="shop-sec" id="shop-setsec-holidays" data-empty="">Feiertage</h2>${emptyState(false).source}`));
+    expect(html).not.toContain('role="status"');   // a section is no whole tab: several empty sections must not announce several times (#2071)
     expect(html).not.toMatch(/data-part="set:(santa|elf)"/);
     const rest = setSections(setsShop([], winter, COSMETIC_SETS), o => o.set, winter).map(s => s.category).filter(c => c !== 'holidays');
     expect(jumps(m)).toEqual(rest);
@@ -432,4 +433,31 @@ it('separates overlapping seasons and puts exactly one countdown before the tile
   chip(m, 'seasonal:winter');
   expect(grid(m)).toContain('data-part="earmuffs"');
   expect(grid(m)).not.toContain('data-part="treestar"');
+});
+
+// #2071: a season tab whose items are all bought shows the empty state under its countdown, never the countdown alone.
+it('a fully bought season tab keeps its countdown and shows the empty state once (#2071 AC-1, AC-3)', () => {
+  const winter = seasonalShop(['winter']).map(i => i.id);
+  const m = mount(owning(...winter), 1000, december); m.screen.open('seasonal:winter');
+  expect(activeChip(m)).toBe('seasonal:winter');
+  expect(tiles(m)).toBe(0);
+  expect(grid(m)).toMatch(new RegExp(`^<p class="shop-countdown" data-season="winter">[^<]*</p>${emptyState(true).source}$`));
+  expect(grid(m).match(/role="status"/g)).toHaveLength(1);
+});
+it('buying the last item of a season tab replaces its tiles with the empty state (#2071 AC-1)', () => {
+  const winter = seasonalShop(['winter']).map(i => i.id), last = winter.at(-1)!;
+  const m = mount(owning(...winter.slice(0, -1)), 1000, december); m.screen.open('seasonal:winter');
+  expect(tiles(m)).toBe(1);
+  tile(m, shopGroups(seasonalShop(['winter']), winter.slice(0, -1))[0]!.part); buy(m, last);
+  expect(tiles(m)).toBe(0);
+  expect(grid(m)).toMatch(emptyState(true));
+});
+
+it('a shop with no tab left shows the same empty state with the everything-bought text (#2071 relay)', () => {
+  const d = stubDom(), session = { profile: owning(), stats: { p1: { gold: 0 } as never }, showOwnedInShop: false };
+  // No season in July, no sets port, and a release cap before the first release: no tab is left.
+  const screen = mountShop(d.root, { router: { show: vi.fn() }, home: { to: vi.fn() }, actions: { buyItem: vi.fn() }, session, query: { itemSeasons: () => [] }, newUpTo: '0.0.0' });
+  screen.open();
+  expect(d.get('shop-cats').hidden).toBe(true);
+  expect(d.get('shop-grid').innerHTML).toMatch(new RegExp(`^${emptyState(true, 'Alles gekauft').source}$`));
 });
