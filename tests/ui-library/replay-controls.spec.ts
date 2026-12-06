@@ -1,0 +1,59 @@
+import { writeFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { openVerifiedFrame } from './verified-frame';
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`hidden replay overlay area at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openVerifiedFrame(page, 'replay-viewer', 'paused');
+    const bar = page.locator('#m-replay-viewer .control-bar');
+    await page.keyboard.press('h');
+    const measure = await page.locator('#m-replay-viewer').evaluate(host => {
+      const area = (el: Element | null): number => {
+        if (!el || el.closest('[hidden]')) return 0;
+        const r = el.getBoundingClientRect(); return r.width * r.height;
+      };
+      const barArea = area(host.querySelector('.control-bar'));
+      const showArea = area(host.querySelector('#replay-show'));
+      return { barArea, showArea, total: barArea + showArea, viewport: innerWidth * innerHeight,
+        visibleControls: [...host.querySelectorAll('button, [role="slider"]')].filter(el => area(el) > 0).length,
+        background: getComputedStyle(host).backgroundColor, shadow: getComputedStyle(host).boxShadow };
+    });
+    await writeFile(test.info().outputPath('overlay-area.json'), JSON.stringify(measure));
+    console.log(`replay overlay ${viewport.width}x${viewport.height}: ${JSON.stringify(measure)}`);
+    await expect(bar).toBeHidden();
+    expect(measure.barArea).toBe(0);
+    expect(measure.total).toBe(measure.showArea);
+    expect(measure.visibleControls).toBe(1);
+    expect(measure.showArea / measure.viewport).toBeLessThan(.03);
+    expect(measure.background).toBe('rgba(0, 0, 0, 0)'); expect(measure.shadow).toBe('none');
+    await expect(page.locator('#replay-show')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(bar).toBeVisible();
+    await expect(page.locator('#replay-hide')).toBeFocused();
+  });
+}
+
+test('shown and hidden replay states verify directly in the library', async ({ page }) => {
+  for (const state of ['controls-shown', 'controls-hidden']) await openVerifiedFrame(page, 'replay-viewer', state);
+});
+
+test('show and hide controls have accessible names in all eight languages', async ({ page }) => {
+  const names = {
+    de: ['Steuerung zeigen', 'Steuerung ausblenden'], en: ['Show controls', 'Hide controls'],
+    da: ['Vis betjening', 'Skjul betjening'], es: ['Mostrar controles', 'Ocultar controles'],
+    fr: ['Afficher les commandes', 'Masquer les commandes'], it: ['Mostra comandi', 'Nascondi comandi'],
+    pl: ['Pokaż sterowanie', 'Ukryj sterowanie'], tr: ['Kontrolleri göster', 'Kontrolleri gizle'],
+  };
+  let named = 0;
+  for (const [locale, [show, hide]] of Object.entries(names)) {
+    await openVerifiedFrame(page, 'replay-viewer', 'paused', 'noon', { locale });
+    await expect(page.locator('#replay-hide')).toHaveAccessibleName(hide);
+    await page.locator('#replay-hide').click();
+    await expect(page.locator('#replay-show')).toHaveAccessibleName(show);
+    await expect(page.locator('#replay-show')).toHaveAttribute('title', `${show} (H)`);
+    named++;
+  }
+  await writeFile(test.info().outputPath('locale-names.json'), JSON.stringify({ named, total: 8 }));
+  console.log(`localized replay show names: ${named}/8`);
+});

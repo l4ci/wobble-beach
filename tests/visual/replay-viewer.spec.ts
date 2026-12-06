@@ -57,3 +57,67 @@ test('viewer plays through real court, transports, timeline and keyboard persist
   expect(afterRest).toEqual(beforeRest);
   expect(errors).toEqual([]);
 });
+
+test('hide controls preserves playback, hidden keys, touch and mouse restore, and re-entry @desktop @mobile', async ({ page }, info) => {
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await openReplayFixture(page);
+  const bar = page.locator('#m-replay-viewer .control-bar'), show = page.locator('#replay-show');
+  const timeline = page.locator('#replay-timeline'), toggle = page.locator('#replay-toggle');
+  const tick = async () => Number(await timeline.getAttribute('aria-valuenow'));
+  const end = Number(await timeline.getAttribute('aria-valuemax'));
+  const playingAt = await tick();
+  await page.locator('#replay-hide').click();
+  await expect(bar).toBeHidden(); expect(await tick()).toBe(playingAt);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => window.__tick(60)); expect(await tick()).toBeGreaterThan(playingAt);
+  if (info.project.use.hasTouch) await show.tap(); else await show.click();
+  await expect(bar).toBeVisible(); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Space'); const pausedAt = await tick();
+  await page.keyboard.press('h'); await expect(bar).toBeHidden();
+  await show.press('Enter'); await expect(bar).toBeVisible();
+  expect(await tick()).toBe(pausedAt); await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('h'); await expect(bar).toBeHidden();
+  await page.evaluate(() => window.__tick(60)); expect(await tick()).toBe(pausedAt);
+  await page.keyboard.press('Home'); expect(await tick()).toBe(0);
+  await page.keyboard.press('ArrowRight'); expect(await tick()).toBe(300);
+  await page.keyboard.press('End'); expect(await tick()).toBe(end);
+  await page.keyboard.press('ArrowLeft'); expect(await tick()).toBe(end - 300);
+  await page.keyboard.press('Space'); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h'); await expect(bar).toBeVisible();
+  expect(await tick()).toBe(end - 300); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  await page.keyboard.press('Escape'); await expect(page.locator('#m-replays')).toBeVisible();
+  await page.locator('[data-replay-open]').click();
+  await page.evaluate(async () => { for (let n = 0; n < 30; n++) { window.__tick(1); await Promise.resolve(); } });
+  await expect(bar).toBeVisible(); await expect(show).toBeHidden();
+});
+
+test('pad restores hidden replay controls through its focused show button @desktop', async ({ page }, info) => {
+  await page.addInitScript(preset => {
+    for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    Reflect.set(window, 'replayPadButtons', buttons);
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons }] });
+  }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await openReplayFixture(page);
+  await page.locator('#replay-hide').focus();
+  const tap = async (button = 0) => page.evaluate(button => {
+    const buttons = Reflect.get(window, 'replayPadButtons') as { pressed: boolean; value: number }[];
+    buttons[button].pressed = true; buttons[button].value = 1; window.__tick(2);
+    buttons[button].pressed = false; buttons[button].value = 0; window.__tick(2);
+  }, button);
+  await tap();
+  await expect(page.locator('#replay-show')).toBeVisible();
+  await expect(page.locator('#replay-show')).toBeFocused();
+  await page.locator('#replay-show').evaluate(el => (el as HTMLElement).blur());
+  await tap(13);
+  await expect(page.locator('#replay-show')).toBeFocused();
+  await tap();
+  await expect(page.locator('#m-replay-viewer .control-bar')).toBeVisible();
+  await expect(page.locator('#replay-hide')).toBeFocused();
+});
