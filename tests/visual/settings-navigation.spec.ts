@@ -109,7 +109,14 @@ test.describe('tournament setup ribbon returns', () => {
     await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();
     await expect(page.locator('#t-players > .slot').first().locator('.pfchip')).toContainText('Volker');
     const leaveEditor = async (id: string) => {
-      if (back === 'button') await page.click(id); else await page.keyboard.press('Escape');
+      if (back === 'button') await page.click(id);
+      else {
+        // The pointer still rests where the last click landed (the language option, the Edit button). After the
+        // list closes, a help "?" can slide under it, and Chromium delivers that hover late, after layout settles.
+        // An open help tip takes the Escape by design (help-tip.ts), so park the pointer on the backdrop first.
+        await page.mouse.move(0, 0);
+        await page.keyboard.press('Escape');
+      }
       await expect(page.locator('#m-tour')).toBeVisible();
     };
     await expect(page.locator('#m-title')).toHaveText('Lokales Turnier');
