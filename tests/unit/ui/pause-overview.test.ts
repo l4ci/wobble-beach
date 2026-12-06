@@ -43,7 +43,7 @@ it('is a narrow board on the overlay host: own ribbon, the X, Give up red on the
   const f = fixture();
   expect(f.markup).toMatch(/^\s*<div id="m-pause" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-pause-title">/);
   expect(f.markup).toContain('<h1 id="m-pause-title" data-i18n="menu.pause.title"></h1>');
-  expect(f.markup).toMatch(/<button id="p-close" class="pclose"[^>]*data-i18n="menu.pause.resume"/);
+  expect(f.markup).toMatch(/<button id="p-close" class="pclose" type="button"><span class="x-label" data-i18n="menu.pause.resume"/);
   const footer = f.markup.slice(f.markup.indexOf('<div class="actions board-foot">'));
   expect(footer).toMatch(/<div class="left"><button[^>]*id="p-main"[^>]*class="danger"/);
   expect(footer).toMatch(/<button[^>]*id="p-resume"[^>]*class="primary"/);

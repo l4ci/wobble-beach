@@ -23,7 +23,7 @@ import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
 import { t, type TextKey } from '../../i18n';
 import { diffKey } from '../text-keys';
 import { applyI18n } from '../i18n-dom';
-import { closeButton } from '../components/close-button';
+import { closeButton, closeLabel } from '../components/close-button';
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, type ScreenHandle } from './types';
@@ -128,8 +128,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-play').textContent = t(view.playKey);
     // The X goes back where it came from (its click handler below); its text is its accessible name.
     const backKey = ctx.query.phase === 'paused' ? 'menu.setup.backToPause' : 'menu.back';
-    $('m-back').setAttribute('data-i18n', backKey);
-    $('m-back').textContent = t(backKey);
+    const backLabel = closeLabel($('m-back'));
+    backLabel.setAttribute('data-i18n', backKey);
+    backLabel.textContent = t(backKey);
     // Eigener Modus (Lokal Coop und Bot); im Turnier-Match die Regeln des Laufs, gesperrt
     const custom = s.custom, rules = runRules ?? custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';

@@ -22,7 +22,7 @@ import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
-import { closeButton } from '../components/close-button';
+import { closeButton, closeLabel } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import { mountSettingsBindings, type SettingsBindingsHandle } from './settings-bindings';
 import { insertCard, type ScreenHandle } from './types';
@@ -146,7 +146,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
   function renderBackLabel(): void {
     const key = settingsFrom?.kind === 'pause' ? 'screens.common.back' : 'screens.common.close';
-    const back = $('m-settings-back');
+    const back = closeLabel($('m-settings-back'));
     back.setAttribute('data-i18n', key);
     back.textContent = t(key);
   }

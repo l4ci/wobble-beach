@@ -2,7 +2,7 @@ import type { Profile } from '../../config/types';
 import type { QuestPorts } from '../components/quests';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { ScreenHandle } from './types';
-import { closeButton } from '../components/close-button';
+import { closeButton, closeLabel } from '../components/close-button';
 import { insertCard } from './types';
 import { mountQuestList } from '../components/quests';
 import { toast } from '../components/toast';
@@ -82,8 +82,9 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       if (focused) participants.querySelector<HTMLElement>('select')?.focus();
     }
     $('m-title').textContent = t('quests.title');
-    const closeLabel = t('screens.common.close');
-    if ($('quest-close').textContent !== closeLabel) $('quest-close').textContent = closeLabel;
+    const closeLabelText = t('screens.common.close');
+    const closeText = closeLabel($('quest-close'));
+    if (closeText.textContent !== closeLabelText) closeText.textContent = closeLabelText;
     list.render();
   }
   $('quest-close').addEventListener('click', close);

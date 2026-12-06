@@ -1,0 +1,46 @@
+/* Touch hit areas (#2014). Under a coarse pointer each listed control gets a transparent `::before` that grows its hit area
+   to 44x44 px around the visible control. The extender paints nothing: no look change.
+   Dense layouts set --hit-half-x / --hit-half-y to half the gap between their controls: there every control extends by exactly
+   that much on that axis, so neighbouring hit areas meet at the midpoint and never overlap (a wide control fills its half too).
+   Insets count from the padding box (the pseudo's containing block): (100% - 44px) / 2 grows any padding box to 44 px, and
+   --hit-b (the control's border) makes the half gap count from the visible edge.
+   Checked by tests/ui-library/touch-hit-areas.spec.ts. */
+
+/* The close X draws its glyph with both of its own pseudo-elements, so its label span covers the button and hosts the extender. */
+:is(.pclose,.event-close) > .x-label{position:absolute;inset:0}
+
+@media (pointer:coarse){
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab]){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.x-label)::before{
+    /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
+       44 px term decides. Set: cap and fill both equal it. */
+    --hit-x:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,0px)))));
+    --hit-y:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,0px)))));
+    content:"";position:absolute;top:var(--hit-top,var(--hit-y));bottom:var(--hit-bottom,var(--hit-y));left:var(--hit-x);right:var(--hit-x)
+  }
+  /* Borderless controls: the gap counts from the padding box. */
+  :is(.legal-links a,.tabrow [role=tab]){--hit-b:0px}
+  /* Dense layouts: half the gap between their controls. Rows (.row, 6 px apart) stack in settings and profile, and a control's
+     place in its row follows its label's length, so every row control stops at the midpoint to the next row. */
+  .row{--hit-half-y:3px}
+  .home-rail{--hit-half-y:4px}
+  /* Chip groups set their chips --ctl-gap apart (32 px colour swatches, wide chips fill their half too). */
+  :is(.chips,.chip-row,.tabs){--hit-half-x:calc(var(--ctl-gap) / 2)}
+  /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */
+  .chip-row{--hit-half-y:4px}
+  /* Settings: the legal links sit 12 px under the Credits button (row gap plus their own margin). */
+  .row .legal-links a{--hit-half-y:6px}
+  /* The translation note under the links has opacity, so it paints above the links' extenders without this. */
+  .legal-links a::before{z-index:1}
+  /* Onboarding ends its scrolling card with the links, 6 px under "Log in": an extender below them would make the card scroll
+     (and show its fade), so they reach the midpoint above only. */
+  #ob-legal a{--hit-top:-3px;--hit-bottom:0px}
+  /* One side only (--hit-top, --hit-bottom: the inset from the padding box). Settings tabs in two rows (settings.css): the rows
+     touch, so each row extends away from the other only. */
+  @container (width < 21rem){
+    #m-settings .tabrow [role=tab]:nth-child(-n+2){--hit-bottom:0px}
+    #m-settings .tabrow [role=tab]:nth-child(n+3){--hit-top:0px}
+  }
+  /* The tab row clipped its tabs on both axes; clip only sideways so the tabs' extenders reach above and below the row. */
+  .tabrow{overflow:visible;overflow-x:clip}
+}

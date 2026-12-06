@@ -32,7 +32,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
   const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
-    <button type="button" class="event-close" id="weekly-event-close"></button>
+    <button type="button" class="event-close" id="weekly-event-close"><span class="x-label" aria-hidden="true"></span></button>
     <div class="event-body" tabindex="0"><h3 data-event-name></h3><p data-event-rules></p><p class="event-reset" data-event-reset></p>
     <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
     <p class="event-status" role="status" data-event-status></p>

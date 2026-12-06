@@ -8,7 +8,7 @@ async function open(page: Page, id: string) {
 test.describe('interaction polish', () => {
   test.use({ hasTouch: true });
 
-  test('small controls paint 32px high and the touch target equals the painted box (#1114)', async ({ page }) => {
+  test('small controls paint 32px high and the touch target covers the painted box (#1114, #2014)', async ({ page }) => {
     for (const [id, selector, size] of [['help-tip', '.helpbtn', 32], ['tournament-setup', '.chip.rm', null]] as const) {
       const frame = await open(page, id);
       const control = frame.locator(selector).first();
@@ -34,9 +34,12 @@ test.describe('interaction polish', () => {
       if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
       else expect(measured.height).toBe(32);
       // Rasterized bounds cover every intersected CSS pixel; compare the pixel-sampled hit count in the same space.
-      // The existing 1px rounding allowance still applies; no pseudo-element extension is permitted.
-      expect(Math.abs(measured.hitWidth - measured.paintedWidth)).toBeLessThanOrEqual(1);
-      expect(Math.abs(measured.hitHeight - measured.paintedHeight)).toBeLessThanOrEqual(1);
+      // The existing 1px rounding allowance still applies. Since #2014 a coarse pointer extends the hit area with an invisible
+      // pseudo-element, up to 44 px (tests/ui-library/touch-hit-areas.spec.ts checks reach and overlap); it never shrinks.
+      for (const [hit, painted] of [[measured.hitWidth, measured.paintedWidth], [measured.hitHeight, measured.paintedHeight]]) {
+        expect(hit).toBeGreaterThanOrEqual(painted - 1);
+        expect(hit).toBeLessThanOrEqual(Math.max(painted, 44) + 1);
+      }
       const before = await frame.locator(selector).count();
       const box = (await control.boundingBox())!;
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);

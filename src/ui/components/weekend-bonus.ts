@@ -1,6 +1,6 @@
 import { weekendBonusAt } from '@wobble/shared';
 import { t } from '../../i18n';
-import { closeButton } from './close-button';
+import { closeButton, closeLabel } from './close-button';
 import { mountModalPopup } from './modal-popup';
 import { eventRemaining } from './weekly-event-entry';
 
@@ -58,8 +58,8 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
       ['[data-weekend-rewards]', t('screens.weekend.rewards', { factor: bonus.factor })],
       ['[data-weekend-rule]', t('screens.weekend.rule', { factor: bonus.factor })],
       ['[data-weekend-countdown]', eventRemaining(bonus.endsAt, ms)],
-      ['.pclose', t('screens.common.close')],
     ]) write(open.pop.querySelector<HTMLElement>(selector)!, text);
+    write(closeLabel(open.pop.querySelector<HTMLElement>('.pclose')!), t('screens.common.close'));
   }
   // Both screen hosts live for the page lifetime. Keep an open screen's UTC
   // boundary and countdown current even when navigation triggers no render.

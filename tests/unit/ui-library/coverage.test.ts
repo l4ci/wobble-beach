@@ -97,7 +97,7 @@ describe('AST candidate scan reads producers, not file names', () => {
     const found = keys(scanCandidates(file, readFileSync(file, 'utf8')));
     expect(found).toContain(`${file}#screen:m-credits`);
     const x = 'src/ui/components/close-button.ts';
-    expect(keys(scanCandidates(x, readFileSync(x, 'utf8')))).toContain(`${x}#control:button~ `);
+    expect(keys(scanCandidates(x, readFileSync(x, 'utf8')))).toContain(`${x}#control:button.pclose`);
   });
 });
 
