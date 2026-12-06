@@ -148,6 +148,39 @@ export type CommitResult =
 /** One seat of a ranked ticket: who acts, and the claim that seat stores. */
 export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
 
+/** Facts read under the issuing account's lock; authentication stays with the adapter. */
+export interface IssueFacts { profilesOwned: boolean; bracketUnpaid: boolean; careerStep: number; open: number; maxOpen: number }
+/** Production refusal precedence: both profiles, bracket, career, then the issuer's cap. */
+export function admitIssue(facts: IssueFacts, t: NewTicket): Exclude<IssueResult, { kind: 'ok' }> | { kind: 'ok'; career: TicketCareer | null } {
+  if (!facts.profilesOwned) return { kind: 'unknown-profile' };
+  if (t.bracketId && (t.mode !== 'tournament' || !facts.bracketUnpaid)) return { kind: 'unknown-bracket' };
+  let career: TicketCareer | null = null;
+  if (t.career) {
+    const admitted = careerAdmission(t.career, facts.careerStep);
+    if (admitted.kind !== 'ok') return admitted;
+    career = admitted.career;
+  }
+  if (facts.open >= facts.maxOpen) return { kind: 'too-many' };
+  return { kind: 'ok', career };
+}
+
+/** Ranked input binds the queue's host and never carries local-only admission claims. */
+export const rankedIssueTicket = (t: NewTicket, host: RankedSeat): NewTicket => ({
+  ...t, ranked: true, profileId: host.profileId, declared: host.declared, localSeat: null, bracketId: null, event: null, career: null,
+});
+export interface IssueGuest { accountId: string; profileId: string | null; declared: MatchDeclared; joinedAt: number }
+/** The initial row for both issue paths, before any adapter stores it. */
+export function issuedRow(accountId: string, t: NewTicket, career: TicketCareer | null, guest?: IssueGuest): StoredTicket {
+  const { localSeat, bracketId, event, career: _careerId, ...base } = t;
+  return {
+    ...base, accountId, bracketId: bracketId ?? null, event: event ? { ...event } : null, career, declared: declaredCopy(t.declared),
+    opponentAccountId: guest?.accountId ?? (localSeat ? accountId : null), opponentProfileId: guest ? guest.profileId : localSeat?.profileId ?? null,
+    opponentDeclared: guest ? declaredCopy(guest.declared) : localSeat ? declaredCopy(localSeat.declared) : null, joinedAt: guest?.joinedAt ?? null,
+    status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null,
+    checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null,
+  };
+}
+
 export interface MatchStore {
   /** Stores a ticket; `too-many` when the account holds `maxOpen` open unexpired tickets of the same cap (`sameCap`), `unknown-profile` when `profileId` or the `localSeat` profile is no live profile of its collection. */
   issue(proof: AccountProof, device: string, ticket: NewTicket, maxOpen: number): Promise<IssueResult>;
@@ -559,32 +592,30 @@ export function memoryMatchStore(
     if (patch) write(t, patch, now, lim);
   };
   const guard = async (proof: AccountProof, device: string): Promise<void> => { const pending = wait(); if (pending) await pending; authorize(proof, device); };
+  const issueIn = (accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): IssueResult => {
+    const collection = collectionOf(accountId), bracket = t.bracketId ? brackets?.get(t.bracketId) : undefined;
+    let open = 0;
+    for (const row of tickets.values()) if (row.accountId === accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
+    const profiles: readonly (readonly [string, string | null])[] = [[accountId, t.profileId], guest ? [guest.accountId, guest.profileId] : [accountId, t.localSeat?.profileId ?? null]];
+    const admitted = admitIssue({
+      profilesOwned: profiles.every(([owner, id]) => id === null || holdsProfile(collectionOf(owner), id)),
+      bracketUnpaid: !!bracket && bracket.accountId === accountId && !bracket.paid,
+      careerStep: t.career && t.profileId !== null ? careerStepOf(savedCareerStep(collection, t.profileId), careerWins(accountId, t.profileId)) : 0,
+      open, maxOpen,
+    }, t);
+    if (admitted.kind !== 'ok') return admitted;
+    const row = issuedRow(accountId, t, admitted.career, guest);
+    tickets.set(row.id, copyTicket(row));
+    if (t.bracketId) brackets?.addTicket(t.bracketId, row.id);
+    return { kind: 'ok', ticket: copyTicket(row) };
+  };
   return {
     // The economy rollback's late check (#1532) reads `issued_at` as the PostgreSQL store joins `match_tickets`.
     issuedAt: id => tickets.get(id)?.issuedAt ?? null,
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {
       await guard(proof, device);
-      const { localSeat, bracketId, event, career: careerId, ...base } = t, collection = collectionOf(proof.accountId);
-      if (t.profileId !== null && !holdsProfile(collection, t.profileId)) return { kind: 'unknown-profile' };
-      let career: TicketCareer | null = null;
-      if (careerId) {
-        const admitted = careerAdmission(careerId, t.profileId === null ? 0 : careerStepOf(savedCareerStep(collection, t.profileId), careerWins(proof.accountId, t.profileId)));
-        if (admitted.kind !== 'ok') return admitted;
-        career = admitted.career;
-      }
-      if (localSeat && !holdsProfile(collection, localSeat.profileId)) return { kind: 'unknown-profile' };
-      if (bracketId) {
-        const bracket = brackets?.get(bracketId);
-        if (t.mode !== 'tournament' || !bracket || bracket.accountId !== proof.accountId || bracket.paid) return { kind: 'unknown-bracket' };
-      }
-      let open = 0;
-      for (const row of tickets.values()) if (row.accountId === proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
-      if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...base, bracketId: bracketId ?? null, event: event ? { ...event } : null, career, declared: declaredCopy(t.declared), accountId: proof.accountId, opponentAccountId: localSeat ? proof.accountId : null, opponentProfileId: localSeat?.profileId ?? null, opponentDeclared: localSeat ? declaredCopy(localSeat.declared) : null, status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt: null, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
-      tickets.set(row.id, copyTicket(row));
-      if (bracketId) brackets?.addTicket(bracketId, row.id);
-      return { kind: 'ok', ticket: copyTicket(row) };
+      return issueIn(proof.accountId, t, maxOpen);
     },
     async join(proof, device, id, input) {
       await guard(proof, device);
@@ -600,16 +631,10 @@ export function memoryMatchStore(
       return { kind: 'ok', ticket: copyTicket(step.ticket) };
     },
     async issueRanked(host, guest, t, joinedAt, maxOpen) {
+      if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
       await guard(host.proof, host.device);
       await guard(guest.proof, guest.device);
-      if (host.proof.accountId === guest.proof.accountId) return { kind: 'same-account' };
-      for (const seat of [host, guest]) if (seat.profileId !== null && !holdsProfile(collectionOf(seat.proof.accountId), seat.profileId)) return { kind: 'unknown-profile' };
-      let open = 0;
-      for (const row of tickets.values()) if (row.accountId === host.proof.accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
-      if (open >= maxOpen) return { kind: 'too-many' };
-      const row: StoredTicket = { ...t, bracketId: null, event: null, career: null, ranked: true, profileId: host.profileId, declared: declaredCopy(host.declared), accountId: host.proof.accountId, opponentAccountId: guest.proof.accountId, opponentProfileId: guest.profileId, opponentDeclared: declaredCopy(guest.declared), status: 'open', digest0: null, digest1: null, pending: null, reason: null, detail: null, closedAt: null, result: null, checkpoints: [[], []], ends: [null, null], mutual: null, dueAt: null, joinedAt, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null };
-      tickets.set(row.id, copyTicket(row));
-      return { kind: 'ok', ticket: copyTicket(row) };
+      return issueIn(host.proof.accountId, rankedIssueTicket(t, host), maxOpen, { accountId: guest.proof.accountId, profileId: guest.profileId, declared: guest.declared, joinedAt });
     },
     async voidOpen(id, now) {
       const t = tickets.get(id);
