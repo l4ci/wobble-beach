@@ -41,19 +41,20 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
 }
 
 function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving']) {
+  const changed = vi.fn();
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
   /** New signalling sockets open at once; false keeps them connecting, as against a server that is down. */
   const signal = { opens: true };
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
-    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download, startBot() {}, notify() {},
+    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed, download, startBot() {}, notify() {},
     net: {
       connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
     },
   });
-  return { app, svc, attempts, sockets, signal };
+  return { app, svc, attempts, sockets, signal, changed };
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -108,6 +109,19 @@ async function terminalHost() {
 
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('notifies once for a join transition and once for its terminal failure', async () => {
+  const t = setup();
+  t.svc.join('ABCD');
+  expect(t.changed).toHaveBeenCalledTimes(1);
+  expect(t.app.session.online.conn).toMatchObject({ phase: 'connecting', role: 'guest', code: 'ABCD' });
+  t.changed.mockClear();
+  t.attempts[0]!.reject(new ConnectError('ice-failed'));
+  await flush();
+  expect(t.changed).toHaveBeenCalledTimes(1);
+  expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+  t.svc.leave();
+});
 
 it('announces the local leave while its online match is still available to settlement', async () => {
   const leaving = vi.fn();
