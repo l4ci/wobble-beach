@@ -1,3 +1,4 @@
+import { drawHudLayer } from '../../../src/render/hud';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sandSpray, spawnParticles, updateParticles } from '../../../src/fx/particles';
 import { createFxState, type FxState } from '../../../src/fx/state';
@@ -22,7 +23,7 @@ function frame(st: FxState): Call[] {
     fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false },
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },
     ballStyle: BALL_STYLES['ball:white'], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
-    hud: createHud(),
+    hud: createHud(), drawHud: drawHudLayer,
     names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(99),
   };
   const { ctx, calls } = recordingCanvas();

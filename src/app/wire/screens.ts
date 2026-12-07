@@ -10,7 +10,6 @@ import { mountOnlineLobby } from '../../ui/screens/online-lobby';
 import { mountOnlineStatus } from '../../ui/screens/online-status';
 import { mountOnlineEnd } from '../../ui/screens/online-end';
 import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
-import { scoreBlockBox } from '../../render/hud';
 import { fitView } from '../../render/view';
 import { createHudPresentation, type HudPresentation } from '../hud-presentation';
 import * as G from '../../game/session';
@@ -51,6 +50,8 @@ import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
 import { createLazyScreens, type LazyScreens } from '../lazy-screen';
+import { loadFailed } from '../load-failed';
+import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
 import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SHOP_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
@@ -187,17 +188,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => h.navigation.closePlayer());
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
-  /**
-   * A screen's module did not arrive (offline, a deploy replaced it): a tap on the notice tries again. When that retry fails
-   * too while the browser is online, the page reloads: WebKit keeps a failed module import, and after a deploy the old
-   * chunk is gone for good.
-   */
-  const failed = (retry: () => void, repeated: boolean): void => {
-    if (repeated && navigator.onLine) { location.reload(); return; }
-    toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry });
-  };
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
-  const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed, mounted: screen => { applyI18n(screen.el, true); } });
+  const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, mounted: screen => { applyI18n(screen.el, true); } });
   const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => () => m.mountStats(cardwrap, uiCtx, from => {
     uiCtx.home.back(from);
     if (from === 'pause') $('p-stats').focus();
@@ -220,7 +212,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(import('../../ui/screens/replay-viewer')).then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
+  // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088).
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openReplay: ProfileScreens['openReplay'] = doc => {
@@ -281,7 +274,8 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const scoreBox = () => {
     const phase = app.session.match.phase;
     const rules = G.ruleInputs(app.session);
-    return phase === 'menu' || phase === 'tourney' ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
+    const scoreBlockBox = gameView.current()?.scoreBlockBox;   // the HUD's code: there once a match or replay started (#2088)
+    return phase === 'menu' || phase === 'tourney' || !scoreBlockBox ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
   };
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);

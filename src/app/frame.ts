@@ -27,7 +27,7 @@ import { view, applyCamera, hudView, setCourtZoom, type CameraView } from '../re
 import { newMatchState } from '../sim/match';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
-import { hudLabels } from '../render/hud';
+import type { GameView } from './game-view-load';
 import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
@@ -95,6 +95,8 @@ export interface FrameDeps {
   botReactionRand?: () => number;
   /** Attract match behind onboarding (#1240): started or stopped once per tick, plus the fade veil after it. */
   attract?: { sync(): void; veil(): number };
+  /** The HUD from the game-view chunk (#2088); null until it arrived. The menu draws no HUD, so a frame without it misses nothing. */
+  hud?(): Pick<GameView, 'drawHudLayer' | 'hudLabels'> | null;
 }
 
 export function createFrame(d: FrameDeps) {
@@ -190,7 +192,9 @@ export function createFrame(d: FrameDeps) {
   let trailIntensity = 0;
   /** Starts decoding the drawings the scene shows (#1460): label marks and bubbles decode on demand; the canvas holds them back until ready. */
   function withDrawings(scene: Scene): Scene {
-    requestParticipantMarks(hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
+    const hud = d.hud?.() ?? null;
+    if (hud) scene.drawHud = hud.drawHudLayer;
+    if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;
   }

@@ -40,7 +40,7 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
   };
 }
 
-function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving']) {
+function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving'], matchCode?: OnlineDeps['matchCode']) {
   const changed = vi.fn();
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
@@ -49,6 +49,7 @@ function setup(download: (name: string, text: string) => void = () => {}, profil
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
     app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed, download, startBot() {}, notify() {},
+    ...(matchCode ? { matchCode } : {}),
     net: {
       connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -1163,5 +1164,37 @@ describe('failureOf: an unreachable signalling server (#1426 T3)', () => {
     await flush();
     expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });
     expect(onlineMatch(app).view().reach).toBe('ok');
+  });
+});
+
+describe('online service: the match code comes before the transport (#2088)', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const hello = { t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: ['winter'], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } } as const;
+
+  it('a slow load holds the transport back; once the code is in, the guest meets the host and starts', async () => {
+    let arrive!: () => void;
+    const t = setup(undefined, undefined, undefined, () => new Promise<void>(resolve => { arrive = resolve; }));
+    t.svc.join('ABCD');
+    await flush();
+    expect(t.attempts).toHaveLength(0);   // no peer meets this side while its match code is on the way
+    expect(t.app.session.online.conn.phase).toBe('connecting');   // the search spinner shows meanwhile
+    arrive(); await flush();
+    expect(t.attempts).toHaveLength(1);
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link); await flush();
+    link.channel.deliver(hello as never); await flush();
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+  });
+  it('a failed load ends the attempt through the connect failure, before any transport opens', async () => {
+    const t = setup(undefined, undefined, undefined, () => Promise.reject(new TypeError('Importing a module script failed.')));
+    t.svc.quick();
+    await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.sockets).toHaveLength(0);
+    expect(t.app.session.online.conn.phase).toBe('failed');
+    expect(t.app.session.online.phase).toBe('idle');
   });
 });

@@ -46,6 +46,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   /** Opens the career screen (#1852). Absent: a complete career's "New round" replays its last opponent. */
   openCareer?(): void;
   /**
+   * The game-view code (#2088). A start or a tournament waits for it behind the same layer as a ticket wait; once it is there
+   * every start goes ahead at once. `failed`: the code did not arrive, `retry` repeats the start. Absent: never waits.
+   */
+  view?: { ready(): boolean; load(): Promise<unknown>; failed(retry: () => void, repeated: boolean): void };
+  /**
    * Skin parts a fresh match may draw (#2091: random bot looks, profiles, a career opponent): null when all are loaded, else
    * the load to wait for. A fresh start waits for it like for a ticket, then goes ahead unless the session moved on. Absent: never waits.
    */
@@ -107,13 +112,26 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       d.partsFailed?.(() => { if (sessionKey() === key) withParts(run); });
     });
   };
-  const start = (run: (deps: SessionDeps) => void): void => withParts(() => {
+  /**
+   * Runs `run` once the game-view code is there (#2088); at once when it is. A failed load starts nothing and offers
+   * `failed`'s retry of this same start (a second failure while online reloads the page).
+   */
+  const withView = (run: () => void, tries = 0): void => {
+    if (waiting !== null) return;
+    const view = d.view;
+    if (!view || view.ready()) { run(); return; }
+    hold(view.load(), run, () => {
+      const key = sessionKey();
+      view.failed(() => { if (sessionKey() === key) withView(run, tries + 1); }, tries > 0);
+    });
+  };
+  const start = (run: (deps: SessionDeps) => void): void => withView(() => withParts(() => {
     const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
     if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
     // `until` never rejects; a rejection would still end the wait and start
     const after = (): void => run(depsFor(tickets!.startAfterWait(snapshot())));
     hold(answer.until, after, after);
-  });
+  }));
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
@@ -144,7 +162,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       if (fresh) start(deps => { tracked(() => game.startMatch(app, deps)); announce(false); });
       else { tracked(() => game.startMatch(app, d.deps())); announce(false); }
     },
-    showTournament(): void { endWait(); d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); },
+    showTournament(): void {
+      endWait();
+      // The tournament's matches start without the ticket funnel (`startOrRestart` from the bracket): the code loads here.
+      withView(() => { d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); });
+    },
     toMainMenu,
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
