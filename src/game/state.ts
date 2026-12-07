@@ -29,7 +29,7 @@ import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
 import type { PauseControl } from './online-control';
-import { createAfkProtocol, type AfkProtocol } from './afk-machine';
+import { afkView, createAfkProtocol, type AfkProtocol } from './afk-machine';
 import type { AfkSideView } from './online-afk';
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
@@ -69,11 +69,11 @@ export interface OnlineConn {
 }
 
 /**
- * Online match (game/online-match.ts and its `conn` sub-module (game/online-conn.ts) write every field; the service reaches it
- * only through OnlineMatch). Created once, mutated in place. The handshake rules live here and never touch the
- * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
+ * What outlives one online match (written by game/online-match.ts and its `conn` sub-module, game/online-conn.ts): the server
+ * view, the way to the other side, and the found opponent's rules and looks, which `preview` sets before the start and the end
+ * screen still shows after it. `freshOnlineConnection` is the one definition of its initial values.
  */
-export interface OnlineState {
+export interface OnlineConnectionFields {
   /** The client's view of the online server (`OnlineView.reach`); written only through `OnlineMatch.setReach`. */
   reach: OnlineReach;
   playlist: WeeklyEventDescriptor | null;
@@ -82,12 +82,20 @@ export interface OnlineState {
   rules: RuleInputs;
   /** `[host, guest]`, as in `HandshakeResult`. */
   cosmetics: [Cosmetics, Cosmetics];
+  /** Mode to return to; 'online' is never saved (settings). */
+  prevMode: GameMode;
+  conn: OnlineConn;
+}
+
+/**
+ * Every field of one online match: none may survive it. `freshOnlineMatch` is the one definition of their initial values;
+ * `startOnline` and `leaveOnline` assign from it, so a field added here is reset at every start and leave.
+ */
+export interface OnlineMatchFields {
   phase: OnlinePhase;
   endReason: OnlineEnd | null;
   /** What to tell the player when the match ended abnormally; '' otherwise. */
   message: string;
-  /** Mode to return to; 'online' is never saved (settings). */
-  prevMode: GameMode;
   /** Simulation rng of the running match: seeded from the handshake, never `mathRng`. */
   rng: SeededRng | null;
   runner: Runner | null;
@@ -97,7 +105,6 @@ export interface OnlineState {
   settleAt: number | null;
   /** Events of the deciding tick held back until the result is verified (game over → statistics). */
   held: SimEvent[];
-  conn: OnlineConn;
   /** Checksums of the last checkpoints (tick → sum) of the running match; the debug hook compares them across peers. */
   checkpoints: Map<number, number>;
   /** The runner's line to the other side, exchanged by a reconnect. */
@@ -118,11 +125,6 @@ export interface OnlineState {
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
-  /** Derived from `control` on every read, so they never go stale between ticks. Getters on the real state; plain data in test fixtures. */
-  readonly canEndPause: boolean;
-  readonly pauseLeft: number;
-  readonly pauseHeld: boolean;
-  readonly pauseBudgetLeft: [number, number];
   /** The AFK clocks and the open settlement (`afk-machine.ts`); written only through `afkStep`. */
   afkProtocol: AfkProtocol;
   /** What the screen shows of the inactivity clock, per side `[host, guest]`. */
@@ -132,7 +134,7 @@ export interface OnlineState {
   /** The agreed AFK end for the end screen; null for every other ending. */
   afkEnd: AfkEndView | null;
   departureEnd: OnlineView['departureEnd'];
-  /** The rating step of a ranked match once its ticket closed (#1424); null before, and reset at every match start. */
+  /** The rating step of a ranked match once its ticket closed (#1424); null before. */
   rating: OnlineView['rating'];
   departure: ScoredDeparture | null;
   forfeitWinner: Side | null;
@@ -157,19 +159,46 @@ export interface OnlineState {
   peerSettled: boolean;
 }
 
-export function createOnlineState(): OnlineState {
+/**
+ * Online state (game/online-match.ts and its `conn` sub-module (game/online-conn.ts) write every field; the service reaches it
+ * only through OnlineMatch). Created once, mutated in place. The handshake rules live here and never touch the
+ * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
+ */
+export interface OnlineState extends OnlineConnectionFields, OnlineMatchFields {
+  /** Derived from `control` on every read, so they never go stale between ticks. Getters on the real state; plain data in test fixtures. */
+  readonly canEndPause: boolean;
+  readonly pauseLeft: number;
+  readonly pauseHeld: boolean;
+  readonly pauseBudgetLeft: [number, number];
+}
+
+const idleClock = (): number => 0;
+const alwaysPresent = (): boolean => true;
+const neverGone = (): boolean => false;
+
+export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
-    reach: 'ok',
-    playlist: null,
-    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
-    phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
+    reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
-    checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
-    control: null, connectionAlive: false, afkProtocol: createAfkProtocol(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
+  };
+}
+
+export function freshOnlineMatch(): OnlineMatchFields {
+  const afkProtocol = createAfkProtocol();
+  return {
+    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, settleAt: null, held: [], checkpoints: new Map(),
+    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: idleClock, present: alwaysPresent, peerGone: neverGone,
+    control: null, connectionAlive: false, afkProtocol, afk: afkView(afkProtocol), terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
+  };
+}
+
+export function createOnlineState(): OnlineState {
+  return {
+    ...freshOnlineConnection(),
+    ...freshOnlineMatch(),
     get canEndPause() { return this.control?.canEnd ?? false; },
     get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
     get pauseHeld() { return this.control?.held ?? false; },

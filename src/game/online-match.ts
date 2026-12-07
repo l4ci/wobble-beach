@@ -7,7 +7,8 @@ import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
-import { newMatchState, restartMatch } from '../sim/match';
+import { restartMatch } from '../sim/match';
+import { resetMatchInPlace } from '../sim/snapshot';
 import { seededRng } from '../sim/rng';
 import type { InputFrame, MatchState, Side } from '../sim/types';
 import type { InputLog } from '../sim/replay';
@@ -25,12 +26,12 @@ import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
-import { afkHolds, afkStep, afkView, createAfkProtocol, type AfkEvent } from './afk-machine';
-import { afkEndView, createOnlineTerminal, evidenceOf } from './online-terminal';
+import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
+import { afkEndView, evidenceOf } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineReach, OnlineView } from '../config/online-view';
 import type { ScoredAfk, ScoredDeparture } from './online-terminal';
-import type { AppState, OnlineEnd, Session } from './state';
+import { freshOnlineMatch, type AppState, type OnlineEnd, type OnlineMatchFields, type Session } from './state';
 import type { TickDeps } from './session';
 
 /**
@@ -55,27 +56,6 @@ export function onlineColors(c: readonly [Pick<Cosmetics, 'color'>, Pick<Cosmeti
 /** Which profile plays on `side`: only the one on this device, the opponent's belongs to their own statistics. */
 export function onlineProfileAt(s: Pick<Session, 'online' | 'profile'>, side: number): Profile | null {
   return s.online.side === side ? s.profile : null;
-}
-
-/** Overwrites `target` with `src`, keeping every object and array identity (consumers hold `blobs`, `ball`, `trail`, ...). */
-function assignInPlace(target: unknown, src: unknown): void {
-  const t = target as Record<string, unknown>, f = src as Record<string, unknown>;
-  if (Array.isArray(f)) (t as unknown as unknown[]).length = f.length;
-  for (const k of Object.keys(f)) {
-    const a = t[k], b = f[k];
-    if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) assignInPlace(a, b);
-    else t[k] = b;
-  }
-}
-
-/**
- * Puts every simulation field into the state of a fresh `newMatchState`, so what the menu, an earlier match or a bot
- * left behind (frame, autoRestart, ball.ang, bot targets, ...) cannot make two peers start from different states.
- * Colours and names stay: they are no part of the checksum and are set right after.
- */
-function resetSimState(m: MatchState): void {
-  const [a, b] = m.blobs;
-  assignInPlace(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }
 
 export interface OnlineStart {
@@ -370,21 +350,15 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
-  o.rng = seededRng(result.seed);
-  o.checkpoints.clear();
-  o.now = now; o.present = present; o.peerGone = peerGone;
-  o.afkProtocol = createAfkProtocol(); o.afk = afkView(o.afkProtocol);
-  o.terminal = createOnlineTerminal(); o.afkEnd = null;
-  o.delay = result.delay; o.seed = result.seed; o.build = build;
-  o.daytime = result.daytime; o.seasons = [...result.seasons];
+  const rng = seededRng(result.seed), line = switchChannel(channel);
+  const lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
+  // Every per-match field starts from its one definition; only the handshake's values differ from it.
+  Object.assign(o, freshOnlineMatch(), {
+    phase: 'playing', rng, now, present, peerGone, channel: line, lockstep,
+    delay: result.delay, seed: result.seed, build, daytime: result.daytime, seasons: [...result.seasons],
+  } satisfies Partial<OnlineMatchFields>);
   s.daytime = result.daytime;   // the host's sky for the whole match (`onlineSky`)
-  clearPause(o); o.reconnectLeft = 0;
-  o.syncAt = -Infinity; o.syncPending = null;
-  o.channel = switchChannel(channel);
-  o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   setLink(o, true);
-  o.forfeitWinner = null; o.forfeitRecorded = false; o.departure = null; o.departureEnd = null; o.rating = null;
   o.control = createPauseControl({
     side, match: result.seed, now,
     reconnected: () => {
@@ -406,15 +380,15 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
       endOnline(o, result.reason, result.winner === null ? t(`online.msg.${result.reason === 'scoreless' ? 'scoreless' : 'simultaneous'}`) : t('online.msg.forfeit', { name: o.cosmetics[result.winner].name }));
     },
   });
-  o.stopControl = o.channel.onMessage(msg => receive(app, msg));
+  o.stopControl = line.onMessage(msg => receive(app, msg));
 
   resetMatchHud(app); applyCustomRules(app);
   const colors = onlineColors(o.cosmetics);
   for (const i of [0, 1] as const) { s.resolvedColor[i] = colors[i]; [s.match.blobs[i].color, s.match.blobs[i].light] = COLORS[colors[i]]; }
   resetFaces(s.faces); resetCamera(s.camera);
   const cfg = matchConfig(app);
-  resetSimState(s.match);
-  restartMatch(s.match, cfg, o.rng);
+  resetMatchInPlace(s.match);
+  restartMatch(s.match, cfg, rng);
   s.matchIdentity++;
   s.weekendFactor = weekendFactor;
   assignOnlineSkins(app);
@@ -426,10 +400,10 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   showZoom(s.hud, '3', '#ffffff');
 
   o.runner = createRunner({
-    match: s.match, cfg, rng: o.rng, channel: o.channel,
-    lockstep: o.lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
+    match: s.match, cfg, rng, channel: line,
+    lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
     held: () => o.phase !== 'playing' || !o.control?.playing || afkHolds(o.afkProtocol, o.runner?.confirmedTicks ?? null),
-    sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
+    sampleLocal: () => o.tickDeps!.controls()[0],   // set by `tick` before every runner tick
     frozen: () => s.match.phase === 'over',
     onInputs: (tick, inputs) => {
       afkDispatch(o, { t: 'inputs', tick, pair: inputs });
@@ -463,10 +437,7 @@ function leaveOnline(app: AppState): void {
   endVerify(app, isLive(o.phase));   // giving up mid-match: the seat uploads its log and then stays silent
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
   o.runner?.dispose(); o.stopControl?.();
-  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.settledAt = null; o.peerSettled = false; o.held = [];
-  o.channel = null; o.lockstep = null; o.stopControl = null;
-  clearPause(o);
-  o.phase = 'idle'; o.control = null; setLink(o, false);
+  Object.assign(o, freshOnlineMatch());   // nothing of the match survives it: phase idle, no link, no result
   if (s.mode === 'online') { s.mode = o.prevMode; s.daytime = 'noon'; }   // the host's sky ends with the match: back to the menu look
 }
 
