@@ -1,7 +1,8 @@
 import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
-import { defaultLedgerError, isLockConflict, lockedBalanceIn, pairKey, priorEntryIn, writeBalance } from './pg-ledger';
+import { defaultLedgerError, lockedBalanceIn, pairKey, priorEntryIn, writeBalance } from './pg-ledger';
+import { isLockConflict } from './store-faults';
 import type { HeldSeats } from './ending-counts';
 import { applyEntries, priorUnder, seatHeld, type LedgerEntry } from './ledger';
 import type { StoredTicket } from './match-store';

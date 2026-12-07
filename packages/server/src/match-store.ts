@@ -10,7 +10,7 @@ import { logRatingSkip, type RatingBooker } from './rating';
 import type { EndingCounter } from './ending-counts';
 import type { QuestCreditor } from './quest-ledger';
 import { ticketClosing } from './ticket-closing';
-import { isConnectionFault } from './pg-ledger';
+import { isConnectionFault, isLockConflict } from './store-faults';
 import {
   DEFAULT_ENDINGS, MARKERS_PER_SEAT, admitLog, allowedTicks, checkpointStep, contradictsOwn, decide, decideAgreedIdle, dueAt, hasEvidence, holdsEvidence, recordOf, wholeLog,
   type Checkpoint, type CheckpointInput, type CheckpointResult, type ClosingRecord, type Closing, type Diverged, type EndingLimits, type Marker, type Mutual, type SeatEnd,
@@ -208,7 +208,11 @@ export interface MatchStore {
   status(proof: AccountProof, device: string, id: string, now: number, serverVersion: string, endings: EndingLimits, clock?: () => number): Promise<StoredTicket | null>;
   /** Stores a seat's checkpoint of an online ticket under the row lock (`checkpointStep`), after `refreshStep`. */
   checkpoint(proof: AccountProof, device: string, id: string, input: CheckpointInput, endings: EndingLimits): Promise<CheckpointResult>;
-  /** Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background sweep, no session. */
+  /**
+   * Decides (or voids, on another version) up to `max` open online tickets whose deadline passed; the number closed. Background
+   * sweep, no session. A ticket with a seat inside a pending account deletion is left open and out of the count until the
+   * deletion removes or anonymises the seat (#1665, #2106); a thrown settlement is judged by `sweepFault`.
+   */
   settleDue(now: number, max: number, serverVersion: string, endings?: EndingLimits, clock?: () => number): Promise<number>;
   /** Inside the deletion transaction/fence: remove sole-account tickets; anonymise the deleted seat of shared tickets. */
   deleteAllForAccount(accountId: string): Promise<void>;
@@ -504,10 +508,20 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
  * stays open, and the run goes on with the next ticket. `retry`: a lock conflict, decided by a later run or request. Otherwise a
  * persistent fault (a rating that cannot be written, say) that needs a look. The ticket id and the error code only.
  */
-export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
+const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
   const code = typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : e instanceof Error ? e.name : 'unknown';
   log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
 };
+
+/**
+ * What an error thrown by one due ticket's settlement (rolled back, the ticket stays open) means for the sweep (#1339, #2106):
+ * `retry`: a lock conflict (`isLockConflict`, a 57014 included), decided by a later run or request, not counted. `fail`: a
+ * connection or shutdown fault (`isConnectionFault`), not the ticket's: the run fails and the caller logs it once. `count`:
+ * every other error, whatever its class, is the ticket's: logged and counted, so an unknown error on the oldest due ticket
+ * never holds back the tickets due after it. Both stores' sweeps read it through `sweepFailures().skipped`.
+ */
+export type SweepFault = 'retry' | 'count' | 'fail';
+export const sweepFault = (e: unknown): SweepFault => (isLockConflict(e) ? 'retry' : isConnectionFault(e) ? 'fail' : 'count');
 
 /** Faults (runs 30 s apart: 5 minutes) after which the sweep gives up a ticket that never settles. */
 export const SWEEP_MAX_FAILURES = 10;
@@ -523,15 +537,23 @@ const SWEEP_TRACKED = 1000;
  */
 export function sweepFailures(max = SWEEP_MAX_FAILURES, log: (line: string) => void = line => console.error(line)) {
   const failures = new Map<string, number>();
+  const failed = (ticket: string): void => {
+    const n = (failures.get(ticket) ?? 0) + 1;
+    failures.delete(ticket);
+    failures.set(ticket, n);
+    if (failures.size > SWEEP_TRACKED) failures.delete(failures.keys().next().value!);
+    if (n === max) log(JSON.stringify({ event: 'sweep-gave-up', ticket, failures: n }));
+  };
   return {
     /** The tickets given up, for the sweep to leave out. */
     givenUp(): string[] { return [...failures].filter(([, n]) => n >= max).map(([id]) => id); },
-    failed(ticket: string): void {
-      const n = (failures.get(ticket) ?? 0) + 1;
-      failures.delete(ticket);
-      failures.set(ticket, n);
-      if (failures.size > SWEEP_TRACKED) failures.delete(failures.keys().next().value!);
-      if (n === max) log(JSON.stringify({ event: 'sweep-gave-up', ticket, failures: n }));
+    failed,
+    /** The ticket's settlement threw `e`: by `sweepFault`, rethrown (`fail`), or logged and, for `count`, counted. */
+    skipped(ticket: string, e: unknown): void {
+      const fault = sweepFault(e);
+      if (fault === 'fail') throw e;
+      logSweepSkip(ticket, e, fault === 'retry', log);
+      if (fault === 'count') failed(ticket);
     },
     /** The ticket settled: its count goes. */
     settled(ticket: string): void { failures.delete(ticket); },
@@ -550,6 +572,8 @@ export function memoryMatchStore(
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
   effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker } = {},
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
+  /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
+  fenced: (accountId: string) => boolean = () => false,
 ): MatchStore & { issuedAt(id: string): number | null } {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
@@ -692,15 +716,10 @@ export function memoryMatchStore(
       for (const t of tickets.values()) {
         if (looked >= max) break;
         if (t.status !== 'open' || t.dueAt === null || t.dueAt > now || givenUp.has(t.id)) continue;
+        if ([t.accountId, t.opponentAccountId].some(id => id !== null && fenced(id))) continue;
         looked++;
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
-        // As on PostgreSQL: a connection fault fails the run; any other error is the ticket's, skipped and counted.
-        try { if (patch) write(t, patch, at, endings); } catch (e) {
-          if (isConnectionFault(e)) throw e;
-          logSweepSkip(t.id, e, false);
-          failures.failed(t.id);
-          continue;
-        }
+        try { if (patch) write(t, patch, at, endings); } catch (e) { failures.skipped(t.id, e); continue; }
         if (patch?.status) { failures.settled(t.id); n++; }
       }
       return n;

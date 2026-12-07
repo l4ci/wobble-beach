@@ -6,6 +6,8 @@ import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { MatchDeclared } from '@wobble/shared';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
+import type { AccountProof } from '../src/account-save-store';
+import { DeletionPendingError, type DeletionJournal } from '../src/deletion-store';
 
 const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
@@ -38,6 +40,15 @@ async function withProfile(f: Harness, proof: Harness['proof'], device: string, 
   const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
   const doc = { key: `profile:${id}` as const, body: { id, name: 'A', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 100 };
   await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+}
+
+const noJournal = (): DeletionJournal => ({ read: async () => [], append: async () => {} });
+/** A third account beside the harness's two, signed in at the harness clock. */
+async function secondOther(f: Harness): Promise<AccountProof> {
+  const now = f.proof.now();
+  await f.auth.issue({ hash: 'grant-third', email: 'third@example.com', accountId: null, expiresAt: 1_000_000, requestHash: 'r' }, now);
+  const a = (await f.auth.redeem('grant-third', { hash: 'session-third', csrfHash: 'csrf', now, idleMs: 100_000, absoluteMs: 200_000, requestHash: 'r' }))!;
+  return { accountId: a.accountId, sessionHash: 'session-third', now: f.proof.now };
 }
 
 export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>): void {
@@ -323,6 +334,27 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.status(f.proof, f.device, 'on2', 200 + 89_999, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'open' });
       expect(await m.settleDue(200 + 90_000, 10, 'v1')).toBe(1);
       expect(await m.read(b, bd, 'on2')).toMatchObject({ status: 'void', reason: 'diverged', dueAt: null, closing: { rule: 6, diverged: { tick: 100 }, outlasted: null } });
+    });
+
+    it('2106 the sweep leaves a due ticket with a seat inside a pending deletion open and settles the others', async () => {
+      const f = await make(), m = f.store.matches;
+      if (f.auth.memoryDeletion) f.store.deletions.bindAuth?.(f.auth.memoryDeletion);
+      const b = await f.other(), c = await secondOther(f);
+      // Two due divergent tickets of the harness account: seat 1 of `pd1` is `b`, whose deletion halts after its fence; `pd2`'s is `c`.
+      for (const [id, seat] of [['pd1', b], ['pd2', c]] as const) {
+        const device = await f.store.createDevice(`guest-${id}`);
+        await m.issue(f.proof, f.device, ticket(id, 'online'), limits);
+        await m.join(seat, device, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+        await m.commit(seat, device, id, input(2, ok(id, 'online')));
+        await m.commit(f.proof, f.device, id, input(1, null));
+        expect(await m.commit(f.proof, f.device, id, input(1, ok(id, 'online')))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      }
+      expect(await f.auth.issueDeletion('delete-b', b, f.proof.now() + 100_000)).not.toBeNull();
+      const halted = f.store.deletions.delete(b, 'delete-b', noJournal(), { beforePurge: async () => { throw new Error('halt after fence'); } });
+      await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
+      expect(await m.settleDue(200 + 90_000, 10, 'v1')).toBe(1);
+      expect(await m.read(f.proof, f.device, 'pd1')).toMatchObject({ status: 'open', dueAt: 200 + 90_000 });
+      expect(await m.read(f.proof, f.device, 'pd2')).toMatchObject({ status: 'void', reason: 'diverged' });
     });
 
     it('records the join time, presence and the receipt marker; a refused log clears the marker and leaves the ticket open', async () => {
