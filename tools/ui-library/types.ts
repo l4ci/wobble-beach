@@ -94,7 +94,7 @@ export interface CoverageInput {
 }
 export type GapKind =
   | 'unmapped-candidate' | 'stale-obligation' | 'unknown-case' | 'missing-state' | 'no-case'
-  | 'weak-exclusion' | 'bad-alias' | 'unrendered' | 'unverified';
+  | 'weak-exclusion' | 'bad-alias' | 'unrendered' | 'unverified' | 'ledger';
 export interface Gap { kind: GapKind; key: string; detail: string }
 export interface CoverageReport {
   gaps: Gap[];

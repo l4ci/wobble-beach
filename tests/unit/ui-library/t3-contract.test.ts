@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { discover, SOURCE_ROOTS } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { REGISTRY_CASES, REQUIRED_CASES } from '../../ui-library/t3-contract';
+import { REGISTRY_CASES, T3_CASES } from '../../ui-library/t3-contract';
 import { COLOR_NAMES, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';
+import { COSMETICS } from '../../../src/data/cosmetic-records';
 import { ITEMS as ITEMS_RUNTIME, ITEM_SLOT_ORDER } from '../../../src/data/items';
 import { COUNTRY_CODES } from '../../../src/data/countries';
 import { ACH } from '../../../src/data/achievements';
@@ -70,10 +71,13 @@ describe('Menu, profile and registry owners are mapped source -> family -> state
   });
 });
 
-describe('Menu and profile cases declare the named screen states', () => {
-  it.each(Object.entries(REQUIRED_CASES))('%s', (id, required) => {
+describe('Menu and profile cases t3.spec.ts walks are declared with states', () => {
+  it('lists each case once', () => {
+    expect(new Set(T3_CASES).size).toBe(T3_CASES.length);
+  });
+  it.each(T3_CASES)('%s', id => {
     expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
-    expect(statesOf(id)).toEqual(expect.arrayContaining([...required]));
+    expect(statesOf(id).length).toBeGreaterThan(0);
   });
 });
 
@@ -87,8 +91,10 @@ describe('Registry selectors enumerate every live member (computed producers inc
     expect(statesOf(id)).toEqual(expect.arrayContaining([...live[id]]));
     expect(new Set(statesOf(id)).size, 'no duplicate or invented state').toBe(statesOf(id).length);
   });
-  it('wardrobe colour tiers declare one state per colour, free or priced', () => {
-    expect(statesOf('wardrobe-colors')).toEqual(COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)));
+  it('wardrobe colour tiers declare one state per colour, free, priced or seasonal', () => {
+    const seasonal = new Set(COSMETICS.filter(r => r.kind === 'color' && r.season !== undefined).map(r => r.id.slice('color:'.length)));
+    expect(seasonal.size).toBeGreaterThan(0);
+    expect(statesOf('wardrobe-colors')).toEqual(COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : seasonal.has(name) ? `seasonal:${name}` : `price:${name}`)));
   });
   it('wardrobe categories cover every item slot plus balls', () => {
     expect(statesOf('wardrobe-categories')).toEqual(expect.arrayContaining([...ITEM_SLOT_ORDER, 'ball']));

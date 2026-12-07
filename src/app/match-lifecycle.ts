@@ -1,0 +1,48 @@
+import type { GameMode } from '../config/rules';
+import type { Side } from '../sim/types';
+
+/**
+ * How a match started. `new` and `rematch` are a player's action in any mode (an online rematch is a new handshake, `new`).
+ * `auto` is the automatic bot-vs-bot restart; `attract` is the onboarding scenery match (#1240) and its restarts.
+ */
+export type MatchStartKind = 'new' | 'rematch' | 'auto' | 'attract';
+
+/** What the host does around a match; the lifecycle decides which of them run and in which order. */
+export interface MatchLifecyclePorts {
+  /** Device play history: one more started match. */
+  recordPlay(): void;
+  /** Quests capture the match they count on. */
+  startQuests(): void;
+  /** Funnel signals (#948). */
+  visitStart(mode: GameMode): void;
+  visitEnd(mode: GameMode): void;
+  /** The host part of game over (replay, awards, records). */
+  finish(winner: Side): void;
+  /** Draws the next Random pick (#577), so the next round, rematch and menu use it. */
+  rerollPicks(kinds: ('ball' | 'color')[], opts: { matchOver: true }): void;
+  releasePointer(): void;
+}
+
+export interface MatchLifecycle {
+  started(mode: GameMode, how: MatchStartKind): void;
+  ended(winner: Side, mode: GameMode): void;
+}
+
+/** The one owner of "a match started" and "a match ended" for every mode (#2095); wiring only supplies the ports. */
+export function createMatchLifecycle(p: MatchLifecyclePorts): MatchLifecycle {
+  return {
+    started(mode, how) {
+      if (how === 'attract') return;   // scenery: no play, no quest, no visit
+      p.recordPlay();
+      p.startQuests();
+      if (how !== 'auto') p.visitStart(mode);   // the automatic bot-vs-bot restart is not a visitor action (#948)
+    },
+    ended(winner, mode) {
+      p.finish(winner);
+      if (mode === 'bots') return;   // bot vs bot (attract included) restarts itself: no report, no reroll
+      p.visitEnd(mode);
+      p.rerollPicks(['ball', 'color'], { matchOver: true });
+      p.releasePointer();
+    },
+  };
+}

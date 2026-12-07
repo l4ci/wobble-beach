@@ -1,5 +1,7 @@
 export const STEPS: string[];
-export const RULES: { name: string; test: (path: string) => boolean; steps: string[] }[];
+export interface GateRule { name: string; test: (path: string) => boolean; steps: string[]; small?: string }
+export const RULES: GateRule[];
+export function smallTierGaps(files: string[], riskyGlobs: string[], rules?: GateRule[]): string[];
 export const SHARED_BUILDS: string[];
 export const PORT_BLOCKS: Record<string, [number, number]>;
 export const PORT_SPAN: number;

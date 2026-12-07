@@ -2,7 +2,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
-import { postEntries, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, priorUnder, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile } from './match-store';
 import { baselineClaimed, reachedTier, type AchievementBaseline, type ProgressRow } from './achievement-progress';
 
@@ -100,9 +100,9 @@ export function memoryAchievementClaimStore(
         const me = proof.accountId, collection = collectionOf(me), receipt = claimReceipt(input.id, input.tier);
         return ledger.post(me, input.profileId, (entries, balance) => {
           const mine = entries.filter(e => e.source === 'achievement');
-          const priorEntry = entries.find(e => e.requestId === input.requestId);
+          const priorEntry = entries.find(e => e.requestId === input.requestId) ?? null;
           const result = decideClaim(input, {
-            prior: priorEntry ? (priorEntry.source === 'achievement' && claimOf(priorEntry)) || 'taken' : null,
+            prior: priorUnder(priorEntry, 'achievement', claimOf),
             holdsProfile: holdsProfile(collection, input.profileId),
             booked: mine.some(e => e.profileId === input.profileId && e.ticketId === receipt),
             facts: () => ({ row: progress.read(me, input.profileId), purchased: purchasedItems(entries, input.profileId) }),

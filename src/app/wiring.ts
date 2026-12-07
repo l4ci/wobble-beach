@@ -65,7 +65,7 @@ export function wire(core: AppCore): Wired {
   const dest = createDestinationState(account.accountLinks);
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
   const online = onlineSlot.bind(buildOnline({
-    core, match, visits, input: inputSlot.ref, menu: menuSlot.ref,
+    core, match, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref,
     navigation: navigationSlot.ref, destination: { dest }, account,
   }));

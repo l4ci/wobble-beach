@@ -3,6 +3,7 @@ import type { VerifiedResult } from '@wobble/shared';
 import { bookingsOf, onOpening, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
+import { isLockConflict } from './store-faults';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 
@@ -16,37 +17,42 @@ export async function openedAtIn(client: Client): Promise<number | null> {
   return opened === undefined ? null : Number(opened.opened_at);
 }
 interface BalanceRow { account_id: string; profile_id: string; gold: string; xp: string; gold_earned: string; reward_streak: string; reward_level: number }
-interface EntryRow { ticket_id: string | null; request_id: string | null; item_id: string | null; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
+export interface EntryRow { ticket_id: string | null; request_id: string | null; item_id: string | null; account_id: string; profile_id: string; source: LedgerSource; gold: string; xp: string; economy_version: number; booked_at: string }
 
 const balanceOf = (r: BalanceRow): LedgerBalance =>
   ({ gold: Number(r.gold), xp: Number(r.xp), goldEarned: Number(r.gold_earned), rewardStreak: Number(r.reward_streak), rewardLevel: r.reward_level });
-const entryOf = (r: EntryRow): LedgerEntry => ({
+export const entryOf = (r: EntryRow): LedgerEntry => ({
   ticketId: r.ticket_id, accountId: r.account_id, profileId: r.profile_id, source: r.source, gold: Number(r.gold), xp: Number(r.xp),
   economyVersion: r.economy_version, bookedAt: Number(r.booked_at),
   ...(r.request_id === null ? {} : { requestId: r.request_id }), ...(r.item_id === null ? {} : { itemId: r.item_id }),
 });
 export const pairKey = (a: string, p: string): string => `${a}\u0000${p}`;
 
-export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
+/**
+ * The one write of a balance row (#2094): the full row, as the settlement (`bookingsOf`) or the posting step (`applyEntries`)
+ * computed it from the row read under its lock. The caller holds that row lock (step 6), so nothing moved it in between.
+ */
+export async function writeBalance(client: Client, accountId: string, profileId: string, b: LedgerBalance, at: number): Promise<void> {
+  await client.query('UPDATE ledger_balances SET gold=$3, xp=$4, gold_earned=$5, reward_streak=$6, reward_level=$7, updated_at=$8 WHERE account_id=$1 AND profile_id=$2',
+    [accountId, profileId, b.gold, b.xp, b.goldEarned, b.rewardStreak, b.rewardLevel, at]);
+}
 
-/** Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the whole settlement is retried. */
-const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
-export const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
+/** The balance row of (account, profile), locked (the caller already holds it: no new lock, no new order); null without a row. */
+export async function lockedBalanceIn(client: Client, accountId: string, profileId: string): Promise<LedgerBalance | null> {
+  const r = await client.query<BalanceRow>('SELECT * FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [accountId, profileId]);
+  return r.rows[0] ? balanceOf(r.rows[0]) : null;
+}
 
 /**
- * Faults of the database connection or the server, not of one ticket (#1339): SQLSTATE class 08 (connection exception) and 53
- * (insufficient resources: disk, memory, too many connections), 57P01 to 57P04 (shutdown, crash, cannot connect now, database
- * dropped), a Node
- * socket error (`ECONNRESET`, `ECONNREFUSED`, …), and the driver's own errors that carry no SQLSTATE ("Connection terminated
- * unexpectedly", "timeout exceeded when trying to connect", "Cannot use a pool after calling end on the pool" while the server
- * shuts down). The sweep fails its run on these; every other error stays the ticket's.
+ * The account's entry under a command's request id, any source (a request id is unique per account across commands, migration
+ * 025), read in the caller's transaction; null when the id is new. `priorUnder` says what it means for the command.
  */
-const CONNECTION_STATE = /^(?:08|53)[0-9A-Z]{3}$|^57P0[1-4]$/;
-export const isConnectionFault = (e: unknown): boolean => {
-  const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
-  if (typeof code === 'string') return CONNECTION_STATE.test(code) || /^E[A-Z]+$/.test(code);
-  return e instanceof Error && /connection terminated|connection error|trying to connect|not queryable|pool after calling end/i.test(e.message);
-};
+export async function priorEntryIn(client: Client, accountId: string, requestId: string): Promise<LedgerEntry | null> {
+  const r = await client.query<EntryRow>('SELECT * FROM ledger_entries WHERE account_id=$1 AND request_id=$2', [accountId, requestId]);
+  return r.rows[0] ? entryOf(r.rows[0]) : null;
+}
+
+export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 
 /**
  * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its
@@ -86,10 +92,7 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
           'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING',
           [e.accountId, e.profileId, e.ticketId, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
       }
-      const n = b.balance;
-      if (!n) continue;
-      await client.query('UPDATE ledger_balances SET gold=$3, xp=$4, gold_earned=$5, reward_streak=$6, reward_level=$7, updated_at=$8 WHERE account_id=$1 AND profile_id=$2',
-        [b.accountId, b.profileId, n.gold, n.xp, n.goldEarned, n.rewardStreak, n.rewardLevel, at]);
+      if (b.balance) await writeBalance(client, b.accountId, b.profileId, b.balance, at);
     }
     // A balance row made for a seat that booked nothing (no settlement) or only a held row (#1445) is not kept.
     const paid = new Set(sides.filter(b => b.balance).map(b => pairKey(b.accountId, b.profileId)));

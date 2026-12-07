@@ -3,8 +3,8 @@ import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, heldPair, heldSeats, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
-import { isConnectionFault } from '../src/pg-ledger';
-import { SWEEP_MAX_FAILURES, sweepFailures, type StoredTicket, type TicketPatch } from '../src/match-store';
+import { isConnectionFault } from '../src/store-faults';
+import { SWEEP_MAX_FAILURES, sweepFailures, sweepFault, type StoredTicket, type TicketPatch } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
 import { ticketClosingContract } from './ticket-closing-contract';
 
@@ -116,5 +116,24 @@ describe('1339 sweep faults (review of #1387, decision on #1339)', () => {
     f.failed('t2'); f.settled('t2'); f.failed('t2');
     expect(f.givenUp()).toEqual(['t1']);
     expect(SWEEP_MAX_FAILURES).toBe(10);
+  });
+  it('2106 answers retry, fail or count for a thrown settlement, and each store sweep acts on it in one step', () => {
+    const lock = Object.assign(new Error('x'), { code: '40P01' }), timeout = Object.assign(new Error('x'), { code: '57014' });
+    const lost = Object.assign(new Error('reset'), { code: 'ECONNRESET' }), shutdown = Object.assign(new Error('x'), { code: '57P01' });
+    const own = Object.assign(new Error('fk'), { code: '23503' }), plain = new RangeError('x');
+    expect([lock, timeout, lost, shutdown, own, plain, null].map(sweepFault)).toEqual(['retry', 'retry', 'fail', 'fail', 'count', 'count', 'count']);
+    const lines: string[] = [], f = sweepFailures(2, l => lines.push(l));
+    f.skipped('t1', lock);
+    expect(f.givenUp()).toEqual([]);
+    expect(() => f.skipped('t1', lost)).toThrow(lost);
+    expect(f.givenUp()).toEqual([]);
+    f.skipped('t1', own); f.skipped('t1', plain);
+    expect(f.givenUp()).toEqual(['t1']);
+    expect(lines).toEqual([
+      JSON.stringify({ event: 'sweep-skipped', ticket: 't1', why: 'lock-conflict', code: '40P01' }),
+      JSON.stringify({ event: 'sweep-skipped', ticket: 't1', why: 'error', code: '23503' }),
+      JSON.stringify({ event: 'sweep-skipped', ticket: 't1', why: 'error', code: 'RangeError' }),
+      JSON.stringify({ event: 'sweep-gave-up', ticket: 't1', failures: 2 }),
+    ]);
   });
 });
