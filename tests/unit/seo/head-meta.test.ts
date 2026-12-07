@@ -12,6 +12,7 @@ import { frMeta } from '../../../src/i18n/lang/fr/meta';
 import { trMeta } from '../../../src/i18n/lang/tr/meta';
 import { daMeta } from '../../../src/i18n/lang/da/meta';
 import { LANGUAGES } from '../../../src/i18n/registry';
+import { IMAGE_ALT } from '../../../src/i18n/lang/image-alt';
 import { ABOUT } from '../../../src/i18n/lang/about';
 import { escapeHtml } from '../../../build/language-entries';
 
@@ -19,6 +20,32 @@ import { escapeHtml } from '../../../build/language-entries';
 function pngSize(path: string): { w: number; h: number } {
   const b = readFileSync(path);
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+
+const COPIES = { de: deMeta, en: enMeta, es: esMeta, it: itMeta, pl: plMeta, fr: frMeta, tr: trMeta, da: daMeta } as const;
+type Copy = (typeof COPIES)[keyof typeof COPIES];
+
+/** Open Graph extras and the one JSON-LD block of a built entry document. */
+function expectSocialAndStructuredData(html: string, lang: string, copy: Copy, url: string): void {
+  const alternates = [...html.matchAll(/<meta property="og:locale:alternate" content="([^"]+)">/g)].map(m => m[1]);
+  const others = Object.values(COPIES).map(c => c['meta.ogLocale']).filter(locale => locale !== copy['meta.ogLocale']);
+  expect(alternates.sort(), `${lang} og:locale:alternate`).toEqual(others.sort());
+  expect(html).toContain('<meta property="og:site_name" content="Wobble Beach">');
+  expect(html).toContain(`<meta property="og:image:alt" content="${escapeHtml(IMAGE_ALT[lang as keyof typeof IMAGE_ALT])}">`);
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => m[1]);
+  expect(blocks, `${lang} has one JSON-LD block`).toHaveLength(1);
+  expect(JSON.parse(blocks[0])).toEqual({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Wobble Beach',
+    description: copy['meta.description'],
+    inLanguage: lang,
+    url,
+    image: 'https://wobble-beach.gg/og-image.png',
+    applicationCategory: 'GameApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+  });
 }
 
 describe('public/ assets', () => {
@@ -72,6 +99,7 @@ describe('built language entry documents', () => {
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
       // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
       expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
+      expectSocialAndStructuredData(html, lang, copy, `https://wobble-beach.gg/${lang}/`);
       expectAbout(html, lang, ABOUT[lang]);
     });
   }
@@ -130,6 +158,7 @@ describe('built language entry documents', () => {
     expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
     // Without script both noscript texts show; the root language comes first.
     expect(html).toMatch(/<noscript>.*<p lang="en"[^>]*>.*<p lang="de"/s);
+    expectSocialAndStructuredData(html, 'en', enMeta, 'https://wobble-beach.gg/');
     expectAbout(html, 'en', ABOUT.en);
   });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
