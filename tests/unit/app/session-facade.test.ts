@@ -104,16 +104,16 @@ describe('session facade match start tracking', () => {
   const starts = (f: ReturnType<typeof setup>, name: 'newGame' | 'startMatch' | 'startOrRestart') => {
     (f.game[name] as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => { f.app.session.matchIdentity++; return true; });
   };
-  it.each(['newGame', 'startMatch', 'startOrRestart'] as const)('%s reports one started match with the current mode', name => {
+  it.each([['newGame', 'new'], ['startMatch', 'new'], ['startOrRestart', 'rematch']] as const)('%s reports one started match with the current mode, as %s', (name, how) => {
     const f = setup(true); starts(f, name); f.app.session.mode = 'tournament';
     f.facade[name]();
     expect(f.started).toHaveBeenCalledTimes(1);
-    expect(f.started).toHaveBeenCalledWith('tournament');
+    expect(f.started).toHaveBeenCalledWith('tournament', how);
   });
-  it('a rematch (second start) reports a second match', () => {
+  it('a rematch (second start) reports a second match, as a rematch', () => {
     const f = setup(true); starts(f, 'startOrRestart'); f.app.session.mode = 'bot';
     f.facade.startOrRestart(); f.facade.startOrRestart();
-    expect(f.started).toHaveBeenCalledTimes(2);
+    expect(f.started.mock.calls).toEqual([['bot', 'rematch'], ['bot', 'rematch']]);
   });
   it.each(['newGame', 'startMatch', 'startOrRestart'] as const)('%s reports nothing when no match started (resume, input conflict, online)', name => {
     const f = setup(true);
