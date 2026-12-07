@@ -105,6 +105,7 @@ export async function submitLog(
   switch (res.kind) {
     case 'receipt-lost': return { kind: 'timeout' };
     case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
-    default: return res;
+    case 'not-found': case 'unjoined': case 'used': case 'expired': return { kind: res.kind };
+    case 'void': case 'verdict': return res;
   }
 }

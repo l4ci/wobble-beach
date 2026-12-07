@@ -18,7 +18,7 @@ const row = (mode: StoredTicket['mode'] = 'bot'): StoredTicket => issuedRow('own
   id: 'ticket', ranked: false, profileId: null, declared: DECLARED, mode,
   rules: { ...request(fx).rules, mode, level: 1 }, seed: fx.seed, initialFrame: 0,
   version: CANONICAL_VERSION, issuedAt: 0, expiresAt: 2_000_000,
-});
+}, null);
 
 function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; ticket?: StoredTicket; failRun?: number; failure?: Error; body?: MatchSubmission; at?: number } = {}) {
   const calls: string[] = [], inputs: CommitInput[] = [], budgets: (VerifyBudget | undefined)[] = [];
