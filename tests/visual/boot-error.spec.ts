@@ -4,26 +4,30 @@ import { expectBooted } from './wait-for-state';
 // #2150: since #2127 the first paint loads only the chosen language table. When that chunk fails, the start error must
 // still read as text with a working reload button, never as the raw key `boot.error`.
 const LANG_CHUNK = /\/assets\/lang-[^/]*\.js$/;
+// Playwright's WebKit requests a failed chunk only once per page: no retry, and not after a reload or a new navigation in
+// the same page (a new page fetches it). Real Safari is unverified, so WebKit checks the readable error only (#2150).
+const REFETCHES = (browserName: string) => browserName !== 'webkit';
 
-/** Aborts every language chunk request and counts them. */
-async function blockLanguageChunks(page: Page): Promise<{ requests: number }> {
-  const seen = { requests: 0 };
-  await page.route(LANG_CHUNK, route => { seen.requests++; return route.abort(); });
+/** Aborts every language chunk request; counts the requests per chunk. Set before the first visit: a cached chunk never reaches the route. */
+async function blockLanguageChunks(page: Page): Promise<Map<string, number>> {
+  const seen = new Map<string, number>();
+  await page.route(LANG_CHUNK, route => { const url = route.request().url(); seen.set(url, (seen.get(url) ?? 0) + 1); return route.abort(); });
   return seen;
 }
 
 for (const entry of ['/dist/', '/dist/de/']) {
-  test(`a failed language chunk shows a readable start error and a working reload on ${entry} @desktop`, async ({ page }) => {
-    await page.goto(entry);
-    await page.evaluate(() => localStorage.clear());
+  test(`a failed language chunk shows a readable start error and a working reload on ${entry} @desktop`, async ({ page, browserName }) => {
     const seen = await blockLanguageChunks(page);
-    await page.reload();
+    await page.goto(entry);
     const box = page.locator('#boot-error[role="alert"]');
     await expect(box).toBeVisible();
     await expect(box).toContainText('Wobble Beach could not start. Please reload the page.');
     await expect(box).not.toContainText('boot.');
-    // One retry per chunk, no more: the retry must not turn a dead network into a request storm.
-    expect(seen.requests, 'language chunk requests').toBeLessThanOrEqual(4);
+    // Per chunk: the start load and its one retry, then boot() asks once more. No request storm on a dead network.
+    expect(seen.size, 'language chunks requested').toBeGreaterThan(0);
+    expect(Math.max(...seen.values()), 'requests for one language chunk').toBeLessThanOrEqual(3);
+    await expect(box.getByRole('button', { name: 'Reload' })).toBeVisible();
+    if (!REFETCHES(browserName)) return;
     await page.unroute(LANG_CHUNK);
     await box.getByRole('button', { name: 'Reload' }).click();
     await expectBooted(page, '#m-onboard');
@@ -31,9 +35,8 @@ for (const entry of ['/dist/', '/dist/de/']) {
   });
 }
 
-test('a language chunk that fails once is retried and the game starts @desktop', async ({ page }) => {
-  await page.goto('/dist/');
-  await page.evaluate(() => localStorage.clear());
+test('a language chunk that fails once is retried and the game starts @desktop', async ({ page, browserName }) => {
+  test.skip(!REFETCHES(browserName), 'WebKit does not refetch a failed chunk in the same page');
   const failed = new Set<string>();
   await page.route(LANG_CHUNK, route => {
     const url = route.request().url();
@@ -41,7 +44,7 @@ test('a language chunk that fails once is retried and the game starts @desktop',
     failed.add(url);
     return route.abort();
   });
-  await page.reload();
+  await page.goto('/dist/');
   await expectBooted(page, '#m-onboard');
   await expect(page.locator('#boot-error')).toHaveCount(0);
   expect(failed.size, 'language chunks that failed once').toBeGreaterThan(0);
