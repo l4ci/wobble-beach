@@ -28,7 +28,7 @@ const config = importPath => `{
 	https_port ${httpsPort}
 	local_certs
 	skip_install_trust
-	storage file_system ${native ? join(dir, 'data') : '/data'}
+	storage file_system ${JSON.stringify(native ? join(dir, 'data') : '/data')}
 }
 
 import ${importPath}
