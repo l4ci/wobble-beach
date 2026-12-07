@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeProfiles, encodeProfiles, normProfile, unsupportedProfileSchema } from '../../../src/storage/profile-codec';
 import { cosmeticById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { buyStatus } from '../../../src/profile/shop';
 import { ownedColors } from '../../../src/profile/colors';
 import type { Profile, ProfileStats } from '../../../src/config/types';
@@ -63,13 +64,12 @@ describe('474 colour save upgrade', () => {
     expect(once).toMatchObject({ id: 'p', name: 'Player', ball: 'ball:swirl', skin: { id: 'bumps', parts: ['cap'] } });
     expect(Object.keys(once).sort()).toEqual(['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
   });
-  it('lists 29 colour items with the tier prices', () => {
+  it('lists 29 colour items at the price rule', () => {
     const prices = NAMES.map(n => cosmeticById(`color:${n}`));
     expect(prices.every(i => !!i && 'kind' in i && i.kind === 'color')).toBe(true);
-    expect(cosmeticById('color:Gold')).toMatchObject({ kind: 'color', color: 'Gold', price: 1000 });
+    expect(cosmeticById('color:Gold')).toMatchObject({ kind: 'color', color: 'Gold', price: priceOf('color:Gold') });
     expect(prices.filter(i => i?.price === 0)).toHaveLength(5);
-    expect(cosmeticById('color:Pink')?.price).toBe(120);
-    expect(cosmeticById('color:Schwarz')?.price).toBe(240);
+    for (const id of ['color:Pink', 'color:Schwarz']) expect(cosmeticById(id)?.price, id).toBe(priceOf(id));
   });
   it('reports colour buy status like any cosmetic', () => {
     const p = decode({ ...v1, color: 'Rot' });

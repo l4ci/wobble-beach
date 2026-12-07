@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
 import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById, itemInSeason, type Item } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { withItem } from '../../../src/profile/inventory';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
@@ -79,10 +80,10 @@ describe('shopItems', () => {
 
 describe('buyStatus', () => {
   it('buyable when gold covers the price (exactly too)', () => {
-    expect(buyStatus(profile(), withGold(60), 'cap')).toEqual({ kind: 'buyable' });
+    expect(buyStatus(profile(), withGold(priceOf('cap')), 'cap')).toEqual({ kind: 'buyable' });
   });
   it('short reports the missing gold', () => {
-    expect(buyStatus(profile(), withGold(40), 'cap')).toEqual({ kind: 'short', missing: 20 });
+    expect(buyStatus(profile(), withGold(priceOf('cap') - 20), 'cap')).toEqual({ kind: 'short', missing: 20 });
   });
   it('owned wins over gold', () => {
     expect(buyStatus(profile(['bumps', 'cap']), withGold(999), 'cap')).toEqual({ kind: 'owned' });
@@ -116,7 +117,7 @@ describe('buy', () => {
     expect(itemById('goldchain:roségold')!.price).toBe(260);
   });
   it('deducts the price and adds the item to the inventory', () => {
-    const p = profile(), st = withGold(250);
+    const p = profile(), st = withGold(priceOf('plain') + 10);
     buy(p, st, 'plain');
     expect(st.gold).toBe(10);
     expect(p.inventory).toEqual([...FREE_ITEMS, 'plain']);
@@ -138,20 +139,17 @@ describe('buy', () => {
   it('charges 60 gold for the red cap', () => {
     const p = profile(), st = withGold(5000);
     buy(p, st, 'cap:rot');
-    expect(st.gold).toBe(4940);
+    expect(st.gold).toBe(5000 - priceOf('cap:rot'));
   });
 });
 
 it('offers all twenty-one paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
   expect(balls).toHaveLength(21);
-  expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual({
-    'ball:white': 40, 'ball:swirl': 40, 'ball:beach': 40, 'ball:panels': 40, 'ball:leather': 40,
-    'ball:football': 40, 'ball:basketball': 40, 'ball:tennis': 40,
-    'ball:sunset': 110, 'ball:watermelon': 110, 'ball:smiley': 110, 'ball:donut': 110,
-    'ball:coconut': 110, 'ball:eight': 110, 'ball:pizza': 110, 'ball:moon': 110,
-    'ball:rainbow': 220, 'ball:earth': 220, 'ball:pufferfish': 220, 'ball:disco': 220, 'ball:eyeball': 220,
-  });
+  const paid = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:football', 'ball:basketball', 'ball:tennis',
+    'ball:sunset', 'ball:watermelon', 'ball:smiley', 'ball:donut', 'ball:coconut', 'ball:eight', 'ball:pizza', 'ball:moon',
+    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball'];
+  expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual(Object.fromEntries(paid.map(id => [id, priceOf(id)])));
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
 

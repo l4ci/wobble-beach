@@ -27,6 +27,7 @@ import { t } from '../../i18n';
 import { shownEconomy } from '../../profile/economy';
 import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
+import { runPurchase } from '../purchase-flow';
 
 /** The wardrobe's element ids in the shared selected-item bar (#1683). */
 const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
@@ -362,10 +363,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       render();
       focusTile(previewOrigin);
     };
-    // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
-    const bought = a.buyItem(id);
-    if (typeof bought === 'boolean') finish(bought);
-    else { render(); void bought.then(finish); }   // the button shows "Buying…" until the server answers
+    runPurchase(a.buyItem(id), { pending: () => render(), done: finish });   // the button shows "Buying…" until the server answers
   }
   function close(): void {
     dropPreview(); a.focusMenuFigure(false); ctx.home.to('m-step1');

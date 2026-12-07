@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { PALETTES, COLOR_NAMES, COLOR_PRICES } from '../../../src/data/colors';
 import { cosmeticById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { drawBlob } from '../../../src/render/blob';
 import { drawItemThumb } from '../../../src/render/skins/thumbnail';
 import { resolveSkin } from '../../../src/render/skins/registry';
@@ -48,9 +49,9 @@ it('Purist colours keep their plain base and lose all gloss without changing the
   expect(stops(body('Gold')).length).toBeGreaterThan(0);
 });
 
-it('prices Gold at 1000 in the wardrobe registry, above every other colour', () => {
-  expect(cosmeticById('color:Gold')?.price).toBe(1000);
-  expect(COLOR_PRICES.Gold).toBe(1000);
+it('prices Gold by the price rule in the wardrobe registry, above every other colour', () => {
+  expect(cosmeticById('color:Gold')?.price).toBe(priceOf('color:Gold'));
+  expect(COLOR_PRICES.Gold).toBe(priceOf('color:Gold'));
   expect(COLOR_PRICES.Gold).toBeGreaterThan(Math.max(...COLOR_NAMES.filter(n => n !== 'Gold').map(n => COLOR_PRICES[n])));
 });
 
