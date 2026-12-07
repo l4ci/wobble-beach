@@ -2,7 +2,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, setParts, splitSetPrice } from './catalogue';
-import type { LedgerBalance, LedgerEntry, LedgerPost, MemoryCutoverBook } from './ledger';
+import { postEntries, priorUnder, type LedgerBalance, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './match-store';
 
 /**
@@ -125,12 +125,12 @@ export function setPurchaseEntries(accountId: string, p: SetPurchase, economyVer
 
 /**
  * The set purchase that `booked` records: the entry under the request id first, then its further parts in booking order.
- * `taken` when that entry is no purchase of a set's part (an achievement claim, an item of no set).
+ * Null when that entry is no purchase of a set's part (an achievement claim, an item of no set): `priorUnder` reads that as `taken`.
  */
-export function setPurchaseOf(booked: readonly Pick<LedgerEntry, 'source' | 'requestId' | 'itemId' | 'profileId' | 'gold' | 'bookedAt'>[]): SetPurchase | 'taken' {
+export function setPurchaseOf(booked: readonly Pick<LedgerEntry, 'source' | 'requestId' | 'itemId' | 'profileId' | 'gold' | 'bookedAt'>[]): SetPurchase | null {
   const [first] = booked;
   const setId = first?.source === 'purchase' && first.itemId ? setOfItem(first.itemId) : null;
-  if (!first || !setId) return 'taken';
+  if (!first || !setId) return null;
   return { requestId: first.requestId!, profileId: first.profileId, setId, items: booked.map(e => e.itemId!), price: -booked.reduce((n, e) => n + e.gold, 0), bookedAt: first.bookedAt };
 }
 
@@ -146,14 +146,16 @@ export function memoryShopStore(
       return guard(proof, device, () => {
         const me = proof.accountId;
         return ledger.post(me, input.profileId, (entries, balance) => {
-          const prior = entries.find(e => e.requestId === input.requestId);
+          const anchor = entries.find(e => e.requestId === input.requestId) ?? null;
+          // A set of two or more parts also wrote `setPartKey` rows under the id: the id booked a set, not this item.
           const setRows = entries.some(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId));
           // Bought on the server, or held by the profile's opening (#1530): either way it is owned.
           const owned = entries.some(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId === input.itemId)
             || (ledger.cutover.opening(me, input.profileId)?.owned.includes(input.itemId) ?? false);
-          const result = decide(input, { prior: prior ? (prior.source === 'purchase' && !setRows ? purchaseOf(prior) : 'taken') : null, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
+          const prior = priorUnder(anchor, 'purchase', e => (setRows ? null : purchaseOf(e)));
+          const result = decide(input, { prior, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
           if (result.kind !== 'ok' || prior) return { result };
-          return { result, entries: [purchaseEntry(me, result.purchase, economyVersion)], balance: { ...balance!, gold: balance!.gold - result.purchase.price } };
+          return postEntries(result, entries, balance, [purchaseEntry(me, result.purchase, economyVersion)]);
         });
       });
     },
@@ -161,14 +163,14 @@ export function memoryShopStore(
       return guard(proof, device, () => {
         const me = proof.accountId;
         return ledger.post(me, input.profileId, (entries, balance) => {
-          const anchor = entries.find(e => e.requestId === input.requestId);
-          const prior = anchor ? setPurchaseOf([anchor, ...entries.filter(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId))]) : null;
+          const anchor = entries.find(e => e.requestId === input.requestId) ?? null;
+          const prior = priorUnder(anchor, 'purchase', a => setPurchaseOf([a, ...entries.filter(e => e.requestId !== undefined && isSetPartKey(input.requestId, e.requestId))]));
           // Bought on the server, or held by the profile's opening (#1530).
           const owned = [...entries.flatMap(e => e.source === 'purchase' && e.profileId === input.profileId && e.itemId ? [e.itemId] : []),
             ...(ledger.cutover.opening(me, input.profileId)?.owned ?? [])];
           const result = decideSet(input, { prior, holdsProfile: holdsProfile(collectionOf(me), input.profileId), owned, balance });
           if (result.kind !== 'ok' || prior) return { result };
-          return { result, entries: setPurchaseEntries(me, result.purchase, economyVersion), balance: { ...balance!, gold: balance!.gold - result.purchase.price } };
+          return postEntries(result, entries, balance, setPurchaseEntries(me, result.purchase, economyVersion));
         });
       });
     },

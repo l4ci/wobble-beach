@@ -1,9 +1,9 @@
 import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
-import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
+import { defaultLedgerError, isLockConflict, lockedBalanceIn, pairKey, priorEntryIn, writeBalance } from './pg-ledger';
 import type { HeldSeats } from './ending-counts';
-import { seatHeld, UNPAID_SOURCES, type LedgerEntry } from './ledger';
+import { applyEntries, priorUnder, seatHeld, type LedgerEntry } from './ledger';
 import type { StoredTicket } from './match-store';
 import {
   closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
@@ -12,7 +12,6 @@ import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-interface PriorRow { source: string; ticket_id: string | null; request_id: string; profile_id: string; gold: string; booked_at: string }
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
 export async function storedDocs(client: Client, accountId: string, profileId: string): Promise<AccountCollection> {
   const r = await client.query<{ d: AccountCollection[number] }>(
@@ -42,25 +41,32 @@ export async function lockBalances(client: Client, pairs: readonly (readonly [st
 }
 
 /**
- * The one posting step of a reward on PostgreSQL (#1821): inserts `rows` in order and adds each inserted paid row's gold to its
- * balance row's `gold` and `gold_earned`, `updated_at` = `at`; an unpaid row (`held`, `preopen`) moves nothing. The caller holds the
- * balance rows (`lockBalances`). `repeat`: `skip` lets a row whose receipt or request id the unique keys already hold insert nothing
- * and move nothing (ON CONFLICT DO NOTHING, `postEntries` of the memory ledger); `throw` lets the unique violation fail the
- * transaction, the last fence of a source whose own reads under its locks already exclude a repeat. The number of rows inserted.
+ * The one posting step of a reward or purchase on PostgreSQL (#1821, #2094): inserts `rows` in order, then per (account, profile)
+ * that got a row reads its balance row and writes the full row `applyEntries` leaves (`writeBalance`, `updated_at` = `at`): a paid
+ * row's gold counts, a spend leaves `gold_earned`, an unpaid row (`held`, `preopen`) moves nothing. The caller holds the balance rows
+ * (`lockBalances`, or the shop's step 6 lock), so the read takes no new lock. `repeat`: `skip` lets a row whose receipt or request
+ * id the unique keys already hold insert nothing and move nothing (ON CONFLICT DO NOTHING, which is why `applyEntries` sees no
+ * booked rows here); `throw` lets the unique violation fail the transaction, the last fence of a source whose own reads under its
+ * locks already exclude a repeat. The number of rows inserted.
  */
 export async function pgPostEntries(client: Client, rows: readonly LedgerEntry[], at: number, repeat: 'skip' | 'throw'): Promise<number> {
-  let inserted = 0;
+  const inserted = new Map<string, LedgerEntry[]>();
+  let n = 0;
   for (const e of rows) {
     const booked = await client.query(
       `INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)${repeat === 'skip' ? ' ON CONFLICT DO NOTHING' : ''}`,
       [e.accountId, e.profileId, e.ticketId, e.requestId ?? null, e.itemId ?? null, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
     if (!booked.rowCount) continue;
-    inserted++;
-    if (!UNPAID_SOURCES.includes(e.source)) {
-      await client.query('UPDATE ledger_balances SET gold=gold+$3, gold_earned=gold_earned+$3, updated_at=$4 WHERE account_id=$1 AND profile_id=$2', [e.accountId, e.profileId, e.gold, at]);
-    }
+    n++;
+    const k = pairKey(e.accountId, e.profileId);
+    inserted.set(k, [...(inserted.get(k) ?? []), e]);
   }
-  return inserted;
+  for (const list of inserted.values()) {
+    const { accountId, profileId } = list[0]!, before = await lockedBalanceIn(client, accountId, profileId);
+    // No balance row (a purchase of a profile that never booked): nothing to write, as the former UPDATE matched no row.
+    if (before) await writeBalance(client, accountId, profileId, applyEntries(before, [], list).balance, at);
+  }
+  return n;
 }
 
 /** The profile's server quest state; the caller holds its balance row lock. */
@@ -163,11 +169,8 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
       return withAccountTransaction(pool, proof, device, async client => {
         const me = proof.accountId, receipt = questReceipt(input.questId);
         // Any source: a request id is unique per account across commands (025's index), so a purchase's or a claim's id is taken.
-        const priorRow = (await client.query<PriorRow>('SELECT source, ticket_id, request_id, profile_id, gold, booked_at FROM ledger_entries WHERE account_id=$1 AND request_id=$2', [me, input.requestId])).rows[0];
-        if (priorRow) {
-          const prior = (priorRow.source === 'quest' && questClaimOf({ ticketId: priorRow.ticket_id, requestId: priorRow.request_id, profileId: priorRow.profile_id, gold: Number(priorRow.gold), bookedAt: Number(priorRow.booked_at) })) || 'taken' as const;
-          return decideQuestClaim(input, { prior, holdsProfile: true, state: null, booked: false }).result;
-        }
+        const prior = priorUnder(await priorEntryIn(client, me, input.requestId), 'quest', questClaimOf);
+        if (prior) return decideQuestClaim(input, { prior, holdsProfile: true, state: null, booked: false }).result;
         if (!holdsProfile(await storedDocs(client, me, input.profileId), input.profileId)) return { kind: 'unknown-profile' as const };
         const pair = [[me, input.profileId]] as const, fresh = await lockBalances(client, pair, input.at);
         const state = await readQuestState(client, me, input.profileId, true);
