@@ -1,4 +1,5 @@
 import { itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
@@ -45,8 +46,8 @@ describe('inventoryView', () => {
   it('previews a locked variant while keeping ownership and the saved outfit intact', () => {
     const result = view({ picked: 'cap', preview: 'cap:gelb' });
     expect(result.variants?.find(w => w.id === 'cap:gelb')).toMatchObject({ on: true, owned: false });
-    expect(result.buyBar).toMatchObject({ actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: 60, cancelVisible: true });
-    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: 59 } }).buyBar)
+    expect(result.buyBar).toMatchObject({ actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: priceOf('cap:gelb'), cancelVisible: true });
+    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: priceOf('cap:gelb') - 1 } }).buyBar)
       .toMatchObject({ status: { kind: 'short', missing: 1 }, disabled: true });
     expect(view({ picked: 'cap', preview: 'sunglasses' }).buyBar).toMatchObject({ hidden: false, actionId: 'sunglasses' });
   });
@@ -73,7 +74,7 @@ describe('inventoryView', () => {
     const p = profile(); p.colorRandom = true;
     const result = view({ profile: p, category: 'color', preview: 'color:Pink' });
     expect(result.tiles[0]).toMatchObject({ part: 'random', worn: true });
-    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: 120 });
+    expect(result.tiles.find(x => x.part === 'Pink')).toMatchObject({ owned: false, worn: false, price: priceOf('color:Pink') });
     expect(view({ category: 'color' }).tiles.filter(x => x.worn).map(x => x.part)).toEqual(['Blau']);
   });
 

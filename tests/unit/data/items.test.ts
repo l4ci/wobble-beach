@@ -3,6 +3,7 @@ import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 import { shopItems } from '../../../src/profile/shop';
 import { FREE_ITEMS, ITEMS, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
+import { priceOf } from '../../../src/data/rarity';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { eyesForItem, PARTS } from '../../../src/render/skins/registry';
 
@@ -27,12 +28,13 @@ describe('ITEMS', () => {
   it('every head shape in the catalog has a drawing', () => {
     for (const i of ITEMS.filter((x) => x.slot === 'headShape')) expect(HEAD_SHAPES[i.id], i.id).toBeDefined();
   });
-  it('bumps stays free; head shapes and simple parts follow their tiers', () => {
+  it('bumps stays free; head shapes and simple parts sell at the price rule', () => {
     expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
     expect(itemById('bumps')!.price).toBe(0);
-    expect(itemById('plain')!.price).toBe(240);
-    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(({ sunglasses: 20, cap: 60, headband: 60, lei: 40 } as Record<string, number>)[id]);
-    expect(itemById('cap:rot')!.price).toBe(60);
+    for (const id of ['plain', 'sunglasses', 'cap', 'headband', 'lei', 'cap:rot']) {
+      expect(itemById(id)!.price, id).toBe(priceOf(id));
+      expect(priceOf(id), id).toBeGreaterThan(0);
+    }
   });
   it('variant carries a colour from the palettes', () => {
     expect(itemById('cap:rot')!.tint).toEqual({ fill: PALETTES.Rot.base, edge: PALETTES.Rot.line });

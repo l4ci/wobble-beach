@@ -153,7 +153,7 @@ it('ships the permanent Shark set of a new hood and a new finned body', () => {
   expect(cosmeticSetById('shark')?.items).toEqual(['sharkhood', 'sharkbody']);
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
-  expect(['sharkhood', 'sharkbody'].map(id => priceOf(id))).toEqual([130, 240]);
+  expect(['sharkhood', 'sharkbody'].map(id => itemById(id)?.price)).toEqual(['sharkhood', 'sharkbody'].map(priceOf));
 });
 
 // #1734: one category per set; the type makes `category` required, so a set without one does not compile.
@@ -179,7 +179,7 @@ it('ships the permanent Ice cream seller set of a paper hat, a striped apron and
   expect(cosmeticSetById('icecream')?.items).toEqual(ids);
   expect(ids.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body', 'mouth']);
   expect(ids.map(id => itemById(id)?.season)).toEqual([undefined, undefined, undefined]);
-  expect(ids.map(id => priceOf(id))).toEqual([130, 130, 20]);
+  expect(ids.map(id => itemById(id)?.price)).toEqual(ids.map(priceOf));
 });
 
 // #1733: the Seagull beach set, two new items. Beach sets stay permanent (maintainer, #1734); each part sells alone too.
@@ -187,7 +187,7 @@ it('ships the permanent Seagull set of a new hood and a new body', () => {
   expect(cosmeticSetById('seagull')?.items).toEqual(['seagullhood', 'seagullbody']);
   expect(['seagullhood', 'seagullbody'].map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(['seagullhood', 'seagullbody'].map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
-  expect(['seagullhood', 'seagullbody'].map(id => priceOf(id))).toEqual([130, 240]);
+  expect(['seagullhood', 'seagullbody'].map(id => itemById(id)?.price)).toEqual(['seagullhood', 'seagullbody'].map(priceOf));
 });
 
 // #1732: the Sandcastle beach set, two new items. Beach sets stay permanent (#1734); each part sells alone too.
@@ -196,7 +196,7 @@ it('ships the permanent Sandcastle set of a new sandcastle hat and a new bucket 
   expect(wearables('sandcastle')).toEqual(items);
   expect(items.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body']);
   expect(items.map(id => itemById(id)?.season)).toEqual([undefined, undefined]);
-  expect(items.map(id => priceOf(id))).toEqual([130, 130]);
+  expect(items.map(id => itemById(id)?.price)).toEqual(items.map(priceOf));
 });
 
 // #1727: one new permanent body per animal head; it sells alone at the price of the other costume bodies.
