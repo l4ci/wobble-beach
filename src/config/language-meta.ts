@@ -30,3 +30,28 @@ export function languageMetadata(lang: Lang) {
     ogLocale: copy['meta.ogLocale'],
   };
 }
+
+export const SITE_NAME = 'Wobble Beach';
+export const OG_IMAGE_URL = `${ORIGIN}/og-image.png`;
+
+/** `og:locale:alternate` values: the Open Graph locales of every other public language. */
+export const ogLocaleAlternates = (lang: Lang): string[] => {
+  const own = languageMetadata(lang).ogLocale;
+  return Object.values(copies).map(copy => copy['meta.ogLocale']).filter(locale => locale !== own);
+};
+
+/** schema.org `WebApplication` (JSON-LD) for the entry document at `url`. A free game: price 0, no rating. */
+export function structuredData(lang: Lang, url: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: SITE_NAME,
+    description: languageMetadata(lang).description,
+    inLanguage: lang,
+    url,
+    image: OG_IMAGE_URL,
+    applicationCategory: 'GameApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+  };
+}

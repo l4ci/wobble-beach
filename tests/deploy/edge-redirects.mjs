@@ -79,8 +79,8 @@ try {
   console.log('PASS caddy validate accepts the edge snippet');
 
   // Caddy's local CA issues one certificate per name, asynchronously; until a name has one, its handshake ends in
-  // TLS alert 80. So wait until every https host the test requests answers, not just the first one (#2144).
-  const redirected = ['wobble-beach.fun', 'www.wobble-beach.fun', 'www.wobble-beach.gg'];
+  // TLS alert 80. So wait until every https host the test redirects answers, not just the first one (#2144).
+  const redirected = ['www.wobble-beach.gg'];
   const readySeconds = 30;
   const waiting = new Map(redirected.map(host => [host, 'no attempt']));
   for (const deadline = Date.now() + readySeconds * 1000; waiting.size && Date.now() < deadline; await delay(100)) {
@@ -93,7 +93,7 @@ try {
   assert.equal(waiting.size, 0, `Edge Caddy serves no certificate within ${readySeconds} s on port ${httpsPort} for:\n${
     [...waiting].map(([host, error]) => `${urlOf(host, '/', true)}: ${error}`).join('\n')}${errors ? `\nCaddy errors:\n${errors}` : ''}`);
 
-  // AC-1: every http:// and https:// variant of the old and www names reaches the origin in one 301, path and query kept.
+  // AC-1: every http:// and https:// variant of the www name reaches the origin in one 301, path and query kept.
   const target = 'https://wobble-beach.gg/de/?room=K7QD';
   for (const host of redirected) {
     for (const tls of [false, true]) {
@@ -107,7 +107,19 @@ try {
   const apex = await answer('wobble-beach.gg', '/de/?room=K7QD', false);
   assert.equal(apex.status, 308, 'http://wobble-beach.gg keeps the automatic https redirect');
   assert.match(apex.location, /^https:\/\/wobble-beach\.gg(?::\d+)?\/de\/\?room=K7QD$/);
-  console.log('PASS edge snippet: old and www names redirect to https://wobble-beach.gg in one 301');
+  console.log('PASS edge snippet: www.wobble-beach.gg redirects to https://wobble-beach.gg in one 301');
+  // The retired domain has no site block (#2146): whatever the edge answers (no site, no certificate), it is no redirect to
+  // the origin. Its certificate never comes, so this runs after the wait above has proved Caddy serves.
+  const retired = ['wobble-beach.fun', 'www.wobble-beach.fun'];
+  for (const host of retired) {
+    for (const tls of [false, true]) {
+      const res = await get(host, '/de/?room=K7QD', tls);
+      const url = urlOf(host, '/de/?room=K7QD', tls);
+      assert.ok(res.error || !(res.status === 301 && res.location?.startsWith('https://wobble-beach.gg')),
+        `${url} must not redirect to the origin (answers ${res.status} to ${res.location})`);
+    }
+  }
+  console.log('PASS edge snippet: the retired domain gets no redirect to https://wobble-beach.gg');
 } finally {
   caddy?.kill('SIGTERM');
   if (dockerStarted) spawnSync('docker', ['stop', name], { stdio: 'ignore' });
