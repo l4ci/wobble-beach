@@ -7,11 +7,11 @@ import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
 import type { ProfileHandle, ProfileTab } from '../../ui/screens/profile';
 import type { LeaderboardFrom } from '../../ui/context';
-import type { QuestsHandle } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
+import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
@@ -24,7 +24,8 @@ interface RouteDeps {
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
   stats: StatsHandle;
-  quests: Pick<QuestsHandle, 'leave'>;
+  /** The screen-leave table (#2105), shared with the direct show path. */
+  leave: Pick<ScreenLeave, 'route'>;
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
@@ -42,9 +43,6 @@ interface RouteDeps {
   openLeaderboard(from: LeaderboardFrom): void;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
-  closeReplay(): void;
-  closeSettings(): void;
-  clearInventory(): void;
   notice(text: string): void;
   pause(): void;
   /** Focus the pause entry that opened the stats screen once the pause list is back. */
@@ -60,10 +58,6 @@ export function createScreenRoutes(d: RouteDeps) {
   const matchRoute = () => `/match/${modeName(s.mode)}`;
   const paused = () => matchLiveness(s).paused;
   const hasMatch = () => matchLiveness(s).present;
-  /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
-  const playerPath = (path: string) => path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
-  /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto and invite tabs. */
-  const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
   const profilePath: Record<ProfileTab, string> = { settings: '/profile', account: '/profile/account', invite: '/profile/invite' };
   function route(): string {
     if (d.menu.menuOpen()) {
@@ -98,20 +92,8 @@ export function createScreenRoutes(d: RouteDeps) {
     returning = source === 'history';
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
     const previous = d.router.visible();
-    if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
-    if (previous === 'm-quests-screen') d.quests.leave();
-    if (previous === 'm-stats' && !playerPath(path)) d.stats.leave();
-    // The leaderboard opened from the profile header keeps the profile open underneath; leave() is a no-op when it is closed.
-    if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard') && !playerPath(path)) d.profile.leave();
-    if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
-    if ((previous === 'm-settings' || previous === 'm-profile') && !editorPath(path)) {
-      const target = d.settings.target();
-      if (target) {
-        d.closeSettings();
-        // Pause, result and tournament return through their established transaction.
-        if (route() === path || (hasMatch() && path === matchRoute())) return;
-      }
-    }
+    // Pause, result and tournament return through their established transaction when Settings closes over them.
+    if (d.leave.route(previous, path) && (route() === path || (hasMatch() && path === matchRoute()))) return;
     if (!s.profile) { d.menu.openMenu('start'); return; }
     if (!path) { show('m-step1'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
