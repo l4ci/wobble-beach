@@ -39,6 +39,7 @@ export const ctxGame = {
   'toast.cloudFailing': 'Toast: cloud backup currently fails, progress was saved locally only. Keep under 60 characters.',
   'toast.saveFailed': 'Toast: saving failed. Keep under 30 characters.',
   'boot.error': 'Fatal startup error screen: the game could not start, reload the page. {detail} is a technical error message, keep as is. Keep the sentence under 70 characters before {detail}.',
+  'boot.reload': 'Button on the fatal startup error screen that reloads the page. One or two words.',
   'loading.messages': 'Rotating funny loading messages of the spinner, twelve beach jokes (inflating ball, raking sand, shooing seagulls, ...). The list must keep exactly 12 entries in the same order, and index.html holds the same list. Each under 36 characters.',
   'tour.round.final': 'Tournament bracket round name: final. Keep under 20 characters.',
   'tour.round.semi': 'Tournament bracket round name: semifinal. Keep under 20 characters.',

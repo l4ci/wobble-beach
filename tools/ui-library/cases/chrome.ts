@@ -464,11 +464,14 @@ const navigationLeave: LibraryCase = {
 
 const bootError: LibraryCase = {
   ...decl('boot-error'), presentation: 'atom', title: 'Boot error · visible failure notice', group: 'Feedback',
-  description: 'The full-screen alert shown when the app fails to start, so the page never stands without a menu and without a message. The fixture triggers the production reportBootFailure(); the console error is expected.',
+  description: 'The full-screen alert shown when the app fails to start, so the page never stands without a menu and without a message; its button reloads the page. The fixture triggers the production reportBootFailure(); the console error is expected.',
   sources: [src('src/app/boot-error.ts', 'reportBootFailure / bootMessage', '#boot-error')], owners: ['boot-error'],
-   obligations: ['The English fallback text applies only when the language layer itself throws; it is unit-tested, not shown.'],
+   obligations: ['The English fallback text applies when the language layer throws or has no table (a failed language chunk, #2150); it is unit-tested and covered by tests/visual/boot-error.spec.ts, not shown.'],
   capabilities: 'Real boot-error function in the frame; console.error is silenced for this call.',
-  expectations: [{ state: 'alert', selector: '#boot-error[role="alert"]', text: key('boot.error', { detail: 'fixture failure' }) }],
+  expectations: [
+    { state: 'alert', selector: '#boot-error[role="alert"]', text: key('boot.error', { detail: 'fixture failure' }) },
+    { state: 'alert', selector: '#boot-error button', text: key('boot.reload') },
+  ],
   async mount() {
     const { reportBootFailure } = await import('../../../src/app/boot-error');
     const real = console.error; console.error = () => {};

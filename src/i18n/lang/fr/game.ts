@@ -38,6 +38,7 @@ export const frGame = {
   "toast.cloudFailing": "Sauvegarde en ligne indisponible, enregistrée sur cet appareil",
   "toast.saveFailed": "Échec de la sauvegarde",
   "boot.error": "Wobble Beach n’a pas pu démarrer. Recharge la page. ({detail})",
+  "boot.reload": "Recharger",
   "loading.messages": ["On regonfle le ballon…", "On ratisse le sable…", "On tend le filet…", "On étale la crème solaire…", "On chasse les mouettes…", "On déroule les serviettes…", "On travaille le service…", "On compte les vagues…", "On plante le parasol…", "On court après le marchand de glaces…", "On enfouit les orteils…", "On réserve la meilleure place…"],
   "tour.round.final": "Finale",
   "tour.round.semi": "Demi-finale",

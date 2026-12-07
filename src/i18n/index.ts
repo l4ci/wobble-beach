@@ -22,10 +22,20 @@ const LOADERS = {
 const loaded: Partial<Record<Lang, Table>> = {};
 const pending: Partial<Record<Lang, Promise<void>>> = {};
 
-/** Loads a language's table (once). If the fetch fails, a later call can try again. */
+const retried = new Set<Lang>();
+
+/**
+ * Loads a language's table (once). The first failed fetch of a language is retried at once (#2150: one dropped request
+ * at start shows the game, not the start error); after that, a failed call makes no retry and a later call tries again.
+ */
 export function loadLang(l: Lang): Promise<void> {
   if (loaded[l]) return Promise.resolve();
-  return pending[l] ??= LOADERS[l]().then(table => { loaded[l] = table; }, (e: unknown) => { delete pending[l]; throw e; });
+  const retryOnce = (e: unknown): Promise<Table> => {
+    if (retried.has(l)) throw e;
+    retried.add(l);
+    return LOADERS[l]();
+  };
+  return pending[l] ??= LOADERS[l]().catch(retryOnce).then(table => { loaded[l] = table; }, (e: unknown) => { delete pending[l]; throw e; });
 }
 export const isLoaded = (l: Lang): boolean => loaded[l] !== undefined;
 
