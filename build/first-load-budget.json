@@ -4,6 +4,7 @@
     "menu": { "gzipBytes": 562800 },
     "game-view": { "gzipBytes": 0 },
     "screen": { "gzipBytes": 9000 },
-    "language": { "gzipBytes": 30000 }
+    "language": { "gzipBytes": 30000 },
+    "parts": { "gzipBytes": 3000 }
   }
 }

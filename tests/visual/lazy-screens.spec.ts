@@ -2,6 +2,8 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { NEWS, newestFirst } from '../../src/data/news';
+import { readNewsText } from '../news-posts';
 
 test.use({ locale: 'de-DE' });
 
@@ -48,4 +50,46 @@ test('a screen that fails to load says so, and a tap on the notice tries again @
   await page.unroute(SHOP_SCREEN);
   await notice.click();
   await expect(page.locator('#m-shop')).toBeVisible();
+});
+
+// #2089: the Settings card and its tab row are in the first load; the Input tab's bindings panel is fetched when that tab first shows.
+test('the Settings Input tab fetches its bindings panel on first show, the card and tab row draw at once @desktop', async ({ page }) => {
+  await boot(page);
+  let requested = false;
+  await page.route('**/assets/settings-bindings-*.js', async route => { requested = true; await route.continue(); });
+  await page.locator('#settings-button').click();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#settings-tab-general')).toBeVisible();
+  await expect(page.locator('#settings-tab-input')).toBeVisible();
+  await expect(page.locator('#settings-bindings > *')).toHaveCount(0);
+  expect(requested).toBe(false);
+  await page.locator('#settings-tab-input').click();
+  await expect.poll(() => requested).toBe(true);
+  await expect(page.locator('#settings-bindings > *').first()).toBeVisible();
+});
+
+// #2089: each news post's text is its own chunk per language, fetched when that post is shown, in the shown language only.
+test('news and career screens load on their first open; a post fetches its own text in the page language only @desktop', async ({ page }) => {
+  await boot(page);
+  const fetched: string[] = [];
+  page.on('request', request => {
+    const name = /\/assets\/([\w.-]+)-[\w-]{8}\.js$/.exec(request.url())?.[1];
+    if (name && (/^news/.test(name) || /\.(de|en)$/.test(name))) fetched.push(name);
+  });
+  const newest = newestFirst(NEWS)[0], older = newestFirst(NEWS)[1];
+  await expect(page.locator('#m-news')).toHaveCount(0);
+  expect(fetched).toEqual([]);
+  await page.locator('#m-news-icon').click();
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText(newest.id, 'de').headline);
+  expect(fetched.sort()).toEqual(['news', 'news-text', `${newest.id}.de`].sort());
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText(older.id, 'de').headline);
+  expect(fetched.filter(name => /\.(de|en)$/.test(name))).toEqual([`${newest.id}.de`, `${older.id}.de`]);
+  await page.goto('/dist/index.html?wblazy=1#/news/hello-world');
+  await expectBooted(page, '#m-news');
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText('hello-world', 'de').headline);
+  await page.goto('/dist/index.html?wblazy=1#/news/no-such-post');
+  await expectBooted(page, '#m-notfound');
+  await page.goto('/dist/index.html?wblazy=1#/career');
+  await expectBooted(page, '#m-career');
 });

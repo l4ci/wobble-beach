@@ -19,12 +19,12 @@ function zoomPort(fixture: FixtureContext, stored: number, floor: number): ViewZ
 
 /** Settings and the zoom bar with one port, as the app wires them: the entry opens the bar, Save or Cancel returns. */
 async function mountSettingsWithZoom(fixture: FixtureContext, port: ViewZoomUi) {
-  const [{ mountSettings }, { mountZoomBar }, { settingsFixture }] = await Promise.all([
+  const [{ mountSettings }, { mountZoomBar }, { settingsFixture, settingsBindings }] = await Promise.all([
     import('../../../src/ui/screens/settings'), import('../../../src/ui/screens/zoom-bar'), import('../fixtures')]);
   const model = settingsFixture(fixture, 'default');
   const ctx = { ...model.ctx, viewZoom: port };
   const bar = mountZoomBar(menuRoot(), ctx);
-  const settings = mountSettings(fixture.card, ctx, bar);
+  const settings = mountSettings(fixture.card, ctx, bar, settingsBindings);
   ctx.router.register(settings.def, settings.el);
   ctx.router.register(bar.def, bar.el);
   settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });

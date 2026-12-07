@@ -13,6 +13,7 @@ try {
   await server.listen();
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async ({ baseline, sheet }) => {
     const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
     const { buildBodyPath } = await import('/src/render/skins/body.ts');

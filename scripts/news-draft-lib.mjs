@@ -95,24 +95,14 @@ export function draftEntry(parsed) {
 
 const q = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n')}'`;
 
-export function renderEntryTs(entry) {
-  const block = (key, t) => [
-    `    ${key}: {`,
-    `      headline: ${q(t.headline)},`,
-    `      extract: ${q(t.extract)},`,
-    '      body: [',
-    ...t.body.split('\n').map((l) => `        ${q(l)},`),
-    "      ].join('\\n'),",
-    '    },',
-  ];
-  // Source layout of the earlier posts: `de` before `en`, the body as a list of lines.
-  return [
-    '  {',
-    `    id: ${q(entry.id)},`,
-    `    date: ${q(entry.date)},`,
-    '    // TODO: translate the de block (copied from en)',
-    ...block('de', entry.de),
-    ...block('en', entry.en),
-    '  },',
-  ].join('\n');
+/**
+ * A post as the game stores it (#2089): one index line for `src/data/news.ts` and one text file per language under
+ * `src/data/news/`, so the game fetches only the text of the post and language it shows.
+ */
+export function renderEntryFiles(entry) {
+  const file = (t) => `${JSON.stringify({ headline: t.headline, extract: t.extract, body: t.body.split('\n') }, null, 2)}\n`;
+  return {
+    index: `  { id: ${q(entry.id)}, date: ${q(entry.date)}, langs: ['de', 'en'] },   // TODO: translate news/${entry.id}.de.json`,
+    files: { [`${entry.id}.de.json`]: file(entry.de), [`${entry.id}.en.json`]: file(entry.en) },
+  };
 }

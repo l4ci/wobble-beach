@@ -1,0 +1,26 @@
+{
+  "headline": "Version 0.12.0: Taucherbrille, Discokugel und acht neue Farben",
+  "extract": "Sechzehn neue Kleidungsstücke, vier Bälle, acht Farben und eine kompakte Farbauswahl in der Garderobe.",
+  "body": [
+    "## Neu",
+    "",
+    "- Sechzehn neue Kleidungsstücke, darunter Taucherbrille, Lolli, Trillerpfeife, Schwimmring und Heldenumhang",
+    "- Vier neue Bälle: Kokosnuss, Kugelfisch, Discokugel und die schwarze Acht",
+    "- Acht neue Farben, jetzt als Farbverlauf sortiert",
+    "- Farbvarianten wählst du in einer Leiste unten in der Garderobe",
+    "- Ein Ladebildschirm und eine lustige Seite für Adressen, die es nicht gibt",
+    "- Mehr Sprüche unter dem Logo",
+    "",
+    "## Verbessert",
+    "",
+    "- Kopfform und Frisur sind eine gemeinsame Wahl in der Garderobe",
+    "- Ohne verbundenes Gamepad erklärt der Gamepad-Knopf beim Klick, was fehlt",
+    "- Die News öffnen oben, und Schließen führt in einem Schritt zurück",
+    "",
+    "## Behoben",
+    "",
+    "- Eine gekaufte Farbe färbt den Blob wieder sofort ein",
+    "- Kleine Darstellungsfehler bei Schaltern und im Menü",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

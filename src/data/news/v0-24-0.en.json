@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.24.0: Career, season tabs and rule help",
+  "extract": "Career mode is here, the shop shows each season in its own tab, and the Custom rules have tabs and help.",
+  "body": [
+    "## New",
+    "",
+    "- Career: beat a ladder of named bot opponents, league by league, with a boss at the end of each league. Your first win against each opponent pays gold, and your progress stays in your save and account",
+    "- Career has its own card on the Play screen. After a career match it also shows in the home quick-play row, and New round on the result screen starts your next opponent",
+    "",
+    "## Improved",
+    "",
+    "- The shop shows each active season in its own tab, with its own countdown above its items",
+    "- Set cards show one wobble wearing the whole set, at the size of a normal item card, and the set's rarity",
+    "- The bot's play style is now always picked at random and no longer shown",
+    "- Custom rules are grouped into tabs, and each rule has a help tip",
+    "- Player names and scores in dark and light player colours are easier to read",
+    "",
+    "## Fixed",
+    "",
+    "- Switching a Custom rule such as speed-up rally no longer jumps to the top of the list",
+    "- Dropdown lists work again on iPhone and iPad",
+    "- The weekend bonus notice and the payout always use the same time",
+    "- Security, performance and server optimisations."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "headline": "Version 0.22.0: Event quest, Play menu in groups and online boards",
+  "extract": "There is a weekly quest for the event of the week, the Play menu has three groups, and the online screens use the beach board look.",
+  "body": [
+    "## New",
+    "",
+    "- Event quest: a week with an event can bring a weekly quest for it. Finish three event matches, against a bot or online, and claim 150 gold. You do not have to win. The quest ends with the event, so claim it before then",
+    "",
+    "## Improved",
+    "",
+    "- The Play menu has three groups: Solo, Local and Online. The event banner is smaller and shows a short countdown",
+    "- The online lobby uses the beach board look, and the rule dropdowns line up in one column",
+    "- The screen for your connection and the search uses the beach board look",
+    "- The end of an online match shows on a beach board with the result, the score and the match stats",
+    "",
+    "## Fixed",
+    "",
+    "- Security, performance and server optimisations."
+  ]
+}

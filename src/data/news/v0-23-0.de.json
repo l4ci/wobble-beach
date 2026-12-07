@@ -1,0 +1,32 @@
+{
+  "headline": "Version 0.23.0: Bot-Persönlichkeiten, Spielregeln und Ranglisten",
+  "extract": "Bots haben jetzt Spielstile, Custom-Matches bekommen acht neue Regeln, und es gibt Ranglisten für Kontinente und Länder.",
+  "body": [
+    "## Neu",
+    "",
+    "- Bot-Persönlichkeiten: Wähle einen Spielstil für den Bot oder lass den Zufall entscheiden. Jeder Stil hat eine Stärke und eine Schwäche. Klassisch ist der alte Bot",
+    "- Acht neue Regeln für Custom-Matches und Wochen-Events: Netzhöhe, Ballsprung, Blob-Größe, Sprungkraft, Tempo-Rally, Golden Point, Zeitlimit und Aufholhilfe",
+    "- Ranglisten für Kontinente und Länder. Nach Ranglistenspielen kannst du dein Land nur einmal in 30 Tagen wechseln. Wer lange nicht spielt, fällt aus der globalen Liste",
+    "- Freunde einladen: Du und der neue Spieler bekommt je 200 Gold. Der eingeladene Spieler wird gefragt, bevor der Code gespeichert wird",
+    "- Wochenend-Bonus: Matches am Samstag und Sonntag zahlen doppelte XP und doppeltes Gold",
+    "- Neue Strand-Sets: Eisverkäufer, Sandburg, Möwe, Surfer und Hai, dazu acht Tierkörper mit ihren Sets",
+    "- Viele neue Sets aus vorhandenen Teilen, zum Beispiel Ballerina, Rockstar, Nerd, Rapper, Tourist und Pinguin. Mumie und Vampir sind jetzt Halloween-Sets",
+    "- Deine Konto-Nummer steht im Konto-Tab und lässt sich kopieren. Sie bleibt fest",
+    "",
+    "## Verbessert",
+    "",
+    "- Der Shop hat drei Tabs: Neu, Saison und Sets. Ältere Einzelteile kaufst du im Kleiderschrank. Saisonfenster dauern mindestens 14 Tage",
+    "- Sets sind in Shop und Kleiderschrank in Kategorien gruppiert",
+    "- Turniere nutzen die Custom-Regeln aus dem Solo-Setup, du änderst sie in einem Popup. Gold für das Podium eines Custom-Turniers gibt es ab 15 Punkten",
+    "- Einstellungs-Tabs und Quest-Namen passen auch bei 130 % Textgröße",
+    "- Der Home-Wobble steht über der Schnellspiel-Reihe, Home-Badges haben Farben nach Bedeutung, und Belohnungs-Toasts zeigen das Symbol des Erhaltenen",
+    "- Auf schmalen Querformat-Handys bleibt die Marke sichtbar, und die Hintergrundsuche ist auf jedem Bildschirm eine kleine Pille",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Tippen schließt Toasts und öffnet Home-Einträge schon während sie einfahren",
+    "- Das Vollbild-Angebot und das Speicher-Popup erscheinen auf der Strandtafel und schließen per Tippen",
+    "- Die Shop-Karte in der Mitte ist scharf",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

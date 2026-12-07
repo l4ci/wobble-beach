@@ -52,4 +52,4 @@ Home lists the three newest articles (title, date, excerpt) below-left of the lo
 
 Signed-in players count unopened articles from the previous visit's UTC calendar day (`previousVisit`), including on new devices. Older articles stop counting; list-only exposure may therefore become read next visit. Guests/accounts without previous visits count unopened articles from the last 7 days. Counters stay hidden until initial account lookup finishes. Opening immediately marks read; local `newsRead` persists across reloads without sync.
 
-Articles are static German/English content in `src/data/news.ts`, using `src/ui/markdown.ts`'s Markdown subset. The [release workflow](release.md) creates them from the changelog.
+Articles are static German/English content. `src/data/news.ts` lists them (id, date, languages), and each text is its own file `src/data/news/<id>.<lang>.json`. The game fetches a text only when its post is shown, in the page language (#2089). Texts use `src/ui/markdown.ts`'s Markdown subset. The [release workflow](release.md) creates them from the changelog.

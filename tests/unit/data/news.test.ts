@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NEWS, newsText, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
+import { readdirSync } from 'node:fs';
+import { NEWS, newsLang, neighbours, newestFirst, newsIdFromPath, unreadCount, type NewsEntry } from '../../../src/data/news';
+import { loadNewsText, newsTextPath } from '../../../src/data/news-text';
+import { DEFAULT_LANG, FALLBACK_LANG } from '../../../src/i18n/registry';
+import { NEWS_POSTS } from '../../news-posts';
 
-const text = { headline: 'h', extract: 'e', body: 'b' };
-const entry = (id: string, date: string): NewsEntry => ({ id, date, de: text, en: text });
+const entry = (id: string, date: string): NewsEntry => ({ id, date, langs: ['de', 'en'] });
 const DAY = 86_400_000;
 const at = (date: string, hour = 12) => Date.parse(`${date}T${String(hour).padStart(2, '0')}:00:00Z`);
 
@@ -66,7 +69,7 @@ describe('newsIdFromPath', () => {
 
 describe('NEWS content', () => {
   it('announces the gold move on 2026-11-19 with the approved DE/EN body (#1202)', () => {
-    const post = NEWS.find(e => e.id === 'gold-moves-to-server')!;
+    const post = NEWS_POSTS.find(e => e.id === 'gold-moves-to-server')!;
     expect(post).toBeDefined();
     expect(post.date).toBe('2026-11-19');
     expect(post.de.body).toBe('Gold und Belohnungen ziehen bald auf den Server um. Damit bleibt dein Fortschritt sicher und fair. Bis dahin ändert sich nichts. Melde dich an und synchronisiere dein Profil, damit nichts verloren geht.\n\nWer als Gast spielt: Gold und Gegenstände aus dem Gastspiel werden nach der Umstellung nicht mehr in ein neues Konto übernommen, melde dich also vorher an. Den genauen Termin geben wir rechtzeitig bekannt.');
@@ -75,7 +78,7 @@ describe('NEWS content', () => {
   it('has unique ids, valid dates and complete de/en texts', () => {
     expect(new Set(NEWS.map(e => e.id)).size).toBe(NEWS.length);
     expect(NEWS.length).toBeGreaterThan(0);
-    for (const e of NEWS) {
+    for (const e of NEWS_POSTS) {
       expect(e.id).toMatch(/^[a-z0-9-]+$/);
       expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       for (const l of [e.de, e.en]) for (const k of ['headline', 'extract', 'body'] as const) expect(l[k].trim().length).toBeGreaterThan(0);
@@ -90,11 +93,26 @@ describe('NEWS content', () => {
 
 // A fixture catalogue exercises a future locale without shipping translations.
 it('news uses the selected fixture text, then English, then German', () => {
-  const de = { ...text, headline: 'German' }, en = { ...text, headline: 'English' };
-  const fixture = { ...text, headline: 'Selected' };
-  const post = { id: 'fixture', date: '2026-01-01', de, en, fixture };
-  expect(newsText(post, 'fixture')).toBe(fixture);
-  expect(newsText({ de, en }, 'fixture')).toBe(en);
-  expect(newsText({ de }, 'fixture')).toBe(de);
-  for (const code of ['es', 'it', 'pl', 'fr', 'tr', 'da']) expect(newsText(post, code)).toBe(en);
+  expect(newsLang({ langs: ['de', 'en', 'fixture'] }, 'fixture')).toBe('fixture');
+  expect(newsLang({ langs: ['de', 'en'] }, 'fixture')).toBe('en');
+  expect(newsLang({ langs: ['de'] }, 'fixture')).toBe('de');
+  for (const code of ['es', 'it', 'pl', 'fr', 'tr', 'da']) expect(newsLang({ langs: ['de', 'en'] }, code)).toBe('en');
+});
+
+// #2089: each post's text is its own file per language, fetched when the post is shown; the index lists which exist.
+describe('news text files', () => {
+  it('has a text file for every language a post lists, and no file the index does not list', () => {
+    const listed = NEWS.flatMap(e => e.langs.map(lang => `${e.id}.${lang}.json`)).sort();
+    const missing = listed.filter(name => !newsTextPath(name.split('.')[0], name.split('.')[1]));
+    expect(missing, 'posts listing a language without a text file').toEqual([]);
+    expect(readdirSync(new URL('../../../src/data/news/', import.meta.url)).sort(), 'text files without an index entry').toEqual(listed);
+  });
+  it('lists the default and the fallback language for every post, so no UI language finds no text', () => {
+    for (const e of NEWS) expect(e.langs, e.id).toEqual(expect.arrayContaining([DEFAULT_LANG, FALLBACK_LANG]));
+  });
+  it('loads one post in one language, as stored', async () => {
+    const post = NEWS_POSTS.find(e => e.id === 'gold-moves-to-server')!;
+    expect(await loadNewsText(post.id, 'en')).toEqual(post.en);
+    await expect(loadNewsText(post.id, 'fr')).rejects.toThrow(/no text in fr/);
+  });
 });

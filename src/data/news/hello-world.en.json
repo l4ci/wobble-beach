@@ -1,0 +1,21 @@
+{
+  "headline": "Hello world, hello beach",
+  "extract": "Wobble Beach is a beach volleyball game with wobbly blobs, right in your browser. Here is what it is and why it exists.",
+  "body": [
+    "Welcome to the beach!",
+    "",
+    "**Wobble Beach** is a beach volleyball game with wobbly blobs: two blobs, one net, one ball and a lot of wobble. It runs right in your browser, with no download and no sign-up.",
+    "",
+    "## Why it exists",
+    "",
+    "Because a good rally does not need fancy tech. The game is a tip of the hat to [Arcade Volleyball](https://dos.zone/arcade-volleyball-1987/) (DOS, 1987) and to the classic Blobby Volley. Wobble Beach is an independent project: it uses no code, graphics, sounds or names from the originals.",
+    "",
+    "## What is inside",
+    "",
+    "- Play against a bot, a friend on the same device, in a tournament or online",
+    "- Dress your blob in the wardrobe: hats, hair, glasses and more",
+    "- A profile with stats and achievements",
+    "",
+    "News and changes will show up here from now on. Have fun, and see you on the sand!"
+  ]
+}

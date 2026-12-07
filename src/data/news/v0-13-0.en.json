@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.13.0: emojis, lively bots and stats in the pause menu",
+  "extract": "React with emojis in a match, open stats and achievements from the pause menu and sign in with a code from the mail.",
+  "body": [
+    "## New",
+    "",
+    "- Emoji reactions in a match, from a radial menu",
+    "- Bots wiggle, hop and react to points",
+    "- Stats and achievements now also open from the pause menu",
+    "- A start screen for new players",
+    "- The login mail carries a 6-digit code",
+    "- A separate volume setting for effects",
+    "",
+    "## Improved",
+    "",
+    "- If a player drops out of an online match, the seat stays free for them for 60 seconds",
+    "- Fonts load faster",
+    "",
+    "## Fixed",
+    "",
+    "- A double-elimination loss counts only once",
+    "- Bugs in saves, sign-in and replays",
+    "- Security, performance and server optimisations."
+  ]
+}

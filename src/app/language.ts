@@ -1,8 +1,8 @@
-import { detectLang, getLang, isLoaded, languageFromPath, loadLangWithFallback, onLangChange, setLang } from '../i18n';
+import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange, setLang } from '../i18n';
 import { langPath } from '../i18n/registry';
 import type { BrowserLanguages } from '../i18n/registry';
 import type { Lang } from '../i18n';
-import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../config/language-meta';
+import { LANGUAGE_ALTERNATES, ROOT_URL, languageMetadata, languageUrl } from '../config/language-meta';
 import { applyI18n } from '../ui/i18n-dom';
 
 /** URL language applies for this visit; only selector changes persist a preference. */
@@ -18,9 +18,16 @@ export function languagePath(path: string, lang: Lang): string {
   return previous ? path.slice(0, -langPath(previous).length) + langPath(lang) : path;
 }
 
-/** Page head in the active language: `<html lang>`, title, description, Open Graph and Twitter card. */
-export function applyDocumentLanguage(doc: Document = document): void {
+/** Path the document was entered at; later history rewrites (`/` to `/en/`) do not make it another document. */
+const ENTRY_PATH = typeof location === 'undefined' ? '/' : location.pathname;
+
+/**
+ * Page head in the active language: `<html lang>`, title, description, Open Graph and Twitter card.
+ * A document entered at the root is the x-default and keeps its own canonical and og:url; a language entry follows the language.
+ */
+export function applyDocumentLanguage(doc: Document = document, entryPath: string = ENTRY_PATH): void {
   const lang = getLang(), meta = languageMetadata(lang);
+  const pageUrl = languageFromPath(entryPath) ? languageUrl(lang) : ROOT_URL;
   doc.documentElement.lang = lang;
   doc.title = meta.title;
   const set = (sel: string, value: string) => doc.querySelector(sel)?.setAttribute('content', value);
@@ -30,8 +37,8 @@ export function applyDocumentLanguage(doc: Document = document): void {
   set('meta[property="og:description"]', meta.shortDescription);
   set('meta[name="twitter:description"]', meta.shortDescription);
   set('meta[property="og:locale"]', meta.ogLocale);
-  set('meta[property="og:url"]', languageUrl(lang));
-  doc.querySelector('link[rel="canonical"]')?.setAttribute('href', languageUrl(lang));
+  set('meta[property="og:url"]', pageUrl);
+  doc.querySelector('link[rel="canonical"]')?.setAttribute('href', pageUrl);
   for (const alternate of LANGUAGE_ALTERNATES) {
     doc.querySelector(`link[rel="alternate"][hreflang="${alternate.lang}"]`)?.setAttribute('href', alternate.href);
   }
@@ -59,7 +66,7 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
     const current = ++generation;
     // The old language stays on screen until the new table has arrived; an offline switch changes and saves nothing.
     if (!isLoaded(lang)) {
-      try { await loadLangWithFallback(lang); } catch { return false; }
+      try { await loadLang(lang); } catch { return false; }
       if (current !== generation) return false;
     }
     d.session.lang = lang;
@@ -75,7 +82,7 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
     applyFromUrl(lang: Lang) {
       const current = ++generation;
       if (isLoaded(lang)) { setLang(lang); return; }
-      void loadLangWithFallback(lang).then(() => { if (current === generation) setLang(lang); }, () => undefined);
+      void loadLang(lang).then(() => { if (current === generation) setLang(lang); }, () => undefined);
     },
   });
 }
@@ -83,6 +90,6 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
 /** Sets the language (browser detection at start, stored choice after loading, selector). */
 export async function applyLanguage(saved: Lang | null, browser: BrowserLanguages = navigator.languages?.length ? navigator.languages : navigator.language, urlLang: Lang | null = null): Promise<void> {
   const lang = resolveLang(saved, browser, urlLang);
-  await loadLangWithFallback(lang);
+  await loadLang(lang);
   setLang(lang);
 }

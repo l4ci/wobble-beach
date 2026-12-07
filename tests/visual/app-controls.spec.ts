@@ -7,12 +7,16 @@ import { openPlay } from './menu-entry';
 async function boot(page: Page, preset = PRESETS.player) {
   await seedPage(page, { preset });
   await page.goto('/dist/index.html');
+  // The gear mounts hidden in wire(); boot() awaits storage, quests and mark decodes before the start menu shows it and drops this loader (#2138).
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
 
 async function gearBounds(page: Page) {
-  const box = await page.locator('#settings-button').boundingBox();
+  const gear = page.locator('#settings-button');
+  await expect(gear).toBeVisible();
+  const box = await gear.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.width).toBe(32);
   expect(box!.height).toBe(32);

@@ -1,5 +1,5 @@
 import type { Lang } from '../src/i18n';
-import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../src/config/language-meta';
+import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl } from '../src/config/language-meta';
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -23,6 +23,15 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
     wroteAlternates = true;
     return LANGUAGE_ALTERNATES.map(entry => `<link rel="alternate" hreflang="${entry.lang}" href="${entry.href}">`).join('\n');
   });
+  // Without script every noscript text shows: the entry's own language comes first.
+  result = result.replace(/(<noscript>.*?)((?:<p lang="[a-z]+"[^>]*>.*?<\/p>)+)/s, (_, start: string, texts: string) => {
+    const own = (p: string) => p.startsWith(`<p lang="${lang}"`);
+    const paragraphs = texts.match(/<p lang="[a-z]+"[^>]*>.*?<\/p>/gs)!;
+    return start + [...paragraphs.filter(own), ...paragraphs.filter(p => !own(p))].join('');
+  });
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }
+
+/** The root `/` document: the x-default, delivered in `ROOT_LANG`. */
+export const rootEntry = (html: string): string => languageEntry(html, ROOT_LANG, false);

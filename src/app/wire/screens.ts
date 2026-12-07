@@ -25,9 +25,9 @@ import { mountProfile } from '../../ui/screens/profile';
 import type { mountQuests } from '../../ui/screens/quests';
 import type { mountStats } from '../../ui/screens/stats';
 import type { mountCredits } from '../../ui/screens/credits';
-import { mountCareer } from '../../ui/screens/career';
+import type { mountCareer } from '../../ui/screens/career';
 import { mountNotFound } from '../../ui/screens/not-found';
-import { mountNews } from '../../ui/screens/news';
+import type { NewsHandle, NewsTexts } from '../../ui/screens/news';
 import type { mountInventory } from '../../ui/screens/inventory';
 import type { mountShop } from '../../ui/screens/shop';
 import type { mountAdmin } from '../../ui/screens/admin';
@@ -41,7 +41,7 @@ import { mountControlHint } from '../../ui/screens/control-hint';
 import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import { mountSettings } from '../../ui/screens/settings';
-import { NEWS, type NewsEntry } from '../../data/news';
+import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
 import { ReplayPlayer } from '../../game/replay-player';
 import { t } from '../../i18n';
 import { $ } from '../../ui/dom';
@@ -51,7 +51,8 @@ import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
 import { createLazyScreens, type LazyScreens } from '../lazy-screen';
-import { ADMIN_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SHOP_DEF, STATS_DEF } from '../../ui/screens/defs';
+import type { LazyPart } from '../../ui/screens/types';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SHOP_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -62,6 +63,7 @@ import type { MenuGroup } from './menu';
 import type { NavigationGroup } from '../navigation/wire';
 import type { InputGroup } from './input';
 import type { ReplayDoc } from '../../storage/replay-codec';
+import { loadAllSkinParts } from '../../render/skins/registry';
 import type { AppCore } from '../core';
 
 export interface MenuScreens {
@@ -73,6 +75,28 @@ export interface MenuScreens {
   onlineStatus: ReturnType<typeof mountOnlineStatus>;
   tournamentSetup: ReturnType<typeof mountTournamentSetup>;
   pauseMenu: ReturnType<typeof mountPause>;
+}
+
+/** The news overlay as the wiring holds it: `open` reports nothing back, so a call before the module arrived waits for it. */
+type LazyNews = Omit<NewsHandle, 'open'> & { open(id?: string): void };
+/**
+ * Post texts (#2089): one file per post and language, fetched when its post is shown and kept, with the usual retry notice.
+ * A debug build lists every file up front so its preload fetches them before the harness looks; posts a spec adds
+ * (`addNews`) bring their texts along.
+ */
+function newsTexts(lazy: LazyScreens, added: ReadonlyMap<string, NewsText>): NewsTexts {
+  const parts = new Map<string, LazyPart<NewsText>>();
+  const part = (id: string, lang: string): LazyPart<NewsText> => {
+    const key = `${id}.${lang}`;
+    let found = parts.get(key);
+    if (!found) parts.set(key, found = lazy.part(() => import('../../data/news-text').then(m => m.loadNewsText(id, lang))));
+    return found;
+  };
+  if (__WB_DEBUG_HOOK__) for (const entry of NEWS) for (const lang of entry.langs) part(entry.id, lang);
+  return (id, lang, then) => {
+    const own = added.get(`${id}.${lang}`);
+    if (own) then(own); else part(id, lang).use(then);
+  };
 }
 
 interface MenuScreensInputs {
@@ -91,7 +115,7 @@ export interface ProfileScreens {
   credits: ReturnType<typeof mountCredits>;
   career: ReturnType<typeof mountCareer>;
   notFound: ReturnType<typeof mountNotFound>;
-  news: ReturnType<typeof mountNews>;
+  news: LazyNews;
   inventory: ReturnType<typeof mountInventory>;
   replays: ReturnType<typeof mountReplays>;
   replayViewer: ReturnType<typeof mountReplayViewer>;
@@ -113,7 +137,7 @@ interface ProfileScreensInputs {
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
-  match: Pick<MatchGroup, 'navigation'>;
+  match: Pick<MatchGroup, 'navigation' | 'debug'>;
 }
 
 export interface MatchScreens {
@@ -144,7 +168,6 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   // Mount the touch sticks before attachInput (the input gets #stick/#stick2 by id)
   mountTouchSticks();
   const mainMenu = mountMainMenu(menuEl, h.context.uiCtx);
-  h.match.debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
   h.routing.menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, h.context.uiCtx);
   const matchSetup = mountMatchSetup($('cardwrap'), h.context.uiCtx);   // a card (#1441)
@@ -181,13 +204,23 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   })), { tab: () => 'stats', from: () => 'menu', setTab: () => {}, leave: () => {} }).handle;
   const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
   const credits = lazy.screen(CREDITS_DEF, () => import('../../ui/screens/credits').then(m => () => m.mountCredits(cardwrap, uiCtx)), {}).handle;
-  const career = mountCareer(cardwrap, uiCtx);
+  const career = lazy.screen(CAREER_DEF, () => import('../../ui/screens/career').then(m => () => m.mountCareer(cardwrap, uiCtx)), {}).handle;
   const notFound = mountNotFound(cardwrap, uiCtx);
-  const news = mountNews(cardwrap, uiCtx);
+  const addedNews = new Map<string, NewsText>();
+  const texts = newsTexts(lazy, addedNews);
+  h.match.debug.attach({ addNews: entry => {
+    for (const lang of ['de', 'en'] as const) addedNews.set(`${entry.id}.${lang}`, entry[lang]);
+    (NEWS as NewsEntry[]).push({ id: entry.id, date: entry.date, langs: ['de', 'en'] });
+    uiCtx.screens.mainMenu.render();
+  } });
+  const news = lazy.screen<LazyNews>(NEWS_DEF, () => import('../../ui/screens/news').then(m => () => m.mountNews(cardwrap, uiCtx, texts)), { current: () => null }).handle;
   news.onChange = () => h.match.navigation.schedule();
-  const inventory = lazy.screen(INVENTORY_DEF, () => import('../../ui/screens/inventory').then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
+  // Wardrobe, shop and replay viewer draw any part (thumbnails, swatches, previews, stored looks): their module counts as
+  // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
+  const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
+  const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => import('../../ui/screens/replay-viewer').then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(import('../../ui/screens/replay-viewer')).then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openReplay: ProfileScreens['openReplay'] = doc => {
@@ -195,7 +228,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   };
   replayService.setOpener(openReplay);
   const zoomBar = mountZoomBar(menuEl, uiCtx);
-  const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar);
+  const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
   const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}).handle;
   // Back without a history entry to step onto: the profile as it was when opened from its header (not a home screen), else the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
@@ -204,7 +237,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();
   });
-  const shop = lazy.screen(SHOP_DEF, () => import('../../ui/screens/shop').then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
+  const shop = lazy.screen(SHOP_DEF, () => withParts(import('../../ui/screens/shop')).then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay, lazy };

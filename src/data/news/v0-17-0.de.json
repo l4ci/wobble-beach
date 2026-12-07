@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.17.0: Über hundert neue Kosmetik-Teile und gemusterte Skins",
+  "extract": "Über hundert neue Kosmetik-Teile, 18 gemusterte Skins, ein Saison-Tab im Shop und ein ruhigerer Purist-Modus.",
+  "body": [
+    "## Neu",
+    "",
+    "- 107 neue Kosmetik-Teile: Hüte, Frisuren, Outfits, Gesichter und acht neue Bälle, vom Ritterhelm bis zum Kürbisball",
+    "- Saison-Teile gibt es im neuen Saison-Tab des Shops, solange sie kaufbar sind",
+    "- 18 gemusterte Skins, von Zebra und Tiger bis Sonnenuntergang, je 200 Gold. Bots tragen sie auch",
+    "- Ein Anziehen-Button in der Umkleide",
+    "- Der Purist-Modus schaltet die Strand-Gimmicks ab und blendet Gold aus",
+    "- Hinter dem Willkommens-Panel spielen zwei Bots am Strand",
+    "- Quests zeigen einen laufenden Countdown bis zum Reset",
+    "",
+    "## Verbessert",
+    "",
+    "- Gold sieht überall gleich aus, und ein Tipp darauf im Hauptmenü öffnet den Shop",
+    "- Panels haben einen zentrierten Schließen-Button, mehr Platz und klarere Tooltips",
+    "- Das Profil ist aufgeräumt, und Erfolge lassen sich filtern",
+    "- Die Credits stehen jetzt in den Einstellungen unter Über",
+    "- Hüte und Haare folgen der Kopfform",
+    "",
+    "## Behoben",
+    "",
+    "- Pausierte Online-Matches zählen in deiner Statistik",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
