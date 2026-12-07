@@ -1,5 +1,42 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type TestInfo } from '@playwright/test';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
+
+/** Compare or renew a project-specific reference; aliases never own or rewrite their target's PNG. */
+export async function expectMatchesRef(info: TestInfo, name: string, png: Buffer, options: { sameAs?: string } = {}): Promise<void> {
+  const refs = join(import.meta.dirname, '__refs__');
+  const refPath = join(refs, `${options.sameAs ?? name}-${info.project.name}.png`);
+  if (process.env.UPDATE_REFS) {
+    if (options.sameAs) return;
+    await mkdir(refs, { recursive: true });
+    await writeFile(refPath, png);
+    console.log(`updated ref ${refPath}`);
+    return;
+  }
+  let expected: Buffer;
+  try {
+    expected = await readFile(refPath);
+  } catch {
+    throw new Error(`missing ref ${refPath}; run pnpm test:visual:refs`);
+  }
+  // Looping specs compare several captures in one test: keep each one's diagnostics.
+  const dir = info.outputPath('pixels', name);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'ref.png'), expected);
+  await writeFile(join(dir, 'build.png'), png);
+  const { ratio, cluster, diff } = await diffPng(expected, png);
+  await writeFile(join(dir, 'diff.png'), diff);
+  console.log(`${name} @${info.project.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
+  expect(ratio).toBeLessThanOrEqual(THRESHOLD);
+  expect(cluster.size, `${name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
+  if (classify(ratio, cluster.size) === 'drift') {
+    // Machine-readable, parsed by scripts/gate-lib.mjs (parseDrift).
+    console.log(`DRIFT ${name} @${info.project.name} ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
+    info.annotations.push({ type: 'drift', description: `cluster ${cluster.size} at ${cluster.x},${cluster.y}, ratio ${ratio.toFixed(6)}; renew the reference in the round-end batch` });
+  }
+}
 
 /** Global limit on the share of differing pixels (pixelmatch threshold 0.1). */
 export const THRESHOLD = 0.001; // measured noise floor is <= 3e-4

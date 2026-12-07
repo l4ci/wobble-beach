@@ -1,8 +1,6 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { diffPng } from './compare';
+import { expectMatchesRef } from './compare';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
@@ -57,13 +55,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
       expect(p.y).toBeGreaterThan(0); expect(p.bottom).toBeLessThan(height);
     }
     const capture = await page.screenshot({ path: test.info().outputPath(`set-break-${info.project.name}.png`) });
-    const ref = join(import.meta.dirname, '__refs__', `set-break-${locale}-${width}x${height}-${info.project.name}.png`);
-    if (process.env.UPDATE_REFS) {
-      await mkdir(join(import.meta.dirname, '__refs__'), { recursive: true }); await writeFile(ref, capture);
-    } else {
-      const { ratio } = await diffPng(await readFile(ref), capture);
-      expect(ratio, `set announcement drift: ${ref}`).toBeLessThanOrEqual(0.001);
-    }
+    await expectMatchesRef(info, `set-break-${locale}-${width}x${height}`, capture);
     const remaining = await page.evaluate(() => window.__wbDebug!.setBreak().timer);
     await page.keyboard.press('Escape'); await page.evaluate(() => window.__tick(300));
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).timer).toBe(remaining);

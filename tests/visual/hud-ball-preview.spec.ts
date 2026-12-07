@@ -1,8 +1,6 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { diffPng, THRESHOLD, MAX_CLUSTER } from './compare';
+import { expectMatchesRef } from './compare';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';
 import { waitForBuildBoot } from './wait-for-state';
@@ -131,14 +129,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       cropHeight = Math.max(cropHeight, Math.ceil(150 * view.s), Math.ceil(view.indicatorBottom + 4));
       const clip = { x: Math.max(0, center - 45), y: 0, width: 100, height: Math.min(height, cropHeight) };
       const shot = await page.screenshot({ clip });
-      const ref = join(import.meta.dirname, '__refs__', `hud-ball-${state}-${width}x${height}-${info.project.name}.png`);
-      if (process.env.UPDATE_REFS) {
-        await mkdir(join(import.meta.dirname, '__refs__'), { recursive: true }); await writeFile(ref, shot);
-      } else {
-        const { ratio, cluster } = await diffPng(await readFile(ref), shot);
-        console.log(`hud-ball-${state} ${width}x${height} ${info.project.name}: ratio ${ratio} cluster ${cluster.size}`);
-        expect(ratio).toBeLessThanOrEqual(THRESHOLD); expect(cluster.size).toBeLessThanOrEqual(MAX_CLUSTER);
-      }
+      await expectMatchesRef(info, `hud-ball-${state}-${width}x${height}`, shot);
     }
   });
 }
