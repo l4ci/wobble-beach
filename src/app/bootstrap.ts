@@ -74,7 +74,8 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   await marksReady;
   // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
   // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
-  if (mountEarly) await Promise.all([preloadScreens(), gameView.load()]);
+  // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
+  if (mountEarly) await Promise.all([preloadScreens(), gameView.load().catch(() => undefined)]);
   menu.openMenu('start');
   openRoomLink();
   // 5. Scaling, start positions, font, loop
