@@ -6,10 +6,10 @@ import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { levelFor, shownEconomy } from '../profile/economy';
-import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
+import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
 import { checksumMatch } from '../sim/checksum';
-import { restoreMatch, snapshotMatch } from '../sim/snapshot';
+import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
 import type { ReplayDoc } from '../storage/replay-codec';
@@ -174,7 +174,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const ticket = isTicketMode(s.mode) && !s.attract ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
   if (s.mode === 'tournament' && tour.cur) { if (ticket) tour.cur.m.ticketId = ticket.id; else delete tour.cur.m.ticketId; }   // the podium registration lists it
   const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
-  restoreMatch(s.match, snapshotMatch(newMatchState(blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], [blobs[0].name, blobs[1].name])));
+  resetMatchInPlace(s.match);
   s.match.frame = initialFrame;
   s.localRng = seededRng(ticket ? ticket.seed : Math.floor(deps.rng.next() * 0x100000000));
   const seed = s.localRng.state() >>> 0;
