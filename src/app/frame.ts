@@ -35,7 +35,7 @@ import { createInterpolator } from '../render/interpolate';
 import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
-import { resolveSkin } from '../render/skins/registry';
+import { drawableSkin } from './skin-parts';
 import { cameraForScreen } from './camera-policy';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
@@ -242,7 +242,7 @@ export function createFrame(d: FrameDeps) {
       return {
         view, hudView, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
-        faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
+        faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
         hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Recordings carry no level; the country is in the document since #1095, older ones show the neutral flag (#283).
@@ -260,7 +260,7 @@ export function createFrame(d: FrameDeps) {
     return {
       view, hudView, match: shownMatch, trailIntensity, menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
-      faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
+      faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',

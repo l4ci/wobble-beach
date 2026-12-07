@@ -13,6 +13,7 @@ const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.waitForFunction(() => window.__ready === true);
 
 test('logo panels and seams match the menu SVG at game, thumbnail and logo sizes', async () => {
   const renders = await page.evaluate(async () => {

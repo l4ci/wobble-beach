@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 /** Load stages in check order: the menu's first paint, then what loads later (vite.config.ts places each lazy chunk). */
-export const STAGES = ['menu', 'game-view', 'screen', 'language'];
+export const STAGES = ['menu', 'game-view', 'screen', 'language', 'parts'];
 
 function readManifest(dist) {
   const manifest = JSON.parse(readFileSync(resolve(dist, '.vite/first-load.json'), 'utf8'));

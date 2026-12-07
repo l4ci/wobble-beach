@@ -33,6 +33,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async ({ AFFECTED, CONTROL_PARTS }) => {
     const { PALETTES } = await import('/src/data/colors.ts');
     const { PARTS } = await import('/src/render/skins/registry.ts');

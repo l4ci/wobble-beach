@@ -47,22 +47,63 @@ describe('createSetLanguage with a table that cannot load', () => {
   });
 });
 
-describe('fallback table availability', () => {
-  it('keeps a usable chosen catalogue when an optional fallback fetch fails', async () => {
+describe('fallback tables on a miss (#2090)', () => {
+  const PL = '../../../src/i18n/lang/pl';
+  const shortPl = () => vi.doMock(PL, async () => {
+    const { pl } = await vi.importActual<{ pl: Record<string, unknown> }>(PL);
+    const rest = { ...pl };
+    delete rest[KEY];
+    return { pl: rest };
+  });
+
+  it('resolves a key the chosen table lacks through en once it arrives, and redraws', async () => {
+    shortPl();
+    try {
+      const i18n = await fresh();
+      await i18n.loadLang('pl');
+      i18n.setLang('pl');
+      expect(i18n.isLoaded('en')).toBe(false);
+      const redraw = vi.fn();
+      i18n.onLangChange(redraw);
+      expect(i18n.t(KEY)).toBe(KEY);
+      await vi.waitFor(() => expect(i18n.t(KEY)).toMatch(/^Inspired by/));
+      expect(redraw).toHaveBeenCalledWith('pl');
+    } finally { vi.doUnmock(PL); }
+  });
+
+  it('stays quiet and shows the key when the fallback fetch fails', async () => {
+    shortPl();
+    vi.doMock('../../../src/i18n/lang/en', () => { throw new Error('fallback offline'); });
     vi.doMock('../../../src/i18n/lang/de', () => { throw new Error('fallback offline'); });
     try {
       const i18n = await fresh();
-      const result = await i18n.loadLangWithFallback('en').then(() => 'ready', () => 'failed');
-      expect(result).toBe('ready');
-      i18n.setLang('en');
-      expect(i18n.t(KEY)).not.toBe(KEY);
-    } finally { vi.doUnmock('../../../src/i18n/lang/de'); }
+      await i18n.loadLang('pl');
+      i18n.setLang('pl');
+      const redraw = vi.fn();
+      i18n.onLangChange(redraw);
+      expect(i18n.t(KEY)).toBe(KEY);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(i18n.t(KEY)).toBe(KEY);
+      expect(redraw).not.toHaveBeenCalled();
+    } finally { vi.doUnmock(PL); vi.doUnmock('../../../src/i18n/lang/en'); vi.doUnmock('../../../src/i18n/lang/de'); }
+  });
+
+  it('fetches no fallback while the chosen table itself is missing', async () => {
+    const i18n = await fresh();
+    expect(i18n.t(KEY)).toBe(KEY);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(i18n.isLoaded('en')).toBe(false);
+    expect(i18n.isLoaded('de')).toBe(false);
   });
 });
 
-it.each(['de', 'en'] as const)('preserves the one-catalogue startup for complete %s', async lang => {
+it.each(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const)('starts %s with its own table only', async lang => {
   const i18n = await fresh();
-  await i18n.loadLangWithFallback(lang);
-  expect(i18n.isLoaded(lang)).toBe(true);
-  expect(i18n.isLoaded(lang === 'de' ? 'en' : 'de')).toBe(false);
+  const { applyLanguage } = await import('../../../src/app/language');
+  await applyLanguage(lang, [], null);
+  expect(i18n.getLang()).toBe(lang);
+  expect(i18n.LANGS.filter(code => i18n.isLoaded(code))).toEqual([lang]);
+  expect(i18n.t(KEY)).not.toBe(KEY);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(i18n.LANGS.filter(code => i18n.isLoaded(code))).toEqual([lang]);
 });

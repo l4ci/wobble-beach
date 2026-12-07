@@ -50,6 +50,13 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * every start goes ahead at once. `failed`: the code did not arrive, `retry` repeats the start. Absent: never waits.
    */
   view?: { ready(): boolean; load(): Promise<unknown>; failed(retry: () => void, repeated: boolean): void };
+  /**
+   * Skin parts a fresh match may draw (#2091: random bot looks, profiles, a career opponent): null when all are loaded, else
+   * the load to wait for. A fresh start waits for it like for a ticket, then goes ahead unless the session moved on. Absent: never waits.
+   */
+  skinParts?(): Promise<void> | null;
+  /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
+  partsFailed?(retry: () => void): void;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -80,41 +87,51 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * A signed-in match start in a ticket mode asks `LocalTickets.start` once: go ahead now (on a ticket, without one, or paying
    * nothing), or wait (#1540). While it waits the host blocks input; the start goes ahead only if the session did not move on.
    */
-  /**
-   * Runs `then` once the game view is there: at once when it is, else after it arrived, behind the wait layer, unless the start
-   * was cancelled or the session moved on meanwhile. A failed load takes the layer down and offers `failed`'s retry.
-   */
-  const withView = (then: () => void, tries = 0): void => {
-    const view = d.view;
-    if (!view || view.ready()) { then(); return; }
+  /** Holds input while `until` settles, then runs `then` unless the wait was cancelled or the session moved on; a rejection starts nothing. */
+  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}): void => {
     const token = {}, before = sessionKey();
     waiting = token; d.startWait?.(true);
-    void view.load().then(() => {
-      if (waiting !== token) return;
-      endWait();
-      if (sessionKey() === before) then();
-    }, () => {
-      if (waiting !== token) return;
-      endWait();
-      view.failed(() => { if (waiting === null && sessionKey() === before) withView(then, tries + 1); }, tries > 0);
-    });
-  };
-  const start = (run: (deps: SessionDeps) => void): void => {
-    if (waiting !== null) return;
-    if (d.view && !d.view.ready()) { withView(() => start(run)); return; }
-    const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
-    if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
-    const token = {}, before = sessionKey();
-    waiting = token; d.startWait?.(true);
-    const finish = (): void => {
+    const finish = (ok: boolean): void => {
       if (waiting !== token) return;   // cancelled meanwhile
       endWait();
       if (sessionKey() !== before) return;   // the session moved on (an online match opened): this start is void
-      run(depsFor(tickets!.startAfterWait(snapshot())));
+      if (ok) then(); else onFail();
     };
-    // `until` never rejects; a rejection would still end the wait and start
-    void answer.until.then(finish, finish);
+    void until.then(() => finish(true), () => finish(false));
   };
+  /**
+   * Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing
+   * and offers a retry of this same start, which does nothing once the session has moved on (no second career climb).
+   */
+  const withParts = (run: () => void): void => {
+    if (waiting !== null) return;
+    const parts = d.skinParts?.() ?? null;
+    if (!parts) { run(); return; }
+    hold(parts, run, () => {
+      const key = sessionKey();
+      d.partsFailed?.(() => { if (sessionKey() === key) withParts(run); });
+    });
+  };
+  /**
+   * Runs `run` once the game-view code is there (#2088); at once when it is. A failed load starts nothing and offers
+   * `failed`'s retry of this same start (a second failure while online reloads the page).
+   */
+  const withView = (run: () => void, tries = 0): void => {
+    if (waiting !== null) return;
+    const view = d.view;
+    if (!view || view.ready()) { run(); return; }
+    hold(view.load(), run, () => {
+      const key = sessionKey();
+      view.failed(() => { if (sessionKey() === key) withView(run, tries + 1); }, tries > 0);
+    });
+  };
+  const start = (run: (deps: SessionDeps) => void): void => withView(() => withParts(() => {
+    const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
+    if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
+    // `until` never rejects; a rejection would still end the wait and start
+    const after = (): void => run(depsFor(tickets!.startAfterWait(snapshot())));
+    hold(answer.until, after, after);
+  }));
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
@@ -135,6 +152,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });
+      else if (over) withParts(() => { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); });
       else { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); }
     },
     startMatch(): void {

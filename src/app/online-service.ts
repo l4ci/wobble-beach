@@ -74,6 +74,11 @@ export interface OnlineDeps {
   wallNow?(): number;
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
+  /**
+   * Skin parts the opponent's look may need (#2091): null when all are loaded, else their load. A connection waits for it
+   * before it opens, so the handshake, its listeners and the match start never wait on a download. Absent: never waits.
+   */
+  skinParts?(): Promise<void> | null;
   /** The seasons this device shows now; as host they go to the guest in `hello`. Default: none. */
   seasons?(): readonly SeasonId[];
   /** Same optional device recorder destination as local matches. */
@@ -365,8 +370,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     const go = (certificate?: RTCCertificate): Promise<PeerLink> => g.isCurrent()
       ? start(d.iceServers, certificate) : Promise.reject(new ConnectError('signaling-closed'));
-    const transport = (): Promise<PeerLink> => { const cert = d.net.certificate?.(); return cert ? cert.then(c => go(c ?? undefined)) : go(); };
-    return d.matchCode ? d.matchCode().then(transport) : transport();
+    // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
+    const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.();
+    if (!code && !parts) return cert ? cert.then(c => go(c ?? undefined)) : go();
+    return Promise.all([code, parts, cert]).then(([, , c]) => go(c ?? undefined));
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {

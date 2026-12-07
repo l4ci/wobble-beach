@@ -31,6 +31,7 @@ import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '..
 import { burstConfetti as fxBurstConfetti } from '../../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../../fx/gimmicks';
 import { view } from '../../render/view';
+import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
 import { isNight } from '../../data/daytime';
 import { gameSounds } from '../../audio/game-sounds';
 import { BUILD_ID } from '../../config/build';
@@ -138,6 +139,10 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => careerScreenSlot.ref(),
+    // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
+    skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
+    // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
+    partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }),
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng, tickets });

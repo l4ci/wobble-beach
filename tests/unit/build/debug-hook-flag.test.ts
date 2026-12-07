@@ -38,7 +38,8 @@ describe('debug hook build flag', () => {
         const entry = loads.find(e => e.name === name)!;
         expect(entry, name).toBeDefined();
         const tables = entry.files.filter(f => /\/lang-.*\.js$/.test(f.file)).map(f => f.file);
-        expect(tables).toHaveLength(lang === 'de' || lang === 'en' ? 1 : 3);
+        // Only the page's own table: de/en load on a missing key, never at startup (#2090).
+        expect(tables).toHaveLength(1);
         expect(tables).toContainEqual(expect.stringMatching(new RegExp(`/lang-${lang}-.*\\.js$`)));
         // Both families preload latin; latin-ext loads only for a table that draws a latin-ext character.
         const fonts = entry.files.filter(f => f.file.endsWith('.woff2')).map(f => f.file);
@@ -48,8 +49,8 @@ describe('debug hook build flag', () => {
       }
     }
     const mismatch = loads.find(e => e.name === 'pl/index.html (browser fr)')!;
-    expect(mismatch.files.filter(f => /\/lang-.*\.js$/.test(f.file))).toHaveLength(4);
-    // A Polish fallback table on a French page does not pull latin-ext: the page shows French.
+    expect(mismatch.files.filter(f => /\/lang-.*\.js$/.test(f.file))).toHaveLength(2);
+    // The Polish browser table on a French page does not pull latin-ext: the page shows French.
     expect(loads.find(e => e.name === 'fr/index.html (browser pl)')!.files.some(f => f.file.includes('-latin-ext-'))).toBe(false);
     expect(checkSizeBudget(join(out, 'prod'), 'build/first-load-budget.json').ok).toBe(true);
   }, 180_000);
