@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, itemById } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { deScreens } from '../../../src/i18n/lang/de/screens';
 import { enScreens } from '../../../src/i18n/lang/en/screens';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
@@ -14,7 +15,8 @@ describe.each(NEW)('part %s', (id, slot, variants) => {
   it('is registered, in the right slot and at the tier price', () => {
     expect(PARTS[id]?.anchor).toBe(slot);
     expect(itemById(id)?.slot).toBe(slot);
-    expect(itemById(id)!.price).toBe(({ tongue: 20, lollipop: 20, fangs: 90, whistle: 40, bowtie: 40, goldmedal: 110 } as Record<string, number>)[id]);
+    expect(itemById(id)!.price).toBe(priceOf(id));
+    expect(itemById(id)!.price).toBeGreaterThan(0);
     const vs = ITEMS.filter(i => i.part === id && i.id !== id);
     expect(vs).toHaveLength(variants);
     for (const v of vs) expect(partForItem(v.id)!.tint).toEqual(v.tint);

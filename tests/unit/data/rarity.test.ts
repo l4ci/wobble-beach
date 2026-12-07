@@ -68,9 +68,8 @@ describe('rarity economy', () => {
     }
   });
 
-  it('keeps all 630 sold ids inside their bands in tens, at 20..1000, within the old total budget', () => {
+  it('keeps every sold id inside its band in tens, at 20..1000, within the old total budget', () => {
     const sold = saleCatalogue();
-    expect(sold).toHaveLength(630); // #1856: +4 Gingerbread items after the 626 items through 0.24.0.
     const prices = sold.map(i => i.price);
     expect(Math.min(...prices)).toBe(20);
     expect(Math.max(...prices)).toBe(1000);

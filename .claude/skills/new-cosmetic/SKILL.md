@@ -49,7 +49,7 @@ An item's catalog data lives in one record (#1431). A new part needs exactly:
    - `season` only for seasonal items. `release`: the next version (see `CHANGELOG.md`).
    - Balls (`kind: 'ball'`) and colors (`kind: 'color'`) have records too; their order follows `BALL_IDS` (`src/config/balls.ts`) and `COLORS` (`src/data/colors.ts`).
 3. Leave the catalog version alone: `CATALOGUE_VERSION` (`src/profile/shop.ts`) is a checksum of the sales table and changes by itself with what the shop sells (#1949).
-4. Names in all languages under `src/i18n/lang/*/screens.ts` (`screens.item.*`, if needed `screens.variant.*`) and the context in `src/i18n/context/screens.ts`.
+4. Names in all eight languages under `src/i18n/lang/*/screens.ts` (`screens.item.*`, if needed `screens.variant.*`). Item-name context derives from the catalogue slot, and cosmetic-set names get shared context automatically. Add an explicit note in `src/i18n/context/screens.ts` only for special translation guidance (ambiguity, wordplay, soft hyphens); keep existing notes. Other new keys, including variants, still need context entries.
 
 No test list, no line in `tools/ui-library/obligations.ts`: `tests/unit/data/cosmetic-records.test.ts` checks records, drawings and anchors; the UI library catalog reads the list. Eyes are outside the `PARTS` check; `items.test.ts` and `tests/assets/eyes.test.mjs` check their resolution and real expression/color pixels. Add new eye families to the canvas test's shape matrix.
 

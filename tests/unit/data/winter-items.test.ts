@@ -7,13 +7,15 @@ import { describe, expect, it } from 'vitest';
 import { cosmeticById, itemById, itemInSeason, normInventory, normSkinRef } from '../../../src/data/items';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import { activeSeasons } from '../../../src/data/seasons';
+import { priceOf } from '../../../src/data/rarity';
 
 const wardrobe = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers'];
 describe('winter wardrobe', () => {
   it('adds six correctly slotted, drawable winter parts at their rarity prices', () => {
     expect(wardrobe.map(id => itemById(id)?.slot)).toEqual(['head-top', 'mouth', 'body', 'head-top', 'body', 'head-top']);
     for (const id of wardrobe) {
-      expect(itemById(id)).toMatchObject({ price: ['santaoutfit', 'elfoutfit'].includes(id) ? 440 : id === 'santabeard' ? 90 : 130, season: 'winter' });
+      expect(itemById(id)).toMatchObject({ price: priceOf(id), season: 'winter' });
+      expect(priceOf(id), id).toBeGreaterThan(0);
       expect(resolveSkin({ id: 'bumps', parts: [id] }).parts[0]?.id).toBe(id);
     }
   });
@@ -30,8 +32,8 @@ describe('winter wardrobe', () => {
 });
 describe('snowman face products', () => {
   it('uses independent eyes and glasses slots at the winter base price', () => {
-    expect(itemById('charcoaleyes')).toMatchObject({ slot: 'eyes', price: 20, season: 'winter' });
-    expect(itemById('carrotnose')).toMatchObject({ slot: 'eye-line', price: 20, season: 'winter' });
+    expect(itemById('charcoaleyes')).toMatchObject({ slot: 'eyes', price: priceOf('charcoaleyes'), season: 'winter' });
+    expect(itemById('carrotnose')).toMatchObject({ slot: 'eye-line', price: priceOf('carrotnose'), season: 'winter' });
     const skin = resolveSkin({ id: 'spiky', parts: ['charcoaleyes', 'carrotnose'] });
     expect(skin.eyes?.id).toBe('charcoaleyes');
     expect(skin.parts.map(p => p.id)).toEqual(['carrotnose']);

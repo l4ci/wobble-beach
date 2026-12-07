@@ -12,6 +12,7 @@ import { levelFor, levelRewards, levelSegments } from '../../../src/profile/econ
 /** Level-up gold a settlement pays on top of the match award: a profile without `rewardLevel` starts at level 1. */
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 import { FREE_ITEMS, ITEMS } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { ACH } from '../../../src/data/achievements';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
@@ -701,11 +702,11 @@ describe('profile write protocol (save count and order via the service interface
     expect(buyItem('color:Pink')).toBe(true);
     // #1715: the purchase toast shows the icon of the item's category, here the colour palette.
     expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'cosmetic:palette', title: t('screens.shop.toastBought') }));
-    expect(S.stats[p.id].gold).toBe(40);
+    expect(S.stats[p.id].gold).toBe(160 - priceOf('color:Pink'));
     expect(S.profile).toMatchObject({ color: 'Pink' });
     expect(S.profile!.inventory).toContain('color:Pink');
     expect(buyItem('color:Pink')).toBe(false);
-    expect(S.stats[p.id].gold).toBe(40);
+    expect(S.stats[p.id].gold).toBe(160 - priceOf('color:Pink'));
     expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
   });
 
@@ -1383,7 +1384,7 @@ it('uses the local season calendar for purchases and preserves owned seasonal eq
     expect(vi.mocked(toast).mock.lastCall?.[0]).toMatchObject({ title: t('screens.shop.outOfSeason') });
     vi.setSystemTime(new Date(2026, 11, 1));
     expect(buyItem('cap')).toBe(true);
-    expect(S.stats[p.id].gold).toBe(440);
+    expect(S.stats[p.id].gold).toBe(500 - priceOf('cap'));
     vi.setSystemTime(new Date(2027, 2, 1));
     equipItem('cap');
     expect(p.skin.parts).toContain('cap');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../../../src/i18n';
+import { priceOf } from '../../../src/data/rarity';
 import { itemBarHtml, itemFootView, type ItemBarView } from '../../../src/ui/item-foot';
 
 // The one selected-item bar of shop and wardrobe (#1683).
@@ -33,7 +34,7 @@ describe('itemBarHtml', () => {
   });
 
   it('names the owned state on the price line of an owned item', () => {
-    const foot = itemFootView({ id: 'cap', status: { kind: 'owned' }, action: 'equip', price: 60 });
+    const foot = itemFootView({ id: 'cap', status: { kind: 'owned' }, action: 'equip', price: priceOf('cap') });
     expect(foot.priceText).toBe(t('screens.shop.owned'));
     expect(itemBarHtml(view({ line: foot }), IDS)).toContain(`id="bar-price">${t('screens.shop.owned')}<`);
   });
