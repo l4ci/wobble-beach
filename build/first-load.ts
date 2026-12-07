@@ -1,14 +1,9 @@
 import { posix } from 'node:path';
-import { DEFAULT_LANG, FALLBACK_LANG, type Lang } from '../src/i18n/registry';
+import type { Lang } from '../src/i18n/registry';
 
-/** main.ts starts browser + URL tables; createHost/applyLanguage also load their fallbacks. */
+/** main.ts starts the browser and URL tables; fallback tables load only on a missing key (#2090), never at startup. */
 export function startupLanguages(browser: Lang, selected: Lang = browser): Lang[] {
-  const langs = new Set([browser, selected]);
-  if ([browser, selected].some(lang => lang !== DEFAULT_LANG && lang !== FALLBACK_LANG)) {
-    langs.add(DEFAULT_LANG);
-    langs.add(FALLBACK_LANG);
-  }
-  return [...langs];
+  return [...new Set([browser, selected])];
 }
 
 type BuiltFile = { type: 'asset' } | {

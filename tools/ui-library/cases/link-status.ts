@@ -49,8 +49,8 @@ export const catalogCases: LibraryCase[] = [{
     window.__linkStatusFixture = change;
     window.__linkStatusScore = score;
     window.__linkStatusLanguage = async lang => {
-      const { loadLangWithFallback, setLang } = await import('../../../src/i18n');
-      await loadLangWithFallback(lang); setLang(lang); link.render();
+      const { loadLang, setLang } = await import('../../../src/i18n');
+      await loadLang(lang); setLang(lang); link.render();
     };
     link.render();
   },

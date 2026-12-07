@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
-import { loadLangWithFallback, setLang, t } from '../../../src/i18n';
+import { loadLang, setLang, t } from '../../../src/i18n';
 import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questClaimCount, questLineRow, questOpenCount, questsAllCredited } from '../../../src/ui/components/quests';
 import { questHelpWhat, questParamName } from '../../../src/ui/components/quest-help';
@@ -15,7 +15,7 @@ const ZONE = 'America/Los_Angeles';
 const reset = calendarAt(EVENT_END - 3600000, ZONE).nextWeekly;
 const during = EVENT_END - 2 * 86400000, after = EVENT_END + 3600000;
 
-beforeAll(async () => { await loadLangWithFallback('de'); await loadLangWithFallback('en'); });
+beforeAll(async () => { await loadLang('de'); await loadLang('en'); });
 afterEach(() => setLang('en'));
 
 describe('W15 text', () => {
