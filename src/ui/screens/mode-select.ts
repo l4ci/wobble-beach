@@ -14,7 +14,7 @@ import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
 import { insertScreen, type ScreenHandle } from './types';
 import { paintItemThumbs } from '../cosmetic-tiles';
-import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career';
+import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
 /** One tile: icon and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the 2-player tile's title is its lock reason while locked). */
 const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>

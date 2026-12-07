@@ -1,0 +1,29 @@
+{
+  "headline": "Version 0.18.0: Ranked-Duelle und eine Bestenliste",
+  "extract": "Ranked-Duelle mit Wertung und Bestenliste, eine Online-Karte im Spielmenü und gezeichnete Icons statt Emoji.",
+  "body": [
+    "## Neu",
+    "",
+    "- Ranked-Duelle: Angemeldete Spieler suchen ein gewertetes 1 gegen 1, und nach jedem Match ändert sich die Wertung",
+    "- Die Bestenliste zeigt die besten 100 und deinen eigenen Platz. Im Profil kannst du dich dort verstecken",
+    "- Nach einem Ranked-Match zeigt der Endbildschirm, wie sich deine Wertung geändert hat",
+    "- Quick-Match, Ranked und „Freund einladen“ starten von einer Online-Karte im Spielmenü",
+    "- Kosmetik-Sets: ein Sets-Tab im Shop, und die Umkleide zieht ein ganzes Set auf einmal an",
+    "- Tasten und Gamepad-Knöpfe lassen sich in den Einstellungen unter Eingabe neu belegen",
+    "- Impressum und Datenschutzerklärung",
+    "- Fünf Wochen-Quests statt zwei. Quest-Gold holst du mit einem Button ab",
+    "",
+    "## Verbessert",
+    "",
+    "- Pause und Match-Setup liegen auf der Strandtafel, wie die anderen Menüs",
+    "- Flaggen, Roboter, Profilzeichen und Reaktionen sind gezeichnete Icons und sehen auf jedem Gerät gleich aus",
+    "- Die Reaktionsauswahl öffnet sich dort, wo du tippst",
+    "- Dropdowns zeigen ein Icon je Option",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Ranked-Match, das bei 0:0 die Verbindung verliert, zählt nicht mehr",
+    "- Lange Texte passen in die Leiste im Hauptmenü und in die Quest-Tabs",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.25.0: Lebkuchen, Sets mit Farbe und Ball, schnellerer Start",
+  "extract": "Lebkuchen-Teile für Weihnachten, Sets mit eigener Farbe und eigenem Ball, Verbindungsqualität in Online-Matches und ein schnellerer Start.",
+  "body": [
+    "## Neu",
+    "",
+    "- Lebkuchen-Teile für die Weihnachtszeit: Zuckerguss-Outfit, Zuckerguss-Lächeln, Bonbon-Augen und Zuckerguss-Wirbel, dazu ein Lebkuchen-Set im Shop",
+    "- Ein Set kann jetzt eine Wobble-Farbe und einen Ball enthalten. Das Schneemann-Set bringt die Schneemann-Farbe und den Schneeball mit",
+    "- Online-Matches zeigen die Verbindungsqualität zu deinem Gegner und einen Hinweis, wenn das Spiel auf den anderen Spieler wartet",
+    "",
+    "## Verbessert",
+    "",
+    "- Online steht im Spielen-Bildschirm jetzt vorne, mit Such-Kacheln, und die Kacheln erscheinen schneller",
+    "- Das Spiel startet schneller: Der erste Ladevorgang ist etwa 89 KB kleiner, weil Bildschirme und Flaggen erst laden, wenn sie gebraucht werden",
+    "- Wobbles, ihre Teile und die Kamera bewegen sich flüssig zwischen den Frames, auch nach einer Korrektur im Online-Match",
+    "- Lange Teilenamen im Shop und in der Garderobe brechen um, statt abgeschnitten zu werden",
+    "- Mit der Maus leuchten Buttons, Chips und Tabs beim Darüberfahren auf, und Zahnrad und Gold-Chip reagieren auf einen Klick. Auf Touchscreens bleibt nach einem Tippen kein Hover-Look mehr hängen",
+    "- Fortschrittszeilen von Erfolgen brechen auf Handys an sinnvollen Stellen um",
+    "",
+    "## Behoben",
+    "",
+    "- Spieler können sich während des Countdowns vor einem Match nicht mehr bewegen",
+    "- Eine Karriere, die aus der Schnellspiel-Reihe auf Home startet, öffnet nicht mehr hineingezoomt",
+    "- Erfolgs-Abzeichen zählen Belohnungen vom Server richtig",
+    "- Das Offline-Symbol blinkt nicht mehr auf, während das Spiel zum ersten Mal dein Gold liest",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

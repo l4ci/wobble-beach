@@ -1,0 +1,32 @@
+{
+  "headline": "Version 0.23.0: Bot personalities, match rules and leaderboards",
+  "extract": "Bots now have play styles, Custom matches get eight new rules, and there are leaderboards for continents and countries.",
+  "body": [
+    "## New",
+    "",
+    "- Bot personalities: pick a play style for the bot, or let chance decide. Each style has a strength and a weakness. Classic is the old bot",
+    "- Eight new rules for Custom matches and weekly events: net height, ball bounce, blob size, jump power, speed-up rally, golden point, time limit and catch-up",
+    "- Leaderboards for continents and countries. After ranked play you can change your country once in 30 days. Players who stop playing drop off the global board",
+    "- Invite friends: you and the new player each get 200 gold. The invited player is asked before the code is kept",
+    "- Weekend bonus: matches on Saturday and Sunday pay double XP and gold",
+    "- New beach sets: Ice cream seller, Sandcastle, Seagull, Surfer and Shark, plus eight animal bodies with their sets",
+    "- Many new sets from existing items, for example Ballerina, Rock star, Nerd, Rapper, Tourist and Penguin. Mummy and Vampire are now Halloween sets",
+    "- Your account number shows in the Account tab and can be copied. It stays fixed",
+    "",
+    "## Improved",
+    "",
+    "- The shop has three tabs: New, Seasonal and Sets. Older single items are bought in the wardrobe. Seasonal windows last at least 14 days",
+    "- Sets are grouped into categories in the shop and the wardrobe",
+    "- Tournaments use the Custom rules from the solo setup, and you change them in a popup. Gold for the podium of a Custom tournament starts at 15 points",
+    "- Settings tabs and quest names fit at 130% text size",
+    "- The home wobble stands above the quick-play row, home badges use colours by meaning, and reward toasts show the icon of what you got",
+    "- The brand stays on narrow landscape phones, and the background search is one small pill on every screen",
+    "",
+    "## Fixed",
+    "",
+    "- A tap dismisses toasts and opens home entries while they slide in",
+    "- The fullscreen offer and the save-choice popup show on the beach board and close with a tap",
+    "- The centred shop card is sharp",
+    "- Security, performance and server optimisations."
+  ]
+}

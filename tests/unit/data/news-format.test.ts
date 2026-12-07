@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NEWS, type NewsText } from '../../../src/data/news';
+import type { NewsText } from '../../../src/data/news';
+import { NEWS_POSTS as NEWS } from '../../news-posts';
 
 /** The format rule for version posts (docs/release.md, .rota/RELEASE.md): headline, one-sentence extract, sections in fixed order, generic line last. */
 const SECTIONS = {

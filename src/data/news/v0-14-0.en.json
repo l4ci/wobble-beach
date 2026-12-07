@@ -1,0 +1,22 @@
+{
+  "headline": "Version 0.14.0: gold for level-ups, one online save and ten new achievements",
+  "extract": "Level-ups now pay gold, levels 5, 10, 15 and 20 unlock gold cosmetics, and each account keeps one online save.",
+  "body": [
+    "## New",
+    "",
+    "- Every level-up pays gold; levels 5, 10, 15 and 20 unlock a gold headband, cap, wizard hat and crown",
+    "- The profile shows your next reward",
+    "- One online save per account: if your device and your account hold different progress, you choose which one to keep",
+    "- Ten new achievements, including online wins, wardrobe collector and a hidden one",
+    "- The version sits above the logo, and the menu icons show their name on hover and focus",
+    "- News count new posts since your last visit when you are signed in",
+    "- Settings explain how to open the reaction wheel",
+    "- Fuller hit sounds, a rubber wall, a mesh net and shorter whistles",
+    "- The post-round screen shows your win streak",
+    "",
+    "## Fixed",
+    "",
+    "- Collector achievements now count level rewards",
+    "- Security, performance and server optimisations."
+  ]
+}

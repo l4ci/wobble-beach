@@ -24,8 +24,8 @@ import { visibleFeatures } from '../../profile/features';
 import { toggleSwitch } from '../components/toggle-switch';
 import { closeButton, closeLabel } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
-import { mountSettingsBindings, type SettingsBindingsHandle } from './settings-bindings';
-import { insertCard, type ScreenHandle } from './types';
+import type { SettingsBindingsHandle } from './settings-bindings';
+import { insertCard, type LazyPart, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
 import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
@@ -114,8 +114,14 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
 }
 
-/** `zoomBar` opens the zoom bar over the court (#1559); without it the zoom entry stays disabled. */
-export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>): SettingsHandle {
+/** The Input tab's bindings panel, fetched when that tab first shows (#2089). */
+export type SettingsBindingsModule = Pick<typeof import('./settings-bindings'), 'mountSettingsBindings'>;
+
+/**
+ * `zoomBar` opens the zoom bar over the court (#1559); without it the zoom entry stays disabled.
+ * `bindings` supplies the Input tab's key and pad bindings panel on that tab's first show; without it the panel stays empty.
+ */
+export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>, bindings?: LazyPart<SettingsBindingsModule>): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
@@ -137,11 +143,18 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
   mountHelpTip($('h-show-owned'), { label: 'screens.settings.showOwnedQuestion', text: 'screens.settings.showOwnedHelp' });
-  // Mounted on the first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
-  let bindings: SettingsBindingsHandle | null = null;
-  const editBindings = (): SettingsBindingsHandle => bindings ??= mountSettingsBindings($('settings-bindings'), ctx, () => !el.hidden && tab === 'input', () => renderSettingsKeepingPlace());
+  // Mounted on the Input tab's first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
+  let editor: SettingsBindingsHandle | null = null;
+  const editBindings = (m: SettingsBindingsModule): SettingsBindingsHandle => editor ??= m.mountSettingsBindings($('settings-bindings'), ctx, () => !el.hidden && tab === 'input', () => renderSettingsKeepingPlace());
+  /** Draws the bindings panel when the Input tab shows: at once once its code is here, else when it arrives (the tab row and the other panels never wait). */
+  function renderBindings(): void {
+    if (tab !== 'input' || !bindings) return;
+    const ready = bindings.ready();
+    if (ready) editBindings(ready).render();
+    else bindings.use(m => { if (tab === 'input') { editBindings(m); renderSettingsKeepingPlace(); } });
+  }
   // Leaving Settings, however it happens (Close, Escape, another screen), ends a capture.
-  new MutationObserver(() => { if (el.hidden) bindings?.cancel(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => { if (el.hidden) editor?.cancel(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
 
   /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
   function renderBackLabel(): void {
@@ -170,7 +183,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   }
   /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
   function renderTabs(): void {
-    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; bindings?.cancel(); renderTabs(); });
+    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; editor?.cancel(); renderTabs(); renderBindings(); });
     for (const id of TABS) $('s-' + id).hidden = id !== tab;
   }
   function renderSettings(): void {
@@ -204,7 +217,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     const reactions = visibleFeatures(s).reactions;
     renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions, s.bindings);
     sensitivity.render(tiltSelected);
-    editBindings().render();
+    renderBindings();
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;

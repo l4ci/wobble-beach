@@ -1,15 +1,16 @@
 import type { SessionQuery, SessionView } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { $, esc } from '../dom';
 import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
-import { COLORS } from '../../data/colors';
-import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
+import type { CareerOpponent } from '../../data/career';
 import { careerRuleInputs, careerState, type CareerSlot } from '../../profile/career';
 import { ruleChanges } from '../components/rule-pills';
+import { CAREER_LOOK_COLOR, lookOf, type CareerPorts } from './career-model';
+import { CAREER_DEF } from './defs';
 
 /**
  * The career ladder (#1725) on the menu card (the beach board's menu host): four leagues of five opponents, each with its
@@ -22,10 +23,7 @@ const HTML = `<div id="m-career" class="cv" hidden>
       ${closeButton('career-back', 'screens.common.close')}
     </div>`;
 
-export const CAREER_DEF: ScreenDef = { id: 'm-career', group: 'menu', primary: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>('#career-back') };
-
-/** Starts a career match (the app checks the profile's progress and Purist again and refuses) and opens the career screen. */
-export interface CareerPorts { start(opponentId: string): void; open(): void }
+export { CAREER_DEF } from './defs';
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface CareerScreenPorts {
@@ -43,12 +41,6 @@ const STATE: Readonly<Record<CareerSlot, TextKey>> = {
   beaten: 'screens.career.state.beaten', next: 'screens.career.state.next', locked: 'screens.career.state.locked',
 };
 const LEVEL: readonly TextKey[] = ['menu.diff.0', 'menu.diff.1', 'menu.diff.2'];
-/** One fixed body colour for every opponent's look: the thumbs compare looks, not colours. */
-export const CAREER_LOOK_COLOR = COLORS.Blau[0];
-
-/** The item that stands for an opponent's look: its first part (head, eyes or hat first in the table). */
-const lookOf = (o: CareerOpponent): string => o.skin.parts[0] ?? '';
-
 function opponentHtml(o: CareerOpponent, state: CareerSlot, playable: boolean): string {
   // The rule pills' words (#1823), one unbroken span each: a narrow row wraps between rules, never inside one.
   const rules = ruleChanges(careerRuleInputs(o)).map(p => `<span>${esc(p.label)}</span>`).join(' · ');
@@ -72,17 +64,6 @@ export function careerHtml(step: number, playable: boolean): string {
   const done = view.complete ? `<div class="career-done" role="status">${t('screens.career.complete')}</div>` : '';
   const note = playable ? '' : `<p class="career-note">${t('screens.career.noProfile')}</p>`;
   return `${note}${done}${leagues}`;
-}
-
-/**
- * The play-screen entry (#1725): `name` is its short second line (the next opponent, or "complete"), `label` the spoken
- * form ("Next: Sunny"), and `thumb` the item of the art: that opponent's look (the last boss once the career is complete).
- */
-export function careerEntry(step: number): { name: string; label: string; thumb: string } {
-  const next = careerState(step).next;
-  if (next) return { name: t(next.nameKey), label: t('screens.career.entryNext', { name: t(next.nameKey) }), thumb: lookOf(next) };
-  const done = t('screens.career.entryDone');
-  return { name: done, label: done, thumb: lookOf(CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!) };
 }
 
 export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHandle & { open(): void } {
