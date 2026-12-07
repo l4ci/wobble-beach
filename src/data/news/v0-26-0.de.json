@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.26.0: Sets im Shop, Wochenend-Bonus, gestaltete Mails",
+  "extract": "Shop- und Umkleide-Sets überarbeitet, ein Abzeichen für den Wochenend-Bonus, ein Reset für den Eigenen Modus und gestaltete Anmelde-Mails.",
+  "body": [
+    "## Neu",
+    "",
+    "- Die Kaufleiste eines Sets im Shop listet jedes Teil mit Preis, streicht Teile durch, die du schon hast, und zeigt, wie viel du sparst",
+    "- Der Shop blendet Sets und Teile aus, die du schon besitzt. Die neue Einstellung „Besitz im Shop zeigen“ holt sie in Neu und Sets zurück",
+    "- Der Eigene Modus hat einen Button, der alle Modifikatoren auf ihren Standard zurücksetzt",
+    "- Der Wochenend-Bonus erscheint als kleines Abzeichen „Wochenende ×2“ auf Home und Spielen; tippe darauf für Details und einen Countdown",
+    "- Anmelde- und Konto-Lösch-Mails auf Deutsch und Englisch kommen jetzt als gestaltete Mails mit dem Wobble-Beach-Bild",
+    "",
+    "## Verbessert",
+    "",
+    "- Acht Sets enthalten jetzt eine passende Wobble-Farbe oder einen passenden Ball",
+    "- Milde Modifikatoren im Eigenen Modus (zum Beispiel Tempo 1,25) zählen für normale Quests; Tempo 1,25 im Eigenen Modus zählt für die Turbo-Quest",
+    "- Ein Set anzulegen leert die Plätze, die das Set nicht abdeckt, damit das Outfit zum Set passt",
+    "- Die Umkleide zeigt ein Set nur, wenn du alle seine Teile besitzt",
+    "",
+    "## Behoben",
+    "",
+    "- Der gewählte Kategorie-Chip in der Umkleide wird nach einem Tippen nicht mehr unsichtbar",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

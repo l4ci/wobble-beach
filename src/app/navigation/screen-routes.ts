@@ -14,7 +14,7 @@ import type { NavigationSource } from './url-navigation';
 import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
-import { newsIdFromPath } from '../../data/news-model';
+import { NEWS, newsIdFromPath } from '../../data/news';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -49,8 +49,7 @@ interface RouteDeps {
   focusPauseStats(): void;
   entryIdentity(): unknown;
   /** News overlay: the entry shown now (null when closed) and the opener. */
-  /** `known` answers once the posts arrived with the news screen's code (#2089). */
-  news: { current(): string | null; open(id: string): void; known(id: string, then: (found: boolean) => void): void };
+  news: { current(): string | null; open(id: string): void };
 }
 
 /** Screen guards and presentation only. Neither traversal nor reload can start a game or a connection. */
@@ -154,7 +153,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path.startsWith('/news/')) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);
-      if (news) d.news.known(news, found => { if (found) { show('m-step1'); d.news.open(news); } else notFound(path); });
+      if (news && NEWS.some(e => e.id === news)) { show('m-step1'); d.news.open(news); }
       else notFound(path);
       return;
     }

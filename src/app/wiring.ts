@@ -7,7 +7,7 @@ import { buildVisits } from './wire/visits';
 import { buildOnline } from './wire/online';
 import { buildRouting } from './wire/routing';
 import { buildUiContext } from './wire/ui-context';
-import { createScreenLoads, mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
+import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
 import { buildMenu } from './wire/menu';
 import { buildInput } from './wire/input';
 import { buildNavigation, bindNavigationEvents, createDestinationState } from './navigation/wire';
@@ -72,15 +72,14 @@ export function wire(core: AppCore): Wired {
   const routing = buildRouting({
     core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
-  const loads = createScreenLoads({ routing, menuScreens: menuScreensSlot.ref });
   const context = buildUiContext({
-    core, account, match, online, routing, loads, navigation: match, destination: { dest }, menu: menuSlot.ref,
+    core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     matchScreens: matchScreensSlot.ref, input: inputSlot.ref,
   });
-  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing, loads }));
+  const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing }));
   const profileScreens = profileScreensSlot.bind(mountProfileScreens({
-    core, context, routing, account, menuScreens, match, loads,
+    core, context, routing, account, menuScreens, match,
     menu: menuSlot.ref, navigation: navigationSlot.ref,
   }));
   const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));

@@ -48,7 +48,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'newsPosts' | 'onboarding' | 'openReplay' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -102,7 +102,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
     focusPauseStats: () => $('p-stats').focus(),
     entryIdentity: () => history.state?.wbNav?.identity,
-    news: { current: () => h.news.current(), open: id => { h.news.open(id); }, known: (id, then) => { h.newsPosts.use(m => { then(m.NEWS.some(e => e.id === id)); }); } },
+    news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
   });
 }
 

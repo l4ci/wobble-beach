@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.24.0: Karriere, Saison-Tabs und Regeln mit Hilfe",
+  "extract": "Die Karriere ist da, der Shop zeigt jede Saison in einem eigenen Tab, und die Custom-Regeln haben Tabs und Hilfe.",
+  "body": [
+    "## Neu",
+    "",
+    "- Karriere: Schlag eine Leiter benannter Bot-Gegner, Liga für Liga, mit einem Boss am Ende jeder Liga. Der erste Sieg gegen jeden Gegner zahlt Gold, und dein Fortschritt bleibt in Spielstand und Konto",
+    "- Die Karriere hat eine eigene Karte im Spielen-Bildschirm. Nach einem Karriere-Match steht sie auch in der Schnellspiel-Reihe auf Home, und Neue Runde auf dem Ergebnis-Bildschirm startet deinen nächsten Gegner",
+    "",
+    "## Verbessert",
+    "",
+    "- Der Shop zeigt jede aktive Saison in einem eigenen Tab, mit eigenem Countdown über ihren Teilen",
+    "- Set-Karten zeigen einen Wobble mit dem ganzen Set, so groß wie eine normale Teil-Karte, und die Seltenheit des Sets",
+    "- Der Spielstil des Bots wird jetzt immer zufällig gewählt und nicht mehr angezeigt",
+    "- Die Custom-Regeln sind in Tabs gruppiert, und jede Regel hat einen Hilfe-Tipp",
+    "- Spielernamen und Punkte in dunklen und hellen Spielerfarben sind besser lesbar",
+    "",
+    "## Behoben",
+    "",
+    "- Das Umschalten einer Custom-Regel wie Tempo-Rally springt nicht mehr an den Anfang der Liste",
+    "- Auswahllisten funktionieren wieder auf iPhone und iPad",
+    "- Der Hinweis auf den Wochenend-Bonus und die Auszahlung nutzen immer dieselbe Zeit",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

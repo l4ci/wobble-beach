@@ -6,7 +6,7 @@ import { insertCard, type ScreenHandle } from './types';
 import { NEWS_DEF } from './defs';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
-import { NEWS, newsText, neighbours, newestFirst } from '../../data/news';
+import { NEWS, newsLang, neighbours, newestFirst, type NewsEntry, type NewsText } from '../../data/news';
 import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
@@ -23,9 +23,14 @@ const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news
       ${closeButton('m-news-back', 'screens.common.close')}
     </div>`;
 
+
 export { NEWS_DEF } from './defs';
-/** The posts travel with this screen (#2089): the menu's unread badge counts them once this module arrived. */
-export { NEWS } from '../../data/news';
+
+/**
+ * Text of post `id` in `lang` (#2089): `then` runs at once when the text is here, else when it arrived. The wiring fetches
+ * one file per post and language, with the usual retry notice when it does not arrive.
+ */
+export type NewsTexts = (id: string, lang: string, then: (text: NewsText) => void) => void;
 
 export interface NewsHandle extends ScreenHandle {
   /** Opens the overlay on `id` (the newest entry when omitted); an unknown id opens nothing and returns false. */
@@ -44,16 +49,20 @@ export interface NewsPorts {
   session: Pick<SessionView, 'newsRead' | 'profile' | 'stats'>;
 }
 
-/** News overlay: one article on a board of fixed height; the footer has Older at the left and Newer at the right (each disabled at its end of the list); the X closes. Opening an entry marks it read on this device. */
-export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
+/**
+ * News overlay: one article on a board of fixed height; the footer has Older at the left and Newer at the right (each disabled
+ * at its end of the list); the X closes. Opening an entry marks it read on this device. While a post's text loads, the view
+ * that was on show stays (the menu, or the previous post with `aria-busy`), as a late screen keeps the menu while its
+ * module loads; the new post then replaces it in one step at the top of the board, so nothing moves under the reader.
+ */
+export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): NewsHandle {
   const el = insertCard(root, NEWS_DEF.id, HTML);
   let id: string | null = null;
+  /** The post whose text is on its way; a newer request replaces it, so only the last one asked for is shown. */
+  let wanted: string | null = null;
   const handle: NewsHandle = { el, def: NEWS_DEF, render, open, current: () => (el.hidden ? null : id) };
 
-  function render(): void {
-    const entry = NEWS.find(e => e.id === id);
-    if (!entry) return;
-    const text = newsText(entry, getLang());
+  function fill(entry: NewsEntry, text: NewsText): void {
     const { prev, next } = neighbours(NEWS, entry.id);
     $('m-news-headline').textContent = text.headline;
     const time = $<HTMLTimeElement>('m-news-date');
@@ -64,6 +73,21 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
     if (!el.hidden) $('m-title').textContent = t('menu.news.title');
   }
+  /** Fetches the text of `entry` in the shown language, then runs `then` unless another post was asked for meanwhile. */
+  function withText(entry: NewsEntry, then: (text: NewsText) => void): void {
+    wanted = entry.id;
+    const article = $('m-news-article');
+    article.setAttribute('aria-busy', 'true');
+    texts(entry.id, newsLang(entry, getLang()), text => {
+      if (wanted !== entry.id) return;
+      wanted = null; article.removeAttribute('aria-busy');
+      then(text);
+    });
+  }
+  function render(): void {
+    const entry = NEWS.find(e => e.id === id);
+    if (entry) withText(entry, text => { fill(entry, text); });
+  }
   function markRead(entryId: string): void {
     const read = ctx.session.newsRead;
     if (read.includes(entryId)) return;
@@ -71,14 +95,19 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     ctx.actions.saveSettings();
     ctx.screens.mainMenu.render();   // the unread badge
   }
-  function show(entryId: string): void {
-    id = entryId; markRead(entryId); render();
-    el.scrollTo?.(0, 0);   // the card (.cv) scrolls inside the panel, not the page: always start at the headline
+  /** Shows `entry` once its text is here; `reveal` runs first (opening the overlay), `after` last. */
+  function show(entry: NewsEntry, reveal?: () => void, after?: () => void): void {
+    withText(entry, text => {
+      reveal?.();
+      id = entry.id; markRead(entry.id); fill(entry, text);
+      el.scrollTo?.(0, 0);   // the card (.cv) scrolls inside the panel, not the page: always start at the headline
+      after?.();
+    });
   }
   function open(entryId?: string): boolean {
-    const target = entryId ?? newestFirst(NEWS)[0]?.id;
-    if (!target || !NEWS.some(e => e.id === target)) return false;
-    ctx.router.show('m-news'); show(target);
+    const target = NEWS.find(e => e.id === (entryId ?? newestFirst(NEWS)[0]?.id));
+    if (!target) return false;
+    show(target, () => { ctx.router.show('m-news'); });
     const s = ctx.session;
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).newsread) ctx.actions.secret('newsread');
     return true;
@@ -88,11 +117,13 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     if (!target) return;
     const pager = [$('m-news-prev'), $('m-news-next')];
     const hadFocus = pager.includes(document.activeElement as HTMLElement);
-    show(target.id); handle.onChange?.();
-    // A disabled button takes no key presses (the browser may already have moved focus to the body): move it to the headline so a keyboard user keeps their place.
-    if (hadFocus && pager.some(b => (b as HTMLButtonElement).disabled && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
+    show(target, undefined, () => {
+      handle.onChange?.();
+      // A disabled button takes no key presses (the browser may already have moved focus to the body): move it to the headline so a keyboard user keeps their place.
+      if (hadFocus && pager.some(b => (b as HTMLButtonElement).disabled && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
+    });
   }
-  $('m-news-back').addEventListener('click', () => { id = null; ctx.home.to('m-step1'); });
+  $('m-news-back').addEventListener('click', () => { id = null; wanted = null; ctx.home.to('m-step1'); });
   $('m-news-prev').addEventListener('click', () => step('prev'));
   $('m-news-next').addEventListener('click', () => step('next'));
   // Focus stays inside the overlay while it is open: Tab wraps between its first and last control.

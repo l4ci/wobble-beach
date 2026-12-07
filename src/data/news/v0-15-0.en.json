@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.15.0: quests, weekly events, a winter wardrobe and the shop is back",
+  "extract": "Daily and weekly quests, an event every week, winter items in the shop and menus you can drive with a gamepad.",
+  "body": [
+    "## New",
+    "",
+    "- Daily and weekly quests pay gold",
+    "- An event every week with its own rules, against bots and online",
+    "- Winter wardrobe: a Christmas set, a Snowman set and a present ball, on sale only in winter",
+    "- The shop is back: with the wardrobe categories and a front page for new and seasonal items",
+    "- Menus work with a gamepad",
+    "- Gold has a metallic shine, and the start screen explains the game and lets you pick a language",
+    "",
+    "## Improved",
+    "",
+    "- Longer matches pay more, and leaving a running online match counts as a loss",
+    "- The wardrobe fits the screen better, and beards and the monocle sit right",
+    "- Settings keep their place when you toggle a switch",
+    "",
+    "## Fixed",
+    "",
+    "- The Credits screen has the right background",
+    "- Security, performance and server optimisations."
+  ]
+}

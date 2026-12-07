@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.20.0: Vollbild, Ball-Anzeige und neue Preise",
+  "extract": "Das Spiel bietet Vollbild an, eine Anzeige am oberen Rand zeigt den Ball über dem Bild, der Shop hat neue Preise, und Gold und XP angemeldeter Spieler bucht jetzt der Server.",
+  "body": [
+    "## Neu",
+    "",
+    "- Vollbild: Das Hauptmenü bietet es einmal an, und in den Einstellungen gibt es einen Schalter. Wo der Browser kein Vollbild kann, steht ein Hinweis zum Home-Bildschirm",
+    "- Fliegt der Ball über das Bild, zeigt eine runde Anzeige am oberen Rand deinen Ball und seine Höhe",
+    "- Für angemeldete Spieler bucht jetzt der Server Gold, XP und Quest-Belohnungen. Gäste behalten die lokale Buchung",
+    "",
+    "## Verbessert",
+    "",
+    "- Der Shop hat neue Preise: nach Seltenheit, mit einem festen Aufschlag je Farbvariante",
+    "- Der Countdown zu neuen Quests zeigt Tage, Stunden und Minuten in deiner Sprache und ist größer",
+    "- Sechs Frisuren passen zum gedrehten Kopf, fünf Kopfbedeckungen sitzen tiefer, und der Taucherhelm liegt vorn am Kopf an",
+    "- Die Sommersprossen sind kleiner: sechs Punkte, über die Wangen verteilt",
+    "- Das Hauptmenü zeigt dein neues Gold und deine XP direkt nach einem lokalen Match",
+    "- Die Erfolgs-Vorschau zeigt, was eine Stufe zahlt und ob du sie abholen kannst",
+    "",
+    "## Behoben",
+    "",
+    "- Die Buttons oben rechts halten Abstand zur Notch und zu runden Ecken",
+    "- Ein Klick auf den verdeckten Netzpfosten im Startbild macht kein Geräusch mehr",
+    "- Bodeneffekte im Startbild scheinen nicht mehr durch Objekte davor",
+    "- Die Sommersprossen ragen nicht mehr über den Körper hinaus",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

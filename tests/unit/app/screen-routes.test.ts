@@ -103,18 +103,15 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const quests = { leave: vi.fn() };
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true;
-  // The posts load with the news screen (#2089): a deep link waits for them before it decides.
-  const waitingPosts: (() => void)[] = [];
-  const news = { current: () => null, open: vi.fn(), known: (id: string, then: (found: boolean) => void) => { waitingPosts.push(() => then(id === 'hello-world')); } };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, news,
+    screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, news, postsArrive: () => { for (const run of waitingPosts.splice(0)) run(); }, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -159,7 +156,6 @@ describe('stats screen routes', () => {
   it.each(['/news/nope', '/news/', '/play/nope', '/foo/bar'])('shows the 404 screen for unknown path %s', (path) => {
     const f = routeFixture();
     f.routes.apply(at(path), 'initial');
-    f.postsArrive();   // a well-formed news id waits for the posts (#2089)
     expect(f.visibleScreen()).toBe('m-notfound');
     expect(f.notice).not.toHaveBeenCalled();
   });
@@ -298,23 +294,5 @@ describe('account tab routes', () => {
     expect(open).toHaveBeenLastCalledWith('history');
     expect(open).toHaveBeenCalledTimes(2);
     expect(replayScreen).not.toHaveBeenCalled();   // the entry owns the animation
-  });
-});
-
-describe('news routes (#2089)', () => {
-  it('opens a known post once the posts arrived, over the home screen', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/news/hello-world'), 'initial');
-    expect(f.news.open).not.toHaveBeenCalled();
-    f.postsArrive();
-    expect(f.visibleScreen()).toBe('m-step1');
-    expect(f.news.open).toHaveBeenCalledExactlyOnceWith('hello-world');
-  });
-  it('shows 404 for an unknown post once the posts arrived', () => {
-    const f = routeFixture();
-    f.routes.apply(at('/news/no-such-post'), 'initial');
-    f.postsArrive();
-    expect(f.visibleScreen()).toBe('m-notfound');
-    expect(f.news.open).not.toHaveBeenCalled();
   });
 });

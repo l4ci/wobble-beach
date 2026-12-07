@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.13.0: Emojis, lebhafte Bots und Statistik in der Pause",
+  "extract": "Reagiere im Match mit Emojis, sieh dir Statistik und Erfolge in der Pause an und melde dich mit einem Code aus der Mail an.",
+  "body": [
+    "## Neu",
+    "",
+    "- Emoji-Reaktionen im Match, über ein Ringmenü",
+    "- Bots wackeln, hüpfen und reagieren auf Punkte",
+    "- Statistik und Erfolge öffnest du jetzt auch aus dem Pausenmenü",
+    "- Ein Startbildschirm für neue Spieler",
+    "- Die Anmelde-Mail enthält einen 6-stelligen Code",
+    "- Eigener Regler für die Lautstärke der Effekte",
+    "",
+    "## Verbessert",
+    "",
+    "- Fällt ein Mitspieler im Online-Match aus, bleibt sein Platz 60 Sekunden für ihn frei",
+    "- Schriften laden schneller",
+    "",
+    "## Behoben",
+    "",
+    "- Eine Niederlage im Doppel-K.-o. zählt nur noch einmal",
+    "- Fehler bei Spielständen, Anmeldung und Wiederholungen",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

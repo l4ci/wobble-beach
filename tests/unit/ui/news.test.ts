@@ -1,10 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountNews, type NewsPorts } from '../../../src/ui/screens/news';
-import { NEWS, newestFirst } from '../../../src/data/news';
+import { mountNews, type NewsPorts, type NewsTexts } from '../../../src/ui/screens/news';
+import { NEWS, newestFirst, type NewsText } from '../../../src/data/news';
 import { stubDom } from '../../support/dom-stub';
 
 afterEach(() => vi.unstubAllGlobals());
-function mount() {
+const text = (id: string, lang: string): NewsText => ({ headline: `${id} ${lang}`, extract: '', body: `Body of ${id}.` });
+/** Texts at once unless a spec holds them. */
+const atOnce: NewsTexts = (id, lang, then) => { then(text(id, lang)); };
+function mount(texts: NewsTexts = atOnce) {
   const d = stubDom();
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
@@ -12,7 +15,7 @@ function mount() {
   const show = vi.fn(), to = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
   const session = { newsRead, profile: { id: 'p1' }, stats: {} } as unknown as NewsPorts['session'];
   const ctx: NewsPorts = { router: { show }, home: { to }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };
-  return { d, scrollTo, show, to, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx) };
+  return { d, scrollTo, show, to, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx, texts) };
 }
 
 it('opens the newest entry, marks it read and refreshes the badge', () => {
@@ -58,4 +61,37 @@ it('an unknown id or a missing profile bumps nothing (#940)', () => {
   expect(m.secret).not.toHaveBeenCalled();
   const none = mount(); (none.session as { profile: unknown }).profile = null; none.screen.open();
   expect(none.secret).not.toHaveBeenCalled();
+});
+
+// #2089: each post's text is fetched when the post is shown, in the shown language only.
+function heldTexts() {
+  const asked: { id: string; lang: string; then: (t: NewsText) => void }[] = [];
+  const texts: NewsTexts = (id, lang, then) => { asked.push({ id, lang, then }); };
+  const arrive = (i: number) => { const a = asked[i]; a.then(text(a.id, a.lang)); };
+  return { asked, texts, arrive };
+}
+it('keeps the menu on show until the post text arrived, and asks for the shown language only (#2089)', () => {
+  const held = heldTexts(), m = mount(held.texts), newest = newestFirst(NEWS)[0]!;
+  expect(m.screen.open()).toBe(true);
+  expect(held.asked.map(a => [a.id, a.lang])).toEqual([[newest.id, 'de']]);
+  expect(m.show).not.toHaveBeenCalled(); expect(m.newsRead).toEqual([]);
+  held.arrive(0);
+  expect(m.show).toHaveBeenCalledExactlyOnceWith('m-news');
+  expect(m.d.get('m-news-headline').textContent).toBe(`${newest.id} de`);
+  expect(m.newsRead).toEqual([newest.id]);
+});
+it('paging keeps the shown post until the next one arrived; only the last post asked for is shown (#2089)', () => {
+  const held = heldTexts(), m = mount(held.texts), [newest, older, oldest] = newestFirst(NEWS);
+  m.screen.open(); held.arrive(0);
+  m.d.get('m-news').hidden = false;   // the router stub does not show it
+  m.d.get('m-news-prev').fire('click');
+  expect(m.d.get('m-news-headline').textContent).toBe(`${newest.id} de`);
+  expect(m.screen.current()).toBe(newest.id);
+  held.arrive(1);
+  m.d.get('m-news-prev').fire('click');
+  m.d.get('m-news-next').fire('click');   // the reader changes their mind before the older post arrived
+  held.arrive(3); held.arrive(2);
+  expect(held.asked.map(a => a.id)).toEqual([newest.id, older.id, oldest.id, newest.id]);
+  expect(m.d.get('m-news-headline').textContent).toBe(`${newest.id} de`);
+  expect(m.screen.current()).toBe(newest.id);
 });

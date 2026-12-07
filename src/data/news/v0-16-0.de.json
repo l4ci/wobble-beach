@@ -1,0 +1,27 @@
+{
+  "headline": "Version 0.16.0: Sechs neue Sprachen, neuer Look und gezeichnete Icons",
+  "extract": "Das Spiel spricht sechs weitere Sprachen, Hauptmenü und Menüs haben einen neuen Look, und gezeichnete Icons ersetzen die Emojis.",
+  "body": [
+    "## Neu",
+    "",
+    "- Sechs neue Sprachen: Spanisch, Italienisch, Französisch, Polnisch, Türkisch und Dänisch. Die Sprache wählst du in den Einstellungen. Die Texte werden noch besser",
+    "- Neuer Look: das Hauptmenü im Lobby-Layout, Menüs öffnen sich als Strandbrett-Panels",
+    "- Gezeichnete Icons für Spielmodi, Regeln, Shop, Umkleide, Auszeichnungen und Popups",
+    "- Wochen-Quests sind größere Ziele für die ganze Woche und bringen mehr Gold. Deine laufenden Wochen-Quests starten mit dieser Version neu",
+    "- Schnellstart-Buttons im Hauptmenü für deinen letzten Modus, deinen Lieblingsmodus und das Wochen-Event",
+    "- Strandleben: Krabben in neuen Farben, Muscheln im Sand, eine Venusmuschel und ein Einsiedlerkrebs zum Antippen",
+    "- Einstellungen sind in Tabs sortiert",
+    "",
+    "## Verbessert",
+    "",
+    "- Spielbildschirm, Überschriften und Bedienelemente passen besser auf Handys",
+    "- Popups sind kompakt und stapeln sich",
+    "- Shop-Preise sind abwechslungsreicher",
+    "- Panels schließen sich mit einem Tipp daneben",
+    "",
+    "## Behoben",
+    "",
+    "- Replays zeigen die Länderflaggen der Spieler",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

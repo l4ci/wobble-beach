@@ -1,0 +1,27 @@
+{
+  "headline": "Version 0.21.0: Zoom level, wardrobe on phones and beach board menus",
+  "extract": "The game has a zoom level for big screens, the wardrobe fits small phones, and more menus use the beach board look.",
+  "body": [
+    "## New",
+    "",
+    "- Zoom level: a slider in a bar at the bottom makes the court smaller on big screens. You see it live and can cancel or save. The level is kept per device, and phones in portrait have no range",
+    "- The leaderboard switch and the profile now have a help tip that explains what hiding does",
+    "",
+    "## Improved",
+    "",
+    "- The wardrobe fits small phones: colours sit in one line beside the buttons, gold and the rarity help show above the figure, a sideways swipe changes the category, and the sheet is taller on short screens",
+    "- Tournament setup and the online pause use the beach board look, and the buttons at the foot of the game over board match the other boards",
+    "- Custom match choices use dropdowns",
+    "- Display settings are grouped: graphics as chips (Clouds, Sun, Sea, Shadows, Particles), plus their own switches for Gimmicks and the FPS counter",
+    "- Popups no longer grow very tall on big desktop screens",
+    "- The quests screen scales with the screen on desktop and reads well at every size",
+    "- The bot difficulty in the event popup uses the same chips as the other settings",
+    "",
+    "## Fixed",
+    "",
+    "- The bottom bar of the main menu is more compact on small and folded phones and takes less room",
+    "- Claiming a live achievement tier that pays no gold works again",
+    "- The bot difficulty in the event popup keeps its label when the popup refreshes",
+    "- Security, performance and server optimisations."
+  ]
+}

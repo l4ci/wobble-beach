@@ -4,7 +4,8 @@ import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '.
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
-import { NEWS, newsText, type NewsEntry } from '../../../src/data/news';
+import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
+import { catalogNewsTexts, shownNewsText } from '../news-texts';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
@@ -648,28 +649,31 @@ function newsPostCase(id: string, title: string, description: string, post: () =
       const entry = post();
       if (!NEWS.includes(entry)) (NEWS as NewsEntry[]).push(entry);   // a synthetic post of this frame only; each case runs in its own page
       model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
-      const news = mountNews(cardRoot(), model.ctx);
+      const news = mountNews(cardRoot(), model.ctx, catalogNewsTexts(SYNTHETIC_TEXTS));
       model.ctx.router.register(news.def, news.el);
       news.open(entry.id);
     },
   };
 }
 const SYNTHETIC_DATE = '2026-01-01';   // older than every real post, so it never changes which post is newest
+/** Texts of the synthetic posts, keyed `<id>.<lang>` as the screen asks for them. */
+const SYNTHETIC_TEXTS = new Map<string, NewsText>();
 const synthetic = (id: string, body: string): NewsEntry => {
   const text = { headline: `Synthetic post ${id}`, extract: 'Synthetic.', body };
-  return { id, date: SYNTHETIC_DATE, de: text, en: text };
+  for (const lang of ['de', 'en']) SYNTHETIC_TEXTS.set(`${id}.${lang}`, text);
+  return { id, date: SYNTHETIC_DATE, langs: ['de', 'en'] };
 };
 
 const newsCase = newsPostCase('news', 'News · oldest post', 'The real News overlay on the oldest post: Older is disabled, Newer is enabled, there is no Close button in the footer.',
   () => OLDEST_NEWS, [
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
-    { state: 'oldest-post', selector: '#m-news-headline', text: () => newsText(OLDEST_NEWS, getLang()).headline },
+    { state: 'oldest-post', selector: '#m-news-headline', text: () => shownNewsText(OLDEST_NEWS, getLang()).headline },
     { state: 'oldest-post', selector: `#m-news-date[datetime="${OLDEST_NEWS.date}"]` },
     { state: 'prev-disabled', selector: '#m-news-prev:disabled .news-label', text: () => t('menu.news.prev') },
   ], ['Stepping is covered by the data helper tests and by tests/visual/news.spec.ts, not shown here.']);
 const newsNewestCase = newsPostCase('news-newest', 'News · newest post', 'The real News overlay on the newest post: Newer is disabled, Older is enabled.',
   () => NEWEST_NEWS, [
-    { state: 'newest-post', selector: '#m-news-headline', text: () => newsText(NEWEST_NEWS, getLang()).headline },
+    { state: 'newest-post', selector: '#m-news-headline', text: () => shownNewsText(NEWEST_NEWS, getLang()).headline },
     { state: 'next-disabled', selector: '#m-news-next:disabled .news-label', text: () => t('menu.news.next') },
     { state: 'next-disabled', selector: '#m-news-prev:not(:disabled) .news-label', text: () => t('menu.news.prev') },
   ]);

@@ -2,6 +2,8 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { NEWS, newestFirst } from '../../src/data/news';
+import { readNewsText } from '../news-posts';
 
 test.use({ locale: 'de-DE' });
 
@@ -66,18 +68,26 @@ test('the Settings Input tab fetches its bindings panel on first show, the card 
   await expect(page.locator('#settings-bindings > *').first()).toBeVisible();
 });
 
-// #2089: the news posts travel with the news screen; a deep link waits for them before it decides between the post and 404.
-test('news and career screens load on their first open, a news link opens its post @desktop', async ({ page }) => {
+// #2089: each news post's text is its own chunk per language, fetched when that post is shown, in the shown language only.
+test('news and career screens load on their first open; a post fetches its own text in the page language only @desktop', async ({ page }) => {
   await boot(page);
-  let requested = false;
-  await page.route('**/assets/news-*.js', async route => { requested = true; await route.continue(); });
+  const fetched: string[] = [];
+  page.on('request', request => {
+    const name = /\/assets\/([\w.-]+)-[\w-]{8}\.js$/.exec(request.url())?.[1];
+    if (name && (/^news/.test(name) || /\.(de|en)$/.test(name))) fetched.push(name);
+  });
+  const newest = newestFirst(NEWS)[0], older = newestFirst(NEWS)[1];
   await expect(page.locator('#m-news')).toHaveCount(0);
-  expect(requested).toBe(false);
+  expect(fetched).toEqual([]);
   await page.locator('#m-news-icon').click();
-  await expect(page.locator('#m-news')).toBeVisible();
-  expect(requested).toBe(true);
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText(newest.id, 'de').headline);
+  expect(fetched.sort()).toEqual(['news', 'news-text', `${newest.id}.de`].sort());
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText(older.id, 'de').headline);
+  expect(fetched.filter(name => /\.(de|en)$/.test(name))).toEqual([`${newest.id}.de`, `${older.id}.de`]);
   await page.goto('/dist/index.html?wblazy=1#/news/hello-world');
   await expectBooted(page, '#m-news');
+  await expect(page.locator('#m-news-headline')).toHaveText(readNewsText('hello-world', 'de').headline);
   await page.goto('/dist/index.html?wblazy=1#/news/no-such-post');
   await expectBooted(page, '#m-notfound');
   await page.goto('/dist/index.html?wblazy=1#/career');

@@ -1,0 +1,20 @@
+{
+  "headline": "Version 0.19.0: Ergebnis und Turnierbaum auf der Strandtafel",
+  "extract": "Ergebnis und Turnierbaum liegen auf der Strandtafel, Bot-Matches starten sofort, und die Bestenliste kennzeichnet vorläufige Plätze.",
+  "body": [
+    "## Verbessert",
+    "",
+    "- Das Ergebnis liegt auf der Strandtafel und zeigt die Match-Statistik noch einmal",
+    "- Der Turnierbaum liegt auf der Strandtafel, wie Pause und Match-Setup",
+    "- Bot-Matches starten für angemeldete Spieler sofort",
+    "- Die Bestenliste kennzeichnet einen Platz aus wenigen Matches als vorläufig. Ein geprüftes Ranked-Ergebnis erscheint auf einer offenen Liste innerhalb von 60 Sekunden",
+    "- Nach einem Ranked-Match startet die nächste Suche mit deiner neuen Wertung",
+    "",
+    "## Behoben",
+    "",
+    "- Der Button „Exit“ im Ergebnis ist so hoch wie die anderen Buttons",
+    "- Die Zahlen in den Belohnungszeilen des Ergebnisses stehen sauber untereinander",
+    "- Vorbereitung für Gold und XP auf dem Server. Für Spieler ändert sich noch nichts",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
