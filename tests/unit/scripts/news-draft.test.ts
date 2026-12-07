@@ -3,7 +3,7 @@ import {
   collapseInternal,
   draftEntry,
   parseNewestSection,
-  renderEntryTs,
+  renderEntryFiles,
 } from '../../../scripts/news-draft-lib.mjs';
 
 const SAMPLE = `# Changelog
@@ -122,20 +122,16 @@ describe('draftEntry edge cases', () => {
   });
 });
 
-describe('renderEntryTs', () => {
-  it('escapes quotes and newlines, no backticks', () => {
+describe('renderEntryFiles', () => {
+  it('writes one index line and one JSON text file per language, the body as lines (#2089)', () => {
     const e = draftEntry(parseNewestSection(SAMPLE));
     e.en.extract = "It's a \"test\"";
-    const ts = renderEntryTs(e);
-    expect(ts).toContain("id: 'v0-10-0'");
-    expect(ts).toContain("It\\'s a");
-    expect(ts).toContain('\\n');
-    expect(ts).not.toContain('`');
-    expect(ts).toContain('TODO: translate');
-    expect(ts.indexOf('    de: {')).toBeGreaterThan(0);
-    expect(ts.indexOf('    de: {')).toBeLessThan(ts.indexOf('    en: {'));
-    expect(ts).toContain("body: [");
-    expect(ts).toContain("].join('\\n'),");
-    expect(ts.split('\n').every((l: string) => !l.includes('\r'))).toBe(true);
+    const { index, files } = renderEntryFiles(e);
+    expect(index).toBe("  { id: 'v0-10-0', date: '2026-11-08', langs: ['de', 'en'] },   // TODO: translate news/v0-10-0.de.json");
+    expect(Object.keys(files)).toEqual(['v0-10-0.de.json', 'v0-10-0.en.json']);
+    const en = JSON.parse(files['v0-10-0.en.json']);
+    expect(en).toEqual({ headline: e.en.headline, extract: "It's a \"test\"", body: e.en.body.split('\n') });
+    expect(JSON.parse(files['v0-10-0.de.json']).headline).toBe(e.de.headline);
+    expect(Object.values(files).every(text => text.endsWith('}\n') && !text.includes('\r'))).toBe(true);
   });
 });

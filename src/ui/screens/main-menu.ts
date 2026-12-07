@@ -4,7 +4,7 @@ import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
-import type { CareerPorts } from './career';
+import type { CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';

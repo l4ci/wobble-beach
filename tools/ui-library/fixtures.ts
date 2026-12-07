@@ -8,6 +8,9 @@ import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../src/config/bindings';
 import { getLang, loadLang, setLang } from '../../src/i18n';
 import { applyI18n } from '../../src/ui/i18n-dom';
+import * as bindingsModule from '../../src/ui/screens/settings-bindings';
+import type { SettingsBindingsModule } from '../../src/ui/screens/settings';
+import type { LazyPart } from '../../src/ui/screens/types';
 import type { FixtureContext } from './types';
 
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
@@ -84,3 +87,6 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     rerender: next => { render = next; },
   };
 }
+
+/** The Settings Input tab's bindings panel, here from the start: the game fetches it when that tab first shows (#2089). */
+export const settingsBindings: LazyPart<SettingsBindingsModule> = { ready: () => bindingsModule, use: then => { then(bindingsModule); } };

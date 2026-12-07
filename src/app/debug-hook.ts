@@ -1,6 +1,6 @@
 import type { BallId } from '../data/balls';
 import type { AppCore } from './core';
-import type { NewsEntry } from '../data/news';
+import type { NewsText } from '../data/news';
 import type { Scene } from '../render/draw';
 import { BALL_STYLES, type BallStyle } from '../render/ball-styles';
 import type { ChannelProfile } from '../net/channel-profile';
@@ -80,7 +80,7 @@ export interface DebugApi {
   /** Forces a gimmick (type, optional fixed x position), e.g. bat or hedgehog at night. */
   spawnGimmick(type: GimmickType, x?: number): void;
   /** News posts for the home panel specs; attached by wiring once the main menu exists (`debug.attach`). */
-  addNews?(entry: NewsEntry): void;
+  addNews?(entry: { id: string; date: string; de: NewsText; en: NewsText }): void;
   /** The live core bootstrap built (host state, repositories, services): specs that drive the real settlement path read and seed it here. */
   core?: AppCore;
 }

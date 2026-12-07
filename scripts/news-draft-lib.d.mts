@@ -11,4 +11,4 @@ export const INTERNAL_KEYWORDS: string[];
 export function parseNewestSection(text: string): ParsedSection;
 export function collapseInternal(bullets: string[], lang?: 'en' | 'de'): string[];
 export function draftEntry(parsed: ParsedSection): DraftEntry;
-export function renderEntryTs(entry: DraftEntry): string;
+export function renderEntryFiles(entry: DraftEntry): { index: string; files: Record<string, string> };

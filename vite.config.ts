@@ -80,6 +80,10 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     // Skin part files load on demand (#2091), one chunk each; a row counts the file with the helper chunks it imports.
     const part = /\/src\/render\/skins\/parts\/([\w-]+)\.ts$/.exec(id)?.[1];
     if (part) return { stage: 'parts', name: part };
+    // News texts (#2089): one chunk per post and language, and the small module that knows their paths.
+    const post = /\/src\/data\/news\/([\w.-]+)\.json$/.exec(id)?.[1];
+    if (post) return { stage: 'screen', name: `news/${post}` };
+    if (id.endsWith('/src/data/news-text.ts')) return { stage: 'screen', name: 'news-text' };
   }
   return undefined;
 };

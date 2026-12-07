@@ -18,7 +18,7 @@ export const fullscreenCases: LibraryCase[] = [{
     ]),
   ],
   async mount(fixture) {
-    const [{ mountSettings }, { settingsFixture }] = await Promise.all([import('../../../src/ui/screens/settings'), import('../fixtures')]);
+    const [{ mountSettings }, { settingsFixture, settingsBindings }] = await Promise.all([import('../../../src/ui/screens/settings'), import('../fixtures')]);
     const state = new URLSearchParams(location.search).get('state') ?? 'supported';
     let active = state === 'active', supported = !state.includes('unsupported'), standalone = state.startsWith('standalone-'), refused = false;
     const listeners = new Set<() => void>();
@@ -32,7 +32,7 @@ export const fullscreenCases: LibraryCase[] = [{
     document.addEventListener('fixture-fullscreen-exit', () => { active = false; listeners.forEach(fn => fn()); });
     document.addEventListener('fixture-fullscreen-state', event => { const value = (event as CustomEvent<string>).detail; active = value === 'active'; supported = !value.includes('unsupported'); standalone = value.startsWith('standalone-'); listeners.forEach(fn => fn()); });
     const model = settingsFixture(fixture, 'default');
-    const settings = mountSettings(fixture.card, { ...model.ctx, fullscreen });
+    const settings = mountSettings(fixture.card, { ...model.ctx, fullscreen }, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
     document.getElementById('settings-tab-display')!.click();

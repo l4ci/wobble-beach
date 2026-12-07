@@ -14,10 +14,9 @@ const WORDS = /(['"`>])[^'"`\n]*\b(Zurück|Spieler|Spiel|Einstellungen|Punkt|Pun
 // Developer text (errors no player ever sees) and stable data IDs are exempt.
 const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s*)?'(?:Orange|Blau|Rot|Gelb|Grün|Lila|Pink|Türkis|Weiß|Schwarz)'/];
 
-// data/news.ts: editorial content (de/en posts), not UI text.
 // Stable save IDs (colour and variant names) and developer checks of the skin parts; display text goes through colorLabel/variantName.
 // data/rarity.ts: COLOR_TIER keys are the same stable colour/variant IDs, not display labels.
-const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'data/rarity.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts', 'data/news.ts']);
+const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'data/cosmetic-records.ts', 'data/rarity.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts']);
 
 const germanLines = (rel: string): string[] => {
   const lines = stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)));

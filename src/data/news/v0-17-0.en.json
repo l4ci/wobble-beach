@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.17.0: Over a hundred new cosmetics and patterned skins",
+  "extract": "More than a hundred new cosmetics, 18 patterned skins, a Seasonal shop tab and a calmer Purist mode.",
+  "body": [
+    "## New",
+    "",
+    "- 107 new cosmetics: hats, hair, outfits, faces and eight new balls, from a knight helmet to a pumpkin ball",
+    "- Seasonal pieces sit in a new Seasonal shop tab while you can buy them",
+    "- 18 patterned skins, from zebra and tiger to sunset, 200 gold each. Bots wear them too",
+    "- An Equip button in the wardrobe",
+    "- Purist mode turns the beach gimmicks off and hides gold",
+    "- Two bots play on the beach behind the welcome panel",
+    "- Quests show a live countdown to their reset",
+    "",
+    "## Improved",
+    "",
+    "- Gold looks the same everywhere, and tapping it in the main menu opens the shop",
+    "- Panels have a centred close button, more room and clearer tooltips",
+    "- The profile is tidier, and achievements can be filtered",
+    "- Credits moved to Settings, under About",
+    "- Hats and hair follow the shape of the head",
+    "",
+    "## Fixed",
+    "",
+    "- Paused online matches count in your stats",
+    "- Security, performance and server optimisations."
+  ]
+}

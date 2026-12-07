@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.11.0: new looks and news",
+  "extract": "Ten new cosmetics, a Random pick for ball and colour, and a news panel on the home screen.",
+  "body": [
+    "## New",
+    "",
+    "- Ten new cosmetics, including nerd glasses, a monocle, a scarf, a space suit and a pompadour",
+    "- Random colour and Random ball: the wardrobe has a Random tile for each",
+    "- This news panel on the home screen",
+    "- Smoother ball and blob motion, also on 120 Hz screens",
+    "- Each player picks exactly one input device",
+    "- The pause screen lists every rule you changed",
+    "",
+    "## Improved",
+    "",
+    "- A slimmer reward card after the match",
+    "- The ball keeps its look until the next serve",
+    "- An agreed online forfeit now counts toward the win streak",
+    "",
+    "## Fixed",
+    "",
+    "- A handful of small bugs in tournament colours, gold after Turbo matches and failed account deletion",
+    "- Security, performance and server optimisations."
+  ]
+}

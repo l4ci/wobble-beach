@@ -1,0 +1,30 @@
+{
+  "headline": "Version 0.27.0: klarerer Shop, leichteres Tippen, Replays ohne Leiste",
+  "extract": "Ein klarer Hinweis im Shop, wenn alles gekauft ist, größere Tippflächen auf dem Handy und Replays ohne Steuerleiste.",
+  "body": [
+    "## Neu",
+    "",
+    "- Replays: Blende die Steuerleiste aus, um das ganze Feld zu sehen, und hol sie mit einem Druck zurück",
+    "- Shop: Ein komplett gekaufter Tab oder ein fertiges Set zeigt das jetzt mit einem Symbol an, der Countdown bleibt bei Saison-Tabs stehen. Ist der ganze Shop gekauft, siehst du denselben Hinweis",
+    "- Shop: Saison-Tabs folgen „Besitz im Shop zeigen“ wie der Neu-Tab",
+    "",
+    "## Verbessert",
+    "",
+    "- Auf Handy und Tablet reagieren Schließen-Knöpfe, Hilfe-Knöpfe, Chips, Schalter, Tabs und Links auf eine größere Fläche. Sichtbar ändert sich nichts",
+    "- Dialoge und Spielanleitungen nutzen dieselbe runde Schrift wie das übrige Spiel",
+    "- Fenster schließen ruhiger, als sie sich öffnen. Der Turnierbaum blendet an den Scroll-Kanten aus. Replay-Einträge stehen in eigenen Zeilen",
+    "- Zahlen stehen sauber untereinander: Wertungen in der Rangliste, Quest-Münzen und der Zoom-Wert. Wertungen und m:ss-Zeiten sehen auf jedem Bildschirm gleich aus",
+    "- Schalter bewegen sich weicher. Lange Texte in News und Einstellungen brechen gleichmäßiger um",
+    "- Konto-Mails kommen in der Sprache, die das Spiel gezeigt hat",
+    "",
+    "## Behoben",
+    "",
+    "- Fertige Sets zählen in der laufenden Statistik nur einmal",
+    "- Abgelaufene Quests melden kein Gold mehr",
+    "- Hat ein Spielstand Fortschritt und der andere keinen, behält das Spiel ohne Nachfrage den mit Fortschritt",
+    "- Willkommens-Meldungen warten, bis das Vollbild-Angebot geschlossen ist",
+    "- Im Querformat bleiben die Start-Knöpfe des ersten Bildschirms sichtbar",
+    "- Das Play-Symbol wippt nicht mehr, wenn reduzierte Bewegung an ist",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

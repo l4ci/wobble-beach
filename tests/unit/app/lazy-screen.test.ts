@@ -136,4 +136,61 @@ describe('lazy screens (#1878)', () => {
     expect(mount).toHaveBeenCalledTimes(1);
     expect(built).toHaveBeenCalledTimes(1);
   });
+
+  describe('parts: content behind a hidden tab (#2089)', () => {
+    it('fetches nothing until used, then runs the use once the module arrived and answers ready', async () => {
+      const { lazy } = setup();
+      const module = vi.fn(() => Promise.resolve({ name: 'bindings' }));
+      const part = lazy.part(module);
+      expect(module).not.toHaveBeenCalled();
+      expect(part.ready()).toBeNull();
+      const used: string[] = [];
+      part.use(m => used.push(m.name));
+      expect(used).toEqual([]);
+      await settle();
+      expect(used).toEqual(['bindings']);
+      expect(part.ready()).toEqual({ name: 'bindings' });
+      part.use(m => used.push(m.name + ' again'));
+      expect(used).toEqual(['bindings', 'bindings again']);
+      expect(module).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a failed fetch with the same retry as a screen', async () => {
+      const { lazy, failures } = setup();
+      let fail = true;
+      const part = lazy.part(() => fail ? Promise.reject(new Error('chunk')) : Promise.resolve(1));
+      const used: number[] = [];
+      part.use(n => used.push(n));
+      await settle();
+      expect(failures).toHaveLength(1);
+      fail = false;
+      failures[0]();
+      await settle();
+      expect(used).toEqual([1]);
+    });
+
+    it('tells `arrived` once when the module first arrives, whatever fetched it', async () => {
+      const { lazy } = setup();
+      const arrived = vi.fn();
+      const part = lazy.part(() => Promise.resolve('m'), arrived);
+      lazy.warm();
+      await settle();
+      part.use(() => {});
+      await lazy.preload();
+      expect(arrived).toHaveBeenCalledExactlyOnceWith('m');
+    });
+
+    it('is fetched by warm and preload like a screen', async () => {
+      const { lazy } = setup();
+      const module = vi.fn(() => Promise.resolve('m'));
+      const part = lazy.part(module);
+      lazy.warm();
+      await settle();
+      expect(module).toHaveBeenCalledTimes(1);
+      const other = lazy.part(() => Promise.resolve('o'));
+      await lazy.preload();
+      expect(part.ready()).toBe('m');
+      expect(other.ready()).toBe('o');
+    });
+  });
 });

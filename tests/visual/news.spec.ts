@@ -3,12 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, PRESET_NEWS_READ } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
-import { NEWS, newestFirst } from '../../src/data/news';
+import { newestFirst } from '../../src/data/news';
+import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 
 const BUILD = '/dist/index.html?wbdebug=1';
 // The posts come from the news data; `newestFirst` in src/data/news.ts is the one rule for which is newest. No test names a post id.
-const POSTS = newestFirst(NEWS);   // newest first
+const POSTS = newestFirst(NEWS_POSTS);   // newest first
 const NEWEST_POST = POSTS[0], OLDEST_POST = POSTS[POSTS.length - 1], MIDDLE_POST = POSTS[Math.floor(POSTS.length / 2)];
 const ENTRY = OLDEST_POST.id, MIDDLE = MIDDLE_POST.id;
 const NEWEST_HEADLINE = NEWEST_POST.en.headline, ENTRY_HEADLINE = OLDEST_POST.en.headline;
