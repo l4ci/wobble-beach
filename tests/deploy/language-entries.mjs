@@ -180,6 +180,29 @@ try {
     assert.equal(await page.locator('h1').textContent(), title);
     assert.equal(await page.locator('script').count(), 0, `${path} needs no script`);
   }
+  // robots.txt and sitemap.xml (#2129): served as files with the static cache header, not as the 404 page.
+  const robots = await fetch(`${origin}/robots.txt`);
+  assert.equal(robots.status, 200, '/robots.txt is served');
+  assert.match(robots.headers.get('content-type'), /^text\/plain/);
+  assert.equal(robots.headers.get('cache-control'), 'public, max-age=86400, must-revalidate');
+  assert.match(await robots.text(), /^Sitemap: https:\/\/wobble-beach\.gg\/sitemap\.xml$/m);
+  const sitemap = await fetch(`${origin}/sitemap.xml`);
+  assert.equal(sitemap.status, 200, '/sitemap.xml is served');
+  assert.match(sitemap.headers.get('content-type'), /xml/);
+  assert.equal(sitemap.headers.get('cache-control'), 'public, max-age=86400, must-revalidate');
+  const urls = [...(await sitemap.text()).matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, body]) => ({
+    loc: /<loc>([^<]+)<\/loc>/.exec(body)[1],
+    alternates: [...body.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g)].map(m => `${m[1]} ${m[2]}`).sort(),
+  }));
+  assert.equal(urls.length, 1 + LANGS.length + 4, 'root, every language page and the four legal pages');
+  // Every listed URL is a served page whose canonical and hreflang links are exactly the sitemap's.
+  for (const { loc, alternates } of urls) {
+    const res = await fetch(`${origin}${new URL(loc).pathname}`);
+    assert.equal(res.status, 200, loc);
+    const head = await res.text();
+    assert.equal(/<link rel="canonical" href="([^"]+)">/.exec(head)?.[1], loc, `${loc} canonical`);
+    assert.deepEqual([...head.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => `${m[1]} ${m[2]}`).sort(), alternates, `${loc} alternates`);
+  }
   // The static page in a real browser with scripts: language by path prefix, and the 0 spins on click.
   const live = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
   const nf = await live.newPage();
