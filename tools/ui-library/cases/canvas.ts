@@ -62,8 +62,9 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
   const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
   match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 1]; match.setScores = [[15, 9], [11, 15]];
   const skin = resolveSkin(DEFAULT_SKIN_REF);
+  const { drawHudLayer } = await import('../../../src/render/hud');   // the HUD comes with the game-view chunk in the app (#2088)
   const scene: import('../../../src/render/draw').Scene = {
-    match, view, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
+    match, view, drawHud: drawHudLayer, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
     showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
     rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
     fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
@@ -113,6 +114,7 @@ export const canvasHudLive: LibraryCase = {
       import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'), import('../../../src/sim/match'),
       import('../../../src/sim/rng'), import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
     ]);
+    const { drawHudLayer } = await import('../../../src/render/hud');   // the HUD comes with the game-view chunk in the app (#2088)
     const grid = sheet('HUD states'), skin = resolveSkin(DEFAULT_SKIN_REF);
     const build = (state: (typeof HUD_STATES)[number]): Scene => {
       // Dark player colours (#1838): Schwarz and Navy text takes the readable tint; the set diamonds keep the raw colour.
@@ -137,7 +139,7 @@ export const canvasHudLive: LibraryCase = {
       if (state === 'score-pulse') hudState.showScoreFx(hud, 0);
       if (state === 'dark-player') { hudState.showScoreFx(hud, 0); hudState.showZoom(hud, 'NICE!', '#2a2d3a'); }
       return {
-        match, view: fullView(0.5), hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
+        match, view: fullView(0.5), drawHud: drawHudLayer, hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3,
           ...(state === 'time-left' || state === 'time-next-point' ? { timeLimit: 120 * 60 } : {}), ...(state === 'time-left' || state === 'catch-up' || state === 'dark-player' ? { catchUp: true } : {}), ...(state === 'speed-up' ? { speedUp: true } : {}) }, fx: { ...BACKDROP_FX },
@@ -567,8 +569,9 @@ export const canvasInterpolation: LibraryCase = {
     const previous = snapshotPositions(match);
     match.frame++; match.ball.x += 24; match.ball.ang += 0.8; match.blobs[0].cos.wob = 0.2;
     const skin = resolveSkin(DEFAULT_SKIN_REF);
+    const { drawHudLayer } = await import('../../../src/render/hud');   // the HUD comes with the game-view chunk in the app (#2088)
     const scene: Scene = {
-      match, view: fullView(0.5), hud: createHud(), names: ['Ada', 'Bo'], levels: [null, null], countries: [null, null],
+      match, view: fullView(0.5), drawHud: drawHudLayer, hud: createHud(), names: ['Ada', 'Bo'], levels: [null, null], countries: [null, null],
       showLevel: false, streak: undefined, rng: seededRng(490), trailIntensity: 0,
       rules: { mode: '2p', ballR: 28, sets: 1, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
       fx: { ...BACKDROP_FX },

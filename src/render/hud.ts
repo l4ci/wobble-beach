@@ -290,10 +290,9 @@ function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomF
   font(resultSize); inkText(ctx, result, 0, y + 6, '#fff');
 }
 
-export function drawFpsOverlay(ctx: CanvasRenderingContext2D, view: View, fpsShown: number, frameMs: number): void {
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  const txt = `${fpsShown} FPS · ${frameMs.toFixed(1)} ms`;
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineJoin = 'round'; ctx.strokeText(txt, 10, 10);
-  ctx.fillStyle = fpsShown >= 55 ? '#9f9' : fpsShown >= 30 ? '#ffd21f' : '#ff6b6b'; ctx.fillText(txt, 10, 10);
+/** The HUD over the court. Zoomed out (#1559), score, names and announcements keep the unzoomed fit; the court, its players and the ball preview stay in `view`. Expects the court transform on `ctx`. */
+export function drawHudLayer(ctx: CanvasRenderingContext2D, scene: HudScene & { hudView?: View }): void {
+  const { view } = scene, hud = scene.hudView;
+  if (!hud || (hud.s === view.s && hud.ox === view.ox && hud.oy === view.oy)) { drawHUD(ctx, scene); return; }
+  setViewTransform(ctx, hud); drawHUD(ctx, { ...scene, view: hud, courtView: view });
 }

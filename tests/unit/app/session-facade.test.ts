@@ -125,3 +125,62 @@ describe('session facade match start tracking', () => {
     expect(() => f.facade.newGame()).not.toThrow();
   });
 });
+
+describe('session facade: game-view code (#2088)', () => {
+  function withView() {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    const log: string[] = [];
+    const op = (name: string) => vi.fn(() => { log.push(name); return true; });
+    const game = { newGame: op('newGame'), pauseGame: op('pauseGame'), resumeGame: op('resumeGame'), startOrRestart: op('startOrRestart'), startMatch: op('startMatch'),
+      toMainMenu: op('toMainMenu'), showTournament: op('showTournament') } as unknown as SessionOps;
+    let ready = false;
+    const loads: { resolve(): void; reject(e: unknown): void }[] = [];
+    const failed = vi.fn<(retry: () => void, repeated: boolean) => void>();
+    const view = { ready: () => ready, load: () => new Promise<void>((resolve, reject) => { loads.push({ resolve: () => { ready = true; resolve(); }, reject }); }), failed };
+    const waits: boolean[] = [];
+    const facade = createSessionFacade({ app, deps: () => ({}) as never, navigation: () => ({ changed: () => {} }), game,
+      rerollAfterQuit: () => {}, afterMainMenu: () => {}, startWait: on => { waits.push(on); }, view });
+    return { app, facade, log, loads, failed, waits, setReady: (r: boolean) => { ready = r; } };
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it.each(['newGame', 'startMatch', 'showTournament'] as const)('%s waits behind the start-wait layer until the game view arrived, then goes ahead', async name => {
+    const f = withView();
+    if (name === 'newGame') expect(f.facade.newGame()).toBe(false); else f.facade[name]();
+    expect(f.log).toEqual([]);
+    expect(f.waits).toEqual([true]);
+    expect(f.facade.starting()).toBe(true);
+    f.loads[0].resolve(); await settle();
+    expect(f.log).toEqual([name]);
+    expect(f.waits).toEqual([true, false]);
+  });
+  it('starts at once without the layer once the game view is there', () => {
+    const f = withView(); f.setReady(true);
+    expect(f.facade.newGame()).toBe(true);
+    expect(f.waits).toEqual([]);
+  });
+  it('drops a waiting start that was cancelled or overtaken while the code loaded', async () => {
+    const f = withView();
+    f.facade.newGame(); f.facade.cancelStart();
+    f.loads[0].resolve(); await settle();
+    expect(f.log).toEqual([]);
+    const g = withView();
+    g.facade.startMatch(); g.app.session.mode = 'online';
+    g.loads[0].resolve(); await settle();
+    expect(g.log).toEqual([]);
+  });
+  it('a failed load takes the layer down and offers a retry; a failed retry says so', async () => {
+    const f = withView();
+    f.facade.startMatch();
+    f.loads[0].reject(new Error('offline')); await settle();
+    expect(f.waits).toEqual([true, false]);
+    expect(f.failed).toHaveBeenCalledWith(expect.any(Function), false);
+    f.failed.mock.calls[0][0]();
+    expect(f.waits).toEqual([true, false, true]);
+    f.loads[1].reject(new Error('gone')); await settle();
+    expect(f.failed).toHaveBeenLastCalledWith(expect.any(Function), true);
+    f.failed.mock.calls[1][0]();
+    f.loads[2].resolve(); await settle();
+    expect(f.log).toEqual(['startMatch']);
+  });
+});

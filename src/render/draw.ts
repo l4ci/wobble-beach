@@ -11,7 +11,7 @@ import type { MenuBall } from './menu-ball';
 import { drawBlob } from './blob';
 import { daytimeLook } from './daytime';
 import { drawSandGimmicks } from './gimmicks';
-import { drawHUD, setViewTransform, type HudRules, type HudScene } from './hud';
+import type { HudRules, HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
 import type { View } from './view';
@@ -26,6 +26,8 @@ export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' 
 }
 /** Complete read-only input of one rendered frame; the host assembles it each frame. `rng` is only for per-frame visual flicker (rocket flame, HUD shake), never for spawning state. */
 export interface Scene extends HudScene {
+  /** Draws the HUD over the court (`drawHudLayer`, game-view chunk #2088); absent: no HUD, as in the menu. */
+  drawHud?: (ctx: CanvasRenderingContext2D, scene: Scene) => void;
   rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
   /** Time of day of the set (noon in the menu). */
@@ -119,16 +121,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
   drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
-  if (!scene.attract) drawHudLayer(ctx, scene);
+  if (!scene.attract) scene.drawHud?.(ctx, scene);
   if (scene.veil) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `rgba(8,16,32,${Math.min(1, scene.veil)})`; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
-}
-
-/** The HUD over the court. Zoomed out (#1559), score, names and announcements keep the unzoomed fit; the court, its players and the ball preview stay in `view`. Expects the court transform on `ctx`. */
-export function drawHudLayer(ctx: CanvasRenderingContext2D, scene: HudScene & { hudView?: View }): void {
-  const { view } = scene, hud = scene.hudView;
-  if (!hud || (hud.s === view.s && hud.ox === view.ox && hud.oy === view.oy)) { drawHUD(ctx, scene); return; }
-  setViewTransform(ctx, hud); drawHUD(ctx, { ...scene, view: hud, courtView: view });
 }

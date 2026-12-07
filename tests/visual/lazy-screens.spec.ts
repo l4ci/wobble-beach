@@ -52,6 +52,45 @@ test('a screen that fails to load says so, and a tap on the notice tries again @
   await expect(page.locator('#m-shop')).toBeVisible();
 });
 
+// The game view (#2088): match-only code in its own chunk, fetched with the first match when the idle prefetch has not run.
+// `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
+const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;
+async function startBotMatch(page: Page) {
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await page.click('#m-play');
+}
+
+test('the first match waits for the game view behind the start wait, then starts @desktop', async ({ page }) => {
+  await boot(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let requested = false;
+  await page.route(GAME_VIEW, async route => { requested = true; await held; await route.continue(); });
+  await startBotMatch(page);
+  await expect.poll(() => requested).toBe(true);
+  await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  release();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
+});
+
+test('a game view that fails to load says so, and a tap on the notice starts the match @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await boot(page);
+  await page.route(GAME_VIEW, route => route.abort('internetdisconnected'));
+  await startBotMatch(page);
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  await page.unroute(GAME_VIEW);
+  await notice.click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+});
+
 // #2089: the Settings card and its tab row are in the first load; the Input tab's bindings panel is fetched when that tab first shows.
 test('the Settings Input tab fetches its bindings panel on first show, the card and tab row draw at once @desktop', async ({ page }) => {
   await boot(page);

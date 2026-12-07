@@ -92,12 +92,12 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    ...decl('feedback-start-wait'), presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · live match start waits for its ticket', group: 'Feedback',
-    description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540) a layer takes every click and key; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages.',
+    ...decl('feedback-start-wait'), presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · a match start waits for its ticket or the game view', group: 'Feedback',
+    description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540), or a start waits for the game-view code (#2088: the first match of a visit, before the idle prefetch arrived), a layer takes every click and key; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages. A failed game-view load takes the layer down and shows the load-failed toast of the lazy screens (app/load-failed.ts).',
     sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
     owners: ['global'],
     capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
-    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is LocalTickets.start, tested in tests/unit/app/local-tickets-start.test.ts; the session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).'],
+    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is LocalTickets.start, tested in tests/unit/app/local-tickets-start.test.ts; the session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).', 'The game-view wait, its cancel and its retry are the session facade\'s, tested in tests/unit/app/session-facade.test.ts.'],
     expectations: [
       { state: 'waiting', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden]) .ws-msg span' },
       { state: 'input-blocked', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden])', also: '#fb-wait-start' },

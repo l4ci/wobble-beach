@@ -47,7 +47,7 @@ The build writes `.vite/first-load.json` from the import graph. The check splits
 | Stage | One row per | Counts |
 | --- | --- | --- |
 | `menu` (S1) | document and browser language: every root visit and every language URL in every browser language | HTML, entry, bootstrap, wiring and their static imports, startup language tables and fallbacks, chunk CSS, HTML preloads, fonts the page draws |
-| `game-view` (S2) | game-view chunk (`GAME_VIEW_MODULES` in `vite.config.ts`; none until #2088) | the chunk, its static imports and CSS, minus the menu's entry and boot chunks |
+| `game-view` (S2) | game-view chunk (`GAME_VIEW_MODULES` in `vite.config.ts`: `src/app/game-view.ts`, match-only code loaded behind the start wait, #2088) | the chunk, its static imports and CSS, minus the menu's entry and boot chunks |
 | `screen` (S3) | lazy screen (`src/ui/screens/<name>.ts` behind a dynamic import) | same, per screen; a chunk two screens share counts in both |
 | `language` (S4) | language table | the table chunk and its imports outside the menu's entry and boot chunks |
 | `parts` (S5) | skin part file (`src/render/skins/parts/<name>.ts`, loaded on demand since #2091) | the part chunk and the helper chunks it imports, minus the menu's entry and boot chunks |
