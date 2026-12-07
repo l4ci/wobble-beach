@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <title>catalog item images</title>
 <script type="module">
+  import { loadAllSkinParts } from '/src/render/skins/registry.ts';
   import { ITEMS } from '/src/data/items.ts';
   import { BALL_ITEMS } from '/src/data/balls.ts';
   import { COLOR_NAMES, texturedColor } from '/src/data/colors.ts';
@@ -10,5 +11,6 @@
     ...COLOR_NAMES.filter(texturedColor).map(color => ({ id: `color:${color}`, part: `color:${color}` })),
     ...BALL_ITEMS.map(({ id }) => ({ id, part: id }))];
   window.__itemImage = (id) => renderItemImage(id).toDataURL('image/png');
+  await loadAllSkinParts();   // parts load on demand in the game (#2091); asset checks draw them all
   window.__ready = true;
 </script>

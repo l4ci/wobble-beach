@@ -17,6 +17,7 @@ const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.waitForFunction(() => window.__ready === true);
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/standard-faces.json', import.meta.url), 'utf8'));
 const hash = pixels => createHash('sha256').update(Buffer.from(pixels)).digest('hex');
 

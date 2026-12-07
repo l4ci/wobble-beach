@@ -45,6 +45,13 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   startWait?(waiting: boolean): void;
   /** Opens the career screen (#1852). Absent: a complete career's "New round" replays its last opponent. */
   openCareer?(): void;
+  /**
+   * Skin parts a fresh match may draw (#2091: random bot looks, profiles, a career opponent): null when all are loaded, else
+   * the load to wait for. A fresh start waits for it like for a ticket, then goes ahead unless the session moved on. Absent: never waits.
+   */
+  skinParts?(): Promise<void> | null;
+  /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
+  partsFailed?(retry: () => void): void;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -75,21 +82,38 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * A signed-in match start in a ticket mode asks `LocalTickets.start` once: go ahead now (on a ticket, without one, or paying
    * nothing), or wait (#1540). While it waits the host blocks input; the start goes ahead only if the session did not move on.
    */
-  const start = (run: (deps: SessionDeps) => void): void => {
-    if (waiting !== null) return;
-    const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
-    if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
+  /** Holds input while `until` settles, then runs `then` unless the wait was cancelled or the session moved on; a rejection starts nothing. */
+  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}): void => {
     const token = {}, before = sessionKey();
     waiting = token; d.startWait?.(true);
-    const finish = (): void => {
+    const finish = (ok: boolean): void => {
       if (waiting !== token) return;   // cancelled meanwhile
       endWait();
       if (sessionKey() !== before) return;   // the session moved on (an online match opened): this start is void
-      run(depsFor(tickets!.startAfterWait(snapshot())));
+      if (ok) then(); else onFail();
     };
-    // `until` never rejects; a rejection would still end the wait and start
-    void answer.until.then(finish, finish);
+    void until.then(() => finish(true), () => finish(false));
   };
+  /**
+   * Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing
+   * and offers a retry of this same start, which does nothing once the session has moved on (no second career climb).
+   */
+  const withParts = (run: () => void): void => {
+    if (waiting !== null) return;
+    const parts = d.skinParts?.() ?? null;
+    if (!parts) { run(); return; }
+    hold(parts, run, () => {
+      const key = sessionKey();
+      d.partsFailed?.(() => { if (sessionKey() === key) withParts(run); });
+    });
+  };
+  const start = (run: (deps: SessionDeps) => void): void => withParts(() => {
+    const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
+    if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
+    // `until` never rejects; a rejection would still end the wait and start
+    const after = (): void => run(depsFor(tickets!.startAfterWait(snapshot())));
+    hold(answer.until, after, after);
+  });
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
@@ -110,6 +134,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });
+      else if (over) withParts(() => { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); });
       else { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); }
     },
     startMatch(): void {

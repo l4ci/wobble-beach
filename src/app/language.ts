@@ -1,4 +1,4 @@
-import { detectLang, getLang, isLoaded, languageFromPath, loadLangWithFallback, onLangChange, setLang } from '../i18n';
+import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange, setLang } from '../i18n';
 import { langPath } from '../i18n/registry';
 import type { BrowserLanguages } from '../i18n/registry';
 import type { Lang } from '../i18n';
@@ -59,7 +59,7 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
     const current = ++generation;
     // The old language stays on screen until the new table has arrived; an offline switch changes and saves nothing.
     if (!isLoaded(lang)) {
-      try { await loadLangWithFallback(lang); } catch { return false; }
+      try { await loadLang(lang); } catch { return false; }
       if (current !== generation) return false;
     }
     d.session.lang = lang;
@@ -75,7 +75,7 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
     applyFromUrl(lang: Lang) {
       const current = ++generation;
       if (isLoaded(lang)) { setLang(lang); return; }
-      void loadLangWithFallback(lang).then(() => { if (current === generation) setLang(lang); }, () => undefined);
+      void loadLang(lang).then(() => { if (current === generation) setLang(lang); }, () => undefined);
     },
   });
 }
@@ -83,6 +83,6 @@ export function createSetLanguage(d: { session: { lang: Lang | null }; saveSetti
 /** Sets the language (browser detection at start, stored choice after loading, selector). */
 export async function applyLanguage(saved: Lang | null, browser: BrowserLanguages = navigator.languages?.length ? navigator.languages : navigator.language, urlLang: Lang | null = null): Promise<void> {
   const lang = resolveLang(saved, browser, urlLang);
-  await loadLangWithFallback(lang);
+  await loadLang(lang);
   setLang(lang);
 }

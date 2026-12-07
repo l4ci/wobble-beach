@@ -9,7 +9,7 @@ import { ICE_SERVERS } from '../../../src/config/net';
 import { fakeSignaling } from '../net/fake-webrtc';
 
 const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '3600:random', credential: 'derived' }];
-function setup({ waitCertificate = false, allowTurn = true } = {}) {
+function setup({ waitCertificate = false, allowTurn = true, skinParts = undefined as (() => Promise<void> | null) | undefined } = {}) {
   let resolve!: (certificate: RTCCertificate | null) => void;
   const certificate = vi.fn(() => new Promise<RTCCertificate | null>(r => { resolve = r; }));
   const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
@@ -18,6 +18,7 @@ function setup({ waitCertificate = false, allowTurn = true } = {}) {
   const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal', iceServers: ICE_SERVERS, allowTurn,
     build: () => 'test', now: Date.now, rng: seededRng(2),
     openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
+    ...(skinParts ? { skinParts } : {}),
     net: { connectSignaling, connectPeer, ...(waitCertificate ? { certificate } : {}) } });
   return { svc, app, certificate, connectPeer, connectSignaling, resolve: (cert: RTCCertificate | null = null) => resolve(cert) };
 }
@@ -53,6 +54,15 @@ describe('signaling ICE configuration', () => {
     expect(t.connectPeer.mock.calls[0][0]).toMatchObject({ role, iceServers: ICE_SERVERS, iceServerSource: 'fallback', certificate: cert,
       timeoutMs: role === 'host' ? 300000 : 15000 });
     expect(globalThis.fetch).not.toHaveBeenCalled();
+    t.svc.leave();
+  });
+
+  it.each(['host', 'guest', 'quick'] as const)('%s loads the skin parts an opponent may wear before it connects (#2091)', async role => {
+    let loaded!: () => void;
+    const t = setup({ skinParts: () => new Promise<void>(r => { loaded = r; }) }); start(t, role);
+    expect(t.connectPeer).not.toHaveBeenCalled();
+    loaded(); await vi.advanceTimersByTimeAsync(0);
+    expect(t.connectPeer).toHaveBeenCalledTimes(1);
     t.svc.leave();
   });
 

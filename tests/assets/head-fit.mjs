@@ -162,6 +162,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   after(async () => { await browser.close(); await server.close(); });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`);
+  await page.waitForFunction(() => window.__ready === true);
 
   const expected = JSON.parse(readFileSync(new URL('../fixtures/head-item-placement.json', import.meta.url), 'utf8'));
   const actual = await measureHeadPixels(page);

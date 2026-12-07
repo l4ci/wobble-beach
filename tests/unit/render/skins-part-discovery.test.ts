@@ -30,7 +30,9 @@ async function loadParts(): Promise<Record<string, SkinPart>> {
     server: { middlewareMode: true, watch: null, ws: false },
   });
   try {
-    return (await server.ssrLoadModule('/src/render/skins/registry.ts')).PARTS as Record<string, SkinPart>;
+    const registry = await server.ssrLoadModule('/src/render/skins/registry.ts');
+    await registry.loadAllSkinParts();   // parts load on demand (#2091); loading them all discovers every file
+    return registry.PARTS as Record<string, SkinPart>;
   } finally {
     await server.close();
   }

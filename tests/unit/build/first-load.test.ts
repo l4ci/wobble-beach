@@ -12,11 +12,11 @@ const bundle = {
 };
 
 describe('first-load build manifest', () => {
-  it('includes fallbacks and differing browser/URL languages without loading every table', () => {
+  it('loads only the browser and URL languages, never the fallback pair (#2090)', () => {
     expect(startupLanguages('de')).toEqual(['de']);
     expect(startupLanguages('en')).toEqual(['en']);
-    expect(startupLanguages('es')).toEqual(['es', 'de', 'en']);
-    expect(startupLanguages('fr', 'pl')).toEqual(['fr', 'pl', 'de', 'en']);
+    expect(startupLanguages('es')).toEqual(['es']);
+    expect(startupLanguages('fr', 'pl')).toEqual(['fr', 'pl']);
     expect(startupLanguages('en', 'de')).toEqual(['en', 'de']);
   });
   it('follows static imports once, including cycles, and respects already-loaded entry chunks', () => {
