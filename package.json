@@ -37,7 +37,7 @@
     "check:ui-library": "node scripts/check-ui-library.mjs",
     "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts",
     "test:assets": "node --test --test-concurrency=4 tests/assets/*.test.mjs",
-    "test:deploy": "node --test tests/deploy/backup.test.mjs && node tests/deploy/third-party-notices.mjs && node tests/deploy/language-entries.mjs && node tests/deploy/caddyfile-mutation.mjs",
+    "test:deploy": "node --test tests/deploy/backup.test.mjs && node tests/deploy/third-party-notices.mjs && node tests/deploy/language-entries.mjs && node tests/deploy/caddyfile-mutation.mjs && node tests/deploy/edge-redirects.mjs",
     "test:deploy:build": "pnpm build --outDir tests/visual/__out__/deploy-dist && LANGUAGE_DIST=tests/visual/__out__/deploy-dist pnpm test:deploy",
     "test:suites": "pnpm check:ui-library && pnpm test:ui-library && pnpm test:accounts && pnpm test:assets && pnpm test:deploy:build",
     "gate": "node scripts/gate.mjs",

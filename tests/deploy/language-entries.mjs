@@ -102,9 +102,19 @@ try {
       assert.match(res.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : asset.endsWith('.css') ? /css/ : /^font\//);
       assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
     }
-    const index = await fetch(`${origin}/${lang}/index.html`);
-    assert.equal(index.headers.get('cache-control'), 'no-cache');
+    // #2133 AC-2: the index.html spelling is a duplicate URL; one 301 to the directory, query kept.
+    const index = await fetch(`${origin}/${lang}/index.html?room=K7QD`, { redirect: 'manual' });
+    assert.equal(index.status, 301, `/${lang}/index.html redirects permanently`);
+    assert.equal(index.headers.get('location'), `/${lang}/?room=K7QD`);
   }
+  for (const [path, directory] of [['/index.html', '/'], ['/impressum/index.html', '/impressum/'], ['/privacy/index.html', '/privacy/']]) {
+    const index = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(index.status, 301, `${path} redirects permanently`);
+    assert.equal(index.headers.get('location'), directory);
+  }
+  // The API keeps its own paths: no index.html redirect under /api/.
+  assert.equal((await fetch(`${origin}/api/x/index.html`, { redirect: 'manual' })).status, 200);
+  assert.equal(forwarded, '/x/index.html', '/api/*/index.html reaches the API unchanged');
   assert.equal((await fetch(origin)).headers.get('cache-control'), 'no-cache');
   for (const path of ['/', ...LANGS.map(lang => `/${lang}/`)]) {
     const preview = await fetch(`${origin}${path}?room=K7QD`, { headers: { 'User-Agent': 'Twitterbot' } });

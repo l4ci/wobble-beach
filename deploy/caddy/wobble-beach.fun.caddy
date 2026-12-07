@@ -4,11 +4,14 @@
 # DNS for wobble-beach.gg and www.wobble-beach.gg must point to Eve.
 # The old .fun names still resolve to Eve. They redirect to the new origin.
 # A site block without `log` also keeps these hosts out of the edge default access log (#1401).
-wobble-beach.fun, www.wobble-beach.fun {
+# Explicit http:// addresses (#2133): the plain-HTTP request gets the one 301 to the origin, not Caddy's automatic
+# 308 to https first. The https:// addresses keep their managed certificates.
+# Tested by tests/deploy/edge-redirects.mjs (`pnpm test:deploy`).
+http://wobble-beach.fun, https://wobble-beach.fun, http://www.wobble-beach.fun, https://www.wobble-beach.fun {
 	redir https://wobble-beach.gg{uri} permanent
 }
 
-www.wobble-beach.gg {
+http://www.wobble-beach.gg, https://www.wobble-beach.gg {
 	redir https://wobble-beach.gg{uri} permanent
 }
 

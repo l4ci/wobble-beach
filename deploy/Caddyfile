@@ -25,6 +25,13 @@
 		Cross-Origin-Opener-Policy same-origin
 	}
 
+	# Die Schreibweise .../index.html ist eine doppelte URL (#2133): ein 301 aufs Verzeichnis, Query bleibt. /api/* ist ausgenommen.
+	@indexhtml {
+		path_regexp indexhtml ^(.*/)index\.html$
+		not path /api/*
+	}
+	redir @indexhtml {re.indexhtml.1}{?query} permanent
+
 	# /api/* geht ohne Präfix an den api-Container (/api/sync -> /sync).
 	handle_path /api/* {
 		# Größte Anfrage der API: Konto-Sicherung mit 3 MiB; 4 MiB lassen Luft darüber.
