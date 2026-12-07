@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ vi.hoisted(() => { (globalThis as { matchMedia?: unknown }).matchMedia = () => (
 vi.mock('virtual:ui-library-scaffold', () => ({ default: '' }));
 
 import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
-import { caseDeclDrift } from '../../../tools/ui-library/reconcile';
+import { LEDGER_PATH, caseDeclDrift } from '../../../tools/ui-library/reconcile';
 
 const directory = 'tools/ui-library/cases';
 const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !name.endsWith('.decl.ts'));
@@ -71,10 +71,12 @@ function declareLocal(obligations = mappings, states = ['idle']): void {
 const check = () => spawnSync(process.execPath, ['scripts/check-ui-library.mjs'], { cwd: fixture, encoding: 'utf8' });
 
 beforeAll(() => {
-  for (const directory of ['src', 'tools/ui-library']) cpSync(directory, join(fixture, directory), { recursive: true });
+  for (const directory of ['src', 'tools/ui-library', 'tests/support']) cpSync(directory, join(fixture, directory), { recursive: true });
   mkdirSync(join(fixture, 'scripts'));
   cpSync('scripts/check-ui-library.mjs', join(fixture, 'scripts/check-ui-library.mjs'));
   cpSync('index.html', join(fixture, 'index.html'));
+  mkdirSync(join(fixture, 'tests/ui-library'), { recursive: true });
+  cpSync(LEDGER_PATH, join(fixture, LEDGER_PATH));
   cpSync('tsconfig.json', join(fixture, 'tsconfig.json'));
   writeFileSync(join(fixture, 'package.json'), '{"type":"module"}');
   symlinkSync(resolve('node_modules'), join(fixture, 'node_modules'), 'dir');
@@ -94,6 +96,18 @@ describe('Node checker declaration seam', () => {
     const result = check();
     expect(result.stdout + result.stderr).toContain(`unmapped-candidate ${missing.key}`);
     expect(result.status).toBe(1);
+  });
+  it('rejects a catalog case with no ledger line, naming the case (#2102)', () => {
+    declareLocal();
+    const ledger = readFileSync(LEDGER_PATH, 'utf8');
+    try {
+      writeFileSync(join(fixture, LEDGER_PATH), ledger.replace(/^icon-set .*\n/m, ''));
+      const result = check();
+      expect(result.stdout + result.stderr).toContain('ledger icon-set has no line');
+      expect(result.status).toBe(1);
+    } finally {
+      writeFileSync(join(fixture, LEDGER_PATH), ledger);
+    }
   });
   it('rejects a required state removed from a local declaration', () => {
     declareLocal(mappings, []);

@@ -1,16 +1,23 @@
 // Strict by default (exit 1 while any obligation is open); --progress summarizes and exits 0.
 // The catalog reads its registries from src/ (#1986), so the modules load through Vite's SSR loader like gen-docs.mjs.
+// The classification ledger is compared with the executable manifest here, so the small tier sees a missing line (#2102).
 import { createServer } from 'vite';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
-const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+// The manifest loads every case module: the page scaffold is a dev-server virtual module, and a few modules read matchMedia at load.
+const SCAFFOLD = 'virtual:ui-library-scaffold';
+const scaffoldStub = { name: 'ui-library-scaffold-stub', resolveId: id => id === SCAFFOLD ? `\0${SCAFFOLD}` : undefined, load: id => id === `\0${SCAFFOLD}` ? 'export default ""' : undefined };
+globalThis.matchMedia ??= () => ({ matches: false });
+const server = await createServer({ root, configFile: false, plugins: [scaffoldStub], logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let gaps, counts;
 try {
   const load = (p) => server.ssrLoadModule(`/tools/ui-library/${p}`);
-  const [{ discover }, { scanCandidates }, { evaluateCoverage }, { loadCaseCatalog }] = await Promise.all(['discover.ts', 'scan.ts', 'reconcile.ts', 'case-declarations.ts'].map(load));
+  const [{ discover }, { scanCandidates }, { evaluateCoverage, ledgerGaps, LEDGER_PATH }, { loadCaseCatalog }, { cases }] = await Promise.all(['discover.ts', 'scan.ts', 'reconcile.ts', 'case-declarations.ts', 'manifest.ts'].map(load));
   const { caseDecls, obligations } = await loadCaseCatalog();
   ({ gaps, counts } = evaluateCoverage({ candidates: discover(root, scanCandidates), obligations, cases: caseDecls }));
+  gaps.push(...ledgerGaps(cases, readFileSync(`${root}/${LEDGER_PATH}`, 'utf8')));
 } finally {
   await server.close();
 }

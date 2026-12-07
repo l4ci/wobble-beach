@@ -1,28 +1,21 @@
-import { itemSeasons } from './seasons';
 import { ruleInputs } from '../game/session';
 import { onlineProfileAt, isLive } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
-import { settleEarlyEnd } from '../profile/settle';
 import { countedOnlineResult } from '../config/online-result';
 
 import type { Session } from '../game/state';
 import type { ScoredAfk, ScoredDeparture } from '../game/online-terminal';
-import type { AchievementUnlock } from '../profile/achievements';
-import type { EconomyPort } from './economy-port';
+import type { SettlementService } from './settlement';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 
 export interface AfkSettlementDeps {
   session: Session;
   repo: Pick<SaveRepository, 'saveStats'>;
-  hour: () => number;
   schedule: (ms: number, run: () => void) => () => void;
   reportSave: (saved: Promise<SaveResult>) => void;
-  saveProfile: () => void;
-  announceUnlocks: (profileId: string, unlocks: readonly AchievementUnlock[]) => void;
-  refreshProfileButton: () => void;
-  /** The award guard (#1346): settles so that a live profile keeps its server gold, XP and items. */
-  economy: Pick<EconomyPort, 'settle'>;
+  /** The one write protocol of every result kind (#2108): guard, stats and profile write, end card and toasts. */
+  settlement: Pick<SettlementService, 'settle'>;
 }
 
 /** Owns the AFK write/retry and the match claim shared with the other result paths. */
@@ -113,18 +106,10 @@ export function createAfkSettlement(deps: AfkSettlementDeps) {
     const st = S.stats[p.id] || (S.stats[p.id] = newProfileStats());
     if (hasAfkReceipt(st, outcome.id) || !claim()) return false;
     const end = { ...outcome.evidence, smashes: match.stats.smashes }, kind = outcome.kind === 'departure' ? 'departure' : 'afk';
-    const settle = () => settleEarlyEnd(st, { kind, name: p.name, side, winner: outcome.winner, end, rules: ruleInputs(S), stats: match.stats, playSeconds: match.playSeconds, receiptId: outcome.id }, { weekendFactor: S.weekendFactor, hour: deps.hour(), inventory: p.inventory, seasons: itemSeasons() });
-    const { view, unlocks } = deps.economy.settle(p, st, settle);
-    const publish = (): void => {
-      S.lastAwards = side === 0 ? [view, null] : [null, view];
-      deps.announceUnlocks(p.id, unlocks);
-      if (p === S.profile) deps.refreshProfileButton();
-    };
-    const saved = repo.saveStats(p.id, st);
-    deps.reportSave(saved);
-    if (view?.levelItems) deps.saveProfile();
-    if ((await saved).ok) { publish(); return true; }
-    const pend: PendingAfk = { id: outcome.id, profileId: p.id, publish, tries: 0, timer: null };
+    const input = { kind, winner: outcome.winner, end, rules: ruleInputs(S), stats: match.stats, playSeconds: match.playSeconds, receiptId: outcome.id } as const;
+    const booked = deps.settlement.settle([{ p, side, input }]);
+    if (await booked.saved) { booked.publish(); return true; }
+    const pend: PendingAfk = { id: outcome.id, profileId: p.id, publish: booked.publish, tries: 0, timer: null };
     pendingAfk = pend; scheduleAfkRetry(pend);
     return false;
   }

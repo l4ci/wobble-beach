@@ -37,6 +37,7 @@ import type { QueuedResult } from '../storage/account-economy';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
+import { estimateFor } from './settlement';
 import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -227,8 +228,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
       onUnsent: submission => {
         if (profileId === null || accountId === null) return;
-        const award = S.lastAwards[side];
-        d.unsent?.({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }] });
+        d.unsent?.({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: estimateFor(S, side) }] });
       },
     });
     return seat;

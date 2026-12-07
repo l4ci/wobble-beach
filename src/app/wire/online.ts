@@ -2,7 +2,6 @@ import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
 import { saveFile } from '../download';
-import { recordStartedPlay } from '../play-history';
 import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
@@ -11,7 +10,6 @@ import { ICE_SERVERS } from '../../config/net';
 import { toast } from '../../ui/components/toast';
 import type { UiContext } from '../../ui/context';
 import type { MatchGroup } from './match';
-import type { VisitGroup } from './visits';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
@@ -29,8 +27,7 @@ export interface OnlineGroup {
 
 interface OnlineInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session'>;
-  visits: Pick<VisitGroup, 'visits'>;
+  match: Pick<MatchGroup, 'debug' | 'deps' | 'seasons' | 'session' | 'lifecycle'>;
   input: Pick<InputGroup, 'settingsUi'>;
   menu: Pick<MenuGroup, 'menu'>;
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
@@ -50,9 +47,7 @@ export function buildOnline(h: OnlineInputs): OnlineGroup {
 
 function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineService> {
   const { S, app } = h.core.host;
-  const { savePlayHistory } = h.core.persistence;
-  const { startQuestMatch } = h.core.quests;
-  const { inviteToken, recordLinkJoin, secret, recordLocalDeparture, profileAt } = h.core.profiles;
+  const { inviteToken, recordLinkJoin, secret, recordLocalDeparture } = h.core.profiles;
   const { debug, deps } = h.match;
   return createOnlineService({
     leaving: recordLocalDeparture,
@@ -71,9 +66,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     rated: step => h.account.rating.handOver(step),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
-      recordStartedPlay(S, savePlayHistory);
-      startQuestMatch(profileAt);
-      h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
+      h.match.lifecycle.started('online', 'new');   // once per handshake: a rematch opens a new match as well
       // Build-time gate as in installDebug: a production build drops the debug fixtures with this branch.
       if (__WB_DEBUG_HOOK__ || import.meta.env.DEV) {
         const fixture = debug.fixture();

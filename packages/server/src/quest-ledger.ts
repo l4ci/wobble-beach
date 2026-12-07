@@ -5,7 +5,7 @@ import {
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
-import { postEntries, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, priorUnder, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
 import { holdsProfile, type StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
 
@@ -271,9 +271,9 @@ export function memoryQuestStore(
         const me = proof.accountId, receipt = questReceipt(input.questId), k = key(me, input.profileId);
         const holds = holdsProfile(collectionOf(me), input.profileId);
         return ledger.post(me, input.profileId, (entries, balance) => {
-          const priorEntry = entries.find(e => e.requestId === input.requestId);
+          const priorEntry = entries.find(e => e.requestId === input.requestId) ?? null;
           const { result, state } = decideQuestClaim(input, {
-            prior: priorEntry ? (priorEntry.source === 'quest' && questClaimOf(priorEntry)) || 'taken' : null,
+            prior: priorUnder(priorEntry, 'quest', questClaimOf),
             holdsProfile: holds, state: states.get(k) ?? null,
             booked: entries.some(e => e.source === 'quest' && e.profileId === input.profileId && e.ticketId === receipt),
           });

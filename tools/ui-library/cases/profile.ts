@@ -10,7 +10,8 @@ export { order } from './profile.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
-import { FREE_COLORS, COLOR_NAMES } from '../../../src/data/colors';
+import { COLOR_NAMES } from '../../../src/data/colors';
+import { colorTierState } from '../obligations';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { cosmeticById } from '../../../src/data/items';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
@@ -411,9 +412,13 @@ const wardrobe: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-colors'), title: 'Wardrobe · colour tiers', description: `Colour category (#565, #1122): tiles like every other category. The five free colours are owned from the start, every other colour is a locked tile with a lock and its gold price (COLOR_PRICES); a leading Zufall tile carries a dice. ${NOTE}`,
      obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
     expectations: [
-      ...COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
-        ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` }
-        : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock svg[role="img"]` }),
+      ...COLOR_NAMES.map((name): StateExpectation => {
+        const state = colorTierState(name);
+        if (state.startsWith('free:')) return { state, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` };
+        // #1236: an unowned seasonal colour has no tile in the wardrobe; the shop sells it in season.
+        if (state.startsWith('seasonal:')) return { state, selector: '#inv-grid .inv-tile', absent: `#inv-grid .inv-main[data-part="${name}"]` };
+        return { state, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock svg[role="img"]` };
+      }),
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
   },

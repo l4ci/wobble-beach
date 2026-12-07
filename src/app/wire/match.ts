@@ -4,7 +4,7 @@ import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
 import { createDebugSession } from '../debug-session';
 import { createDebugApi } from '../debug-hook';
-import { createGameOverHandler } from '../match-end';
+import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
 import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
@@ -45,6 +45,7 @@ import type { MatchScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 import { pickPersonality } from '../personality-pick';
+import { estimateFor } from '../settlement';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -60,6 +61,8 @@ export interface MatchGroup {
   navigationSlot: Slot<ReturnType<typeof createUrlNavigation>>;
   navigation: ReturnType<typeof createUrlNavigation>;
   session: ReturnType<typeof createSessionFacade>;
+  /** The one owner of match start and match end effects (#2095). */
+  lifecycle: MatchLifecycle;
   debug: ReturnType<typeof createDebugSession>;
   deps: SessionDeps;
   sinks: EffectSinks;
@@ -80,7 +83,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const { app, S } = h.core.host;
   const { savePlayHistory } = h.core.persistence;
   const { startQuestMatch } = h.core.quests;
-  const { profileAt, profileById, rerollAfterQuit, refreshMenuBlobColor } = h.core.profiles;
+  const { profileAt, profileById, rerollAfterQuit, refreshMenuBlobColor, rerollRandomPicks } = h.core.profiles;
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
   const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
@@ -106,7 +109,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // A log the server did not take goes to the result queue, which takes it only for a profile whose server economy is live (AC-6: switch off, nothing changes).
-    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => { const award = S.lastAwards[side]; return { profileId, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }; }) }),
+    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) }),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
     settled: id => h.account.economy?.settled(id),
     log: { info: line => console.info(line), warn: line => console.warn(line) },
@@ -114,6 +117,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   /** The server's economy is live for a profile seated in the match that would start now (#1346, #1540). */
   const liveSeat = (): boolean => [0, 1].some(i => { const p = seatProfile(i as Side); return !!p && !!h.account.economy?.live(p.id); });
   let startWait: StartWait | null = null;
+  const lifecycle = createMatchLifecycle({
+    recordPlay: () => recordStartedPlay(S, savePlayHistory), startQuests: () => startQuestMatch(profileAt),
+    visitStart: mode => h.visits.visits.matchStart(mode), visitEnd: mode => h.visits.visits.matchEnd(mode),
+    // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
+    finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
+    rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
+  });
   const session = createSessionFacade({
     tickets, seatProfile, live: liveSeat,
     // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
@@ -122,7 +132,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     startWait: on => { startWait ??= mountStartWait(document.body); if (on) startWait.show(); else startWait.hide(); },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
-    matchStarted: mode => { recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); h.visits.visits.matchStart(mode); },
+    matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => careerScreenSlot.ref(),
     // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
@@ -130,9 +140,9 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng, tickets });
-  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session });
+  const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, careerScreenSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, debug, deps, sinks };
+  return { matchAdmissionSlot, careerScreenSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets> }): SessionDeps {
@@ -164,14 +174,10 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
 }
 
 /** Side effects of a sim tick (logic: game/effects-bridge.ts); `hud` is the same object the renderer reads */
-function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session'>): EffectSinks {
+function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle'>): EffectSinks {
   const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
-  const { savePlayHistory } = h.core.persistence;
-  const { startQuestMatch } = h.core.quests;
-  const { profileAt, recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak, rerollRandomPicks } = h.core.profiles;
+  const { recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
-  // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
-  const finishGame = (winner: Side): void => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, h.deps); };
   return {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
     ...gameSounds, buzz,
@@ -183,10 +189,10 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     trackOnlineStreak,
     onOnlineDeparture: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
-    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock, matchEnded: mode => h.visits.visits.matchEnd(mode) }),
+    onGameOver: winner => h.lifecycle.ended(winner, S.mode),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
-    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before && !S.attract) {   // the attract match (#1240) records no play or quest
-      recordStartedPlay(S, savePlayHistory); startQuestMatch(profileAt); } },
+    // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
+    onMatchRestarted: () => { const before = S.matchIdentity; G.onMatchRestarted(app, h.deps); if (S.matchIdentity !== before) h.lifecycle.started(S.mode, S.attract ? 'attract' : 'auto'); },
     onTournamentDue: () => h.session.showTournament(),
   };
 }
