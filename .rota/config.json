@@ -85,9 +85,12 @@
     "riskyPaths": [
       "tests/visual/__refs__/**",
       "packages/server/migrations/**",
+      "packages/server/src/**",
       "deploy/**",
       "docs/item-images/**",
       "src/sim/**",
+      "src/game/**",
+      "src/net/**",
       "packages/shared/**",
       "pnpm-lock.yaml",
       "package.json",
