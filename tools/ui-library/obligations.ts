@@ -30,6 +30,11 @@ export const ACHIEVEMENTS: readonly string[] = ACH.map(a => a.id);
 export { PATTERN_IDS };
 /** Colours owned from the start; every other colour is a locked, priced colour swatch. */
 export const FREE_COLOR_NAMES: readonly string[] = FREE_COLORS;
+/** Seasonal colours (#1236) stay hidden in the wardrobe until owned, so their tile never shows a price. */
+export const SEASONAL_COLOR_NAMES: readonly string[] = COLOR_NAMES.filter(name => COSMETICS.some(record => record.id === `color:${name}` && record.season !== undefined));
+/** The `wardrobe-colors` state of a colour: owned from the start, a locked tile with its price, or seasonal (absent while unowned). */
+export const colorTierState = (name: string): string =>
+  FREE_COLOR_NAMES.includes(name) ? `free:${name}` : SEASONAL_COLOR_NAMES.includes(name) ? `seasonal:${name}` : `price:${name}`;
 export const DEVICES: readonly string[] = INPUT_ORDER;
 
 /** The case `quests-icons` declares one state per quest icon name. */
