@@ -1,9 +1,10 @@
 import type { Lang } from '../src/i18n';
 import { fallbackValue, type PublicLang } from '../src/i18n/registry';
+import { ABOUT } from '../src/i18n/lang/about';
 import { IMAGE_ALT } from '../src/i18n/lang/image-alt';
 import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl, ogLocaleAlternates, structuredData } from '../src/config/language-meta';
 
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 /** JSON for a `<script type="application/ld+json">` data block: no `<` can end the element early. */
 const jsonLd = (data: unknown): string => JSON.stringify(data).replace(/</g, '\\u003c');
 
@@ -42,6 +43,9 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
     const paragraphs = texts.match(/<p lang="[a-z]+"[^>]*>.*?<\/p>/gs)!;
     return start + [...paragraphs.filter(own), ...paragraphs.filter(p => !own(p))].join('');
   });
+  // One game description per page, in the page's own language, for script-less visitors and crawlers.
+  const about = escapeHtml(fallbackValue(lang, code => ABOUT[code as PublicLang])!);
+  result = result.replace(/<p class="about" lang="[a-z]+"([^>]*)>[^<]*<\/p>/, (_, attrs: string) => `<p class="about" lang="${lang}"${attrs}>${about}</p>`);
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }

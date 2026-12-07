@@ -13,6 +13,8 @@ import { trMeta } from '../../../src/i18n/lang/tr/meta';
 import { daMeta } from '../../../src/i18n/lang/da/meta';
 import { LANGUAGES } from '../../../src/i18n/registry';
 import { IMAGE_ALT } from '../../../src/i18n/lang/image-alt';
+import { ABOUT } from '../../../src/i18n/lang/about';
+import { escapeHtml } from '../../../build/language-entries';
 
 /** IHDR width/height of a PNG file. */
 function pngSize(path: string): { w: number; h: number } {
@@ -29,7 +31,7 @@ function expectSocialAndStructuredData(html: string, lang: string, copy: Copy, u
   const others = Object.values(COPIES).map(c => c['meta.ogLocale']).filter(locale => locale !== copy['meta.ogLocale']);
   expect(alternates.sort(), `${lang} og:locale:alternate`).toEqual(others.sort());
   expect(html).toContain('<meta property="og:site_name" content="Wobble Beach">');
-  expect(html).toContain(`<meta property="og:image:alt" content="${IMAGE_ALT[lang as keyof typeof IMAGE_ALT]}">`);
+  expect(html).toContain(`<meta property="og:image:alt" content="${escapeHtml(IMAGE_ALT[lang as keyof typeof IMAGE_ALT])}">`);
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => m[1]);
   expect(blocks, `${lang} has one JSON-LD block`).toHaveLength(1);
   expect(JSON.parse(blocks[0])).toEqual({
@@ -62,6 +64,14 @@ describe('public/ assets', () => {
 });
 
 
+/** The page's own game description, pre-rendered once in the noscript block that script-less visitors and crawlers see. */
+function expectAbout(html: string, lang: string, about: string): void {
+  expect(about.trim().length, `${lang} has an ABOUT text`).toBeGreaterThan(40);
+  const noscript = html.match(/<noscript>(.*?)<\/noscript>/s)?.[1] ?? '';
+  const paragraphs = [...noscript.matchAll(/<p class="about" lang="([a-z]+)"[^>]*>(.*?)<\/p>/gs)];
+  expect(paragraphs.map(m => [m[1], m[2]])).toEqual([[lang, escapeHtml(about)]]);
+}
+
 describe('built language entry documents', () => {
   const outDir = mkdtempSync(join(tmpdir(), 'wobble-language-'));
   beforeAll(async () => { await build({ build: { outDir }, logLevel: 'silent' }); }, 60000);
@@ -90,6 +100,7 @@ describe('built language entry documents', () => {
       // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
       expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
       expectSocialAndStructuredData(html, lang, copy, `https://wobble-beach.gg/${lang}/`);
+      expectAbout(html, lang, ABOUT[lang]);
     });
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
@@ -148,6 +159,7 @@ describe('built language entry documents', () => {
     // Without script both noscript texts show; the root language comes first.
     expect(html).toMatch(/<noscript>.*<p lang="en"[^>]*>.*<p lang="de"/s);
     expectSocialAndStructuredData(html, 'en', enMeta, 'https://wobble-beach.gg/');
+    expectAbout(html, 'en', ABOUT.en);
   });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
