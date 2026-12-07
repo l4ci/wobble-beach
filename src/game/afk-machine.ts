@@ -18,7 +18,7 @@ export interface AfkProtocol {
   clock: AfkState;
   /** Guest only: the guest's own clock. Host snapshots (`adoptAfk`) never touch it. */
   own: AfkState;
-  /** The settlement in flight. */
+  /** The open settlement: proposed, not yet committed or dropped. */
   run: AfkRun | null;
   /** Host: the last proposal's epoch. */
   epoch: number;

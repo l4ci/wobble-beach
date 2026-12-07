@@ -123,7 +123,7 @@ export interface OnlineState {
   readonly pauseLeft: number;
   readonly pauseHeld: boolean;
   readonly pauseBudgetLeft: [number, number];
-  /** The AFK clocks and the settlement in flight (`afk-machine.ts`); written only through `afkStep`. */
+  /** The AFK clocks and the open settlement (`afk-machine.ts`); written only through `afkStep`. */
   afkProtocol: AfkProtocol;
   /** What the screen shows of the inactivity clock, per side `[host, guest]`. */
   afk: [AfkSideView, AfkSideView];
