@@ -53,7 +53,7 @@ type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
   Pick<OnlineGroup, 'online'> &
-  Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenHandles' | 'screenNav'> &
+  Pick<RoutingGroup, 'replayLinksSlot' | 'router' | 'screenHandles' | 'screenNav' | 'screenLeave'> &
   Pick<UiContextGroup, 'setLanguage' | 'uiCtx'> &
   Pick<InputGroup, 'settingsUi'>;
 type NavigationContext = NavigationInputs & NavigationGroup;
@@ -90,7 +90,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   const { S } = h.core.host;
   const { router, menu } = h;
   return createScreenRoutes({
-    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, quests: h.questScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
+    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
     replayScreen: (id, returning) => replay($(id), returning),
@@ -99,8 +99,6 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
-    closeSettings: () => $('m-settings-back').click(),
-    closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
     focusPauseStats: () => $('p-stats').focus(),
     entryIdentity: () => history.state?.wbNav?.identity,

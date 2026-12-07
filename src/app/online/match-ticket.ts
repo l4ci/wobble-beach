@@ -1,5 +1,5 @@
 import {
-  ROUTES, MATCH_CHECKPOINT_STRIDE, isMatchSeatRating,
+  ROUTES, MATCH_CHECKPOINT_STRIDE, MATCH_ERROR_CODES, isMatchSeatRating,
   type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentBracket, type TournamentBracketRequest, type TournamentRegistration, type TournamentRegistrationReply,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
@@ -157,8 +157,8 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       const reply = await client.checkpoint(id, { tick: k * MATCH_CHECKPOINT_STRIDE, digest: await chain.link(k) });
       if (reply.ok) { sent = Math.max(sent, k); return; }
       // The guest never joined (signed out, or its join failed): nothing this seat sends can count.
-      if (reply.error === 'ticket-unjoined') { close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return; }
-      if (reply.error === 'ticket-void' || reply.error === 'ticket-closed' || reply.error === 'ticket-expired' || reply.error === 'not-found') { pollSoon(); return; }
+      if (reply.error === MATCH_ERROR_CODES.ticketUnjoined.error) { close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return; }
+      if (reply.error === MATCH_ERROR_CODES.ticketVoid.error || reply.error === MATCH_ERROR_CODES.ticketClosed.error || reply.error === MATCH_ERROR_CODES.ticketExpired.error || reply.error === MATCH_ERROR_CODES.notFound.error) { pollSoon(); return; }
       if (reply.status !== 0 && reply.status !== 429) log.warn(`match ticket ${id}: checkpoint ${k * MATCH_CHECKPOINT_STRIDE} refused (${reply.error ?? reply.status})`);
     });
   }
@@ -201,9 +201,9 @@ export function createMatchSeat(deps: { client: TicketClient; ticket: MatchTicke
       const outcome = uploadOutcome(reply);
       if (outcome === 'stored') return;   // `ticket-used`: this seat's log is stored already, the reads tell the verdict
       switch (reply.error) {
-        case 'ticket-void': close('closed', `match ticket ${id}: void (${reply.reason ?? 'unknown'})`, true, UNRATED); return;
-        case 'ticket-expired': close('closed', `match ticket ${id}: expired`, true, UNRATED); return;
-        case 'ticket-unjoined': close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return;
+        case MATCH_ERROR_CODES.ticketVoid.error: close('closed', `match ticket ${id}: void (${reply.reason ?? 'unknown'})`, true, UNRATED); return;
+        case MATCH_ERROR_CODES.ticketExpired.error: close('closed', `match ticket ${id}: expired`, true, UNRATED); return;
+        case MATCH_ERROR_CODES.ticketUnjoined.error: close('dropped', `match ticket ${id}: the other seat never joined, the match is not verified`, true, UNRATED); return;
       }
       log.warn(`match ticket ${id}: log upload failed (${reply.error ?? reply.status})`);
       // The server never took the log (no network, or busy past the retries): the result queue sends it later (#1346).

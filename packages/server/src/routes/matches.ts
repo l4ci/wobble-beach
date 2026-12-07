@@ -1,72 +1,30 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_CHECKPOINT_STRIDE, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, pickCustomRules, sameEventPlaylist, weeklyEventAt,
-  type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchVerdict, type MatchTicketRequest, type MatchTicketStatus, type VerifiedResult,
+  MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
+  type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchVerdict, type MatchTicketStatus,
 } from '@wobble/shared';
-import { CANONICAL_VERSION, DIFF, careerOpponent, LIVE_INPUT_BOUNDS, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
-import { matchChain, matchDigest } from '../match-digest';
-import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, VerifierBusyError, VerifierTimeoutError, createVerifier, type MatchLimits } from '../match-verifier';
-import { DEFAULT_ENDINGS, allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from '../match-endings';
-import { storedVerdict, ticketOf, voidReasonOf, type CommitResult, type Outcome, type StoredTicket } from '../match-store';
+import { matchDigest } from '../match-digest';
+import { storedRules, submitLog, type SubmitLogResult } from '../match-submit';
+import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, createVerifier, type MatchLimits } from '../match-verifier';
+import { DEFAULT_ENDINGS, type EndingLimits } from '../match-endings';
+import { storedVerdict, ticketOf, voidReasonOf, type StoredTicket } from '../match-store';
 import { createRanked, type Ranked } from '../ranked';
 import { commandAdmission } from '../http/command-admission';
 import { careerRules } from '../career';
 
+type MatchErrorDescriptor = (typeof MATCH_ERROR_CODES)[keyof typeof MATCH_ERROR_CODES];
+function sendMatchError(reply: FastifyReply, descriptor: MatchErrorDescriptor, details?: { expected?: string; reason?: string }) {
+  reply.code(descriptor.status);
+  if ('retryAfter' in descriptor) reply.header('Retry-After', descriptor.retryAfter);
+  return reply.send({ error: descriptor.error, ...details });
+}
+
 const TICKET_ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
-export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
-  // A client from before #1691 to #1698 sends no modifier fields: they are the default.
-  const custom = pickCustomRules(req.rules.custom, true);
-  if (!custom) return null;
-  let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
-  if (!Number.isInteger(level) || level < 0 || level >= DIFF.length) return null;
-  if (req.mode === 'online') level = ONLINE_LEVEL;
-  // A bot personality (#1724) must be one the boundary knows, like the level; none plays `classic`. Online has no bot: not stored.
-  const personality = req.mode === 'online' ? undefined : req.personality;
-  if (personality && !personality.every(isBotPersonality)) return null;
-  return {
-    mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom,
-  };
-}
-
-/** The verified result of a finished log, from the state of its game-over tick. */
-function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
-  const s = o.state;
-  return {
-    ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
-    score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
-  };
-}
-
-/**
- * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
- * Any log, local or online, may be no longer than the time from the ticket's start (the join of an online ticket, else its issue)
- * to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a real client plays a match in wall time, so a
- * log sent right after its ticket was issued is a replayed or a made-up one). `at` is the receipt marker of an online log and the
- * arrival of a local one, never later than the verifier's queue. An online log, finished or not (AFK, departure: slice 3), carries
- * the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
- */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, at: number, lim: EndingLimits, chain: Buffer | null): Outcome {
-  const computed = o.checksum >>> 0;
-  const detail = { ticks: o.ticks, claimed: checksum, computed };
-  let reason: MatchRejectReason | null = null;
-  if (!o.finish && !chain) reason = 'no-finish';
-  else if (length > allowedTicks(t, at, lim)) reason = 'too-fast';
-  else if (o.ticks !== length) reason = 'trailing-frames';
-  else if (computed !== checksum) reason = 'checksum';
-  if (reason) return { ok: false, reason, detail };
-  const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
-  const end = chain && { at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: chain.toString('base64'), events: o.events };
-  // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
-  return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
-}
 
 /**
  * What a seat reads of its ticket. An open ticket that never held evidence and is past its expiry reads `expired`, with no
@@ -142,15 +100,15 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
 
   app.post(ROUTES.matchTicket.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, issueJoinBudget);
-    if (!isMatchTicketRequest(req.body)) return reply.code(400).send({ error: 'invalid-ticket' });
+    if (!isMatchTicketRequest(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidTicket);
     const body = req.body;
-    if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    if (body.version !== serverVersion) return sendMatchError(reply, MATCH_ERROR_CODES.versionMismatch, { expected: serverVersion });
     let rules = storedRules(body);
-    if (!rules) return reply.code(400).send({ error: 'invalid-ticket' });
+    if (!rules) return sendMatchError(reply, MATCH_ERROR_CODES.invalidTicket);
     // A career ticket (#1725) plays exactly its opponent's record: level, personality and rules; the store checks the step.
     if (body.career) {
       const opponent = careerOpponent(body.career), record = opponent && careerRules(opponent, rules);
-      if (!record) return reply.code(400).send({ error: 'career-unavailable' });
+      if (!record) return sendMatchError(reply, MATCH_ERROR_CODES.careerUnavailable);
       rules = record;
     }
     const at = now();
@@ -159,7 +117,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (body.event) {
       const ev = weeklyEventAt(at);
       const exact = (Object.keys(ev.rules) as (keyof typeof ev.rules)[]).every(k => rules.custom[k] === ev.rules[k]) && rules.turbo === false && rules.setsMode === 1;
-      if (!sameEventPlaylist(body.event, ev) || !exact) return reply.code(400).send({ error: 'event-unavailable' });
+      if (!sameEventPlaylist(body.event, ev) || !exact) return sendMatchError(reply, MATCH_ERROR_CODES.eventUnavailable);
       event = { kind: 'event', catalogVersion: 1, weekId: ev.weekId, eventId: ev.eventId };
     }
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
@@ -173,12 +131,12 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }, limits.maxOpenTickets);
     switch (issued.kind) {
       case 'ok': return reply.code(201).send(ticketOf(issued.ticket, 0));
-      case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
+      case 'unknown-profile': return sendMatchError(reply, MATCH_ERROR_CODES.unknownProfile);
       // A tournament ticket needs an unpaid bracket of this account (#1497): a missing, foreign or paid one is the same answer.
-      case 'unknown-bracket': return reply.code(400).send({ error: 'unknown-bracket' });
+      case 'unknown-bracket': return sendMatchError(reply, MATCH_ERROR_CODES.unknownBracket);
       // A career opponent beyond the profile's next one (#1725).
-      case 'career-locked': return reply.code(400).send({ error: 'career-locked' });
-      case 'too-many': return reply.code(429).send({ error: 'too-many-tickets' });
+      case 'career-locked': return sendMatchError(reply, MATCH_ERROR_CODES.careerLocked);
+      case 'too-many': return sendMatchError(reply, MATCH_ERROR_CODES.tooManyTickets);
     }
   });
 
@@ -186,11 +144,11 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   // The pass is how an account tells the signal socket (which carries none) who it is: single use, 60 s, one live per account.
   app.post(ROUTES.matchRankedPass.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, issueJoinBudget);
-    if (!isMatchRankedPassRequest(req.body)) return reply.code(400).send({ error: 'invalid-pass-request' });
+    if (!isMatchRankedPassRequest(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidPassRequest);
     const body = req.body;
-    if (body.version !== serverVersion) return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
+    if (body.version !== serverVersion) return sendMatchError(reply, MATCH_ERROR_CODES.versionMismatch, { expected: serverVersion });
     // The same profile check as issue and join, so a pass never carries a claim the ticket would refuse.
-    if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return reply.code(400).send({ error: 'unknown-profile' });
+    if (body.profileId !== undefined && !(await store.ownsProfile(proof, device, body.profileId))) return sendMatchError(reply, MATCH_ERROR_CODES.unknownProfile);
     return reply.code(201).send(ranked.pass({ accountId: proof.accountId, proof, device, profileId: body.profileId ?? null, declared: body.declared, version: body.version }));
   });
 
@@ -200,74 +158,27 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const { proof, device } = await admit(req, reply, statusBudget);
     if (!isQuestVisitRequest(req.body)) return reply.code(400).send({ error: 'invalid-visit' });
     const res = await deps.store.quests.visit(proof, device, req.body.profileId, now());
-    return res === 'ok' ? reply.code(204).send() : reply.code(400).send({ error: 'unknown-profile' });
+    return res === 'ok' ? reply.code(204).send() : sendMatchError(reply, MATCH_ERROR_CODES.unknownProfile);
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchJoin.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, issueJoinBudget);
-    if (!isMatchJoinRequest(req.body)) return reply.code(400).send({ error: 'invalid-join' });
-    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    if (!isMatchJoinRequest(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidJoin);
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null, declared: req.body.declared });
     switch (res.kind) {
       case 'ok': return reply.code(200).send(ticketOf(res.ticket, 1));
-      case 'not-found': return reply.code(404).send({ error: 'not-found' });
-      case 'taken': return reply.code(409).send({ error: 'ticket-taken' });
-      case 'same-account': return reply.code(409).send({ error: 'same-account' });
-      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
-      case 'version': return reply.code(409).send({ error: 'version-mismatch', expected: serverVersion });
-      case 'unknown-profile': return reply.code(400).send({ error: 'unknown-profile' });
-      case 'void': return reply.code(409).send({ error: 'ticket-void', reason: 'version' });
+      case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+      case 'taken': return sendMatchError(reply, MATCH_ERROR_CODES.ticketTaken);
+      case 'same-account': return sendMatchError(reply, MATCH_ERROR_CODES.sameAccount);
+      case 'expired': return sendMatchError(reply, MATCH_ERROR_CODES.ticketExpired);
+      case 'version': return sendMatchError(reply, MATCH_ERROR_CODES.versionMismatch, { expected: serverVersion });
+      case 'unknown-profile': return sendMatchError(reply, MATCH_ERROR_CODES.unknownProfile);
+      case 'void': return sendMatchError(reply, MATCH_ERROR_CODES.ticketVoid, { reason: 'version' });
     }
   });
 
-  app.post<{ Params: { id: string } }>(ROUTES.matchResult.path, large, async (req, reply) => {
-    const { proof, device } = await admit(req, reply, submitBudget);
-    // The log counts from here: a local log is bounded by the wall time to its arrival (`judge`), never by the verifier's queue.
-    const arrivedAt = now();
-    // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
-    // Any length passes the shape check here: a log longer than the tick cap answers 413, after the byte limit.
-    if (!isMatchSubmission(req.body, Infinity)) return reply.code(400).send({ error: 'invalid-log' });
-    const { body, length, checksum } = req.body;
-    if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return reply.code(413).send({ error: 'log-too-large' });
-    if (length > MATCH_LOG_TICKS) return reply.code(413).send({ error: 'log-too-long' });
-    if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return reply.code(400).send({ error: 'invalid-log' });
-    const id = req.params.id;
-    if (!TICKET_ID.test(id)) return reply.code(404).send({ error: 'not-found' });
-
-    // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
-    //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
-    const receipt = randomBytes(8).toString('hex');
-    let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: now(), serverVersion, outcome: null, length, endings, receipt, arrivedAt, clock: now });
-    if (res.kind === 'digest') {
-      // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
-      //    inside the bounded verifier, sharing one compute budget. Database calls never hold a slot.
-      try {
-        const budget = { spentMs: 0 };
-        const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length), slot.check), budget);
-        const step = await store.commit(proof, device, id, { digest, now: now(), serverVersion, outcome: null, length, endings, receipt, clock: now });
-        if (step.kind !== 'verify') res = step;
-        else {
-          const t = step.ticket;
-          const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
-          const seat = t.accountId === proof.accountId ? 0 : 1;
-          const received = t.mode === 'online' ? t.received[seat].find(m => m.id === receipt)?.at : arrivedAt;
-          if (received === undefined) throw new VerifierTimeoutError();
-          const outcome = await verifier.run(async slot => {
-            // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
-            const simulated = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
-            const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
-            return judge(t, simulated, length, checksum, received, endings, chain);
-          }, budget);
-          // 4. Outside the slot, re-check under the row lock (including receipt eviction) and write.
-          res = await store.commit(proof, device, id, { digest, now: now(), serverVersion, length, endings, receipt, clock: now, outcome });
-        }
-      } catch (e) {
-        // The ticket stays open: an infrastructure limit is retryable.
-        if (e instanceof VerifierBusyError) return reply.code(503).header('Retry-After', '5').send({ error: 'verifier-busy' });
-        if (e instanceof VerifierTimeoutError) return reply.code(503).header('Retry-After', '30').send({ error: 'verifier-timeout' });
-        throw e;
-      }
-    }
+  async function mapSubmission(reply: FastifyReply, res: SubmitLogResult, proof: AccountProof, device: string, id: string) {
     switch (res.kind) {
       case 'verdict': {
         if (res.verdict.status === 'rejected') {
@@ -277,36 +188,54 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
         const v = res.verdict.status === 'accepted' ? await withRating(deps, proof, device, await store.read(proof, device, id), res.verdict) : res.verdict;
         return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
       }
-      case 'not-found': return reply.code(404).send({ error: 'not-found' });
-      case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
-      case 'used': return reply.code(409).send({ error: 'ticket-used' });
-      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
-      case 'receipt-lost': return reply.code(503).header('Retry-After', '30').send({ error: 'verifier-timeout' });
+      case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+      case 'unjoined': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUnjoined);
+      case 'used': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUsed);
+      case 'expired': return sendMatchError(reply, MATCH_ERROR_CODES.ticketExpired);
+      case 'timeout': return sendMatchError(reply, MATCH_ERROR_CODES.verifierTimeout);
       // No penalty: the deploy changed the canonical version (this server cannot verify the old one; start a new ticket), or an
       // agreed idle log had no winner (slice 3).
-      case 'void': return reply.code(409).send({ error: 'ticket-void', reason: res.reason });
-      case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
+      case 'void': return sendMatchError(reply, MATCH_ERROR_CODES.ticketVoid, { reason: res.reason });
+      case 'busy': return sendMatchError(reply, MATCH_ERROR_CODES.verifierBusy);
     }
+  }
+
+  app.post<{ Params: { id: string } }>(ROUTES.matchResult.path, large, async (req, reply) => {
+    const { proof, device } = await admit(req, reply, submitBudget);
+    // The log counts from here: a local log is bounded by the wall time to its arrival (`judge`), never by the verifier's queue.
+    const arrivedAt = now();
+    // 1. Shape, bytes, frames and a structural scan of the text against the live input ranges: nothing is expanded yet.
+    // Any length passes the shape check here: a log longer than the tick cap answers 413, after the byte limit.
+    if (!isMatchSubmission(req.body, Infinity)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidLog);
+    const { body, length } = req.body;
+    if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return sendMatchError(reply, MATCH_ERROR_CODES.logTooLarge);
+    if (length > MATCH_LOG_TICKS) return sendMatchError(reply, MATCH_ERROR_CODES.logTooLong);
+    if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidLog);
+    const id = req.params.id;
+    if (!TICKET_ID.test(id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+
+    const res = await submitLog({ store, verifier, digest: digestOf, endings, serverVersion }, { proof, device, id, submission: req.body, receipt: randomBytes(8).toString('hex'), arrivedAt }, now);
+    return mapSubmission(reply, res, proof, device, id);
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchCheckpoint.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, checkpointBudget);
-    if (!isMatchCheckpoint(req.body)) return reply.code(400).send({ error: 'invalid-checkpoint' });
-    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    if (!isMatchCheckpoint(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidCheckpoint);
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const res = await store.checkpoint(proof, device, req.params.id, { tick: req.body.tick, digest: req.body.digest, now: now(), serverVersion, clock: now }, endings);
     switch (res.kind) {
       case 'ok': return reply.code(204).send();
-      case 'not-found': return reply.code(404).send({ error: 'not-found' });
-      case 'not-online': return reply.code(409).send({ error: 'ticket-not-online' });
-      case 'unjoined': return reply.code(409).send({ error: 'ticket-unjoined' });
-      case 'closed': return reply.code(409).send({ error: 'ticket-closed' });
-      case 'expired': return reply.code(410).send({ error: 'ticket-expired' });
-      case 'void': return reply.code(409).send({ error: 'ticket-void' });
-      case 'regress': return reply.code(409).send({ error: 'checkpoint-regress' });
-      case 'conflict': return reply.code(409).send({ error: 'checkpoint-conflict' });
-      case 'past-end': return reply.code(409).send({ error: 'checkpoint-past-end' });
+      case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+      case 'not-online': return sendMatchError(reply, MATCH_ERROR_CODES.ticketNotOnline);
+      case 'unjoined': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUnjoined);
+      case 'closed': return sendMatchError(reply, MATCH_ERROR_CODES.ticketClosed);
+      case 'expired': return sendMatchError(reply, MATCH_ERROR_CODES.ticketExpired);
+      case 'void': return sendMatchError(reply, MATCH_ERROR_CODES.ticketVoid);
+      case 'regress': return sendMatchError(reply, MATCH_ERROR_CODES.checkpointRegress);
+      case 'conflict': return sendMatchError(reply, MATCH_ERROR_CODES.checkpointConflict);
+      case 'past-end': return sendMatchError(reply, MATCH_ERROR_CODES.checkpointPastEnd);
       // Further than the time since the ticket allows: no real client gets there.
-      case 'ahead': return reply.code(422).send({ error: 'checkpoint-ahead' });
+      case 'ahead': return sendMatchError(reply, MATCH_ERROR_CODES.checkpointAhead);
     }
   });
 
@@ -314,11 +243,11 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
   // ticket and runs the decision table (the sweep does the same at each `due_at`), so a seat never reads a stale `pending`.
   app.get<{ Params: { id: string } }>(ROUTES.matchStatus.path, { config }, async (req, reply) => {
     const { proof, device } = await admit(req, reply, statusBudget);
-    if (!TICKET_ID.test(req.params.id)) return reply.code(404).send({ error: 'not-found' });
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     // The time the store read under the lock also derives `expired`, so that answer is final for every later request.
     let at = now();
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
-    if (!t) return reply.code(404).send({ error: 'not-found' });
+    if (!t) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const body = statusOf(t, at);
     return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps, proof, device, t, body.verdict) } : body);
   });

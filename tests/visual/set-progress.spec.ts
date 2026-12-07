@@ -1,9 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
-import { diffPng } from './compare';
+import { expectMatchesRef } from './compare';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
@@ -110,9 +108,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
       }
       await expect(page.locator('#c')).toHaveAttribute('aria-describedby', /match-status/);
       const hud = await page.screenshot({ clip: { x: Math.max(0, width / 2 - 190), y: 0, width: Math.min(width, 380), height: 205 } });
-      const ref = join(import.meta.dirname, '__refs__', `set-progress-${locale}-${width}x${height}-${label}-${info.project.name}.png`);
-      if (process.env.UPDATE_REFS) { await mkdir(join(import.meta.dirname, '__refs__'), { recursive: true }); await writeFile(ref, hud); }
-      else expect((await diffPng(await readFile(ref), hud)).ratio).toBeLessThanOrEqual(0.001);
+      await expectMatchesRef(info, `set-progress-${locale}-${width}x${height}-${label}`, hud);
       console.log(`${label} ${width}x${height}: slots=${paints.diamonds.length}, minDiameter=${Math.min(...paints.diamonds.map(d => d.right - d.x))}, minGap=${Math.min(...paints.diamonds.map(d => scoreTop - d.bottom))}`);
     }
     expect(errors).toEqual([]);

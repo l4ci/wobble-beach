@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { createScreenRoutes } from '../../../src/app/navigation/screen-routes';
+import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
 
 describe('match route prerequisites', () => {
   function setup() {
@@ -41,7 +42,7 @@ describe('screen route presentation', () => {
     const replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
+      menu: { showContainer: vi.fn() }, leave: { route: () => false }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play'), 'history');
     expect(replayScreen).toHaveBeenLastCalledWith('m-sub', true);
@@ -58,7 +59,7 @@ describe('screen rendering through the registered screen handles', () => {
     const homeTitle = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => null, show: vi.fn() }, menu: { showContainer: vi.fn(), closeMenu: vi.fn() },
-      screenHandles: handles, homeTitle, replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(),
+      leave: { route: () => false }, screenHandles: handles, homeTitle, replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(),
       selectMode: vi.fn(), notice: vi.fn(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     const rendered = () => [...handles].filter(([, h]) => h.render.mock.calls.length > 0).map(([id]) => id);
@@ -103,7 +104,11 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true;
   const routes = createScreenRoutes({
-    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, quests, settings: { target: () => null },
+    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
+    leave: createScreenLeave({
+      replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
+      inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
+    }),
     screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
@@ -281,7 +286,7 @@ describe('account tab routes', () => {
     const open = vi.fn(), replayScreen = vi.fn();
     const routes = createScreenRoutes({
       session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
-      menu: { showContainer: vi.fn() }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
+      menu: { showContainer: vi.fn() }, leave: { route: () => false }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play/online/status'), 'initial');
     expect(open).toHaveBeenLastCalledWith('address');

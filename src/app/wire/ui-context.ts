@@ -13,6 +13,7 @@ import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
 import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext, ProfileFrom } from '../../ui/context';
+import { createReplayPlayback } from '../replay-playback';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
@@ -36,7 +37,7 @@ interface UiContextInputs {
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
   online: Pick<OnlineGroup, 'onlineActions' | 'eventNow'>;
-  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist'>;
+  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
@@ -72,6 +73,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
   h.match.careerScreenSlot.bind(() => h.profileScreens.career.open());
+  // Back in the viewer and the screen-leave table close through the same port.
+  const replayViewer = h.routing.replayCloseSlot.bind(createReplayPlayback(S, replayState));
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,
@@ -96,7 +99,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
-    replayViewer: replayViewerContext(h.core, replayState),
+    replayViewer,
     viewZoom: {
       stored: () => S.viewZoom ?? 1, floor: currentCourtZoomFloor,
       preview: zoom => { S.viewZoomPreview = zoom; },
@@ -149,16 +152,6 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     sets: { list: COSMETIC_SETS, buySet, equipSet },
   };
   return { setLanguage, replayState, uiCtx };
-}
-
-function replayViewerContext(core: AppCore, replayState: UiContextGroup['replayState']): UiContext['replayViewer'] {
-  const { S } = core.host;
-  return {
-    get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayState.loading, doc: p?.doc ?? null }; },
-    toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
-    pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
-    close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; replayState.loading = false; },
-  };
 }
 
 function accountContext(h: UiContextInputs): UiContext['account'] {

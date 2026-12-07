@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, isCustomShape, type MatchTicketRequest } from '@wobble/shared';
-import { storedRules } from '../src/routes/matches';
+import { storedRules } from '../src/match-submit';
 import { parseRules } from '../../../src/net/handshake';
 
 /**
