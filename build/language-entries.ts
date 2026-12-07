@@ -1,4 +1,6 @@
 import type { Lang } from '../src/i18n';
+import { fallbackValue, type PublicLang } from '../src/i18n/registry';
+import { IMAGE_ALT } from '../src/i18n/lang/image-alt';
 import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl, ogLocaleAlternates, structuredData } from '../src/config/language-meta';
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -14,7 +16,7 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
   const metadata: Record<string, string> = {
     description: copy.description, 'og:title': copy.title, 'twitter:title': copy.title,
     'og:description': copy.shortDescription, 'twitter:description': copy.shortDescription,
-    'og:locale': copy.ogLocale, 'og:url': url, 'og:image:alt': copy.imageAlt,
+    'og:locale': copy.ogLocale, 'og:url': url, 'og:image:alt': fallbackValue(lang, code => IMAGE_ALT[code as PublicLang])!,
   };
   result = result.replace(/<meta (name|property)="([^"]+)" content="[^"]*">/g,
     (tag, attr: string, key: string) => key in metadata ? `<meta ${attr}="${key}" content="${escapeHtml(metadata[key])}">` : tag);

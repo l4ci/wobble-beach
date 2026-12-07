@@ -28,7 +28,6 @@ export function languageMetadata(lang: Lang) {
     description: copy['meta.description'],
     shortDescription: copy['meta.shortDescription'],
     ogLocale: copy['meta.ogLocale'],
-    imageAlt: copy['meta.imageAlt'],
   };
 }
 

@@ -37,7 +37,6 @@ describe('applyDocumentLanguage', () => {
     expect(doc.title).toContain('Beach Volleyball');
     expect(metas.get('meta[name="description"]')!.content).toContain('beach volleyball');
     expect(metas.get('meta[property="og:locale"]')!.content).toBe('en_US');
-    expect(metas.get('meta[property="og:image:alt"]')!.content).toContain('volleyball net');
     expect(metas.get('meta[property="og:url"]')!.content).toBe('https://wobble-beach.gg/en/');
     expect(metas.get('link[rel="canonical"]')!.content).toBe('https://wobble-beach.gg/en/');
     expect(metas.get('link[rel="alternate"][hreflang="de"]')!.content).toBe('https://wobble-beach.gg/de/');

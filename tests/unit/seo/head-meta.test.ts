@@ -12,6 +12,7 @@ import { frMeta } from '../../../src/i18n/lang/fr/meta';
 import { trMeta } from '../../../src/i18n/lang/tr/meta';
 import { daMeta } from '../../../src/i18n/lang/da/meta';
 import { LANGUAGES } from '../../../src/i18n/registry';
+import { IMAGE_ALT } from '../../../src/i18n/lang/image-alt';
 
 /** IHDR width/height of a PNG file. */
 function pngSize(path: string): { w: number; h: number } {
@@ -28,7 +29,7 @@ function expectSocialAndStructuredData(html: string, lang: string, copy: Copy, u
   const others = Object.values(COPIES).map(c => c['meta.ogLocale']).filter(locale => locale !== copy['meta.ogLocale']);
   expect(alternates.sort(), `${lang} og:locale:alternate`).toEqual(others.sort());
   expect(html).toContain('<meta property="og:site_name" content="Wobble Beach">');
-  expect(html).toContain(`<meta property="og:image:alt" content="${(copy as Record<string, string>)['meta.imageAlt']}">`);
+  expect(html).toContain(`<meta property="og:image:alt" content="${IMAGE_ALT[lang as keyof typeof IMAGE_ALT]}">`);
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => m[1]);
   expect(blocks, `${lang} has one JSON-LD block`).toHaveLength(1);
   expect(JSON.parse(blocks[0])).toEqual({
