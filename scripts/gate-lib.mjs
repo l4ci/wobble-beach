@@ -25,7 +25,7 @@ export const RULES = [
   { name: 'server-src', test: p => /^packages\/server\/src\//.test(p), steps: ['accounts', 'engines'] },
   { name: 'server', test: p => /^packages\/server\//.test(p), steps: ['accounts'] },
   // The deployment files and the language entries: test:deploy runs the real Caddyfile over the built bytes, one entry per language of the registry.
-  { name: 'deploy', test: p => /^deploy\//.test(p) || /^tests\/deploy\//.test(p) || p === 'packages/shared/src/languages.ts' || /^build\/language-entries/.test(p), steps: ['accounts', 'deploy'] },
+  { name: 'deploy', test: p => /^deploy\//.test(p) || /^tests\/deploy\//.test(p) || p === 'packages/shared/src/languages.ts' || /^build\/(language-entries|seo-files)/.test(p), steps: ['accounts', 'deploy'] },
   // Unit tests and their fixtures run in `check`.
   { name: 'unit-tests', test: p => /^tests\/(unit|fixtures)\//.test(p), steps: [] },
   // The engine harness alone.

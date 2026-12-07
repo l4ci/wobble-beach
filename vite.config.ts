@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
 import { sharedAliases, vitestCachePath } from './build/checkout';
 import { languageEntry } from './build/language-entries';
+import { sitemapXml } from './build/seo-files';
 import { firstLoadFiles, lazyStages, startupLanguages, withImports, type LazyStage } from './build/first-load';
 import { defineConfig } from 'vitest/config';
 
@@ -127,6 +128,17 @@ function languageEntriesPlugin(): Plugin {
   };
 }
 
+/** sitemap.xml with hreflang alternates, from the same lists as the page heads (#2129); robots.txt is static in public/. */
+function sitemapPlugin(): Plugin {
+  return {
+    name: 'wobble-sitemap',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml() });
+    },
+  };
+}
+
 /**
  * The game draws lipis/flag-icons flags (MIT), and the minifier drops their in-module `@license` comment.
  * MIT asks for the notice in every copy, so the build ships it as `licenses/flag-icons.txt` (tests/deploy/third-party-notices.mjs).
@@ -152,7 +164,7 @@ export default defineConfig({
   define: { __WB_BUILD__: JSON.stringify(BUILD_ID), __WB_DEBUG_HOOK__: JSON.stringify(process.env.WB_DEBUG_HOOK === '1') },
   // Not the `node_modules/@wobble/shared` link: worktrees share it, and it leads into one of them.
   resolve: { alias: sharedAliases },
-  plugins: [versionPlugin(), languageEntriesPlugin(), thirdPartyNoticesPlugin(), buildIdFilePlugin(BUILD_ID)],
+  plugins: [versionPlugin(), languageEntriesPlugin(), sitemapPlugin(), thirdPartyNoticesPlugin(), buildIdFilePlugin(BUILD_ID)],
   build: {
     target: 'es2022',
     outDir: 'dist',

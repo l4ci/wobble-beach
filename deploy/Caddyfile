@@ -61,7 +61,8 @@
 	@legal path /impressum/ /datenschutz/ /imprint/ /privacy/ /impressum/index.html /datenschutz/index.html /imprint/index.html /privacy/index.html
 	header @legal Cache-Control "no-cache"
 
-	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png
+	# robots.txt und sitemap.xml (#2129) wie die übrigen festen Namen: ein Tag, danach revalidiert.
+	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png /robots.txt /sitemap.xml
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 
 	file_server

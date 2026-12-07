@@ -31,6 +31,19 @@ export const LEGAL_PAGES: Readonly<Record<LegalLang, Readonly<Record<LegalKind, 
   en: { imprint: page('en', 'imprint', LEGAL_PATHS.en.imprint, IMPRINT_EN), privacy: page('en', 'privacy', LEGAL_PATHS.en.privacy, PRIVACY_EN) },
 };
 
+/**
+ * hreflang alternates of one legal page: itself, its translation and x-default. x-default is the English page,
+ * the one `legalHref` gives every language but German. The page head and the sitemap both use this list (#2129).
+ */
+export function legalAlternates(page: LegalPage, origin: string): { lang: string; href: string }[] {
+  const other = LEGAL_PAGES[page.lang === 'de' ? 'en' : 'de'][page.kind];
+  return [
+    { lang: page.lang, href: `${origin}${page.path}` },
+    { lang: other.lang, href: `${origin}${other.path}` },
+    { lang: 'x-default', href: `${origin}${LEGAL_PAGES.en[page.kind].path}` },
+  ];
+}
+
 const COPY: Record<LegalLang, typeof PAGE_DE & { labels: typeof deLegal | typeof enLegal }> = {
   de: { ...PAGE_DE, labels: deLegal },
   en: { ...PAGE_EN, labels: enLegal },
