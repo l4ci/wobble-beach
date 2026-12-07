@@ -1,4 +1,4 @@
-/** Page head data (title, description, locale); index.html carries the German version for crawlers, `app/language.ts` sets the active language. */
+/** Page head data (title, description, locale); `build/language-entries.ts` writes them into each delivered page, `app/language.ts` sets the active language. */
 export const deMeta = {
   'meta.title': 'Wobble Beach – Beach-Volleyball im Browser',
   'meta.description': 'Wobble Beach ist Beach-Volleyball im Browser: lokal zu zweit, im Turnier oder gegen Bots. Kostenlos und ohne Installation.',

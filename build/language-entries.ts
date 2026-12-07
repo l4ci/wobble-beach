@@ -1,7 +1,9 @@
 import type { Lang } from '../src/i18n';
 import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl } from '../src/config/language-meta';
+import { fallbackValue, type PublicLang } from '../src/i18n/registry';
+import { ABOUT } from '../src/i18n/lang/about';
 
-const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Localize one built document; the root remains usable under arbitrary hosting subpaths. */
 export function languageEntry(html: string, lang: Lang, nested: boolean): string {
@@ -29,6 +31,9 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
     const paragraphs = texts.match(/<p lang="[a-z]+"[^>]*>.*?<\/p>/gs)!;
     return start + [...paragraphs.filter(own), ...paragraphs.filter(p => !own(p))].join('');
   });
+  // One game description per page, in the page's own language, for script-less visitors and crawlers.
+  const about = escapeHtml(fallbackValue(lang, code => ABOUT[code as PublicLang])!);
+  result = result.replace(/<p class="about" lang="[a-z]+"([^>]*)>[^<]*<\/p>/, (_, attrs: string) => `<p class="about" lang="${lang}"${attrs}>${about}</p>`);
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }
