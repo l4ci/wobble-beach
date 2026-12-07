@@ -162,7 +162,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     d.link.ends[0].send({ t: 'afk-state', v: 1, match: o.seed, serial: 9_999, elapsed: forgeState ? [0, 30_000] : [0, 0] } as NetMsg);
     d.link.ends[0].send(forgedPrepare(d, [null, 0]));
     d.runTo(5_200);
-    expect(o.afkRun).toBeNull();
+    expect(o.afkProtocol.run).toBeNull();
     expect(o.terminal.pending).toBeNull();
     // Even if the host then replays the guest's own evidence as a commit, nothing ends.
     d.runTo(6_000);
@@ -179,7 +179,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const o = d.peers[1].app.session.online;
     d.link.ends[0].send(forgedPrepare(d, deadlines));
     d.runTo(5_200);
-    expect(o.afkRun).toBeNull();
+    expect(o.afkProtocol.run).toBeNull();
     expect(o.terminal.pending).toBeNull();
   });
 
@@ -213,14 +213,14 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     it('a settlement is still accepted while the side stays idle', () => {
       const d = setup();
       const g = fake(d, side === 0 ? [0, null] : [null, 0]);
-      expect(g.afkRun?.epoch).toBe(1);
+      expect(g.afkProtocol.run?.epoch).toBe(1);
     });
     it.each([[[0, null]], [[null, 0]]] as [[number | null, number | null]][])('rejects %j after the side moved again', deadlines => {
       const d = setup();
       d.idle[side] = false;
       d.runTo(34_000);
       const g = fake(d, deadlines);
-      expect(g.afkRun).toBeNull();
+      expect(g.afkProtocol.run).toBeNull();
       expect(g.terminal.pending).toBeNull();
     });
   });
@@ -230,7 +230,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const d = activeDuel();
     const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
     d.idle[side] = true;
-    const crossed = () => side === 0 ? h.afkState.cross[0] !== null : g.afkOwn.cross[1] !== null;
+    const crossed = () => side === 0 ? h.afkProtocol.clock.cross[0] !== null : g.afkProtocol.own.cross[1] !== null;
     while (!crossed() && h.now() < 40_000) d.runTo(h.now() + FRAME_MS);
     expect(crossed()).toBe(true);
     d.idle[side] = false;
@@ -245,7 +245,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const { d, h, g } = lateReturn(side);
     const from = h.runner!.ticks;
     d.runTo(h.now() + 60_000);
-    expect(h.afkEpoch).toBeLessThanOrEqual(1);
+    expect(h.afkProtocol.epoch).toBeLessThanOrEqual(1);
     agree(h, g);
     if (!h.terminal.outcome) expect(h.runner!.ticks - from).toBeGreaterThan(55 * 60);   // one dropped proposal holds ~4 s
   });
@@ -257,7 +257,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     d.idle[1] = true;
     d.runTo(h.now() + 40_000);
     expect(h.terminal.outcome).not.toBeNull();
-    expect(h.afkEpoch).toBeLessThanOrEqual(2);
+    expect(h.afkProtocol.epoch).toBeLessThanOrEqual(2);
     agree(h, g);
   });
 
@@ -266,16 +266,16 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const g = d.peers[1].app.session.online;
     d.peers[0].app.session.online.settleAt = 1e9;   // the honest host proposes nothing: only the guest's own check is under test
     const prepare = (epoch: number) => d.link.ends[0].send({ t: 'afk-prepare', match: g.seed, epoch, cutoff: g.runner!.ticks + g.delay + 12, deadlines: [null, 0] } as NetMsg);
-    const until = (ms: number) => { while (g.afkOwn.elapsed[1] < ms) d.runTo(g.now() + FRAME_MS); };
+    const until = (ms: number) => { while (g.afkProtocol.own.elapsed[1] < ms) d.runTo(g.now() + FRAME_MS); };
     until(AFK_EXPIRE_MS - PEER_CLOCK_SLACK_MS - 1_000);
     prepare(1);
     d.runTo(g.now() + 2 * FRAME_MS);
-    expect(g.afkRun).toBeNull();
+    expect(g.afkProtocol.run).toBeNull();
     until(AFK_EXPIRE_MS - PEER_CLOCK_SLACK_MS + 500);
-    expect(g.afkOwn.cross[1]).toBeNull();
+    expect(g.afkProtocol.own.cross[1]).toBeNull();
     prepare(2);
     d.runTo(g.now() + 2 * FRAME_MS);
-    expect(g.afkRun?.epoch).toBe(2);
+    expect(g.afkProtocol.run?.epoch).toBe(2);
   });
 
   it('rejects a claim whose cutoff lies far ahead, so the guest cannot be made to lose after playing on', () => {
@@ -283,11 +283,11 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const g = d.peers[1].app.session.online;
     d.peers[0].app.session.online.settleAt = 1e9;   // the forging host proposes nothing honest
     for (const p of d.peers) p.app.session.match.score = [2, 0];   // the host leads: a scored AFK end would be its win
-    while (g.afkOwn.elapsed[1] < AFK_EXPIRE_MS - 2_000) d.runTo(g.now() + FRAME_MS);   // idle ~28 s, own clock not crossed yet
+    while (g.afkProtocol.own.elapsed[1] < AFK_EXPIRE_MS - 2_000) d.runTo(g.now() + FRAME_MS);   // idle ~28 s, own clock not crossed yet
     const cutoff = g.runner!.ticks + 1_200;   // 20 s ahead instead of delay + margin
     d.link.ends[0].send({ t: 'afk-prepare', match: g.seed, epoch: 1, cutoff, deadlines: [null, 0] } as NetMsg);
     d.runTo(g.now() + 200);
-    expect(g.afkRun).toBeNull();
+    expect(g.afkProtocol.run).toBeNull();
     expect(g.terminal.pending).toBeNull();
     d.idle[1] = false;   // the guest plays on through the input path
     while (g.runner!.confirmedTicks < cutoff && g.now() < 60_000) d.runTo(g.now() + FRAME_MS);
@@ -306,7 +306,7 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
     expect(h.terminal.outcome).not.toBeNull();
     expect(g.terminal.outcome?.id).toBe(h.terminal.outcome?.id);
-    expect(h.afkEpoch).toBe(1);   // the first proposal was accepted, not dropped and retried
+    expect(h.afkProtocol.epoch).toBe(1);   // the first proposal was accepted, not dropped and retried
   });
 
   it('settles an honest AFK end: guest idle 30 s, host active', () => {
@@ -315,6 +315,6 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
     expect(g.terminal.outcome?.id).toBe(h.terminal.outcome?.id);
     expect(h.terminal.outcome).not.toBeNull();
-    expect(g.afkOwn.elapsed[1]).toBeGreaterThanOrEqual(30_000);
+    expect(g.afkProtocol.own.elapsed[1]).toBeGreaterThanOrEqual(30_000);
   });
 });

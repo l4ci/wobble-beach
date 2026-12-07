@@ -315,8 +315,8 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     while (d.peers.some(p => p.app.session.match.phase !== 'play') && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
     for (const p of d.peers) { p.app.session.match.sets = [1, 1]; p.app.session.match.score = [9, 0]; }   // the next host point wins the match
     guard = 0;
-    while (!d.peers[0].app.session.online.afkRun && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
-    expect(d.peers[0].app.session.online.afkRun).not.toBeNull();   // the AFK settlement is open ...
+    while (!d.peers[0].app.session.online.afkProtocol.run && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
+    expect(d.peers[0].app.session.online.afkProtocol.run).not.toBeNull();   // the AFK settlement is open ...
     for (const p of d.peers) Object.assign(p.app.session.match.ball, { x: 600, y: 470, vx: 0, vy: 6 });   // ... when the ball drops on the guest's floor
     d.runTo(60_000);
     for (const p of d.peers) {
@@ -400,10 +400,10 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     const d = duel();
     for (const p of d.peers) p.busy.on = false;
     d.runTo(5_000);
-    const before = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    const before = d.peers.map(p => p.app.session.online.afkProtocol.clock.elapsed[0]);
     d.clock.ms += 3 * AFK_MAX_STEP_MS;   // the tab slept: the next frame sees a clock that jumped
     d.runTo(d.clock.ms + 2 * FRAME_MS);
-    const after = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    const after = d.peers.map(p => p.app.session.online.afkProtocol.clock.elapsed[0]);
     for (const i of [0, 1]) {
       expect(after[i]).toBeGreaterThan(before[i]);   // the frames after the gap count again
       expect(after[i] - before[i]).toBeLessThan(AFK_MAX_STEP_MS);   // the gap itself does not
@@ -454,10 +454,10 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     for (const p of d.peers) p.app.session.match.sets = [0, 1];
     d.runTo(30_100);
     const host = d.peers[0].app.session.online;
-    expect(host.afkRun).not.toBeNull();
+    expect(host.afkProtocol.run).not.toBeNull();
     onlineMatch(d.peers[0].app).linkLost();
     d.runTo(37_000);
-    expect(host.afkRun).not.toBeNull();
+    expect(host.afkProtocol.run).not.toBeNull();
     expect(host.phase).toBe('reconnecting');
   });
 });

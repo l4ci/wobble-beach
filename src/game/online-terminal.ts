@@ -29,25 +29,36 @@ export interface OnlineTerminal {
   readonly outcome: AfkOutcome | null;
   /** True once any terminal is final. */
   readonly closed: boolean;
+  /** The highest AFK epoch ever begun; an older one is refused. */
+  readonly newest: number;
   beginAfk(epoch: number): boolean;
   cancelAfk(): void;
   commitAfk(epoch: number, outcome: AfkOutcome): boolean;
   settle(kind: 'over' | 'pause' | 'departure'): boolean;
   takeScored(): ScoredAfk | null;
 }
+/** What the AFK machine reads of the terminal: a snapshot, so it decides as `beginAfk` and `commitAfk` will. */
+export type TerminalFacts = Pick<OnlineTerminal, 'pending' | 'outcome' | 'closed' | 'newest'>;
+/** Whether `beginAfk(epoch)` succeeds: the one rule, shared by the terminal and the AFK machine. */
+export const admitsAfk = (t: TerminalFacts, epoch: number): boolean =>
+  !t.closed && epoch >= t.newest && !(epoch === t.newest && t.pending !== epoch);
+/** Whether `commitAfk(epoch, …)` succeeds. */
+export const admitsCommit = (t: TerminalFacts, epoch: number): boolean => !t.closed && t.pending === epoch;
+
 export function createOnlineTerminal(): OnlineTerminal {
   let pending: number | null = null, newest = 0, outcome: AfkOutcome | null = null, closed = false, taken = false;
-  return {
+  const term: OnlineTerminal = {
     get pending() { return pending; },
     get outcome() { return outcome; },
     get closed() { return closed; },
+    get newest() { return newest; },
     beginAfk(epoch) {
-      if (closed || epoch < newest || (epoch === newest && pending !== epoch)) return false;
+      if (!admitsAfk(term, epoch)) return false;
       newest = epoch; pending = epoch; return true;
     },
     cancelAfk() { pending = null; },
     commitAfk(epoch, o) {
-      if (closed || pending !== epoch) return false;
+      if (!admitsCommit(term, epoch)) return false;
       pending = null; closed = true; outcome = o; return true;
     },
     settle() {
@@ -59,4 +70,5 @@ export function createOnlineTerminal(): OnlineTerminal {
       taken = true; return outcome;
     },
   };
+  return term;
 }
