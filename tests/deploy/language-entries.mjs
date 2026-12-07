@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
@@ -21,6 +21,12 @@ const metaValue = (lang, key) => {
 // while that worker ran its own server Caddy could not bind, so the requests below reached the worker's server (#1793).
 const freePort = () => new Promise(done => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)); }); });
 const port = process.env.PORT ? Number(process.env.PORT) : await freePort();
+/** One GET with the path bytes exactly as given (fetch would normalise `\` and `//`), no redirect following. */
+const rawGet = (to, path) => new Promise((done, fail) => {
+  const req = httpRequest({ host: '127.0.0.1', port: to, path }, res => { res.resume(); res.on('end', () => done({ status: res.statusCode, location: res.headers.location })); });
+  req.on('error', fail);
+  req.end();
+});
 assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
 // CADDYFILE lets the mutation check (caddyfile-mutation.mjs) run the same assertions against a damaged copy.
 const caddyfile = resolve(process.env.CADDYFILE ?? 'deploy/Caddyfile');
@@ -111,6 +117,15 @@ try {
     const index = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(index.status, 301, `${path} redirects permanently`);
     assert.equal(index.headers.get('location'), directory);
+  }
+  // No open redirect (#2133 review): browsers read `\` as `/` and drop TAB/LF, so a Location that turns into `//host`
+  // after that is off-site. Raw requests, because fetch would normalise these paths before sending.
+  for (const path of ['/\\evil.com/index.html', '/%5Cevil.com/index.html', '/%5cevil.com/index.html', '/%09/evil.com/index.html',
+    '/%0A/evil.com/index.html', '//evil.com/index.html', '/%2F%2Fevil.com/index.html', '/%2F/evil.com/index.html']) {
+    const res = await rawGet(port, path);
+    const browserReads = (res.location ?? '').replace(/[\t\n\r]/g, '').replace(/\\/g, '/');
+    assert(!browserReads.startsWith('//'), `${path} must not redirect off-site: ${res.status} Location ${JSON.stringify(res.location)}`);
+    assert(!(res.location ?? '').includes('\\'), `${path} Location has no backslash: ${JSON.stringify(res.location)}`);
   }
   // The API keeps its own paths: no index.html redirect under /api/.
   assert.equal((await fetch(`${origin}/api/x/index.html`, { redirect: 'manual' })).status, 200);
