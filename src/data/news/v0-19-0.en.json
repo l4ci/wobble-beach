@@ -1,0 +1,20 @@
+{
+  "headline": "Version 0.19.0: Result and bracket on the beach board",
+  "extract": "The result screen and the tournament bracket move onto the beach board, bot matches start at once, and the leaderboard marks provisional ranks.",
+  "body": [
+    "## Improved",
+    "",
+    "- The result screen sits on the beach board and repeats the match stats",
+    "- The tournament bracket sits on the beach board, like pause and match setup",
+    "- Bot matches start at once for signed-in players",
+    "- The leaderboard marks a rank from few matches as provisional. A verified ranked result appears on an open board within 60 seconds",
+    "- After a ranked match, the next search starts from your new rating",
+    "",
+    "## Fixed",
+    "",
+    "- The result's Exit button has the height of the other controls",
+    "- The award lines on the result keep their figures aligned",
+    "- Preparation for gold and XP booked on the server. Nothing changes for players yet",
+    "- Security, performance and server optimisations."
+  ]
+}

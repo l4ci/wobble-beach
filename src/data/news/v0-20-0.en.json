@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.20.0: Fullscreen, ball marker and new prices",
+  "extract": "The game offers fullscreen, a marker at the top edge shows the ball above the screen, the shop has new prices, and the server now books gold and XP for signed-in players.",
+  "body": [
+    "## New",
+    "",
+    "- Fullscreen: the main menu offers it once, and Settings has a switch. Where the browser cannot go fullscreen, a hint points to the home screen",
+    "- When the ball flies above the screen, a round marker at the top edge shows your ball and its height",
+    "- For signed-in players the server now books gold, XP and quest rewards. Guests keep the local economy",
+    "",
+    "## Improved",
+    "",
+    "- The shop has new prices: by rarity, with a fixed step for each colour variant",
+    "- The countdown to new quests shows days, hours and minutes in your language and is larger",
+    "- Six hairstyles fit the turned head, five head items sit lower, and the diving helmet sits close to the head at the front",
+    "- Freckles are smaller: six dots spread over the cheeks",
+    "- The main menu shows your new gold and XP right after a local match",
+    "- Achievement previews show what a tier pays and whether you can claim it",
+    "",
+    "## Fixed",
+    "",
+    "- The buttons at the top right keep clear of the notch and rounded corners",
+    "- A click on the hidden net post in the home scene plays no sound",
+    "- Ground effects in the home scene no longer show through objects in front of them",
+    "- Freckles no longer reach past the body outline",
+    "- Security, performance and server optimisations."
+  ]
+}

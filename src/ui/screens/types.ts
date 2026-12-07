@@ -28,3 +28,12 @@ export function insertBefore(anchorId: string, id: string, html: string): HTMLEl
   $(anchorId).insertAdjacentHTML('beforebegin', html);
   return $(id);
 }
+
+/**
+ * Code behind a hidden tab, fetched when the tab first shows (#2089). `ready` answers the module once it arrived;
+ * `use` runs `then` at once when ready, else after the fetch (dropped when the player moved on meanwhile).
+ */
+export interface LazyPart<T> {
+  ready(): T | null;
+  use(then: (module: T) => void): void;
+}

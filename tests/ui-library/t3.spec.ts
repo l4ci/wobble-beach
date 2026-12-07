@@ -1,11 +1,12 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
+import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, T3_CASES } from './t3-contract';
 import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
 import { openVerifiedFrame } from './verified-frame';
-import { LANGS, loadLangWithFallback, setLang, t } from '../../src/i18n';
+import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -36,7 +37,7 @@ const hideHelpSurfaces = [
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
@@ -651,7 +652,7 @@ test('news: the newest post has Newer disabled and Older enabled', async ({ page
 
 for (const locale of ['de', 'en'] as const) {
   test(`news: the gold announcement shows its approved copy and guest paragraph in ${locale} (#1202)`, async ({ page }) => {
-    const gold = NEWS.find(e => e.id === 'gold-moves-to-server')!;
+    const gold = NEWS_POSTS.find(e => e.id === 'gold-moves-to-server')!;
     const frame = await openCase(page, 'news-newest', `&locale=${locale}&verify=off`);
     // The gold post is no longer the newest: step Older from the newest post until it shows.
     for (let post = neighbours(NEWS, gold.id).next; post; post = neighbours(NEWS, post.id).next) await frame.locator('#m-news-prev').click();
@@ -912,7 +913,7 @@ test('settings: Purist Display state verifies directly for review', async ({ pag
 // label must keep one line in every language, on the narrowest phone too; the full reason stays in its title.
 for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
   test(`profile header inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, 'profile-rank-inactive', `&locale=${locale}&viewport=${width}x700&verify=off`);
     const rank = frame.locator('#pf-rank');
     await expect(rank).toBeVisible();
@@ -925,7 +926,7 @@ for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
 // #1699: the 30-day rule and the regional boards have their own tip, outside the Hide-me row, so every signed-in player reads it.
 for (const locale of LANGS) {
   test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
     const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(row).toBeVisible();
@@ -939,7 +940,7 @@ for (const locale of LANGS) {
 
 for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid']) {
   test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {
-    await loadLangWithFallback('en'); setLang('en');
+    await loadLang('en'); setLang('en');
     await openVerifiedFrame(page, 'home-ach-claims', state, 'noon', { locale: 'en' });
     const badge = page.locator('#m-ach1-badge'), entry = page.locator('#m-ach1');
     const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;

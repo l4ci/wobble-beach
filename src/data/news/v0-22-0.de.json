@@ -1,0 +1,20 @@
+{
+  "headline": "Version 0.22.0: Event-Quest, Spielmenü in Gruppen und Online-Tafeln",
+  "extract": "Es gibt eine Wochenquest für das Event der Woche, das Spielmenü hat drei Gruppen, und die Online-Bildschirme nutzen den Strandtafel-Look.",
+  "body": [
+    "## Neu",
+    "",
+    "- Event-Quest: Eine Woche mit Event kann eine Wochenquest dafür bringen. Beende drei Event-Matches, gegen einen Bot oder online, und hol dir 150 Gold. Gewinnen musst du nicht. Die Quest endet mit dem Event, also hol die Belohnung vorher ab",
+    "",
+    "## Verbessert",
+    "",
+    "- Das Spielmenü hat drei Gruppen: Solo, Lokal und Online. Das Event-Banner ist kleiner und zeigt einen kurzen Countdown",
+    "- Die Online-Lobby nutzt den Strandtafel-Look, und die Regel-Dropdowns stehen in einer Spalte",
+    "- Der Bildschirm für Verbindung und Suche nutzt den Strandtafel-Look",
+    "- Das Ende eines Online-Matches steht auf einer Strandtafel mit Ergebnis, Punktestand und Match-Statistik",
+    "",
+    "## Behoben",
+    "",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

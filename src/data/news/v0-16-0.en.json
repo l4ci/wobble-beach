@@ -1,0 +1,27 @@
+{
+  "headline": "Version 0.16.0: Six new languages, a new look and drawn icons",
+  "extract": "The game speaks six more languages, the main menu and menus have a new look, and drawn icons replace the emoji.",
+  "body": [
+    "## New",
+    "",
+    "- Six new languages: Spanish, Italian, French, Polish, Turkish and Danish. Pick yours in the settings. The wording may still improve",
+    "- New look: a lobby layout for the main menu, and menus that open as beach-board panels",
+    "- Drawn icons for game modes, rules, the shop, the wardrobe, awards and popups",
+    "- Weekly quests are bigger goals for the whole week and pay more gold. Your current weekly quests start fresh with this version",
+    "- Quick play buttons in the main menu for your last mode, your favourite mode and the weekly event",
+    "- Beach life: crabs in new colours, shells on the sand, a clam and a hermit crab to tap",
+    "- Settings are sorted into tabs",
+    "",
+    "## Improved",
+    "",
+    "- The play screen, headlines and controls fit phones better",
+    "- Popups are compact and stack",
+    "- Shop prices are more varied",
+    "- Panels close with a tap outside them",
+    "",
+    "## Fixed",
+    "",
+    "- Replays show the players' country flags",
+    "- Security, performance and server optimisations."
+  ]
+}

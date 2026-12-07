@@ -77,6 +77,10 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
     if (screen) return { stage: 'screen', name: screen };
+    // News texts (#2089): one chunk per post and language, and the small module that knows their paths.
+    const post = /\/src\/data\/news\/([\w.-]+)\.json$/.exec(id)?.[1];
+    if (post) return { stage: 'screen', name: `news/${post}` };
+    if (id.endsWith('/src/data/news-text.ts')) return { stage: 'screen', name: 'news-text' };
   }
   return undefined;
 };

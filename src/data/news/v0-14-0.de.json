@@ -1,0 +1,22 @@
+{
+  "headline": "Version 0.14.0: Gold für Level-ups, ein Online-Spielstand und zehn neue Erfolge",
+  "extract": "Level-ups bringen jetzt Gold, Level 5, 10, 15 und 20 schalten Gold-Kosmetik frei, und jeder Account hat einen Online-Spielstand.",
+  "body": [
+    "## Neu",
+    "",
+    "- Jedes Level-up bringt Gold; Level 5, 10, 15 und 20 schalten Stirnband, Kappe, Zauberhut und Krone in Gold frei",
+    "- Das Profil zeigt deine nächste Belohnung",
+    "- Ein Online-Spielstand pro Account: Haben Gerät und Account unterschiedlichen Fortschritt, wählst du, welchen du behältst",
+    "- Zehn neue Erfolge, darunter Online-Siege, Garderoben-Sammler und ein versteckter",
+    "- Die Version steht über dem Logo, und die Menü-Icons zeigen ihren Namen bei Hover und Fokus",
+    "- Neuigkeiten zählen angemeldet die neuen Beiträge seit deinem letzten Besuch",
+    "- Die Einstellungen erklären, wie du das Reaktionsrad öffnest",
+    "- Vollere Trefferklänge, eine Gummiwand, ein Netz aus Maschen und kürzere Pfiffe",
+    "- Der Bildschirm nach der Runde zeigt deine Siegesserie",
+    "",
+    "## Behoben",
+    "",
+    "- Garderoben-Sammler zählt jetzt auch Level-Belohnungen",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

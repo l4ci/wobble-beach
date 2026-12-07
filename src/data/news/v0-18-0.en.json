@@ -1,0 +1,29 @@
+{
+  "headline": "Version 0.18.0: Ranked duels and a leaderboard",
+  "extract": "Ranked duels with a rating and a leaderboard, an Online card on the play screen, and drawn icons in place of emoji.",
+  "body": [
+    "## New",
+    "",
+    "- Ranked duels: signed-in players search for a rated 1v1, and the rating changes after each match",
+    "- The leaderboard shows the top 100 and your own rank. You can hide yourself from it in your profile",
+    "- After a ranked match the end screen shows how your rating changed",
+    "- Quick match, Ranked and \"invite a friend\" start from one Online card on the play screen",
+    "- Cosmetic sets: a Sets tab in the shop, and the wardrobe wears a whole set at once",
+    "- Rebind keys and pad buttons in Settings, under Input",
+    "- Imprint and privacy pages",
+    "- Five weekly quests instead of two. You collect quest gold with a button",
+    "",
+    "## Improved",
+    "",
+    "- Pause and match setup sit on the beach board, like the other menus",
+    "- Flags, the robot, profile marks and reactions are drawn icons, the same on every device",
+    "- The reaction picker opens where you tap",
+    "- Dropdowns show an icon per option",
+    "",
+    "## Fixed",
+    "",
+    "- A ranked match that loses its link at 0:0 no longer counts",
+    "- Long labels fit the home bar and quest tabs",
+    "- Security, performance and server optimisations."
+  ]
+}
