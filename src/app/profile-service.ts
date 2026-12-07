@@ -1,6 +1,5 @@
 import { effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
-import { itemSeasons } from './seasons';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -13,11 +12,10 @@ import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../
 import { mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
-import { settleGame } from '../profile/settle';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, fullMatchOf, gameAwards, shownEconomy, type GameAwardView } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, shownEconomy } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -44,6 +42,7 @@ import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
+import { createSettlement, type CareerContext, type SeatResult } from './settlement';
 import { refusalTitle } from './purchase-refusal';
 import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
@@ -395,10 +394,12 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Whether the rules in play reach the standard target of their speed; a shorter custom target is a short match (#1048). */
   function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
 
+  const settlement = createSettlement({
+    session: S, repo, hour: () => new Date().getHours(), reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy: d.economy,
+  });
   const afkSettlement = createAfkSettlement({
-    session: S, repo, hour: () => new Date().getHours(),
+    session: S, repo, reportSave, settlement,
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
-    reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy: d.economy,
   });
 
   /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
@@ -406,9 +407,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
     const side = S.online.side, p = onlineProfileAt(S, side);
     if (!p || !afkSettlement.claim()) return;
-    const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx, full: fullMatchPlayed() }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons() });
-    saveStatsOf(p.id);
-    announceUnlocks(p.id, unlocks);
+    settlement.settle([{ p, side, input: { kind: 'forfeit', winner: winIdx, full: fullMatchPlayed() } }]).publish();
   }
 
   /** Records scored AFK and departure results through the shared settlement/retry service. */
@@ -447,9 +446,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
-  function careerOf(): { career: string; careerName: string; careerGold?: boolean } | Record<string, never> {
+  function careerOf(): CareerContext | undefined {
     const o = careerMatch(S);
-    return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false } : {}) } : {};
+    return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false } : {}) } : undefined;
   }
 
   function recordProfileGame(winIdx: number, ms: MatchStats): void {
@@ -465,19 +464,14 @@ export function createProfileService(d: ProfileServiceDeps) {
     const full = fullMatchPlayed();
     const idle: [boolean, boolean] = S.mode === '2p' ? [!S.inputSeen[0], !S.inputSeen[1]] : [false, false];   // local two-player: a side that never sent input earns nothing (#1048)
     const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idle);
-    const views: [GameAwardView | null, GameAwardView | null] = [null, null];
-    for (let i = 0; i < 2; i++) {
-      const p = profiles[i], base = awards[i]; if (!p || !base) continue;
-      const st = statsOf(p);
-      const settled = d.economy.settle(p, st, () => settleGame(st, { kind: 'game', name: p.name, side: i as 0 | 1, result, base, full }, { weekendFactor: S.weekendFactor, hour: new Date().getHours(), inventory: p.inventory, seasons: itemSeasons(), ...(i === 0 ? careerOf() : {}) }));
-      saveStatsOf(p.id);
-      if (settled.view?.levelItems) saveProfile();   // the milestone items are in the inventory now
-      announceUnlocks(p.id, settled.unlocks);
-      views[i] = settled.view;
-      if (p === S.profile) refreshProfileButton();
+    const seats: SeatResult[] = [];
+    for (const side of [0, 1] as const) {
+      const p = profiles[side], base = awards[side]; if (!p || !base) continue;
+      const career = side === 0 ? careerOf() : undefined;
+      seats.push({ p, side, input: { kind: 'game', result, base, full, ...(career ? { career } : {}) } });
     }
+    settlement.settle(seats).publish();
     settleQuestMatch(winIdx as 0 | 1, ms);
-    S.lastAwards = views;   // new tuple per game: the game-over overlay builds the cards only for a new reference
   }
 
   // ---------- Tournament ----------

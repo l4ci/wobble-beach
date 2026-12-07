@@ -3,6 +3,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
 import { levelFor, levelRewards } from '../../../src/profile/economy';
 import { createAfkSettlement } from '../../../src/app/afk-settlement';
+import { createSettlement } from '../../../src/app/settlement';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -31,8 +32,9 @@ function fixture(server?: ServerEconomy) {
   const announceUnlocks = vi.fn(), refreshProfileButton = vi.fn(), saveProfile = vi.fn();
   const hour = vi.fn(() => 12), reportSave = vi.fn();
   const economy = economyPortOf({ S, persistence: { saveProfile, saveStatsOf: vi.fn() }, server });
+  const booking = createSettlement({ session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy });
   const settlement = createAfkSettlement({
-    session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy,
+    session: S, repo, reportSave, settlement: booking,
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   });
   return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave };
