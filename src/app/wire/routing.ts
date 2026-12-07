@@ -9,6 +9,7 @@ import { createHomeCamera, createSceneInteraction, createWardrobeCamera } from '
 import { createScreenNav, createSetPurist, createTiltDenied, createRerenderVisible } from '../screen-actions';
 import { cameraForScreen } from '../camera-policy';
 import { late } from '../late';
+import { createScreenLeave, type ScreenLeave } from '../navigation/screen-leave';
 import { menuBallVisible } from '../match-phase';
 import { assignMenuSkins, assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
@@ -46,6 +47,8 @@ export interface RoutingGroup {
   tiltDenied: ReturnType<typeof createTiltDenied>;
   /** Attract match behind onboarding (#1240): the frame loop syncs it per tick, `onShow` ends it at once. */
   attract: ReturnType<typeof createAttract>;
+  /** What each screen tears down when it stops being visible (#2105); `onShow` and the route intake both run it. */
+  screenLeave: ScreenLeave;
 }
 
 interface RoutingInputs {
@@ -53,7 +56,7 @@ interface RoutingInputs {
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
-  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen'>;
+  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'statsScreen' | 'profileScreen' | 'settingsScreen'>;
 }
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
@@ -75,7 +78,16 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view });
-  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, attract };
+  const screenLeave = createScreenLeave({
+    replay: { open: () => !!S.replayPlayer, dispose: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; } },
+    quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },
+    stats: { leave: () => h.profileScreens.statsScreen.leave() },
+    profile: { leave: () => h.profileScreens.profileScreen.leave() },
+    // Inventory and Settings leave through their own Back: it drops the try-on preview, or returns the Settings transaction.
+    inventory: { close: () => $('inv-back').click() },
+    settings: { target: () => h.profileScreens.settingsScreen.target(), close: () => $('m-settings-back').click() },
+  });
+  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, attract, screenLeave };
   router.onShow = id => onShow(callbacks, id);
   router.transition = withPanelClose;
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
@@ -110,18 +122,16 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave };
 }
 
-function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract'>, id: ScreenId): void {
+function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {
   const { app, S } = h.core.host;
   const { profileAt } = h.core.profiles;
   h.attract.leave();   // before any skin or mode work for the new screen: the attract match borrows mode and blobs
-  // Direct match-driven screen changes also leave the card; route intake has the same idempotent cleanup.
-  if (id !== 'm-quests-screen' && h.profileScreens.questScreen.el.hidden) h.profileScreens.questScreen.leave();
+  h.screenLeave.show(id);   // direct match-driven changes leave screens too; route intake runs the same table first
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
-  if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
   if (id === 'm-step2') assignSkins(app, profileAt);
   h.menuBrandSlot.ref.show(id);
   cameraForScreen(S.camera, id);

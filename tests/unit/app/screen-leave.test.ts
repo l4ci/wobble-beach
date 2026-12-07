@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { SCREEN_IDS, type ScreenId } from '../../../src/config/screens';
+import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
+
+type Call = 'replay' | 'quests' | 'stats' | 'profile' | 'inventory' | 'settings';
+
+function fixture(state: { replayOpen?: boolean; questsHidden?: boolean; settingsTarget?: boolean } = {}) {
+  const calls: Call[] = [];
+  let player = state.replayOpen ?? false;
+  const leave = createScreenLeave({
+    replay: { open: () => player, dispose: () => { calls.push('replay'); player = false; } },
+    quests: { hidden: () => state.questsHidden ?? true, leave: () => { calls.push('quests'); } },
+    stats: { leave: () => { calls.push('stats'); } },
+    profile: { leave: () => { calls.push('profile'); } },
+    inventory: { close: () => { calls.push('inventory'); } },
+    settings: { target: () => state.settingsTarget ? 'pause' : null, close: () => { calls.push('settings'); } },
+  });
+  return { leave, calls };
+}
+
+// Every address route intake distinguishes, plus one it does not know.
+const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/online/status', '/profile', '/profile/account', '/account',
+  '/profile/invite', '/profile/stats', '/profile/achievements', '/inventory', '/replays', '/replays/view', '/credits', '/career',
+  '/news/n1', '/leaderboard', '/admin', '/tournament', '/match/bot', '/match/bot/pause', '/nope'];
+
+/** The route intake's leave rules as `apply` wrote them before the table (screen-routes.ts at fd3ae606a). */
+function routeBefore(previous: ScreenId | null, path: string, settingsTarget: boolean): { calls: Call[]; returned: boolean } {
+  const player = path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
+  const editor = ['/settings', '/account', '/profile', '/profile/account', '/profile/invite'].includes(path);
+  const calls: Call[] = [];
+  if (previous === 'm-replay-viewer' && path !== '/replays/view') calls.push('replay');
+  if (previous === 'm-quests-screen') calls.push('quests');
+  if (previous === 'm-stats' && !player) calls.push('stats');
+  if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard') && !player) calls.push('profile');
+  if (previous === 'm-inventory' && path !== '/inventory') calls.push('inventory');
+  const settings = (previous === 'm-settings' || previous === 'm-profile') && !editor && settingsTarget;
+  if (settings) calls.push('settings');
+  return { calls, returned: settings };
+}
+
+/** The show path's leave rules as `onShow` wrote them before the table (wire/routing.ts at fd3ae606a). */
+function showBefore(next: ScreenId, questsHidden: boolean, replayOpen: boolean): Call[] {
+  const calls: Call[] = [];
+  if (next !== 'm-quests-screen' && questsHidden) calls.push('quests');
+  if (next !== 'm-replay-viewer' && replayOpen) calls.push('replay');
+  return calls;
+}
+
+describe('screen leave table', () => {
+  it('route intake leaves the same screens as before for every (previous, path) pair', () => {
+    let pairs = 0;
+    for (const previous of [null, ...SCREEN_IDS]) {
+      for (const path of PATHS) {
+        for (const settingsTarget of [false, true]) {
+          // The replay row runs only while a player exists, as the viewer is open with one.
+          const f = fixture({ replayOpen: true, settingsTarget });
+          const returned = f.leave.route(previous, path);
+          const want = routeBefore(previous, path, settingsTarget);
+          expect([...f.calls].sort(), `${previous} -> ${path} (target ${settingsTarget})`).toEqual([...want.calls].sort());
+          expect(returned, `${previous} -> ${path} returned`).toBe(want.returned);
+          pairs++;
+        }
+      }
+    }
+    expect(pairs).toBe((SCREEN_IDS.length + 1) * PATHS.length * 2);
+  });
+
+  it('a direct show leaves the same screens as before for every next screen and state', () => {
+    for (const next of SCREEN_IDS) {
+      for (const questsHidden of [false, true]) {
+        for (const replayOpen of [false, true]) {
+          const f = fixture({ questsHidden, replayOpen });
+          f.leave.show(next);
+          expect([...f.calls].sort(), `show ${next} (quests hidden ${questsHidden}, replay ${replayOpen})`).toEqual(showBefore(next, questsHidden, replayOpen).sort());
+        }
+      }
+    }
+  });
+
+  it('runs the route leaves in the order route intake ran them', () => {
+    const f = fixture({ settingsTarget: true });
+    f.leave.route('m-profile', '/credits');
+    expect(f.calls).toEqual(['profile', 'settings']);
+  });
+
+  it('disposes the replay player exactly once, leaving by a URL change or by a match-driven show', () => {
+    const byUrl = fixture({ replayOpen: true });
+    byUrl.leave.route('m-replay-viewer', '/replays');
+    byUrl.leave.show('m-replays');   // the show the route intake ends in
+    expect(byUrl.calls.filter(c => c === 'replay')).toHaveLength(1);
+
+    const byShow = fixture({ replayOpen: true });
+    byShow.leave.show('gameover');
+    byShow.leave.show('m-step1');
+    expect(byShow.calls.filter(c => c === 'replay')).toHaveLength(1);
+  });
+});
