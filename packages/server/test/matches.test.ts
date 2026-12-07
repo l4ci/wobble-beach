@@ -616,7 +616,7 @@ describe('match results: the ticket state answers before the log is expanded', (
     for (const [id, who, code, body] of cases) {
       const res = await r.post(who, resultUrl(id), maximal);
       expect(res.statusCode, id).toBe(code);
-      expect(res.json()).toEqual(body);
+      expect(res.body).toBe(JSON.stringify(body));
     }
     r.advance(MATCH_TICKET_TTL_MS + 1);
     const expired = await r.post(a, resultUrl(bot.id), maximal);
@@ -897,7 +897,7 @@ describe('match results: bounded verifier', () => {
     await vi.waitFor(() => expect(r.resimCalls()).toBe(1));
     const busy = await r.post(b, resultUrl(tb.id), submissionOf(fx));
     expect(busy.statusCode).toBe(503);
-    expect(busy.json()).toEqual({ error: 'verifier-busy' });
+    expect(busy.body).toBe('{"error":"verifier-busy"}');
     expect(busy.headers['retry-after']).toBe('5');
     // the stalled run now finishes on the real simulation, and the busy ticket is still open
     r.stall(false);
@@ -949,7 +949,7 @@ describe('match results: bounded verifier', () => {
     });
     const first = await r.post(a, resultUrl(t.id), submissionOf(fx));
     expect(first.statusCode).toBe(503);
-    expect(first.json()).toEqual({ error: 'verifier-timeout' });
+    expect(first.body).toBe('{"error":"verifier-timeout"}');
     expect(first.headers['retry-after']).toBe('30');
     const status = await r.app.inject({ method: 'GET', url: ROUTES.matchStatus.path.replace(':id', t.id), headers: a.headers });
     expect(status.json()).toMatchObject({ status: 'open' });
@@ -969,7 +969,7 @@ describe('match results: bounded verifier', () => {
     const t = await issue(r, a, fx);
     const res = await r.post(a, resultUrl(t.id), submissionOf(fx));
     expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({ error: 'verifier-timeout' });
+    expect(res.body).toBe('{"error":"verifier-timeout"}');
   });
 
   it('answers 503 verifier-timeout past the deadline, keeps the ticket open and accepts a later submit', async () => {
@@ -983,7 +983,7 @@ describe('match results: bounded verifier', () => {
     r.advance(5000);
     const res = await slow;
     expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({ error: 'verifier-timeout' });
+    expect(res.body).toBe('{"error":"verifier-timeout"}');
     expect(res.headers['retry-after']).toBe('30');
     r.stall(false);
     const later = await r.post(a, resultUrl(t.id), submissionOf(fx));
