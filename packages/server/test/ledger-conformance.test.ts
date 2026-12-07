@@ -19,7 +19,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 
 const outcomeOf = (fx: ConformanceFixture): CanonicalOutcome =>
   resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames: decodeFrames(fx.frames) });
-/** The verified result the match route stores for a finished log (`resultOf` in routes/matches.ts). */
+/** The verified result the match route stores for a finished log (`resultOf` in match-submit.ts). */
 const verifiedOf = (fx: ConformanceFixture, o: CanonicalOutcome): VerifiedResult => {
   const s = o.state;
   return {

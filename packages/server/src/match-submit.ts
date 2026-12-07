@@ -1,0 +1,111 @@
+import { MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { DIFF, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import type { AccountProof } from './account-save-store';
+import { matchChain, matchDigest } from './match-digest';
+import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
+import { VerifierBusyError, VerifierTimeoutError, type Verifier } from './match-verifier';
+import type { CommitResult, MatchStore, Outcome, StoredTicket } from './match-store';
+
+/** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
+export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
+  // A client from before #1691 to #1698 sends no modifier fields: they are the default.
+  const custom = pickCustomRules(req.rules.custom, true);
+  if (!custom) return null;
+  let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
+  if (!Number.isInteger(level) || level < 0 || level >= DIFF.length) return null;
+  if (req.mode === 'online') level = ONLINE_LEVEL;
+  // A bot personality (#1724) must be one the boundary knows, like the level; none plays `classic`. Online has no bot: not stored.
+  const personality = req.mode === 'online' ? undefined : req.personality;
+  if (personality && !personality.every(isBotPersonality)) return null;
+  return {
+    mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
+    custom,
+  };
+}
+
+/** The verified result of a finished log, from the state of its game-over tick. */
+function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
+  const s = o.state;
+  return {
+    ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
+    score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+  };
+}
+
+/**
+ * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
+ * Any log, local or online, may be no longer than the time from the ticket's start (the join of an online ticket, else its issue)
+ * to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a real client plays a match in wall time, so a
+ * log sent right after its ticket was issued is a replayed or a made-up one). `at` is the receipt marker of an online log and the
+ * arrival of a local one, never later than the verifier's queue. An online log, finished or not (AFK, departure: slice 3), carries
+ * the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
+ */
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, at: number, lim: EndingLimits, chain: Buffer | null): Outcome {
+  const computed = o.checksum >>> 0;
+  const detail = { ticks: o.ticks, claimed: checksum, computed };
+  let reason: MatchRejectReason | null = null;
+  if (!o.finish && !chain) reason = 'no-finish';
+  else if (length > allowedTicks(t, at, lim)) reason = 'too-fast';
+  else if (o.ticks !== length) reason = 'trailing-frames';
+  else if (computed !== checksum) reason = 'checksum';
+  if (reason) return { ok: false, reason, detail };
+  const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
+  const end = chain && { at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: chain.toString('base64'), events: o.events };
+  // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
+  return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
+}
+
+export type SubmitLogResult =
+  | { kind: 'verdict'; verdict: MatchVerdict }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' }
+  | { kind: 'void'; reason: MatchVoidReason };
+
+/** A scanned submission's bounded digest and verification, with database waits outside verifier slots. */
+export async function submitLog(
+  deps: { store: Pick<MatchStore, 'commit'>; verifier: Verifier; digest: typeof matchDigest; endings: EndingLimits; serverVersion: string },
+  input: { proof: AccountProof; device: string; id: string; submission: MatchSubmission; receipt: string; arrivedAt: number },
+  clock: () => number,
+): Promise<SubmitLogResult> {
+  const { store, verifier, digest: digestOf, endings, serverVersion } = deps;
+  const { proof, device, id, submission: { body, length, checksum }, receipt, arrivedAt } = input;
+  // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
+  //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
+  let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: clock(), serverVersion, outcome: null, length, endings, receipt, arrivedAt, clock });
+  if (res.kind === 'digest') {
+    // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
+    //    inside the bounded verifier, sharing one compute budget. Database calls never hold a slot.
+    try {
+      const budget = { spentMs: 0 };
+      const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length), slot.check), budget);
+      const step = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, outcome: null, length, endings, receipt, clock });
+      if (step.kind !== 'verify') res = step;
+      else {
+        const t = step.ticket;
+        const head: ReplayHead & { rules: ReplayRules } = { seed: t.seed, initialFrame: t.initialFrame, rules: t.rules };
+        const seat = t.accountId === proof.accountId ? 0 : 1;
+        const received = t.mode === 'online' ? t.received[seat].find(m => m.id === receipt)?.at : arrivedAt;
+        if (received === undefined) throw new VerifierTimeoutError();
+        const outcome = await verifier.run(async slot => {
+          // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
+          const simulated = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
+          const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
+          return judge(t, simulated, length, checksum, received, endings, chain);
+        }, budget);
+        // 4. Outside the slot, re-check under the row lock (including receipt eviction) and write.
+        res = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, length, endings, receipt, clock, outcome });
+      }
+    } catch (e) {
+      // The ticket stays open: an infrastructure limit is retryable.
+      if (e instanceof VerifierBusyError) return { kind: 'busy' };
+      if (e instanceof VerifierTimeoutError) return { kind: 'timeout' };
+      throw e;
+    }
+  }
+  switch (res.kind) {
+    case 'receipt-lost': return { kind: 'timeout' };
+    case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
+    case 'not-found': case 'unjoined': case 'used': case 'expired': return { kind: res.kind };
+    case 'void': case 'verdict': return res;
+  }
+}

@@ -7,6 +7,39 @@ import { isBracketId } from './tournament';
 import { WEEKEND_BONUS_FACTOR, isEventPlaylist, type EventPlaylist } from '../weekly-event';
 import { CUSTOM_DEFAULT, isCustomShape, type CustomRules } from '../custom-rules';
 
+/** Match route errors and their HTTP responses. The wire codes stay stable across client and server. */
+export const MATCH_ERROR_CODES = {
+  invalidTicket: { error: 'invalid-ticket', status: 400 },
+  versionMismatch: { error: 'version-mismatch', status: 409 },
+  careerUnavailable: { error: 'career-unavailable', status: 400 },
+  eventUnavailable: { error: 'event-unavailable', status: 400 },
+  unknownProfile: { error: 'unknown-profile', status: 400 },
+  unknownBracket: { error: 'unknown-bracket', status: 400 },
+  careerLocked: { error: 'career-locked', status: 400 },
+  tooManyTickets: { error: 'too-many-tickets', status: 429 },
+  invalidPassRequest: { error: 'invalid-pass-request', status: 400 },
+  invalidJoin: { error: 'invalid-join', status: 400 },
+  notFound: { error: 'not-found', status: 404 },
+  ticketTaken: { error: 'ticket-taken', status: 409 },
+  sameAccount: { error: 'same-account', status: 409 },
+  ticketExpired: { error: 'ticket-expired', status: 410 },
+  ticketVoid: { error: 'ticket-void', status: 409 },
+  ticketUnjoined: { error: 'ticket-unjoined', status: 409 },
+  ticketUsed: { error: 'ticket-used', status: 409 },
+  verifierTimeout: { error: 'verifier-timeout', status: 503, retryAfter: '30' },
+  verifierBusy: { error: 'verifier-busy', status: 503, retryAfter: '5' },
+  invalidLog: { error: 'invalid-log', status: 400 },
+  logTooLarge: { error: 'log-too-large', status: 413 },
+  logTooLong: { error: 'log-too-long', status: 413 },
+  invalidCheckpoint: { error: 'invalid-checkpoint', status: 400 },
+  ticketNotOnline: { error: 'ticket-not-online', status: 409 },
+  ticketClosed: { error: 'ticket-closed', status: 409 },
+  checkpointRegress: { error: 'checkpoint-regress', status: 409 },
+  checkpointConflict: { error: 'checkpoint-conflict', status: 409 },
+  checkpointPastEnd: { error: 'checkpoint-past-end', status: 409 },
+  checkpointAhead: { error: 'checkpoint-ahead', status: 422 },
+} as const;
+
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
 export const MATCH_TICKET_MODES = ['bot', '2p', 'tournament', 'online'] as const;
 export type MatchTicketMode = typeof MATCH_TICKET_MODES[number];
