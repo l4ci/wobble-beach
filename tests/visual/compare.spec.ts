@@ -1,7 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { MAX_CLUSTER, THRESHOLD, classify, diffPng } from './compare';
+import { expect, test, type Page } from '@playwright/test';
+import { expectMatchesRef } from './compare';
 import { checkControlSizes } from './control-size-lib';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
@@ -34,39 +32,6 @@ async function screenshot(page: Page, errors: string[], s: Scenario, url: string
   return shot;
 }
 
-const REFS = join(import.meta.dirname, '__refs__');
-
-async function comparePixels(info: TestInfo, s: Scenario, build: Buffer): Promise<void> {
-  const dir = info.outputPath('pixels');
-  await mkdir(dir, { recursive: true });
-  const refPath = join(REFS, `${s.sameAs ?? s.name}-${info.project.name}.png`);
-  if (process.env.UPDATE_REFS) {
-    if (s.sameAs) return; // owns no ref: its target's file is what it is compared against
-    await mkdir(REFS, { recursive: true });
-    await writeFile(refPath, build);
-    console.log(`updated ref ${refPath}`);
-    return;
-  }
-  let expected: Buffer;
-  try {
-    expected = await readFile(refPath);
-  } catch {
-    throw new Error(`missing ref ${refPath}; run pnpm test:visual:refs`);
-  }
-  await writeFile(join(dir, 'ref.png'), expected);
-  await writeFile(join(dir, 'build.png'), build);
-  const { ratio, cluster, diff } = await diffPng(expected, build);
-  await writeFile(join(dir, 'diff.png'), diff);
-  console.log(`${s.name} @${info.project.name}: ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
-  expect(ratio).toBeLessThanOrEqual(THRESHOLD);
-  expect(cluster.size, `${s.name}: ${cluster.size} connected changed pixels at ${cluster.x},${cluster.y} (limit ${MAX_CLUSTER})`).toBeLessThanOrEqual(MAX_CLUSTER);
-  if (classify(ratio, cluster.size) === 'drift') {
-    // Machine-readable, parsed by scripts/gate-lib.mjs (parseDrift): `DRIFT <scenario> @<project> ratio R cluster N at X,Y`.
-    console.log(`DRIFT ${s.name} @${info.project.name} ratio ${ratio.toFixed(6)} cluster ${cluster.size} at ${cluster.x},${cluster.y}`);
-    info.annotations.push({ type: 'drift', description: `cluster ${cluster.size} at ${cluster.x},${cluster.y}, ratio ${ratio.toFixed(6)}; renew the reference in the round-end batch` });
-  }
-}
-
 /**
  * One page load per scenario and project. Two named checks run on it, in this order: the pixel compare, then
  * (chromium only) the control-size walk of control-size-lib.ts, which lays stages flat and resizes the
@@ -89,7 +54,7 @@ for (const s of SCENARIOS) {
       try { await test.step(step, body); } catch (error) { failures.push({ step, error }); }
     };
     try {
-      await run('pixel compare', async () => comparePixels(info, s, await screenshot(page, errors, s, url)));
+      await run('pixel compare', async () => expectMatchesRef(info, s.name, await screenshot(page, errors, s, url), { sameAs: s.sameAs }));
       if (!s.crop && !info.project.name.startsWith('webkit')) await run('control sizes', () => checkControlSizes(page, s, info));
     } finally {
       await context.close();

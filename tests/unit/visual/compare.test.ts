@@ -1,8 +1,76 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import type { TestInfo } from '@playwright/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PNG } from 'pngjs';
-import { DRIFT_CLUSTER, MAX_CLUSTER, THRESHOLD, classify, diffPng, largestCluster } from '../../visual/compare';
+import { DRIFT_CLUSTER, MAX_CLUSTER, THRESHOLD, classify, diffPng, expectMatchesRef, largestCluster } from '../../visual/compare';
 
 const W = 1280, H = 800;
+
+describe('reference comparison', () => {
+  let info: TestInfo;
+  let output: string;
+  let refName: string;
+  let refPath: string;
+  beforeEach(async () => {
+    vi.stubEnv('UPDATE_REFS', undefined);
+    output = await mkdtemp(join(tmpdir(), 'wobble-ref-'));
+    refName = `contract-${randomUUID()}`;
+    refPath = join(import.meta.dirname, '../../visual/__refs__', `${refName}-contract.png`);
+    info = { project: { name: 'contract' }, annotations: [], outputPath: (...parts: string[]) => join(output, ...parts) } as unknown as TestInfo;
+    await writeFile(refPath, image(() => {}));
+  });
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await rm(refPath, { force: true });
+    await rm(refPath.replace('-contract.png', '-alias-contract.png'), { force: true });
+    await rm(output, { recursive: true, force: true });
+  });
+
+  it('rejects a connected change above the cluster limit even below the ratio limit', async () => {
+    const changed = image(set => { for (let x = 200; x < 501; x++) set(x, 100); });
+    await expect(expectMatchesRef(info, refName, changed)).rejects.toThrow(/301 connected changed pixels/);
+  });
+
+  it('reports within-tolerance drift to the gate and keeps each capture’s diagnostics', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const drift = image(set => { set(200, 100); set(201, 100); set(202, 100); });
+    await expectMatchesRef(info, refName, drift);
+    expect(log).toHaveBeenCalledWith(`DRIFT ${refName} @contract ratio 0.000003 cluster 3 at 200,100`);
+    expect(info.annotations).toEqual([{ type: 'drift', description: 'cluster 3 at 200,100, ratio 0.000003; renew the reference in the round-end batch' }]);
+    const clean = image(() => {});
+    await expectMatchesRef(info, `${refName}-alias`, clean, { sameAs: refName });
+    expect(info.annotations).toHaveLength(1);
+    for (const [name, capture] of [[refName, drift], [`${refName}-alias`, clean]] as const) {
+      expect(await readFile(info.outputPath('pixels', name, 'build.png'))).toEqual(capture);
+      expect(await readFile(info.outputPath('pixels', name, 'ref.png'))).toEqual(clean);
+      expect(PNG.sync.read(await readFile(info.outputPath('pixels', name, 'diff.png'))).width).toBe(1280);
+    }
+  });
+
+  it('rejects excessive scattered changes even with no large cluster', async () => {
+    const changed = image(set => { for (let i = 0; i < 1500; i++) set((i % 400) * 3, Math.floor(i / 400) * 3); });
+    await expect(expectMatchesRef(info, refName, changed)).rejects.toThrow(/toBeLessThanOrEqual/);
+  });
+
+  it('gives the renewal command for a missing reference', async () => {
+    await expect(expectMatchesRef(info, `${refName}-missing`, image(() => {}))).rejects.toThrow(/missing ref .*; run pnpm test:visual:refs/);
+  });
+
+  it('renews an owned reference and leaves alias targets untouched', async () => {
+    vi.stubEnv('UPDATE_REFS', '1');
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const changed = image(set => set(200, 100));
+    await expectMatchesRef(info, refName, changed);
+    expect(await readFile(refPath)).toEqual(changed);
+    await expectMatchesRef(info, `${refName}-alias`, image(() => {}), { sameAs: refName });
+    expect(await readFile(refPath)).toEqual(changed);
+    await expect(readFile(refPath.replace('-contract.png', '-alias-contract.png'))).rejects.toThrow(/ENOENT/);
+  });
+});
 
 function image(paint: (set: (x: number, y: number) => void) => void): Buffer {
   const png = new PNG({ width: W, height: H });
