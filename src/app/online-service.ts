@@ -59,6 +59,11 @@ export interface OnlineDeps {
   signalUrl: string;
   /** Static base list; the transport adds member credentials from signaling. */
   iceServers: readonly IceServer[];
+  /**
+   * The match code (game-view chunk, #2088), awaited before a new attempt opens its transport: no peer meets this side before
+   * it can start a match, so both peers start or neither does. A rejection fails the attempt like any connect failure.
+   */
+  matchCode?(): Promise<unknown>;
   /** False keeps debug fixtures STUN-only even when signaling offers TURN. Default: true. */
   allowTurn?: boolean;
   /** The build id both sides compare; a function so the debug hook can override it. */
@@ -360,8 +365,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     const go = (certificate?: RTCCertificate): Promise<PeerLink> => g.isCurrent()
       ? start(d.iceServers, certificate) : Promise.reject(new ConnectError('signaling-closed'));
-    const cert = d.net.certificate?.();
-    return cert ? cert.then(c => go(c ?? undefined)) : go();
+    const transport = (): Promise<PeerLink> => { const cert = d.net.certificate?.(); return cert ? cert.then(c => go(c ?? undefined)) : go(); };
+    return d.matchCode ? d.matchCode().then(transport) : transport();
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {
