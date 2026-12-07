@@ -501,8 +501,8 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'no-prize-hint', selector: '#t-noprize:not([hidden])', text: () => t('menu.tsetup.noPrize', { n: 15 }), act: () => customTour(10) },
     { state: 'long-locale', selector: '#t-rules-pop:not([hidden]) #l-tcu-ball', text: () => t('menu.setup.ballSize'),
       act: async () => {
-        const [{ loadLangWithFallback, setLang }, { applyI18n }] = await Promise.all([import('../../../src/i18n'), import('../../../src/ui/i18n-dom')]);
-        await loadLangWithFallback(LONG_LOCALE); setLang(LONG_LOCALE); document.documentElement.lang = LONG_LOCALE; applyI18n(document);
+        const [{ loadLang, setLang }, { applyI18n }] = await Promise.all([import('../../../src/i18n'), import('../../../src/ui/i18n-dom')]);
+        await loadLang(LONG_LOCALE); setLang(LONG_LOCALE); document.documentElement.lang = LONG_LOCALE; applyI18n(document);
         customTour(10); openRules(); document.getElementById('tab-tcu-environment')!.click();
       } },
   ],

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { LANGS, loadLangWithFallback, setLang, t, type Lang } from '../../../src/i18n';
+import { LANGS, loadLang, setLang, t, type Lang } from '../../../src/i18n';
 import { TEXT_KEY_FAMILIES } from '../../../src/ui/text-keys';
 import { COLOR_NAMES, colorLabel } from '../../../src/data/colors';
 import { ACH } from '../../../src/data/achievements';
@@ -10,7 +10,7 @@ type Table = Record<string, unknown>;
 const tables = {} as Record<Lang, Table>;
 beforeAll(async () => {
   for (const lang of LANGS) {
-    await loadLangWithFallback(lang);
+    await loadLang(lang);
     tables[lang] = (await import(`../../../src/i18n/lang/${lang}/index.ts`) as Record<string, Table>)[lang];
   }
 });

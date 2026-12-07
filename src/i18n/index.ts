@@ -29,14 +29,6 @@ export function loadLang(l: Lang): Promise<void> {
 }
 export const isLoaded = (l: Lang): boolean => loaded[l] !== undefined;
 
-/** Preserve the established one-table de/en startup; later languages also load shared fallbacks. */
-export async function loadLangWithFallback(lang: Lang): Promise<void> {
-  await loadLang(lang);
-  if (lang === DEFAULT_LANG || lang === FALLBACK_LANG) return;
-  const fallbacks: readonly Lang[] = [FALLBACK_LANG, DEFAULT_LANG];
-  await Promise.all(fallbacks.filter(code => code !== lang).map(code => loadLang(code).catch(() => undefined)));
-}
-
 let current: Lang = DEFAULT_LANG;
 const listeners = new Set<(l: Lang) => void>();
 
@@ -50,13 +42,29 @@ export function setLang(l: Lang): void {
   for (const cb of [...listeners]) cb(l);
 }
 
-/** Reports every language change; returns the unsubscribe. */
+/** Reports every language change and every fallback table that arrives after a miss; returns the unsubscribe. */
 export function onLangChange(cb: (l: Lang) => void): () => void {
   listeners.add(cb);
   return () => { listeners.delete(cb); };
 }
 
-const lookup = (key: string): Msg | undefined => fallbackValue(current, code => loaded[code as Lang]?.[key]);
+/**
+ * Startup loads only the chosen table (#2090). Complete catalogues share the German keys, so a miss is rare; on one, the
+ * fallback tables load once and the listeners redraw. A miss before the chosen table itself has arrived fetches nothing.
+ */
+function loadFallbacks(): void {
+  if (!loaded[current]) return;
+  for (const code of [FALLBACK_LANG, DEFAULT_LANG] as const) {
+    if (loaded[code] || pending[code]) continue;
+    loadLang(code).then(() => { for (const cb of [...listeners]) cb(current); }, () => undefined);
+  }
+}
+
+function lookup(key: string): Msg | undefined {
+  const m = fallbackValue(current, code => loaded[code as Lang]?.[key]);
+  if (m === undefined) loadFallbacks();
+  return m;
+}
 
 /** `{name}` → value; `{name|one|more}` → word form by the number `name` (plural category `one` of the active language, else the second). */
 function fill(text: string, p?: Params): string {

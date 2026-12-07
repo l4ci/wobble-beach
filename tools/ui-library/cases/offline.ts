@@ -59,9 +59,9 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
     };
     window.__offlineIndicatorFixture = change;
     window.__offlineIndicatorLanguage = async lang => {
-      const { loadLangWithFallback, setLang } = await import('../../../src/i18n');
+      const { loadLang, setLang } = await import('../../../src/i18n');
       const { applyI18n } = await import('../../../src/ui/i18n-dom');
-      await loadLangWithFallback(lang); setLang(lang); applyI18n(document); toolbar.update({ visible: true });
+      await loadLang(lang); setLang(lang); applyI18n(document); toolbar.update({ visible: true });
     };
     toolbar.update({ visible: true });
   },

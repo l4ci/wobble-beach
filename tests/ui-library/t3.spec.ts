@@ -4,7 +4,7 @@ import { NEWS, neighbours } from '../../src/data/news';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
-import { LANGS, loadLangWithFallback, setLang, t } from '../../src/i18n';
+import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -35,7 +35,7 @@ const hideHelpSurfaces = [
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
@@ -907,7 +907,7 @@ test('settings: Purist Display state verifies directly for review', async ({ pag
 // label must keep one line in every language, on the narrowest phone too; the full reason stays in its title.
 for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
   test(`profile header inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, 'profile-rank-inactive', `&locale=${locale}&viewport=${width}x700&verify=off`);
     const rank = frame.locator('#pf-rank');
     await expect(rank).toBeVisible();
@@ -920,7 +920,7 @@ for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
 // #1699: the 30-day rule and the regional boards have their own tip, outside the Hide-me row, so every signed-in player reads it.
 for (const locale of LANGS) {
   test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
-    await loadLangWithFallback(locale); setLang(locale);
+    await loadLang(locale); setLang(locale);
     const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
     const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(row).toBeVisible();
@@ -934,7 +934,7 @@ for (const locale of LANGS) {
 
 for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-unpaid']) {
   test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {
-    await loadLangWithFallback('en'); setLang('en');
+    await loadLang('en'); setLang('en');
     await openVerifiedFrame(page, 'home-ach-claims', state, 'noon', { locale: 'en' });
     const badge = page.locator('#m-ach1-badge'), entry = page.locator('#m-ach1');
     const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;
