@@ -2,7 +2,7 @@ import { detectLang, getLang, isLoaded, languageFromPath, loadLang, onLangChange
 import { langPath } from '../i18n/registry';
 import type { BrowserLanguages } from '../i18n/registry';
 import type { Lang } from '../i18n';
-import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../config/language-meta';
+import { LANGUAGE_ALTERNATES, ROOT_URL, languageMetadata, languageUrl } from '../config/language-meta';
 import { applyI18n } from '../ui/i18n-dom';
 
 /** URL language applies for this visit; only selector changes persist a preference. */
@@ -18,9 +18,16 @@ export function languagePath(path: string, lang: Lang): string {
   return previous ? path.slice(0, -langPath(previous).length) + langPath(lang) : path;
 }
 
-/** Page head in the active language: `<html lang>`, title, description, Open Graph and Twitter card. */
-export function applyDocumentLanguage(doc: Document = document): void {
+/** Path the document was entered at; later history rewrites (`/` to `/en/`) do not make it another document. */
+const ENTRY_PATH = typeof location === 'undefined' ? '/' : location.pathname;
+
+/**
+ * Page head in the active language: `<html lang>`, title, description, Open Graph and Twitter card.
+ * A document entered at the root is the x-default and keeps its own canonical and og:url; a language entry follows the language.
+ */
+export function applyDocumentLanguage(doc: Document = document, entryPath: string = ENTRY_PATH): void {
   const lang = getLang(), meta = languageMetadata(lang);
+  const pageUrl = languageFromPath(entryPath) ? languageUrl(lang) : ROOT_URL;
   doc.documentElement.lang = lang;
   doc.title = meta.title;
   const set = (sel: string, value: string) => doc.querySelector(sel)?.setAttribute('content', value);
@@ -30,8 +37,8 @@ export function applyDocumentLanguage(doc: Document = document): void {
   set('meta[property="og:description"]', meta.shortDescription);
   set('meta[name="twitter:description"]', meta.shortDescription);
   set('meta[property="og:locale"]', meta.ogLocale);
-  set('meta[property="og:url"]', languageUrl(lang));
-  doc.querySelector('link[rel="canonical"]')?.setAttribute('href', languageUrl(lang));
+  set('meta[property="og:url"]', pageUrl);
+  doc.querySelector('link[rel="canonical"]')?.setAttribute('href', pageUrl);
   for (const alternate of LANGUAGE_ALTERNATES) {
     doc.querySelector(`link[rel="alternate"][hreflang="${alternate.lang}"]`)?.setAttribute('href', alternate.href);
   }
