@@ -45,6 +45,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   startWait?(waiting: boolean): void;
   /** Opens the career screen (#1852). Absent: a complete career's "New round" replays its last opponent. */
   openCareer?(): void;
+  /**
+   * The game-view code (#2088). A start or a tournament waits for it behind the same layer as a ticket wait; once it is there
+   * every start goes ahead at once. `failed`: the code did not arrive, `retry` repeats the start. Absent: never waits.
+   */
+  view?: { ready(): boolean; load(): Promise<unknown>; failed(retry: () => void, repeated: boolean): void };
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -75,8 +80,28 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * A signed-in match start in a ticket mode asks `LocalTickets.start` once: go ahead now (on a ticket, without one, or paying
    * nothing), or wait (#1540). While it waits the host blocks input; the start goes ahead only if the session did not move on.
    */
+  /**
+   * Runs `then` once the game view is there: at once when it is, else after it arrived, behind the wait layer, unless the start
+   * was cancelled or the session moved on meanwhile. A failed load takes the layer down and offers `failed`'s retry.
+   */
+  const withView = (then: () => void, tries = 0): void => {
+    const view = d.view;
+    if (!view || view.ready()) { then(); return; }
+    const token = {}, before = sessionKey();
+    waiting = token; d.startWait?.(true);
+    void view.load().then(() => {
+      if (waiting !== token) return;
+      endWait();
+      if (sessionKey() === before) then();
+    }, () => {
+      if (waiting !== token) return;
+      endWait();
+      view.failed(() => { if (waiting === null && sessionKey() === before) withView(then, tries + 1); }, tries > 0);
+    });
+  };
   const start = (run: (deps: SessionDeps) => void): void => {
     if (waiting !== null) return;
+    if (d.view && !d.view.ready()) { withView(() => start(run)); return; }
     const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
     if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
     const token = {}, before = sessionKey();
@@ -119,7 +144,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       if (fresh) start(deps => { tracked(() => game.startMatch(app, deps)); announce(false); });
       else { tracked(() => game.startMatch(app, d.deps())); announce(false); }
     },
-    showTournament(): void { endWait(); d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); },
+    showTournament(): void {
+      endWait();
+      // The tournament's matches start without the ticket funnel (`startOrRestart` from the bracket): the code loads here.
+      withView(() => { d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); });
+    },
     toMainMenu,
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */

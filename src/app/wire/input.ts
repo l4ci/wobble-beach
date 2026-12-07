@@ -1,6 +1,7 @@
 import { blobK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { createFrame } from '../frame';
+import { gameView } from '../game-view-load';
 import { createSettingsUi } from '../settings-ui';
 import { attachViewport } from '../viewport';
 import { attachZoomLock } from '../zoom-lock';
@@ -107,6 +108,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
   const { inputApi } = h;
   return createFrame({
     scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },
+    hud: gameView.current,
     seasons: h.match.seasons, reducedMotion: h.match.reducedMotion, reactionUi,
     // Bot reactions draw from their own cosmetic stream, never the sim's or the effects'. The debug harness keeps them off so reference scenes stay fixed.
     botReactionRand: h.match.debug.on ? undefined : (rng => () => rng.next())(createFxRng()),

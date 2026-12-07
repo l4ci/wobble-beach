@@ -10,6 +10,8 @@ import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
 import { ruleChanges } from '../../ui/components/rule-pills';
+import { gameView } from '../game-view-load';
+import { loadFailed } from '../load-failed';
 import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
 import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
@@ -129,6 +131,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     offlineStart: () => { if (liveSeat()) toast(t('screens.menu.offlineNoReward')); },
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body); if (on) startWait.show(); else startWait.hide(); },
+    // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
+    view: { ready: () => gameView.current() !== null, load: gameView.load, failed: loadFailed },
     app, deps: () => deps, navigation: () => navigation, game: G,
     rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
     matchStarted: (mode, how) => lifecycle.started(mode, how),

@@ -2,10 +2,10 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../data/co
 import { DEPARTURE_VERIFIED, OVER_GRACE_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
-import { createLockstep } from '../net/lockstep';
+import type { createLockstep } from '../net/lockstep';
 import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
-import { createRunner } from '../net/runner';
-import { switchChannel } from '../net/switch-channel';
+import type { createRunner } from '../net/runner';
+import type { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
 import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
@@ -23,7 +23,7 @@ import { applyCustomRules, isLive, matchConfig, resetMatchHud } from './match-ru
 export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
-import { createPauseControl } from './online-control';
+import type { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
 import { afkHolds, afkStep, afkView, createAfkProtocol, type AfkEvent } from './afk-machine';
 import { afkEndView, createOnlineTerminal, evidenceOf } from './online-terminal';
@@ -41,6 +41,20 @@ const CHECKSUM_EVERY = MATCH_CHECKPOINT_STRIDE;
 const CHECKPOINTS_KEPT = 40;
 /** A peer's `sync` makes this side resend at most once per this many milliseconds; a later one waits, it is not lost. */
 export const SYNC_RESEND_MS = 250;
+
+/**
+ * The factories only a running match uses: lockstep, runner, pause control, channel switch. They arrive with the game-view
+ * chunk (#2088); the app installs them when it loads, before any start. The lobby and the menu work without them.
+ */
+export interface OnlineKit {
+  createLockstep: typeof createLockstep;
+  createRunner: typeof createRunner;
+  createPauseControl: typeof createPauseControl;
+  switchChannel: typeof switchChannel;
+}
+let kit: OnlineKit | null = null;
+/** Installs the game-view factories; `null` takes them away again (tests). */
+export function installOnlineKit(k: OnlineKit | null): void { kit = k; }
 
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => fallbackColor([taken]) as ColorName;
@@ -360,6 +374,9 @@ function endForPause(app: AppState): void {
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
 function startOnline(app: AppState, { result, side, channel, build, now = () => 0, present = () => true, peerGone = () => false, verify, weekendFactor = 1 }: OnlineStart): void {
+  // Before any write: without the code the start fails whole, and the attempt ends through the caller's failure path.
+  if (!kit) throw new Error('The game view has not loaded: an online match cannot start');
+  const { createLockstep, createRunner, createPauseControl, switchChannel } = kit;
   const s = app.session, o = s.online;
   endVerify(app, false);
   if (verify) verifies.set(app, { port: verify, idle: false, done: false }); else verifies.delete(app);

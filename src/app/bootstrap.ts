@@ -7,7 +7,7 @@ import { onlineView } from '../game/online-match';
 import { applySettings } from '../game/settings-store';
 import { newPlayerStats } from '../tournament/model';
 import { view, resize } from '../render/view';
-import { drawFpsOverlay } from '../render/hud';
+import { drawFpsOverlay } from '../render/fps-overlay';
 import { prepareParticipantMarks } from '../render/participant-marks';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
@@ -17,6 +17,7 @@ import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
+import { gameView } from './game-view-load';
 import type { Wired } from './wiring';
 
 /**
@@ -71,9 +72,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 4. Colours, start menu (screens are mounted in wire())
   applyColors(true);
   await marksReady;
-  // Late screens (#1878) load at idle once the menu works. Test builds mount them before it instead, so every harness wait
-  // that sees the start screen also sees them; there `?wblazy=1` leaves them to their first open, for the on-demand spec.
-  if (mountEarly) await preloadScreens();
+  // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
+  // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
+  if (mountEarly) await Promise.all([preloadScreens(), gameView.load()]);
   menu.openMenu('start');
   openRoomLink();
   // 5. Scaling, start positions, font, loop
@@ -93,7 +94,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
   // Fetch the late screens once the menu works, so a later first open is instant; a failure waits for that open.
-  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); });
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); gameView.warm(); });
   hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.

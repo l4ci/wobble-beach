@@ -9,7 +9,8 @@ import { pointFor } from '../../../src/sim/rules';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { snapshotMatch } from '../../../src/sim/snapshot';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createFrame } from '../../../src/app/frame';
+import { createFrame as createAppFrame, type FrameDeps } from '../../../src/app/frame';
+import * as gameView from '../../../src/app/game-view';
 import { hudLabels } from '../../../src/render/hud';
 import { prepareParticipantMarks } from '../../../src/render/participant-marks';
 import { createAppState } from '../../../src/game/state';
@@ -20,6 +21,9 @@ import { checksumMatch } from '../../../src/sim/checksum';
 import { sceneFx } from '../../../src/fx/scene-fx';
 import { kiteGeometry, quadraticPoint } from '../../../src/fx/gimmick-geometry';
 import { IDLE } from '../../../src/sim/input-frame';
+
+/** The frame as the app builds it once a match loaded the game view (#2088): with the HUD. */
+const createFrame = (d: FrameDeps) => createAppFrame({ hud: () => gameView, ...d });
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { handChannel } from '../net/fake-channel';
 import type { ColorName } from '../../../src/data/colors';

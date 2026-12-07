@@ -66,8 +66,8 @@ const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => m
   return found;
 });
 
-/** Dynamic entries of the game view (S2 in `build/first-load-budget.json`). None yet: match code loads with the menu until #2088. */
-const GAME_VIEW_MODULES: RegExp[] = [];
+/** Dynamic entries of the game view (S2 in `build/first-load-budget.json`): match-only code behind the start wait (#2088). */
+const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/game-view\.ts$/];
 
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
@@ -181,6 +181,6 @@ export default defineConfig({
         'src/storage/**': { lines: 95, branches: 90, statements: 91, functions: 93 },
       },
     },
-    setupFiles: ['tests/unit/setup-i18n.ts'],
+    setupFiles: ['tests/unit/setup-i18n.ts', 'tests/unit/setup-game-view.ts'],
   },
 });

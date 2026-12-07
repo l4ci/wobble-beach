@@ -1,6 +1,8 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
+import { gameView } from '../game-view-load';
+import { loadFailed } from '../load-failed';
 import { saveFile } from '../download';
 import * as G from '../../game/session';
 import { selectWeeklyEvent } from '../../game/weekly-event';
@@ -100,5 +102,16 @@ function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eve
     set: r => onlineMatch(h.core.host.app).setReach(r),
     changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); },
   });
-  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
+  /**
+   * An online match begins inside the handshake and cannot wait for code there: the game view (#2088) starts loading with
+   * every search, which takes round trips to a second player. A start that still finds it missing fails through the
+   * attempt's failure path (`startOnline` throws before any write).
+   */
+  const searching = <T>(run: () => T): T => { gameView.warm(); return run(); };
+  /** The host's Start: waits for the code like a local start, and offers the retry notice when it did not arrive. */
+  const hostStart = (repeated = false): void => {
+    if (gameView.current()) { svc().start(); return; }
+    gameView.load().then(() => svc().start(), () => loadFailed(() => hostStart(true), repeated));
+  };
+  return { retry: () => searching(() => svc().retry()), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => searching(() => svc().host(r, playlist)), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; searching(() => svc().join(c, viaLink)); }, quick: playlist => searching(() => svc().quick(playlist)), ranked: () => searching(() => svc().ranked()), start: () => hostStart(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
 }
