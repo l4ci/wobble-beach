@@ -27,7 +27,7 @@ const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REF
 async function rig(db: pg.Pool = pool, economy = { economyLive: true }, openEpoch = true) {
   await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,match_tickets,referral_codes,referrals,economy_epochs,economy_openings CASCADE');
   let now = Date.UTC(2026, 10, 3), serial = 0, tickets = 0;   // a Tuesday: no weekend factor
-  const store = pgStore(db, economy), auth = pgAuthStore(db), devices = new Map<string, string>();
+  const store = pgStore(db, {}, economy), auth = pgAuthStore(db), devices = new Map<string, string>();
   if (openEpoch) await store.cutover.open(now - 10_000);
   store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   const account = async (): Promise<AccountProof> => {
@@ -97,7 +97,7 @@ describe('1703 referral codes and pending codes on PostgreSQL', () => {
 
 describe('1806 the invitation of a code on PostgreSQL', () => {
   it('names the inviter by its board entry, null without one, with the configured gold; null for unknown or retired codes', async () => {
-    const r = await rig(), named = await r.account(), nameless = await r.account(), book = pgReferralStore(pool, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
+    const r = await rig(), named = await r.account(), nameless = await r.account(), book = pgReferralStore(pool, async () => false, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
     const code = await r.store.referrals.code(named.accountId), other = await r.store.referrals.code(nameless.accountId);
     expect(await book.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
     await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
@@ -123,7 +123,7 @@ describe('1806 the invitation of a code on PostgreSQL', () => {
     expect(await r.store.referrals.invitation('ZZZZZZZZ', linked, r.now())).toBeNull();
   });
   it('names no inviter whose entry is hidden or whose deletion is pending (the leaderboard rule); the code still asks', async () => {
-    const r = await rig(), hidden = await r.account(), deleting = await r.account(), book = pgReferralStore(pool, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
+    const r = await rig(), hidden = await r.account(), deleting = await r.account(), book = pgReferralStore(pool, async () => false, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
     const hd = await r.device(), dd = await r.device();
     await r.store.boardEntries.publish(hidden, hd, { profileId: 'p1', name: 'Hana', country: 'DE', chosen: true });
     await r.store.boardEntries.publish(deleting, dd, { profileId: 'p1', name: 'Dora', country: 'DE', chosen: true });
@@ -332,5 +332,5 @@ describe('1703 deletion of either side on PostgreSQL', () => {
 
 referralPayoutContract('PostgreSQL', async () => {
   await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,match_tickets,referral_codes,referrals,economy_epochs,economy_openings CASCADE');
-  return { store: pgStore(pool, { economyLive: true }), auth: pgAuthStore(pool), setClock: () => {} };
+  return { store: pgStore(pool, {}, { economyLive: true }), auth: pgAuthStore(pool), setClock: () => {} };
 });

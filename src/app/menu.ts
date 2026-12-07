@@ -9,7 +9,7 @@ import { installScrollFade } from '../ui/components/scroll-fade';
 import { installTextFit } from '../ui/components/text-fit';
 import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
-import { inMatch } from './in-match';
+import { isMatchLive } from '../sim/phase-class';
 import type { AppCore } from './core';
 
 /** What the menu needs from the wiring. The screens attach only after setup, hence thunks. */
@@ -69,7 +69,7 @@ export function createMenu(d: MenuDeps): Menu {
   // After every chip click (after onPick): save and redraw the matching view
   configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {
-    const live = inMatch(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
+    const live = isMatchLive(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
     menuBtn.classList.toggle('in-match', live);
     const open = live && !menuEl.classList.contains('hidden');
     menuBtn.classList.toggle('is-close', open);
@@ -84,7 +84,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (menuBtn.getAttribute('data-i18n-title') !== titleKey) menuBtn.setAttribute('data-i18n-title', titleKey);
     if (menuBtn.title !== t(titleKey)) menuBtn.title = t(titleKey);
   }
-  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.toggle('hidden', !inMatch(match.phase) || !!S.attract); syncButton(); $('help').style.display = 'none'; }
+  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.toggle('hidden', !isMatchLive(match.phase) || !!S.attract); syncButton(); $('help').style.display = 'none'; }
   function openMenu(kind: 'start' | 'pause'): void {
     const s = d.screens();
     app.ui.menuMode = kind; showContainer();

@@ -1,3 +1,4 @@
+import type { MatchConfig } from './config';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
@@ -31,15 +32,14 @@ interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 /** The memory doc store; `admin.linkedDevices` feeds `memoryAuthStore`, since PostgreSQL joins the count in the page query. */
 export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number }; referrals: MemoryReferralBook };
 
-/** The memory doc store's options, as `PgStoreOptions`: the invite reward's config and code source (#1703), and the economy switch. */
+/** The memory doc store's options: the invite reward's config and code source (#1703). */
 export interface MemoryStoreOptions {
   referral?: ReferralDeps;
-  /** The economy switch from MatchConfig, read on every ask; career gold and referral payout also need an open epoch (`liveEconomy`). */
-  economyLive?: boolean;
 }
 
-/** `ledger`: tests pass their own to fund balances through `post`. */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={}): MemoryDocStore {
+/** `ledger`: tests fund balances through `post`. `config`: the match config shared by all economy consumers; kept by reference. */
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={},config:Pick<MatchConfig,'economyLive'>={economyLive:false}): MemoryDocStore {
+  if('economyLive' in opts)throw new Error('memoryStore: pass the match config separately; economyLive is no longer an adapter option');
   const deviceLastActive=new Map<string,number>();
   const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
@@ -84,7 +84,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const progress=memoryAchievementProgress();
   const brackets=memoryBracketBook();
   // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
-  const economyOn=():boolean=>liveEconomy(opts.economyLive,()=>ledger.cutover.epoch()!==null);
+  const economyOn=():boolean=>liveEconomy(config.economyLive,()=>ledger.cutover.epoch()!==null);
   // Career gold (#1725): booked only while the economy is live; the receipt pays an opponent once.
   const career:CareerBooker={book:(accountId,profileId,earned,at)=>{
     if(!economyOn())return;
@@ -131,6 +131,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     collections.delete(intent.accountId);growthBases.delete(intent.accountId);unpurged.delete(intent.accountId);
   }
   return {
+    economy:config,
     replays,
     boardEntries,
     matches,

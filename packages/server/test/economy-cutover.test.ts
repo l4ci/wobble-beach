@@ -9,7 +9,7 @@ import { economyCutoverContract, FIXTURE, OPEN_AT, store, type ShadowRow } from 
 // The economy cutover contract (#1518) on the memory store.
 let n = 0;
 async function rig() {
-  const ledger = memoryLedgerStore(), s = memoryStore(() => OPEN_AT, ledger);
+  const ledger = memoryLedgerStore(), s = memoryStore(() => OPEN_AT, ledger, {}, { economyLive: true });
   const f = await accountHarness(s, memoryAuthStore());
   return {
     f, ledger,
@@ -46,9 +46,9 @@ describe('1530 health output names the economy state only while ECONOMY_LIVE is 
     const { buildApp } = await import('../src/app');
     const { authDeps } = await import('./match-http');
     const health = async (economyLive: boolean, open: boolean) => {
-      const s = memoryStore(() => OPEN_AT, memoryLedgerStore());
+      const s = memoryStore(() => OPEN_AT, memoryLedgerStore(), {}, { economyLive });
       if (open) await s.cutover.open(OPEN_AT);
-      const app = await buildApp({ store: s, ...authDeps(memoryAuthStore(), () => OPEN_AT).deps, matches: { enabled: true, economyLive, sweepMs: 0 } });
+      const app = await buildApp({ store: s, ...authDeps(memoryAuthStore(), () => OPEN_AT).deps, matches: { enabled: true, sweepMs: 0 } });
       try { return (await app.inject({ method: 'GET', url: '/healthz' })).json() as Record<string, unknown>; } finally { await app.close(); }
     };
     expect(await health(false, true)).toEqual({ status: 'ok', database: true, cloud: true });

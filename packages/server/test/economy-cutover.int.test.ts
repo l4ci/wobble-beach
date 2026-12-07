@@ -36,7 +36,7 @@ async function rig() {
   await pool.query('ALTER TABLE economy_epochs DROP CONSTRAINT IF EXISTS closing_broken');
   await pool.query(`TRUNCATE accounts, devices, account_login_grants, pending_account_deletions, revoked_device_tokens, ledger_entries, ledger_balances,
     economy_openings, economy_epochs, achievement_progress RESTART IDENTITY CASCADE`);
-  const f = await accountHarness(pgStore(pool), pgAuthStore(pool));
+  const f = await accountHarness(pgStore(pool, {}, { economyLive: true }), pgAuthStore(pool));
   return {
     f,
     async book(accountId: string, profileId: string, rows: ShadowRow[]) {
@@ -122,7 +122,7 @@ describe('1518 postgres economy cutover', () => {
       expect(await opening).toEqual({ epoch: 1, opened: 2 });
     } finally { other.release(); }
     expect((await r.f.store.cutover.epoch())!.boundaryId).toBe(2);
-    expect(await economyReply({ store: r.f.store, matches: { enabled: true, economyLive: true } }, me, 'pa')).toMatchObject({ live: true, gold: 1234, xp: 5678, revision: 0 });
+    expect(await economyReply({ store: r.f.store }, me, 'pa')).toMatchObject({ live: true, gold: 1234, xp: 5678, revision: 0 });
     expect(await r.f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234, xp: 5678 });
   });
 });

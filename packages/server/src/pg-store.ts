@@ -1,3 +1,5 @@
+import type { MatchConfig } from './config';
+import { liveEconomy, type EconomyReader } from './economy-cutover';
 import { storedDoc } from './stored-save';
 import { pgReplayStore } from './pg-replay-store';
 import { pgBoardEntryStore } from './pg-board-entry-store';
@@ -31,22 +33,24 @@ const toDoc = (r: DocRow): SyncDoc => ({
 });
 
 export interface PgStoreOptions extends AccountTransactionOptions {
-  /** MatchConfig economy switch; referral rewards wait for this and an open epoch. */
-  economyLive?: boolean;
   /** Test hook: runs inside a push transaction right before COMMIT (used to hold a commit open). */
   beforeCommit?: (deviceId: string) => Promise<void>;
 }
 
 const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
-export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
+/** Keeps the composition root's match config by reference; adapter options never carry a separate economy switch. */
+export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}, config: Pick<MatchConfig, 'economyLive'> = { economyLive: false }): DocStore {
+  if ('economyLive' in opts) throw new Error('pgStore: pass the match config separately; economyLive is no longer an adapter option');
+  const isLive: EconomyReader = async epochOpen => liveEconomy(config.economyLive, epochOpen);
   // Invite friends (#1703): the payout runs after each settlement that booked, in a transaction of its own.
-  const referrals = pgReferralStore(pool, opts.referral, opts);
+  const referrals = pgReferralStore(pool, isLive, opts.referral);
   return {
+    economy: config,
     admin: pgAdminStore(pool),
     replays: pgReplayStore(pool),
     boardEntries: pgBoardEntryStore(pool),
-    matches: pgMatchStore(pool, async (accounts, at) => { for (const id of accounts) await referrals.payoutIfDue(id, at); }, opts),
+    matches: pgMatchStore(pool, isLive, async (accounts, at) => { for (const id of accounts) await referrals.payoutIfDue(id, at); }),
     ledger: pgLedgerStore(pool),
     ratings: pgRatingStore(pool),
     endings: pgEndingCountStore(pool),

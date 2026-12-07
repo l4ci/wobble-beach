@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { PHASES, isBracket, isIdleMenu, isMatchPaused, isMatchRunning, isMatchLive, isMatchPresent, isPausableOffline } from '../../../src/sim/phase-class';
-import { inMatch } from '../../../src/app/in-match';
 import type { Phase } from '../../../src/sim/types';
 
 type Name = 'idleMenu' | 'bracket' | 'running' | 'paused' | 'live' | 'present' | 'pausableOffline';
@@ -23,7 +22,6 @@ const expected: Record<Phase, Name[]> = {
 describe('phase classes', () => {
   it('covers every phase', () => expect(Object.keys(expected).sort()).toEqual([...PHASES].sort()));
   for (const phase of PHASES) {
-    it(`${phase} matches the toolbar inMatch rule`, () => expect(inMatch(phase)).toBe(isMatchLive(phase)));
     for (const name of Object.keys(fns) as Name[]) {
       it(`${phase} ${expected[phase].includes(name) ? 'is' : 'is not'} ${name}`, () => {
         expect(fns[name](phase)).toBe(expected[phase].includes(name));
