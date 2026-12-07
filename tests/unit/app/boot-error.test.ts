@@ -24,4 +24,20 @@ describe('reportBootFailure', () => {
     expect(shown[0].role).toBe('alert');
     expect(shown[0].textContent).toContain('mount kaputt');
   });
+
+  it('stays silent once the page is being left: a navigation cancels the boot imports (#2091, WebKit)', async () => {
+    const listeners = new Map<string, () => void>();
+    vi.stubGlobal('addEventListener', (type: string, listener: () => void) => { listeners.set(type, listener); });
+    vi.resetModules();
+    const { reportBootFailure: report } = await import('../../../src/app/boot-error');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    listeners.get('beforeunload')?.();
+    report(new TypeError('Importing a module script failed.'));
+    expect(err).not.toHaveBeenCalled();
+    expect(shown).toHaveLength(0);
+    listeners.get('pageshow')?.();   // restored from the back/forward cache: a later failure shows again
+    report(new Error('mount kaputt'));
+    expect(err).toHaveBeenCalledOnce();
+    expect(shown).toHaveLength(1);
+  });
 });
