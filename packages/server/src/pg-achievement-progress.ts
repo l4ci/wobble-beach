@@ -1,7 +1,8 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
-import { defaultLedgerError, isLockConflict, pairKey } from './pg-ledger';
+import { defaultLedgerError, pairKey } from './pg-ledger';
+import { isLockConflict } from './store-faults';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
 

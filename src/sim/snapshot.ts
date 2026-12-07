@@ -1,3 +1,4 @@
+import { newMatchState } from './match';
 import type { MatchState } from './types';
 
 /** -0, NaN and ±Infinity, which JSON would turn into 0 or null. A wrapper and not a bare string: names are strings too. */
@@ -67,4 +68,14 @@ export function restoreMatch(m: MatchState, s: MatchSnapshot): void {
 /** What `restoreMatch(to, snapshotMatch(from))` does, without the JSON-shaped intermediate: for the hot prediction path. */
 export function copyMatch(to: MatchState, from: MatchState): void {
   copyInto(to as unknown as Tree, from as unknown as Tree);
+}
+
+/**
+ * Puts every simulation field of `m` into the state of a fresh `newMatchState`, keeping every object and array the live getters
+ * hold (`blobs`, `ball`, `trail`, ...). Colours and names stay: they are no part of the checksum. Local and online starts both
+ * use it, so nothing the menu, an earlier match or a bot left behind (frame, autoRestart, ball.ang, bot targets, ...) survives.
+ */
+export function resetMatchInPlace(m: MatchState): void {
+  const [a, b] = m.blobs;
+  copyMatch(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }
