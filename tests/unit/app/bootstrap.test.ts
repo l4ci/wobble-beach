@@ -51,7 +51,7 @@ const wired = (): Wired => ({
   refreshAccountViews: vi.fn(),
 });
 
-interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }
+interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; children: FakeEl[]; setAttribute(k: string, v: string): void; append(...c: FakeEl[]): void }
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
     addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
-    createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
+    createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, children: [], setAttribute(k, v) { if (k === 'role') this.role = v; }, append(...c) { this.children.push(...c); } }; return el; },
     body: { append: (el: FakeEl) => shown.push(el) },
   });
 });
@@ -157,7 +157,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0].id).toBe('boot-error');
     expect(shown[0].role).toBe('alert');
-    expect(shown[0].textContent).toContain('storage kaputt');
+    expect(shown[0].children.map(c => c.textContent).join(' ')).toContain('storage kaputt');
     expect(calls).not.toContain('startLoop');
   });
 
