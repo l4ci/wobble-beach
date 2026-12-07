@@ -72,11 +72,14 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
       recordStartedPlay(S, savePlayHistory);
       startQuestMatch(profileAt);
       h.visits.visits.matchStart('online');   // once per handshake: a rematch opens a new match as well
-      const fixture = debug.fixture();
-      if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
-      if (fixture === 'set-break') {
-        S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
-        Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
+      // Build-time gate as in installDebug: a production build drops the debug fixtures with this branch.
+      if (__WB_DEBUG_HOOK__ || import.meta.env.DEV) {
+        const fixture = debug.fixture();
+        if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
+        if (fixture === 'set-break') {
+          S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
+          Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
+        }
       }
       if (h.input.settingsUi.matchStarted()) return;
       h.menu.menu.closeMenu(); h.matchScreens.showControlHint(true); h.match.session.announce(); },

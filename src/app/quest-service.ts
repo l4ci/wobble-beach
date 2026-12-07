@@ -71,6 +71,10 @@ interface Entry {
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
 const claimable = (state: QuestState, now: number): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now));
+/** The one shape of a quest announcement, for the local count and the server's state alike. */
+const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, quests: QuestInstance[]): QuestCreditEvent => ({
+  kind, profileId, gold: quests.reduce((n, q) => n + q.gold, 0), instanceIds: quests.map(q => q.id), typeIds: quests.map(q => q.typeId),
+});
 /** The client pays quest gold at the claim, never at completion (#1408). */
 const CLAIM = { claim: true } as const;
 const RETRY_MS = 2000, RETRY_MAX = 5;
@@ -238,13 +242,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.pending.clear();
     entry.ready.clear();
     releaseSettled(entry);
-    const announce = (kind: QuestCreditEvent['kind'], quests: QuestInstance[]): void => emit({
-      kind,
-      profileId: entry.id,
-      gold: quests.reduce((n, q) => n + q.gold, 0),
-      instanceIds: quests.map(q => q.id),
-      typeIds: quests.map(q => q.typeId),
-    });
+    const announce = (kind: QuestCreditEvent['kind'], quests: QuestInstance[]): void => emit(questEvent(kind, entry.id, quests));
     // While the server owns the quests, its state announces them (`serverChanged`), not the local count.
     if (newlyReady.length && deps.server?.(entry.id) === undefined) announce('ready', newlyReady);
     if (newlyCredited.length) announce('credit', newlyCredited);
@@ -512,7 +510,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     const shown = serverShown(s), now = shown ? claimable(shown, deps.now()) : [], before = serverClaimable.get(id);
     serverClaimable.set(id, new Set(now.map(q => q.id)));
     const fresh = before ? now.filter(q => !before.has(q.id)) : [];
-    if (fresh.length) emit({ kind: 'ready', profileId: id, gold: fresh.reduce((n, q) => n + q.gold, 0), instanceIds: fresh.map(q => q.id), typeIds: fresh.map(q => q.typeId) });
+    if (fresh.length) emit(questEvent('ready', id, fresh));
     else emit();
   }
   function view(id: string): QuestView {
