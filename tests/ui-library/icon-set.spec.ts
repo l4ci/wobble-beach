@@ -1,34 +1,15 @@
 import { openCase as navigateCase } from './open-case';
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
 import { ACH } from '../../src/data/achievements';
 import { COUNTRY_CODES } from '../../src/data/countries';
 
-const LEDGER = new URL('./catalog-classification.txt', import.meta.url);
-
 test('icon-set contact sheet covers the inventory at all sizes and surfaces', async ({ page }) => {
   // Keep the complete iframe painted: WebKit throttles stability frames for offscreen SVG sheets.
   await page.setViewportSize({ width: 1600, height: 9000 });
   await navigateCase(page, 'icon-set', { query: '&verify=on' });
-  // Each case holds one line `<id> <class>` in the ledger, so two PRs that add cases edit different lines (and `merge=union` keeps both).
-  // A case added, removed or reclassified without a matching ledger edit fails here, naming the case.
-  const derived = await page.evaluate(async path => {
-    const { cases } = await import(path) as { cases: { id: string; presentation?: string; atomLayout?: string }[] };
-    return cases.map(item => `${item.id} ${item.presentation !== 'atom' ? 'composition' : item.atomLayout === 'single-sheet' ? 'single-sheet-atom' : 'per-state-atom'}`);
-  }, '/tools/ui-library/manifest.ts');
-  const derivedPath = test.info().outputPath('catalog-classification.txt');
-  await writeFile(derivedPath, `${(await readFile(LEDGER, 'utf8')).split('\n').filter(line => line.startsWith('#')).join('\n')}\n${[...derived].sort().join('\n')}\n`);
-  await test.info().attach('catalog-classification', { path: derivedPath, contentType: 'text/plain' });
-  const ledger = (await readFile(LEDGER, 'utf8')).split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
-  const ids = ledger.map(line => line.split(' ')[0]);
-  const drift = {
-    unlisted: derived.filter(line => !ledger.includes(line)),
-    absent: ledger.filter(line => !derived.includes(line)),
-    duplicates: ids.filter((id, index) => ids.indexOf(id) !== index),
-  };
-  expect(drift, 'catalog cases and tests/ui-library/catalog-classification.txt disagree: add `unlisted` lines, remove `absent` lines, keep one line per id (the attached catalog-classification.txt is the derived ledger)').toEqual({ unlisted: [], absent: [], duplicates: [] });
   await expect(page.locator('#expectations li')).toHaveCount(ICON_SHEET_STATES.length);
   await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');

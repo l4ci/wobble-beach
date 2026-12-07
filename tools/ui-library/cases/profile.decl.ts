@@ -1,5 +1,5 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { COLORS, FREE_COLOR_NAMES, SLOTS, C, U, at, members, same } from '../obligations.ts';
+import { COLORS, FREE_COLOR_NAMES, SLOTS, colorTierState, C, U, at, members, same } from '../obligations.ts';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../../src/data/cosmetic-sets.ts';
 import type { Obligation } from '../types.ts';
 
@@ -49,7 +49,7 @@ export const caseDecls = [
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS, ...['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `offer-${c}`)),
   kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
-  kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
+  kase('wardrobe-colors', ...COLORS.map(colorTierState)),
   kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
@@ -150,7 +150,7 @@ export const obligations: readonly Obligation[] = [
     return at('src/data/rarity.ts', `registry:SLOT_STEP.${slot}`, 'slot price in the wardrobe', [`offer-${category}`], ['wardrobe-categories']);
   }),
   ...['ball', 'color'].map(kind => at('src/data/rarity.ts', `registry:KIND_STEP.${kind}`, 'kind price in the wardrobe', [`offer-${kind}`], ['wardrobe-categories'])),
-  ...COLORS.map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'body colour price tier', [`${FREE_COLOR_NAMES.includes(name) ? 'free' : 'price'}:${name}`], ['wardrobe-colors'])),
+  ...COLORS.map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'body colour price tier', [colorTierState(name)], ['wardrobe-colors'])),
   ...['base', 'blau', 'grün', 'braun', 'lila'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'eye variant price tier', ['offer-eyes'], ['wardrobe-categories'])),
   ...['schwarz', 'blond', 'rot', 'grau', 'rosa'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'hair variant price tier', ['offer-hair'], ['wardrobe-categories'])),
   ...['silber', 'roségold'].map(name => at('src/data/rarity.ts', `registry:COLOR_TIER.${name}`, 'metal variant price tier', ['offer-neck'], ['wardrobe-categories'])),
