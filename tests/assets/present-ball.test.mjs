@@ -15,6 +15,7 @@ const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.waitForFunction(() => window.__ready === true);
 
 test('the ball is a round wrapped present with a bow past the circle at every rule size and spin', async () => {
   const rows = await page.evaluate(async () => {

@@ -13,6 +13,7 @@ import type { MatchGroup } from './match';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
+import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
 import type { NavigationGroup, DestinationState } from '../navigation/wire';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
@@ -55,6 +56,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     iceServers: ICE_SERVERS,
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasons, now: () => performance.now(), wallNow: () => Date.now(),
+    skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
     signalUrl: debug.signalUrl || signalUrlFor(location),
     ...(h.account.matchTickets ? { tickets: h.account.matchTickets } : {}),
     account: () => h.account.identity.view.session?.accountId ?? null,

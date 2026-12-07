@@ -77,6 +77,9 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
     if (screen) return { stage: 'screen', name: screen };
+    // Skin part files load on demand (#2091), one chunk each; a row counts the file with the helper chunks it imports.
+    const part = /\/src\/render\/skins\/parts\/([\w-]+)\.ts$/.exec(id)?.[1];
+    if (part) return { stage: 'parts', name: part };
     // News texts (#2089): one chunk per post and language, and the small module that knows their paths.
     const post = /\/src\/data\/news\/([\w.-]+)\.json$/.exec(id)?.[1];
     if (post) return { stage: 'screen', name: `news/${post}` };
@@ -185,6 +188,6 @@ export default defineConfig({
         'src/storage/**': { lines: 95, branches: 90, statements: 91, functions: 93 },
       },
     },
-    setupFiles: ['tests/unit/setup-i18n.ts'],
+    setupFiles: ['tests/unit/setup-i18n.ts', 'tests/unit/setup-skin-parts.ts'],
   },
 });

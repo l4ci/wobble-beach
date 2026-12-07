@@ -14,6 +14,7 @@ const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.waitForFunction(() => window.__ready === true);
 
 test('monocle rims surround the actual front eye and leave it visible across faces and deformations', async () => {
   const results = await page.evaluate(async () => {

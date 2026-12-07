@@ -14,6 +14,8 @@ export interface AttractDeps {
   visibleScreen(): ScreenId | null;
   /** The view inside the onboarding card; the profile form shows the home scene with the colour preview. */
   onboardingView(): 'start' | 'profile' | 'login';
+  /** True when the random bot looks can draw (#2091); false starts their load, and the next tick asks again. Absent: always. */
+  skinPartsReady?(): boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ export function createAttract(d: AttractDeps) {
   return {
     sync(): void {
       if (veilTicks > 0) veilTicks--;
-      if (!s.attract && wanted()) { G.startAttract(d.app, d.deps()); veilTicks = 0; }
+      if (!s.attract && wanted()) { if (d.skinPartsReady?.() ?? true) { G.startAttract(d.app, d.deps()); veilTicks = 0; } }
       else leave();
     },
     /**

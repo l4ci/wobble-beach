@@ -10,7 +10,7 @@ import { patternSwatchCss } from '../render/patterns/swatch';
 import { COLORS, PALETTES, paletteFor, type ColorName } from '../data/colors';
 import { drawItemThumb, drawSetThumb } from '../render/skins/thumbnail';
 import { itemLabel } from './item-label';
-import { partSwatch } from '../render/skins/registry';
+import { allSkinPartsLoaded, loadAllSkinParts, partSwatch } from '../render/skins/registry';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
 import { mountRichHelpTip } from './components/help-tip';
@@ -80,8 +80,14 @@ export const setPartsSpoken = (parts: readonly SetPart[]): string[] =>
 /**
  * Paints every `canvas[data-thumb]` under `root` with player 1's palette (`blobColor`), at `cssSize` px (the shop's fixed 64),
  * or at the laid-out width when omitted (the wardrobe scales its tiles), times the device pixel ratio capped at 2.
+ * Part drawings load on demand (#2091): until all are there the tiles stay blank and paint once they arrive (at once when
+ * loaded); a failed load leaves them blank until the next paint.
  */
 export function paintItemThumbs(root: ParentNode, blobColor: string, cssSize?: number): void {
+  if (allSkinPartsLoaded()) paintThumbs(root, blobColor, cssSize);
+  else loadAllSkinParts().then(() => paintThumbs(root, blobColor, cssSize), () => {});
+}
+function paintThumbs(root: ParentNode, blobColor: string, cssSize?: number): void {
   const pal = paletteFor(blobColor), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas[data-set-thumb]')) {
     cv.width = cv.height = Math.round((cssSize ?? cv.getBoundingClientRect().width) * dpr);

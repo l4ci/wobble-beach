@@ -24,6 +24,7 @@ try {
   await server.listen();
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async () => {
     const { ITEMS } = await import('/src/data/items.ts');
     const { PALETTES } = await import('/src/data/colors.ts');

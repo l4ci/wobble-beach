@@ -21,6 +21,7 @@ import { toast } from '../../ui/components/toast';
 import type { ScreenId } from '../../config/screens';
 import type { ReplayViewerUi } from '../../ui/contracts/replay';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
+import { skinPartsReady } from '../skin-parts';
 import type { bindReplayLinks } from '../replay-links';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
@@ -81,7 +82,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   });
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
-  const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view });
+  const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view, skinPartsReady });
   const screenLeave = createScreenLeave({
     replay: { open: () => !!S.replayPlayer, close: () => replayCloseSlot.ref.close() },
     quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },

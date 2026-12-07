@@ -54,7 +54,7 @@ export function firstLoadFiles(bundle: Bundle, document: string, html: string, r
   return [...files].sort();
 }
 
-export const LAZY_STAGES = ['game-view', 'screen', 'language'] as const;
+export const LAZY_STAGES = ['game-view', 'screen', 'language', 'parts'] as const;
 export type LazyStage = typeof LAZY_STAGES[number];
 export type StageRow = { name: string; files: string[] };
 
@@ -66,7 +66,7 @@ export type StageRow = { name: string; files: string[] };
 export function lazyStages(
   bundle: Bundle, loaded: Set<string>, stageOf: (moduleIds: string[]) => { stage: LazyStage; name: string } | undefined,
 ): { stages: Record<LazyStage, StageRow[]>; unstaged: string[] } {
-  const stages: Record<LazyStage, StageRow[]> = { 'game-view': [], screen: [], language: [] };
+  const stages: Record<LazyStage, StageRow[]> = { 'game-view': [], screen: [], language: [], parts: [] };
   const reached = new Set(loaded), unstaged = new Set<string>();
   for (const [name, chunk] of Object.entries(bundle)) {
     if (chunk.type !== 'chunk' || !chunk.isDynamicEntry || loaded.has(name)) continue;
