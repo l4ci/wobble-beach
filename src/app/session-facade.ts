@@ -50,6 +50,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * the load to wait for. A fresh start waits for it like for a ticket, then goes ahead unless the session moved on. Absent: never waits.
    */
   skinParts?(): Promise<void> | null;
+  /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
+  partsFailed?(retry: () => void): void;
 }) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
@@ -92,11 +94,18 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     };
     void until.then(() => finish(true), () => finish(false));
   };
-  /** Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing. */
+  /**
+   * Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing
+   * and offers a retry of this same start, which does nothing once the session has moved on (no second career climb).
+   */
   const withParts = (run: () => void): void => {
     if (waiting !== null) return;
     const parts = d.skinParts?.() ?? null;
-    if (parts) hold(parts, run); else run();
+    if (!parts) { run(); return; }
+    hold(parts, run, () => {
+      const key = sessionKey();
+      d.partsFailed?.(() => { if (sessionKey() === key) withParts(run); });
+    });
   };
   const start = (run: (deps: SessionDeps) => void): void => withParts(() => {
     const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;

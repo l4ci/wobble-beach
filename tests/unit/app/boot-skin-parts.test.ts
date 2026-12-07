@@ -21,11 +21,12 @@ const equipped: Profile = { id: 'p1', name: 'Hatty', color: 'Orange', ball: 'bal
 beforeEach(() => {
   vi.stubGlobal('location', { pathname: '/', search: '', reload: vi.fn() });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
-  vi.stubGlobal('document', { addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null });
+  vi.stubGlobal('document', { addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
+    createElement: () => ({ setAttribute: () => {}, style: {} }), body: { append: () => {} } });
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/render/skins/parts/tophat.ts'); });
 
-it('awaits the equipped skin parts before the first menu frame (#2091)', async () => {
+async function bootWith(drawnBy: 'registry' | 'frame') {
   vi.resetModules();
   const registry = await import('../../../src/render/skins/registry');
   const { boot } = await import('../../../src/app/bootstrap');
@@ -37,7 +38,9 @@ it('awaits the equipped skin parts before the first menu frame (#2091)', async (
   expect(registry.skinPartsLoaded([equipped.skin])).toBe(false);
 
   // What each frame-facing step would draw for the menu figure: its part ids, or the error resolveSkin throws.
-  const drawn = (): string[] | string => { try { return registry.resolveSkin(S.skins[0]).parts.map(p => p.id); } catch (e) { return String(e); } };
+  const { drawableSkin } = await import('../../../src/app/skin-parts');
+  const resolve = drawnBy === 'frame' ? drawableSkin : registry.resolveSkin;
+  const drawn = (): string[] | string => { try { return resolve(S.skins[0]).parts.map(p => p.id); } catch (e) { return String(e); } };
   const seen: Record<string, string[] | string> = {};
   vi.mocked(startLoop).mockImplementation(() => { seen.firstFrame = drawn(); });
   const core = async (): Promise<AppCore> => ({
@@ -58,6 +61,23 @@ it('awaits the equipped skin parts before the first menu frame (#2091)', async (
     startAccount: vi.fn(async () => {}), syncBoard: vi.fn(), sendReferral: vi.fn(), refreshAccountViews: vi.fn(),
   });
 
+  const failure = vi.spyOn(console, 'error').mockImplementation(() => {});
   await boot(wired, core);
+  return { seen, drawn, failure, registry };
+}
+
+it('awaits the equipped skin parts before the first menu frame (#2091)', async () => {
+  const { seen } = await bootWith('registry');
   expect(seen).toEqual({ openMenu: ['tophat'], firstFrame: ['tophat'] });
+});
+
+it('a part chunk that fails at boot still opens the menu: the figure wears the default look until a retry brings the parts', async () => {
+  let gone = true;   // the chunk fails until the "network" is back
+  vi.doMock('../../../src/render/skins/parts/tophat.ts', async (orig) => { if (gone) throw new Error('chunk gone'); return orig(); });
+  const { seen, drawn, failure, registry } = await bootWith('frame');
+  expect(failure).not.toHaveBeenCalled();   // no start-failure notice
+  expect(seen).toEqual({ openMenu: [], firstFrame: [] });
+  gone = false;
+  await registry.loadSkinParts([equipped.skin]);
+  expect(drawn()).toEqual(['tophat']);
 });
