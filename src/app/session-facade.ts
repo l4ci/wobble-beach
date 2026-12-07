@@ -23,8 +23,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
-  /** Funnel signal, once per match that really started (also a rematch). A resume or a refused start reports nothing. */
-  matchStarted?(mode: GameMode): void;
+  /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
+  matchStarted?(mode: GameMode, how: 'new' | 'rematch'): void;
   /** Admission for a fresh match (for example, an expired event needs new consent). Never gates a resume. */
   beforeNewMatch?(): boolean;
   /** Server tickets for local bot, 2p and tournament matches (#1346). Absent: every start is synchronous, as without an account. */
@@ -49,10 +49,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
   /** `game/session` bumps `matchIdentity` for every new match; a resume, an input conflict or an online no-op leaves it. */
-  const tracked = <T>(run: () => T): T => {
+  const tracked = <T>(run: () => T, how: 'new' | 'rematch' = 'new'): T => {
     const before = app.session.matchIdentity;
     const result = run();
-    if (app.session.matchIdentity !== before) d.matchStarted?.(app.session.mode);
+    if (app.session.matchIdentity !== before) d.matchStarted?.(app.session.mode, how);
     return result;
   };
   /** The profile id on a side for a ticket request: in a tournament the upcoming bracket match's (`seatProfile`). */
@@ -109,8 +109,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       if (over && d.beforeNewMatch?.() === false) return;
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
-      if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps)); announce(); });
-      else { tracked(() => game.startOrRestart(app, d.deps())); announce(); }
+      if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });
+      else { tracked(() => game.startOrRestart(app, d.deps()), 'rematch'); announce(); }
     },
     startMatch(): void {
       if (waiting !== null) return;
