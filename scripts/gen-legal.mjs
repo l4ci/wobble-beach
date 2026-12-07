@@ -3,19 +3,17 @@
 // src/styles/legal.css, inlined. No script: the pages work without JavaScript and need no CSP hash.
 // Run: pnpm gen:legal writes; pnpm gen:legal --check fails when a page drifts (part of pnpm check).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { LEGAL_PAGES, legalPageHtml, legalTitle } from '../src/ui/legal/pages.ts';
+import { LEGAL_PAGES, legalAlternates, legalPageHtml, legalTitle } from '../src/ui/legal/pages.ts';
 
 const ORIGIN = 'https://wobble-beach.gg';
 const css = readFileSync('src/styles/legal.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
 
 const html = page => {
-  const alt = LEGAL_PAGES[page.lang === 'de' ? 'en' : 'de'][page.kind];
   return `<!doctype html>
 <html lang="${page.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${legalTitle(page)} · Wobble Beach</title>
 <link rel="canonical" href="${ORIGIN}${page.path}">
-<link rel="alternate" hreflang="${page.lang}" href="${ORIGIN}${page.path}">
-<link rel="alternate" hreflang="${alt.lang}" href="${ORIGIN}${alt.path}">
+${legalAlternates(page, ORIGIN).map(alt => `<link rel="alternate" hreflang="${alt.lang}" href="${alt.href}">`).join('\n')}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 /* Same files as src/styles/fonts (latin subset); public/fonts holds copies because this page is not bundled. */

@@ -8,7 +8,7 @@ import { frMeta } from '../i18n/lang/fr/meta';
 import { trMeta } from '../i18n/lang/tr/meta';
 import { daMeta } from '../i18n/lang/da/meta';
 
-const ORIGIN = 'https://wobble-beach.gg';
+export const ORIGIN = 'https://wobble-beach.gg';
 const copies = { de: deMeta, en: enMeta, es: esMeta, it: itMeta, pl: plMeta, fr: frMeta, tr: trMeta, da: daMeta } satisfies Record<PublicLang, Record<keyof typeof deMeta, string>>;
 export const languageUrl = (lang: Lang): string => `${ORIGIN}${langPath(lang)}`;
 /** The root document's own URL: the x-default. */

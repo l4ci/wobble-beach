@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deMeta } from '../../../src/i18n/lang/de/meta';
@@ -102,6 +102,39 @@ describe('built language entry documents', () => {
       expect(existsSync(join(outDir, entry.code)), entry.code).toBe(false);
       expect(root).not.toContain(`hreflang="${entry.code}"`);
     }
+  });
+  it('serves robots.txt that allows every crawler and names the sitemap', () => {
+    expect(existsSync(join(outDir, 'robots.txt')), 'robots.txt is built').toBe(true);
+    const robots = readFileSync(join(outDir, 'robots.txt'), 'utf8');
+    expect(robots).toMatch(/^User-agent: \*$/m);
+    expect(robots).toMatch(/^Allow: \/$/m);
+    expect(robots).not.toMatch(/^Disallow: \S/m);
+    expect(robots).toMatch(/^Sitemap: https:\/\/wobble-beach\.gg\/sitemap\.xml$/m);
+  });
+  it('lists every indexable built page in the sitemap with the alternates of its own head (#2129)', () => {
+    // Pages come from the build output, not from the sitemap's own sources: a page the sitemap forgets fails here.
+    const pages = (readdirSync(outDir, { recursive: true }) as string[])
+      .filter(file => file === 'index.html' || file.endsWith(`${sep}index.html`))
+      .map(file => readFileSync(join(outDir, file), 'utf8'))
+      .filter(html => !/<meta name="robots" content="[^"]*noindex/.test(html))
+      .map(html => ({
+        loc: /<link rel="canonical" href="([^"]+)">/.exec(html)![1],
+        alternates: [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => `${m[1]} ${m[2]}`).sort(),
+      }));
+    expect(existsSync(join(outDir, 'sitemap.xml')), 'sitemap.xml is built').toBe(true);
+    const xml = readFileSync(join(outDir, 'sitemap.xml'), 'utf8');
+    expect(xml).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9" xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml">/);
+    const listed = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(([, body]) => ({
+      loc: /<loc>([^<]+)<\/loc>/.exec(body)![1],
+      alternates: [...body.matchAll(/<xhtml:link rel="alternate" hreflang="([^"]+)" href="([^"]+)"\/>/g)].map(m => `${m[1]} ${m[2]}`).sort(),
+    }));
+    const byLoc = (a: { loc: string }, b: { loc: string }) => a.loc.localeCompare(b.loc);
+    expect(listed.sort(byLoc)).toEqual(pages.sort(byLoc));
+    const locs = listed.map(entry => entry.loc);
+    for (const path of ['/', ...LANGUAGES.filter(entry => entry.public).map(entry => `/${entry.code}/`), '/impressum/', '/datenschutz/', '/imprint/', '/privacy/']) {
+      expect(locs, path).toContain(`https://wobble-beach.gg${path}`);
+    }
+    for (const entry of listed) expect(entry.alternates.some(alt => alt.startsWith('x-default ')), entry.loc).toBe(true);
   });
   it('delivers the root as the English x-default with a self canonical', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
