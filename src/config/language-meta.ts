@@ -11,6 +11,8 @@ import { daMeta } from '../i18n/lang/da/meta';
 const ORIGIN = 'https://wobble-beach.gg';
 const copies = { de: deMeta, en: enMeta, es: esMeta, it: itMeta, pl: plMeta, fr: frMeta, tr: trMeta, da: daMeta } satisfies Record<PublicLang, Record<keyof typeof deMeta, string>>;
 export const languageUrl = (lang: Lang): string => `${ORIGIN}${langPath(lang)}`;
+/** Delivered language of the root `/`, the x-default (maintainer decision 2026-12-07). The runtime still picks URL, stored, browser language. */
+export const ROOT_LANG: Lang = 'en';
 export const LANGUAGE_ALTERNATES = [
   ...LANGS.map(lang => ({ lang, href: languageUrl(lang) })),
   { lang: 'x-default', href: `${ORIGIN}/` },

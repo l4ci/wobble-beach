@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin, Rollup } from 'vite';
 import { sharedAliases, vitestCachePath } from './build/checkout';
-import { languageEntry } from './build/language-entries';
+import { languageEntry, rootEntry } from './build/language-entries';
 import { firstLoadFiles, lazyStages, startupLanguages, withImports, type LazyStage } from './build/first-load';
 import { defineConfig } from 'vitest/config';
 
@@ -88,7 +88,7 @@ function languageEntriesPlugin(): Plugin {
   return {
     name: 'wobble-language-entries',
     enforce: 'post',
-    transformIndexHtml: { order: 'post', handler: html => languageEntry(html, 'de', false) },
+    transformIndexHtml: { order: 'post', handler: rootEntry },
     generateBundle(_options, bundle) {
       const entry = bundle['index.html'];
       if (entry?.type !== 'asset' || typeof entry.source !== 'string') return;

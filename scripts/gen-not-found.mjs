@@ -1,6 +1,7 @@
 // Renders public/404.html: the static server 404 page (served by deploy/Caddyfile `handle_errors`, no SPA boot).
 // The 0 is the menu logo ball: markup from src/ui/components/logo.ts (ballHtml), CSS copied from main-menu.css.
-// Copy lives in this file (de/en); language comes from the path prefix /de/ /en/, else the browser language.
+// Copy lives in this file (en/de); language comes from the path prefix /de/ /en/, else the browser language.
+// English is the root language (x-default): `html lang`, and the first text when no script runs.
 // Run: pnpm gen:not-found writes; pnpm gen:not-found --check fails when public/404.html drifts (part of pnpm check).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ballHtml, SPIN } from '../src/ui/components/logo.ts';
@@ -40,8 +41,8 @@ h1{margin:8px 0 4px;font-size:22px}p{margin:0 0 16px;font-size:16px;font-weight:
 </style></head>
 <body><main>
 <p class="code" aria-hidden="true">4${ballHtml('nf-ball', 'wb-nf')}4</p>
-${block(COPY.de)}
 ${block(COPY.en)}
+${block(COPY.de)}
 </main>
 <script>
 // Language: /de/ or /en/ prefix, else browser language. Without script both texts show.

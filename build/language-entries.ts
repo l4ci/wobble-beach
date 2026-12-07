@@ -1,5 +1,5 @@
 import type { Lang } from '../src/i18n';
-import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../src/config/language-meta';
+import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl } from '../src/config/language-meta';
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -26,3 +26,6 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }
+
+/** The root `/` document: the x-default, delivered in `ROOT_LANG`. */
+export const rootEntry = (html: string): string => languageEntry(html, ROOT_LANG, false);
