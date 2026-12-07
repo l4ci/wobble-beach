@@ -4,12 +4,13 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { onlineMatch } from '../../../src/game/online-match';
-import { AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
-import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
+import { afkCutoffLimit, AFK_EXPIRE_MS, AFK_SETTLE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
+import { createOnlineTerminal, decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
+import { afkStep, createAfkProtocol, type AfkEffect, type AfkEvent, type AfkProtocol } from '../../../src/game/afk-machine';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
-import { type Cosmetics, type NetMsg } from '../../../src/net/protocol';
+import { type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, Side } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
@@ -448,16 +449,148 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(guest.scored).toHaveLength(1);
     expect(guest.scored[0]).toEqual(host.scored[0]);
   });
+});
 
-  it('a link lost while the cutoff is negotiated does not time the proposal out', () => {
-    const d = duel();
-    for (const p of d.peers) p.app.session.match.sets = [0, 1];
-    d.runTo(30_100);
-    const host = d.peers[0].app.session.online;
-    expect(host.afkProtocol.run).not.toBeNull();
-    onlineMatch(d.peers[0].app).linkLost();
-    d.runTo(37_000);
-    expect(host.afkProtocol.run).not.toBeNull();
-    expect(host.phase).toBe('reconnecting');
+describe('afkStep: the settlement without links (#2096)', () => {
+  const M = 77, DELAY = 3, MAXP = 8;
+  const EV: AfkEvidence = { sets: [0, 1], score: [3, 7], setScores: [[15, 9]] };
+  const OTHER: AfkEvidence = { ...EV, score: [4, 7] };
+
+  /** One side's machine with a real terminal; `seed` shapes the fresh state, then only `step` moves it, running the terminal effects as `online-match.ts` does. */
+  function side(s: Side, seed: (p: AfkProtocol) => void = () => {}) {
+    const term = createOnlineTerminal();
+    let state = createAfkProtocol();
+    seed(state);
+    const step = (ev: AfkEvent): AfkEffect[] => {
+      const r = afkStep(state, ev, { side: s, match: M, delay: DELAY, terminal: term });
+      state = r.state;
+      for (const fx of r.effects) {
+        if (fx.k === 'begin') term.beginAfk(fx.epoch);
+        else if (fx.k === 'cancel') term.cancelAfk();
+        else if (fx.k === 'commit') term.commitAfk(fx.epoch, fx.outcome);
+      }
+      // The clock's view and snapshots are covered above; these tests read the settlement.
+      return r.effects.filter(fx => fx.k !== 'view' && !(fx.k === 'send' && fx.msg.t === 'afk-state'));
+    };
+    return { term, step, get s() { return state; } };
+  }
+  const tick = (now: number, ticks: number, confirmed: number, o: Partial<Extract<AfkEvent, { t: 'tick' }>> = {}): AfkEvent => ({
+    t: 'tick', now, live: true, playing: true, unpaused: true, offline: false, matchOver: false, naturalPending: false,
+    runner: { ticks, confirmed }, evidence: () => EV, ...o,
+  });
+  type Bare = AfkSettleWire extends infer W ? W extends unknown ? Omit<W, 'match'> : never : never;
+  const wire = (msg: Bare, ticks = 200, confirmed = 195): AfkEvent =>
+    ({ t: 'wire', msg: { match: M, ...msg } as AfkSettleWire, now: 0, live: true, runner: { ticks, confirmed, maxPrediction: MAXP } });
+  const prepare = (epoch: number, cutoff: number, deadlines: [number | null, number | null] = [30_000, null]) =>
+    ({ t: 'afk-prepare', epoch, cutoff, deadlines }) as const;
+  const cancel = (epoch: number) => ({ k: 'send', msg: { t: 'afk-cancel', match: M, epoch } });
+
+  /** A host whose side 0 ran out at tick 100; its first tick at tick 200 proposes epoch 1 with cutoff 215. */
+  function proposingHost() {
+    const h = side(0, p => Object.assign(p.clock, { elapsed: [AFK_EXPIRE_MS, 0], deadline: [30_000, null], cross: [100, null], lastNow: 0 }));
+    const first = h.step(tick(0, 200, 150));
+    return { h, first };
+  }
+  /** A guest whose own clock saw side 0 run out at tick 100 and stay idle. */
+  const idleGuest = () => side(1, p => Object.assign(p.own, { elapsed: [AFK_EXPIRE_MS, 0], cross: [100, null] }));
+  /** Both sides at the cutoff with this evidence from the guest: the host's tick there decides. */
+  function hostAtCutoff(theirs: AfkEvidence) {
+    const { h } = proposingHost();
+    h.step(wire({ t: 'afk-evidence', epoch: 1, evidence: theirs }));
+    return { h, fx: h.step(tick(32, 220, 215)) };
+  }
+  /** A guest that accepted epoch 1 (cutoff 210) and read EV there. */
+  function guestAtCutoff() {
+    const g = idleGuest();
+    g.step(wire(prepare(1, 210)));
+    expect(g.step(tick(32, 212, 210))).toEqual([{ k: 'send', msg: { t: 'afk-evidence', match: M, epoch: 1, evidence: EV } }]);
+    return g;
+  }
+
+  it('host proposes once the crossing is confirmed: begin, then afk-prepare with a cutoff past delay and margin', () => {
+    const { h, first } = proposingHost();
+    expect(first).toEqual([{ k: 'begin', epoch: 1 }, { k: 'send', msg: { t: 'afk-prepare', match: M, epoch: 1, cutoff: 200 + DELAY + 12, deadlines: [30_000, null] } }]);
+    expect(h.s.run).toMatchObject({ epoch: 1, cutoff: 215 });
+    expect(h.term.pending).toBe(1);
+  });
+
+  it('cutoff limit: the guest accepts the latest honest cutoff and refuses one tick more, and one already passed', () => {
+    const limit = afkCutoffLimit(200, DELAY, MAXP);
+    const late = idleGuest();
+    expect(late.step(wire(prepare(1, limit + 1)))).toEqual([]);
+    const passed = idleGuest();
+    expect(passed.step(wire(prepare(1, 190)))).toEqual([]);
+    for (const g of [late, passed]) expect(g.s.run).toBeNull();
+    const ok = idleGuest();
+    expect(ok.step(wire(prepare(1, limit)))).toEqual([{ k: 'begin', epoch: 1 }]);
+    expect(ok.s.run).toMatchObject({ epoch: 1, cutoff: limit });
+  });
+
+  it('guest refusal: a claim its own clock does not support opens nothing', () => {
+    const playedOn = side(1, p => Object.assign(p.own, { elapsed: [AFK_EXPIRE_MS, 0], cross: [100, null], lastActive: [120, null] }));   // moved after its crossing
+    const early = side(1, p => { p.own.elapsed[0] = AFK_EXPIRE_MS - 3_001; });   // outside the peers' clock slack
+    const nobody = idleGuest();
+    expect(playedOn.step(wire(prepare(1, 210)))).toEqual([]);
+    expect(early.step(wire(prepare(1, 210)))).toEqual([]);
+    expect(nobody.step(wire(prepare(1, 210, [null, null])))).toEqual([]);
+    for (const g of [playedOn, early, nobody]) { expect(g.s.run).toBeNull(); expect(g.term.pending).toBeNull(); }
+  });
+
+  it('epoch race: a late older proposal or cancel cannot touch the newer run', () => {
+    const g = idleGuest();
+    g.step(wire(prepare(2, 210)));
+    expect(g.step(wire(prepare(1, 210)))).toEqual([]);   // the terminal has seen epoch 2
+    expect(g.step(wire({ t: 'afk-cancel', epoch: 1 }))).toEqual([]);
+    expect(g.s.run?.epoch).toBe(2);
+    expect(g.step(wire({ t: 'afk-cancel', epoch: 2 }))).toEqual([{ k: 'cancel' }]);
+    expect(g.s.run).toBeNull();
+  });
+
+  it('a natural result reached while a run is open comes first: the host cancels it', () => {
+    const { h } = proposingHost();
+    expect(h.step(tick(16, 201, 160, { naturalPending: true }))).toEqual([cancel(1), { k: 'cancel' }]);
+    expect(h.s.run).toBeNull();
+  });
+
+  it('evidence mismatch: the host cancels and ends in a desync at the cutoff; the guest ends without sending', () => {
+    const { h, fx } = hostAtCutoff(OTHER);
+    expect(fx).toEqual([cancel(1), { k: 'cancel' }, { k: 'desync', tick: 215 }]);
+    expect(h.s.run).toBeNull();
+    const g = guestAtCutoff();
+    expect(g.step(wire({ t: 'afk-commit', epoch: 1, evidence: OTHER }))).toEqual([{ k: 'cancel' }, { k: 'desync', tick: 210 }]);
+    expect(g.term.closed).toBe(false);
+  });
+
+  it('equal evidence commits on both sides with the same outcome', () => {
+    const outcome = decideAfk(`${M}:1`, EV, [30_000, null]);
+    const { h, fx } = hostAtCutoff(EV);
+    expect(fx).toEqual([{ k: 'commit', epoch: 1, outcome }, { k: 'send', msg: { t: 'afk-commit', match: M, epoch: 1, evidence: EV } }]);
+    expect(h.term.outcome).toEqual(outcome);
+    expect(guestAtCutoff().step(wire({ t: 'afk-commit', epoch: 1, evidence: EV }))).toEqual([{ k: 'commit', epoch: 1, outcome }]);
+  });
+
+  it('lost commit replay: evidence arriving after the commit gets the commit again, and nothing commits twice', () => {
+    const { h } = hostAtCutoff(EV);
+    expect(h.step(wire({ t: 'afk-evidence', epoch: 1, evidence: EV }))).toEqual([{ k: 'send', msg: { t: 'afk-commit', match: M, epoch: 1, evidence: EV } }]);
+    expect(h.step(wire({ t: 'afk-evidence', epoch: 2, evidence: EV }))).toEqual([]);
+  });
+
+  it('a proposal times out after AFK_SETTLE_MS online, but not while the link is lost', () => {
+    const { h } = proposingHost();
+    h.step(tick(AFK_SETTLE_MS + 500, 205, 160, { offline: true, playing: false }));   // offline: the proposal's time stands still
+    expect(h.s.run?.at).toBe(AFK_SETTLE_MS + 500);
+    h.step(tick(AFK_SETTLE_MS + 600, 206, 161));
+    expect(h.s.run?.epoch).toBe(1);
+    expect(h.step(tick(2 * AFK_SETTLE_MS + 600, 207, 162))).toContainEqual(cancel(1));
+    expect(h.s.run).toBeNull();
+  });
+
+  it('afkStep leaves the given state untouched', () => {
+    const { h } = proposingHost();
+    const given = h.s, before = structuredClone(given);
+    const env = { side: 0 as const, match: M, delay: DELAY, terminal: h.term };
+    afkStep(given, tick(5_000, 300, 299), env);
+    afkStep(given, { t: 'inputs', tick: 300, pair: [RIGHT, RIGHT] }, env);
+    expect(given).toEqual(before);
   });
 });
