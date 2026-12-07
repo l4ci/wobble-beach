@@ -29,7 +29,8 @@ import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
 import type { PauseControl } from './online-control';
-import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './online-afk';
+import { createAfkProtocol, type AfkProtocol } from './afk-machine';
+import type { AfkSideView } from './online-afk';
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
@@ -122,19 +123,14 @@ export interface OnlineState {
   readonly pauseLeft: number;
   readonly pauseHeld: boolean;
   readonly pauseBudgetLeft: [number, number];
-  /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
-  afkState: AfkState;
-  /** Guest only: the guest's own inactivity clock for its side. Host snapshots (`adoptAfk`) never touch it. */
-  afkOwn: AfkState;
+  /** The AFK clocks and the open settlement (`afk-machine.ts`); written only through `afkStep`. */
+  afkProtocol: AfkProtocol;
+  /** What the screen shows of the inactivity clock, per side `[host, guest]`. */
   afk: [AfkSideView, AfkSideView];
-  /** The one gate every end passes (`online-terminal.ts`), and the AFK settlement in flight. */
+  /** The one gate every end passes (`online-terminal.ts`). */
   terminal: OnlineTerminal;
-  afkRun: AfkRun | null;
   /** The agreed AFK end for the end screen; null for every other ending. */
   afkEnd: AfkEndView | null;
-  afkEpoch: number;
-  /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
-  afkCross: { tick: number; at: number } | null;
   departureEnd: OnlineView['departureEnd'];
   /** The rating step of a ranked match once its ticket closed (#1424); null before, and reset at every match start. */
   rating: OnlineView['rating'];
@@ -171,7 +167,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0, present: () => true, peerGone: () => false,
-    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkProtocol: createAfkProtocol(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null, settledAt: null, peerSettled: false,
     get canEndPause() { return this.control?.canEnd ?? false; },
