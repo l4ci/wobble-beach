@@ -23,6 +23,12 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
     wroteAlternates = true;
     return LANGUAGE_ALTERNATES.map(entry => `<link rel="alternate" hreflang="${entry.lang}" href="${entry.href}">`).join('\n');
   });
+  // Without script every noscript text shows: the entry's own language comes first.
+  result = result.replace(/(<noscript>.*?)((?:<p lang="[a-z]+"[^>]*>.*?<\/p>)+)/s, (_, start: string, texts: string) => {
+    const own = (p: string) => p.startsWith(`<p lang="${lang}"`);
+    const paragraphs = texts.match(/<p lang="[a-z]+"[^>]*>.*?<\/p>/gs)!;
+    return start + [...paragraphs.filter(own), ...paragraphs.filter(p => !own(p))].join('');
+  });
   if (nested) result = result.replace(/((?:src|href)=")\.\//g, '$1../');
   return result;
 }

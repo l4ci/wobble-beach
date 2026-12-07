@@ -60,6 +60,8 @@ describe('built language entry documents', () => {
       expect(assets.length).toBeGreaterThanOrEqual(2);
       for (const asset of assets) expect(existsSync(join(outDir, lang, asset)), asset).toBe(true);
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
+      // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
+      expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
     });
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
