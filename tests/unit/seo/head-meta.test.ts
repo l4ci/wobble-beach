@@ -19,6 +19,32 @@ function pngSize(path: string): { w: number; h: number } {
   return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
 }
 
+const COPIES = { de: deMeta, en: enMeta, es: esMeta, it: itMeta, pl: plMeta, fr: frMeta, tr: trMeta, da: daMeta } as const;
+type Copy = (typeof COPIES)[keyof typeof COPIES];
+
+/** Open Graph extras and the one JSON-LD block of a built entry document. */
+function expectSocialAndStructuredData(html: string, lang: string, copy: Copy, url: string): void {
+  const alternates = [...html.matchAll(/<meta property="og:locale:alternate" content="([^"]+)">/g)].map(m => m[1]);
+  const others = Object.values(COPIES).map(c => c['meta.ogLocale']).filter(locale => locale !== copy['meta.ogLocale']);
+  expect(alternates.sort(), `${lang} og:locale:alternate`).toEqual(others.sort());
+  expect(html).toContain('<meta property="og:site_name" content="Wobble Beach">');
+  expect(html).toContain(`<meta property="og:image:alt" content="${(copy as Record<string, string>)['meta.imageAlt']}">`);
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map(m => m[1]);
+  expect(blocks, `${lang} has one JSON-LD block`).toHaveLength(1);
+  expect(JSON.parse(blocks[0])).toEqual({
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Wobble Beach',
+    description: copy['meta.description'],
+    inLanguage: lang,
+    url,
+    image: 'https://wobble-beach.gg/og-image.png',
+    applicationCategory: 'GameApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+  });
+}
+
 describe('public/ assets', () => {
   it('ships the icons and the OG image with the right sizes', () => {
     expect(existsSync('public/favicon.svg')).toBe(true);
@@ -62,6 +88,7 @@ describe('built language entry documents', () => {
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
       // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
       expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
+      expectSocialAndStructuredData(html, lang, copy, `https://wobble-beach.gg/${lang}/`);
     });
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
@@ -86,6 +113,7 @@ describe('built language entry documents', () => {
     expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
     // Without script both noscript texts show; the root language comes first.
     expect(html).toMatch(/<noscript>.*<p lang="en"[^>]*>.*<p lang="de"/s);
+    expectSocialAndStructuredData(html, 'en', enMeta, 'https://wobble-beach.gg/');
   });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');

@@ -37,6 +37,7 @@ export function applyDocumentLanguage(doc: Document = document, entryPath: strin
   set('meta[property="og:description"]', meta.shortDescription);
   set('meta[name="twitter:description"]', meta.shortDescription);
   set('meta[property="og:locale"]', meta.ogLocale);
+  set('meta[property="og:image:alt"]', meta.imageAlt);
   set('meta[property="og:url"]', pageUrl);
   doc.querySelector('link[rel="canonical"]')?.setAttribute('href', pageUrl);
   for (const alternate of LANGUAGE_ALTERNATES) {

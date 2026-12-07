@@ -6,4 +6,5 @@ export const trMeta = {
   "meta.description": "Wobble Beach tarayıcıda oynanan plaj voleybolu: aynı cihazda ikili, turnuvada ya da botlara karşı. Ücretsiz, kurulum yok.",
   "meta.shortDescription": "Aynı cihazda ikili, turnuvada ya da botlara karşı. Ücretsiz, kurulum yok.",
   "meta.ogLocale": "tr_TR",
+  "meta.imageAlt": "Güneşli bir plajda voleybol filesinin yanında mavi ve turuncu bir oyuncunun üzerinde Wobble Beach logosu",
 } as const satisfies Record<keyof typeof deMeta, Msg>;

@@ -1,7 +1,9 @@
 import type { Lang } from '../src/i18n';
-import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl } from '../src/config/language-meta';
+import { LANGUAGE_ALTERNATES, ROOT_LANG, languageMetadata, languageUrl, ogLocaleAlternates, structuredData } from '../src/config/language-meta';
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** JSON for a `<script type="application/ld+json">` data block: no `<` can end the element early. */
+const jsonLd = (data: unknown): string => JSON.stringify(data).replace(/</g, '\\u003c');
 
 /** Localize one built document; the root remains usable under arbitrary hosting subpaths. */
 export function languageEntry(html: string, lang: Lang, nested: boolean): string {
@@ -12,7 +14,7 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
   const metadata: Record<string, string> = {
     description: copy.description, 'og:title': copy.title, 'twitter:title': copy.title,
     'og:description': copy.shortDescription, 'twitter:description': copy.shortDescription,
-    'og:locale': copy.ogLocale, 'og:url': url,
+    'og:locale': copy.ogLocale, 'og:url': url, 'og:image:alt': copy.imageAlt,
   };
   result = result.replace(/<meta (name|property)="([^"]+)" content="[^"]*">/g,
     (tag, attr: string, key: string) => key in metadata ? `<meta ${attr}="${key}" content="${escapeHtml(metadata[key])}">` : tag);
@@ -23,6 +25,15 @@ export function languageEntry(html: string, lang: Lang, nested: boolean): string
     wroteAlternates = true;
     return LANGUAGE_ALTERNATES.map(entry => `<link rel="alternate" hreflang="${entry.lang}" href="${entry.href}">`).join('\n');
   });
+  let wroteLocales = false;
+  result = result.replace(/<meta property="og:locale:alternate" content="[^"]*">\n?/g, () => {
+    if (wroteLocales) return '';
+    wroteLocales = true;
+    return ogLocaleAlternates(lang).map(locale => `<meta property="og:locale:alternate" content="${locale}">\n`).join('');
+  });
+  // A data block, not a script: the CSP's script-src does not apply to it, so it needs no hash.
+  result = result.replace(/<script type="application\/ld\+json">.*?<\/script>/s,
+    () => `<script type="application/ld+json">${jsonLd(structuredData(lang, url))}</script>`);
   // Without script every noscript text shows: the entry's own language comes first.
   result = result.replace(/(<noscript>.*?)((?:<p lang="[a-z]+"[^>]*>.*?<\/p>)+)/s, (_, start: string, texts: string) => {
     const own = (p: string) => p.startsWith(`<p lang="${lang}"`);
