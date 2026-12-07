@@ -42,9 +42,18 @@ legacy/                    frozen original, reference source
 
 `node scripts/check-size-budget.mjs` checks an existing production `dist/`; `--dist <Ordner>` selects another build. The gate checks immediately after its isolated production build, without rebuilding. It rejects test builds with `WB_DEBUG_HOOK=1`.
 
-The build writes `.vite/first-load.json` from the HTML preload import graph. Coverage is a first visit without saved settings: every browser language at root and every browser-language/language-URL combination. It includes HTML, entry, bootstrap, wiring and their static imports, startup language tables/fallbacks, chunk CSS and explicit HTML preloads. All local CSS resources, including character-dependent font subsets, count as an upper bound. Each file counts once per language variant; later dynamic chunks are excluded. Each file is gzipped separately at level 9; the sum is compared with `gzipBytes` in `build/first-load-budget.json` (bytes, not KiB).
+The build writes `.vite/first-load.json` from the import graph. The check splits what a visitor loads into four stages. Each stage has one limit in `build/first-load-budget.json` (`stages.<stage>.gzipBytes`, bytes, not KiB), and every row of the stage must stay under it:
 
-On overflow, the check lists the page and each file's gzip size. Raising the budget requires a reviewed `gzipBytes` change in that file and a commit, without renewing image references.
+| Stage | One row per | Counts |
+| --- | --- | --- |
+| `menu` (S1) | document and browser language: every root visit and every language URL in every browser language | HTML, entry, bootstrap, wiring and their static imports, startup language tables and fallbacks, chunk CSS, HTML preloads, fonts the page draws |
+| `game-view` (S2) | game-view chunk (`GAME_VIEW_MODULES` in `vite.config.ts`; none until #2088) | the chunk, its static imports and CSS, minus the menu's entry and boot chunks |
+| `screen` (S3) | lazy screen (`src/ui/screens/<name>.ts` behind a dynamic import) | same, per screen; a chunk two screens share counts in both |
+| `language` (S4) | language table | the table chunk and its imports outside the menu's entry and boot chunks |
+
+Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
+
+Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 1,000 bytes; screen, language: 10%, rounded up to 1,000 bytes; game-view: 0 until a game-view chunk exists).
 
 <a id="zeichenrate-und-feste-ticks"></a>
 ## Drawing and fixed ticks
