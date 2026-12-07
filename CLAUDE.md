@@ -2,7 +2,7 @@
 
 ## Production domain and Eve
 
-- Public origin (`PUBLIC_ORIGIN`): `https://wobble-beach.gg`. The Eve edge snippet redirects `www.wobble-beach.gg` and the old `.fun` names (still pointing to Eve) to it.
+- Public origin (`PUBLIC_ORIGIN`): `https://wobble-beach.gg`. The Eve edge snippet redirects `www.wobble-beach.gg` to it.
 - SSH: `eve`. Deployment: `/srv/wobble-beach/repo/deploy/docker-compose.yml`, private env: `deploy/.env` (mode 600). The outer `/srv/wobble-beach/compose.yaml` is obsolete.
 - Edge Caddy: container `edge-caddy`, Wobble snippet `/etc/caddy/wobble-beach.fun.caddy`; same historic file name for the repo template. The host imports it from a shared Caddyfile owned by another project. Change only the Wobble snippet, validate the full config, reload Caddy. `docs/deploy.md` lists the #1401 exceptions (2026-11-23) in the shared Caddyfile and edge compose file.
 - Web/API stay on loopback `8092`/`8093`. `/api/*` goes to the API, prefix stripped; WebSocket upgrades use the same proxy.
