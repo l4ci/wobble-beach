@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
 import { waitForStable } from './wait-for-state';
@@ -7,14 +7,34 @@ import { waitForStable } from './wait-for-state';
 // A real touch context covers the 44px target requirement, including tablet portrait.
 test.use({ hasTouch: true });
 
+/**
+ * Loads the menu and waits for the boot to end before the first click (compare #2138). A failed boot hides the loading
+ * screen too and shows `#boot-error` instead: name it and the console errors at once rather than waiting out the test
+ * timeout for a menu button that never comes (#2148).
+ */
+async function openMenu(page: Page, consoleErrors: string[]): Promise<void> {
+  consoleErrors.length = 0;
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
+  const failed = await page.locator('#boot-error').count();
+  expect(failed, `boot failed: ${failed ? await page.locator('#boot-error').textContent() : ''} ${consoleErrors.join(' | ')}`).toBe(0);
+}
+
+function collectConsoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  return errors;
+}
+
 for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {
   test(`wardrobe variant targets activate across their whole box at ${width}x${height} @desktop @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
+    const consoleErrors = collectConsoleErrors(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
     for (const [horizontal, vertical] of [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]]) {
       // Each point starts from the same equipment, independent of earlier taps and saves.
-      await page.goto('/dist/index.html');
+      await openMenu(page, consoleErrors);
       await page.click('#m-inv1');
       await page.click('[data-chip="head-top"]');
       await page.click('.inv-main[data-part="cap"]');
@@ -43,11 +63,12 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
 
 test('wardrobe sizing follows free area, preserves phone sizes and touch targets @desktop', async ({ page }, info) => {
   await seedPage(page, { preset: PRESETS.playerHats });
+  const consoleErrors = collectConsoleErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const samples = [];
   for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    await page.goto('/dist/index.html');
+    await openMenu(page, consoleErrors);
     await page.click('#m-inv1');
     await page.evaluate(() => document.fonts.ready);
     await waitForStable(page, () => [...document.querySelectorAll('#m-inventory #inv-cats .chip, #m-inventory #inv-back, #m-inventory .ov-head, #inv-grid .inv-color, #inv-grid .inv-main')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `the wardrobe at ${width}x${height}`);
