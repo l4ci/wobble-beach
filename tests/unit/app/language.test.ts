@@ -32,7 +32,7 @@ describe('applyDocumentLanguage', () => {
   it('sets html lang, title and the description/og/twitter metas from the active language', () => {
     const { doc, metas } = fakeDoc();
     setLang('en');
-    applyDocumentLanguage(doc);
+    applyDocumentLanguage(doc, '/en/');
     expect(doc.documentElement.lang).toBe('en');
     expect(doc.title).toContain('Beach Volleyball');
     expect(metas.get('meta[name="description"]')!.content).toContain('beach volleyball');
@@ -43,12 +43,31 @@ describe('applyDocumentLanguage', () => {
     expect(metas.get('link[rel="alternate"][hreflang="en"]')!.content).toBe('https://wobble-beach.gg/en/');
     expect(metas.get('link[rel="alternate"][hreflang="x-default"]')!.content).toBe('https://wobble-beach.gg/');
     setLang('de');
-    applyDocumentLanguage(doc);
+    applyDocumentLanguage(doc, '/en/');
     expect(doc.documentElement.lang).toBe('de');
     expect(doc.title).toContain('Beach-Volleyball');
     expect(metas.get('meta[property="og:locale"]')!.content).toBe('de_DE');
     expect(metas.get('link[rel="canonical"]')!.content).toBe('https://wobble-beach.gg/de/');
     expect(metas.get('meta[property="og:url"]')!.content).toBe('https://wobble-beach.gg/de/');
+  });
+  it('keeps the root canonical and og:url on a document entered at the root (x-default), in any language', () => {
+    for (const [entry, lang] of [['/', 'en'], ['/', 'de'], ['/dist/index.html', 'en']] as const) {
+      const { doc, metas } = fakeDoc();
+      setLang(lang);
+      applyDocumentLanguage(doc, entry);
+      expect(doc.documentElement.lang, entry).toBe(lang);
+      expect(metas.get('link[rel="canonical"]')!.content, entry).toBe('https://wobble-beach.gg/');
+      expect(metas.get('meta[property="og:url"]')!.content, entry).toBe('https://wobble-beach.gg/');
+    }
+  });
+  it('keeps the language URL as canonical on a document entered at a language path', () => {
+    for (const entry of ['/de/', '/dist/de/', '/de/index.html']) {
+      const { doc, metas } = fakeDoc();
+      setLang('de');
+      applyDocumentLanguage(doc, entry);
+      expect(metas.get('link[rel="canonical"]')!.content, entry).toBe('https://wobble-beach.gg/de/');
+      expect(metas.get('meta[property="og:url"]')!.content, entry).toBe('https://wobble-beach.gg/de/');
+    }
   });
 });
 

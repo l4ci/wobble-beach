@@ -26,6 +26,12 @@ describe('public/ assets', () => {
     expect(pngSize('public/apple-touch-icon.png')).toEqual({ w: 180, h: 180 });
     expect(pngSize('public/og-image.png')).toEqual({ w: 1200, h: 630 });
   });
+  it('serves the 404 page in the root language first, matching its html lang', () => {
+    const html = readFileSync('public/404.html', 'utf8');
+    expect(html).toContain('<html lang="en">');
+    // Without script both sections show; the first one must match `html lang`.
+    expect(html.match(/<section lang="([a-z]+)"/)?.[1]).toBe('en');
+  });
 });
 
 
@@ -54,6 +60,8 @@ describe('built language entry documents', () => {
       expect(assets.length).toBeGreaterThanOrEqual(2);
       for (const asset of assets) expect(existsSync(join(outDir, lang, asset)), asset).toBe(true);
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
+      // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
+      expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
     });
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
@@ -66,6 +74,18 @@ describe('built language entry documents', () => {
       expect(existsSync(join(outDir, entry.code)), entry.code).toBe(false);
       expect(root).not.toContain(`hreflang="${entry.code}"`);
     }
+  });
+  it('delivers the root as the English x-default with a self canonical', () => {
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain(`<title>${enMeta['meta.title']}</title>`);
+    expect(html).toContain(`<meta name="description" content="${enMeta['meta.description']}">`);
+    expect(html).toContain(`<meta property="og:locale" content="${enMeta['meta.ogLocale']}">`);
+    expect(html).toContain(`<meta property="og:description" content="${enMeta['meta.shortDescription']}">`);
+    expect(html).toContain('<meta property="og:url" content="https://wobble-beach.gg/">');
+    expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
+    // Without script both noscript texts show; the root language comes first.
+    expect(html).toMatch(/<noscript>.*<p lang="en"[^>]*>.*<p lang="de"/s);
   });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
