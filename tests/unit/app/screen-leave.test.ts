@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SCREEN_IDS, type ScreenId } from '../../../src/config/screens';
 import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
+import { createReplayPlayback } from '../../../src/app/replay-playback';
 
 type Call = 'replay' | 'quests' | 'stats' | 'profile' | 'inventory' | 'settings';
 
@@ -8,7 +9,7 @@ function fixture(state: { replayOpen?: boolean; questsHidden?: boolean; settings
   const calls: Call[] = [];
   let player = state.replayOpen ?? false;
   const leave = createScreenLeave({
-    replay: { open: () => player, dispose: () => { calls.push('replay'); player = false; } },
+    replay: { open: () => player, close: () => { calls.push('replay'); player = false; } },
     quests: { hidden: () => state.questsHidden ?? true, leave: () => { calls.push('quests'); } },
     stats: { leave: () => { calls.push('stats'); } },
     profile: { leave: () => { calls.push('profile'); } },
@@ -93,5 +94,22 @@ describe('screen leave table', () => {
     byShow.leave.show('gameover');
     byShow.leave.show('m-step1');
     expect(byShow.calls.filter(c => c === 'replay')).toHaveLength(1);
+  });
+
+  it('leaving the viewer by a URL change while a replay loads runs the viewer close: player gone, loading false', () => {
+    const dispose = vi.fn();
+    const S = { replayPlayer: { dispose } as unknown as NonNullable<Parameters<typeof createReplayPlayback>[0]['replayPlayer']> | null };
+    const replayState = { loading: true };
+    const playback = createReplayPlayback(S, replayState);
+    const leave = createScreenLeave({
+      replay: { open: () => !!S.replayPlayer, close: () => playback.close() },
+      quests: { hidden: () => true, leave: vi.fn() }, stats: { leave: vi.fn() }, profile: { leave: vi.fn() },
+      inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
+    });
+    leave.route('m-replay-viewer', '/replays');
+    leave.show('m-replays');
+    expect(replayState.loading).toBe(false);
+    expect(S.replayPlayer).toBeNull();
+    expect(dispose).toHaveBeenCalledOnce();
   });
 });

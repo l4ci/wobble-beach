@@ -19,6 +19,7 @@ import { $, clearQuickReturn, replay } from '../../ui/dom';
 import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
 import type { ScreenId } from '../../config/screens';
+import type { ReplayViewerUi } from '../../ui/contracts/replay';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
 import type { bindReplayLinks } from '../replay-links';
 import type { MatchGroup } from './match';
@@ -49,6 +50,8 @@ export interface RoutingGroup {
   attract: ReturnType<typeof createAttract>;
   /** What each screen tears down when it stops being visible (#2105); `onShow` and the route intake both run it. */
   screenLeave: ScreenLeave;
+  /** The viewer's playback port (bound by the UI context): `close` is the one replay close step, Back or any other leave. */
+  replayCloseSlot: Slot<ReplayViewerUi>;
 }
 
 interface RoutingInputs {
@@ -68,6 +71,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const updateSettingsUiSlot = late<() => void>('settings UI');
   const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
   const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
+  const replayCloseSlot = late<ReplayViewerUi>('replay close');
   const router = new ScreenRouter();
   const menuSceneLayout = createMenuSceneLayout(canvas, () => {
     // The router retains its selected panel when the menu container closes for a match (#1887).
@@ -79,7 +83,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view });
   const screenLeave = createScreenLeave({
-    replay: { open: () => !!S.replayPlayer, dispose: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; } },
+    replay: { open: () => !!S.replayPlayer, close: () => replayCloseSlot.ref.close() },
     quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },
     stats: { leave: () => h.profileScreens.statsScreen.leave() },
     profile: { leave: () => h.profileScreens.profileScreen.leave() },
@@ -122,7 +126,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave, replayCloseSlot };
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {

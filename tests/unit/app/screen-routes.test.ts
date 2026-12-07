@@ -106,7 +106,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
-      replay: { open: () => false, dispose: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
+      replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
     screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,

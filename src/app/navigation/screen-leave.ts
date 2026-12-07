@@ -6,7 +6,8 @@ export const playerPath = (path: string): boolean => path.startsWith('/profile')
 export const editorPath = (path: string): boolean => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
 
 export interface ScreenLeaveDeps {
-  replay: { open(): boolean; dispose(): void };
+  /** `close` is the viewer's own close step (player, loading state), without its return to the library. */
+  replay: { open(): boolean; close(): void };
   quests: { hidden(): boolean; leave(): void };
   stats: { leave(): void };
   profile: { leave(): void };
@@ -42,7 +43,7 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
       screen: 'm-replay-viewer',
       route: (previous, path) => previous === 'm-replay-viewer' && path !== '/replays/view',
       show: next => next !== 'm-replay-viewer' && d.replay.open(),
-      leave: () => d.replay.dispose(),
+      leave: () => d.replay.close(),
     },
     {
       screen: 'm-quests-screen',
