@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
 import { context } from '../../../src/i18n/context';
+import { COSMETICS } from '../../../src/data/cosmetic-records';
+import { itemContexts } from '../../../src/i18n/context/screens';
 
 describe('translation context', () => {
   it('covers every German key and nothing else', () => {
@@ -10,6 +12,29 @@ describe('translation context', () => {
     expect(source.filter(k => !have.has(k)), 'keys without context').toEqual([]);
     const known = new Set(source);
     expect([...have].filter(k => !known.has(k)), 'context for unknown keys').toEqual([]);
+  });
+  it('names the catalogue slot for every item name', () => {
+    for (const key of Object.keys(de).filter(key => key.startsWith('screens.item.'))) {
+      const id = key.slice('screens.item.'.length);
+      const record = COSMETICS.find(record => record.kind === 'part' && record.id === id);
+      expect(record, key).toBeDefined();
+      if (record?.kind === 'part') expect(context[key], key).toContain(`${record.slot} slot`);
+    }
+  });
+  it('covers new catalogue names without an explicit context entry', () => {
+    const source = { 'screens.item.fixturehat': 'Fixture hat', 'screens.common.back': 'Back' } as const;
+    const generated = itemContexts(source, [{ kind: 'part', id: 'fixturehat', slot: 'head-top' }]) satisfies Record<'screens.item.fixturehat', string>;
+    expect(Object.keys(generated)).toEqual(['screens.item.fixturehat']);
+    expect(generated['screens.item.fixturehat']).toContain('head-top slot');
+    expect(generated['screens.item.fixturehat']).toContain('wardrobe grid caption and shop card');
+    expect(() => itemContexts(source, [])).toThrow('Item name without a catalogue slot: screens.item.fixturehat');
+  });
+  it('keeps special item and set translation guidance', () => {
+    expect(context['screens.item.glasses3d']).toContain('keep "3D"');
+    expect(context['screens.item.santahat']).toContain('invisible soft hyphens');
+    expect(context['screens.item.goldmedal']).toContain('not currency');
+    expect(context['screens.item.spikyhair']).toContain('not the head shape "Spiky"');
+    expect(context['screens.cosmeticSet.icecream']).toContain('person who sells ice cream');
   });
   it('does not recommend a limit shorter than the current German or English text', () => {
     const violations: string[] = [];
