@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 import { itemById, type Item } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { activeSeasons, type SeasonId } from '../../../src/data/seasons';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
@@ -19,7 +20,7 @@ it('offers and sells a winter item only during the existing winter window', () =
     const p = profile(), st = { ...newProfileStats(), gold: 500 };
     if (winter) {
       buy(p, st, 'cap', seasons);
-      expect(st.gold).toBe(440);
+      expect(st.gold).toBe(500 - priceOf('cap'));
       expect(p.inventory).toContain('cap');
     } else {
       expect(buyStatus(p, st, 'cap', seasons)).toEqual({ kind: 'season', season: 'winter' });

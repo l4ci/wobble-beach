@@ -447,7 +447,7 @@ describe('preview Buy on a profile the server owns', () => {
   it('live: the price check uses the server gold', () => {
     const { buy, m } = buyAfterTap({ mode: 'live', gold: 1 });
     expect(buy.disabled).toBe(true);
-    expect(buy.label).toBe(t('screens.shop.short', { missing: 59 }));
+    expect(buy.label).toBe(t('screens.shop.short', { missing: priceOf('cap') - 1 }));
     expect(m.get('inv-gold').textContent).toBe('1');
   });
   it('offline: disabled, asks for a connection', () => {

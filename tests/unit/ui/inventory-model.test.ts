@@ -47,7 +47,7 @@ describe('inventoryView', () => {
     const result = view({ picked: 'cap', preview: 'cap:gelb' });
     expect(result.variants?.find(w => w.id === 'cap:gelb')).toMatchObject({ on: true, owned: false });
     expect(result.buyBar).toMatchObject({ actionId: 'cap:gelb', status: { kind: 'buyable' }, disabled: false, price: priceOf('cap:gelb'), cancelVisible: true });
-    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: 59 } }).buyBar)
+    expect(view({ preview: 'cap:gelb', stats: { ...newProfileStats(), gold: priceOf('cap:gelb') - 1 } }).buyBar)
       .toMatchObject({ status: { kind: 'short', missing: 1 }, disabled: true });
     expect(view({ picked: 'cap', preview: 'sunglasses' }).buyBar).toMatchObject({ hidden: false, actionId: 'sunglasses' });
   });
