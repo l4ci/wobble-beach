@@ -33,7 +33,7 @@ describe('memory ledger posting step', () => {
   });
 });
 careerContract('memory', async (economy, epoch = true) => {
-  const store = memoryStore(undefined, undefined, economy);
+  const store = memoryStore(undefined, undefined, {}, economy);
   if (epoch) await store.cutover.open(50);
   return accountHarness(store, memoryAuthStore());
 });

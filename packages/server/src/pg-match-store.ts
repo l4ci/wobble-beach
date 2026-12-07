@@ -4,7 +4,7 @@ import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransac
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, openedAtIn } from './pg-ledger';
-import { liveEconomy } from './economy-cutover';
+import type { EconomyReader } from './economy-cutover';
 import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { careerEntriesOf, careerStepOf } from './career';
 import { creditProgress } from './pg-achievement-progress';
@@ -122,13 +122,13 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
  * Steps to run once the transaction commits: log lines (a rolled-back settlement logs nothing, and its retry logs once) and the
  * invite reward's payout (#1703), each a transaction of its own after the settlement's.
  */
-type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; economyLive?: boolean };
+type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; isLive: EconomyReader };
 /**
  * Runs one transaction (`run`) with its after-commit list; the steps run only when it resolved, i.e. committed, in order.
  * `booked`: the step a settlement's booking adds (`AfterBooked`).
  */
-async function committed<T>(run: (after: AfterCommit) => Promise<T>, booked?: AfterBooked, economyLive = false): Promise<T> {
-  const after: AfterCommit = Object.assign([], { booked, economyLive }), out = await run(after);
+async function committed<T>(run: (after: AfterCommit) => Promise<T>, isLive: EconomyReader, booked?: AfterBooked): Promise<T> {
+  const after: AfterCommit = Object.assign([], { booked, isLive }), out = await run(after);
   for (const step of after) await step();
   return out;
 }
@@ -172,7 +172,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
         break;
       case 'quests': await creditQuests(client, t, effect.result, at, effect.held); break;
       case 'progress': await creditProgress(client, t, effect.result, at, idle, effect.held); break;
-      case 'career': await bookCareer(client, t, at, after.economyLive); break;
+      case 'career': await bookCareer(client, t, at, after.isLive); break;
     }
   }
 }
@@ -194,12 +194,12 @@ const CAREER_WINS = `SELECT t.career->>'id' FROM match_tickets t JOIN match_resu
 
 /**
  * Books the career gold a settled career ticket closes with (#1725), in its transaction, only while the economy is live
- * (`liveEconomy`: the switch `after.economyLive` and an open epoch). Every verified win over the then next opponent that the profile
+ * (`liveEconomy`: the store's reader and an open epoch). Every verified win over the then next opponent that the profile
  * was not paid yet, the closing ticket's own included; the receipt's unique key makes a concurrent closing of the same opponent
  * insert nothing (the posting step's `skip`).
  */
-async function bookCareer(client: Client, t: StoredTicket, at: number, economyLive: boolean | undefined): Promise<void> {
-  if (!t.career || t.accountId === null || t.profileId === null || !(await liveEconomy(economyLive, () => epochOpenIn(client)))) return;
+async function bookCareer(client: Client, t: StoredTicket, at: number, isLive: EconomyReader): Promise<void> {
+  if (!t.career || t.accountId === null || t.profileId === null || !(await isLive(() => epochOpenIn(client)))) return;
   const earned = (await client.query<{ id: string }>(`SELECT id FROM (${CAREER_WINS} AND (t.career->>'next')::boolean) AS w(id)`, [t.accountId, t.profileId])).rows.map(r => r.id);
   const paid = (await client.query<{ ticket_id: string }>("SELECT ticket_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='career'", [t.accountId, t.profileId])).rows;
   const add = careerEntriesOf(t.accountId, t.profileId, earned, paid.map(r => r.ticket_id), at);
@@ -271,10 +271,10 @@ async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen:
 }
 
 /** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
-export function pgMatchStore(pool: pg.Pool, afterBooked?: AfterBooked, economy: { economyLive?: boolean } = {}): MatchStore {
+export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?: AfterBooked): MatchStore {
   const failures = sweepFailures();
-  // Every settlement's transaction knows the economy switch: career gold is booked only while it is on (#1725).
-  const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(run, afterBooked, economy.economyLive === true);
+  // Career gold asks the store's reader with this settlement transaction's epoch query (#1725).
+  const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(run, isLive, afterBooked);
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, client => issueIn(client, proof.accountId, t, maxOpen));

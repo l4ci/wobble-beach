@@ -20,9 +20,9 @@ let n = 0;
 
 economyRouteContract('postgres', async ({ economyLive, epoch = economyLive }) => {
   await clean();
-  const store = pgStore(pool), auth = authDeps(pgAuthStore(pool));
+  const store = pgStore(pool, {}, { economyLive }), auth = authDeps(pgAuthStore(pool));
   if (epoch) await store.cutover.open(Date.now());
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, economyLive, sweepMs: 0 } });
+  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
   apps.push(app);
   return {
     app,

@@ -17,9 +17,9 @@ import { DeletionPendingError } from '../src/deletion-store';
 // Invite friends (#1703) on the memory stores: binding at the first device link, the payout after the invitee's settlement.
 const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REFERRAL_CONFIG.games;
 
-async function rig(economy: MemoryStoreOptions = { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true }, openEpoch = true) {
+async function rig(economy: MemoryStoreOptions & { economyLive: boolean } = { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true }, openEpoch = true) {
   let now = Date.UTC(2026, 10, 3), serial = 0;   // a Tuesday: no weekend factor
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, economy), auth = memoryAuthStore();
+  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { referral: economy.referral }, economy), auth = memoryAuthStore();
   if (openEpoch) await store.cutover.open(now - 10_000);
   store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   /** A signed-in account with no device linked yet. */
@@ -393,6 +393,6 @@ describe('referral gold in the economy reports', () => {
 
 referralPayoutContract('memory', async () => {
   let clock = Date.UTC(2026, 10, 3);
-  const store = memoryStore(() => clock, memoryLedgerStore(), { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true });
+  const store = memoryStore(() => clock, memoryLedgerStore(), { referral: { config: DEFAULT_REFERRAL_CONFIG } }, { economyLive: true });
   return { store, auth: memoryAuthStore(), setClock: at => { clock = at; } };
 });

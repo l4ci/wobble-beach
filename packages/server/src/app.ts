@@ -75,7 +75,7 @@ export interface AppDeps {
     /** Purchase budgets of the shop route (#1344), registered with the match routes; tests lower them. */ shop?: Partial<ShopLimits>;
     /** Budgets of the achievement (#1409) and quest (#1408) claim routes, likewise; each route counts its own claims. */ claims?: Partial<ClaimLimits>;
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
-    /** `ECONOMY_LIVE=1` (#1346). Live is this AND an open cutover epoch (`economyLive(deps)` in economy-cutover.ts, #1347 T1): only then does the economy read serve numbers; otherwise it answers `{ live: false }` only. */ economyLive?: boolean };
+  };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
@@ -91,6 +91,7 @@ function decodedPath(url: string): string {
 declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  if (deps.matches && 'economyLive' in deps.matches) throw new Error('buildApp: economyLive comes from the store match config, not AppDeps.matches');
   // A clock under `auth` would be ignored without a word: refuse it, so a caller moves it to `now`.
   if (deps.auth?.now) throw new Error('buildApp: set the clock as AppDeps.now, not auth.now (#1506)');
   const now = deps.now ?? Date.now;
@@ -144,7 +145,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.matches?.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
+  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   iceRoutes(app);
   const failureClientBudget = app.createRateLimit({ max: deps.connectFailures?.perMinutePerIp ?? 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
   const failureGlobalBudget = app.createRateLimit({ max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' });

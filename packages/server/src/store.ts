@@ -1,3 +1,4 @@
+import type { MatchConfig } from './config';
 import type { ReplayStore } from './replay-store';
 import type { BoardEntryStore } from './board-entry-store';
 import type { MatchStore } from './match-store';
@@ -34,6 +35,8 @@ export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.bo
 export type GrowthGuard = (doc: SyncDoc, base: GrowthBase | null) => GrowthBase | null | false;
 
 export interface DocStore {
+  /** The composition root's one economy source, shared by requests and settlement consumers. */
+  readonly economy: Pick<MatchConfig, 'economyLive'>;
   admin: AdminStore;
   replays: ReplayStore;
   /** The account's public board entry (#1342). */
