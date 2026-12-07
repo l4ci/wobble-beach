@@ -8,8 +8,8 @@ import { checkSizeBudget, measureFirstLoads, measureStages } from '../../../scri
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
-type Limits = { menu: number; 'game-view': number; screen: number; language: number };
-const LIMITS: Limits = { menu: 1000, 'game-view': 0, screen: 1000, language: 1000 };
+type Limits = { menu: number; 'game-view': number; screen: number; language: number; parts: number };
+const LIMITS: Limits = { menu: 1000, 'game-view': 0, screen: 1000, language: 1000, parts: 1000 };
 
 /** The CSS of a two-subset font family, latin declared last as the build emits it. */
 const FONT_CSS = '@font-face{font-family:F;src:url(./ext.woff2) format("woff2");unicode-range:U+0100-02BA}'
@@ -19,7 +19,7 @@ function manifest(dist: string, extra: Record<string, unknown> = {}): void {
   writeFileSync(join(dist, '.vite/first-load.json'), JSON.stringify({
     version: 2, production: true,
     entries: [{ name: 'index.html (de)', lang: 'de', files: ['index.html', 'main.js', 'font.woff2', 'main.js'] }],
-    stages: { 'game-view': [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }] },
+    stages: { 'game-view': [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
     unstaged: [],
     ...extra,
   }));
@@ -35,6 +35,7 @@ function fixture(limits: Partial<Limits> = {}, production = true): { dist: strin
   writeFileSync(join(dist, 'font.woff2'), '');
   writeFileSync(join(dist, 'stats.js'), 'hello');
   writeFileSync(join(dist, 'de.js'), '');
+  writeFileSync(join(dist, 'tophat.js'), 'hello');
   manifest(dist, { production });
   const budgetFile = join(dist, 'budget.json');
   writeFileSync(budgetFile, JSON.stringify({ version: 2, stages: Object.fromEntries(Object.entries({ ...LIMITS, ...limits }).map(([k, v]) => [k, { gzipBytes: v }])) }));
@@ -43,13 +44,13 @@ function fixture(limits: Partial<Limits> = {}, production = true): { dist: strin
 
 describe('first-load gzip budget per stage', () => {
   it('sums independently compressed files once and accepts exactly each stage limit', () => {
-    const { dist, budgetFile } = fixture({ menu: 65, screen: 25, language: 20 });
+    const { dist, budgetFile } = fixture({ menu: 65, screen: 25, language: 20, parts: 25 });
     expect(measureFirstLoads(dist)[0]).toMatchObject({ gzipBytes: 65, files: [
       { file: 'main.js', gzipBytes: 25 }, { file: 'font.woff2', gzipBytes: 20 }, { file: 'index.html', gzipBytes: 20 },
     ] });
     expect(measureStages(dist)).toMatchObject({
       menu: [{ name: 'index.html (de)', gzipBytes: 65 }], 'game-view': [],
-      screen: [{ name: 'stats', gzipBytes: 25 }], language: [{ name: 'de', gzipBytes: 20 }],
+      screen: [{ name: 'stats', gzipBytes: 25 }], language: [{ name: 'de', gzipBytes: 20 }], parts: [{ name: 'tophat', gzipBytes: 25 }],
     });
     expect(checkSizeBudget(dist, budgetFile).ok).toBe(true);
   });
@@ -63,6 +64,14 @@ describe('first-load gzip budget per stage', () => {
     expect(result.stdout).toContain('stats.js: 25 gzip bytes');
     expect(result.stdout).toContain('index.html (de): 65 / 1000 gzip bytes');
     expect(result.stdout).toContain(`stages.screen.gzipBytes in ${budgetFile}`);
+  });
+
+  it('fails one byte over the parts stage (#2091) and names the part row', () => {
+    const { dist, budgetFile } = fixture({ parts: 24 });
+    const result = checkSizeBudget(dist, budgetFile);
+    expect(result.ok).toBe(false);
+    expect(result.lines).toContain('OVER BUDGET: parts tophat by 1 gzip bytes');
+    expect(result.lines).toContain(`To change a limit intentionally, review these sizes and edit stages.parts.gzipBytes in ${budgetFile}; commit that budget change.`);
   });
 
   it('fails when a lazy chunk belongs to no stage', () => {
@@ -118,7 +127,7 @@ describe('first-load gzip budget per stage', () => {
     manifest(dist);
     writeFileSync(budgetFile, '{"gzipBytes":560600}');
     expect(() => checkSizeBudget(dist, budgetFile)).toThrow('Invalid budget');
-    writeFileSync(budgetFile, JSON.stringify({ version: 2, stages: { menu: { gzipBytes: 1 }, 'game-view': { gzipBytes: -1 }, screen: { gzipBytes: 1 }, language: { gzipBytes: 1 } } }));
+    writeFileSync(budgetFile, JSON.stringify({ version: 2, stages: { menu: { gzipBytes: 1 }, 'game-view': { gzipBytes: -1 }, screen: { gzipBytes: 1 }, language: { gzipBytes: 1 }, parts: { gzipBytes: 1 } } }));
     expect(() => checkSizeBudget(dist, budgetFile)).toThrow('Invalid budget for stage game-view');
     writeFileSync(budgetFile, JSON.stringify({ version: 2, stages: { menu: { gzipBytes: 1 }, screen: { gzipBytes: 1 }, language: { gzipBytes: 1 } } }));
     expect(() => checkSizeBudget(dist, budgetFile)).toThrow('Invalid budget for stage game-view');

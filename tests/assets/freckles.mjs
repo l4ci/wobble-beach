@@ -12,6 +12,7 @@ const browser = await chromium.launch();
 after(async () => { await browser.close(); await server.close(); });
 const page = await browser.newPage();
 await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.waitForFunction(() => window.__ready === true);
 
 const inspectFreckles = async () => {
   const { freckles } = await import('/src/render/skins/parts/freckles.ts');

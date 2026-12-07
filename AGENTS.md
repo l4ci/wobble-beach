@@ -24,6 +24,7 @@ pnpm gate:changed # gate, only steps hit by changed paths (rules in scripts/gate
 pnpm gate:history # report on gate-history.jsonl (one line per gate run, in `$(rota git tmp-dir)`; "drift" section: unrenewed pixel diffs, first..last date): red rate, duration, red steps, failed tests by count, flake signal at same HEAD (--since DATE, --json)
 pnpm asset:sheet <part-id> [--out f.png]  # contact sheet + fit check of a cosmetic part (skill new-cosmetic)
 pnpm gen:golden   # regenerate golden fixtures from instrumented legacy copy
+pnpm gen:part-files  # regenerate src/render/skins/part-files.ts (part id -> file) after adding, renaming or removing a skin part
 ```
 
 ## Verification

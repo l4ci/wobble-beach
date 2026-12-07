@@ -38,7 +38,10 @@ async function mount(): Promise<void> {
   ]);
   const requestedLocale = params.get('locale');
   const locale = isCompleteLang(requestedLocale) ? requestedLocale : DEFAULT_LANG;
+  // Skin parts load on demand in the game (#2091); every catalog case draws with all of them loaded, as test builds do.
+  const skinParts = import('../../src/render/skins/registry').then(m => m.loadAllSkinParts());
   await loadLangWithFallback(locale);
+  await skinParts;
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);

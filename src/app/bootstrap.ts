@@ -12,6 +12,7 @@ import { prepareParticipantMarks } from '../render/participant-marks';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
 import { countryMark } from '../profile/participant-label';
+import { loadAllSkinParts, loadSkinParts } from '../render/skins/registry';
 import { createHost } from './host';
 import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
@@ -62,6 +63,10 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     if (S.profile) saveProfile();
   } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   const marksReady = Promise.all([bootMarks, prepareParticipantMarks(S.profiles.map(p => countryMark(p.country)))]);
+  // Skin parts load on demand (#2091). The menu figure wears the active profile's skin, and a profile switch shows another
+  // stored one, so their parts load beside the reads below and the start screen waits for them. Test builds load every
+  // part here, so pixel scenarios and harness hooks draw any look at once; other builds fetch the rest at idle (below).
+  const partsReady = __WB_DEBUG_HOOK__ ? loadAllSkinParts() : loadSkinParts(S.profiles.map(p => p.skin));
   // 2. coopProf fix, reconcile tournament profiles, apply the active profile to player 1
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
@@ -70,7 +75,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 3. Render assets were built in createHost(); audio initializes lazily on the first sound
   // 4. Colours, start menu (screens are mounted in wire())
   applyColors(true);
-  await marksReady;
+  await Promise.all([marksReady, partsReady]);
   // Late screens (#1878) load at idle once the menu works. Test builds mount them before it instead, so every harness wait
   // that sees the start screen also sees them; there `?wblazy=1` leaves them to their first open, for the on-demand spec.
   if (mountEarly) await preloadScreens();
@@ -92,8 +97,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       }
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
-  // Fetch the late screens once the menu works, so a later first open is instant; a failure waits for that open.
-  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); });
+  // Fetch the late screens and every skin part once the menu works, so a later first open, wardrobe or match start is
+  // instant; a failure waits for that open (screens and match starts load the parts they need again).
+  if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void preloadScreens(); loadAllSkinParts().catch(() => {}); });
   hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
@@ -107,6 +113,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       repo.loadSettings(collectSettings()),
       Promise.all(profiles.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)),
       Promise.all([...DIFF.keys()].map(async level => [level, await repo.loadStreak(level)] as const)),
+      loadSkinParts(profiles.profiles.map(p => p.skin)),   // the incoming looks draw in the menu right after (#2091)
     ]);
     if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
     replaceQuestCollection();

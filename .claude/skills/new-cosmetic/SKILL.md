@@ -40,7 +40,7 @@ Eyes: an `EyeStyle.draw` draws one eye in local coordinates; `drawFace` sets pos
 
 An item's catalog data lives in one record (#1431). A new part needs exactly:
 
-1. Export overlay drawings as `SkinPart` from `src/render/skins/parts/*.ts` (step 2). `registry.ts` loads them via eager `import.meta.glob` and builds `PARTS` by `part.id`; no hand-kept import or part list. Several parts per file are fine. Exports without part shape (`id`, valid `anchor`, `swatch`, `draw`), e.g. `beginHat` or `*_BASE`, are ignored; duplicate IDs abort loading. This drawing index order is no catalog contract. Register eyes in `EYE_STYLES` (`eyes.ts`) and head shapes in `HEAD_SHAPES` (`head-shapes.ts`).
+1. Export overlay drawings as `SkinPart` from `src/render/skins/parts/*.ts` (step 2). `registry.ts` loads them on demand via `import.meta.glob` (one chunk per file, #2091) and fills `PARTS` by `part.id`; no hand-kept import. Run `pnpm gen:part-files` afterwards: it regenerates the id-to-file map `src/render/skins/part-files.ts`, and `tests/unit/render/part-files.test.ts` fails while it is stale. Several parts per file are fine. Exports without part shape (`id`, valid `anchor`, `swatch`, `draw`), e.g. `beginHat` or `*_BASE`, are ignored; duplicate IDs abort loading. This drawing index order is no catalog contract. Register eyes in `EYE_STYLES` (`eyes.ts`) and head shapes in `HEAD_SHAPES` (`head-shapes.ts`).
 2. `src/data/cosmetic-records.ts`: one line in `COSMETICS`, at the part's position in locker room and shop:
    `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<variants>], tints: '<table>', rarity: '<tier>', season: '<season>', release: '<version>' }`.
    - `slot` must match the part's `anchor`.

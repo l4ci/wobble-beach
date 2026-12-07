@@ -62,6 +62,7 @@ import type { MenuGroup } from './menu';
 import type { NavigationGroup } from '../navigation/wire';
 import type { InputGroup } from './input';
 import type { ReplayDoc } from '../../storage/replay-codec';
+import { loadAllSkinParts } from '../../render/skins/registry';
 import type { AppCore } from '../core';
 
 export interface MenuScreens {
@@ -185,9 +186,12 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const notFound = mountNotFound(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
   news.onChange = () => h.match.navigation.schedule();
-  const inventory = lazy.screen(INVENTORY_DEF, () => import('../../ui/screens/inventory').then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
+  // Wardrobe, shop and replay viewer draw any part (thumbnails, swatches, previews, stored looks): their module counts as
+  // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
+  const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
+  const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
-  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => import('../../ui/screens/replay-viewer').then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
+  const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(import('../../ui/screens/replay-viewer')).then(m => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
   // in the same turn, so a navigation transaction that opens it (a shared link) still sees it on show.
   const openReplay: ProfileScreens['openReplay'] = doc => {
@@ -204,7 +208,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();
   });
-  const shop = lazy.screen(SHOP_DEF, () => import('../../ui/screens/shop').then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
+  const shop = lazy.screen(SHOP_DEF, () => withParts(import('../../ui/screens/shop')).then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
   return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, shop, openReplay, lazy };

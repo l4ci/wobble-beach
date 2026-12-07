@@ -27,6 +27,7 @@
     "gen:not-found": "node scripts/gen-not-found.mjs",
     "gen:legal": "node scripts/gen-legal.mjs",
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
+    "gen:part-files": "node scripts/gen-part-files.mjs",
     "check:int": "node scripts/check-int.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm check:licences && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm gen:legal --check && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test && pnpm check:int",
     "asset:sheet": "node scripts/asset-sheet.mjs",

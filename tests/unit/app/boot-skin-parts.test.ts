@@ -1,0 +1,63 @@
+import { createFxState } from '../../../src/fx/state';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createAppState } from '../../../src/game/state';
+import { assignMenuSkins } from '../../../src/game/skins';
+import { seededRng } from '../../../src/sim/rng';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import type { AppCore } from '../../../src/app/core';
+import type { Profile } from '../../../src/config/types';
+import type { Wired } from '../../../src/app/wiring';
+
+// #2091: skin parts load on demand. A fresh boot with an equipped skin must have its parts before the first menu frame.
+// Same seam as bootstrap.test.ts (injected core, real state and MemoryRepository), but on a fresh module graph: the unit
+// setup preloads every part into the shared registry, the app starts with none.
+vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true }) }));
+vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn() }));
+
+const equipped: Profile = { id: 'p1', name: 'Hatty', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'auto',
+  skin: { id: 'bumps', parts: ['tophat:braun'] }, inventory: ['bumps', 'ball:logo', 'tophat:braun'] };
+
+beforeEach(() => {
+  vi.stubGlobal('location', { pathname: '/', search: '', reload: vi.fn() });
+  vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('document', { addEventListener: () => {}, fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null });
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('awaits the equipped skin parts before the first menu frame (#2091)', async () => {
+  vi.resetModules();
+  const registry = await import('../../../src/render/skins/registry');
+  const { boot } = await import('../../../src/app/bootstrap');
+  const { startLoop } = await import('../../../src/game/loop');
+  const app = createAppState({ createFxState, rng: seededRng(1) }), S = app.session;
+  S.match.phase = 'menu'; S.tour.stage = 'setup';
+  const repo = new MemoryRepository(() => 'id');
+  await repo.saveProfiles([equipped], equipped.id);
+  expect(registry.skinPartsLoaded([equipped.skin])).toBe(false);
+
+  // What each frame-facing step would draw for the menu figure: its part ids, or the error resolveSkin throws.
+  const drawn = (): string[] | string => { try { return registry.resolveSkin(S.skins[0]).parts.map(p => p.id); } catch (e) { return String(e); } };
+  const seen: Record<string, string[] | string> = {};
+  vi.mocked(startLoop).mockImplementation(() => { seen.firstFrame = drawn(); });
+  const core = async (): Promise<AppCore> => ({
+    host: {
+      app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
+      startCloud: vi.fn(async () => {}), accountCloud: null, onAccountCollectionChange: vi.fn(),
+      applyColors: vi.fn(), resetPositions: vi.fn(),
+    },
+    persistence: { collectSettings: defaultSettings, saveProfile: vi.fn() },
+    profiles: { profileById: (id: string | null) => S.profiles.find(p => p.id === id) ?? null, applyProfileToPlayer1: () => assignMenuSkins(app, S.profile), refreshProfileButton: vi.fn() },
+    quests: { initializeQuests: vi.fn(async () => {}), replaceQuestCollection: vi.fn(), activateQuestProfile: vi.fn(), observeQuestMatch: vi.fn() },
+  }) as unknown as AppCore;
+  const wired = (): Wired => ({
+    step: vi.fn(), draw: vi.fn(),
+    tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
+    menu: { openMenu: vi.fn(() => { seen.openMenu = drawn(); }) } as unknown as Wired['menu'],
+    openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(), fpsVisible: () => true, warmScreens: vi.fn(), preloadScreens: vi.fn(async () => {}),
+    startAccount: vi.fn(async () => {}), syncBoard: vi.fn(), sendReferral: vi.fn(), refreshAccountViews: vi.fn(),
+  });
+
+  await boot(wired, core);
+  expect(seen).toEqual({ openMenu: ['tophat'], firstFrame: ['tophat'] });
+});

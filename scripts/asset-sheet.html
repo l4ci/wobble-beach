@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <title>asset sheet</title>
 <script type="module">
+  import { loadAllSkinParts } from '/src/render/skins/registry.ts';
   import { renderSheet } from '/src/render/skins/sheet.ts';
   import { PARTS } from '/src/render/skins/registry.ts';
   window.__parts = () => Object.keys(PARTS);
@@ -9,5 +10,6 @@
     try { const r = renderSheet(id); return { ok: true, issues: r.issues, box: r.box, metrics: r.metrics, tiles: r.tiles, warnings: r.warnings, combinations: r.combinations, observations: r.observations, patternMetrics: r.patternMetrics, png: r.canvas.toDataURL('image/png') }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   };
+  await loadAllSkinParts();   // parts load on demand in the game (#2091); asset checks draw them all
   window.__ready = true;
 </script>
