@@ -67,7 +67,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots. Bindings: real key capture in the frame (Escape cancels), the save always succeeds, no pad (the gamepad set is locked).',
   async mount(fixture) {
-    const [{ mountSettings }, { mountAppControls }, { settingsFixture }, { configureChips }] = await Promise.all([
+    const [{ mountSettings }, { mountAppControls }, { settingsFixture, settingsBindings }, { configureChips }] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
     ]);
     const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'locale-review' || variant === 'purist' ? 'default' : variant);
@@ -84,7 +84,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       value: () => selectedLanguage,
       select: async (code: string) => { selectedLanguage = code; fixture.emit({ name: 'settings.language.fixture', value: code }); return false; },
     } : undefined;
-    const settings = mountSettings(fixture.card, { ...model.ctx, languageChoices });
+    const settings = mountSettings(fixture.card, { ...model.ctx, languageChoices }, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
     configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); settings.render(); } });

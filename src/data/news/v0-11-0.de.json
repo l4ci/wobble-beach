@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.11.0: Neue Looks und Neuigkeiten",
+  "extract": "Zehn neue Kleidungsstücke, Zufallsauswahl für Ball und Farbe und ein News-Panel auf dem Startbildschirm.",
+  "body": [
+    "## Neu",
+    "",
+    "- Zehn neue Kleidungsstücke, darunter Nerd-Brille, Monokel, Schal, Raumanzug und Pompadour-Frisur",
+    "- Zufällige Farbe und zufälliger Ball: Die Garderobe hat jeweils eine Zufalls-Kachel",
+    "- Dieses News-Panel auf dem Startbildschirm",
+    "- Flüssigere Bewegung von Ball und Blobs, auch auf 120-Hz-Bildschirmen",
+    "- Jede Spielerin und jeder Spieler wählt genau ein Eingabegerät",
+    "- Die Pause zeigt jede geänderte Regel",
+    "",
+    "## Verbessert",
+    "",
+    "- Kompaktere Belohnungskarte nach dem Spiel",
+    "- Der Ball behält sein Aussehen bis zum nächsten Aufschlag",
+    "- Ein vereinbarter Online-Aufgabe-Sieg zählt jetzt für die Siegesserie",
+    "",
+    "## Behoben",
+    "",
+    "- Mehrere kleine Fehler bei Turnier-Farben, Gold nach Turbo-Matches und fehlgeschlagenem Löschen eines Kontos",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
+import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
 import { REGISTRY_CASES, T3_CASES } from './t3-contract';
 import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
@@ -651,7 +652,7 @@ test('news: the newest post has Newer disabled and Older enabled', async ({ page
 
 for (const locale of ['de', 'en'] as const) {
   test(`news: the gold announcement shows its approved copy and guest paragraph in ${locale} (#1202)`, async ({ page }) => {
-    const gold = NEWS.find(e => e.id === 'gold-moves-to-server')!;
+    const gold = NEWS_POSTS.find(e => e.id === 'gold-moves-to-server')!;
     const frame = await openCase(page, 'news-newest', `&locale=${locale}&verify=off`);
     // The gold post is no longer the newest: step Older from the newest post until it shows.
     for (let post = neighbours(NEWS, gold.id).next; post; post = neighbours(NEWS, post.id).next) await frame.locator('#m-news-prev').click();

@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.26.0: Shop sets, weekend bonus badge, branded mails",
+  "extract": "Shop and wardrobe sets reworked, a weekend bonus badge, a reset for Custom rules and branded sign-in mails.",
+  "body": [
+    "## New",
+    "",
+    "- The shop's set buy bar lists every item of the set with its price, strikes through the ones you own and shows what you save",
+    "- The shop hides sets and items you already own. A new setting, \"Show owned items in the shop\", brings them back in New and Sets",
+    "- Custom rules have a button that resets every modifier to its default",
+    "- The weekend bonus shows as a small \"Weekend ×2\" badge on Home and Play; tap it for details and a countdown",
+    "- Sign-in and account-deletion emails in German and English now come as branded mails with the Wobble Beach picture",
+    "",
+    "## Improved",
+    "",
+    "- Eight sets now include a matching wobble colour or ball",
+    "- Mild Custom modifiers (for example speed 1.25) count for standard quests; Custom speed 1.25 counts for the Turbo quest",
+    "- Applying a set resets the slots the set does not cover, so the outfit matches the set",
+    "- The wardrobe lists a set only when you own all of its parts",
+    "",
+    "## Fixed",
+    "",
+    "- The selected wardrobe category chip no longer turns invisible after a tap",
+    "- Security, performance and server optimisations."
+  ]
+}

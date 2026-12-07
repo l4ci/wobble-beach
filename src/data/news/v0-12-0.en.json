@@ -1,0 +1,26 @@
+{
+  "headline": "Version 0.12.0: diving masks, disco balls and eight new colours",
+  "extract": "Sixteen new cosmetics, four balls, eight colours and a compact colour picker in the wardrobe.",
+  "body": [
+    "## New",
+    "",
+    "- Sixteen new cosmetics, including a diving mask, a lollipop, a whistle, a swim ring and a hero cape",
+    "- Four new balls: coconut, pufferfish, disco ball and eight ball",
+    "- Eight new colours, now sorted as a colour gradient",
+    "- Pick colour variants from a bar at the bottom of the wardrobe",
+    "- A loading screen, and a funny page for addresses that do not exist",
+    "- More taglines under the logo",
+    "",
+    "## Improved",
+    "",
+    "- Head shape and hair are one choice in the wardrobe",
+    "- Without a connected gamepad, the Gamepad button explains what is missing when you click it",
+    "- The news open at the top, and Close takes you back in one step",
+    "",
+    "## Fixed",
+    "",
+    "- An owned colour recolours your blob right away again",
+    "- Small display bugs in switches and the menu",
+    "- Security, performance and server optimisations."
+  ]
+}

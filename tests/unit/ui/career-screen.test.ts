@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { careerEntry, careerHtml } from '../../../src/ui/screens/career';
+import { careerHtml } from '../../../src/ui/screens/career';
+import { careerEntry } from '../../../src/ui/screens/career-model';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
 import { setLang } from '../../../src/i18n';
 

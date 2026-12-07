@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.15.0: Quests, Wochen-Events, Winter-Garderobe und der Shop ist zurück",
+  "extract": "Tägliche und wöchentliche Quests, ein Event pro Woche, Wintersachen im Shop und Menüs, die du mit dem Gamepad bedienst.",
+  "body": [
+    "## Neu",
+    "",
+    "- Tägliche und wöchentliche Quests bringen Gold",
+    "- Jede Woche ein Event mit eigenen Regeln, gegen Bots und online",
+    "- Winter-Garderobe: Weihnachts-Set, Schneemann-Set und ein Geschenk-Ball, nur im Winter zu kaufen",
+    "- Der Shop ist zurück: mit den Kategorien der Garderobe und einer Startseite mit Neuem und Saisonalem",
+    "- Menüs lassen sich mit dem Gamepad bedienen",
+    "- Gold glänzt jetzt metallisch, und der Start erklärt das Spiel und lässt dich die Sprache wählen",
+    "",
+    "## Verbessert",
+    "",
+    "- Längere Matches bringen mehr, und wer ein laufendes Online-Match verlässt, verliert es",
+    "- Die Garderobe passt besser auf den Bildschirm, und Bärte und Monokel sitzen richtig",
+    "- Die Einstellungen behalten ihre Position, wenn du einen Schalter umlegst",
+    "",
+    "## Behoben",
+    "",
+    "- Die Credits haben den richtigen Hintergrund",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

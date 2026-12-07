@@ -1,0 +1,27 @@
+{
+  "headline": "Version 0.21.0: Zoomstufe, Garderobe auf dem Handy und Strandtafel-Menüs",
+  "extract": "Das Spiel hat eine Zoomstufe für große Bildschirme, die Garderobe passt auf kleine Handys, und weitere Menüs nutzen den Strandtafel-Look.",
+  "body": [
+    "## Neu",
+    "",
+    "- Zoomstufe: Ein Regler in einer Leiste unten macht das Spielfeld auf großen Bildschirmen kleiner. Du siehst es sofort und kannst abbrechen oder speichern. Die Stufe gilt pro Gerät, Hochformat auf dem Handy hat keinen Bereich",
+    "- Die Schalter für die Rangliste und das Profil haben jetzt einen Hilfetipp, der erklärt, was Verstecken bewirkt",
+    "",
+    "## Verbessert",
+    "",
+    "- Die Garderobe passt auf kleine Handys: Die Farben stehen in einer Zeile neben den Buttons, Gold und die Seltenheits-Hilfe stehen über der Figur, ein Wisch zur Seite wechselt die Kategorie, und das Blatt ist auf kurzen Bildschirmen höher",
+    "- Turnier-Setup und die Online-Pause nutzen den Strandtafel-Look, und die Buttons am Fuß der Game-over-Tafel passen zu den anderen Tafeln",
+    "- Eigene Match-Optionen nutzen Dropdowns",
+    "- Die Anzeige-Einstellungen sind gruppiert: Grafik als Chips (Wolken, Sonne, Meer, Schatten, Partikel), dazu eigene Schalter für Gimmicks und den FPS-Zähler",
+    "- Popups werden auf großen Desktop-Bildschirmen nicht mehr sehr hoch",
+    "- Der Quest-Bildschirm skaliert auf dem Desktop mit dem Bildschirm und ist in jeder Größe gut lesbar",
+    "- Die Bot-Stufe im Event-Popup nutzt dieselben Chips wie die anderen Einstellungen",
+    "",
+    "## Behoben",
+    "",
+    "- Die untere Leiste im Hauptmenü ist auf kleinen und gefalteten Handys kompakter und braucht weniger Platz",
+    "- Eine Erfolgsstufe ohne Gold lässt sich live wieder abholen",
+    "- Die Bot-Stufe im Event-Popup behält ihre Beschriftung, wenn das Popup sich aktualisiert",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
