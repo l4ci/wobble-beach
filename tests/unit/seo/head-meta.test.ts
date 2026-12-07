@@ -12,6 +12,7 @@ import { frMeta } from '../../../src/i18n/lang/fr/meta';
 import { trMeta } from '../../../src/i18n/lang/tr/meta';
 import { daMeta } from '../../../src/i18n/lang/da/meta';
 import { LANGUAGES } from '../../../src/i18n/registry';
+import { ABOUT } from '../../../src/i18n/lang/about';
 import { escapeHtml } from '../../../build/language-entries';
 
 /** IHDR width/height of a PNG file. */
@@ -38,10 +39,10 @@ describe('public/ assets', () => {
 
 /** The page's own game description, pre-rendered once in the noscript block that script-less visitors and crawlers see. */
 function expectAbout(html: string, lang: string, about: string): void {
-  expect(about?.trim().length, `${lang} has a meta.about text`).toBeGreaterThan(40);
+  expect(about.trim().length, `${lang} has an ABOUT text`).toBeGreaterThan(40);
   const noscript = html.match(/<noscript>(.*?)<\/noscript>/s)?.[1] ?? '';
   const paragraphs = [...noscript.matchAll(/<p class="about" lang="([a-z]+)"[^>]*>(.*?)<\/p>/gs)];
-  expect(paragraphs.map(m => [m[1], m[2]])).toEqual([[lang, escapeHtml(about ?? '')]]);
+  expect(paragraphs.map(m => [m[1], m[2]])).toEqual([[lang, escapeHtml(about)]]);
 }
 
 describe('built language entry documents', () => {
@@ -71,7 +72,7 @@ describe('built language entry documents', () => {
       expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
       // Without script both noscript texts show; a German entry puts its own first, the others keep the root's English first.
       expect(html.match(/<noscript>.*?<p lang="([a-z]+)"/s)?.[1]).toBe(lang === 'de' ? 'de' : 'en');
-      expectAbout(html, lang, copy['meta.about']);
+      expectAbout(html, lang, ABOUT[lang]);
     });
   }
   it('does not emit unpublished catalogue entries or advertise them in the HTML head', () => {
@@ -96,7 +97,7 @@ describe('built language entry documents', () => {
     expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
     // Without script both noscript texts show; the root language comes first.
     expect(html).toMatch(/<noscript>.*<p lang="en"[^>]*>.*<p lang="de"/s);
-    expectAbout(html, 'en', enMeta['meta.about']);
+    expectAbout(html, 'en', ABOUT.en);
   });
   it('keeps the root document usable below an arbitrary hosting subpath', () => {
     const html = readFileSync(join(outDir, 'index.html'), 'utf8');
