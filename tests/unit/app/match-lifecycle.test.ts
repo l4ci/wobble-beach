@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { createMatchLifecycle } from '../../../src/app/match-lifecycle';
+
+const mk = () => {
+  const calls: string[] = [];
+  const lifecycle = createMatchLifecycle({
+    recordPlay: () => calls.push('play'),
+    startQuests: () => calls.push('quests'),
+    visitStart: mode => calls.push(`visit-start:${mode}`),
+    visitEnd: mode => calls.push(`visit-end:${mode}`),
+    finish: winner => calls.push(`finish:${winner}`),
+    rerollPicks: (kinds, opts) => calls.push(`reroll:${kinds.join('+')}:${opts.matchOver}`),
+    releasePointer: () => calls.push('release'),
+  });
+  return { lifecycle, calls };
+};
+
+describe('a match started (#2095)', () => {
+  it.each(['bot', '2p', 'tournament', 'bots'] as const)('%s, new: records the play, starts the quests, then reports the visit', mode => {
+    const { lifecycle, calls } = mk(); lifecycle.started(mode, 'new');
+    expect(calls).toEqual(['play', 'quests', `visit-start:${mode}`]);
+  });
+  it('online: a handshake opens a match like any other start', () => {
+    const { lifecycle, calls } = mk(); lifecycle.started('online', 'new');
+    expect(calls).toEqual(['play', 'quests', 'visit-start:online']);
+  });
+  it.each(['bot', '2p'] as const)('player rematch (%s) reports the match start like a new match', mode => {
+    const { lifecycle, calls } = mk(); lifecycle.started(mode, 'rematch');
+    expect(calls).toEqual(['play', 'quests', `visit-start:${mode}`]);
+  });
+  it('bot-vs-bot automatic restart records play and quests but reports no visit: not a visitor action (#948)', () => {
+    const { lifecycle, calls } = mk(); lifecycle.started('bots', 'auto');
+    expect(calls).toEqual(['play', 'quests']);
+  });
+  it('attract match records and reports nothing: it is scenery (#1240)', () => {
+    const { lifecycle, calls } = mk(); lifecycle.started('bots', 'attract');
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('a match ended', () => {
+  it.each(['bot', '2p', 'online', 'tournament'] as const)('%s: finishes, reports the end once, then rerolls the Random picks (#577) and releases the pointer', mode => {
+    const { lifecycle, calls } = mk(); lifecycle.ended(0, mode);
+    expect(calls).toEqual(['finish:0', `visit-end:${mode}`, 'reroll:ball+color:true', 'release']);
+  });
+  it('bot vs bot only finishes: it restarts itself, reports nothing and keeps its picks', () => {
+    const { lifecycle, calls } = mk(); lifecycle.ended(1, 'bots');
+    expect(calls).toEqual(['finish:1']);
+  });
+});
