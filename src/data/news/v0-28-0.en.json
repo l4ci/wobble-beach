@@ -1,0 +1,20 @@
+{
+  "headline": "Version 0.28.0: faster start, better search results",
+  "extract": "The game starts faster, the main page opens in English and search engines get a better picture of every page.",
+  "body": [
+    "## New",
+    "",
+    "- Search engines and link previews get a short game description, a picture text and every language version of each page",
+    "- wobble-beach.gg opens in English. Each language keeps its own address, such as /de/ or /fr/",
+    "",
+    "## Improved",
+    "",
+    "- The game starts faster because the first download is about 8% smaller. The match view, news, career and outfit parts load when you open them",
+    "- Only your chosen language loads at start",
+    "- www addresses take you to the game in one step",
+    "",
+    "## Fixed",
+    "",
+    "- Security, performance and server optimisations."
+  ]
+}

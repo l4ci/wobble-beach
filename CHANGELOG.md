@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.28.0 — 2026-12-07
+
+Faster start and better search results.
+
+## New
+- Search engines and link previews now get a short game description, a picture text and every language version of each page.
+- wobble-beach.gg opens in English. Each language keeps its own address (/de/, /fr/ and so on).
+
+## Improved
+- The game starts faster because the first download is about 8% smaller. The match view, news, career and outfit parts now load when you open them.
+- Only your chosen language loads at start.
+- www addresses take you to the game in one step.
+
+## Fixed
+- Security, performance and server optimisations.
+
+## Stats
+51 commits, 314 files changed, +6605 −2844 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.27.0...v0.28.0
+
 ## v0.27.0 — 2026-12-06
 
 Clearer shop, easier taps on phones, replays without the control bar.
