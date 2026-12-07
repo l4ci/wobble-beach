@@ -33,14 +33,14 @@ async function mount(): Promise<void> {
   shape(); window.addEventListener('resize', shape);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
-  const [{ loadLangWithFallback, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
+  const [{ loadLang, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
     import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'), import('../../src/i18n/registry'),
   ]);
   const requestedLocale = params.get('locale');
   const locale = isCompleteLang(requestedLocale) ? requestedLocale : DEFAULT_LANG;
   // Skin parts load on demand in the game (#2091); every catalog case draws with all of them loaded, as test builds do.
   const skinParts = import('../../src/render/skins/registry').then(m => m.loadAllSkinParts());
-  await loadLangWithFallback(locale);
+  await loadLang(locale);
   await skinParts;
   setLang(locale); document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
