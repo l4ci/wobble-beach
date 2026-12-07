@@ -34,17 +34,29 @@ const config = importPath => `{
 import ${importPath}
 `;
 
-/** One request without following redirects; `tls` sends SNI for the host. */
-const get = (host, path, tls) => new Promise((done, fail) => {
+const urlOf = (host, path, tls) => `${tls ? 'https' : 'http'}://${host}${path}`;
+/** One request without following redirects; `tls` sends SNI for the host. Never rejects: a socket or TLS error comes back as `error`. */
+const get = (host, path, tls) => new Promise(done => {
   const options = { host: '127.0.0.1', port: tls ? httpsPort : httpPort, path, headers: { Host: host }, ...(tls ? { servername: host, rejectUnauthorized: false } : {}) };
   const req = (tls ? httpsRequest : httpRequest)(options, res => { res.resume(); res.on('end', () => done({ status: res.statusCode, location: res.headers.location })); });
-  req.on('error', fail);
+  req.setTimeout(5000, () => req.destroy(new Error('no answer within 5 s')));
+  req.on('error', error => done({ error }));
   req.end();
 });
+/** `get`, but a socket or TLS error fails as an assertion that names the URL. */
+const answer = async (host, path, tls) => {
+  const res = await get(host, path, tls);
+  assert.equal(res.error, undefined, `${urlOf(host, path, tls)} fails: ${res.error?.message}`);
+  return res;
+};
 
 let caddy;
 let caddyLog = '';
 let dockerStarted = false;
+const caddyErrors = () => {
+  const log = native ? caddyLog : spawnSync('docker', ['logs', name], { encoding: 'utf8' }).stderr ?? '';
+  return log.split('\n').filter(l => /error/.test(l)).join('\n');
+};
 try {
   const file = join(dir, 'Caddyfile');
   if (native) {
@@ -66,25 +78,33 @@ try {
   }
   console.log('PASS caddy validate accepts the edge snippet');
 
-  let ready = false;
-  for (let i = 0; i < 150; i++) {
-    try { await get('www.wobble-beach.gg', '/', true); ready = true; break; } catch { /* startup, certificate issuance */ }
-    await delay(100);
+  // Caddy's local CA issues one certificate per name, asynchronously; until a name has one, its handshake ends in
+  // TLS alert 80. So wait until every https host the test requests answers, not just the first one (#2144).
+  const redirected = ['wobble-beach.fun', 'www.wobble-beach.fun', 'www.wobble-beach.gg'];
+  const readySeconds = 30;
+  const waiting = new Map(redirected.map(host => [host, 'no attempt']));
+  for (const deadline = Date.now() + readySeconds * 1000; waiting.size && Date.now() < deadline; await delay(100)) {
+    for (const host of waiting.keys()) {
+      const res = await get(host, '/', true);
+      if (res.error) waiting.set(host, res.error.message); else waiting.delete(host);
+    }
   }
-  assert(ready, `Edge Caddy serves https on port ${httpsPort}${caddyLog ? `:\n${caddyLog.split('\n').filter(l => /error/.test(l)).join('\n')}` : ''}`);
+  const errors = waiting.size ? caddyErrors() : '';
+  assert.equal(waiting.size, 0, `Edge Caddy serves no certificate within ${readySeconds} s on port ${httpsPort} for:\n${
+    [...waiting].map(([host, error]) => `${urlOf(host, '/', true)}: ${error}`).join('\n')}${errors ? `\nCaddy errors:\n${errors}` : ''}`);
 
   // AC-1: every http:// and https:// variant of the old and www names reaches the origin in one 301, path and query kept.
   const target = 'https://wobble-beach.gg/de/?room=K7QD';
-  for (const host of ['wobble-beach.fun', 'www.wobble-beach.fun', 'www.wobble-beach.gg']) {
+  for (const host of redirected) {
     for (const tls of [false, true]) {
-      const res = await get(host, '/de/?room=K7QD', tls);
-      const url = `${tls ? 'https' : 'http'}://${host}/de/?room=K7QD`;
+      const res = await answer(host, '/de/?room=K7QD', tls);
+      const url = urlOf(host, '/de/?room=K7QD', tls);
       assert.equal(res.status, 301, `${url} answers 301 (one hop)`);
       assert.equal(res.location, target, `${url} redirects straight to the origin`);
     }
   }
   // The origin itself keeps Caddy's automatic http to https redirect.
-  const apex = await get('wobble-beach.gg', '/de/?room=K7QD', false);
+  const apex = await answer('wobble-beach.gg', '/de/?room=K7QD', false);
   assert.equal(apex.status, 308, 'http://wobble-beach.gg keeps the automatic https redirect');
   assert.match(apex.location, /^https:\/\/wobble-beach\.gg(?::\d+)?\/de\/\?room=K7QD$/);
   console.log('PASS edge snippet: old and www names redirect to https://wobble-beach.gg in one 301');
