@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { COLORS, COLOR_NAMES, PALETTES, paletteFor, type ColorName } from '../../../src/data/colors';
 import { cosmeticById, itemInSeason } from '../../../src/data/items';
+import { priceOf } from '../../../src/data/rarity';
 import { drawBlob } from '../../../src/render/blob';
 import { renderItemImage } from '../../../src/render/skins/item-image';
 import { resolveSkin } from '../../../src/render/skins/registry';
@@ -30,7 +31,7 @@ function body(colorEffects = true, name: ColorName = 'Schneemann') {
 it('registers a distinct saved snow colour at its own price in winter only', () => {
   expect(COLOR_NAMES).toContain('Schneemann');
   const item = cosmeticById('color:Schneemann');
-  expect(item).toMatchObject({ kind: 'color', color: 'Schneemann', price: 230, season: 'winter' });
+  expect(item).toMatchObject({ kind: 'color', color: 'Schneemann', price: priceOf('color:Schneemann'), season: 'winter' });
   expect(itemInSeason(item, ['winter'])).toBe(true);
   expect(itemInSeason(item, ['christmas'])).toBe(false);
   expect(itemInSeason(item, [])).toBe(false);

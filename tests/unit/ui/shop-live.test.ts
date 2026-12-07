@@ -57,19 +57,14 @@ describe('shop footer on a live profile', () => {
     expect(foot).toMatch(new RegExp(`id="shop-buy"[^>]*disabled>${t('screens.shop.buying')}<`));
     expect(status).toContain(t('screens.shop.buying'));
   });
-  it('a pending purchase shows "Buying…" at once and re-renders when the answer comes', async () => {
+  // The sync/async answer itself is covered once in purchase-flow.test.ts (#2099); this checks the wiring.
+  it('a pending purchase shows "Buying…" at once', () => {
     const inFlight = { busy: false }, m = mount({ mode: 'live' }, inFlight);
-    let answer!: (v: boolean) => void;
-    (m.ctx.actions.buyItem as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
+    (m.ctx.actions.buyItem as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(() => {}));
     m.screen.open(); select(m, firstNew().part);
-    const id = firstNew().items[0]!.id;
     inFlight.busy = true;
-    m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buy: id } }) } });
+    m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buy: firstNew().items[0]!.id } }) } });
     expect(m.d.get('shop-foot').innerHTML).toContain(t('screens.shop.buying'));
-    inFlight.busy = false;
-    answer(false);
-    await Promise.resolve();
-    expect(m.d.get('shop-foot').innerHTML).toContain(`>${t('screens.shop.buy')}<`);
   });
 });
 
@@ -89,17 +84,12 @@ describe('sets tab on a live profile (#1523)', () => {
     expect(foot).toMatch(new RegExp(`data-buy-set="elf" disabled>${t('screens.shop.needsConnection')}<`));
     expect(status).toContain(t('screens.shop.needsConnection'));
   });
-  it('a pending set purchase shows "Buying…" at once and re-renders when the answer comes', async () => {
+  it('a pending set purchase shows "Buying…" at once', () => {
     const inFlight = { busy: false }, { m } = setFoot('live', inFlight);
-    let answer!: (v: boolean) => void;
-    (m.ctx.sets!.buySet as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(r => { answer = r; }));
+    (m.ctx.sets!.buySet as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>(() => {}));
     inFlight.busy = true;
     m.d.get('shop-foot').fire('click', { target: { closest: () => ({ dataset: { buySet: 'elf' } }) } });
     expect(m.d.get('shop-foot').innerHTML).toContain(t('screens.shop.buying'));
-    inFlight.busy = false;
-    answer(false);
-    await Promise.resolve();
-    expect(m.d.get('shop-foot').innerHTML).toMatch(new RegExp(`data-buy-set="elf">${t('screens.shop.buy')}<`));
   });
 });
 

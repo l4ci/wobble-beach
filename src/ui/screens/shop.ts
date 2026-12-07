@@ -25,6 +25,7 @@ import { itemFootView, liveButton, renderItemBar, shopButton, type ItemBarView }
 import type { SeasonId } from '../../data/seasons';
 import { SHOP_DEF } from './defs';
 import { shownEconomy } from '../../profile/economy';
+import { runPurchase } from '../purchase-flow';
 
 /** Select-then-buy (#1121): the tiles select, the sticky footer (`#shop-foot`, the card's own `.actions` row) holds the colours and the one buy button. */
 /** The shop's element ids in the shared selected-item bar (#1683). */
@@ -386,9 +387,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
         sel = null; render(null);
         focusNeighbour(before, at, setOrder());
       };
-      const bought = ctx.sets.buySet(setId);
-      if (typeof bought === 'boolean') finish(bought);
-      else { render(); void bought.then(finish); }   // the footer shows "Buying…" until the server answers (#1523)
+      runPurchase(ctx.sets.buySet(setId), { pending: () => render(), done: finish });   // the footer shows "Buying…" until the server answers (#1523)
       return;
     }
     const id = closestTarget(e, 'button[data-buy]')?.dataset.buy;
@@ -401,10 +400,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
         // Focus: the tile again while colours are left, else the neighbour after it, else the one before, else the active chip.
         focusNeighbour(before, at, groupsOf().map(g => g.part));
       };
-      // A live profile buys through the server: the answer comes later (#1346); a local purchase answers at once.
-      const bought = ctx.actions.buyItem(id);
-      if (typeof bought === 'boolean') finish(bought);
-      else { render(); void bought.then(finish); }   // the footer shows "Buying…" until the server answers
+      runPurchase(ctx.actions.buyItem(id), { pending: () => render(), done: finish });   // the footer shows "Buying…" until the server answers
       return;
     }
     const sw = closestTarget(e, 'button.inv-sw')?.dataset;
