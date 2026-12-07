@@ -36,6 +36,9 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   for (const size of [original, { width: 375, height: 800 }, { width: 844, height: 390 }, { width: 1280, height: 240 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(size);
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return [document.body.clientWidth, document.body.clientHeight]; })).toEqual([size.width, size.height]);
+    // The scroll fade's overlays follow a size change through a ResizeObserver, which reports in the next real rendering
+    // update. Measured before it, an overlay still has the old size and can reach past the viewport (#2115).
+    await waitForRealFrames(page, 1);
     const geometry = await page.evaluate(() => {
       const overview = document.getElementById('p-overview')!, actions = document.querySelector('#m-pause .pause-list')!, content = document.querySelector('#m-pause .board-body')!;
       const a = overview.getBoundingClientRect(), b = actions.getBoundingClientRect();
