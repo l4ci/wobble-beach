@@ -1,4 +1,4 @@
-import type { CaseDecl, CoverageInput, CoverageReport, Gap, Obligation } from './types';
+import type { CaseDecl, CoverageInput, CoverageReport, Gap, LibraryCase, Obligation } from './types';
 
 const BLANKET = /^(default|covered|n\/?a|todo|tbd|none)\b|covered elsewhere|default[- ]covered/i;
 const MIN_REASON = 20;
@@ -48,4 +48,32 @@ export function caseDeclDrift(mirror: readonly CaseDecl[], actual: readonly Case
   }
   for (const id of a.keys()) if (!mirror.some(c => c.id === id)) out.push(`manifest case ${id} is missing from the mirror`);
   return out;
+}
+
+/** The classification ledger, one `<id> <class>` line per case; `#` lines are comments. */
+export const LEDGER_PATH = 'tests/ui-library/catalog-classification.txt';
+
+/** A case's ledger class, a function of `presentation` and `atomLayout` (docs/ui-library.md). */
+export function catalogClass(item: Pick<LibraryCase, 'presentation' | 'atomLayout'>): string {
+  return item.presentation !== 'atom' ? 'composition' : item.atomLayout === 'single-sheet' ? 'single-sheet-atom' : 'per-state-atom';
+}
+
+/** Disagreements between the manifest cases and the ledger text, one gap per case id; empty = in sync. */
+export function ledgerGaps(cases: readonly Pick<LibraryCase, 'id' | 'presentation' | 'atomLayout'>[], ledger: string): Gap[] {
+  const listed = new Map<string, string[]>();
+  for (const line of ledger.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'))) {
+    const [id, cls = ''] = line.split(/\s+/);
+    listed.set(id, [...(listed.get(id) ?? []), cls]);
+  }
+  const gaps: Gap[] = [];
+  const gap = (key: string, detail: string) => gaps.push({ kind: 'ledger', key, detail });
+  const ids = new Set(cases.map(c => c.id));
+  for (const item of cases) {
+    const want = catalogClass(item), have = listed.get(item.id);
+    if (!have) gap(item.id, `has no line in ${LEDGER_PATH}: add "${item.id} ${want}"`);
+    else if (have.length > 1) gap(item.id, `has ${have.length} lines in ${LEDGER_PATH}: keep one`);
+    else if (have[0] !== want) gap(item.id, `is "${want}", ${LEDGER_PATH} says "${have[0]}": change the line`);
+  }
+  for (const id of listed.keys()) if (!ids.has(id)) gap(id, `is no catalog case: remove its line from ${LEDGER_PATH}`);
+  return gaps;
 }

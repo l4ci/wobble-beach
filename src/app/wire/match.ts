@@ -44,6 +44,7 @@ import type { MatchScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 import { pickPersonality } from '../personality-pick';
+import { estimateFor } from '../settlement';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -107,7 +108,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // A log the server did not take goes to the result queue, which takes it only for a profile whose server economy is live (AC-6: switch off, nothing changes).
-    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => { const award = S.lastAwards[side]; return { profileId, estimate: { gold: award?.gold ?? 0, xp: award?.xp ?? 0 } }; }) }),
+    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) }),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
     settled: id => h.account.economy?.settled(id),
     log: { info: line => console.info(line), warn: line => console.warn(line) },

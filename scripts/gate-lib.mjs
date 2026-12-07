@@ -1,6 +1,8 @@
 // Pure helpers of the gate runner (scripts/gate.mjs): step selection by changed path, script chain
 // expansion and the port plan. No I/O here, so tests/unit/scripts/gate-lib.test.ts can cover them.
 
+import { matchesGlob } from 'node:path';
+
 /** Every step the gate knows. `check` always runs. */
 export const STEPS = ['check', 'visual', 'engines', 'ui-library', 'accounts', 'assets', 'deploy'];
 
@@ -10,18 +12,24 @@ const BROWSER = ['visual', 'engines', 'ui-library', 'accounts'];
  * Path rules, first match wins. A changed file that matches no rule selects every step, so a new
  * directory or an unforeseen file type always gets the full gate. Rules only narrow when the
  * whole changed set is known and harmless for the skipped steps.
+ *
+ * A rule that sends files to `engines` or `visual` is risky for rota's small tier (which runs no
+ * browser suite): rota's `change.riskyPaths` must cover its files, checked by `smallTierGaps`.
+ * `small` states why a rule's browser steps may wait for the full gate on `main` instead.
  */
 export const RULES = [
   // Text only: nothing in a browser reads it. `check` still runs gen:docs --check.
   { name: 'docs', test: p => /^docs\//.test(p) || /^[^/]+\.md$/.test(p) || /^\.rota\//.test(p) || p === 'LICENSE', steps: [] },
   // The server package. test:accounts runs the real server code with the memory store.
+  // Its source also runs in the engine harness (tests/engines/signaling.ts builds the app, match-chain reads the digest).
+  { name: 'server-src', test: p => /^packages\/server\/src\//.test(p), steps: ['accounts', 'engines'] },
   { name: 'server', test: p => /^packages\/server\//.test(p), steps: ['accounts'] },
   // The deployment files and the language entries: test:deploy runs the real Caddyfile over the built bytes, one entry per language of the registry.
   { name: 'deploy', test: p => /^deploy\//.test(p) || /^tests\/deploy\//.test(p) || p === 'packages/shared/src/languages.ts' || /^build\/language-entries/.test(p), steps: ['accounts', 'deploy'] },
   // Unit tests and their fixtures run in `check`.
   { name: 'unit-tests', test: p => /^tests\/(unit|fixtures)\//.test(p), steps: [] },
   // The engine harness alone.
-  { name: 'engines', test: p => /^tests\/engines\//.test(p), steps: ['engines'] },
+  { name: 'engines', test: p => /^tests\/engines\//.test(p), steps: ['engines'], small: 'the harness itself: a broken spec fails loudly at the first full gate, it changes no shipped code' },
   // The catalog of screens.
   { name: 'ui-library', test: p => /^(tools|tests)\/ui-library\//.test(p), steps: ['ui-library'] },
   // Asset scripts and the asset tests. The part images themselves are rendered in the visual job.
@@ -30,7 +38,7 @@ export const RULES = [
   { name: 'sim', test: p => /^src\/(sim|game|net)\//.test(p), steps: ['engines', 'visual'] },
   // Everything a player sees, and the specs that drive it.
   // The language catalogue (src/i18n) and the page shell also shape the language entries, so the deploy step runs with them.
-  { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: [...BROWSER, 'deploy'] },
+  { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: [...BROWSER, 'deploy'], small: 'the small-tier trial accepts the pixel risk of player-facing code (AGENTS.md, Verification)' },
 ];
 
 /**
@@ -48,6 +56,18 @@ export function selectSteps(files) {
     for (const step of rule.steps) picked.add(step);
   }
   return { steps: STEPS.filter(s => picked.has(s)), reason: `paths match: ${[...matched].join(', ')}` };
+}
+
+/**
+ * Files rota would class as small although a rule without `small` sends them to `engines` or
+ * `visual`: no glob of `riskyGlobs` (rota's `change.riskyPaths`) matches them. Empty when aligned.
+ */
+export function smallTierGaps(files, riskyGlobs, rules = RULES) {
+  return files.filter(file => {
+    const rule = rules.find(r => r.test(file));
+    if (!rule || rule.small || !rule.steps.some(s => s === 'engines' || s === 'visual')) return false;
+    return !riskyGlobs.some(glob => matchesGlob(file, glob));
+  });
 }
 
 /** Commands of a package script chain (`a && b`). Gate scripts only use `&&`, no quoting around it. */

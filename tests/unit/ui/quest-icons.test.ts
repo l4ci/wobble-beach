@@ -18,8 +18,8 @@ describe('quest icons', () => {
 });
 
 describe('icon name lists', () => {
-  it('keeps the library contract equal to QUEST_ICONS', async () => {
-    const { REQUIRED_CASES } = await import('../../ui-library/t3-contract');
-    expect([...REQUIRED_CASES['quests-icons']!].sort()).toEqual(Object.keys(QUEST_ICONS).sort());
+  it('keeps the declared states of the library case equal to QUEST_ICONS', async () => {
+    const { decl } = await import('../../../tools/ui-library/cases/quests.decl');
+    expect([...decl('quests-icons').states].sort()).toEqual(Object.keys(QUEST_ICONS).sort());
   });
 });

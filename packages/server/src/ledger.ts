@@ -168,27 +168,47 @@ const key = (accountId: string, profileId: string): string => `${accountId}\u000
 export type LedgerPost = <T>(accountId: string, profileId: string, run: (entries: readonly LedgerEntry[], balance: LedgerBalance | null) => { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance }) => T;
 
 /**
- * The one posting step of a reward (#1821), memory side: the write a `LedgerPost` step returns for `rows` of its (account, profile).
- * Each row goes in and a paid row's gold counts as paid and as earned (`gold`, `goldEarned`); an unpaid row (`held`, `preopen`) moves
- * nothing. A row whose receipt (ticket, account, profile, source) or request id (per account) `entries` or an earlier row already
- * holds goes in nowhere and moves nothing, as PostgreSQL's unique keys under ON CONFLICT DO NOTHING (`pgPostEntries`); when no row
- * goes in, the balance is not written either.
+ * The one balance step of a posting (#1821, #2094), shared by both stores: what `rows` leave of `balance` (null: none yet, the
+ * empty one). A row whose receipt (ticket, account, profile, source) or request id (per account) `booked` or an earlier row already
+ * holds goes in nowhere and moves nothing, as PostgreSQL's unique keys under ON CONFLICT DO NOTHING. Every other row goes in
+ * (`added`); a paid row's gold counts in `gold`, and only gold earned (a positive amount) in `goldEarned`, so a spend (a purchase)
+ * lowers `gold` alone; an unpaid row (`held`, `preopen`) moves nothing. XP, streak and level are never moved by a posted row: the
+ * settlement (`bookingsOf`) alone writes them.
  */
-export function postEntries<T>(result: T, entries: readonly LedgerEntry[], balance: LedgerBalance | null, rows: readonly LedgerEntry[]): { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance } {
+export function applyEntries(balance: LedgerBalance | null, booked: readonly LedgerEntry[], rows: readonly LedgerEntry[]): { added: LedgerEntry[]; balance: LedgerBalance } {
   const receipt = (e: LedgerEntry): string => `${e.ticketId}\u0000${e.accountId}\u0000${e.profileId}\u0000${e.source}`;
   const request = (e: LedgerEntry): string | null => (e.requestId === undefined ? null : `${e.accountId}\u0000${e.requestId}`);
-  const receipts = new Set(entries.filter(e => e.ticketId !== null).map(receipt)), requests = new Set(entries.map(request));
+  const receipts = new Set(booked.filter(e => e.ticketId !== null).map(receipt)), requests = new Set(booked.map(request));
   const added: LedgerEntry[] = [];
-  let b = balance ?? EMPTY_BALANCE;
+  let b = { ...(balance ?? EMPTY_BALANCE) };
   for (const e of rows) {
     const r = e.ticketId === null ? null : receipt(e), q = request(e);
     if ((r !== null && receipts.has(r)) || (q !== null && requests.has(q))) continue;
     if (r !== null) receipts.add(r);
     if (q !== null) requests.add(q);
     added.push(e);
-    if (paid(e.source)) b = { ...b, gold: b.gold + e.gold, goldEarned: b.goldEarned + e.gold };
+    if (paid(e.source)) b = { ...b, gold: b.gold + e.gold, goldEarned: b.goldEarned + Math.max(0, e.gold) };
   }
-  return added.length ? { result, entries: added, balance: b } : { result };
+  return { added, balance: b };
+}
+
+/**
+ * The one request-id rule (#2094): what an earlier entry under a command's request id (`entry`, any source: the id is unique per
+ * account across commands, migration 025) means for a command of `source`. None: null. One of `source` that `read` takes as that
+ * command's booking: it. Anything else (another source, or a booking `read` refuses): `taken`, the id was spent elsewhere.
+ */
+export function priorUnder<T>(entry: LedgerEntry | null, source: LedgerSource, read: (e: LedgerEntry) => T | null): T | 'taken' | null {
+  if (!entry) return null;
+  return (entry.source === source ? read(entry) : null) ?? 'taken';
+}
+
+/**
+ * The one posting step of a reward (#1821), memory side: the write a `LedgerPost` step returns for `rows` of its (account, profile),
+ * by `applyEntries` over the account's `entries`. When no row goes in, the balance is not written either.
+ */
+export function postEntries<T>(result: T, entries: readonly LedgerEntry[], balance: LedgerBalance | null, rows: readonly LedgerEntry[]): { result: T; entries?: LedgerEntry[]; balance?: LedgerBalance } {
+  const out = applyEntries(balance, entries, rows);
+  return out.added.length ? { result, entries: out.added, balance: out.balance } : { result };
 }
 
 /**

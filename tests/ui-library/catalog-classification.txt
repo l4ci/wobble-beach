@@ -1,6 +1,6 @@
 # One line per UI-library catalog case: `<id> <class>`, class is composition, per-state-atom or single-sheet-atom.
 # Add, remove or change a line in the PR that adds, removes or reclassifies the case. Keep the lines sorted by id.
-# Checked by tests/ui-library/icon-set.spec.ts; merged with `merge=union` (.gitattributes), so parallel additions never conflict.
+# Checked by `pnpm check:ui-library` (scripts/check-ui-library.mjs); merged with `merge=union` (.gitattributes), so parallel additions never conflict.
 account-busy composition
 account-code composition
 account-confirmation composition

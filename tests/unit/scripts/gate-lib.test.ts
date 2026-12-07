@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { PRODUCTION_BUILD_DIR, SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 
 describe('selectSteps', () => {
   it('runs only check for text files', () => {
     expect(selectSteps(['docs/deploy.md', 'AGENTS.md', '.rota/KNOWLEDGE.md']).steps).toEqual(['check']);
   });
 
-  it('runs check and accounts for server-only changes, no visual or engines', () => {
-    const { steps } = selectSteps(['packages/server/src/app.ts', 'packages/server/migrations/001.sql']);
-    expect(steps).toEqual(['check', 'accounts']);
+  it('runs check and accounts for server-only changes, engines too for the source the harness builds', () => {
+    expect(selectSteps(['packages/server/migrations/001.sql', 'packages/server/test/app.test.ts']).steps).toEqual(['check', 'accounts']);
+    expect(selectSteps(['packages/server/src/app.ts']).steps).toEqual(['check', 'engines', 'accounts']);
   });
 
   it('runs engines and visual for sim, game and net code', () => {
@@ -38,7 +39,7 @@ describe('selectSteps', () => {
   });
 
   it('unions the steps of mixed changes', () => {
-    expect(selectSteps(['docs/a.md', 'tests/assets/eyes.test.mjs', 'packages/server/src/app.ts']).steps).toEqual(['check', 'accounts', 'assets']);
+    expect(selectSteps(['docs/a.md', 'tests/assets/eyes.test.mjs', 'packages/server/migrations/001.sql']).steps).toEqual(['check', 'accounts', 'assets']);
   });
 
   it('fails safe: an unknown path, a dependency change or no files run everything', () => {
@@ -51,6 +52,35 @@ describe('selectSteps', () => {
     expect(selectSteps(['src/simulator/x.ts']).steps).toEqual(STEPS);
     expect(selectSteps(['docsx/a.ts']).steps).toEqual(STEPS);
     expect(selectSteps(['packages/server-extra/a.ts']).steps).toEqual(STEPS);
+  });
+});
+
+describe('rota small tier', () => {
+  const root = new URL('../../../', import.meta.url);
+  const riskyPaths = (JSON.parse(readFileSync(new URL('.rota/config.json', root), 'utf8')) as { change: { riskyPaths: string[] } }).change.riskyPaths;
+  const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+
+  it('classes every file the gate sends to engines or visual as risky, unless its rule says why not', () => {
+    const probes = ['src/sim/new.ts', 'src/game/new.ts', 'src/net/new.ts', 'packages/server/src/new.ts'];
+    expect(smallTierGaps([...tracked, ...probes], riskyPaths)).toEqual([]);
+  });
+
+  it('reports a path class the rules send to engines that no risky glob covers', () => {
+    const rules = [{ name: 'online', test: (p: string) => p.startsWith('src/online/'), steps: ['engines'] }];
+    expect(smallTierGaps(['src/online/a.ts', 'src/other/b.ts'], ['src/sim/**'], rules)).toEqual(['src/online/a.ts']);
+    expect(smallTierGaps(['src/online/a.ts'], ['src/online/**'], rules)).toEqual([]);
+    expect(smallTierGaps(['src/online/a.ts'], [], [{ ...rules[0], small: 'accepted' }])).toEqual([]);
+  });
+
+  it('gives every browser rule without a reason for the small tier a risky glob', () => {
+    for (const rule of RULES.filter(r => !r.small && r.steps.some(s => s === 'engines' || s === 'visual'))) {
+      expect(tracked.some(f => RULES.find(r => r.test(f)) === rule), rule.name).toBe(true);
+    }
+  });
+
+  it('names every risky glob in AGENTS.md', () => {
+    const agents = readFileSync(new URL('AGENTS.md', root), 'utf8');
+    expect(riskyPaths.filter(glob => !agents.includes(`\`${glob}\``))).toEqual([]);
   });
 });
 
