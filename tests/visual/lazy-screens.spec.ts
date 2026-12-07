@@ -49,3 +49,37 @@ test('a screen that fails to load says so, and a tap on the notice tries again @
   await notice.click();
   await expect(page.locator('#m-shop')).toBeVisible();
 });
+
+// #2089: the Settings card and its tab row are in the first load; the Input tab's bindings panel is fetched when that tab first shows.
+test('the Settings Input tab fetches its bindings panel on first show, the card and tab row draw at once @desktop', async ({ page }) => {
+  await boot(page);
+  let requested = false;
+  await page.route('**/assets/settings-bindings-*.js', async route => { requested = true; await route.continue(); });
+  await page.locator('#settings-button').click();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#settings-tab-general')).toBeVisible();
+  await expect(page.locator('#settings-tab-input')).toBeVisible();
+  await expect(page.locator('#settings-bindings > *')).toHaveCount(0);
+  expect(requested).toBe(false);
+  await page.locator('#settings-tab-input').click();
+  await expect.poll(() => requested).toBe(true);
+  await expect(page.locator('#settings-bindings > *').first()).toBeVisible();
+});
+
+// #2089: the news posts travel with the news screen; a deep link waits for them before it decides between the post and 404.
+test('news and career screens load on their first open, a news link opens its post @desktop', async ({ page }) => {
+  await boot(page);
+  let requested = false;
+  await page.route('**/assets/news-*.js', async route => { requested = true; await route.continue(); });
+  await expect(page.locator('#m-news')).toHaveCount(0);
+  expect(requested).toBe(false);
+  await page.locator('#m-news-icon').click();
+  await expect(page.locator('#m-news')).toBeVisible();
+  expect(requested).toBe(true);
+  await page.goto('/dist/index.html?wblazy=1#/news/hello-world');
+  await expectBooted(page, '#m-news');
+  await page.goto('/dist/index.html?wblazy=1#/news/no-such-post');
+  await expectBooted(page, '#m-notfound');
+  await page.goto('/dist/index.html?wblazy=1#/career');
+  await expectBooted(page, '#m-career');
+});

@@ -4,7 +4,7 @@ import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
-import type { CareerPorts } from './career';
+import type { CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
 import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
@@ -26,7 +26,7 @@ import { applyI18n } from '../i18n-dom';
 import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
-import { NEWS, unreadCount } from '../../data/news';
+import { unreadCount } from '../../data/news-model';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
@@ -126,6 +126,7 @@ export interface MainMenuPorts {
   /** Starts the next career opponent from the quick play row (#1839); absent, the row never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
+  newsPosts?: UiContext['newsPosts'];
   account?: AccountUi;
   accountNudge?: UiContext['accountNudge'];
   fullscreen?: UiContext['fullscreen'];
@@ -283,7 +284,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   function renderNews(): void {
     const account = ctx.account;
     const pending = account?.view.enabled && !account.ready && !account.view.session;
-    const unread = pending ? 0 : unreadCount(NEWS, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit);
+    const posts = ctx.newsPosts?.() ?? null;
+    const unread = pending || !posts ? 0 : unreadCount(posts, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit);
     const badge = $('m-news-badge'), icon = $('m-news-icon');
     badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread);
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');

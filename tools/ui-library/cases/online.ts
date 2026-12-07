@@ -281,11 +281,11 @@ async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], optio
     }
   } else if (backdrop === 'card') {
     // A menu card with its title ribbon: the card starts under the pill while it shows (#1719).
-    const [{ mountSettings }, { settingsFixture }, { mountAppControls }] = await Promise.all([
+    const [{ mountSettings }, { settingsFixture, settingsBindings }, { mountAppControls }] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../fixtures'), import('../../../src/ui/components/app-controls'),
     ]);
     const model = settingsFixture(fixture, 'default');
-    const settings = mountSettings(fixture.card, model.ctx);
+    const settings = mountSettings(fixture.card, model.ctx, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
     mountAppControls(document.body, model.ctx).update({ visible: true });

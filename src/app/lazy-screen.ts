@@ -1,6 +1,6 @@
 import type { ScreenId } from '../config/screens';
 import type { HiddenHost, ScreenDef } from '../ui/router';
-import type { ScreenHandle } from '../ui/screens/types';
+import type { LazyPart, ScreenHandle } from '../ui/screens/types';
 
 type Method = (...args: never[]) => unknown;
 type IdleKeys<H> = { [K in keyof H]-?: NonNullable<H[K]> extends Method ? (ReturnType<NonNullable<H[K]>> extends void ? never : K) : K }[keyof H];
@@ -34,6 +34,11 @@ export interface LazyScreens {
   screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
   /** Runs `then` at once for a mounted or eager screen, else after its module arrived (same rules as a waiting action). */
   when(id: ScreenId, then: () => void): void;
+  /**
+   * Code that is not a screen itself (a hidden tab's panel, the news posts): fetched on first use, by `warm` and by `preload`.
+   * `arrived` runs once when the module first arrives, whatever fetched it.
+   */
+  part<T>(module: () => Promise<T>, arrived?: (module: T) => void): LazyPart<T>;
   /** Starts loading the code of every screen not mounted yet, all at once; mounts nothing. A failure waits for `preload` or the first open. */
   warm(): void;
   /** Fetches every screen's code at once, then mounts the screens not mounted yet in declaration order; a failed one is left for its first open. */
@@ -52,6 +57,8 @@ const hosts = new WeakMap<object, HiddenHost>();
  */
 export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
   const loaders = new Map<ScreenId, { load(): Promise<unknown>; warm(): void; ready(): boolean }>();
+  /** Hidden-tab content: no router entry, so not reachable by `when`; `warm` and `preload` fetch it after the screens. */
+  const parts: { load(): Promise<unknown>; warm(): void }[] = [];
   let latest = 0;
 
   /** Runs `then` once `load` settles, unless a newer action came or the visible screen changed while waiting. */
@@ -110,17 +117,31 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
 
   return {
     screen,
+    part<T>(module: () => Promise<T>, onArrive?: (module: T) => void): LazyPart<T> {
+      let arrived: { module: T } | null = null;
+      let loading: Promise<T> | null = null;
+      const load = (): Promise<T> => loading ??= module().then(m => { arrived = { module: m }; onArrive?.(m); return m; }, (error: unknown) => { loading = null; throw error; });
+      parts.push({ load, warm: () => { load().catch(() => undefined); } });
+      return {
+        ready: () => arrived?.module ?? null,
+        use(then) {
+          if (arrived) then(arrived.module);
+          else after(load, () => { then(arrived!.module); });
+        },
+      };
+    },
     when(id, then) {
       const lazy = loaders.get(id);
       if (!lazy || lazy.ready()) then();
       else after(lazy.load, then);
     },
     warm() {
-      for (const lazy of loaders.values()) lazy.warm();
+      for (const lazy of [...loaders.values(), ...parts]) lazy.warm();
     },
     async preload() {
-      for (const lazy of loaders.values()) lazy.warm();
-      for (const lazy of loaders.values()) await lazy.load().catch(() => undefined);
+      const all = [...loaders.values(), ...parts];
+      for (const lazy of all) lazy.warm();
+      for (const lazy of all) await lazy.load().catch(() => undefined);
     },
   };
 }

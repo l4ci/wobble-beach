@@ -18,7 +18,7 @@ import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
 import type { RoutingGroup } from './routing';
-import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+import type { MenuScreens, ProfileScreens, MatchScreens, ScreenLoads } from './screens';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
@@ -39,6 +39,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
+  loads: Pick<ScreenLoads, 'newsPosts'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'shop' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
@@ -98,6 +99,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: () => h.profileScreens.career.open(),
     },
     achievementRewards: h.account.achievementRewards,
+    newsPosts: () => h.loads.newsPosts.ready()?.NEWS ?? null,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,
     replayViewer,
     viewZoom: {

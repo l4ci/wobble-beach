@@ -216,7 +216,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   }
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
-const careerEntrySources = [src('mode-select.ts', 'mountModeSelect', '#mode-career'), { file: 'src/ui/screens/career.ts', symbol: 'careerEntry' }];
+const careerEntrySources = [src('mode-select.ts', 'mountModeSelect', '#mode-career'), { file: 'src/ui/screens/career-model.ts', symbol: 'careerEntry' }];
 const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [

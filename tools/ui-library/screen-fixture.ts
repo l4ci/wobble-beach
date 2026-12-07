@@ -13,6 +13,7 @@ import { achTiers, claimAchievement } from '../../src/profile/achievements';
 import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { settingsFixture } from './fixtures';
+import { NEWS } from '../../src/data/news';
 import type { FixtureContext } from './types';
 
 export interface ScreenOptions {
@@ -88,6 +89,8 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
+  // The game counts the posts once they arrived with the news screen (#2089); the catalog has them from the start.
+  ctx.newsPosts = () => NEWS;
   if (profile && options.economy) { const live = options.economy; ctx.economy = { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }; }
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];

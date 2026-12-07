@@ -25,14 +25,14 @@ function dom() {
 }
 
 const showSettings = vi.fn();
-function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; purist?: boolean; }) {
+function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: string; ready?: boolean; nudges?: boolean; label?: string; purist?: boolean; posts?: () => typeof NEWS | null }) {
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = {
     admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
     account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: !opts.purist, accountNudges: opts.nudges ?? true } },
-    actions: { showSettings: showSettings }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
+    actions: { showSettings: showSettings }, newsPosts: opts.posts ?? (() => NEWS), deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
   } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
   pill.dataset.label = opts.label ?? 'Volker · Level 1';
@@ -50,6 +50,17 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   account.ready = true;
   m.handle.render();
   expect(badge.textContent).toBe(String(NEWS.filter(e => e.date >= '2026-11-11').length));
+  expect(badge.hidden).toBe(false);
+});
+
+it('2089 hides the news badge until the posts arrived with the news screen, then counts them', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'));
+  let posts: typeof NEWS | null = null;
+  const m = mount({ enabled: false, posts: () => posts });
+  const badge = m.d.get('m-news-badge');
+  expect(badge.hidden).toBe(true);
+  posts = NEWS;
+  m.handle.render();
   expect(badge.hidden).toBe(false);
 });
 

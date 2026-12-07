@@ -1,8 +1,9 @@
 import type { ScreenRegistry, SessionView, UiActions } from '../context';
-import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
+import type { HomeReturn, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
+import { NEWS_DEF } from './defs';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
 import { NEWS, newsText, neighbours, newestFirst } from '../../data/news';
@@ -22,7 +23,9 @@ const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news
       ${closeButton('m-news-back', 'screens.common.close')}
     </div>`;
 
-export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };
+export { NEWS_DEF } from './defs';
+/** The posts travel with this screen (#2089): the menu's unread badge counts them once this module arrived. */
+export { NEWS } from '../../data/news';
 
 export interface NewsHandle extends ScreenHandle {
   /** Opens the overlay on `id` (the newest entry when omitted); an unknown id opens nothing and returns false. */

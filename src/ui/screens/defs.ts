@@ -13,3 +13,5 @@ export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary:
 export const REPLAY_VIEWER_DEF: ScreenDef = { id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' };
 export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };
 export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', primary: 'quest-close' };
+export const CAREER_DEF: ScreenDef = { id: 'm-career', group: 'menu', primary: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>('#career-back') };
+export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };

@@ -18,7 +18,8 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { ShopHandle } from './screens/shop';
-import type { CareerPorts } from './screens/career';
+import type { CareerPorts } from './screens/career-model';
+import type { NewsEntry } from '../data/news-model';
 import type { OnlineStatusHandle } from './screens/online-status';
 import type { TwoPlayerEnv } from './device-lock';
 import type { RecentUnlocks } from '../profile/recent-unlocks';
@@ -250,6 +251,8 @@ export interface UiContext {
   referralOffer?: ReferralOfferUi;
   /** Read-only server tiers for the claim view and the menu badge, one owner for both (#1950, app/achievement-rewards.ts). */
   achievementRewards?: AchievementRewardsUi;
+  /** The news posts once they arrived with the news screen's code (#2089); null before, and the menu's unread badge stays hidden. */
+  newsPosts?(): readonly NewsEntry[] | null;
 
   /** Without it the shop and the wardrobe have no Sets tab. */
   sets?: CosmeticSetUi;
