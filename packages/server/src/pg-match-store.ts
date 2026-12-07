@@ -3,7 +3,7 @@ import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, 
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, epochOpenIn, isConnectionFault, isLockConflict, openedAtIn } from './pg-ledger';
+import { bookSettled, epochOpenIn, openedAtIn } from './pg-ledger';
 import type { EconomyReader } from './economy-cutover';
 import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { careerEntriesOf, careerStepOf } from './career';
@@ -13,7 +13,7 @@ import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
-import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 export interface Row {
@@ -352,28 +352,20 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
       }));
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
-      // Tickets with a seat inside a pending account deletion are left out of the selection, so they never starve the others;
-      // so are the tickets the sweep gave up (`sweepFailures`).
+      // Tickets with a seat inside a pending account deletion are left out of the selection (the `settleDue` contract), so they
+      // never starve the others; so are the tickets the sweep gave up (`sweepFailures`).
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND ${liveAccount('t.account_id')} AND ${liveAccount('t.opponent_account_id')}
           AND t.id <> ALL($3::text[])
           ORDER BY t.due_at LIMIT $2`, [now, max, failures.givenUp()]);
-      // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run: it is logged and the run goes
-      // on. A lock conflict (`isLockConflict`, a 57014 included) is retried by a later run or request. A connection or shutdown
-      // fault (`isConnectionFault`) is not the ticket's: it fails the run, which the caller logs once. Every other error is the
-      // ticket's, whatever its class: logged and counted, and the ticket is given up after `SWEEP_MAX_FAILURES` of them, so an
-      // unknown error on the oldest due ticket never holds back the tickets due after it.
+      // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run unless `sweepFault` says it is not
+      // the ticket's; `failures.skipped` logs, counts or rethrows it, as on memory.
       let n = 0;
       for (const { id } of due.rows) {
         try {
           if (await commit(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) { n++; failures.settled(id); }
-        } catch (e) {
-          if (isLockConflict(e)) { logSweepSkip(id, e, true); continue; }
-          if (isConnectionFault(e)) throw e;
-          logSweepSkip(id, e, false);
-          failures.failed(id);
-        }
+        } catch (e) { failures.skipped(id, e); }
       }
       return n;
     },

@@ -91,7 +91,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     ledger.post(accountId,profileId,(entries,balance)=>postEntries(undefined,entries,balance,
       careerEntriesOf(accountId,profileId,earned,entries.filter(e=>e.source==='career'&&e.profileId===profileId).map(e=>e.ticketId),at)));
   }};
-  const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets);
+  const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets,fenced);
   const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);

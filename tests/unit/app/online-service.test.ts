@@ -622,8 +622,9 @@ describe('quick match', () => {
     for (let n = 0; n < 5; n++) adopted.channel.deliver({ t: 'pong', n });
     await flush();
     expect(app.session.online.phase).toBe('playing');
+    const seed = app.session.online.seed;   // leave resets every per-match field (#2109)
     svc.leave();
-    expect(adopted.channel.sent.at(-1)).toEqual({ t: 'leave', match: app.session.online.seed });
+    expect(adopted.channel.sent.at(-1)).toEqual({ t: 'leave', match: seed });
     expect(sockets[0]!.closeCalled).toBe(true);
     expect(adopted.close).not.toHaveBeenCalled();
     // A new attempt must not become the target of the detached link's delayed close.

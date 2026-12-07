@@ -6,7 +6,7 @@ import { RANKED } from '../../../src/config/match-policy';
 import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-match';
 import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
-import { createAppState } from '../../../src/game/state';
+import { createAppState, freshOnlineMatch, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
@@ -40,6 +40,26 @@ function forfeited() {
   channel.deliver({ t: 'pause-accept', match: HS.seed, rev: prepare.rev });
   return { ...h, events };
 }
+
+type Fields = Record<string, unknown>;
+/** A value no start or leave writes: a Map stays a Map; anything else is callable with `dispose`/`send`, so `o.runner?.dispose()` and `o.stopControl?.()` still run on it. */
+function stale(key: string, fresh: unknown): unknown {
+  if (typeof fresh === 'number') return -7;
+  if (typeof fresh === 'boolean') return !fresh;
+  if (typeof fresh === 'string') return `stale:${key}`;
+  if (fresh instanceof Map) return new Map([[-7, -7]]);
+  return Object.assign(() => undefined, { stale: key, dispose: () => undefined, send: () => undefined });
+}
+/** Puts a stale value into every key `freshOnlineMatch()` returns, so a field added there is covered with no edit here. */
+function dirty(app: AppState): Map<string, unknown> {
+  const o = app.session.online as unknown as Fields, fresh = freshOnlineMatch() as unknown as Fields, marks = new Map<string, unknown>();
+  for (const k of Object.keys(fresh)) { marks.set(k, stale(k, fresh[k])); o[k] = marks.get(k); }
+  return marks;
+}
+/** `fresh` with every function replaced by "any function": closures are new per call. */
+const loose = (v: unknown): unknown => typeof v === 'function' ? expect.any(Function)
+  : v === null || typeof v !== 'object' || v instanceof Map || Array.isArray(v) ? v
+    : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, loose(x)]));
 
 describe('OnlineMatch', () => {
   it('starts playing with a live link and the untouched pause figures', () => {
@@ -340,5 +360,28 @@ describe('OnlineMatch', () => {
     m.linkRestored(fresh);
     expect(m.view().connectionAlive).toBe(true);
     expect(fresh.sent.some(msg => msg.t === 'pause-sync' && msg.result?.reason === 'forfeit')).toBe(true);   // the result goes out again on the new link
+  });
+
+  it('2109 AC-2 a new start keeps no per-match field of the last match', () => {
+    const clock = () => 0, present = () => true, peerGone = () => false;
+    const start = (app: AppState) => onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b', now: clock, present, peerGone });
+    const clean = createAppState({ createFxState, rng: seededRng(1) });
+    start(clean);
+    const { app } = host();
+    const marks = dirty(app);
+    start(app);
+    const o = app.session.online as unknown as Fields, c = clean.session.online as unknown as Fields;
+    for (const [k, mark] of marks) {
+      if (typeof mark === 'object' || typeof mark === 'function') expect(o[k], k).not.toBe(mark);   // a fresh object, a handshake value or null
+      else expect(o[k], k).toEqual(c[k]);   // a primitive: what a start on a clean state has
+    }
+  });
+
+  it('2109 AC-2 leave puts every per-match field back to freshOnlineMatch()', () => {
+    const { app, m } = host();
+    dirty(app);
+    m.leave();
+    const o = app.session.online as unknown as Fields, fresh = freshOnlineMatch() as unknown as Fields;
+    for (const k of Object.keys(fresh)) expect(o[k], k).toEqual(loose(fresh[k]));
   });
 });
