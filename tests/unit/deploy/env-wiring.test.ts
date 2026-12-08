@@ -21,6 +21,7 @@ const INTERNAL_SERVER_ENV: Readonly<Record<string, string>> = {
 const NON_COMPOSE_ENV: Readonly<Record<string, string>> = {
   SIGNAL_BUILD_GUARD: 'read by deploy/deploy.sh only (switches the quick-match build guard off)',
   ENV_BACKUP_DIR: 'read by deploy/deploy.sh from its own environment (backup directory)',
+  KEEP_ENV_BACKUPS: 'read by deploy/deploy.sh from its own environment (env backups kept, default 1)',
   KEEP_DUMPS: 'read by deploy/migrate.sh from its own environment (newest dumps kept regardless of age, default 1)',
   KEEP_DUMP_DAYS: 'read by deploy/migrate.sh from its own environment (dumps always kept by age)',
   SITE_ORIGIN:'set inline when deploy/healthcheck-ping.sh is run by hand (docs/deploy.md, forced-failure test)',
