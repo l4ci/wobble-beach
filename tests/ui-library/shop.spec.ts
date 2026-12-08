@@ -146,6 +146,37 @@ test('free items, level rewards and Gold have no tier, and the tier labels trans
 });
 
 test.describe('shop-sets (#1282)', () => {
+  test('finished categories disappear and remaining jump chips and scroll spy follow their headings (#2157)', async ({ page }) => {
+    const frame = await open(page, 'shop-sets-owned-hidden', '390x844');
+    await expect(frame.locator('#shop-setsec-holidays, #shop-grid .shop-empty')).toHaveCount(0);
+    const headings = await frame.locator('#shop-grid .shop-sec').evaluateAll(els => els.map(el => el.id.replace('shop-setsec-', '')));
+    const chips = frame.locator('#shop-setcats [data-chip]');
+    expect(await chips.evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip))).toEqual(headings);
+    expect(headings.length).toBeGreaterThan(1);
+    const next = frame.locator(`#shop-setcats [data-chip="${headings[1]}"]`);
+    await next.click();
+    await expect(next).toHaveAttribute('aria-selected', 'true');
+    await expect(frame.locator(`#shop-setsec-${headings[1]}`)).toBeInViewport();
+    await expect.poll(() => frame.locator('#m-shop').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await frame.locator('#m-shop').evaluate(el => { el.scrollTop = 0; });
+    await expect(frame.locator(`#shop-setcats [data-chip="${headings[0]}"]`)).toHaveAttribute('aria-selected', 'true');
+    // Scroll a remaining heading past the sticky row without using its chip: the scroll spy must select it.
+    await frame.locator(`#shop-setsec-${headings[1]}`).evaluate(heading => {
+      const screen = document.getElementById('m-shop')!;
+      screen.scrollTop += heading.getBoundingClientRect().top - screen.getBoundingClientRect().top;
+    });
+    await expect(next).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('all finished Sets hand over to the fully bought New tab with one announced empty state (#2157)', async ({ page }) => {
+    const frame = await open(page, 'shop-sets-all-complete');
+    await expect(frame.locator('#shop-cats [data-chip="sets"], #shop-grid [id^="shop-setsec-"]')).toHaveCount(0);
+    await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(frame.locator('#shop-grid .shop-empty')).toHaveCount(1);
+    await expect(frame.locator('#shop-grid .shop-empty-ic > svg')).toHaveCount(1);
+    await expect(frame.locator('#shop-grid [role="status"]')).toHaveCount(1);
+  });
+
   test('the Sets chip follows Seasonal, and buying a set takes the set price once and removes its card (#1967)', async ({ page }) => {
     await navigateCase(page, 'shop-sets', { query: '&viewport=390x844' });
     await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
@@ -316,11 +347,11 @@ for (const [id, gridId, cardSelector, regularClass] of [
   });
 }
 
-// #2071 AC-3: the empty state of a complete season tab, New tab, set section and whole shop fits the smallest landscape and a phone in every language.
+// #2071 AC-3: complete season/New tabs, the all-finished Sets handover (#2157) and the whole shop fit in every language.
 for (const viewport of ['568x320', '390x844']) {
-  test(`${viewport}: the empty state of a complete tab or set section fits in all languages`, async ({ page }) => {
+  test(`${viewport}: the empty state of a complete tab fits in all languages`, async ({ page }) => {
     for (const locale of LANGS) {
-      for (const id of ['shop-seasonal-complete', 'shop-all-owned-hidden', 'shop-sets-owned-hidden', 'shop-all-bought']) {
+      for (const id of ['shop-seasonal-complete', 'shop-all-owned-hidden', 'shop-sets-all-complete', 'shop-all-bought']) {
         const frame = await navigateCase(page, id, { query: `&verify=off&viewport=${viewport}&locale=${locale}` });
         const empty = frame.locator('#shop-grid .shop-empty').first();
         await expect(empty, `${locale} ${id}`).toBeVisible();
@@ -331,7 +362,7 @@ for (const viewport of ['568x320', '390x844']) {
           return { cardOverflow: card.scrollWidth - card.clientWidth, textInside: line.left >= box.left - 0.5 && line.right <= box.right + 0.5, inCard: box.left >= c.left && box.right <= c.right, iconAbove: icon.bottom <= line.top + 0.5, icon: icon.width > 0 };
         });
         expect(fit, `${locale} ${id}`).toEqual({ cardOverflow: 0, textInside: true, inCard: true, iconAbove: true, icon: true });
-        await expect(frame.locator('#shop-grid [role="status"]'), `${locale} ${id}: announced at most once`).toHaveCount(id === 'shop-sets-owned-hidden' ? 0 : 1);
+        await expect(frame.locator('#shop-grid [role="status"]'), `${locale} ${id}: announced once`).toHaveCount(1);
       }
     }
   });
