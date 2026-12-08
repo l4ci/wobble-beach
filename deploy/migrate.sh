@@ -7,27 +7,29 @@
 # migrated; other non-zero = the migration failed after a good dump (dist/migrate.mjs exits 1).
 #
 # Only the database is dumped. The deletion journal (a separate volume) is never touched by this script.
-# Retention: after a good dump, every other pre-deploy dump older than KEEP_DUMP_DAYS (14) days is removed; the
-# dump of this run always stays (KEEP_DUMPS=1: the newest dumps by name that are kept regardless of age). Deleted
-# accounts must leave the dumps after 14 days (#1378). Other files in BACKUP_DIR (e.g. env-* copies) are never touched.
+# Retention: after a good dump, at most KEEP_DUMPS (3) pre-deploy dumps stay, this run's included, and every
+# other dump older than KEEP_DUMP_DAYS (14) days goes even when it is among them: deleted accounts must leave
+# the dumps after 14 days (#1378). The dump of this run always stays. Other files in BACKUP_DIR (e.g. env-* copies) are never touched.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 compose=(docker compose -f deploy/docker-compose.yml)
 backup_dir="${BACKUP_DIR:-/srv/wobble-beach/backups}"
-keep_dumps="${KEEP_DUMPS:-1}"
+keep_dumps="${KEEP_DUMPS:-3}"
 keep_dump_days="${KEEP_DUMP_DAYS:-14}"
 [[ "$keep_dumps" =~ ^[1-9][0-9]*$ && "$keep_dump_days" =~ ^[0-9]+$ ]] ||
   { echo "migrate.sh: KEEP_DUMPS must be 1 or more, KEEP_DUMP_DAYS 0 or more" >&2; exit 3; }
 
-# Removes old dumps: everything past the newest $keep_dumps by name (the name holds the UTC time) that is
-# also older than $keep_dump_days days. Only names this script writes are candidates.
+# Removes old dumps other than this run's: everything past the newest $keep_dumps by name (the name holds
+# the UTC time; this run's dump counts as one) and everything older than $keep_dump_days days. Only names
+# this script writes are candidates.
 prune_dumps() {
-  local old
+  local old n=0
   printf '%s\n' "$backup_dir"/pre-deploy-*.sql.gz |
-    grep -E '/pre-deploy-[0-9]{8}T[0-9]{6}Z\.sql\.gz$' | sort -r | tail -n +"$((keep_dumps + 1))" |
+    grep -E '/pre-deploy-[0-9]{8}T[0-9]{6}Z\.sql\.gz$' | grep -vxF "$dump" | sort -r |
     while read -r old; do
-      if [ -n "$(find "$old" -maxdepth 0 -type f -mmin +"$((keep_dump_days * 1440))")" ]; then
+      n=$((n + 1))
+      if [ "$n" -ge "$keep_dumps" ] || [ -n "$(find "$old" -maxdepth 0 -type f -mmin +"$((keep_dump_days * 1440))")" ]; then
         rm -f "$old" && echo "migrate.sh: old dump removed: $old"
       fi
     done

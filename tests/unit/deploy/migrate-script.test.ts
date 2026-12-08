@@ -84,9 +84,17 @@ describe('deploy/migrate.sh dump retention', { timeout: 30_000 }, () => {
     expect(run('', [...aged([dump(1)], 14.1), ...aged([dump(2)], 13.9)]).kept).toEqual([dump(2)]);
   });
 
-  it('keeps the newest KEEP_DUMPS dumps regardless of age when the variable is raised', () => {
-    // The dump of this run counts as one of the three.
-    expect(run('', aged(days(1, 5), 30), { KEEP_DUMPS: '3' }).kept).toEqual(days(4, 5));
+  it('keeps at most three dumps by default, the dump of this run included', () => {
+    expect(run('', aged(days(1, 5), 1)).kept).toEqual(days(4, 5));
+  });
+
+  it('keeps the newest KEEP_DUMPS dumps when the variable is set', () => {
+    expect(run('', aged(days(1, 5), 1), { KEEP_DUMPS: '5' }).kept).toEqual(days(2, 5));
+    expect(run('', aged(days(1, 5), 1), { KEEP_DUMPS: '1' }).kept).toEqual([]);
+  });
+
+  it('removes a dump older than 14 days even among the newest KEEP_DUMPS (#1378)', () => {
+    expect(run('', [...aged([dump(1)], 13), ...aged([dump(2)], 15)]).kept).toEqual([dump(1)]);
   });
 
   it('never removes files that do not match the dump name', () => {
