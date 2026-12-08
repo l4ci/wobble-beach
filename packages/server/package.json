@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.1",
-    "@fastify/websocket": "^11.3.6",
+    "@fastify/websocket": "^11.3.8",
     "@wobble/shared": "workspace:*",
     "fastify": "^5.0.0",
     "pg": "^8.23.1",
