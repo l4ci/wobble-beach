@@ -13,7 +13,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
     built.length = 0;
     for (const k of kids) { if (k === left) built.push(...left.kids); else built.push(k as Btn); }
   }) };
-  const score = { innerHTML: '', getBoundingClientRect: () => ({ bottom: 299.5 }) }, title = { textContent: '', removeAttribute: vi.fn() };
+  const score = { innerHTML: '', offsetTop: 40, offsetHeight: 34, offsetParent: { offsetTop: 220, offsetParent: null } }, title = { textContent: '', removeAttribute: vi.fn() };
   const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.go-stats': { innerHTML: '' }, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
   Object.assign(d.get('gameover'), { querySelector: (sel: string) => parts[sel] ?? null });
   let created = 0;
@@ -68,7 +68,7 @@ it('keeps Neue Runde as the first Tab stop: it comes first in the footer DOM, Ex
 
 it('starts toasts under the score while the board shows and releases the line when it hides (#2162 AC-3)', () => {
   const m = mount('over', 'bot');
-  expect(m.rootVars.get('--result-score-end')).toBe('308px');
+  expect(m.rootVars.get('--result-score-end')).toBe('302px');
   (m.ctx.query as { phase: string }).phase = 'play';
   m.screen.render();
   expect(m.rootVars.has('--result-score-end')).toBe(false);

@@ -51,12 +51,19 @@ export function setScoreHtml(score: MatchScore, maxSets: number): string {
 export function createScoreFloor(): (score: HTMLElement | null) => void {
   let shown = '';
   return score => {
-    const value = score ? `${Math.ceil(score.getBoundingClientRect().bottom) + 8}px` : '';
+    const value = score ? `${layoutBottom(score) + 8}px` : '';
     if (value === shown) return;
     shown = value;
     if (value) document.documentElement.style.setProperty('--result-score-end', value);
     else document.documentElement.style.removeProperty('--result-score-end');
   };
+}
+
+/** Bottom edge in the viewport from layout offsets: unlike `getBoundingClientRect`, it ignores the board's entrance transform. */
+function layoutBottom(el: HTMLElement): number {
+  let bottom = el.offsetHeight;
+  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) bottom += at.offsetTop;
+  return bottom;
 }
 
 // The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),

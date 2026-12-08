@@ -26,7 +26,7 @@ describe('endModel: the result in the ribbon', () => {
 });
 
 function mount(online: OnlineView, phase: string, sets: [number, number]) {
-  const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), getBoundingClientRect: () => ({ bottom: 200 }) });
+  const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), offsetTop: 0, offsetHeight: 0, offsetParent: null });
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
   vi.stubGlobal('document', { activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
