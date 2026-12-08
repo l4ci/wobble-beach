@@ -360,17 +360,26 @@ describe('Sets tab (#1282)', () => {
     expect(m.d.get('shop-grid').innerHTML).not.toContain('data-part="set:elf"');
     expect(m.d.get('shop-grid').innerHTML).toContain('data-part="set:santa"');
   });
-  it('a section of complete sets keeps its heading with the own-everything line; its jump chip goes (#1967 AC-4)', () => {
+  it('a category of complete sets leaves no heading or empty state; remaining headings match jump chips (#2157)', () => {
     expect(holidays.length).toBeGreaterThan(1);
     const m = mountSets(holidays.flatMap(s => s.items)); m.screen.open('sets');
     const html = m.d.get('shop-grid').innerHTML;
-    expect(html).toMatch(new RegExp(`<h2 class="shop-sec" id="shop-setsec-holidays" data-empty="">Feiertage</h2>${emptyState(false).source}`));
-    expect(html).not.toContain('role="status"');   // a section is no whole tab: several empty sections must not announce several times (#2071)
+    expect(html).not.toContain('shop-setsec-holidays');
+    expect(html).not.toContain('shop-empty');
     expect(html).not.toMatch(/data-part="set:(santa|elf)"/);
     const rest = setSections(setsShop([], winter, COSMETIC_SETS), o => o.set, winter).map(s => s.category).filter(c => c !== 'holidays');
+    expect(headings(m)).toEqual(rest);
     expect(jumps(m)).toEqual(rest);
     m.screen.render();
+    expect(headings(m)).toEqual(rest);
     expect(jumps(m)).toEqual(rest);
+  });
+  it('showing owned items keeps a fully bought category and its complete cards under the heading (#2157)', () => {
+    const m = mountSets(holidays.flatMap(s => s.items), 1000, true, COSMETIC_SETS, true); m.screen.open('sets');
+    expect(headings(m)[0]).toBe('holidays');
+    expect(jumps(m)).toEqual(headings(m));
+    for (const set of holidays) expect(m.d.get('shop-grid').innerHTML).toContain(`class="shopitem shop-set complete" data-part="set:${set.id}"`);
+    expect(m.d.get('shop-grid').innerHTML).not.toContain('shop-empty');
   });
   it('buying a set removes its card and focuses the next card (#1967 AC-5)', () => {
     const m = mountSets([]); m.screen.open('sets');

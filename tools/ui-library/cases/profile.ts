@@ -491,7 +491,7 @@ interface ShopCaseOptions { /** The server owns the profile's economy (#1346): `
   showOwned?: boolean;
   /** Further owned items beside SHOP_OWNED (#2079: a bought winter part on the Seasonal tab). */
   own?: readonly string[];
-  sets?: { own?: readonly string[]; ownAll?: boolean; /** Every part of this category's sets owned (#1967 empty section). */ ownCategory?: string; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
+  sets?: { own?: readonly string[]; ownAll?: boolean; /** Every part of this category's sets owned (#2157 hidden category). */ ownCategory?: string; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
 /** Set offers of the mounted sets case, read lazily by the price expectations. */
 const setOffers = new Map<string, { price: number; fullPrice: number }>();
 async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
@@ -534,7 +534,7 @@ const shopMeta = {
 /** The New-tab cases show the catalogue as of this release: a long list with colours, so their states and the card-height
  * specs do not move with each new release (the live game lists the newest one; the Shark set made it two plain items, #1729). */
 const FEATURED_SAMPLE = '0.17.0';
-/** The one empty state of a fully bought tab or set section (#2071): the shopping-bag icon over the own-everything line. */
+/** The one empty state of a fully bought tab (#2071): the shopping-bag icon over the own-everything line. */
 const emptyState = (at: string) => `${at} > .shop-empty-ic[aria-hidden="true"] > svg`;
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · New · winter (December)',
@@ -793,11 +793,10 @@ const shopSets: LibraryCase[] = [
   },
   {
     ...setsMeta, ...decl('shop-sets-owned-hidden'), title: 'Shop · Sets tab · complete sets hidden (default)',
-    description: `The player owns every Holidays set and "Show owned items in the shop" is off (#1967): their cards are gone, the Holidays heading stays over the empty state (icon and a line that says the player owns everything here, #2071; not announced, since several sections may be empty), and the jump row has no Holidays chip. ${NOTE}`,
+    description: `The player owns every Holidays set and "Show owned items in the shop" is off: the finished category has no heading, cards or empty state (#2157). The remaining categories keep their headings, cards and jump chips. ${NOTE}`,
     expectations: [
-      { state: 'complete-hidden', selector: '#shop-grid > h2.shop-sec#shop-setsec-holidays[data-empty]', text: () => t('screens.setCategory.holidays'), absent: `${setCard('santa')}, ${setCard('elf')}, #shop-grid .shop-set.complete` },
-      { state: 'set-section-complete', selector: '#shop-setsec-holidays + .shop-empty:not([role]) > p', text: () => t('screens.shop.ownAll') },
-      { state: 'set-section-complete', selector: emptyState('#shop-setsec-holidays + .shop-empty') },
+      { state: 'complete-hidden', selector: '#shop-grid .shop-set', absent: `${setCard('santa')}, ${setCard('elf')}, #shop-grid .shop-set.complete` },
+      { state: 'set-section-complete', selector: '#shop-grid > h2.shop-sec:first-child#shop-setsec-beach', text: () => t('screens.setCategory.beach'), absent: '#shop-setsec-holidays, #shop-grid .shop-empty' },
       { state: 'jump-skips-empty', selector: '#shop-setcats:not([hidden]) [data-chip]:first-child', absent: '#shop-setcats [data-chip="holidays"]' },
     ],
     mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { ownCategory: 'holidays' } }),
@@ -840,11 +839,14 @@ const shopSets: LibraryCase[] = [
   },
   {
     ...setsMeta, ...decl('shop-sets-all-complete'), title: 'Shop · no Sets tab once every set on sale is complete (July)',
-    description: `The player owns every part of every set, so no set on sale has a missing part and the shop has no Sets chip even with the sets port. ${NOTE}`,
+    description: `The player owns every part of every set and every other item. Opening Sets hands over to New: no Sets chip remains, and the fully bought tab shows one empty state, announced once (#2157). ${NOTE}`,
 
-    // Owning every set part can own all of the newest release too (the Shark set, #1729), which empties Featured: any chip may lead.
-    expectations: [{ state: 'sets-chip-absent', selector: '#shop-cats [data-chip].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set' }],
-    mount: fixture => mountShopCase(fixture, 'out-of-season', { sets: { ownAll: true } }),
+    expectations: [
+      { state: 'sets-chip-absent', selector: '#shop-cats [data-chip="featured"].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set, #shop-grid [id^="shop-setsec-"]' },
+      { state: 'sets-chip-absent', selector: '#shop-grid > .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll') },
+      { state: 'sets-chip-absent', selector: emptyState('#shop-grid > .shop-empty') },
+    ],
+    mount: fixture => mountShopCase(fixture, 'out-of-season', { tab: 'sets', everythingBought: true, sets: { ownAll: true } }),
   },
 ];
 // ---------------------------------------------------------------- Shop · server economy (#1346, sets #1523)
