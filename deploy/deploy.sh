@@ -16,7 +16,7 @@ COMPOSE_FILE="$HERE/docker-compose.yml"
 ENV_FILE="${ENV_FILE:-$HERE/.env}"
 EDGE_SNIPPET="${EDGE_SNIPPET:-/etc/caddy/wobble-beach.fun.caddy}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
-KEEP_ROLLBACK="${KEEP_ROLLBACK:-5}"
+KEEP_ROLLBACK="${KEEP_ROLLBACK:-1}"
 # Backups of deploy/.env live outside the checkout (otherwise `git status` is dirty).
 ENV_BACKUP_DIR="${ENV_BACKUP_DIR:-$(dirname "$REPO")/backups}"
 KEEP_ENV_BACKUPS="${KEEP_ENV_BACKUPS:-10}"
