@@ -38,6 +38,7 @@ export const daGame = {
   'toast.cloudFailing': "Cloud-backup er ikke mulig lige nu, gemt lokalt",
   'toast.saveFailed': "Kunne ikke gemme",
   'boot.error': "Wobble Beach kunne ikke starte. Genindlæs siden. ({detail})",
+  'boot.reload': 'Genindlæs',
   'loading.messages': ["Bolden pumpes op…", "Sandet rives…", "Nettet spændes ud…", "Solcremen smøres på…", "Mågerne jages væk…", "Håndklæderne rulles ud…", "Serven øves…", "Bølgerne tælles…", "Parasollen sættes op…", "Isbilen opsøges…", "Tæerne graves ned…", "Favoritpladsen reserveres…"],
   'tour.round.final': "Finale",
   'tour.round.semi': "Semifinale",

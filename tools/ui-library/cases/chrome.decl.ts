@@ -57,6 +57,7 @@ export const obligations: readonly Obligation[] = [
   at(O, 'control:button#t-go', 'primary button', ['start', 'start-disabled', 'again'], ['tournament-running', 'tournament-conflict', 'tournament-finished']),
   at(`${U}tilt-hud.ts`, 'control:button#tiltperm', 'permission prompt', ['permission-visible', 'hidden', 'granted-hidden'], ['tilt-hud']),
   at(G, 'control:create:button@render', 'game over button', ['bot', '2p', 'tournament'], ['game-over-buttons']),
+  at('src/app/boot-error.ts', 'control:create:button@reportBootFailure', 'reload button', ['alert'], ['boot-error']),
   at('index.html', 'control:button#menubtn', 'menu button', ['menu', 'in-match', 'close', 'hidden'], ['menu-button']),
   at(nav, 'control:button#navigation-stay', 'primary button', ['open', 'stay'], ['navigation-leave']),
   at(nav, 'control:button#navigation-confirm-leave', 'button', ['open', 'leave'], ['navigation-leave']),

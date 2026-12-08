@@ -107,3 +107,40 @@ it.each(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const)('starts %s wi
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(i18n.LANGS.filter(code => i18n.isLoaded(code))).toEqual([lang]);
 });
+
+describe('a table fetch that fails (#2150)', () => {
+  const EN = '../../../src/i18n/lang/en';
+  /** The en chunk fails `failures` times, then loads; returns the fetch count. */
+  const flakyEn = (failures: number) => {
+    const fetches = { count: 0 };
+    vi.doMock(EN, async () => {
+      if (++fetches.count <= failures) throw new Error('chunk aborted');
+      return vi.importActual(EN);
+    });
+    return fetches;
+  };
+
+  it('is retried once, so one dropped request still starts the game', async () => {
+    const fetches = flakyEn(1);
+    try {
+      const i18n = await fresh();
+      await i18n.loadLang('en').catch(() => undefined);
+      expect(i18n.isLoaded('en')).toBe(true);
+      expect(fetches.count).toBe(2);
+    } finally { vi.doUnmock(EN); }
+  });
+
+  it('is retried only once per language and page; a later call still tries once more', async () => {
+    const fetches = flakyEn(3);
+    try {
+      const i18n = await fresh();
+      await expect(i18n.loadLang('en')).rejects.toThrow();
+      expect(fetches.count).toBe(2);
+      await expect(i18n.loadLang('en')).rejects.toThrow();
+      expect(fetches.count).toBe(3);
+      await i18n.loadLang('en');
+      expect(fetches.count).toBe(4);
+      expect(i18n.isLoaded('en')).toBe(true);
+    } finally { vi.doUnmock(EN); }
+  });
+});

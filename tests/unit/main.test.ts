@@ -4,7 +4,7 @@ vi.mock('../../src/styles/index.css', () => ({}));
 // A throwing factory simulates an error during module evaluation (screen mounts, input listeners).
 vi.mock('../../src/app/bootstrap', () => { throw new Error('mount kaputt'); });
 
-interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }
+interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; children: FakeEl[]; setAttribute(k: string, v: string): void; append(...c: FakeEl[]): void }
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.stubGlobal('location', { pathname: '/' });
   vi.stubGlobal('navigator', { language: 'de-DE' });
   vi.stubGlobal('document', {
-    createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
+    createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, children: [], setAttribute(k, v) { if (k === 'role') this.role = v; }, append(...c) { this.children.push(...c); } }; return el; },
     getElementById: () => null,
     body: { append: (el: FakeEl) => shown.push(el) },
   });

@@ -37,6 +37,7 @@ export const itGame = {
   'toast.cloudFailing': 'Backup cloud non disponibile, salvato in locale',
   'toast.saveFailed': 'Salvataggio non riuscito',
   'boot.error': 'Wobble Beach non si è avviato. Ricarica la pagina. ({detail})',
+  'boot.reload': 'Ricarica',
   'loading.messages': ['Gonfiamo la palla…', 'Rastrelliamo la sabbia…', 'Tendiamo la rete…', 'Spalmiamo la crema solare…', 'Scacciamo i gabbiani…', 'Stendiamo gli asciugamani…', 'Proviamo il servizio…', 'Contiamo le onde…', 'Apriamo l’ombrellone…', 'Inseguiamo il gelataio…', 'Seppelliamo i piedi…', 'Teniamo il posto migliore…'],
   'tour.round.final': 'Finale',
   'tour.round.semi': 'Semifinale',

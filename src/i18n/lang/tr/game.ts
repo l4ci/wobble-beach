@@ -38,6 +38,7 @@ export const trGame = {
   "toast.cloudFailing": "Bulut yedeği şu an yok, yerelde kaydedildi",
   "toast.saveFailed": "Kaydedilemedi",
   "boot.error": "Wobble Beach başlatılamadı. Lütfen sayfayı yenile. ({detail})",
+  "boot.reload": "Yenile",
   "loading.messages": ["Top şişiriliyor…","Kumlar tırmıklanıyor…","File geriliyor…","Güneş kremi sürülüyor…","Martılar kovalanıyor…","Havlular seriliyor…","Servis çalışılıyor…","Dalgalar sayılıyor…","Şemsiye kuruluyor…","Dondurmacı aranıyor…","Ayaklar kuma gömülüyor…","En iyi yer ayarlanıyor…"],
   "tour.round.final": "Final",
   "tour.round.semi": "Yarı final",
