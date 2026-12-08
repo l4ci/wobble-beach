@@ -8,7 +8,7 @@ The SMTP adapter needs `PUBLIC_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
 
 Example for [Resend SMTP](https://resend.com/docs/send-with-smtp) after the domain is verified: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_SECURE=0`, `SMTP_USER=resend`, `SMTP_FROM="Wobble Beach <login@wobble-beach.gg>"`. This was tested from Eve; port 465 was not reachable there. `SMTP_PASS` is a dedicated API key with **Sending access**, limited to the verified domain. Put the key only in the server environment, never in the repository.
 
-On Eve the API container gets the SMTP variables from `/srv/wobble-beach/repo/deploy/.env` through the repository compose; compose paths, mode 600 and the no-expanded-config rule are in the production section of `CLAUDE.md`. The outer `/srv/wobble-beach/compose.yaml` is a former web-only setup.
+On Eve the API container gets the SMTP variables from `/srv/wobble-beach/repo/deploy/.env` through the repository compose; compose paths, mode 600 and the no-expanded-config rule are in the production section of `AGENTS.md`.
 
 Before going live with the real provider, check connection and authentication, send a test mail to your own mailbox and confirm the link in a second browser. A passing SMTP check proves neither sender approval nor delivery, and an accepted test mail does not prove inbox arrival: check the full sign-in flow after deployment. Repository tests use a local SMTP receiver; production delivery is **not verified** without the real configuration.
 

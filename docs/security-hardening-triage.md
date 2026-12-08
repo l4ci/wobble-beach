@@ -59,7 +59,7 @@ Covered by existing issues:
 | `rooms.card()` calls `sweep()` per request | Negligible, bounded by rate limit and room count |
 | `deviceBySecretHash` lookup also for 429 requests | Cheap, bounded by the limit. Reassess after #700 |
 | Deletion journal reads and parses everything per deletion; `reconcile` purges all old intents | Linear in lifetime deletions, small today. Reassess on growth |
-| Journal integrity depends on the operator | Documented operationally; a rule in `CLAUDE.md` |
+| Journal integrity depends on the operator | Documented operationally; a rule in `AGENTS.md` |
 | Pg and memory logout reach the same state differently | Not a bug. A cascade test (migration 004) would be nice, not a security item. See below |
 | `normalizedEmail` allows `%` and `!` | Mail goes only to the domain's MTA; no injection, depends on its relay policy. Low |
 | Lenient `normalizeCollection` on restore | Stored rows only come from validated writes |
