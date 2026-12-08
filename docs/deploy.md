@@ -579,6 +579,18 @@ docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --tail=1
 
 `ps` shows `healthy` per service; `curl` checks the API without the edge proxy. On database errors the API log shows `health check failed: database …`; on a lock, `cloud and accounts locked at start: …`. If the API answers but the public address does not, check the `edge-caddy` container and the Wobble snippet. Never print the expanded Compose config; it contains secrets.
 
+### Connect-failure reports
+
+Failed online connection attempts are single JSON lines with `event: "connect-failure"` in the API log:
+
+```sh
+docker compose -f deploy/docker-compose.yml logs --since 1h api | grep '"event":"connect-failure"'
+```
+
+Reports hold failure reason, role (`host`, `guest`, `quick`), duration (ms), reached ICE/gathering states, local and remote candidate types, build hash and coarse browser family. No addresses, room codes, account or device ids, or full user agent. Handshake failures leave the ICE fields empty: the already open link does not expose that history.
+
+`POST /api/connect-failures` accepts at most 1024 bytes and ten reports per minute per API instance. The global quota stores no IP or device keys. The route answers the CORS preflight and allows any origin without credentials, so cross-origin reports arrive. Invalid reports are dropped; a failed send does not change the player's view. Unreported: successful connections, match stats, player aborts, in-match reconnects. Each failed automatic quick-pairing attempt may report separately.
+
 ## Pin images and pnpm
 
 All base images are pinned to the multi-arch index digest (`image:tag@sha256:...`); the tag is for readability, the digest decides. Affected: `node:22-alpine` (`deploy/Dockerfile.web`, `packages/server/Dockerfile`), `caddy:2-alpine` (`deploy/Dockerfile.web`), `postgres:16-alpine` and `coturn/coturn:4.18.0-r0` (`deploy/docker-compose.yml`). pnpm is pinned through `packageManager` in `package.json` with `+sha512.<hex>`; Corepack checks the tarball against this hash in the Dockerfiles (`corepack enable`) and locally.

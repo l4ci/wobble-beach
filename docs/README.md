@@ -21,13 +21,14 @@
 - [Admin metrics](admin.md)
 - [Security audit triage](security-hardening-triage.md)
 - [Development](development.md)
+- [UI library](ui-library.md)
 
 <a id="referenzen"></a>
 ## References
 
 - Binding module rules: [AGENTS.md](../AGENTS.md), enforced by the [architecture test](../tests/unit/architecture/import-direction.test.ts)
 - Generated mechanics (`pnpm gen:docs`): [mechanics/](mechanics/)
-- Architecture and exceptions: [KNOWLEDGE.md](../KNOWLEDGE.md)
+- Architecture and exceptions: [architecture.md](architecture.md)
 - Open work: [GitHub issues](https://github.com/l4ci/wobble-beach/issues)
 
 <a id="neue-verhaltensnotizen-beitragen"></a>
