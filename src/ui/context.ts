@@ -1,3 +1,4 @@
+import type { FirstMatch } from '../profile/play-history';
 import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
 import type { ReferralOfferUi } from './contracts/referral-offer';
@@ -50,7 +51,7 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
   /** Stats per profile id (live). */
   stats: Record<string, ProfileStats>;
   /** A new player's first match (#2160): `due` after onboarding, `playing` during that first match. */
-  readonly firstMatch: 'due' | 'playing' | null;
+  readonly firstMatch: FirstMatch;
   tour: Tournament;
   /** Phase before the pause (null if never paused). */
   readonly pausedFrom: string | null;

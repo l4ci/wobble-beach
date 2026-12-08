@@ -1,3 +1,4 @@
+import type { FirstMatch } from '../profile/play-history';
 import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -227,7 +228,7 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
    * A new player's first match (#2160), never persisted: `due` once onboarding created the profile in this page session,
    * `playing` from that first match start, null again from the next start.
    */
-  firstMatch: 'due' | 'playing' | null;
+  firstMatch: FirstMatch;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Economy multiplier captured at this match start, independent of later clock changes. */
