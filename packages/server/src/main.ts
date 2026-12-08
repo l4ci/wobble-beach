@@ -41,12 +41,12 @@ const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
 // The economy cutover (#1347 T1): with ECONOMY_LIVE=1 and no epoch, each synced profile opens once, before any route serves. A
-// failure is logged and the API starts closed (live: false). The rollback (T6, #1532): with ECONOMY_LIVE unset an open epoch
-// closes and the saves get the server's view. Neither runs while the deletion journal is unreconciled: an account it would
-// delete must not open or be written; the next boot does it.
-if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'closing (if an epoch is open)'} deferred: the deletion journal is not reconciled; the economy is not live`);
-// A failed close exits: the API must not serve with the epoch open and the env unset; the restart policy retries.
-else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|closing) failed/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
+// failure is logged and the API starts closed (live: false). There is no rollback (#2156): with ECONOMY_LIVE unset and an epoch
+// open, the API refuses to start. Neither runs while the deletion journal is unreconciled: an account it would delete must not
+// open; the next boot does it.
+if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'check'} deferred: the deletion journal is not reconciled; the economy is not live`);
+// The API must not serve with an epoch open and the switch missing; the restart policy retries until the env is fixed.
+else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|check) failed|^economy switch missing/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
 const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,

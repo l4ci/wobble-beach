@@ -224,13 +224,6 @@ export interface MemoryCutoverBook {
   open(at: number, openings: readonly { accountId: string; profileId: string; values: OpeningValues }[]): number;
   /** The profile's opening in the open epoch. */
   opening(accountId: string, profileId: string): Opening | null;
-  /** Closes the open epoch at `at` (#1532); each of its openings is written through the last entry id. */
-  close(at: number): void;
-  /** The entries after id `after`, with their ids. */
-  rowsAfter(after: number): { id: number; entry: LedgerEntry }[];
-  /** The opening's `written_through_id` in `epoch`: undefined without an opening, null before the close. */
-  writtenThrough(accountId: string, profileId: string, epoch: number): number | null | undefined;
-  setWrittenThrough(accountId: string, profileId: string, epoch: number, id: number): void;
 }
 
 /**
@@ -243,7 +236,7 @@ export type BookedListener = (accountIds: readonly string[], at: number) => void
 export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; onBooked(listener: BookedListener): void } {
   // Each entry keeps the id PostgreSQL's bigserial would give it, so an epoch's boundary means the same on both stores.
   const balances = new Map<string, LedgerBalance>(), rows: { id: number; e: LedgerEntry }[] = [];
-  const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>(), written = new Map<string, number | null>();
+  const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>();
   let lastId = 0;
   const listeners: BookedListener[] = [];
   const append = (list: readonly LedgerEntry[]): void => { for (const e of list) rows.push({ id: ++lastId, e: { ...e } }); };
@@ -258,7 +251,6 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
       balances.clear();
       for (const o of list) {
         openings.set(`${key(o.accountId, o.profileId)}\u0000${epoch}`, { ...o.values, owned: [...o.values.owned], provenance: 'unverified', epoch, openedAt: at });
-        written.set(`${key(o.accountId, o.profileId)}\u0000${epoch}`, null);
         balances.set(key(o.accountId, o.profileId), { gold: o.values.gold, xp: o.values.xp, goldEarned: o.values.goldEarned, rewardStreak: o.values.rewardStreak, rewardLevel: o.values.rewardLevel });
       }
       return epoch;
@@ -267,15 +259,6 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
       const e = open(), o = e ? openings.get(`${key(accountId, profileId)}\u0000${e.epoch}`) : undefined;
       return o ? { ...o, owned: [...o.owned] } : null;
     },
-    close(at) {
-      const e = open();
-      if (!e) return;
-      e.closedAt = at;
-      for (const k of written.keys()) if (k.endsWith(`\u0000${e.epoch}`)) written.set(k, lastId);
-    },
-    rowsAfter: after => rows.filter(r => r.id > after).map(r => ({ id: r.id, entry: { ...r.e } })),
-    writtenThrough: (accountId, profileId, epoch) => written.get(`${key(accountId, profileId)}\u0000${epoch}`),
-    setWrittenThrough(accountId, profileId, epoch, id) { written.set(`${key(accountId, profileId)}\u0000${epoch}`, id); },
   };
   return {
     cutover,
@@ -309,7 +292,7 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
       for (let i = rows.length - 1; i >= 0; i--) if (rows[i]!.e.accountId === accountId) rows.splice(i, 1);
       for (const k of balances.keys()) if (k.startsWith(`${accountId}\u0000`)) balances.delete(k);
       // The openings go with the account too (`economy_openings` cascades on PostgreSQL).
-      for (const k of openings.keys()) if (k.startsWith(`${accountId}\u0000`)) { openings.delete(k); written.delete(k); }
+      for (const k of openings.keys()) if (k.startsWith(`${accountId}\u0000`)) openings.delete(k);
     },
   };
 }
