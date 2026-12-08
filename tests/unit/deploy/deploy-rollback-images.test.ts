@@ -138,13 +138,13 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
       cacheAgeHours: prunes.find(call => call.startsWith('builder '))?.match(/until=(\d+)h/)?.[1] ?? null,
       imagePrunes: prunes.filter(call => call.startsWith('image ')).length }));
     expect(prunes).toEqual([
-      'builder prune -f --filter until=168h',
+      'builder prune -f --keep-storage 4GB',
       'image prune -f --filter label=com.docker.compose.project=wobble-beach',
     ]);
     for (const svc of ['api', 'web']) {
       const health = calls.findIndex(call => call.includes('{{if .State.Health}}') && call.endsWith(`cid-${svc}`));
       expect(health).toBeGreaterThanOrEqual(0);
-      expect(calls.indexOf('builder prune -f --filter until=168h')).toBeGreaterThan(health);
+      expect(calls.indexOf('builder prune -f --keep-storage 4GB')).toBeGreaterThan(health);
     }
   });
 

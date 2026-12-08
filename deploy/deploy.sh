@@ -19,7 +19,7 @@ HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
 KEEP_ROLLBACK="${KEEP_ROLLBACK:-1}"
 # Backups of deploy/.env live outside the checkout (otherwise `git status` is dirty).
 ENV_BACKUP_DIR="${ENV_BACKUP_DIR:-$(dirname "$REPO")/backups}"
-KEEP_ENV_BACKUPS="${KEEP_ENV_BACKUPS:-10}"
+KEEP_ENV_BACKUPS="${KEEP_ENV_BACKUPS:-1}"
 SERVICES=(api web)   # Order: API first (see docs/deploy.md)
 
 dc() { docker compose -f "$COMPOSE_FILE" "$@"; }
@@ -289,7 +289,7 @@ cmd_deploy() {
     done
     # Only Wobble builds on Eve: old build cache may be removed host-wide. Restrict images
     # to the Compose project name; tagged images stay.
-    docker builder prune -f --filter until=168h || log "WARNUNG: Build-Cache nicht bereinigt"
+    docker builder prune -f --keep-storage 4GB || log "WARNUNG: Build-Cache nicht bereinigt"
     docker image prune -f --filter label=com.docker.compose.project=wobble-beach || log "WARNUNG: Wobble-Images nicht bereinigt"
     log "Deployment fertig (Tag deploy-$stamp)"
     return 0
