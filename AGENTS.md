@@ -61,7 +61,7 @@ UI pixel rule: a change that can alter pixels or UI-library output shows in the 
 - SSH: `eve`. Deployment: `/srv/wobble-beach/repo/deploy/docker-compose.yml`, private env: `deploy/.env` (mode 600).
 - Edge Caddy: container `edge-caddy`, Wobble snippet `/etc/caddy/wobble-beach.fun.caddy`; same historic file name for the repo template. The host imports it from a shared Caddyfile owned by another project. Change only the Wobble snippet, validate the full config, reload Caddy. Exceptions outside the snippet: `docs/deploy.md` (#1401).
 - Web/API stay on loopback `8092`/`8093`. `/api/*` goes to the API, prefix stripped; WebSocket upgrades use the same proxy.
-- Resend sender `Wobble Beach <login@wobble-beach.gg>`. Verify new sending domains separately in Resend; the sending key must allow it. SMTP on Eve: port 587, mandatory STARTTLS.
+- Resend sender `Wobble Beach <login@wobble-beach.gg>`. The sending key is limited to `wobble-beach.gg`; a new sending domain needs Resend verification and must be added to the key. SMTP on Eve: port 587, mandatory STARTTLS.
 - Never print or commit secrets; never print expanded compose config. Apply env changes by recreating the affected container.
 - Never re-initialise the existing deletion journal.
 - Operations and checks: `docs/deploy.md`, `docs/accounts.md`, `docs/account-operations.md`.
