@@ -85,10 +85,10 @@ export function partSwatch(part: string): string | undefined {
   return (PARTS[part] as SkinPart | undefined)?.swatch ?? (EYE_STYLES[part] as EyeStyle | undefined)?.swatch;
 }
 
-/** Je Teil-Item ein Teil mit Variantenfarbe, gebaut beim ersten Zugriff; Standard-Items teilen das Basisteil. */
+/** One part per part item, with the variant colour, built on first access; standard items share the base part. */
 const ITEM_PARTS = new Map<string, SkinPart>();
 
-/** Overlay-Teil eines Items (mit Variantenfarbe); Kopfformen, Augen und unbekannte IDs haben keins. Wirft, solange die Datei des Teils nicht geladen ist. */
+/** Overlay part of an item (with the variant colour); head shapes, eyes and unknown ids have none. Throws while the part's file is not loaded. */
 export function partForItem(id: string): SkinPart | undefined {
   const hit = ITEM_PARTS.get(id);
   if (hit) return hit;
@@ -109,21 +109,21 @@ const ITEM_EYES: Record<string, EyeStyle> = Object.fromEntries(
   ITEMS.filter(i => i.slot === 'eyes').map(i => [i.id, { ...EYE_STYLES[i.part], tint: i.tint }]),
 );
 
-/** Augen-Item → Augenbeschreibung; kein Overlay-Teil. */
+/** Eyes item → eye description; not an overlay part. */
 export function eyesForItem(id: string): EyeStyle | undefined { return ITEM_EYES[id]; }
 
 const RESOLVED = new WeakMap<SkinRef, { id: string; parts: readonly string[]; skin: Skin }>();
 
-/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Gültigkeit entscheidet `normSkinRef` (Katalog, höchstens ein Augen-Item); jedes Katalog-Item hat eine Zeichnung (items.test.ts).
- *  Die Teile müssen geladen sein (`loadSkinParts`), sonst wirft der Aufruf: kein Frame zeichnet einen Skin mit fehlendem Teil (#2091).
- *  Je `SkinRef`-Objekt gemerkt: derselbe Verweis liefert dasselbe Skin-Objekt (nicht verändern). Wird ein Verweis an Ort und Stelle geändert, rechnet der Aufruf neu. */
+/** Saved selection (item ids) → drawable skin. `normSkinRef` decides validity (catalogue, at most one eyes item); every catalogue item has a drawing (items.test.ts).
+ *  The parts must be loaded (`loadSkinParts`), otherwise the call throws: no frame draws a skin with a missing part (#2091).
+ *  Cached per `SkinRef` object: the same reference returns the same skin object (do not mutate it). If a reference is changed in place, the call recomputes. */
 export function resolveSkin(ref: SkinRef): Skin {
   const hit = RESOLVED.get(ref);
   if (hit && hit.id === ref.id && hit.parts.length === ref.parts.length && hit.parts.every((p, i) => p === ref.parts[i])) return hit.skin;
   const { id, parts } = normSkinRef(ref);
   const skinParts = parts.filter(p => !ITEM_EYES[p]).map(p => partForItem(p)!);
   const headShape = skinParts.find(p => p.headShape)?.headShape ?? HEAD_SHAPES[id];
-  const eyes = parts.find(p => ITEM_EYES[p]); // normSkinRef lässt höchstens ein Augen-Item zu
+  const eyes = parts.find(p => ITEM_EYES[p]); // normSkinRef allows at most one eyes item
   const skin: Skin = { id: headShape.id, headShape, parts: skinParts,
     ...(eyes ? { eyes: ITEM_EYES[eyes] } : {}) };
   RESOLVED.set(ref, { id: ref.id, parts: [...ref.parts], skin });

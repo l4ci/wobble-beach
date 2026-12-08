@@ -128,7 +128,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
           check(labels.includes(`${item.id} ${facing} ${kind}`), `${item.id}/${facing}/${kind}: missing sheet cell`);
         }
         check(labels.some(l => l.includes('+ sunglasses')), `${part}: no glasses cell`);
-        for (const direction of ['rechts', 'unten', 'links', 'oben']) check(labels.some(l => l.endsWith(`Blick ${direction}`)), `${part}: missing gaze cell`);
+        for (const direction of ['right', 'down', 'left', 'up']) check(labels.some(l => l.endsWith(`gaze ${direction}`)), `${part}: missing gaze cell`);
       } finally { CanvasRenderingContext2D.prototype.fillText = fillText; }
     }
     return { forms: parts.length, colorsPerForm: 4, expressions: 5, directions: 2, matrix, colorChecks, gazeChecks, consumers };

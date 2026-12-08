@@ -14,7 +14,7 @@ export const ITEM_IMAGE_SIZE = 160;
 export function renderItemImage(id: string, doc: Document = document): HTMLCanvasElement {
   const item = itemById(id), ball = ballById(id);
   const color = colorOfItem(id);
-  if (!item && !ball && !color) throw new Error(`Unbekanntes Item: ${id}`);
+  if (!item && !ball && !color) throw new Error(`Unknown item: ${id}`);
   const canvas = doc.createElement('canvas');
   canvas.width = canvas.height = ITEM_IMAGE_SIZE;
   const ctx = canvas.getContext('2d')!;
@@ -37,7 +37,7 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   for (let n = 0; n < ITEM_IMAGE_SIZE; n++) {
     for (const [x, y] of [[n, 0], [n, ITEM_IMAGE_SIZE - 1], [0, n], [ITEM_IMAGE_SIZE - 1, n]]) {
-      if (pixels[(y * ITEM_IMAGE_SIZE + x) * 4 + 3]) throw new Error(`Item ${id} berührt den Bildrand`);
+      if (pixels[(y * ITEM_IMAGE_SIZE + x) * 4 + 3]) throw new Error(`Item ${id} touches the image edge`);
     }
   }
   return canvas;

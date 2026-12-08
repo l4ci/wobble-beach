@@ -73,5 +73,5 @@ it('renders known color items through the canonical full-figure catalog renderer
   const doc = { createElement: () => r.canvas } as unknown as Document;
   expect(renderItemImage('color:Schneemann', doc)).toBe(r.canvas);
   expect(r.calls.some(([op, path]) => op === 'fill' && path instanceof RecordedPath && path.ellipses.length >= 20)).toBe(true);
-  expect(() => renderItemImage('color:unknown', doc)).toThrow('Unbekanntes Item');
+  expect(() => renderItemImage('color:unknown', doc)).toThrow('Unknown item');
 });

@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const oi = args.indexOf('--out');
 const out = oi >= 0 ? args.splice(oi, 2)[1] : null;
 const partId = args[0];
-if (!partId) { console.error('Aufruf: pnpm asset:sheet <teil-id> [--out datei.png]'); process.exit(2); }
+if (!partId) { console.error('Usage: pnpm asset:sheet <part-id> [--out file.png]'); process.exit(2); }
 const outFile = resolve(out ?? `tmp/asset-sheets/${partId}.png`);
 
 const server = await createServer({ root, configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
@@ -23,7 +23,7 @@ try {
   await server.listen();
   const url = `http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`;
   const page = await browser.newPage();
-  page.on('pageerror', (e) => { console.error(`Seitenfehler: ${e.message}`); code = 1; });
+  page.on('pageerror', (e) => { console.error(`Page error: ${e.message}`); code = 1; });
   await page.goto(url);
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
   const r = await page.evaluate((id) => window.__sheet(id), partId);

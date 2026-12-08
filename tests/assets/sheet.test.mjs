@@ -63,10 +63,10 @@ try {
   mkdirSync('tmp/asset-sheets', { recursive: true });
   writeFileSync('tmp/asset-sheets/tracer.json', JSON.stringify(summary, null, 2) + '\n');
   assert.ok(result.diagnostics.asymmetric.ok, 'fixture must render through the real bridge');
-  assert.ok(result.diagnostics.asymmetric.issues.some(i => i.messages.some(m => /Spiegel/.test(m))), 'an unmirrored in-frame part must fail the mirror rule');
-  assert.ok(result.diagnostics.outside.issues.some(i => i.messages.some(m => /Slot-Rahmen/.test(m))), 'outside part must fail frame rule');
-  assert.ok(result.diagnostics.variantOutside.issues.some(i => i.item.includes(':') && i.messages.some(m => /Slot-Rahmen/.test(m))), 'every variant must pass the frame rule');
-  assert.ok(!result.diagnostics.symmetric.issues.some(i => i.messages.some(m => /Spiegel/.test(m))), 'registered symmetric geometry must not produce an idle-phase mirror error');
+  assert.ok(result.diagnostics.asymmetric.issues.some(i => i.messages.some(m => /Mirror/.test(m))), 'an unmirrored in-frame part must fail the mirror rule');
+  assert.ok(result.diagnostics.outside.issues.some(i => i.messages.some(m => /slot frame/.test(m))), 'outside part must fail frame rule');
+  assert.ok(result.diagnostics.variantOutside.issues.some(i => i.item.includes(':') && i.messages.some(m => /slot frame/.test(m))), 'every variant must pass the frame rule');
+  assert.ok(!result.diagnostics.symmetric.issues.some(i => i.messages.some(m => /Mirror/.test(m))), 'registered symmetric geometry must not produce an idle-phase mirror error');
   assert.ok(result.diagnostics.empty.issues.length > 0, 'empty part must fail');
   assert.equal(result.tiles?.length, result.expectedTiles, 'compact strip contains each state, opposite facing, additional shape and variant once');
   assert.ok(result.width <= 1920 && result.height < 1200, 'strip wraps within a readable PR image');
@@ -75,22 +75,22 @@ try {
     const file = `tmp/asset-sheets/fixture-${name}.png`;
     assert.equal(writeSheetResult(result.diagnostics[name], file, output), expected, `${name}: CLI exit status`);
     assert.equal(readFileSync(file).subarray(1, 4).toString(), 'PNG', `${name}: PNG must be written before reporting failure`);
-    if (name === 'asymmetric') assert.ok(messages.some(s => /FEHLER cap.*Spiegel-Abweichung 100/.test(s)), 'CLI diagnostic names rule, item and percentage');
+    if (name === 'asymmetric') assert.ok(messages.some(s => /ERROR cap.*Mirror deviation 100/.test(s)), 'CLI diagnostic names rule, item and percentage');
   }
-  assert.ok(result.diagnostics.face.issues.some(i => i.messages.some(m => /Ruhe-Gesicht/.test(m))), 'in-frame mirrored accessory covering resting face must fail specifically on face coverage');
-  assert.ok(!result.diagnostics.face.issues.some(i => i.messages.some(m => /Slot-Rahmen|Spiegel/.test(m))), 'face fixture independently passes frame and mirror');
-  assert.ok(result.diagnostics.weakColor.issues.some(i => i.messages.some(m => /Farb/.test(m))), 'unchanged sold variant must fail color rule');
+  assert.ok(result.diagnostics.face.issues.some(i => i.messages.some(m => /Resting face/.test(m))), 'in-frame mirrored accessory covering resting face must fail specifically on face coverage');
+  assert.ok(!result.diagnostics.face.issues.some(i => i.messages.some(m => /slot frame|Mirror/.test(m))), 'face fixture independently passes frame and mirror');
+  assert.ok(result.diagnostics.weakColor.issues.some(i => i.messages.some(m => /Colour/.test(m))), 'unchanged sold variant must fail color rule');
   assert.equal(result.diagnostics.warningOnly.issues.length, 0, 'extreme coverage must not become a hard error');
-  assert.ok(result.diagnostics.warningOnly.warnings.some(m => /Extrem-Gesicht.*%/.test(m)), 'extreme face warning has an actual percentage');
-  assert.ok(result.diagnostics.warningOnly.warnings.some(m => /Körperkontakt.*%/.test(m)), 'body contact is advisory with an actual percentage');
+  assert.ok(result.diagnostics.warningOnly.warnings.some(m => /Extreme face.*%/.test(m)), 'extreme face warning has an actual percentage');
+  assert.ok(result.diagnostics.warningOnly.warnings.some(m => /Body contact.*%/.test(m)), 'body contact is advisory with an actual percentage');
   const warningMessages = [], warningOutput = Object.fromEntries(['log', 'warn', 'error'].map(k => [k, s => warningMessages.push(s)]));
   assert.equal(writeSheetResult(result.diagnostics.warningOnly, 'tmp/asset-sheets/fixture-warning-only.png', warningOutput), 0, 'warning-only CLI status');
   const warningPixels = PNG.sync.read(readFileSync('tmp/asset-sheets/fixture-warning-only.png')).data;
   let amberTextPixels = 0;
   for (let n = 0; n < warningPixels.length; n += 4) if (warningPixels[n] === 138 && warningPixels[n + 1] === 83 && warningPixels[n + 2] === 0 && warningPixels[n + 3] === 255) amberTextPixels++;
   assert.ok(amberTextPixels > 0, 'warning text must appear as actual amber pixels in the written PNG');
-  assert.ok(warningMessages.some(s => /WARNUNG.*Extrem-Gesicht/.test(s)), 'warning-only terminal diagnostic');
+  assert.ok(warningMessages.some(s => /WARNING.*Extreme face/.test(s)), 'warning-only terminal diagnostic');
   for (const name of ['face', 'weakColor']) assert.equal(writeSheetResult(result.diagnostics[name], `tmp/asset-sheets/fixture-${name}.png`, warningOutput), 1, `${name}: CLI exit 1`);
-  assert.ok(!result.roundeyes.issues.some(i => i.messages.some(m => /Spiegel/.test(m))), 'round eyes must mirror their actual alpha contour in every expression');
+  assert.ok(!result.roundeyes.issues.some(i => i.messages.some(m => /Mirror/.test(m))), 'round eyes must mirror their actual alpha contour in every expression');
   console.log(JSON.stringify(summary));
 } finally { await browser?.close(); await server.close(); }

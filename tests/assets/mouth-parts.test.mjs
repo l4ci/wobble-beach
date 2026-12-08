@@ -54,23 +54,23 @@ test('mouth parts combine with every expression without doubling', async () => {
       const label = `${id}/${kind}/${facing}`;
       const plain = face(kind, facing);
       // Eyes stay the same; a foreign part does not change the mouth.
-      check(same(crop(face(kind, facing, id), 0, 0, 96, 54), crop(plain, 0, 0, 96, 54)), `${label}: Augen verändert`);
-      check(same(crop(face(kind, facing, 'walrus'), 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Gesicht ohne Mund-Teil verändert`);
+      check(same(crop(face(kind, facing, id), 0, 0, 96, 54), crop(plain, 0, 0, 96, 54)), `${label}: eyes changed`);
+      check(same(crop(face(kind, facing, 'walrus'), 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: face without mouth part changed`);
       const withPart = composed(kind, facing, id);
       // Smash shows the teeth: the tongue is absent there, the face stays as without the part.
-      if (id === 'tongue' && kind === 'smash') check(same(crop(withPart, 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Zunge im Ausdruck smash`);
-      else check(!same(crop(withPart, 0, 55, 96, 41), crop(plain, 0, 55, 96, 41)), `${label}: Teil nicht sichtbar`);
+      if (id === 'tongue' && kind === 'smash') check(same(crop(withPart, 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: tongue in smash expression`);
+      else check(!same(crop(withPart, 0, 55, 96, 41), crop(plain, 0, 55, 96, 41)), `${label}: part not visible`);
       if (id === 'fangs') {
         // The fangs hang from the mouth edge: the top white row is at most 1.5 px (stroke width) away from it.
         const data = crop(withPart, 0, 0, 96, 96), base = crop(face(kind, facing, id), 0, 0, 96, 96); let top = 999;
         for (let y = 50; y < 96 && top === 999; y++) for (let x = 0; x < 96; x++) { const i = (y * 96 + x) * 4; if (data[i + 3] > 0 && (data[i] !== base[i] || data[i + 1] !== base[i + 1] || data[i + 2] !== base[i + 2])) { top = y; break; } }
         const expected = 32 + MOUTH_ANCHOR_Y * 2 + 2 * Math.min(mouthTopY(kind, 2.5, true), mouthTopY(kind, 5, true));
-        check(Math.abs(top - expected) <= 2, `${label}: Hauer ${top} statt ${expected} an der Mundkante`);
+        check(Math.abs(top - expected) <= 2, `${label}: tusk ${top} instead of ${expected} at the mouth edge`);
       }
       const mouth = crop(face(kind, facing, id), 0, 55, 96, 41);
-      if (id === 'tongue') check(count(mouth, TONGUE) === 0, `${label}: Gesicht zeichnet eigene Zunge`);
-      if (id === 'fangs') check(count(mouth, TEETH) === 0, `${label}: Gesicht zeichnet eigene Zähne`);
-      if (closed.includes(id) && kind !== 'lost') check(same(mouth, crop(face('neutral', facing), 0, 55, 96, 41)), `${label}: Mund nicht geschlossen`);
+      if (id === 'tongue') check(count(mouth, TONGUE) === 0, `${label}: face draws its own tongue`);
+      if (id === 'fangs') check(count(mouth, TEETH) === 0, `${label}: face draws its own teeth`);
+      if (closed.includes(id) && kind !== 'lost') check(same(mouth, crop(face('neutral', facing), 0, 55, 96, 41)), `${label}: mouth not closed`);
       cells++;
     }
     return { cells, expected: ids.length * kinds.length * 2 };

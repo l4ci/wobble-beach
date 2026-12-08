@@ -13,8 +13,8 @@ describe('fitViolations', () => {
   it('names every violated side with its overhang in px', () => {
     const msgs = fitViolations({ x0: -25, y0: -10, x1: 20, y1: 14 }, FRAME);
     expect(msgs).toHaveLength(2);
-    expect(msgs[0]).toMatch(/5 px.*links/);
-    expect(msgs[1]).toMatch(/4 px.*unten/);
+    expect(msgs[0]).toMatch(/5 px.*left/);
+    expect(msgs[1]).toMatch(/4 px.*bottom/);
   });
   it('reports a part that draws nothing', () => {
     expect(fitViolations(null, FRAME)).toHaveLength(1);
@@ -46,10 +46,10 @@ it('allows aviatorcap at +3 but still rejects +4, without relaxing other head fr
   expect(fitFrameFor('aviatorcap', 'head-top')).toBe(slot);
   // Main's drawn bottom is y=17: +3 reaches 20, +4 reaches 21.
   const lowered = { x0: -25, y0: -12, x1: 26, y1: 20 };
-  expect(fitViolations(lowered, slot)).toEqual(['ragt 2 px über den Slot-Rahmen nach unten']);
+  expect(fitViolations(lowered, slot)).toEqual(['extends 2 px past the slot frame bottom']);
   expect(fitViolations(lowered, slot, 1, 'aviatorcap')).toEqual([]);
   expect(fitViolations({ ...lowered, y1: 21 }, slot, 1, 'aviatorcap')).toEqual([
-    'ragt 2 px über den Slot-Rahmen nach unten',
+    'extends 2 px past the slot frame bottom',
   ]);
   for (const [id, part] of Object.entries(PARTS)) {
     if (id === 'aviatorcap') continue;

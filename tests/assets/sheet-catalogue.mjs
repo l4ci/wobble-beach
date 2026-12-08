@@ -42,7 +42,7 @@ if (args.includes('--cli')) {
   for (const { id } of report) {
     const out = `tmp/asset-sheets/cli-${process.env.ROTA_DB_SUFFIX ?? 'local'}/${id}.png`;
     const output = execFileSync(process.execPath, ['scripts/asset-sheet.mjs', id, '--out', out], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    assert.match(output, /Prüfung: ok/, `${id}: real CLI must accept warning-only reports`);
+    assert.match(output, /Check: ok/, `${id}: real CLI must accept warning-only reports`);
   }
   console.log(`CLI: ${report.length}/${report.length} current products exited 0 and wrote PNGs.`);
 }

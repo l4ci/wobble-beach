@@ -13,7 +13,7 @@ describe('contact sheet viewport', () => {
   });
   it('plans states, opposite facing, further shapes and variants without duplicate base tiles', () => {
     const tiles = sheetTiles(itemsOfPart('cap').slice(0, 2), ['bumps', 'plain']);
-    expect(tiles.map(t => t.label)).toEqual(['ruhe', 'gestaucht', 'gestreckt', 'neigung −', 'neigung +', 'schrumpf', 'mix', 'Gegenrichtung', 'plain', 'cap:rot']);
+    expect(tiles.map(t => t.label)).toEqual(['ruhe', 'gestaucht', 'gestreckt', 'neigung −', 'neigung +', 'schrumpf', 'mix', 'opposite', 'plain', 'cap:rot']);
     expect(tiles.filter(t => t.idx === 1)).toHaveLength(1);
     expect(new Set(tiles.map(t => `${t.item}/${t.state}/${t.idx}/${t.shape}`)).size).toBe(10);
   });

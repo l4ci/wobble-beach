@@ -130,7 +130,7 @@ export function sheetTiles(items: Item[], shapes = Object.keys(HEAD_SHAPES)): Sh
   if (fixedShape) shapes = [fixedShape];
   return [
     ...SHEET_STATES.map((s, state): SheetTile => ({ item: base, state, idx: 0, shape: baseShape, label: s.label })),
-    { item: base, state: 0, idx: 1, shape: baseShape, label: 'Gegenrichtung' },
+    { item: base, state: 0, idx: 1, shape: baseShape, label: 'opposite' },
     ...shapes.filter(shape => shape !== baseShape).map((shape): SheetTile => ({ item: base, state: 0, idx: 0, shape, label: shape })),
     ...items.slice(1).map((it): SheetTile => ({ item: it.id, state: 0, idx: 0, shape: baseShape, label: it.id })),
   ];
@@ -153,20 +153,20 @@ function measureSheet(items: Item[], anchor: Anchor, isEyes: boolean, doc: Docum
     for (const kind of kinds) {
       try {
         const m = mirrorMetric(localRaster(probe, it, 1, kind), localRaster(probe, it, -1, kind, true));
-        const metric: SheetMetric = { item: it.id, state: `ruhe/${kind}`, shape: 'alle', facing: -1,
+        const metric: SheetMetric = { item: it.id, state: `ruhe/${kind}`, shape: 'all', facing: -1,
           value: m.fraction, numerator: m.xorPixels, denominator: m.unionPixels };
         if (!metrics.mirror || metric.value > metrics.mirror.value) metrics.mirror = metric;
         if (mirrorFails(m.fraction)) issues.push({ item: it.id, facing: -1, box: null,
-          messages: [`Spiegel-Abweichung ${percent(m.fraction)} (${m.xorPixels}/${m.unionPixels} px, ${kind}); Fehler ab 3 %`] });
+          messages: [`Mirror deviation ${percent(m.fraction)} (${m.xorPixels}/${m.unionPixels} px, ${kind}); error from 3 %`] });
       } catch (e) {
-        issues.push({ item: it.id, facing: -1, box: null, messages: [`Spiegel: ${String(e)}`] });
+        issues.push({ item: it.id, facing: -1, box: null, messages: [`Mirror: ${String(e)}`] });
       }
     }
   }
   measureColorAndOverlap(items, isEyes, probe, issues, metrics, doc);
   const warnings = [
-    ...(metrics.faceExtreme ? [`Extrem-Gesicht: ${metricText(metrics.faceExtreme)}; nur Warnung`] : []),
-    ...(metrics.bodyContact ? [`Körperkontakt Minimum: ${metricText(metrics.bodyContact)}; nur Warnung, kein Mindestwert`] : []),
+    ...(metrics.faceExtreme ? [`Extreme face: ${metricText(metrics.faceExtreme)}; warning only`] : []),
+    ...(metrics.bodyContact ? [`Body contact minimum: ${metricText(metrics.bodyContact)}; warning only, no minimum value`] : []),
   ];
   return { issues, box, metrics, warnings };
 }
@@ -200,12 +200,12 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
   for (const variant of items.slice(1)) for (const facing of [1, -1] as const) {
     try {
       const m = colorChangeMetric(localRaster(probe, items[0], facing, 'neutral'), localRaster(probe, variant, facing, 'neutral'));
-      const metric: SheetMetric = { item: variant.id, state: 'ruhe/neutral', shape: 'alle', facing,
+      const metric: SheetMetric = { item: variant.id, state: 'ruhe/neutral', shape: 'all', facing,
         value: m.fraction, numerator: m.changedPixels, denominator: m.basePixels };
       if (!metrics.color || metric.value < metrics.color.value) metrics.color = metric;
       if (colorChangeFails(metric.value)) issues.push({ item: variant.id, facing, box: null,
-        messages: [`Farbänderung ${percent(metric.value)} (${m.changedPixels}/${m.basePixels} px); Fehler bis 30 %`] });
-    } catch (e) { issues.push({ item: variant.id, facing, box: null, messages: [`Farbe: ${String(e)}`] }); }
+        messages: [`Colour change ${percent(metric.value)} (${m.changedPixels}/${m.basePixels} px); error up to 30 %`] });
+    } catch (e) { issues.push({ item: variant.id, facing, box: null, messages: [`Colour: ${String(e)}`] }); }
   }
   const exemptFace = isEyes || items[0].slot === 'eye-line' || items[0].slot === 'mouth';
   const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -246,24 +246,24 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
   if (metrics.faceRest && faceOverlapFails(metrics.faceRest.value)) {
     const m = metrics.faceRest;
     issues.push({ item: m.item, facing: m.facing, box: null,
-      messages: [`Ruhe-Gesicht ${metricText(m)} (${m.numerator}/${m.denominator} px); Fehler über 2 %`] });
+      messages: [`Resting face ${metricText(m)} (${m.numerator}/${m.denominator} px); error above 2 %`] });
   }
 }
 
 const percent = (v: number) => `${(v * 100).toFixed(2)} %`;
-const metricText = (m: SheetMetric) => `${percent(m.value)} · ${m.item} · ${m.state} · ${m.shape} · ${m.facing === 1 ? 'rechts' : 'links'}`;
+const metricText = (m: SheetMetric) => `${percent(m.value)} · ${m.item} · ${m.state} · ${m.shape} · ${m.facing === 1 ? 'right' : 'left'}`;
 
 function reportLines(report: Pick<SheetResult, 'issues' | 'box' | 'metrics' | 'warnings'>): string[] {
-  const bounds = (b: Box | null | undefined) => b ? `x ${b.x0}…${b.x1}, y ${b.y0}…${b.y1}` : 'leer';
+  const bounds = (b: Box | null | undefined) => b ? `x ${b.x0}…${b.x1}, y ${b.y0}…${b.y1}` : 'empty';
   return [
-    `Rahmen: ${report.issues.some(i => i.messages.some(m => /Slot-Rahmen|leere Fläche/.test(m))) ? 'FEHLER' : 'ok'} · alpha > 0 · Toleranz 1 px`,
-    `Rahmen-px: rechts ${bounds(report.box.rechts)}; links ${bounds(report.box.links)}`,
-    `Spiegel: ${report.metrics?.mirror ? metricText(report.metrics.mirror) : 'leere Maske'} · Fehler ab 3 %`,
-    `Farbänderung Minimum: ${report.metrics?.color ? metricText(report.metrics.color) : 'nicht anwendbar'} · Fehler bis 30 %`,
-    `Ruhe-Gesicht Maximum: ${report.metrics?.faceRest ? metricText(report.metrics.faceRest) : 'ausgenommen (Gesichtsprodukt)'} · Fehler über 2 %`,
-    ...(report.warnings ?? []).map(w => `WARNUNG ${w}`),
-    'Raster: 1 Welt-px/px · alpha > 40 · RGB-Abstandssumme > 30',
-    ...report.issues.flatMap(i => i.messages.map(m => `FEHLER ${i.item}: ${m}`)),
+    `Frame: ${report.issues.some(i => i.messages.some(m => /slot frame|empty area/.test(m))) ? 'ERROR' : 'ok'} · alpha > 0 · tolerance 1 px`,
+    `Frame px: right ${bounds(report.box.rechts)}; left ${bounds(report.box.links)}`,
+    `Mirror: ${report.metrics?.mirror ? metricText(report.metrics.mirror) : 'empty mask'} · error from 3 %`,
+    `Colour change minimum: ${report.metrics?.color ? metricText(report.metrics.color) : 'not applicable'} · error up to 30 %`,
+    `Resting face maximum: ${report.metrics?.faceRest ? metricText(report.metrics.faceRest) : 'exempt (face product)'} · error above 2 %`,
+    ...(report.warnings ?? []).map(w => `WARNING ${w}`),
+    'Grid: 1 world px/px · alpha > 40 · RGB distance sum > 30',
+    ...report.issues.flatMap(i => i.messages.map(m => `ERROR ${i.item}: ${m}`)),
   ];
 }
 
@@ -272,13 +272,13 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   const W = PAD + cols * (size + PAD), metricY = HEAD_H + Math.ceil(tiles.length / cols) * rowH;
   const lines = reportLines(report);
   const anchor = PARTS[partId].anchor, frame = fitFrameFor(partId, anchor);
-  if (frame !== SLOT_FRAMES[anchor]) lines.splice(1, 0, `Teil-Hülle (${PART_FRAME_ISSUE[partId] ?? '?'}): x ${frame.x0}…${frame.x1}, y ${frame.y0}…${frame.y1}`);
+  if (frame !== SLOT_FRAMES[anchor]) lines.splice(1, 0, `Part envelope (${PART_FRAME_ISSUE[partId] ?? '?'}): x ${frame.x0}…${frame.x1}, y ${frame.y0}…${frame.y1}`);
   const H = metricY + lines.length * LABEL_H + PAD, canvas = doc.createElement('canvas');
   canvas.width = W * S; canvas.height = H * S;
   const ctx = canvas.getContext('2d')!; ctx.scale(S, S);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif';
-  ctx.fillText(`${partId} · Slot ${items[0].slot} · ${items.length} Items`, PAD, 3);
+  ctx.fillText(`${partId} · slot ${items[0].slot} · ${items.length} items`, PAD, 3);
   for (const [n, t] of tiles.entries()) {
     const x = PAD + n % cols * (size + PAD), y = HEAD_H + Math.floor(n / cols) * rowH;
     const state = SHEET_STATES[t.state], g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
@@ -287,7 +287,7 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   }
   ctx.font = '10px sans-serif';
   for (const [n, line] of lines.entries()) {
-    ctx.fillStyle = line.startsWith('FEHLER') ? '#a12a1e' : line.startsWith('WARNUNG') ? '#8a5300' : '#333';
+    ctx.fillStyle = line.startsWith('ERROR') ? '#a12a1e' : line.startsWith('WARNING') ? '#8a5300' : '#333';
     ctx.fillText(line, PAD, metricY + n * LABEL_H, W - 2 * PAD);
   }
   return { canvas, ...report, tiles };
@@ -299,12 +299,12 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   if (color) return renderColorSheet(partId, color, doc);
   if (partId in HEAD_SHAPES) return renderHeadShapeSheet(partId, doc);
   const isEyes = partId in EYE_STYLES;
-  if (!(partId in PARTS) && !isEyes) throw new Error(`Teil "${partId}" fehlt in PARTS/EYE_STYLES (registry.ts)`);
+  if (!(partId in PARTS) && !isEyes) throw new Error(`Part "${partId}" is missing from PARTS/EYE_STYLES (registry.ts)`);
   const items = itemsOfPart(partId);
-  if (!items.length) throw new Error(`Teil "${partId}" hat kein Item in ITEMS (data/items.ts, partItems)`);
+  if (!items.length) throw new Error(`Part "${partId}" has no item in ITEMS (data/items.ts, partItems)`);
   const base = items[0];
   const anchor = isEyes ? 'eye-line' : PARTS[partId].anchor;
-  if (isEyes ? base.slot !== 'eyes' : anchor !== base.slot) throw new Error(`Teil "${partId}": Anker "${anchor}" passt nicht zum Slot "${base.slot}" des Items`);
+  if (isEyes ? base.slot !== 'eyes' : anchor !== base.slot) throw new Error(`Part "${partId}": anchor "${anchor}" does not match the item's slot "${base.slot}"`);
 
   const { issues, box, metrics, warnings } = measureSheet(items, anchor, isEyes, doc);
   if (!isEyes) return renderPartStrip(partId, items, { issues, box, metrics, warnings }, doc);
@@ -318,7 +318,7 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   ctx.scale(S, S);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
-  ctx.fillText(`${partId} · Slot ${base.slot} · ${items.length} Items`, PAD, 3);
+  ctx.fillText(`${partId} · slot ${base.slot} · ${items.length} items`, PAD, 3);
 
   let y = HEAD_H;
   const label = (t: string, x: number, yy: number) => { ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.fillText(t, x, yy); };
@@ -332,7 +332,7 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     y += rowH;
   }
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif';
-  ctx.fillText(isEyes ? 'Varianten × 5 Ausdrücke; Sonnenbrille; Blickziele' : 'Varianten (Ruhe, Kopfform bumps; ▶ blickt rechts, ◀ blickt links)', PAD, y - 4);
+  ctx.fillText(isEyes ? 'Variants × 5 expressions; sunglasses; gaze targets' : 'Variants (rest, head shape bumps; ▶ faces right, ◀ faces left)', PAD, y - 4);
   y += HEAD_H - 2;
   const g0 = blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0);
   if (isEyes) {
@@ -351,13 +351,13 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
       [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((gaze, c) => {
         const x = PAD + c * (TILE + PAD);
         tile(ctx, x, y, base, 'bumps', g0, idx, 'neutral', gaze);
-        label(`${idx === 0 ? '▶' : '◀'} Blick ${['rechts', 'unten', 'links', 'oben'][c]}`, x, y + TILE + 2);
+        label(`${idx === 0 ? '▶' : '◀'} gaze ${['right', 'down', 'left', 'up'][c]}`, x, y + TILE + 2);
       });
       y += rowH;
     }
     ctx.font = '10px sans-serif';
     const lines = reportLines({ issues, box, metrics, warnings });
-    lines.forEach((line, n) => { ctx.fillStyle = line.startsWith('WARNUNG') ? '#8a5300' : '#333'; ctx.fillText(line, PAD, y + n * LABEL_H, W - 2 * PAD); });
+    lines.forEach((line, n) => { ctx.fillStyle = line.startsWith('WARNING') ? '#8a5300' : '#333'; ctx.fillText(line, PAD, y + n * LABEL_H, W - 2 * PAD); });
     return { canvas: cv, issues, box, metrics, warnings };
   }
   return { canvas: cv, issues, box, metrics, warnings };
@@ -407,7 +407,7 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
   const ctx = canvas.getContext('2d')!; ctx.scale(S, S);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
-  ctx.fillText(`${id} · Körperfarbe · alle Kopfformen und Verformungen`, PAD, 3);
+  ctx.fillText(`${id} · body colour · all head shapes and deformations`, PAD, 3);
   const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   // Pattern checks raster on their own canvas: `probe` still holds the tile image until it is copied
   const inkProbe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -437,24 +437,24 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
       const bounds = x1 < 0 ? null : { x0: x0 - 150, y0: y0 - 260, x1: x1 - 150, y1: y1 - 260 };
       const facing = idx === 0 ? 1 : -1;
       const messages: string[] = [];
-      if (!bounds) messages.push('leere Fläche');
-      if (x0 <= 0 || y0 <= 0 || x1 >= 300 || y1 >= 300) messages.push('Körper berührt den Rasterrand');
-      if (escaped) messages.push(`${escaped} Materialpixel außerhalb der Körperkontur`);
+      if (!bounds) messages.push('empty area');
+      if (x0 <= 0 || y0 <= 0 || x1 >= 300 || y1 >= 300) messages.push('Body touches the grid edge');
+      if (escaped) messages.push(`${escaped} material pixels outside the body outline`);
       if (spec) {
         let visible = 0;
         for (let p = 0; p < painted.length; p += 4) if (Math.max(...[0, 1, 2].map(k => Math.abs(painted[p + k]! - plain[p + k]!))) > 16) visible++;
-        if (visible < PATTERN_VISIBLE_MIN) messages.push(`Muster kaum sichtbar (${visible} px)`);
+        if (visible < PATTERN_VISIBLE_MIN) messages.push(`Pattern barely visible (${visible} px)`);
         worstVisible = Math.min(worstVisible, visible);
         if (spec.layers.length) {
           const face = patternRaster(inkProbe, spec, state, shape, idx, true);
           let ink = 0;
           for (let p = 3; p < face.length; p += 4) if (face[p]! > 64) ink++;
           worstFace = Math.max(worstFace, ink);
-          if (ink > FACE_INK_LIMIT) messages.push(`${ink} Musterpixel im Gesichtsfenster`);
+          if (ink > FACE_INK_LIMIT) messages.push(`${ink} pattern pixels in the face window`);
           if (idx === 1 && state.sway === 0) {
             const fraction = colorMirrorFraction(patternRaster(inkProbe, spec, state, shape, 0, false), patternRaster(inkProbe, spec, state, shape, 1, false, true));
             worstMirror = Math.max(worstMirror, fraction);
-            if (mirrorFails(fraction)) messages.push(`Muster nicht gespiegelt (${(fraction * 100).toFixed(1)} %)`);
+            if (mirrorFails(fraction)) messages.push(`Pattern not mirrored (${(fraction * 100).toFixed(1)} %)`);
           }
         }
       }
@@ -471,13 +471,13 @@ function renderColorSheet(id: string, color: ColorName, doc: Document): SheetRes
     row++;
   }
   ctx.fillStyle = issues.length ? '#a12a1e' : '#333'; ctx.font = '10px sans-serif';
-  ctx.fillText(`${tiles.length} Körperraster · alpha > 0 · keine Randberührung`, PAD, metricY);
-  ctx.fillText('Material-Clipping: Vergleich mit demselben Körper ohne Farbeffekte', PAD, metricY + LABEL_H);
-  ctx.fillText(issues.length ? `${issues.length} Fehler; Details im Terminal` : 'Prüfung: ok · Material bleibt innerhalb der Körperkontur', PAD, metricY + 2 * LABEL_H);
+  ctx.fillText(`${tiles.length} body grids · alpha > 0 · no edge contact`, PAD, metricY);
+  ctx.fillText('Material clipping: compared with the same body without colour effects', PAD, metricY + LABEL_H);
+  ctx.fillText(issues.length ? `${issues.length} errors; details in the terminal` : 'Check: ok · material stays inside the body outline', PAD, metricY + 2 * LABEL_H);
   if (spec) {
-    ctx.fillText(`Gesichtsfenster: max ${worstFace} Musterpixel (Grenze ${FACE_INK_LIMIT})`, PAD, metricY + 3 * LABEL_H);
-    ctx.fillText(`Spiegelung Seite 1 gegen Seite 0: max ${(worstMirror * 100).toFixed(1)} % (Grenze 3 %)`, PAD, metricY + 4 * LABEL_H);
-    ctx.fillText(`Sichtbarkeit gegen Purist: min ${worstVisible} px (Grenze ${PATTERN_VISIBLE_MIN})`, PAD, metricY + 5 * LABEL_H);
+    ctx.fillText(`Face window: max ${worstFace} pattern pixels (limit ${FACE_INK_LIMIT})`, PAD, metricY + 3 * LABEL_H);
+    ctx.fillText(`Mirroring side 1 vs side 0: max ${(worstMirror * 100).toFixed(1)} % (limit 3 %)`, PAD, metricY + 4 * LABEL_H);
+    ctx.fillText(`Visibility vs Purist: min ${worstVisible} px (limit ${PATTERN_VISIBLE_MIN})`, PAD, metricY + 5 * LABEL_H);
   }
   return { canvas, issues, box, tiles, ...(spec ? { patternMetrics: { faceInk: worstFace, mirror: +worstMirror.toFixed(4), visible: worstVisible } } : {}) };
 }
@@ -495,7 +495,7 @@ function renderHeadShapeSheet(shapeId: string, doc: Document): SheetResult {
   const ctx = canvas.getContext('2d')!;
   ctx.scale(S, S); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
-  ctx.fillText(`${shapeId} · Kopfform · alle Hüte/Haare · Δ = sichtbare Konturpixel gegenüber plain`, PAD, 3);
+  ctx.fillText(`${shapeId} · head shape · all hats/hair · Δ = visible outline pixels vs plain`, PAD, 3);
   const probes = [doc.createElement('canvas'), doc.createElement('canvas')];
   probes.forEach(cv => { cv.width = TILE * S; cv.height = TILE * S; });
   const observations: HeadShapeObservation[] = [];
@@ -516,7 +516,7 @@ function renderHeadShapeSheet(shapeId: string, doc: Document): SheetResult {
       observations.push({ item: item?.id ?? '(frei)', state: state.label, facing: idx === 0 ? 1 : -1, exposedPixels });
       tile(ctx, x, y, item, shapeId, g, idx);
       ctx.fillStyle = '#555'; ctx.font = '10px sans-serif';
-      ctx.fillText(`${item?.id ?? 'frei'} ${idx === 0 ? '▶' : '◀'} ${state.label} Δ${exposedPixels}`, x, y + TILE + 2);
+      ctx.fillText(`${item?.id ?? 'none'} ${idx === 0 ? '▶' : '◀'} ${state.label} Δ${exposedPixels}`, x, y + TILE + 2);
     });
     y += rowH;
   }

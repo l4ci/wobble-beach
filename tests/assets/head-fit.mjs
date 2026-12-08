@@ -205,7 +205,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     assert.ok(fit.face.value <= 0.02, JSON.stringify(fit.face));
     for (const next of fit.next) {
       assert.equal(next.box.y1, 21, JSON.stringify(next));
-      assert.deepEqual(next.issues, ['ragt 2 px über den Slot-Rahmen nach unten']);
+      assert.deepEqual(next.issues, ['extends 2 px past the slot frame bottom']);
     }
     console.log(`aviatorcap resting-face overlap: ${fit.face.numerator}/${fit.face.denominator} px (${(fit.face.value * 100).toFixed(2)}%)`);
   });
