@@ -12,7 +12,7 @@ describe('VERSION', () => {
     '%s has the same version',
     (file) => {
       const pkg = JSON.parse(readFileSync(file, 'utf8')) as { version: string };
-      expect(pkg.version, `${file} weicht von VERSION ab`).toBe(version);
+      expect(pkg.version, `${file} differs from VERSION`).toBe(version);
     },
   );
 

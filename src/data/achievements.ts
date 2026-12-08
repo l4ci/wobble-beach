@@ -13,9 +13,9 @@ export type AchievementIconId = typeof ACHIEVEMENT_ICON_IDS[number];
 /** An achievement of the tier table (`data/achievement-tiers`, shared with the server) with its text and icon. */
 export interface AchievementDef extends AchievementTiers {
   ic: AchievementIconId;
-  /** Name in der aktiven Sprache (Getter, liest bei jedem Zugriff). */
+  /** Name in the active language (getter, reads on every access). */
   readonly name: string;
-  /** Stufen als [Schwelle, Titel in der aktiven Sprache] (Getter). */
+  /** Tiers as [threshold, title in the active language] (getter). */
   readonly tiers: [number, string][];
   fmt?: (v: number) => string;
 }
@@ -24,8 +24,8 @@ export interface AchievementDef extends AchievementTiers {
 const TIERS = new Map(ACH_TIERS.map(a => [a.id, a]));
 
 /**
- * Erfolg anlegen: Name und Stufentitel kommen als Getter aus dem Wörterbuch (`ach.<id>.name`, `ach.<id>.t<n>`); Schwellen,
- * Wert und Flags aus der Stufentabelle (`ACH_TIERS`). `titleOf` picks the title key per step when steps can drop out (sets);
+ * Defines an achievement: name and tier titles come as getters from the dictionary (`ach.<id>.name`, `ach.<id>.t<n>`); thresholds,
+ * value and flags come from the tier table (`ACH_TIERS`). `titleOf` picks the title key per step when steps can drop out (sets);
  * by default step i reads `t<i>`.
  */
 function def(id: string, ic: AchievementIconId, extra: { titleOf?: (n: number, i: number) => number; fmt?: (v: number) => string } = {}): AchievementDef {
@@ -39,7 +39,7 @@ function def(id: string, ic: AchievementIconId, extra: { titleOf?: (n: number, i
   };
 }
 
-// Erfolge mit Stufen: jede Stufe hat Schwelle und Titel; der Fortschritt zur nächsten Stufe wird angezeigt. Same ids and order
+// Achievements with tiers: each tier has a threshold and a title; progress to the next tier is shown. Same ids and order
 // as ACH_TIERS (tests/unit/data/achievements.test.ts).
 export const ACH: readonly AchievementDef[] = [
   def('games', 'achievement:ball'),
@@ -68,7 +68,7 @@ export const ACH: readonly AchievementDef[] = [
   def('rematch', 'achievement:cycle'),
   def('houserules', 'achievement:scroll'),
   def('newsreader', 'achievement:scroll'),
-  // Versteckte Erfolge: erscheinen erst nach dem Freischalten
+  // Hidden achievements: shown only once unlocked
   def('sun', 'achievement:sun'),
   def('logoball', 'achievement:ball'),
   def('turtle', 'achievement:turtle'),

@@ -131,7 +131,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     const backLabel = closeLabel($('m-back'));
     backLabel.setAttribute('data-i18n', backKey);
     backLabel.textContent = t(backKey);
-    // Eigener Modus (Lokal Coop und Bot); im Turnier-Match die Regeln des Laufs, gesperrt
+    // Custom mode (local co-op and bot); in a tournament match the rules of the run, locked
     const custom = s.custom, rules = runRules ?? custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
     chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => custom.on = v, rulesLocked);
@@ -143,12 +143,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => s.level = v, locked);
-    // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, vs Bot in den Profil-Einstellungen)
+    // Input rows: only in a tournament match (in co-op they sit in the slots, vs bot in the profile settings)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
-    $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs Bot: Gerät und Spieler kommen aus Profil/Einstellungen
+    $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs bot: device and player come from profile/settings
     const coop = layout.coopSlots;
-    if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen
-    // Solo: eine Spieler-Zeile (Profil oder Name)
+    if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // take over the device only on mode change/profile change
+    // Solo: one player row (profile or name)
     const p0 = view.soloProfile;
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
     $('r-prof2').hidden = true; $('r-name2').hidden = true;
@@ -157,7 +157,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('pf-edit1').hidden = p0 !== s.profile; $('pf-detach1').hidden = true;
     if (document.activeElement !== $('n-name1')) input('n-name1').value = s.playerNames[0];
     chips($('pf-pick1'), [], null, () => {});
-    // Lokal Coop: zwei Slots nebeneinander
+    // Local co-op: two slots side by side
     $('m-slots').hidden = !coop;
     const pool = ownedColors(ctx.session.profile);   // local rows offer only the host profile's colours
     if (coop) {
@@ -208,12 +208,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
       inputSelectionChips($('c-dev1'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderStep2(); }, () => !el.hidden && s.profile === profile && !ctx.query.twoHumans());
     } else concretePicker(0);
     concretePicker(1);
-    // Farben: Profilfarbe kommt aus dem Profil, der Solo-Bot ist immer zufällig.
-    // Bot vs Bot würfelt beim Spielstart (applyColors) und lässt die gespeicherte Wahl unberührt.
+    // Colours: the profile colour comes from the profile, the solo bot is always random.
+    // Bot vs bot rolls at game start (applyColors) and leaves the saved choice untouched.
     if (s.mode === 'bot') s.botColorChoice = 'random';
-    $('c-col1').parentElement!.style.display = layout.colorRow1 ? '' : 'none';          // Zeile Spieler 1
-    $('c-col2').parentElement!.style.display = layout.colorRow2 ? '' : 'none';     // Zeile Spieler 2 / Bot
-    $('c-col1').parentElement!.parentElement!.style.display = layout.colorSection ? '' : 'none';   // ganzer Farben-Abschnitt (Coop: in den Slots)
+    $('c-col1').parentElement!.style.display = layout.colorRow1 ? '' : 'none';          // row of player 1
+    $('c-col2').parentElement!.style.display = layout.colorRow2 ? '' : 'none';     // row of player 2 / bot
+    $('c-col1').parentElement!.parentElement!.style.display = layout.colorSection ? '' : 'none';   // the whole colours section (co-op: in the slots)
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
     chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });

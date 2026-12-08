@@ -40,7 +40,7 @@ export interface StatsHandle extends ScreenHandle {
   show(from: StatsFrom, tab: StatsTab): void;
   setTab(tab: StatsTab): void;
   tab(): StatsTab;
-  /** Who opened the screen; "Schließen" returns there. */
+  /** Who opened the screen; "Close" returns there. */
   from(): StatsFrom;
   onTabChange?: (tab: StatsTab) => void;
   /** Close cleanup when a route leaves the screen without its button. */
@@ -64,7 +64,7 @@ export interface StatsPorts {
   profileActions?: Pick<ProfileActions, 'claimAchievement'>;
 }
 
-/** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
+/** Statistics and achievements of the active profile as their own view: yellow title instead of a header, returns to the opener. */
 export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: StatsFrom) => void): StatsHandle {
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
@@ -117,7 +117,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     renderTitle();
   }
   function setTab(next: StatsTab): void {
-    if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Puristen-Modus: kein Erfolge-Tab
+    if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Purist mode: no achievements tab
     const changed = tab !== next;
     tab = next;
     // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.

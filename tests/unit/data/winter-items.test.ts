@@ -53,7 +53,7 @@ it('buys the winter collection in January and keeps it wearable after the season
       expect(sold([]).has(id)).toBe(false);
     }
     expect(buyStatus(profile, stats, id, july)).toMatchObject({ kind: 'season' });
-    expect(() => buy(profile, stats, id, july)).toThrow('Saison');
+    expect(() => buy(profile, stats, id, july)).toThrow('season');
     buy(profile, stats, id, january);
     expect(buyStatus(profile, stats, id, july)).toEqual({ kind: 'owned' });
     if (id.startsWith('color:')) expect(ownedColors(profile)).toContain('Schneemann');

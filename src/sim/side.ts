@@ -18,6 +18,6 @@ export function rallyFactor(touches: number): number {
 /** Difficulty of the current level; an invalid level is a configuration error. */
 export function difficultyOf(cfg: MatchConfig): Difficulty {
   const d = cfg.difficulty[cfg.level];
-  if (!d) throw new Error(`Ungültiges Level ${cfg.level}`);
+  if (!d) throw new Error(`Invalid level ${cfg.level}`);
   return d;
 }

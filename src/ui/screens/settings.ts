@@ -248,21 +248,21 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
     toggleSwitch($('c-show-owned'), s.showOwnedInShop, v => { s.showOwnedInShop = v; a.saveSettings(); }, { labelledBy: 'l-show-owned' });   // the shop reads it on its next render (#1967)
-    toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // An = nicht stumm
+    toggleSwitch($('c-sound'), !audio.muted, v => audio.muted = !v, { labelledBy: 'l-sound' });   // on = not muted
     volume.render(audio.volume, t('screens.settings.volume'));
     dropdown<PointSoundStyle>($('c-point-sound'), [
       { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
       { value: 'bell', label: t('screens.settings.pointSound.bell') },
       { value: 'bubup', label: t('screens.settings.pointSound.bubup') },
-    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); }, { labelledBy: 'l-point-sound' });   // Tippen spielt die Vorschau einmal
-    $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
+    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); }, { labelledBy: 'l-point-sound' });   // tapping plays the preview once
+    $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // only where the browser can vibrate
     toggleSwitch($('c-vib'), s.vibration, v => s.vibration = v, { labelledBy: 'l-vib' });
-    $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // nur auf Geräten mit Touch und nur bei gewähltem Touch
+    $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
     chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
-    for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // wie r-tj: nur auf Geräten mit Touch
+    for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
     toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); }, { labelledBy: 'l-tf' });
     toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); }, { labelledBy: 'l-ta' });
-    // Mehrfach-Schalter: jeder Chip an/aus
+    // Multi-switch: each chip on/off
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
     for (const k of FX_FLAG_ORDER) {

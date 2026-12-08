@@ -11,7 +11,7 @@ globalThis.addEventListener?.('pageshow', () => { leaving = false; });
 /** Error boundary: console for developers, a visible notice for players. Otherwise the page would stall with no menu and no message. */
 export function reportBootFailure(e: unknown): void {
   if (leaving) return;
-  console.error('Wobble Beach: Start fehlgeschlagen', e);
+  console.error('Wobble Beach: start failed', e);
   hideBootLoading();
   const box = document.createElement('div');
   box.id = 'boot-error';

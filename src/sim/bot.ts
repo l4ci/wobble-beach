@@ -25,13 +25,13 @@ const JUMP_BAND = [100, 170] as const;
 /** For the misread switches, a ball from the opponent whose flight peaks above LOB_APEX (px from the top; the court's top edge is 0) is a lob, one that peaks below FLAT_APEX a flat ball. */
 const LOB_APEX = -50, FLAT_APEX = 200;
 
-/** Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
+/** Hit plan per rally (distance to the ball sets the angle). One draw; with classic's weights 3:1:1 the same split as `floor(r * 5)` over flat, flat, flat, lob, wall. */
 export function pickPlan(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): void {
   const [flat, lob, wall] = botProfileOf(cfg, idx).planWeights, u = rng.next() * (flat + lob + wall);
   m.bots[idx].plan = u < flat ? 'flat' : u < flat + lob ? 'lob' : 'wall';
 }
 
-// Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
+// Rubber banding: the bot gets a little better when behind, a little worse when ahead
 export function rubber(m: MatchState, idx: Side): number { const d = m.score[idx] - m.score[opp(idx)]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
 
 /** Random life while the bot has nothing to chase: step offset range (px), frames between rolls (min + 0..span-1) and hop chance per roll. */
@@ -77,9 +77,9 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
     if (comingToMe) {
       // A feinting bot re-picks its plan at every look at the ball, so its stand-off, and with it its run, keeps changing (one draw each)
       if (d.feint) pickPlan(m, idx, cfg, rng);
-      // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
+      // Stand on the side of the ball away from the net so the hit goes to the opponent
       let off = d.planOff[PLAN_INDEX[bt.plan]];
-      if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
+      if (Math.abs(p.x - NET_X) < 90) off = 34;   // near the net: steeper over it
       bt.target = p.x + sg * off * reach + bt.noise;
       // Misread switches: the flight's apex (where the ball's speed upwards runs out; the same before and after it) tells a lob from a flat ball, and the bot stands off by the misjudged depth
       if ((d.lobMisread !== 0 || d.flatMisread !== 0) && ball.lastHitBy !== idx) {
@@ -93,7 +93,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const dx = bt.target - b.x;
   if (Math.abs(dx) > 4) { if (dx < 0) ctl.left = true; else ctl.right = true; }
 
-  // Springen, wenn der Ball in Reichweite von oben kommt; die Reichweite folgt der Sprungkraft (#1698)
+  // Jump when the ball comes in range from above; the range follows the jump power (#1698)
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y * k);
   if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
   if (timed) {

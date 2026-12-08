@@ -86,7 +86,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       (m.score ? `<div class="match-score">${esc(m.score)}</div>` : '') + `</div>`;
   }
   function renderTournament(): void {
-    relabel(tour);   // Rundennamen in der aktiven Sprache
+    relabel(tour);   // round names in the active language
     const R = tour.rounds.length, nm = upcomingMatch(tour);
     let html = '';
     tour.rounds.forEach((rd, r) => { html += `<div class="round"><h4>${roundName(r, R)}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>'; });

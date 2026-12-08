@@ -1,4 +1,4 @@
-# Vorlage: nach /etc/systemd/system/ kopieren, dann `systemctl enable --now wobble-healthcheck.timer`.
+# Template: copy to /etc/systemd/system/, then `systemctl enable --now wobble-healthcheck.timer`.
 [Unit]
 Description=Wobble Beach health ping every minute
 

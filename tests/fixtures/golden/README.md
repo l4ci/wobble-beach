@@ -62,11 +62,11 @@ event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test ch
 therefore describe the new physics; the "3 points for side 0, 1 for side 1" figure under bots-vs-bots is the
 pre-change run and no longer holds (the test checks events against score changes, not those counts).
 
-## Auto-Repeat beim Springen (#128)
-Bewusste Abweichung von Legacy: `controlFrom` setzt `Control.jump` aus `jumpPressed || jump`, ein gehaltenes `jump`
-springt also bei jeder Landung erneut. Die Fixtures bleiben byte-gleich: `rally-2p` setzt `jump` nur in Frames, in
-denen die Figur springen will (nahe am Ball), und die Bots-Fixtures nutzen eigene `Control`s ohne `controlFrom`.
-Ein Fixture mit gehaltenem Sprung am Boden müsste neu erzeugt werden (eigener Commit).
+## Auto-repeat when jumping (#128)
+Intended deviation from legacy: `controlFrom` sets `Control.jump` from `jumpPressed || jump`, so a held `jump`
+jumps again on every landing. The fixtures stay byte-identical: `rally-2p` sets `jump` only in frames in which
+the figure wants to jump (near the ball), and the bots fixtures use their own `Control`s without `controlFrom`.
+A fixture with a jump held on the ground would have to be regenerated (own commit).
 
 ## Between-set break (#287)
 The multi-set transition intentionally differs from legacy: 30 entrance ticks followed by four

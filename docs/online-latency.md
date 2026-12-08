@@ -1,9 +1,7 @@
-<a id="vorhersage-bei-hoher-latenz"></a>
 # Prediction at high latency
 
 [Online](online.md) · [Issue #1880](https://github.com/l4ci/wobble-beach/issues/1880)
 
-<a id="wiederholen"></a>
 ## Reproduce
 
 ```sh
@@ -16,7 +14,6 @@ Unchanged `delayFor` selects three buffer ticks for initial 60 ms RTT, four for 
 
 Players reverse every 45 ticks and jump every 70; player two is offset 37 ticks, matching #829/#909 inputs. All runs use normal speed, online rules, five sets and sim seed 1; none may end early. After measurement, remaining input drains until both peers confirm matching checksums at one checkpoint. Drain time is excluded.
 
-<a id="messgrößen"></a>
 ## Metrics
 
 - Corrections/peer-minute: mean of both `netStats().corrections` counters per network minute. A runner call counts once when predicted inputs change, including invisible changes and multiple corrected inputs.
@@ -25,14 +22,12 @@ Players reverse every 45 ticks and jump every 70; player two is offset 37 ticks,
 
 `[#1880]` JSON lines also contain per-peer counters, observed RTT, waits, prediction depth and common checkpoint.
 
-<a id="entscheidung-für-1880"></a>
 ## Decision for #1880
 
 The fixed 2-4-tick buffer stays. Above 120 ms it cannot prevent all prediction, so corrections appear at 200 and 300 ms; eight prediction ticks prevent stalls in every profile of the repro. "Insufficient buffer" here means corrections, without measured freezes.
 
 The added input delay and the benefit of larger or adaptive buffers were not compared, so #829's evidence requirement for incompatible changes is unmet. Any proposal needs a separate issue that compares correction distance, stalls and input delay with this repro. Adaptive buffering also needs a peer-agreed effective tick and log verification. The repro changes neither buffer, wire format nor DataChannel.
 
-<a id="grenzen"></a>
 ## Limits
 
 Deterministic model measurements isolate latency/buffering from local frame stalls, loss and retransmission; they measure neither browser/SCTP behavior nor input-to-display latency. Asymmetric paths, mobile burst jitter and other speeds are unrepresented. Maximum correction applies only to these inputs, with no general upper bound. Real DataChannel measurements with loss remain [#909](https://github.com/l4ci/wobble-beach/issues/909).

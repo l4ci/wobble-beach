@@ -200,7 +200,6 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | skisuit | body | 240 | Starfish | ![skisuit](../item-images/skisuit.png) | – | – |
 | penguincostume | body | 440 | Pearl | ![penguincostume](../item-images/penguincostume.png) | – | – |
 
-<a id="level-belohnungen"></a>
 ## Level rewards
 
 Level-only parts, never sold (see levels.md).
@@ -212,7 +211,6 @@ Level-only parts, never sold (see levels.md).
 | wizard:gold | 15 | ![wizard:gold](../item-images/wizard%253Agold.png) |
 | crown:gold | 20 | ![crown:gold](../item-images/crown%253Agold.png) |
 
-<a id="körperfarben"></a>
 ## Body colors
 
 Snowman has grainy snow material; disabling color effects shows its base color. Winter-only purchase; ownership/equipment persist.
@@ -244,7 +242,6 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Lebkuchen | gingerbread | 230 | christmas | ![color:Lebkuchen](../item-images/color%253ALebkuchen.png) |
 | color:Raureif | frostedice | 230 | winter | ![color:Raureif](../item-images/color%253ARaureif.png) |
 
-<a id="bälle"></a>
 ## Balls
 
 Balls are separate equipment per profile. Renderer indices preserve historical saves/replays. Purchases use character-item gold/ownership rules.

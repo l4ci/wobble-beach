@@ -27,7 +27,7 @@ describe('winter present ball', () => {
       expect(stats.gold).toBe(0);
       expect(p.inventory).toContain('ball:present');
     } else {
-      expect(() => buy(p, stats, 'ball:present', seasons)).toThrow('außerhalb der Saison');
+      expect(() => buy(p, stats, 'ball:present', seasons)).toThrow('out of season');
       expect(stats.gold).toBe(110);
       expect(p.inventory).not.toContain('ball:present');
     }

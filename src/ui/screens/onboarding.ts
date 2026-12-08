@@ -73,7 +73,7 @@ export interface OnboardingHandle extends ScreenHandle {
   readonly previewColor: ColorName | null;
   /** The visible view inside the card; the attract match runs behind the start and login views (#1240). */
   readonly view: OnboardView;
-  /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
+  /** Tilt was denied: a draft with "tilt" becomes touch. */
   demoteTilt(): void;
 }
 

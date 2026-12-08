@@ -43,7 +43,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 
 export { INVENTORY_DEF } from './defs';
 
-/** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
+/** render() hides tabs without items (empty when a slot has no items). */
 export const SLOTS = CATEGORY_TABS;
 
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
@@ -66,11 +66,11 @@ function fitCells(count: number, width: number, height: number, minimum: number,
   return { columns, size: Math.max(minimum, Math.floor(best)) };
 }
 
-/** Tabs der Kategorie-Zeile; leere Slots fehlen. */
+/** Tabs of the category row; empty slots are left out. */
 const visibleCategories = (): CosmeticCategory[] =>
   SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
 
-/** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
+/** Tile name of a part; "bumps/smooth" only for head shapes, else the item name (unknown: the part id). */
 function partLabel(part: string): string {
   const key = part === 'bumps' || part === 'plain' ? headShapeKey(part) : itemPartKey(part);
   const v = t(key);
@@ -108,16 +108,16 @@ export interface InventoryPorts {
   sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'>;
 }
 
-/** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
+/** Wardrobe: categories and tile grid; equipping acts at once on the menu figure and is saved at once. */
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   const legend = rarityLegend($('inv-rarity-help'));
-  let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
+  let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
 
-  /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
+  /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
@@ -272,7 +272,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
   }
   new ResizeObserver(sizeGrid).observe($('inv-grid'));
-  /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
+  /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
     cat = visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
@@ -356,8 +356,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const id = preview; if (!id || act.action !== 'buy') return;
     const finish = (bought: boolean): void => {
       preview = null;
-      // Nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin).
-      // Eine gekaufte Farbe zieht buyItem selbst an.
+      // Equip only if the purchase worked (equip also resets the figure to the saved skin).
+      // buyItem equips a bought colour itself.
       if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);
       else ctx.profileActions.clearPreview();
       render();

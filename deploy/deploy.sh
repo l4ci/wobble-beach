@@ -24,7 +24,7 @@ SERVICES=(api web)   # Order: API first (see docs/deploy.md)
 
 dc() { docker compose -f "$COMPOSE_FILE" "$@"; }
 log() { printf '[deploy] %s\n' "$*"; }
-die() { printf '[deploy] FEHLER: %s\n' "$*" >&2; exit 1; }
+die() { printf '[deploy] ERROR: %s\n' "$*" >&2; exit 1; }
 
 # Reads exactly one key from deploy/.env without sourcing or printing the file.
 env_value() {
@@ -41,7 +41,7 @@ env_value() {
 # (mode 600) under $ENV_BACKUP_DIR, then replaces the file atomically (write a sibling file, then mv).
 set_env_value() { # <key> <value>
   local key="$1" value="$2" tmp bak
-  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE is missing"
   if [ -n "$(grep -E "^${key}=" "$ENV_FILE" || true)" ] && [ "$(env_value "$key" "")" = "$value" ]; then
     return 0   # unchanged: no writes, no new backup
   fi
@@ -73,15 +73,15 @@ image_build_id() { # <image-ref>
 apply_build_ids() { # <web-image-ref or empty>
   local id=""
   if [ "$(env_value SIGNAL_BUILD_GUARD on)" = "off" ]; then
-    log "Quick-Match-Schutz aus (SIGNAL_BUILD_GUARD=off): SIGNAL_BUILD_IDS wird geleert"
+    log "quick-match guard off (SIGNAL_BUILD_GUARD=off): clearing SIGNAL_BUILD_IDS"
   elif [ -z "${1:-}" ]; then
-    log "kein Web-Image: SIGNAL_BUILD_IDS wird geleert"
+    log "no web image: clearing SIGNAL_BUILD_IDS"
   else
     id="$(image_build_id "$1")"
     if [ -z "$id" ]; then
-      log "Web-Image $1 traegt keine Build-ID (altes Image): SIGNAL_BUILD_IDS wird geleert"
+      log "web image $1 has no build ID (old image): clearing SIGNAL_BUILD_IDS"
     else
-      log "SIGNAL_BUILD_IDS wird auf Build-ID $id gesetzt"
+      log "setting SIGNAL_BUILD_IDS to build ID $id"
     fi
   fi
   set_env_value SIGNAL_BUILD_IDS "$id"
@@ -90,7 +90,7 @@ apply_build_ids() { # <web-image-ref or empty>
 # Rejects an empty database password and the placeholder from deploy/.env.example (#1867). Never prints the value.
 require_db_password() {
   case "$(env_value POSTGRES_PASSWORD "")" in
-    ""|change-me) die "POSTGRES_PASSWORD in $ENV_FILE ist leer oder der Platzhalter aus deploy/.env.example; ein eigenes Passwort eintragen" ;;
+    ""|change-me) die "POSTGRES_PASSWORD in $ENV_FILE is empty or the placeholder from deploy/.env.example; set your own password" ;;
   esac
 }
 
@@ -119,12 +119,12 @@ wait_healthy() {
   local svc="$1" waited=0
   while ! service_healthy "$svc"; do
     if [ "$waited" -ge "$HEALTH_TIMEOUT" ]; then
-      log "$svc nicht gesund nach ${HEALTH_TIMEOUT}s"
+      log "$svc not healthy after ${HEALTH_TIMEOUT}s"
       return 1
     fi
     sleep 3; waited=$((waited + 3))
   done
-  log "$svc gesund"
+  log "$svc healthy"
 }
 
 # --- Rollback images ---------------------------------------------------------
@@ -140,41 +140,41 @@ prune_rollback_tags() { # <image-name>; removes only tags, never the running ima
 
 restore_service() { # <service> <image-name> <tag>
   local svc="$1" name="$2" tag="$3"
-  log "setze $svc auf $name:$tag zurueck"
+  log "resetting $svc to $name:$tag"
   docker tag "$name:$tag" "$name:latest"
   dc up -d --no-deps --no-build --force-recreate "$svc"
 }
 
 # --- Commands ----------------------------------------------------------------
 cmd_edge_diff() {
-  [ -r "$EDGE_SNIPPET" ] || die "$EDGE_SNIPPET nicht lesbar (nur auf Eve ausfuehren)"
+  [ -r "$EDGE_SNIPPET" ] || die "$EDGE_SNIPPET is not readable (run on Eve only)"
   if diff -u "$EDGE_SNIPPET" "$REPO/deploy/caddy/wobble-beach.fun.caddy"; then
-    log "Edge-Snippet stimmt mit dem Repository ueberein"
+    log "edge snippet matches the repository"
   else
-    die "Edge-Snippet weicht ab (Diff oben). Es wurde nichts geaendert."
+    die "edge snippet differs (diff above). Nothing was changed."
   fi
 }
 
 cmd_rollback() {
   local svc cid name tag
-  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE is missing"
   # First the build ID of the web image being rolled back to (before recreating `api`).
   cid="$(container_of web)"
-  [ -n "$cid" ] || die "kein Container fuer web"
+  [ -n "$cid" ] || die "no container for web"
   name="$(image_name_of "$cid")"
   tag="$(latest_rollback_tag "$name")"
-  [ -n "$tag" ] || die "kein Rollback-Image fuer $name"
+  [ -n "$tag" ] || die "no rollback image for $name"
   apply_build_ids "$name:$tag"
   for svc in "${SERVICES[@]}"; do
     cid="$(container_of "$svc")"
-    [ -n "$cid" ] || die "kein Container fuer $svc"
+    [ -n "$cid" ] || die "no container for $svc"
     name="$(image_name_of "$cid")"
     tag="$(latest_rollback_tag "$name")"
-    [ -n "$tag" ] || die "kein Rollback-Image fuer $name"
+    [ -n "$tag" ] || die "no rollback image for $name"
     restore_service "$svc" "$name" "$tag"
-    wait_healthy "$svc" || die "$svc nach Rollback nicht gesund"
+    wait_healthy "$svc" || die "$svc not healthy after rollback"
   done
-  log "Rollback fertig. Bei Datenformat-Aenderungen docs/deploy.md beachten."
+  log "Rollback done. For data format changes, see docs/deploy.md."
 }
 
 cmd_deploy() {
@@ -184,18 +184,18 @@ cmd_deploy() {
       --no-pull) pull=0 ;;
       --no-rollback) rollback=0 ;;
       --no-migrate) migrate=0 ;;
-      *) die "unbekannte Option: $arg" ;;
+      *) die "unknown option: $arg" ;;
     esac
   done
 
-  command -v docker >/dev/null || die "docker fehlt"
-  [ -r "$ENV_FILE" ] || die "$ENV_FILE fehlt"
+  command -v docker >/dev/null || die "docker is missing"
+  [ -r "$ENV_FILE" ] || die "$ENV_FILE is missing"
   require_db_password
   exec 9>"${TMPDIR:-/tmp}/wobble-beach-deploy.lock"
-  flock -n 9 || die "ein anderes Deployment laeuft"
+  flock -n 9 || die "another deployment is running"
 
   # `db` must be running; the script never starts or changes it.
-  [ -n "$(dc ps -q --status running db)" ] || die "Container db laeuft nicht"
+  [ -n "$(dc ps -q --status running db)" ] || die "container db is not running"
 
   local stamp branch
   stamp="$(date -u +%Y%m%d-%H%M%S)"
@@ -207,13 +207,13 @@ cmd_deploy() {
   for svc in "${SERVICES[@]}"; do
     cid="$(container_of "$svc")"
     if [ -z "$cid" ]; then
-      log "$svc: kein laufender Container, kein Rollback-Image"
+      log "$svc: no running container, no rollback image"
       continue
     fi
     image="$(image_id_of "$cid")"
     if ! docker image inspect "$image" >/dev/null 2>&1; then
-      log "$svc: kein Rollback-Image (laufendes Image $image nicht verfuegbar)"
-      [ "$rollback" -eq 0 ] || die "$svc: Deployment ohne Rollback-Image abgebrochen (vorher von Hand gebaut? Das Skript baut selbst); bewusst --no-rollback verwenden"
+      log "$svc: no rollback image (running image $image not available)"
+      [ "$rollback" -eq 0 ] || die "$svc: deployment without rollback image aborted (built by hand before? The script builds itself); use --no-rollback on purpose"
       continue
     fi
     rollback_image[$svc]="$image"
@@ -223,13 +223,13 @@ cmd_deploy() {
   # 1. Git: tag the current state, then fast-forward. No checkout, no detached HEAD.
   cd "$REPO"
   branch="$(git symbolic-ref --short -q HEAD || true)"
-  [ "$branch" = "main" ] || die "Repository steht auf '${branch:-detached HEAD}', erwartet main (git checkout main)"
+  [ "$branch" = "main" ] || die "repository is on '${branch:-detached HEAD}', expected main (git checkout main)"
   git tag "deploy-$stamp"
-  log "Tag deploy-$stamp auf $(git rev-parse --short HEAD)"
+  log "tag deploy-$stamp on $(git rev-parse --short HEAD)"
   if [ "$pull" -eq 1 ]; then
     git fetch --quiet origin main
     git merge --ff-only --quiet origin/main
-    log "Stand $(git rev-parse --short HEAD)"
+    log "now at $(git rev-parse --short HEAD)"
   fi
 
   # 2. Keep running images as rollback targets (tag the image, no rebuild needed). Must precede the build:
@@ -240,7 +240,7 @@ cmd_deploy() {
     name="${rollback_name[$svc]}"
     docker tag "${rollback_image[$svc]}" "$name:rollback-$stamp"
     prev_name[$svc]="$name"
-    log "$svc: Rollback-Image $name:rollback-$stamp"
+    log "$svc: rollback image $name:rollback-$stamp"
   done
 
   # 3. Build. If it fails, everything still runs unchanged.
@@ -256,23 +256,23 @@ cmd_deploy() {
     local rc=0 step
     "$HERE/migrate.sh" || rc=$?
     if [ "$rc" -ne 0 ]; then
-      if [ "$rc" -eq 3 ]; then step="Dump"; else step="Migration"; fi
+      if [ "$rc" -eq 3 ]; then step="dump"; else step="migration"; fi
       for svc in "${SERVICES[@]}"; do
         name="${prev_name[$svc]:-}"
         [ -n "$name" ] || continue
         { docker tag "$name:rollback-$stamp" "$name:latest" && docker rmi "$name:rollback-$stamp" >/dev/null; } ||
-          log "WARNUNG: $svc: $name:rollback-$stamp nicht aufgeraeumt"
+          log "WARNING: $svc: $name:rollback-$stamp not cleaned up"
       done
-      die "$step fehlgeschlagen (migrate.sh Code $rc); alte Container laufen weiter (Ausgabe von migrate.sh oben)"
+      die "$step failed (migrate.sh code $rc); old containers keep running (migrate.sh output above)"
     fi
   else
-    log "Migration uebersprungen (--no-migrate)"
+    log "migration skipped (--no-migrate)"
   fi
 
   # 3b. Set the quick-match list to the new client's build ID before recreating `api`.
   local web_image
   web_image="$(dc config --images 2>/dev/null | grep -E -- '-web(:|$)' | head -n 1 || true)"
-  [ -n "$web_image" ] || die "Name des Web-Images nicht ermittelbar"
+  [ -n "$web_image" ] || die "cannot determine the web image name"
   apply_build_ids "$web_image"
 
   # 4. Recreate and check, API before web.
@@ -289,15 +289,15 @@ cmd_deploy() {
     done
     # Only Wobble builds on Eve: old build cache may be removed host-wide. Restrict images
     # to the Compose project name; tagged images stay.
-    docker builder prune -f --keep-storage 4GB || log "WARNUNG: Build-Cache nicht bereinigt"
-    docker image prune -f --filter label=com.docker.compose.project=wobble-beach || log "WARNUNG: Wobble-Images nicht bereinigt"
-    log "Deployment fertig (Tag deploy-$stamp)"
+    docker builder prune -f --keep-storage 4GB || log "WARNING: build cache not pruned"
+    docker image prune -f --filter label=com.docker.compose.project=wobble-beach || log "WARNING: Wobble images not pruned"
+    log "deployment done (tag deploy-$stamp)"
     return 0
   fi
 
-  log "$failed fehlgeschlagen"
+  log "$failed failed"
   if [ "$rollback" -eq 0 ]; then
-    die "Rollback uebersprungen (--no-rollback)"
+    die "rollback skipped (--no-rollback)"
   fi
   # The quick-match list follows the client being rolled back to.
   if [ -n "${prev_name[web]:-}" ]; then apply_build_ids "${prev_name[web]}:rollback-$stamp"; else apply_build_ids ""; fi
@@ -306,11 +306,11 @@ cmd_deploy() {
   for ((i = ${#recreated[@]} - 1; i >= 0; i--)); do
     svc="${recreated[$i]}"
     if [ -n "${prev_name[$svc]:-}" ]; then
-      restore_service "$svc" "${prev_name[$svc]}" "rollback-$stamp" || log "Rollback von $svc fehlgeschlagen"
-      wait_healthy "$svc" || log "$svc nach Rollback nicht gesund, manuell pruefen"
+      restore_service "$svc" "${prev_name[$svc]}" "rollback-$stamp" || log "rollback of $svc failed"
+      wait_healthy "$svc" || log "$svc not healthy after rollback, check by hand"
     fi
   done
-  die "Deployment zurueckgerollt auf Stand deploy-$stamp; angewendete Migrationen bleiben in der Datenbank. Ursache in 'docker compose logs $failed' suchen"
+  die "deployment rolled back to deploy-$stamp; applied migrations stay in the database. Find the cause in 'docker compose logs $failed'"
 }
 
 # Sourceable for tests (tests/unit/deploy); commands run only on direct invocation.
@@ -321,5 +321,5 @@ case "${1:-deploy}" in
   rollback) cmd_rollback ;;
   edge-diff) cmd_edge_diff ;;
   --no-pull|--no-rollback|--no-migrate) cmd_deploy "$@" ;;
-  *) die "Verwendung: deploy.sh [deploy] [--no-pull] [--no-rollback] [--no-migrate] | rollback | edge-diff" ;;
+  *) die "usage: deploy.sh [deploy] [--no-pull] [--no-rollback] [--no-migrate] | rollback | edge-diff" ;;
 esac

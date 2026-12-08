@@ -31,7 +31,6 @@ Older clients cannot read catalogue version 2. Locally, strict parsing rejects t
 
 Rollback: `questEventAt` in `src/profile/quest-catalogue.ts` controls new W15 draws on client/server. Returning `null` restores version 1 draws; stored W15 remains readable, progresses and pays until its deadline. Never redeploy pre-#1586 code while version 2 states exist: its server ignores event deadlines and its clients cannot load them. Additive migration 039 remains.
 
-<a id="speicherung-und-synchronisation"></a>
 ## Storage and sync
 
 Optional `ProfileStats.quests` shares `stats:<profileId>` with `gold`/`goldEarned`. Completed quests carry `quest:<Quest-ID>` receipts; completed progress and receipt belong together. Progress, receipt and gold save atomically. Redelivery/retried failed writes never pay twice.
@@ -40,7 +39,6 @@ Absent fields stay absent until activation; old saves are not proactively rewrit
 
 Sync transfers saved quest state. Offline devices may diverge; conflicts use the existing whole-save choice, keeping gold/receipts together without adding progress or balances across saves. Selected credited quests never repay. This extra stats field never resets guest outbox, cursor or pending changes.
 
-<a id="serverquests-schatten"></a>
 ## Server quests
 
 Signed-in profiles have server quest state using the same rules: server time, saved timezone/inventory, verified-match progress, and W01 visit days solely from server visit events. Completed quests await claim (#1408). `POST /account/quests/claim` pays once per receipt, only for current-period quests completed in server state. With the live economy (`ECONOMY_LIVE=1`, in production since 2026-11-26) the server state is authoritative and the client shows it. A parity test (`packages/server/test/quest-parity.test.ts`) runs identical visits/matches for one week, claiming each quest on completion, and requires identical quests, progress and receipts on client and server. Storage/lock order: [Accounts](accounts.md).

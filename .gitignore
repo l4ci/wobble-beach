@@ -40,10 +40,10 @@ tests/fixtures/legacy-harness.html
 
 # Deploy secrets
 deploy/.env
-# Sicherungen und temporäre Dateien von deploy/.env; die Vorlage bleibt versioniert.
+# Backups and temporary files of deploy/.env; the template stays versioned.
 deploy/.env.*
 !deploy/.env.example
 
-# Kontaktbögen (pnpm asset:sheet), Scratch
+# Contact sheets (pnpm asset:sheet), scratch
 tmp/
 coverage/

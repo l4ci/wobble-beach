@@ -36,7 +36,7 @@ export const switchOptions = (): { value: boolean; label: string }[] => [{ value
 export const LOCK_MARK = `<span class="lockmark" aria-hidden="true">${icon('mark:lock', marks)}</span>`;
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => {
-  if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
+  if (values.length !== labels.length) throw new Error(`labeled: ${values.length} values, ${labels.length} labels`);
   return values.map((value, i) => {
     const label = labels[i];
     return { value, ...(typeof label === 'string' ? { label } : label) };

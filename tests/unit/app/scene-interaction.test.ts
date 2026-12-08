@@ -93,9 +93,9 @@ describe('sceneClick', () => {
     expect(secret).toHaveBeenCalledWith('deadball');
   });
   it.each([
-    ['ohne Profil', { profile: null }, NET_X],
+    ['no profile', { profile: null }, NET_X],
     ['bei offenem Menü', { menuOpen: true }, NET_X],
-    ['ohne Treffer', {}, 5],
+    ['no hit', {}, 5],
   ])('%s does nothing', (_n, o, x) => {
     const { s, secret } = mk(o);
     s.sceneClick(x, NET_TOP + 20);

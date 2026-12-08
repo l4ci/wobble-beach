@@ -459,7 +459,7 @@ const expectAwardsClearOfButtons = async (page: Page) => {
     return { cards: cards.length, gap: top - bottom, btnBottom: Math.max(...btns.map(b => b.getBoundingClientRect().bottom)), vh: innerHeight };
   });
   if (r.cards && r.gap < 8) throw new Error(`Karten überdecken Buttons: Abstand ${r.gap}px`);
-  if (r.btnBottom > r.vh) throw new Error('Buttons ragen aus dem Viewport');
+  if (r.btnBottom > r.vh) throw new Error('Buttons extend beyond the viewport');
 };
 
 const openShop = async (page: Page) => {
@@ -1146,7 +1146,7 @@ export const SCENARIOS: Scenario[] = [
       await expectShown(page, '#gameover');
       // The tap fades the hint out via inline opacity; without a tap (e.g. after reload) the overlay must hide it itself
       await page.evaluate(() => { document.getElementById('help')!.style.opacity = ''; });
-      if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help ist auf dem Game-Over-Screen sichtbar');
+      if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help is visible on the game-over screen');
       await tick(page, 100);
       await finishAnimations(page);
       await expectAwardsClearOfButtons(page);

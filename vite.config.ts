@@ -42,7 +42,7 @@ function buildIdFilePlugin(id: string): Plugin {
   };
 }
 
-/** Setzt `%VERSION%` in index.html aus der Datei `VERSION` (Dev und Build). */
+/** Sets `%VERSION%` in index.html from the `VERSION` file (dev and build). */
 function versionPlugin(): Plugin {
   return {
     name: 'wobble-version',

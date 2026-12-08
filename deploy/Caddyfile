@@ -1,8 +1,8 @@
 {
-	# Der Edge-Caddy sitzt davor: seinen X-Forwarded-For behalten (sonst ersetzt Caddy ihn durch die Edge-Adresse und alle /preview-Aufrufe teilen sich ein IP-Budget der API).
+	# The edge Caddy sits in front: keep its X-Forwarded-For (otherwise Caddy replaces it with the edge address and all /preview calls share one IP budget of the API).
 	servers {
 		trusted_proxies static private_ranges
-		# Langsame oder hängende Clients begrenzen. Kein write-Timeout: der Signaling-WebSocket bleibt offen (Ping alle 10 s).
+		# Limit slow or hanging clients. No write timeout: the signalling WebSocket stays open (ping every 10 s).
 		timeouts {
 			read_header 10s
 			read_body 60s
@@ -11,49 +11,49 @@
 	}
 }
 
-# Default :80 (Klartext, jeder Host): TLS terminiert der Edge-Caddy des Hosts.
+# Default :80 (plain text, any host): the host's edge Caddy terminates TLS.
 {$SITE_ADDRESS::80} {
-	# In Anführungszeichen: ein Pfad mit Leerzeichen (Checkout für Tests) bleibt ein Argument.
+	# Quoted: a path with spaces (checkout for tests) stays one argument.
 	root * "{$WEB_ROOT:/srv}"
 	encode gzip zstd
 
-	# Der Edge setzt dieselben Header. Die CSP wird durchgesetzt; Begründung in docs/deploy.md.
+	# The edge sets the same headers. The CSP is enforced; reasons in docs/deploy.md.
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-OiGVYF+gcrW5Y8X9KlF3seQeilgb5A5kf1yxAkvV7kU=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-elT9fsc0+yDxE+K6pBZg5BC/xcgFM+jX7vHQeaOGvPc=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		X-Frame-Options DENY
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=()"
 		Cross-Origin-Opener-Policy same-origin
 	}
 
-	# Die Schreibweise .../index.html ist eine doppelte URL (#2133): ein 301 aufs Verzeichnis, Query bleibt. /api/* ist ausgenommen.
-	# Nur sichere Zeichen und keine leeren Segmente: der dekodierte Pfad landet in Location, und `\`, TAB oder `//`
-	# machten daraus eine Weiterleitung auf einen fremden Host. Alles andere fällt durch (404).
+	# The spelling .../index.html is a duplicate URL (#2133): a 301 to the directory, query kept. /api/* is excluded.
+	# Only safe characters and no empty segments: the decoded path ends up in Location, and `\`, TAB or `//`
+	# would turn it into a redirect to a foreign host. Everything else falls through (404).
 	@indexhtml {
 		path_regexp indexhtml ^(/(?:[A-Za-z0-9._~-]+/)*)index\.html$
 		not path /api/*
 	}
 	redir @indexhtml {re.indexhtml.1}{?query} permanent
 
-	# /api/* geht ohne Präfix an den api-Container (/api/sync -> /sync).
+	# /api/* goes to the api container without the prefix (/api/sync -> /sync).
 	handle_path /api/* {
-		# Größte Anfrage der API: Konto-Sicherung mit 3 MiB; 4 MiB lassen Luft darüber.
+		# Largest API request: account backup with 3 MiB; 4 MiB leaves room above it.
 		request_body {
 			max_size 4MB
 		}
 		reverse_proxy {$API_UPSTREAM:api:3000}
 	}
 
-	# Link-Preview-Crawler auf `/{de,en,es,it,fr,pl,tr,da}/?room=CODE` (auch alte Root-Links) bekommen die OG-Tags des Raums von der API (/preview).
-	# Browser laden unverändert die SPA. Neue Crawler gehören in diese Liste.
+	# Link-preview crawlers on `/{de,en,es,it,fr,pl,tr,da}/?room=CODE` (also old root links) get the room's OG tags from the API (/preview).
+	# Browsers load the SPA unchanged. New crawlers belong in this list.
 	@preview {
 		path / /de/ /en/ /es/ /it/ /fr/ /pl/ /tr/ /da/
 		query room=*
 		header_regexp ua User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|Discordbot|Slackbot|LinkedInBot|Applebot|SkypeUriPreview|redditbot|Mastodon|Signal)
 	}
 	handle @preview {
-		# Platzhalter werden nicht URL-kodiert (#1867): nur ein wohlgeformter Code (Alphabet wie ROOM_CODE_ALPHABET,
-		# Länge ROOM_CODE_LENGTH; die API macht Großbuchstaben daraus) geht als `room` weiter, sonst kämen eigene Parameter dazu.
-		# Alles andere bekommt die allgemeine Preview ohne `room`. `path` ist durch @preview auf die Liste oben beschränkt.
+		# Placeholders are not URL-encoded (#1867): only a well-formed code (alphabet as ROOM_CODE_ALPHABET,
+		# length ROOM_CODE_LENGTH; the API upper-cases it) passes on as `room`, otherwise extra parameters could be added.
+		# Everything else gets the general preview without `room`. `path` is restricted to the list above by @preview.
 		@roomcode expression `{query.room}.matches('^(?i)[A-HJ-NP-Z2-9]{4}$')`
 		rewrite @roomcode /preview?room={query.room}&path={path}
 		rewrite * /preview?path={path}
@@ -66,18 +66,18 @@
 	@index path / /index.html /de/ /en/ /es/ /it/ /fr/ /pl/ /tr/ /da/ /de/index.html /en/index.html /es/index.html /it/index.html /fr/index.html /pl/index.html /tr/index.html /da/index.html
 	header @index Cache-Control "no-cache"
 
-	# Impressum und Datenschutz (#1378): statische Seiten aus public/, revalidiert, damit ein korrigierter Rechtstext sofort gilt.
+	# Imprint and privacy (#1378): static pages from public/, revalidated so a corrected legal text applies at once.
 	@legal path /impressum/ /datenschutz/ /imprint/ /privacy/ /impressum/index.html /datenschutz/index.html /imprint/index.html /privacy/index.html
 	header @legal Cache-Control "no-cache"
 
-	# robots.txt und sitemap.xml (#2129) wie die übrigen festen Namen: ein Tag, danach revalidiert.
+	# robots.txt and sitemap.xml (#2129) like the other fixed names: one day, then revalidated.
 	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png /robots.txt /sitemap.xml
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 
 	file_server
 
-	# Unbekannte Pfade: statische Wobble-Beach-Seite (public/404.html) mit Status 404, ohne SPA-Start.
-	# Antworten der API (/api/*) und der Preview kommen vom Upstream und laufen nicht hierdurch.
+	# Unknown paths: static Wobble Beach page (public/404.html) with status 404, no SPA start.
+	# Responses of the API (/api/*) and the preview come from the upstream and do not pass through here.
 	handle_errors {
 		@notfound expression {err.status_code} == 404
 		handle @notfound {

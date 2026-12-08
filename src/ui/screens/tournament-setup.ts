@@ -84,7 +84,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const q = p || s.profile!;
     return { name: q.name, color: q.color, device: effectiveDevice(ctx.query.inputSelection(q.id)[0], ctx.query.tiltDenied), stats: newPlayerStats(), profileId: q.id };
   }
-  function syncTourProfile(): void {   // Profil-Slots mit den aktuellen Profildaten abgleichen; gelöschte Profile lösen
+  function syncTourProfile(): void {   // sync profile slots with the current profile data; deleted profiles release
     for (const pl of tour.players) {
       pl.profileId = resolveActiveRef(pl.profileId, s.profile ? s.profile.id : null);
       if (!pl.profileId) continue;

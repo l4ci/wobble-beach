@@ -154,7 +154,7 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
       const r = t.run('--no-pull');
       expect(r.status, r.out).toBe(1);
       expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
-      expect(r.out).not.toContain('Deployment fertig');
+      expect(r.out).not.toContain('deployment done');
       if (!scenario.failBuild) expect(t.calls()).toContain('--force-recreate');
     },
   );
@@ -163,7 +163,7 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const t = setup('', { failUp: 'web' });
     const r = t.run('--no-pull', '--no-rollback');
     expect(r.status, r.out).toBe(1);
-    expect(r.out).toContain('Rollback uebersprungen');
+    expect(r.out).toContain('rollback skipped');
     expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
   });
 
@@ -171,7 +171,7 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const t = setup('', { tags: ['rollback-20261101-000000'] });
     const r = t.run('rollback');
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain('Rollback fertig');
+    expect(r.out).toContain('Rollback done');
     expect(t.calls()).not.toMatch(/^(builder prune|image prune|rmi) /m);
   });
 
@@ -179,8 +179,8 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const t = setup('', { failPrune });
     const r = t.run('--no-pull');
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain('WARNUNG:');
-    expect(r.out).toContain('Deployment fertig');
+    expect(r.out).toContain('WARNING:');
+    expect(r.out).toContain('deployment done');
     expect(t.calls().match(/^(builder|image) prune /gm)).toHaveLength(2);
     expect(t.calls()).not.toContain('--force-recreate');
   });
@@ -199,11 +199,11 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const t = setup('api web');
     const r = t.run('--no-pull', '--no-rollback');
     const missingLines = Object.fromEntries(['api', 'web'].map(svc => [
-      svc, (r.out.match(new RegExp(`\\[deploy\\] ${svc}: kein Rollback-Image[^\\n]*`, 'g')) ?? []).length,
+      svc, (r.out.match(new RegExp(`\\[deploy\\] ${svc}: no rollback image[^\\n]*`, 'g')) ?? []).length,
     ]));
     expect(missingLines).toEqual({ api: 1, web: 1 });
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain('Deployment fertig');
+    expect(r.out).toContain('deployment done');
     expect(t.calls()).toMatch(/compose .* build api web/);
     expect(t.env()).toBe(`POSTGRES_PASSWORD=test-secret\nSIGNAL_BUILD_IDS=${BUILD_ID}\n`);
     expect(t.calls()).toMatch(/compose .* up -d --no-deps --no-build api/);
@@ -216,7 +216,7 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const head = t.git('rev-parse', 'HEAD');
     const r = t.run();
     expect(r.status).toBe(1);
-    expect(r.out).toContain(`${svc}: Deployment ohne Rollback-Image abgebrochen`);
+    expect(r.out).toContain(`${svc}: deployment without rollback image aborted`);
     expect(t.git('tag', '--list')).toBe('');
     expect(t.git('rev-parse', 'HEAD')).toBe(head);
     expect(t.env()).toBe(BASE_ENV);
@@ -228,7 +228,7 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     const r = t.run('--no-pull', '--no-rollback');
     const available = svc === 'api' ? 'web' : 'api';
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain(`${svc}: kein Rollback-Image`);
+    expect(r.out).toContain(`${svc}: no rollback image`);
     expect(t.calls()).toMatch(new RegExp(`^tag sha256:old-${available} wobble-beach-${available}:rollback-`, 'm'));
     expect(t.calls()).not.toMatch(new RegExp(`^tag sha256:old-${svc} `, 'm'));
     expect(t.env()).toContain(`SIGNAL_BUILD_IDS=${BUILD_ID}\n`);
@@ -242,8 +242,8 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     for (const svc of ['api', 'web']) {
       expect(t.calls()).toMatch(new RegExp(`^tag sha256:old-${svc} wobble-beach-${svc}:rollback-`, 'm'));
     }
-    expect(r.out).not.toContain('kein Rollback-Image');
-    expect(r.out).toContain('Deployment fertig');
+    expect(r.out).not.toContain('no rollback image');
+    expect(r.out).toContain('deployment done');
   });
 });
 
@@ -256,7 +256,7 @@ describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
     expect(t.buildByHand().status).toBe(0);
     const r = t.run('--no-pull');
     expect(r.status).toBe(1);
-    expect(r.out).toContain('api: Deployment ohne Rollback-Image abgebrochen');
+    expect(r.out).toContain('api: deployment without rollback image aborted');
   });
 
   it('tags, builds, migrates, then recreates, and keeps a rollback tag the build cannot drop', () => {
@@ -269,10 +269,10 @@ describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
     expect(steps.every(i => i >= 0), calls.join('\n')).toBe(true);
     expect([...steps].sort((a, b) => a - b)).toEqual(steps);
     expect(t.rollbackTags().match(/^rollback-/gm)).toHaveLength(2);
-    expect(r.out).toContain('Deployment fertig');
+    expect(r.out).toContain('deployment done');
   });
 
-  it.each([[1, 'Migration fehlgeschlagen'], [3, 'Dump fehlgeschlagen']] as const)(
+  it.each([[1, 'migration failed'], [3, 'dump failed']] as const)(
     'leaves the old containers and deploy/.env untouched when migrate.sh exits %i', (failMigrate, message) => {
       const t = setup('', { containerdStore, failMigrate, tags: ['rollback-20261101-000000'] });
       const r = t.run('--no-pull');
@@ -293,7 +293,7 @@ describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
     const t = setup('', { unhealthy: 'api' });
     const r = t.run('--no-pull');
     expect(r.status).toBe(1);
-    expect(r.out).toMatch(/zurueckgerollt.*Migrationen bleiben in der Datenbank/);
+    expect(r.out).toMatch(/rolled back.*migrations stay in the database/);
   });
 
   it('skips the migration step with --no-migrate', () => {
@@ -301,6 +301,6 @@ describe('deploy with a migration (#1392)', SPAWN_TESTS, () => {
     const r = t.run('--no-pull', '--no-migrate');
     expect(r.status, r.out).toBe(0);
     expect(t.calls()).not.toMatch(/^migrate\.sh$/m);
-    expect(r.out).toContain('Deployment fertig');
+    expect(r.out).toContain('deployment done');
   });
 });

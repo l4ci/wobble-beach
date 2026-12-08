@@ -15,7 +15,7 @@ export function shopItems(seasons: readonly SeasonId[] = []): CosmeticItem[] {
 
 function itemOrThrow(id: string): CosmeticItem {
   const item = cosmeticById(id);
-  if (!item) throw new Error(`Unbekanntes Item: ${id}`);
+  if (!item) throw new Error(`Unknown item: ${id}`);
   return item;
 }
 
@@ -32,10 +32,10 @@ export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: rea
 /** Purchase: deducts the price and adds the item to the inventory. Throws without change when owned or short of gold. */
 export function buy(p: Profile, st: ProfileStats, id: string, seasons: readonly SeasonId[] = []): void {
   const status = buyStatus(p, st, id, seasons);
-  if (status.kind === 'owned') throw new Error(`Item bereits besessen: ${id}`);
-  if (status.kind === 'season') throw new Error(`Item außerhalb der Saison: ${id}`);
-  if (status.kind === 'level') throw new Error(`Level-Item nicht kaufbar: ${id}`);
-  if (status.kind === 'short') throw new Error(`Zu wenig Gold für ${id}: es fehlen ${status.missing}`);
+  if (status.kind === 'owned') throw new Error(`Item already owned: ${id}`);
+  if (status.kind === 'season') throw new Error(`Item out of season: ${id}`);
+  if (status.kind === 'level') throw new Error(`Level item not buyable: ${id}`);
+  if (status.kind === 'short') throw new Error(`Not enough gold for ${id}: ${status.missing} missing`);
   st.gold -= itemOrThrow(id).price;
   p.inventory.push(id);
 }
@@ -58,9 +58,9 @@ export function setBuyStatus(p: Profile, st: ProfileStats, set: CosmeticSet, sea
 /** Set purchase: deducts the set price once and adds every missing part in one step. Throws without change unless buyable. */
 export function buySet(p: Profile, st: ProfileStats, setId: string, seasons: readonly SeasonId[] = []): void {
   const set = cosmeticSetById(setId);
-  if (!set) throw new Error(`Unbekanntes Set: ${setId}`);
+  if (!set) throw new Error(`Unknown set: ${setId}`);
   const status = setBuyStatus(p, st, set, seasons);
-  if (status.kind !== 'buyable') throw new Error(`Set nicht kaufbar: ${setId} (${status.kind})`);
+  if (status.kind !== 'buyable') throw new Error(`Set not buyable: ${setId} (${status.kind})`);
   const o = setOffer(p.inventory, set, seasons);
   st.gold -= o.price;
   p.inventory.push(...o.missing);

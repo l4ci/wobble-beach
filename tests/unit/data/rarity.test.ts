@@ -105,7 +105,7 @@ describe('rarity economy', () => {
     expect(restored).toEqual(p);
     for (const id of owned) {
       expect(buyStatus(restored, restoredStats, id)).toEqual({ kind: 'owned' });
-      expect(() => buy(restored, restoredStats, id)).toThrow(/besessen/);
+      expect(() => buy(restored, restoredStats, id)).toThrow(/already owned/);
     }
     expect(restored).toEqual(p);
     expect(restoredStats).toEqual(stats);

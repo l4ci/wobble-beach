@@ -18,20 +18,20 @@ wobble-beach.gg {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
-		# Durchgesetzt. Die zwei sha256-Werte sind die Inline-Skripte in index.html und public/404.html; Begründung in docs/deploy.md.
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-OiGVYF+gcrW5Y8X9KlF3seQeilgb5A5kf1yxAkvV7kU=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Enforced. The two sha256 values are the inline scripts in index.html and public/404.html; reasons in docs/deploy.md.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-elT9fsc0+yDxE+K6pBZg5BC/xcgFM+jX7vHQeaOGvPc=' 'sha256-cUSgAtlfi90wT0zVCfIBcilox+B/5O79W6y/QvEqV3o='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=(), display-capture=()"
 		Cross-Origin-Opener-Policy same-origin
 		-Server
 	}
 
-	# API und Signaling (WebSocket) laufen als eigener Dienst nur auf Loopback.
-	# Das Präfix fällt weg: /api/signal kommt als /signal an.
-	# /api/ice nutzt denselben Pfad; die API setzt no-store für TURN-Credentials.
-	# TURN auf 3478 und den Relay-UDP-Ports läuft direkt neben Caddy.
-	# Größte Anfrage der API: Konto-Sicherung mit 3 MiB; 4 MiB lassen Luft darüber.
-	# Header-, Lese- und Leerlauf-Timeouts sind globale Server-Optionen im geteilten Host-Caddyfile; hier nur Upstream-Grenzen.
-	# Der WebSocket-Upgrade (101) kommt sofort, response_header_timeout stört das Signaling nicht (Ping alle 10 s).
+	# API and signalling (WebSocket) run as their own service on loopback only.
+	# The prefix is dropped: /api/signal arrives as /signal.
+	# /api/ice uses the same path; the API sets no-store for TURN credentials.
+	# TURN on 3478 and the relay UDP ports runs directly next to Caddy.
+	# Largest API request: account backup with 3 MiB; 4 MiB leaves room above it.
+	# Header, read and idle timeouts are global server options in the shared host Caddyfile; only upstream limits here.
+	# The WebSocket upgrade (101) comes at once, response_header_timeout does not disturb the signalling (ping every 10 s).
 	handle_path /api/* {
 		request_body {
 			max_size 4MB

@@ -1,4 +1,3 @@
-<a id="entwicklung-und-ordnerstruktur"></a>
 # Development and structure
 
 [Documentation](README.md) · [Setup and commands](../README.md)
@@ -48,7 +47,6 @@ legacy/                    frozen original, reference source
 
 `src/config/online-result.ts` classifies online endings for both results and reward streaks. Departure, AFK and pause forfeits take precedence. The court winner counts only for end reason `over`; only this played-out result repeats sets and stats on the board. Every new `OnlineEndReason` needs an exhaustive classification or typecheck fails.
 
-<a id="größenbudget-des-ersten-ladens"></a>
 ## First-load budget
 
 `node scripts/check-size-budget.mjs` checks an existing production `dist/`; `--dist <Ordner>` selects another build. The gate checks immediately after its isolated production build, without rebuilding. It rejects test builds with `WB_DEBUG_HOOK=1`.
@@ -82,7 +80,6 @@ Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stag
 
 The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Rate changes paint immediately without resetting tick accumulation/interpolation. Ticks (60 Hz times speed), other frame work and `afterFrame` continue. The frozen test clock bypasses paint caps, drawing every tick with alpha 1. Pixel references stay unchanged. Real-device battery life has not been measured.
 
-<a id="soak-test-für-räume-und-signalling"></a>
 ## Room and signalling soak test
 
 `pnpm -F @wobble/server soak` starts a local server on a free loopback port, never a deployed server. Real WebSocket clients exercise clean/abrupt disconnects, seat-token reconnects, Quick Match, abandoned rooms and an unresponsive ping peer. A fake server clock (`signal: { now, idleMs, pingMs }`) compresses expiry and 60 s seat reservations into seconds. It runs outside `pnpm check` and the default gate. Environment: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 concurrent slots; far more exhaust local ports), `SOAK_HEAP_MB` (64).

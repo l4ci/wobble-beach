@@ -36,13 +36,13 @@ describe('deploy/deploy.sh database password (#1867)', () => {
       const r = deploy(env);
       expect(r.status).toBe(1);
       expect(r.out).toContain('POSTGRES_PASSWORD');
-      expect(r.out).not.toContain('Container db laeuft nicht');
+      expect(r.out).not.toContain('container db is not running');
     });
   }
 
   it('accepts a real password and never prints it', () => {
     const r = deploy('POSTGRES_PASSWORD=hunter2-never-print-me\n');
-    expect(r.out).toContain('Container db laeuft nicht');
+    expect(r.out).toContain('container db is not running');
     expect(r.out).not.toContain('hunter2');
   });
 });

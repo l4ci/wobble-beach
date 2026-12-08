@@ -66,7 +66,7 @@ describe('deploy/deploy.sh build id handling', () => {
     const t = setup(BASE);
     const r = t.run('apply_build_ids some/web:latest', { FAKE_DOCKER_OUT: `${ID}\n` });
     expect(r.status).toBe(0);
-    expect(r.out).toContain(`Build-ID ${ID}`);
+    expect(r.out).toContain(`build ID ${ID}`);
     expect(r.out).not.toContain(SECRET);
     expect(t.text()).toContain(`SIGNAL_BUILD_IDS=${ID}\n`);
     expect(t.text().match(/^SIGNAL_BUILD_IDS=/gm)).toHaveLength(1);
@@ -75,7 +75,7 @@ describe('deploy/deploy.sh build id handling', () => {
   it('apply_build_ids clears the list for an image without a build id (old rollback image)', () => {
     const t = setup(BASE);
     const r = t.run('apply_build_ids some/web:rollback-1', { FAKE_DOCKER_EXIT: '1' });
-    expect(r.out).toContain('altes Image');
+    expect(r.out).toContain('old image');
     expect(t.text()).toContain('SIGNAL_BUILD_IDS=\n');
     expect(t.text()).not.toContain('aaaaaaaaaaaa');
   });

@@ -25,7 +25,7 @@ describe('registration', () => {
   it('every part has items, and anchor and item slot match', () => {
     for (const [id, part] of Object.entries(PARTS)) {
       const items = ITEMS.filter((i) => i.part === id);
-      expect(items.length, `${id} ohne Item`).toBeGreaterThan(0);
+      expect(items.length, `${id} has no item`).toBeGreaterThan(0);
       for (const i of items) expect(i.slot, i.id).toBe(part.anchor);
     }
   });

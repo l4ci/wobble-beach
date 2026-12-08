@@ -2,7 +2,6 @@
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
-<a id="online-spielfluss"></a>
 ## Online gameplay
 
 Online matches buffer local input for 2-4 ticks (about 33-67 ms at normal speed). Missing opponent input triggers joint ball/player prediction for at most eight ticks (133 ms), then waiting. Late input can visibly correct positions and ball contacts. Points, effects and results use confirmed input only; final results also await checksum agreement.
@@ -11,7 +10,6 @@ Small corrections blend over three ticks, comparing previously displayed positio
 
 With `?wbdebug=1`, `__wbDebug.online.netStats()` reports RTT, jitter, confirmed/displayed progress, waits, corrections and local frame gaps. Large frame gaps prove local stalls; missing opponent input alone does not prove network failure. Diagnostics never change the negotiated buffer mid-match. [#1880 measurements](online-latency.md) define corrections/waits and reproduce high or rising RTT.
 
-<a id="wöchentliches-event"></a>
 ## Weekly event
 
 Mode selection shows the event name, fixed rules and remaining time. Events change worldwide Monday 00:00 UTC. Expanding the card shows the local changeover time, all three bot levels, separate online matchmaking and code rooms. Saved Custom settings and ordinary bot difficulty persist. Normal bot/online rewards apply, without an event bonus.
@@ -26,7 +24,6 @@ Running matches retain rules across changeover, including reconnection. Already-
 
 Quests retain their profile timezone. `eventRulePredicates` supplies deviations in speed, gravity, ball size, net height, bounce, Wobble size, Golden Point, time limit, catch-up help, rally speed and jump strength. Quest rules freeze on assignment and remain achievable in ordinary Custom mode after changeover. Quest-candidate integration is separate (#1038).
 
-<a id="gemeinsame-szenerie"></a>
 ## Shared scenery
 
 Peers see identical gimmick types at identical ticks under the same sky. The host sends `daytime` and active `seasons` in `hello`; its clock applies throughout the match. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
@@ -37,14 +34,12 @@ Reactions (taps, hits, bursting, fright), splashes, collapsing castles, particle
 
 `OnlineLog` version 2 records host `daytime`/`seasons`; version 1 remains readable. Replay documents carry them as `scenery`, though playback currently shows no gimmicks. `tests/engines/scenery.spec.ts` compares checksums of the first 200 plan entries across Chromium, WebKit and Node.
 
-<a id="online-pausen"></a>
 ## Online pauses
 
 Code rooms and quick match grant each player 30 pause seconds across all sets. Menu pauses and lost focus count equally. After the first point, an active opponent may end an exhausted allowance as the pausing player's loss. After 60 seconds of continuous confirmed pause, termination is automatic; simultaneous expiry is unscored.
 
 Before any confirmed point, waiting ends unscored after 15 seconds. Disconnection consumes no pause allowance. Reconnection allows 60 seconds, except unranked confirmed 0:0 ends after 15. Ranked 0:0 retains 60 seconds because departure can count (below). Expiry follows departure scoring. Scored pause termination changes games/wins/losses only, without XP, gold or achievements. Timely return resumes play. Rematches require a connection; otherwise the result screen offers a new room.
 
-<a id="verlassen-und-verbindungsabbruch"></a>
 ## Leaving and disconnection
 
 Leaving after one confirmed point is a loss. Ranked 0:0 also counts once the server can judge departure: menu departure/received `leave` requires both peers' first 30 confirmed ticks; silent departure (closed tab/lost connection) requires 120, when the server holds the departing player's checkpoint (`DEPARTURE_VERIFIED`, `src/config/net.ts`). Earlier 0:0 departures, and every unranked 0:0 departure, count for neither player.
@@ -62,7 +57,6 @@ Results stay local to profiles; signalling stores none. Departure scoring requir
 
 Only paired-room seats can use TURN, after the server forwards the first P2P-handshake signal (`ready`, offer or answer), or at latest after 10 seconds paired. Clients first send inert `ready`, then request once; `turn` alone does not qualify. Each address receives at most four new credentials/hour for rematches or late reconnection. Players sharing a public address (NAT: Wi-Fi, schools, mobile CGNAT) share those four issuances and two relay allocations. Thereafter connections use STUN only and may fail on restrictive networks. Operations: [docs/deploy.md](deploy.md).
 
-<a id="online-inaktivität-afk"></a>
 ## Online inactivity (AFK)
 
 Each player's inactivity clock runs only while gameplay/input actually flows. Pauses, connection trouble, missing opponent input, loading stalls and clock jumps do not count. Movement, jumping and new touch targets reset it; stick/tilt noise does not. Either player's pause stops both clocks; visible warnings persist and resume with elapsed time intact.

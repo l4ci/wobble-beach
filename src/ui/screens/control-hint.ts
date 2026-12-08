@@ -70,15 +70,15 @@ export interface ControlHintHandle {
   el: HTMLElement;
   /** Shows the hint for 3 s after a match start; `visible` is false for bot-vs-bot. */
   flash(visible: boolean): void;
-  /** Zeigt Gamepad- statt Tasten-/Stick-Hinweis, solange ein Gamepad eine Seite steuert. */
+  /** Shows the gamepad hint instead of the key/stick hint while a gamepad controls a side. */
   setGamepad(active: boolean): void;
-  /** Neigungssteuerung (#132): „Kippen“/„Tippen“ statt Geister-Stick und Sprungpfeil. */
+  /** Tilt control (#132): "tilt"/"tap" instead of the ghost stick and jump arrow. */
   setTilt(active: boolean): void;
   /** Shows the legend of the one chosen device (solo, bot, online) with its bound keys; `null` returns to the generic legend. */
   setSelectedDevice(device: Device | null, bindings: Readonly<Bindings>): void;
-  /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
+  /** Touch variant of the jump (#131): with "stick" the hint also says stick up. */
   setTouchJump(mode: TouchJump): void;
-  /** Feste Touch-Steuerung: Geister-Grafiken sitzen auch mit Auto-Ausblenden an den echten Ankern. */
+  /** Fixed touch controls: ghost graphics sit at the real anchors even with auto-hide. */
   setTouchLayout(fixed: boolean): void;
 }
 

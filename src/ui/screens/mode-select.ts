@@ -77,7 +77,7 @@ export interface ModeSelectPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Moduskarten ("Wie spielst du?"): the weekly event banner, then the groups Online, Allein and Zu zweit an einem Gerät (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
+/** Mode cards ("How do you play?"): the weekly event banner, then the groups Online, Solo and Two players on one device (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
@@ -153,7 +153,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (careerArt.dataset.thumb !== thumb) { careerArt.dataset.thumb = thumb; paintItemThumbs(career, CAREER_LOOK_COLOR, 32); }
   }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
-  /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
+  /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
   function render(): void {
     weeklyEvent?.render();
     weekend.render();
