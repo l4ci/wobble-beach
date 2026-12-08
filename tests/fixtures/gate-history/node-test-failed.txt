@@ -16,7 +16,7 @@ $ pnpm test:assets
 test at tmpfx/n.test.mjs:3:1
 ✖ node fails (0.616125ms)
   AssertionError [ERR_ASSERTION]: 1 == 2
-      at TestContext.<anonymous> (file:///Users/hellovolker/Dev/Wobble%20Beach/.claude/worktrees/agent-a40afadbabfa778e4/tmpfx/n.test.mjs:3:35)
+      at TestContext.<anonymous> (file:///repo/tmpfx/n.test.mjs:3:35)
       at Test.runInAsyncScope (node:async_hooks:226:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.start (node:internal/test_runner/test:1262:17)
