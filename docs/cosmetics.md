@@ -1,9 +1,7 @@
-<a id="kosmetik-und-stranddekoration"></a>
 # Cosmetics and beach decorations
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
-<a id="ball-skins"></a>
 ## Ball skins
 
 Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, have individual prices within their rarity bands, without level requirements. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
@@ -24,17 +22,14 @@ Each part has one tile. Select it, then choose a color and buy in the footer (`v
 
 New shows permanent items from the highest release currently sold, one tile per part with its variants; seasonal items have separate tabs and season notices. Each item's `release` lives in `src/data/cosmetic-records.ts`; `src/data/releases.ts` derives the version list. Variants inherit their part's release; new items receive the next version. `tests/unit/data/cosmetic-records.test.ts` rejects sold items without known releases; IDs are unique.
 
-<a id="bot-identitäten"></a>
 ## Bot identities
 
 Bots draw random names/outfits from the existing catalog. Setup/play show the same identity, robot mark and translated difficulty, e.g. "Pixel Pirate (Hard)" with the robot mark. Names/outfits survive sets, Pause and language changes; new matches and automatic bot-versus-bot restarts redraw them. Purist mode uses default characters. Outfits affect neither ownership nor strength.
 
-<a id="stranddekoration"></a>
 ## Beach decorations
 
 Click/tap the cruise ship to break and sink it. Touching the kite string breaks it there, releasing the kite. Sandcastles collapse on contact or nearby landings. Decorations affect neither physics, scoring nor rewards.
 
-<a id="saisonale-strandgäste"></a>
 ## Seasonal visitors
 
 Selected holidays occasionally replace familiar decorations. The device's local calendar refreshes at startup/between sets. Windows include both endpoints and last at least 14 days; seasonal shop items/sets share them (mummy/vampire: Halloween). Overlapping holidays all remain active; when replacing the same motif, the later-starting holiday wins.
@@ -52,14 +47,12 @@ Selected holidays occasionally replace familiar decorations. The device's local 
 
 All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
 
-<a id="kontaktbogen-und-qualitätsprüfung"></a>
 ## Contact sheet and quality checks
 
-`pnpm asset:sheet <teil-id>` (default output `tmp/asset-sheets/<teil-id>.png`, a gitignored scratch path) shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. Never commit the sheet (AGENTS.md, Verification); name its scratch path in the PR body. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.
+`pnpm asset:sheet <part-id>` (default output `tmp/asset-sheets/<part-id>.png`, a gitignored scratch path) shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. Never commit the sheet (AGENTS.md, Verification); name its scratch path in the PR body. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.
 
-<a id="preisbänder-und-farbleiter"></a>
 ## Price bands and color ladder
 
 Sold items cost multiples of 10 gold: Pebble 20 to 80, Shell 90 to 180, Starfish 200 to 380, Pearl 400 to 700. Gold body color is the 1000-gold exception. Purple costs 700; Lavender, Magenta and Berry sit lower within Pearl. Black/White precede dark/vivid colors and patterns; basic/pastel colors sit lowest. Five free body colors and level rewards remain unsold.
 
-The [full color ladder](mechanics/economy.md#shop-prices) lists every body color/variant and tier. Shop, Wardrobe and purchase bar price the selected variant. `pnpm prices:table` compares every sold ID with catalog version 2, reporting both totals. Server catalog version 3 rejects older purchase requests and prompts reload. Ownership/booked gold remain unchanged. Deploy API before webclient.
+The [full color ladder](mechanics/economy.md#shop-prices) lists every body color/variant and tier. Shop, Wardrobe and purchase bar price the selected variant. `pnpm prices:table` compares every sold ID with the previous catalogue, reporting both totals. The catalogue version is a content hash of the sale table (`src/profile/shop.ts`). A changed table makes the server reject purchase requests from an older catalogue and prompts a reload. Ownership/booked gold remain unchanged. Deploy API before webclient.

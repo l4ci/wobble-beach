@@ -69,7 +69,7 @@ UI pixel rule: a change that can alter pixels or UI-library output shows in the 
 ## Pointers
 
 - Development and folder layout: `docs/development.md`
-- Architecture, intended legacy quirks, test harness: root `KNOWLEDGE.md` (rota's learnings: `.rota/KNOWLEDGE.md`)
+- Architecture, decisions, intended legacy quirks, test harness: `docs/architecture.md`
 
 ## Git
 

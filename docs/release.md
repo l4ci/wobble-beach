@@ -7,9 +7,8 @@ Releases run through `/rota-release`: version bump, `CHANGELOG.md` section, tag.
 3. Check the draft. Security, server, API, deploy and database bullets collapse into one generic line ("Security, performance and server optimisations."). News never details security or server work. Edit the draft if a user-facing bullet got collapsed by a keyword (see `INTERNAL_KEYWORDS` in `scripts/news-draft-lib.mjs`).
 4. Run `pnpm news:draft --write`. It inserts the index line before `/* news:draft-insert */` in `src/data/news.ts` and writes `src/data/news/<id>.de.json` and `<id>.en.json`. The script refuses a duplicate id, an existing text file or a missing marker.
 5. In both text files, replace the `<summary>` placeholder in the headline. Translate `<id>.de.json` (the draft copies the English bullets) and remove the `// TODO: translate` comment from the index line. Keep the post short: a few bullets and one sentence for the extract. Follow the format below. The game fetches a text file only when its post is shown, in the page language (#2089); `tests/unit/data/news.test.ts` fails when the index lists a language without its file.
-6. At the first release after the news panel lands, also set the `date` of the `hello-world` post in `src/data/news.ts` to that release date. Its 7-day unread window starts from that date.
-7. Run `pnpm check`.
-8. Commit `src/data/news.ts` and the two text files together with the release commit, then tag.
+6. Run `pnpm check`.
+7. Commit `src/data/news.ts` and the two text files together with the release commit, then tag.
 
 ## News post format
 

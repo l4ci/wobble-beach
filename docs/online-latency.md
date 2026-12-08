@@ -25,25 +25,12 @@ Players reverse every 45 ticks and jump every 70; player two is offset 37 ticks,
 
 `[#1880]` JSON lines also contain per-peer counters, observed RTT, waits, prediction depth and common checkpoint.
 
-<a id="ergebnisse-vom-3-dezember-2026"></a>
-## Results: 3 December 2026
-
-| RTT profile | Buffer ticks | Corrections/peer-minute | Largest correction | Stalls, both peers | Longest stall |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 60 ms | 3 | 0 | 0 px | 0 | 0 ms |
-| 120 ms | 4 | 0 | 0 px | 0 | 0 ms |
-| 200 ms | 4 | 180 | 39.48 px | 0 | 0 ms |
-| 300 ms | 4 | 180 | 84.66 px | 0 | 0 ms |
-| 60 → 300 ms | 3 | 111 | 83.11 px | 0 | 0 ms |
-
-Identical measurement files run separately against baseline `1c6e671ca` produced identical JSON; production code was unchanged. All runs confirm at least 3600 checksum-matching ticks. The rising run includes correction-free time, so its rate cannot directly compare with a full minute at 300 ms.
-
 <a id="entscheidung-für-1880"></a>
 ## Decision for #1880
 
-Worker recommendation: retain the fixed 2-4-tick buffer. Above 120 ms it cannot prevent all prediction; 200/300 ms produce substantial corrections. Eight prediction ticks prevent stalls in every measured profile. "Insufficient buffer" here means corrections, without measured freezes.
+The fixed 2-4-tick buffer stays. Above 120 ms it cannot prevent all prediction, so corrections appear at 200 and 300 ms; eight prediction ticks prevent stalls in every profile of the repro. "Insufficient buffer" here means corrections, without measured freezes.
 
-Larger/adaptive buffers' added input delay and benefits were not compared, leaving #829's evidence requirement for incompatible changes unmet. Any proposal needs a separate issue with these baselines and comparisons of correction distance, stalls and input delay. Adaptive buffering also needs a peer-agreed effective tick and log verification. These measurements change neither buffer, wire format nor DataChannel.
+The added input delay and the benefit of larger or adaptive buffers were not compared, so #829's evidence requirement for incompatible changes is unmet. Any proposal needs a separate issue that compares correction distance, stalls and input delay with this repro. Adaptive buffering also needs a peer-agreed effective tick and log verification. The repro changes neither buffer, wire format nor DataChannel.
 
 <a id="grenzen"></a>
 ## Limits

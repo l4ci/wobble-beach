@@ -55,7 +55,7 @@ Winners receive ordinary online XP for actual points/smashes, game/win bonuses, 
 
 After the first confirmed point, storage provisionally resets the streak so closing a tab cannot preserve it. The live page retains the previous value: timely reconnection resumes, scored settlement uses it, unscored settlement restores it. Ranked 0:0 has no provisional reset: closing the tab preserves the streak despite a server-scored loss. Checksum desync remains unscored and restores it. Persistence requires working device storage.
 
-Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. This is no server-certified leaderboard.
+Results stay local to profiles; signalling stores none. Departure scoring requires `leave` or signalling `peer-left`. After reconnection expires, only a still-registered player with that proof wins; failure to restore one's own signalling seat counts locally as a loss. P2P failure with both signalling seats occupied is unscored on both devices: no games, wins, losses, rewards or streak change; provisional resets are restored. Local results are not server-certified. Ranked results are: the server verifies them and rates them for the leaderboard ([Accounts](accounts.md#leaderboard-1333)).
 
 <a id="turn-relay-und-gemeinsame-adressen"></a>
 ## TURN relay and shared addresses

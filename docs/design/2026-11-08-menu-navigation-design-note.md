@@ -1,6 +1,6 @@
 # #453 Design note: menu structure, navigation and chrome
 
-Status: the maintainer answered the six brainstorm questions and the five follow-up questions on 2026-11-08, then revised the shop, tournament and home points after trying the demo. Base: `main` at `f42d95a2`. Mockups: `/tmp/wobble-design/menu-nav-453.html` (V1 is the chosen model).
+Status: the maintainer answered the six brainstorm questions and the five follow-up questions on 2026-11-08, then revised the shop, tournament and home points after trying the demo. Base: `main` at `f42d95a2`. Mockups: [`2026-11-08-menu-navigation.html`](2026-11-08-menu-navigation.html) (V1 is the chosen model).
 
 ## 1. Target structure and navigation model (AC-1)
 
@@ -100,7 +100,7 @@ Order: 1, then 2, then 3 to 8 in parallel; 6 and 9 need only 1 or nothing. Items
 
 ## 4. Settled questions
 
-All five are answered by the maintainer (2026-11-08). The demo `/tmp/wobble-design/menu-nav-453-demo.html` shows each answer.
+All five are answered by the maintainer (2026-11-08). The demo [`2026-11-08-menu-navigation-demo.html`](2026-11-08-menu-navigation-demo.html) shows each answer.
 
 - **Q1 Stats parent.** Back returns to the opener: home from the dock trophy, profile from the profile. A deep link goes home. Routes stay under `/profile`.
 - **Q2 Opener rule.** Settings, profile and stats keep returning to their opener instead of the pure parent-route rule. Settings over a paused match returns to the match.

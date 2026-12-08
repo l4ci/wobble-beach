@@ -1,6 +1,6 @@
 # Living UI library
 
-The catalog covers every discovered source candidate with a mapped case and state (`pnpm check:ui-library` is strict and exits 0), and each case is rendered and read back in a fresh frame. It preserves the current game appearance and differences. On 2026-11-12 the maintainer inspected the running catalog and accepted it without consistency changes ([review decision](https://github.com/l4ci/wobble-beach/issues/490#issuecomment-6828802839)). The library-first rule below now applies. A separate parity run against the running game is still not reported.
+The catalog covers every discovered source candidate with a mapped case and state (`pnpm check:ui-library` is strict and exits 0), and each case is rendered and read back in a fresh frame. It preserves the current game appearance and differences. On 2026-11-12 the maintainer inspected the running catalog and accepted it without consistency changes ([review decision](https://github.com/l4ci/wobble-beach/issues/490#issuecomment-6828802839)). The library-first rule below now applies.
 
 Run from the repository root:
 
@@ -8,11 +8,7 @@ Run from the repository root:
 pnpm ui:library
 ```
 
-This opens `http://127.0.0.1:57961/tools/ui-library/index.html` (port 57961 by default; `pnpm test:ui-library` takes `PORT` or `ROTA_PORT_BASE` through `tests/support/playwright-ports.ts`). The dedicated Vite server has no production API proxy. Port 4173 remains reserved for the normal project gate. Search by case, source, owner or state; use Tab and Enter/Space on the native catalog buttons. The URL retains case, locale and viewport, for example:
-
-```text
-http://127.0.0.1:57961/tools/ui-library/index.html?case=settings-default&locale=en&viewport=390x844
-```
+This opens `http://127.0.0.1:57961/tools/ui-library/index.html` (port 57961 by default; `pnpm test:ui-library` takes `PORT` or `ROTA_PORT_BASE` through `tests/support/playwright-ports.ts`). The dedicated Vite server has no production API proxy. Port 4173 remains reserved for the normal project gate. Search by case, source, owner or state; use Tab and Enter/Space on the native catalog buttons. The URL retains case, locale and viewport, for example `?case=settings-default&locale=en&viewport=390x844`.
 
 Selecting a case keeps its navigation button and keyboard focus; only search rebuilds the list. The current case is bold and marked with `aria-current="page"`. Above 800 px, the navigation scrolls independently and stays visible with the preview toolbar as the document scrolls. On narrower screens, both follow normal document flow. Comparison cells share their row's height while preserving each preview frame's dimensions. Catalog and sound-library controls are at least 40 px tall, and changing coverage counts and volume readouts use tabular figures.
 
@@ -57,7 +53,7 @@ The catalog shows the same four counters in "Coverage and known gaps", links eve
 
 ## Menu, profile, wardrobe and registry cases
 
-`cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (Profil/Konto tabs, danger-link delete confirmation, wardrobe incl. colour tiers, hidden shop), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
+`cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (Profile/Account tabs, danger-link delete confirmation, wardrobe incl. colour tiers, hidden shop), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
 
 For phone-fit reviews, compare `home-history-empty` and `home-history-full` at 844×390, 740×360 and 640×360; compare `mode-select` and `mode-select-two-player-locked` at 390×844, 375×667 and 320×568. Set the Viewport selector or pass an exact preset value, such as `viewport=375x667`. Unsupported viewport URL values fall back to Auto.
 
@@ -77,7 +73,7 @@ Compare `wardrobe-owned` and `wardrobe-colors` with the phone (390×844), tablet
 
 ## Account, admin, replay and online cases
 
-`cases/account.ts` (the Konto tab inside the real profile card, cloud saves, deletion box, admin), `cases/replays.ts` (list, verdicts, share outcomes, viewer) and `cases/online.ts` (lobby, status phases and failures, match phases, pause, end, quick bar) mount the real screen factories through `net-fixture.ts`. That fixture adds controllable `AccountView`, `AccountSaveView`, `AdminView`, replay store, replay viewer and `OnlineView` ports on top of the menu fixture. Every operation resolves immediately, emits an event (`account.requestLink`, `saves.select`, `replays.share`, `online.rematch`, …) and changes only the fixture view.
+`cases/account.ts` (the Account tab inside the real profile card, cloud saves, deletion box, admin), `cases/replays.ts` (list, verdicts, share outcomes, viewer) and `cases/online.ts` (lobby, status phases and failures, match phases, pause, end, quick bar) mount the real screen factories through `net-fixture.ts`. That fixture adds controllable `AccountView`, `AccountSaveView`, `AdminView`, replay store, replay viewer and `OnlineView` ports on top of the menu fixture. Every operation resolves immediately, emits an event (`account.requestLink`, `saves.select`, `replays.share`, `online.rematch`, …) and changes only the fixture view.
 
 **Evidence label.** These are view fixtures: they prove that the production templates render each status text, notice, busy/disabled control and action emission. They do not prove the transition that produces the status (a magic link, a cloud migration, signaling, reconnect, re-simulation). Each case lists this as an obligation.
 
@@ -137,11 +133,9 @@ The classification ledger `tests/ui-library/catalog-classification.txt` holds on
 
 Limits: the boot-error notice and the touch sticks are fixed full-viewport layers in production, so their frames show them at the frame size. A state that is a result of interaction (`stay`, `leave`, `closed`) shows the state after the interaction, which can be an empty sheet.
 
-Not yet reported: a separate parity run against the running game. The maintainer consistency review is complete; the library-first contribution workflow above applies to future UI work.
-
 ## Sound library
 
-`tools/ui-library/sounds.html` is the sound library. It replaces the hand-copied soundboard of 2026-11-11. Open it from the same dev server as the catalog: `pnpm ui:library`, then `http://127.0.0.1:57961/tools/ui-library/sounds.html`. For another device, publish that port the way you publish the catalog (for example `tailscale serve`); the page needs no service route.
+`tools/ui-library/sounds.html` is the sound library. Open it from the same dev server as the catalog: `pnpm ui:library`, then `http://127.0.0.1:57961/tools/ui-library/sounds.html`. For another device, publish that port the way you publish the catalog (for example `tailscale serve`); the page needs no service route.
 
 The page calls the game's own audio code (`gameSounds`, `sfx`) and the game's volume curve (`setVolume`, `volumeGain`), so it holds no synthesis value. Each sound has a stable code and a line on when the game plays it. Rally sequences chain these sounds; `point` and `end` steps follow the chosen point-sound style.
 
@@ -187,21 +181,16 @@ const prepared = await prepareCanvasIcon('device:gamepad', deviceIcons, palette)
 drawCanvasIcon(context, prepared, x, y, 24);
 ```
 
+Device and rule integration uses `ChipOption.icon` metadata alongside plain, escaped labels. The shared `inline-icon` reserves a 1.25em advance with 1em height (15px chip text: 18.75×15px). This matches Chromium’s old emoji advance; WebKit’s former emoji were 2px wider. Concrete keyboard chips retain the former 8.8px text advance while a readable 15px drawing paints into the adjacent whitespace; the existing multi-input keyboard control retains its 24×20px slot and 6px gap. Pause rows containing icons set their line height and minimum height explicitly to the text size plus 10px (28px normally, 25px in short landscape). The browser comparison records both engines against the former emoji markup; the rule no longer depends on emoji font metrics or browser detection. `registry-devices`, `setup-custom-rules`, `onboarding`, `settings-default`, `settings-paused-participants`, `settings-tilt-permission`, `online-lobby`, `pause-overview` and `control-hint` mount these production implementations. `tournament-setup` includes the selected `turbo` state. The catalog-only `icon-ink-comparison` sheet shows mouse, keyboard, rocket and mini ball in three treatments: inherited ink (A), inherited ink with transparent white fills (B), and dark ink on a light backing (C). Its nine states combine `selected-chip`, `control-hint` and `night-panel` with `a`, `b` and `c`; the alternatives do not change game rendering. Icon group names and aliases come from `src/config/icon-groups.ts`, which both the registries and Node-readable catalog obligations consume.
+
 ## Ambient creature spawn pool
 
-The landed sand-creature baseline has 24 weighted spawn slots. Adding jellyfish and octopus raises this to 26: clam, starfish and hermit crab retain zero-based slots 21, 22 and 23; jellyfish and octopus append at 24 and 25. Each existing single-slot creature changes from 1/24 (4.166667%) to 1/26 (3.846154%). Sailboats keep two slots and change from 2/24 (8.333333%) to 2/26 (7.692308%). Every existing positive draw share therefore falls by 7.692308% relative to this baseline. Shells, sea urchins and sand dollars are stationary scenery outside this pool.
+The sand-creature pool has 26 weighted spawn slots. Clam, starfish and hermit crab hold zero-based slots 21, 22 and 23; jellyfish and octopus hold 24 and 25. Each single-slot creature has a share of 1/26 (3.846154%). Sailboats keep two slots (2/26, 7.692308%). Shells, sea urchins and sand dollars are stationary scenery outside this pool.
 
-Adding each weighted creature changes the mapping from a raw random draw to a type. `gimmicks.test.ts` pins the current 25-slot mapping using fixed draws; it does not claim to preserve the legacy mapping. Night and seasonal swaps continue to map the selected base slots, so their derived shares follow the same denominator change.
+Adding each weighted creature changes the mapping from a raw random draw to a type. `gimmicks.test.ts` pins the current 26-slot mapping using fixed draws; it does not claim to preserve the legacy mapping. Night and seasonal swaps continue to map the selected base slots, so their derived shares follow the same denominator change.
 
 ## Ambient creature lifetimes and planner occupancy
 
 A jellyfish expires at 720 decor ticks (12 seconds). An octopus arm expires at 300 ticks (5 seconds), or within 24 ticks (0.4 seconds) after a tap. Both are shorter than the existing clam and starfish visits, which expire once their age exceeds 3000 ticks (50 seconds; removal on tick 3001).
 
 Long visits can suppress other planned appearances. `spawnPlanned` places an entry when no creature is present, or when exactly one is present and that entry permits a second creature. With two creatures it places nothing. Skipped entries are consumed rather than deferred. Thus a clam or starfish can hold back ordinary entries during its visit; the new sea creatures use the same rule and cannot occupy a slot as long. Their addition changes neither the planner cap nor its cadence.
-
-
-Device and rule integration uses `ChipOption.icon` metadata alongside plain, escaped labels. The shared `inline-icon` reserves a 1.25em advance with 1em height (15px chip text: 18.75×15px). This matches Chromium’s old emoji advance; WebKit’s former emoji were 2px wider. Concrete keyboard chips retain the former 8.8px text advance while a readable 15px drawing paints into the adjacent whitespace; the existing multi-input keyboard control retains its 24×20px slot and 6px gap. Pause rows containing icons set their line height and minimum height explicitly to the text size plus 10px (28px normally, 25px in short landscape). The browser comparison records both engines against the former emoji markup; the rule no longer depends on emoji font metrics or browser detection. `registry-devices`, `setup-custom-rules`, `onboarding`, `settings-default`, `settings-paused-participants`, `settings-tilt-permission`, `online-lobby`, `pause-overview` and `control-hint` mount these production implementations. `tournament-setup` includes the selected `turbo` state. The catalog-only `icon-ink-comparison` sheet shows mouse, keyboard, rocket and mini ball in three treatments: inherited ink (A), inherited ink with transparent white fills (B), and dark ink on a light backing (C). Its nine states combine `selected-chip`, `control-hint` and `night-panel` with `a`, `b` and `c`; the alternatives do not change game rendering. Icon group names and aliases come from `src/config/icon-groups.ts`, which both the registries and Node-readable catalog obligations consume.
-
-Flags remain outside the game import graph until slice 4 ships their licence and bundle cost. Canvas readiness/caching belongs to the first canvas consumer; device/rule and wardrobe/award integrations use DOM icons. Flags/identities/HUD remain for slice 4 and reactions for slice 5.
-
-Cosmetic category chips, wardrobe lock/dice marks, streak awards and toast notifications resolve drawing ids through the shared adapter. `feedback-toast` includes information, achievement, warning, purchase and quest examples; the new `mark:info` drawing also appears on `icon-set`. `wardrobe-categories`, `wardrobe-colors`, `wardrobe-variant-bar`, `wardrobe-random-ball`, `shop-featured-in-season` and `game-over-awards` expose the changed states. `tests/ui-library/icon-cosmetics-popups.spec.ts` opens verified production frames at 1280×800 and 390×844, with noon and night backdrops, before measuring icon boxes and resolved child strokes. Toast geometry uses the canonical queue’s hold/release port (`hold-toasts=1` on direct fixture links); the matrix tests measure the held popup directly, and only `held toast geometry survives its reading deadline for every icon variant` crosses the ordinary four-second deadline before measuring, then verifies expiry after release. The production reading duration remains four seconds. Lock icons in tile prices carry a localized name; variant notes repeat the button’s accessible lock/price label and remain decorative. Award overlays and popups use DOM SVGs, so this slice introduces no canvas image decoding.

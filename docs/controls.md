@@ -1,9 +1,7 @@
-<a id="steuerung-und-neigung"></a>
 # Controls and tilt
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
-<a id="eingabeauswahl"></a>
 ## Input selection
 
 Each player uses one input; selecting another replaces it. New profiles default to WASD on desktop, Touch without a fine pointer (phones/tablets). Connecting a gamepad never changes this. Browsers supporting the Gamepad API always list Gamepad, disabled with an explanation until connected. Disconnecting never clears its selection. Legacy multi-selections migrate to the first supported input in Mouse, WASD, Arrows, Gamepad, Touch, Tilt order; the old list stays backed up locally. Selection persists across reloads per local profile (guests separately), without cloud sync. The control hint names it.
@@ -12,14 +10,12 @@ Local two-player preserves valid assignments and resolves conflicting/unavailabl
 
 Both Touch halves can coexist; two Gamepad assignments require two connected controllers. One disconnect never reassigns the other's controller. Missing selected hardware blocks Start until reconnected or replaced; explanations appear beside input fields. Tournament conflicts still require manual resolution before each match.
 
-<a id="gamepad-im-menü"></a>
 ## Gamepad menus
 
 Standard-mapped controllers navigate with D-pad/left stick like arrow keys, repeating while held. A confirms focus; B returns one level like Esc. Start pauses matches or resumes from Pause.
 
 The existing focus ring appears; mouse/touch hides it. Menu controls work regardless of match input. Nonstandard controllers retain their existing game controls.
 
-<a id="touch-steuerung"></a>
 ## Touch controls
 
 In single-player with "Stick up", the stick starts anywhere, including over fixed controls. Only pulling upward jumps; taps/additional fingers do not. Fixed indicators stay anchored; floating indicators appear at contact. Release and pull upward again as before.
@@ -28,7 +24,6 @@ In single-player with "Stick up", the stick starts anywhere, including over fixe
 
 A three-second startup hint explains controls. With fixed Touch, animations match stick/button positions and sizes, including auto-hide. "Stick up" shows only an upward-moving stick. Hints pass touches through; floating controls and local halves retain their previous hint placement.
 
-<a id="neigungssteuerung"></a>
 ## Tilt controls
 
 On tilt-capable devices, sensitivity is adjustable only in Settings, from 1 to 10. Welcome, match setup, tournament setup and bracket still offer Tilt without a slider. Higher values need less tilt; default 5 preserves the previous feel. Sensitivity applies to all local profiles, survives reloads and takes effect when changed during Pause.

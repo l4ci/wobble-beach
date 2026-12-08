@@ -75,7 +75,7 @@ All visit numbers are lower bounds. Blocked, lost or dropped messages and unreco
 
 ## Daily series
 
-`GET /api/admin/stats` also returns two series over the last 30 **UTC calendar days**, oldest first; the last day is still running. Both carry `window: 'utc-days'`; a day without data is a zero row. The admin view does not show them yet.
+`GET /api/admin/stats` also returns two series over the last 30 **UTC calendar days**, oldest first; the last day is still running. Both carry `window: 'utc-days'`; a day without data is a zero row. The admin view shows them as charts.
 
 - `tracking.daily`: per day visits, direct visits, started matches per mode and registrations, from raw data (not from `visit_daily`, which lacks the running day) and in the same snapshot as the 7/30-day totals. `since` is the first day with recorded data (`null`: none); earlier rows are zero because nothing was recorded. If visit tracking is unavailable, the series is missing with the whole section.
 - `growth`: per day new activated accounts (`accounts`), new devices (`devices`, linked ones included) and new unlinked guest devices (`guestDevices`). Accounts with unknown creation date are only in `accounts.unknownCreatedAt`. Counts are current stock; a device linked later is no longer a guest.

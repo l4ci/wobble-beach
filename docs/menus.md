@@ -1,23 +1,19 @@
-<a id="menüs-und-navigation"></a>
 # Menus and navigation
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
 The home film icon opens [local replays](replays.md).
 
-<a id="browser-adresse"></a>
 ## Browser address
 
 `/de/` and `/en/` select language; fragments such as `#/play/local` and `#/settings` select views. [URL mapping](navigation.md) covers direct entry, Back/Forward, room links and confirmation before leaving matches.
 
-<a id="umkleide"></a>
 ## Wardrobe
 
 Back or tapping the scene outside the drawer, including the character, closes Wardrobe, discards unowned previews and restores the home camera. Drawer actions and dragging/scrolling out of it keep it open.
 
 Sets appears once any set part is owned. Equip set equips owned parts, leaving other slots unchanged; complete sets show Set complete.
 
-<a id="pausemenü"></a>
 ## Pause menu
 
 The summary shows current participants, set format and effective speed; bots include difficulty. Online uses agreed room rules; tournaments show the current pairing. These details cannot be edited in Pause. Narrow views stack summary/actions in one scroll area.
@@ -30,12 +26,10 @@ Home shows [daily/weekly quests](quests.md), progress and gold. The profile-adja
 
 [Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
 
-<a id="menüsprüche"></a>
 ## Menu taglines
 
 A random tagline beneath the logo stays throughout each page visit, across menus/Settings; language changes translate the same line. Mode selection has its own subtitle.
 
-<a id="einstellungen"></a>
 ## Settings
 
 The top-right gear opens Settings from home, mode selection, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally.

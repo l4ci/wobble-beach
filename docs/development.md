@@ -9,22 +9,33 @@
 ```
 index.html                 <head>, <canvas>, mounts, <script type="module">
 src/main.ts                entry, calls app/
-src/config/                constants, difficulty, rules
-src/data/                  colors, names, quips, countries, achievements
+src/config/                constants, difficulty, rules, shared state types
+src/data/                  colors, names, quips, countries, achievements, items
+src/i18n/                  language tables and lookup
 src/sim/                   deterministic simulation: blob, ball, collision, rules, match, bot
 src/storage/               SaveRepository, localStorage, Memory, codecs, pure upgrades
 src/tournament/            model, bracket, records
-src/profile/               model, achievements, stats
+src/profile/               model, achievements, stats, quests, shop, economy rules
+src/net/                   lockstep, signalling and WebRTC client, handshake
+src/game/                  app state, session, loop, effect bridge
 src/audio/                 AudioContext, SFX
 src/fx/                    particles, confetti, clouds, gimmicks
-src/render/                Canvas: view, background, net, blob, ball, HUD, text
+src/render/                Canvas: view, background, net, blob, ball, HUD, text, skins
 src/input/                 keyboard, pointer, touch sticks, devices
 src/ui/                    router, keyboard navigation, components, screens
-src/game/                  app state, session, loop, effect bridge
 src/app/                   wiring and bootstrap
-src/styles/                CSS extracted from the original
+src/styles/                CSS
+packages/server/           API, signalling, match verification, migrations (Fastify + PostgreSQL)
+packages/shared/           wire contract shared by client and server (`@wobble/shared`)
+tools/ui-library/          component catalog (see ui-library.md)
+build/                     Vite build helpers: first-load budget, SEO files, language entries
+scripts/                   gate, asset, docs and check scripts
+deploy/                    production compose, Caddyfile, env template
 tests/unit/                Vitest: sim, rules, bot, storage, UI, architecture
 tests/visual/              Playwright: pixel comparisons and smoke specs
+tests/engines/             cross-engine sim and WebRTC harness
+tests/accounts/            Playwright specs for accounts against a live server
+tests/assets/ tests/deploy/ tests/ui-library/ tests/turn-local/   further suites
 tests/fixtures/            golden fixtures and generation scripts
 legacy/                    frozen original, reference source
 ```
@@ -54,7 +65,7 @@ The build writes `.vite/first-load.json` from the import graph. The check splits
 
 Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
 
-Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 1,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes; game-view: 0 until a game-view chunk exists). Parts started at 3,000 bytes: worst row `bucketspadebelt`, 2,134 bytes.
+Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stage and row, then lists each file with its size. `NO STAGE: <file>` means a chunk loads after the menu but `stageOf` in `vite.config.ts` places it in no stage; add the module to a stage there instead of loading it unbudgeted. Changing a limit requires a reviewed `gzipBytes` change for that stage and a commit, without renewing image references. Limits start at the worst measured row plus a stated margin (menu: 1,000 bytes; screen, language, parts: 10%, rounded up to 1,000 bytes). Current limits: `build/first-load-budget.json`.
 
 <a id="zeichenrate-und-feste-ticks"></a>
 ## Drawing and fixed ticks
@@ -85,6 +96,6 @@ The normal server suite runs `packages/server/test/signal-soak.test.ts`, a short
 
 `pnpm test:engines` compares two browser contexts over WebRTC with a Node replay. Both peers must complete every tick without desync and exactly match Node's checksum. Only ICE pair types `host` and `srflx` pass; failures name the detected type, including TURN (`relay`).
 
-The harness passes its own STUN-only list to `connectPeer`; `host`/`srflx` assertions stay unchanged. The app uses its static STUN list. Pairing remains credential-free: the client sends `ready` without an RTC instance, then `turn`. Early TURN issuance requires the server to have forwarded `ready` to the occupied opposite seat. Without that handshake start, pairing must exist for at least ten seconds. `/api/ice` returns only STUN. Initial connections and reconnects with under 150 seconds remaining wait at most 2000 ms within their connection deadline for the correlated `turn` response, buffering signals meanwhile. An empty credential pool, exhausted address budget or browser TURN quota error 486 shows a notice and continues over STUN. Only the server creates TURN credentials; never use client constants. See [TURN relay](deploy.md#turn-relay) for local setup/external reachability tests.
+The harness passes its own STUN-only list to `connectPeer`; `host`/`srflx` assertions stay unchanged. The app uses its static STUN list. `/api/ice` returns only STUN. When the server issues TURN credentials: [Online](online.md#turn-relay-und-gemeinsame-adressen). Initial connections and reconnects with under 150 seconds remaining wait at most 2000 ms within their connection deadline for the correlated `turn` response, buffering signals meanwhile. An empty credential pool, exhausted address budget or browser TURN quota error 486 shows a notice and continues over STUN. Only the server creates TURN credentials; never use client constants. See [TURN relay](deploy.md#turn-relay) for local setup/external reachability tests.
 
 The [local TURN browser proof](../tests/turn-local/README.md) uses isolated Docker coturn with the real signalling/WebRTC modules. It forces relay ICE, checks credentials only after pairing, and exchanges DataChannel ping/pong. It is separate from the normal cross-engine run.

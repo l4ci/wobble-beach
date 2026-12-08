@@ -1,28 +1,28 @@
-# Project knowledge
+# Architecture
 
-Project-specific detail, too deep for `AGENTS.md`.
+How the game is built, and why: detail too deep for `AGENTS.md`. Learnings from work rounds live in `.rota/KNOWLEDGE.md`.
 
 ## Architecture
 
 Layer ranks, import direction and browser-free rules: AGENTS.md "Module rules", enforced by `tests/unit/architecture/import-direction.test.ts`. Folder contents: `docs/development.md#ordnerstruktur`. Additions:
 
-- `storage`: `SaveRepository` has 10 methods; `save*`/`deleteStats` return `SaveResult`, and `app/persistence.ts#reportSave` shows a toast at most every 10 s.
+- `storage`: `SaveRepository` (`storage/repository.ts`): `save*`/`deleteStats` return `SaveResult`, and `app/persistence.ts#reportSave` shows a toast at most every 10 s.
 - `game`: `state.ts` (app state), `session.ts`, `effects-bridge.ts`, `loop.ts`, `settings-store.ts`.
 - `ui` gets actions via the `UiContext`.
 
-Sim purity (rules in AGENTS.md): the injected `Rng` is drawn at three sites (`bot.ts` twice, `match.ts` once); `sim/rng.ts` exports `mathRng`. `game/`, `fx/` and `render/` get `rand`/`Rng` from `app/`. `ui/screens/*`, `audio/context.ts` and `app/` call `Math.random` directly.
+Sim purity (rules in AGENTS.md): the injected `Rng` is drawn only in `sim/bot.ts` and `sim/match.ts`; `sim/rng.ts` exports `mathRng`. `game/`, `fx/` and `render/` get `rand`/`Rng` from `app/`. `ui/screens/*`, `audio/context.ts` and `app/` call `Math.random` directly.
 
 Persistence: the codecs (`settings-codec`, `profile-codec`) validate and migrate; callers always get valid data (D10). Profiles are pure identity (`bv.identities`); stats live per profile in `bv.stats.<id>` (`stats-codec`); achievements derive from stats and inventory. `mutateWithUnlocks` wraps tier snapshot, mutation and comparison; it neither saves nor fires toasts. `bv.profiles` and `bv.profile` are frozen migration sources: `KvRepository.loadProfiles` migrates once, `bv.identities` is the commit marker, and the sources are never written (a revert still reads them).
 
-Cloud backup (#10, D18): tournament players and settings stay local. Profiles, stats and streaks go as documents (`profile:<id>`, `stats:<id>`, `streak:<level>`) via `SyncingRepository` to `packages/server` (Fastify + Postgres, last-write-wins on `updatedAt`). The client enables this only with `VITE_API_ORIGIN` (`app/host.ts`, `app/cloud.ts`); without it, `repo` is the plain `LocalStorageRepository` and the pixel build is unchanged. The device secret lives in `bv.sync.token`. Several tabs: `app/tabs.ts` picks one owner per Web Lock; only it talks to the server (create device, seed, pull, push, takeover). The others only mark in `bv.sync` (merged, #104); the owner picks that up via the `storage` event. Without Web Locks the page stays local. If the secret is missing while `bv.sync` exists, the owner resets the sync state (`reset`) and seeds again. On a 401 the session forgets the secret, creates no new device and stops trying; only the next boot registers a device and uploads everything (a device with a clean state needs two boots: the first learns of the 401 on pull). `SyncingRepository.saveProfiles` applies only the changes in the caller's list to the stored list, so a stale live state cannot delete other profiles; the live list is not refreshed after a takeover (remote profiles appear on the next boot). The server limits documents, bytes (per device) and devices (`MAX_DOCS_PER_DEVICE`, `MAX_BYTES_PER_DEVICE`, `MAX_DEVICES`) and answers 507 above them, storing nothing. Restore on a new device comes only with account linking. Clock skew: a device whose clock runs ahead wins permanently. The `offline boot` smoke test runs against `dist-cloud` (`pnpm build:cloud`).
+Cloud backup (#10, D18): tournament players and settings stay local. Profiles, stats and streaks go as documents (`profile:<id>`, `stats:<id>`, `streak:<level>`) via `SyncingRepository` to `packages/server` (Fastify + Postgres, last-write-wins on `updatedAt`). The client enables this only with `VITE_API_ORIGIN` (`app/host.ts`, `app/cloud.ts`); without it, `repo` is the plain `LocalStorageRepository` and the pixel build is unchanged. The device secret lives in `bv.sync.token`. Several tabs: `app/tabs.ts` picks one owner per Web Lock; only it talks to the server (create device, seed, pull, push, takeover). The others only mark in `bv.sync` (merged, #104); the owner picks that up via the `storage` event. Without Web Locks the page stays local. If the secret is missing while `bv.sync` exists, the owner resets the sync state (`reset`) and seeds again. On a 401 the session forgets the secret, creates no new device and stops trying; only the next boot registers a device and uploads everything (a device with a clean state needs two boots: the first learns of the 401 on pull). `SyncingRepository.saveProfiles` applies only the changes in the caller's list to the stored list, so a stale live state cannot delete other profiles; the live list is not refreshed after a takeover (remote profiles appear on the next boot). The server limits documents, bytes (per device) and devices (`MAX_DOCS_PER_DEVICE`, `MAX_BYTES_PER_DEVICE`, `MAX_DEVICES`) and answers 507 above them, storing nothing. Restore on a new device and account sync: [Accounts](accounts.md). Clock skew: a device whose clock runs ahead wins permanently. The `offline boot` smoke test runs against `dist-cloud` (`pnpm build:cloud`).
 
 Settings: `defaultSettings()` (`storage/settings-codec`) is the single source for the field list and defaults. `Session` inherits the fields of `Settings` (except `muted`, `tourFormat`); `encodeSettings`, `collectSettings` and `applySettings` iterate the field list. A new field needs: type, default, decoder validation. `targetScore` is `config/rules.targetScore(turbo)`, not a field.
 
 UI: screens fully re-render, as in the original (D03).
 
-## Decisions D01–D28
+## Decisions
 
-One line per decision. Rationale and checks are in the log.
+One line per decision.
 
 - D01 Original lives in `legacy/Wobble Beach.html`, frozen.
 - D02 Vite + Vitest + Playwright; import rule as a Vitest test. ESLint added later (`eslint.config.mjs`, `pnpm lint`).
@@ -47,12 +47,12 @@ One line per decision. Rationale and checks are in the log.
 - D21 `BlobState.cos: BlobCosmetic` is render-only cosmetics and not part of the net state; the sim `face` is removed (#2).
 - D22 Decor reads `frame + 1`; the `gameOver` event carries a snapshot of the match stats, so a same-tick collision cannot change what profile and tournament record.
 - D23 German reason strings in the sim.
-- D24 Bots mode has a golden fixture (`tests/fixtures/golden/bots-vs-bots.json`), checked by `tests/unit/sim/bots-golden.test.ts`. Since #770 the bot fixtures (`bot-control.json`, `bots-vs-bots.json`) come from the new sim, no longer from `legacy/`: bots wobble, hop and react to points (extra Rng draws). Re-record with `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts`. `rally-2p` and `rules` stay legacy fixtures. `tests/unit/sim/bot-strength.test.ts` measures strength against the pre-#770 bot (45 to 55 %).
+- D24 Bots mode has a golden fixture (`tests/fixtures/golden/bots-vs-bots.json`), checked by `tests/unit/sim/bots-golden.test.ts`. Since #770 the bot fixtures (`bot-control.json`, `bots-vs-bots.json`) come from the new sim, no longer from `legacy/`: bots wobble, hop and react to points (extra Rng draws). Re-record with `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts`. `rally-2p` and `rules` stay legacy fixtures. `tests/unit/sim/bot-strength-{easy,medium,hard}.test.ts` measure strength against the pre-#770 bot (45 to 55 %).
 - D25 Sandcastle landing reaction enabled (#15); see Intentional deviation.
 - D26 CSS animations frozen in the visual harness.
 - D27 Intentional deviation, see the section below.
 - D28 Screen-local navigation state stays in the screen module, not in `game/state.ts`.
-- D29 Draw rate (#827): no cap in play (120 Hz stays); in the menu phase at most ~60 draws/s (`MENU_DRAW_MIN_MS` = 12 ms in `game/loop.ts`: between 8.3 ms at 120 Hz and 16.7 ms at 60 Hz, so jitter never halves 60 Hz). Addendum #1879 (paused and finished matches at 30 Hz, no occlusion detection, ticks and `afterFrame` keep running, frozen test clock draws every tick): [Development](docs/development.md#zeichenrate-und-feste-ticks).
+- D29 Draw rate (#827): no cap in play (120 Hz stays); in the menu phase at most ~60 draws/s (`MENU_DRAW_MIN_MS` = 12 ms in `game/loop.ts`: between 8.3 ms at 120 Hz and 16.7 ms at 60 Hz, so jitter never halves 60 Hz). Addendum #1879 (paused and finished matches at 30 Hz, no occlusion detection, ticks and `afterFrame` keep running, frozen test clock draws every tick): [Development](development.md#zeichenrate-und-feste-ticks).
 
 ## Legacy quirks, kept on purpose
 
@@ -80,8 +80,8 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 - **Constant outline:** `render/blob.ts` fills body, shadow band and highlight as Path2D, clipped to the body path (one path from `body.ts`, head arc from the `HeadShape`). The outline (2.6 px) is stroked after the transform's `restore`, so its width stays constant under any squash/stretch. Everything in its own save/restore.
 - **Palette:** `data/colors.ts`, `PALETTES` is a literal table. Line = HSL L −20/S +8, shadow = L −12. White is fixed (`#9aa3ad`/`#d6dde4`, no highlight). `paletteFor(fill)`.
 - **Face state machine:** `game/faces.ts`, kinds neutral/jump/smash/lost/cheer, priority cheer > lost > smash > jump > neutral. `framesLeft` −1 means "until reset". Ticks run in `tickGame`, except when `phase === 'paused'` (the face freezes during pause). The bridge (`effects-bridge`) sets states on jump, landing, hit (smash 20 ticks), point, set end, game end, serve, next set, restart. Renderer and winner confetti read the host faces; the sim no longer knows `face` (#2).
-- **Skin data flow:** `Profile.skin` (`SkinRef`; the codec cleans it on load via `normSkinRef` from `data/items.ts`, D31/D34) → `game/skins.ts` (`assignSkins` in `newGame`, `assignMenuSkins` in `toMainMenu` and `applyProfileToPlayer1`, D32) → `Session.skins` → host → renderer. `resolveSkin` in `render/skins/registry.ts` calls the same `normSkinRef` (one validity rule: the catalogue) and only looks up drawings; unknown head shape → `bumps`, unknown parts are dropped.
-- **Debug hook:** `?wbdebug=1` sets `window.__wbDebug = { setFaces, setSkins }` (`app/debug-hook.ts`). Without the parameter nothing is installed. The `wobble-faces` and `wobble-skins` scenarios use it via `Scenario.query` to force fixed faces and skins.
+- **Skin data flow:** `Profile.skin` (`SkinRef`; the codec cleans it on load via `normSkinRef` from `data/items.ts`) → `game/skins.ts` (`assignSkins` in `newGame`, `assignMenuSkins` in `toMainMenu` and `applyProfileToPlayer1`) → `Session.skins` → host → renderer. `resolveSkin` in `render/skins/registry.ts` calls the same `normSkinRef` (one validity rule: the catalogue) and only looks up drawings; unknown head shape → `bumps`, unknown parts are dropped.
+- **Debug hook:** `?wbdebug=1` sets `window.__wbDebug` (`DebugApi` in `app/debug-hook.ts`, installed by `createDebugSession` in `app/debug-session.ts`): `setFaces`, `setSkins`, the `online.*` test hooks and more. Without the parameter, or in a build made without `WB_DEBUG_HOOK=1`, nothing is installed. The `wobble-faces` and `wobble-skins` scenarios use it via `Scenario.query` to force fixed faces and skins.
 - **Reference harness:** see "Visual test". Refs live in `tests/visual/__refs__/<name>-<project>.png`.
 
 ## Sim determinism (`sim/math.ts`, `pnpm test:engines`)

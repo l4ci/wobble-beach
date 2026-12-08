@@ -1,9 +1,7 @@
-<a id="dokumentation"></a>
 # Documentation
 
 [Setup and commands](../README.md)
 
-<a id="themen"></a>
 ## Topics
 
 - [Menus](menus.md)
@@ -19,19 +17,21 @@
 - [Releases and news drafts](release.md)
 - [Account operations, mail and recovery](account-operations.md)
 - [Admin metrics](admin.md)
-- [Security audit triage](security-hardening-triage.md)
 - [Development](development.md)
 - [UI library](ui-library.md)
+- [Translation glossary](i18n-glossary.md)
+- [Licences](licences.md)
+- [Online latency](online-latency.md)
+- [Stats sync and claim gold](stats-sync.md)
 
-<a id="referenzen"></a>
 ## References
 
 - Binding module rules: [AGENTS.md](../AGENTS.md), enforced by the [architecture test](../tests/unit/architecture/import-direction.test.ts)
 - Generated mechanics (`pnpm gen:docs`): [mechanics/](mechanics/)
 - Architecture and exceptions: [architecture.md](architecture.md)
+- Design drafts: [design/](design/README.md)
 - Open work: [GitHub issues](https://github.com/l4ci/wobble-beach/issues)
 
-<a id="neue-verhaltensnotizen-beitragen"></a>
 ## Contributing behavior notes
 
 Update the relevant topic, rather than the project README. Group related rules by subject, never issue or PR. Put code organization in [development](development.md), runbooks in [deployment](deploy.md) or [account operations](account-operations.md).

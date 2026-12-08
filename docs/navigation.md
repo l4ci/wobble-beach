@@ -2,7 +2,8 @@
 
 [Documentation](README.md) · [Menus](menus.md)
 
-German and English have real HTML entries at `/de/` and `/en/`. The root `/`
+All eight languages (da, de, en, es, fr, it, pl, tr) have real HTML entries at
+`/<lang>/`, for example `/de/` and `/en/`. The root `/`
 selects the saved preference, then browser language, then English, and replaces
 its address with the language entry. An explicit language entry applies for the
 visit; choosing a language in Settings saves that preference and replaces the
@@ -10,7 +11,7 @@ current URL while retaining its destination and room. Existing `*/index.html`
 entries remain reloadable at their original path, including subpath hosts.
 
 Each delivered language page contains localized title, description and social
-metadata, a self-canonical, reciprocal German/English alternatives and `/` as
+metadata, a self-canonical, reciprocal alternatives for all eight languages and `/` as
 `x-default`. Canonical and Open Graph page URLs contain neither room queries nor
 screen fragments. Screen fragments describe app navigation, not indexable pages.
 
@@ -27,12 +28,16 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile` | Profile editor |
 | `#/profile/stats` | Profile statistics |
 | `#/profile/achievements` | Achievements when enabled |
+| `#/profile/account` | Profile, Account tab when the account service is enabled |
+| `#/profile/invite` | Profile, Invite tab; opens Settings and writes `#/profile` while the tab is not offered (guest, Purist) |
 | `#/inventory` | Inventory when enabled and a profile exists |
 | `#/credits` | Credits |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
-| `#/account` | Account screen when the account service is enabled |
+| `#/account` | Old alias of `#/profile/account`; the address is rewritten to it |
+| `#/leaderboard` | Leaderboard when the account service is enabled |
+| `#/career` | Career; leads to mode selection when the career is hidden (Purist) |
 | `#/admin` | Administration only with current administrator authorization |
 | `#/onboarding` | Onboarding; an existing profile replaces this with the main menu |
 | `#/tournament` | Current in-memory tournament bracket; fresh load opens tournament setup |

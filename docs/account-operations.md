@@ -71,12 +71,12 @@ docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs 
 # Undo: same command with player; role changes revoke all sessions.
 ```
 
-## Reconciliation report before the server economy cutover
+## Economy reconciliation report
 
-`economy-report` (#1513, task T4 of the plan on #1347) compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run on Eve, so store the baseline right after deploying migration 035 (step V2 below). Commands in `/srv/wobble-beach/repo`:
+`economy-report` compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run; another `--baseline` run keeps every stored row and only adds new profiles. Commands in `/srv/wobble-beach/repo` (flags: `--baseline`, `--late`, `--write-late`, each with optional `--json`; at most one of the three):
 
 ```sh
-# Once after the deploy: store the baseline. Another run keeps every stored row and only adds new profiles.
+# Store the baseline (only adds profiles that have none).
 docker compose -f deploy/docker-compose.yml exec api node dist/economy-report.mjs --baseline
 # Report: one line per differing field, then a summary. Read-only (read-only transaction).
 docker compose -f deploy/docker-compose.yml exec api node dist/economy-report.mjs
@@ -92,10 +92,10 @@ Per line: `client` is the change in the save, `server` the sum of ledger rows af
 - `achievement-gap`: achievement tiers in `achClaims` since the baseline without a server booking, with their gold.
 - `quest-settled`: quest rows without `request_id`, booked at settlement before #1501. Their gold is in `server`.
 - `held`: held gold or XP (#1445). Not in the shadow balance but counted in `server`, since the client pays held matches locally. Alone it creates no line; on a differing line it only names the amount.
-- `late`, `late-written`, `late-unopened`: rows after a cutover rollback (T6, PR #1543). They appear only with `--late`, never in the report without the flag; before a rollback they do not exist. `late`: not yet in the save; `late-written`: entered by `--write-late`; `late-unopened`: profile without opening (first synced while the switch was on); never written back, not even by hand (decision on #1544). Cost: on a rollback these profiles lose their late gold and late XP. Procedure: rollback R5 below.
+- `late`, `late-written`, `late-unopened`: rows after an economy rollback. They appear only with `--late`, never in the report without the flag; before a rollback they do not exist. `late`: not yet in the save; `late-written`: entered by `--write-late`; `late-unopened`: profile without opening (first synced while the switch was on); never written back, not even by hand (decision on #1544). Cost: on a rollback these profiles lose their late gold and late XP. Procedure: [Economy rollback](#economy-rollback), step R5.
 - `unexplained`: the rest that no label explains.
 
-Before the cutover `quest-gap` and `achievement-gap` never close: the client sends claims only once the server economy is live. They are expected. Judge the `unexplained` lines. The report computes level gold in the client's level frame: from the baseline `rewardLevel` up to the level from baseline XP plus server XP. The shadow ledger's `level` rows do not count, because its balance started at zero. The client grants milestone items of these levels itself (#1529); they count in `server` under inventory like purchases.
+Judge the `unexplained` lines first. The report computes level gold in the client's level frame: from the baseline `rewardLevel` up to the level from baseline XP plus server XP. The shadow ledger's `level` rows do not count, because its balance started at zero. The client grants milestone items of these levels itself (#1529); they count in `server` under inventory like purchases.
 
 ### Integration tests
 
@@ -124,164 +124,9 @@ This database is for tests only: the tests delete their application tables, and 
 
 The deletion guard (`packages/server/test/deletion-coverage.int.test.ts`, #1512) seeds a row in every table with a foreign key to `accounts` or a `uuid` column named `account`, deletes the account the production way and reports each table that keeps a row (`table <name> keeps <n> row of deleted account`) or has no test row. A new account table needs `ON DELETE CASCADE` on `accounts` or a line in `purge()` (`pg-deletion-store.ts`), plus a test row in `seedEconomyRows` (`test/deletion-coverage.ts`). The restore test checks the same tables after restore and journal replay. The guard runs in a disposable schema and reads only its own test journal.
 
-## Cutover day: switching to the server economy (#1347)
+## Economy rollback
 
-Runbook for the day `ECONOMY_LIVE=1` is set on Eve; then the server owns gold, XP, items and reward counters of every signed-in profile. Plan: #1347 (`rota item note show 1347 --kind plan`). All commands run on Eve in `/srv/wobble-beach/repo`, except where "dev machine" is stated. No step prints `deploy/.env` or an expanded compose config.
-
-State at writing (2026-11-26, `main` at 2da18b1bf): merged are T1 (#1518, PR #1527), T2 (#1516, PR #1524), T4 (#1513, PR #1536), T6 (#1532, PR #1543), T7 (#1519, PR #1525), T9 (#1533, PR #1545), the client set purchase (#1523, PR #1537), the level reward fence (#1529, PR #1546) and waiting for the ticket at start (#1540, PR #1542). Their commands and log lines are checked against `main`, not run on Eve. Check the preconditions before the date.
-
-### Preconditions
-
-- **T9 deployed** (#1533, PR #1545): the client takes the protected fields from every save response. T9 ships before the switch, with empty `ECONOMY_LIVE` (decision on #1547); operator check 4 proves it. Without T9 every sync writes two revisions (step 15).
-- **Accepted cost of T9** (decision on #1547): from the T9 deployment on, even with the switch off, a signed-in device whose first economy fetch fails earns no gold or XP; shop and claims show "needs connection" until a fetch succeeds. Not a cutover bug if reported: check the connection, reload the game.
-
-### Maintainer decisions
-
-All decided on 2026-11-25 (decision comments on #1347 and #1521).
-
-- **Q6** Late rows after a rollback: after 24 h an operator command writes their gold and XP into the saves: `economy-report.mjs --write-late` (T6, PR #1543). A second run writes nothing (R5).
-- **Q7** Second cutover after a rollback: allowed, but only with a per-epoch achievement baseline, built only if a rollback really happens. Today there is only epoch 1 (R6).
-- **Q9** Report window: no fixed wait (replaces the earlier "1 day" on 2026-11-26; decision on #1347). The baseline follows the T4 deployment; the switch may follow once the other steps are done. The report still runs once on production, and the maintainer gives the go on its `unexplained` lines (step 9). Cost: with very few matches, a rare booking bug can go unnoticed.
-- **Q10** Rehearsal restore: on Eve in disposable containers with copies of dump and journal. Production data stays on Eve; the production volume and real journal are never mounted (step 8).
-- **Q11** Backup before the switch: one checked dump and one deletion journal copy, both also outside Eve, by hand (steps 3 to 5). Both are deleted by hand within 14 days, as #1378 requires for dumps with deleted accounts. After that only rollback by write-back (T6) remains, not by restore. The later decision on #771 of 2026-11-26 adds a daily backup; these one-off copies keep their deletion date. Delete commands: [Delete copies (Q11)](#delete-copies-q11).
-- **Q12** Profiles that exist on only one device at the switch (never synced) start fresh, as announced.
-- **#1529 (b)** Level rewards across the switch: the client grants the milestone item (level 5, 10, 15 and 20); the server fence keeps a sent milestone item only up to the level from server XP. No migration. Accepted: a modified client gets at most these four cosmetic parts for levels reached on the server, also outside the season. Fence: #1529; client side: T9 (#1533). Both deployed before the switch (check 4).
-
-### Lead-up: baseline before cutover day
-
-The T4 deployment is a separate, earlier deployment, not step 6 on cutover day.
-
-- **V1** Deploy T4: `deploy/deploy.sh`. Good: exit code 0, release check as in step 6. Stop: on any other exit code.
-- **V2** Write the baseline (T4, PR #1536): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --baseline`. Good: exit code 0 and `economy-report baseline: <n> profiles stored, <k> kept from an earlier run` with `n` above 0 on the first run. A later run keeps every stored row and only adds new profiles; the comparison window starts at the first run. Stop: on `economy-report failed: …`; without a baseline there is no report.
-- **V3** No minimum wait (Q9): cutover day may start right after V2. More play between V2 and step 9 means more matches in the report. Step 6 writes no new baseline.
-
-### Operator checks
-
-No PR proves these. Each check says when it runs; any wrong result stops the cutover.
-
-1. After step 6: check the environment of the running `api`.
-   `docker compose -f deploy/docker-compose.yml exec -T api printenv MATCH_VERIFY`
-   Good: `1`. Then `docker compose -f deploy/docker-compose.yml exec -T api printenv ECONOMY_LIVE`. Good: an empty line (compose passes the variable through empty).
-2. After step 6: read the revision of the running `api` image.
-   `docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker compose -f deploy/docker-compose.yml ps -q api)"`
-   Good: equal to `git rev-parse HEAD` in the checkout after step 6.
-3. After step 6: read the migration states.
-   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT name FROM schema_migrations WHERE name >= '029' ORDER BY name"`
-   Good: every file from `ls packages/server/migrations` from 029 on is in the list, at least up to 037 (037 from T1, 035 from T4). 036 exists only if #1511 brings a migration; PR #1520 brings none.
-4. After step 6, on the dev machine in a `main` checkout, with `REV` = revision from check 2: for each PR, check that it is in the running image.
-   `git merge-base --is-ancestor "$(gh pr view <PR> --json mergeCommit -q .mergeCommit.oid)" "$REV" && echo deployed`
-   Good: `deployed` for #1515 (#1346 slice 4), #1502, #1520 (#1511), #1524 (T2, client moves to `/v4`), #1525 (T7), #1527 (T1), #1536 (T4), #1537 (#1523, client set purchase), #1543 (T6), #1546 (#1529, level reward fence), #1542 (#1540, waiting for the ticket), #1545 (T9), the PR of T5 and the PRs of #1445, #1496 and #1339. Merged alone is not enough.
-   Then: `gh issue view 1529 --json state -q .state` and the same for #1530. Good: `CLOSED` for both (follow-ups from the reviews of #1524 and #1527).
-5. Before step 9: check the report baseline (table from migration 035, T4).
-   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc "SELECT count(*), to_timestamp(min(taken_at) / 1000) FROM economy_report_baselines"`
-   Good: count above 0, the time is before step 6 (V2). `taken_at` stores milliseconds, hence the division.
-6. Before step 3: check that the deletion journal is a regular file.
-   `docker compose -f deploy/docker-compose.yml exec -T api sh -c 'test -f /var/lib/wobble-deletions/journal.jsonl && echo regular'`
-   Good: `regular`. Stop on any other output. Never re-initialize the journal or create an empty replacement.
-7. Before step 3 and after step 6: check that the last start applied the journal without error.
-   `curl -s https://wobble-beach.gg/api/healthz`
-   Good: `"cloud":true`. On `"cloud":false` stop and follow [Separate deletion journal and restore](#separate-deletion-journal-and-restore).
-8. Before step 3 and again right before step 11: count open deletions.
-   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -tAc 'SELECT count(*) FROM pending_account_deletions'`
-   Good: `0`. Else stop: before step 3, the rehearsal in step 8 would append open deletions to its journal copy and differ from production; before step 11, the switch start would open an account being deleted, so wait for the deletion.
-9. After step 6: list the rollback images.
-   `docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E '^wobble-beach-(api|web):rollback-'`
-   Good: at least one tag each for `api` and `web`.
-10. After step 6: check the quick match list.
-    `grep -E '^SIGNAL_BUILD_IDS=' deploy/.env`
-    Good: exactly one ID, equal to `docker run --rm --entrypoint cat wobble-beach-web:latest /etc/wobble-build-id`.
-11. Before step 9: the copies from steps 3 to 5 and the rehearsal from step 8 are done and good. Free space: `df -h /srv/wobble-beach/backups`. Good: more free than twice the size of the dump from step 3.
-
-### Cutover day steps
-
-Run the steps in order. Each gives the command, the good result and when to stop. After a stop, do not go on; ask the maintainer.
-
-1. **Date and announcement.** The maintainer names the date. The announcement "last sync before the cutover" is published. V2 is done. Operator checks 6 to 8 are green.
-   Stop: without date, announcement or the baseline from V2.
-
-2. **Set timestamp and backup folder** (in the same shell up to step 10):
-   `B=/srv/wobble-beach/backups; TS=$(date -u +%Y%m%dT%H%M%SZ); umask 077`
-
-3. **Dump before the migrations.**
-   `docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U wobble --no-owner --no-privileges wobble | gzip > "$B/cutover-$TS.sql.gz"`
-   Then check: `gzip -t "$B/cutover-$TS.sql.gz" && gzip -dc "$B/cutover-$TS.sql.gz" | grep -Fx -- '-- PostgreSQL database dump complete'`
-   Good: the final line shows. The `cutover-` prefix keeps `migrate.sh` from deleting this dump; delete it by hand per Q11.
-   Stop: without the final line. Delete the file and repeat the step.
-
-4. **Copy of the deletion journal.**
-   `docker compose -f deploy/docker-compose.yml exec -T api cat /var/lib/wobble-deletions/journal.jsonl > "$B/cutover-$TS-journal.jsonl"`
-   Then compare: `docker compose -f deploy/docker-compose.yml exec -T api wc -c /var/lib/wobble-deletions/journal.jsonl` and `wc -c "$B/cutover-$TS-journal.jsonl"`
-   Good: the same byte count. The original in the volume stays untouched.
-   Stop: on a different count.
-
-5. **Copies outside Eve, before the migrations.** On the dev machine, with `TS` from step 2, in a separate folder:
-   `scp "eve:/srv/wobble-beach/backups/cutover-$TS.sql.gz" "eve:/srv/wobble-beach/backups/cutover-$TS-journal.jsonl" .`
-   Checksums on Eve: `( cd "$B" && sha256sum cutover-$TS.sql.gz cutover-$TS-journal.jsonl )`. On the Mac in the copies folder: `shasum -a 256 cutover-$TS.sql.gz cutover-$TS-journal.jsonl`.
-   Good: equal checksums, files in mode 600. Note the deletion date (dump date plus 14 days).
-   Stop: on a checksum mismatch.
-
-6. **Dark deployment.** `deploy/deploy.sh`
-   It builds, writes its own dump `pre-deploy-*` (stays on Eve), applies the new migrations and re-creates `api`, then `web`: the new client speaks `/v4` (T2), so the API must run first. `ECONOMY_LIVE` stays empty.
-   Good: exit code 0, the log line `migrate.sh: dump written to …`, then the release check: `curl -s https://wobble-beach.gg/api/healthz` shows the new `version` and `"cloud":true`, and `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://wobble-beach.gg/api/account/matches/tickets` answers `401`.
-   Stop: on any other exit code. `deploy.sh` has then already rolled back (see the database migrations section of `docs/deploy.md`).
-
-7. **Operator checks 1 to 4, 7, 9 and 10.** Stop: on a wrong result.
-
-8. **Rehearsal restore on Eve (Q10).** Use the image from step 6, never a hand-built one (that loses rollback images, #1392). Use a **copy** of the journal, never the volume `wobble-beach_deletions`: the start appends open deletions to the journal. The password `rehearsal` is a throwaway value. The rehearsal ran on 2026-11-26 on Eve with the image of 2da18b1bf (decision comment on #1347): every sub-step gave the good result, none needed changes (`n` = 2 profiles, `m` = 1 save). Not rehearsed: a failed close, the way out in R4, and `--write-late` with real late rows.
-   1. Create an internal network: `docker network create --internal wobble-rehearsal`
-   2. Start a throwaway database with the same image as `db` in `deploy/docker-compose.yml`: `docker run -d --name wobble-rehearsal-db --network wobble-rehearsal -e POSTGRES_USER=wobble -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB=wobble postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139`. If the digest in the compose file changes, use that one.
-   3. Wait until it is ready: `docker exec wobble-rehearsal-db pg_isready -U wobble -d wobble`. Good: `accepting connections`.
-   4. Load the dump from step 3: `gzip -dc "$B/cutover-$TS.sql.gz" | docker exec -i wobble-rehearsal-db psql -q -v ON_ERROR_STOP=1 -U wobble -d wobble`. Good: exit code 0. Stop: on any error.
-   5. Put the journal copy in its own volume, writable for user `node`: `docker volume create wobble-rehearsal-journal`, then `docker run --rm -i --user root --entrypoint sh -v wobble-rehearsal-journal:/j wobble-beach-api:latest -c 'cat > /j/journal.jsonl && chown -R node:node /j' < "$B/cutover-$TS-journal.jsonl"`
-   6. Apply migrations: `docker run --rm --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble wobble-beach-api:latest node dist/migrate.mjs`. Good: exit code 0; it applies the same migrations as step 6 on the same data. Stop: on an error.
-   7. Count profiles in the dump: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -tAc "SELECT count(*) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null'"`. Note the number as `n`.
-   8. Start an API with the switch, without a published port: `docker run -d --name wobble-rehearsal-api --network wobble-rehearsal -e DATABASE_URL=postgres://wobble:rehearsal@wobble-rehearsal-db:5432/wobble -e DELETION_JOURNAL_PATH=/var/lib/wobble-deletions/journal.jsonl -e MATCH_VERIFY=1 -e ECONOMY_LIVE=1 -v wobble-rehearsal-journal:/var/lib/wobble-deletions wobble-beach-api:latest`
-   9. Read the log: `docker logs wobble-rehearsal-api 2>&1 | grep -E 'economy|cloud and accounts locked'`. Good: `economy opened: epoch 1, <n> profiles` with `n` from sub-step 7 (T1, PR #1527) and no line `cloud and accounts locked`. Stop: on a different number, on `economy opening failed: …` or on a lock.
-   10. Spot-check three profiles: `docker exec wobble-rehearsal-db psql -U wobble -d wobble -c "SELECT o.profile_id, o.gold, o.xp, d->'body'->>'gold' AS save_gold, d->'body'->>'xp' AS save_xp FROM economy_openings o JOIN account_collections c ON c.account_id = o.account_id CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d WHERE d->>'key' = 'stats:' || o.profile_id ORDER BY random() LIMIT 3"`. Good: `gold` equals `save_gold`, `xp` equals `save_xp` (a missing save value counts as 0). Table from migration 037 (T1); gold and XP live in the document `stats:<id>`, as in the 2026-11-26 rehearsal. A profile without a `stats:<id>` document gives no row here; fewer than three rows are then no error. Stop: on a mismatch.
-   11. Restart the rehearsal API without the switch: `docker rm -f wobble-rehearsal-api`, then the same command as sub-step 8 without `-e ECONOMY_LIVE=1`.
-   12. Read the log: `docker logs wobble-rehearsal-api 2>&1 | grep economy`. Good: `economy closed: epoch 1, <m> saves written back`. `m` counts saves (accounts with at least one profile), not profiles; `m` is above 0 and at most `n` from sub-step 7. Stop: on `economy closing failed: …` or without this line. The rehearsal API has no restart policy: it then exits with code 1 and stays down (`docker inspect -f '{{.State.ExitCode}}' wobble-rehearsal-api` shows `1`). Clean up and note the error in the issue.
-   13. Clean up: `docker rm -f -v wobble-rehearsal-api wobble-rehearsal-db && docker volume rm wobble-rehearsal-journal && docker network rm wobble-rehearsal`. Good: `docker ps -a --filter name=wobble-rehearsal -q` prints nothing.
-   Note every sub-step that differs from this text in the issue, and fix this section.
-
-9. **Reconciliation report on production** (T4, PR #1536). Run operator checks 5 and 11 first.
-   `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs`
-   Then the same lines as a file: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --json > "$B/cutover-$TS-report.json"` (mode 600 through `umask 077` from step 2).
-   Good: exit code 0 and the summary `economy-report: <n> profiles compared since <time>; <d> differ in <r> rows (labels: …).` The time is the one from check 5. Labels: see [the reconciliation report section](#reconciliation-report-before-the-server-economy-cutover); `quest-gap` and `achievement-gap` are expected, `held` is only a note, milestone items count like purchases (#1529 (b)). Few lines are no reason to stop: the report holds very few matches (Q9). Stop: on `economy-report: no baseline yet`; go back to V2, then repeat step 9.
-   The maintainer reads the `unexplained` lines and says go or no-go. Stop: without an explicit go.
-
-10. **Back up `deploy/.env`.**
-    `cp deploy/.env "$B/cutover-$TS-env"`
-    Good: `ls -l "$B/cutover-$TS-env"` shows mode `-rw-------`. `deploy/deploy.sh` cleans only `env-*` in this folder (keeps 10), so this `cutover-` backup stays until deleted per Q11. Stop: if the file is missing or has another mode.
-
-11. **Set the switch.** Only with the maintainer's explicit go from step 9 and after operator check 8 (right before). Stop: without a go, do not start this step.
-    Check whether the line exists: `grep -c '^ECONOMY_LIVE=' deploy/.env`. On `0`: `echo 'ECONOMY_LIVE=1' >> deploy/.env`. On `1`: `sed -i 's/^ECONOMY_LIVE=.*/ECONOMY_LIVE=1/' deploy/.env`.
-    Good: `grep -x 'ECONOMY_LIVE=1' deploy/.env` prints exactly this line. Stop: on no line or more than one; copy the backup from step 10 back.
-
-12. **Re-create only `api`.**
-    `docker compose -f deploy/docker-compose.yml up -d --no-deps api`
-    Good: `curl -s https://wobble-beach.gg/api/healthz` answers `200` with `"cloud":true` and `"economy":"live"`. The `economy` field exists only with `ECONOMY_LIVE=1` (#1530, `packages/server/src/routes/health.ts`, health route in `docs/deploy.md`). A plain restart does not pick up the variable. Stop: on another status, `"cloud":false`, `"economy":"closed"` or no `economy` field; roll back from R1.
-
-13. **Check that live is on.** A failed or deferred opening shows `"economy":"closed"` in `/api/healthz` and the API runs on closed. First `curl -s https://wobble-beach.gg/api/healthz`, good: `"economy":"live"`. Then the log (lines from T1, PR #1527, and `main.ts`):
-    `docker compose -f deploy/docker-compose.yml logs --since 10m api | grep -E 'economy (opened|live|opening failed|opening deferred|stays closed)'`
-    Good: `economy opened: epoch 1, <n> profiles`. `n` matches the count from step 8.7, plus profiles added since the dump.
-    Then, on the signed-in test device, read `GET /api/account/economy/<test-profile-id>` in the developer tools. Good: `"live":true`, gold and XP as before the switch.
-    Then start a bot match on the test device. With the switch, a start waits at most 1.5 s for its ticket (#1540, PR #1542); a spinner shows after a short time and clicks and keys do nothing. Good: the match starts within 1.5 s and pays gold at the end. A match started without a ticket pays nothing. Stop: if every start ends without gold (no tickets arrive). Roll back.
-    Stop: on `"economy":"closed"`, `economy opening failed: …`, `economy opening deferred: …` (deletion journal not reconciled), `economy stays closed` or `"live":false`. The API then runs closed (no protection, no 426). Roll back R1 to R3 and find the cause.
-
-14. **Check old clients** (T2, PR #1524):
-    `curl -s -o /dev/null -w '%{http_code}\n' -X PUT https://wobble-beach.gg/api/v3/account/saves`
-    Good: `426`. Stop: on any other code, because old tabs then keep writing gold. Roll back.
-
-15. **Watch for one hour.**
-    - Errors in the log (not checked whether the pattern hits every error line): `docker compose -f deploy/docker-compose.yml logs --since 1h api | grep -E '"status":5[0-9][0-9]|error'`. Good: no new errors against the hour before the switch.
-    - Openings equal saves: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs` (T4). Good: no new `unexplained` lines.
-    - Release check as in step 6.
-    - Test device: sync twice (T9, PR #1545). Good: exactly one new revision. Two revisions mean T9 is missing or not working.
-    Stop: on any of these errors, roll back.
-
-### Rollback
-
-Only on the maintainer's decision. Players keep what they earned with the switch on (T6, PR #1543): a start without `ECONOMY_LIVE` closes the open epoch and writes the server's view into the saves. Trigger the start as in R3, not through `deploy/deploy.sh`.
+Only on the maintainer's decision. Players keep what they earned with the switch on: a start without `ECONOMY_LIVE` closes the open epoch and writes the server's view into the saves. Trigger the start as in R3, not through `deploy/deploy.sh`.
 
 - **R1** Back up `deploy/.env`: `( umask 077; cp deploy/.env /srv/wobble-beach/backups/rollback-$(date -u +%Y%m%dT%H%M%SZ)-env )`. Not `env-*`: `deploy/deploy.sh` cleans up those names.
 - **R2** Remove the switch: `sed -i '/^ECONOMY_LIVE=/d' deploy/.env`. Good: `grep -c '^ECONOMY_LIVE=' deploy/.env` prints `0`.
@@ -290,16 +135,7 @@ Only on the maintainer's decision. Players keep what they earned with the switch
   - On `economy closing failed: <cause>; the epoch stays open and the API does not start until a boot closes it` the API exits with code 1 and Docker keeps restarting it (`restart: unless-stopped`): `docker compose -f deploy/docker-compose.yml ps api` shows `Restarting`, `/api/healthz` does not answer `200`. Intended: with an open epoch and no switch the API must not run. Fix the cause from the log line (for example an unreachable database); the next restart closes the epoch. Do not redeploy, do not touch the journal. If the error persists, the maintainer decides: wait and fix, or copy the R1 backup back and re-create `api` as in R3. The API then runs with the switch, the epoch stays open, and the rollback is repeated later. This way out is confirmed by the maintainer (decision on #1521) but not rehearsed.
   - On `economy closing (if an epoch is open) deferred: the deletion journal is not reconciled; the economy is not live` the deletion journal is not reconciled. First follow [Separate deletion journal and restore](#separate-deletion-journal-and-restore); the next start closes the epoch.
 - **R5** No earlier than 24 h after the `economy closed: …` line from R4 (note its log timestamp), list the late rows. The operator, not the code, guards this deadline. Late rows come from switch-period tickets the client finishes only afterwards. Command: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --late`. Good: one line per profile with `late`, `late-written` or `late-unopened`, then `economy-report --late: <p> profiles with late rows not yet written back (gold <g>, xp <x>); …`. With `--json` the same lines as JSON.
-  Then write back (Q6): `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Good: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. A second run writes nothing. While an epoch is open, the command refuses: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; then R4 did not complete.
+  Then write back: `docker compose -f deploy/docker-compose.yml exec -T api node dist/economy-report.mjs --write-late`. Good: `economy-report --write-late: <p> profiles written back (gold <g>, xp <x>), <s> skipped (no longer in the save)`. A second run writes nothing. While an epoch is open, the command refuses: `economy-report failed: epoch <n> is open: late rows exist only after the rollback closed it`; then R4 did not complete.
   `--late` lists `late-unopened` rows (profiles first synced while the switch was on); `--write-late` never pays them (decision on #1544, final). Cost: these profiles lose their late gold and late XP on a rollback. Do not book them by hand.
-- **R6** A second cutover first needs the per-epoch achievement baseline (Q7). Without it the economy stays closed on the next start; the log says `economy stays closed (live: false): …` (T1, PR #1527).
-- **R7** Only with damaged data and only up to 14 days after the dump (Q11): restore the dump from step 3 per [Separate deletion journal and restore](#separate-deletion-journal-and-restore), with the **current** journal, never the copy from step 4. Then apply the migrations as on a normal start. All writes since the dump are lost. The journal is never re-initialized. After 14 days only rollback by write-back remains (R1 to R5).
-
-### Delete copies (Q11)
-
-At the latest on the deletion date from step 5 (date of the dump from step 3 plus 14 days, #1378). After that there is no rollback by restore (R7); R1 to R5 stay possible. `TS` is the timestamp from step 2.
-
-- **L1** On Eve: `cd /srv/wobble-beach/backups && ls -l cutover-$TS* rollback-*-env 2>/dev/null`. Good: the list shows only files of this cutover: `cutover-$TS.sql.gz` (dump), `cutover-$TS-journal.jsonl` (journal copy), `cutover-$TS-report.json` (report with account IDs), `cutover-$TS-env` (backup of `deploy/.env`) and, after a rollback, `rollback-<time>-env` from R1.
-- **L2** Delete on Eve: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl cutover-$TS-report.json cutover-$TS-env rollback-*-env`. Good: `ls cutover-$TS* rollback-*-env 2>/dev/null` prints nothing. `migrate.sh` deletes the `pre-deploy-*` dumps from step 6 itself after 14 days.
-- **L3** On the dev machine in the folder from step 5: `rm -f cutover-$TS.sql.gz cutover-$TS-journal.jsonl`. Good: `ls cutover-$TS* 2>/dev/null` prints nothing. There are no other copies (Time Machine, cloud storage); if some exist anyway, delete them there too.
-- **L4** In issue #1347 note: date of deletion, on Eve and outside.
+- **R6** A second switch-on first needs a per-epoch achievement baseline. Without it the economy stays closed on the next start; the log says `economy stays closed (live: false): …`.
+- **R7** Only with damaged data: restore a dump per [Separate deletion journal and restore](#separate-deletion-journal-and-restore), with the **current** journal, never an old copy. Then apply the migrations as on a normal start. All writes since the dump are lost. The journal is never re-initialized.
