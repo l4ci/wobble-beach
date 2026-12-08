@@ -1,6 +1,6 @@
 # Project knowledge
 
-Project-specific detail, too deep for `CLAUDE.md`.
+Project-specific detail, too deep for `AGENTS.md`.
 
 ## Architecture
 

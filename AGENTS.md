@@ -1,6 +1,6 @@
 # Wobble Beach
 
-Browser beach volleyball. TypeScript + Vite, pnpm 11. The refactor from `legacy/Wobble Beach.html` is done; `legacy/` is frozen (never edit) and only sources golden fixtures (`pnpm gen:golden`).
+Browser beach volleyball. TypeScript + Vite, pnpm 11. `legacy/` holds the original single-file game: frozen (never edit), it only sources golden fixtures (`pnpm gen:golden`).
 
 ## Commands
 
@@ -11,11 +11,11 @@ pnpm build:test   # build + `?wbdebug=1` hook for suites (also build:cloud:test)
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest unit tests, incl. architecture test
 pnpm test:coverage  # per-dir coverage: storage, net, sim, profile; floor for storage (not in check; server: pnpm -F @wobble/server test:coverage)
-pnpm test:visual  # build + Playwright: 302 pixel scenarios (incl. 16 `crop-*` small-icon crops, see tests/visual/README.md) vs refs + behaviour specs
+pnpm test:visual  # build + Playwright: pixel scenarios incl. `crop-*` small-icon crops vs refs + behaviour specs (counts in tests/visual/README.md)
 pnpm test:visual:refs  # regenerate refs (intended look change only, own commit)
 pnpm test:engines # sim harness: checksums compared in chromium, webkit, Node; online app specs need `pnpm build:test && pnpm build:cloud:test`
 pnpm lint         # ESLint (typescript-eslint): floating promises, `any` without `// legacy:` comment, `.only` in tests; no format rules
-pnpm check        # typecheck + lint + test + build
+pnpm check        # typecheck, lint, licences, generated-file checks, test, build, server typecheck + test, check:int
 pnpm test:assets  # node --test: asset scripts and part images (serial, share port 5199)
 pnpm test:deploy  # production Caddyfile vs built `dist` (language paths, redirect, cache headers, preview forwarding; needs Caddy or Docker, `pnpm test:deploy:build` builds first) + broken-Caddyfile counter-check
 pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; after test:visual and test:engines, own ports and build dirs
@@ -59,17 +59,17 @@ UI pixel rule: a change that can alter pixels or UI-library output shows in the 
 
 - Public origin (`PUBLIC_ORIGIN`): `https://wobble-beach.gg`. The Eve edge snippet redirects `www.wobble-beach.gg` to it.
 - SSH: `eve`. Deployment: `/srv/wobble-beach/repo/deploy/docker-compose.yml`, private env: `deploy/.env` (mode 600). The outer `/srv/wobble-beach/compose.yaml` is obsolete.
-- Edge Caddy: container `edge-caddy`, Wobble snippet `/etc/caddy/wobble-beach.fun.caddy`; same historic file name for the repo template. The host imports it from a shared Caddyfile owned by another project. Change only the Wobble snippet, validate the full config, reload Caddy. `docs/deploy.md` lists the #1401 exceptions (2026-11-23) in the shared Caddyfile and edge compose file.
+- Edge Caddy: container `edge-caddy`, Wobble snippet `/etc/caddy/wobble-beach.fun.caddy`; same historic file name for the repo template. The host imports it from a shared Caddyfile owned by another project. Change only the Wobble snippet, validate the full config, reload Caddy. Exceptions outside the snippet: `docs/deploy.md` (#1401).
 - Web/API stay on loopback `8092`/`8093`. `/api/*` goes to the API, prefix stripped; WebSocket upgrades use the same proxy.
 - Resend sender `Wobble Beach <login@wobble-beach.gg>`. Verify new sending domains separately in Resend; the sending key must allow it. SMTP on Eve: port 587, mandatory STARTTLS.
 - Never print or commit secrets; never print expanded compose config. Apply env changes by recreating the affected container.
-- The domain switch migrates no browser storage or cookies (operator's explicit choice). PostgreSQL and the deletion journal stay; never re-initialise the existing journal.
+- Never re-initialise the existing deletion journal.
 - Operations and checks: `docs/deploy.md`, `docs/accounts.md`, `docs/account-operations.md`.
 
 ## Pointers
 
 - Development and folder layout: `docs/development.md`
-- Architecture, intended legacy quirks, test harness: `KNOWLEDGE.md`
+- Architecture, intended legacy quirks, test harness: root `KNOWLEDGE.md` (rota's learnings: `.rota/KNOWLEDGE.md`)
 
 ## Git
 
