@@ -187,6 +187,7 @@ export const frMenu = {
   "menu.ctrl.tap": "Toucher",
   "menu.ctrl.jump": "Sauter",
   "menu.tilt.enable": "Activer l’inclinaison",
+  "menu.rotateHint": "Passe en mode paysage pour un terrain plus grand.",
   "menu.help.kb.tour": "Tournoi : commandes réglées dans le tableau · Esc = pause",
   "menu.help.kb.bots": "Bot contre bot : détends-toi. Esc ou Menu pour faire pause.",
   "menu.help.kb.two": "J1 : A/D pour bouger, W/Espace pour sauter · J2 : ← → pour bouger, ↑ pour sauter · Esc = pause",

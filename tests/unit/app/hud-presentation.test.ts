@@ -58,4 +58,16 @@ describe('cached HUD presentation (#1873)', () => {
     f.query('(any-pointer:coarse)').dispatchEvent(new Event('change'));
     expect(hud.size()).toBe('phone');
   });
+
+  it('reports portrait while the viewport is taller than wide and caches it like the size (#2164)', () => {
+    const f = fixture(), hud = createHudPresentation();
+    expect(hud.portrait()).toBe(false);
+    f.setWidth(390); f.visual.height = 844;
+    expect(hud.portrait()).toBe(false);
+    f.win.dispatchEvent(new Event('orientationchange'));
+    expect(hud.portrait()).toBe(true);
+    const before = f.reads();
+    hud.portrait(); hud.size();
+    expect(f.reads()).toBe(before);
+  });
 });
