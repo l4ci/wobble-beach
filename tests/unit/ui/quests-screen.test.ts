@@ -15,6 +15,7 @@ function fixture() {
   dom.get('m-title').textContent = 'Wobble Beach';
   const listeners: Parameters<QuestUi['subscribe']>[0][] = [];
   const view = vi.fn(() => ({ state: null, status: 'saved' as const, pendingReceiptIds: [] }));
+  const claim = vi.fn(() => Promise.resolve(5));
   const subscribe = vi.fn((listener: Parameters<QuestUi['subscribe']>[0]) => {
     listeners.push(listener);
     return () => {};
@@ -26,12 +27,12 @@ function fixture() {
     session: { profile, profiles: [profile] },
     query: { features: { quests: true }, profileAt: () => sides ? profile : null },
     router: { show: () => { el.hidden = false; } }, home: { title },
-    quests: { view, subscribe },
+    quests: { view, subscribe, claim },
   } as unknown as QuestsPorts;
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
+  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, claim, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -73,4 +74,15 @@ it('a quest toast shows the icon of that quest (#1715)', () => {
   f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-2'], typeIds: ['D02'] });
   expect(vi.mocked(toast).mock.calls.map(([msg]) => typeof msg === 'string' ? msg : 'gain' in msg ? msg.gain : msg.notice))
     .toEqual(['quest:wins', 'quest:points']);
+});
+
+it('a tap on a finished-quest toast claims its gold; the paid toast only closes (#2162 AC-3)', () => {
+  const f = fixture();
+  vi.mocked(toast).mockClear();
+  f.emit({ kind: 'ready', profileId: 'p1', gold: 15, instanceIds: ['d-1', 'w-2'], typeIds: ['D09', 'W01'] });
+  f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-3'], typeIds: ['D02'] });
+  const [ready, credit] = vi.mocked(toast).mock.calls.map(([msg]) => msg as Exclude<typeof msg, string>);
+  ready!.open?.();
+  expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]);
+  expect(credit!.open).toBeUndefined();
 });

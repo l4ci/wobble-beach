@@ -21,7 +21,7 @@ export const esGame = {
   'matchStatus.point': 'Punto para el jugador {player}, {name}. Marcador {x}–{y}. Saca el jugador {server}, {servername}.',
   'matchStatus.over': 'Fin del partido. El jugador {player}, {name}, gana por {x}–{y} en sets.',
   'hud.stats.longest': 'Jugada más larga: {n} {n|toque|toques}',
-  'hud.stats.smashFault': 'Remates {a} : {b}   ·   Cuatro toques {c} : {d}',
+  'hud.stats.smashFault': 'Remates {a} : {b}   ·   Demasiados toques {c} : {d}',
   'hud.stats.streak': 'Racha de victorias: {cur}   ·   Mejor: {best}   ({level})',
   'hud.menu': '☰ Menú',
   'hud.menuTitle': 'Menú (Esc)',

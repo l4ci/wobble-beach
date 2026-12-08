@@ -14,7 +14,7 @@ export const caseDecls = [
   kase('tournament-abort-confirm', 'ask', 'countdown', 'back', 'start-hidden'),
   kase('tournament-double', 'losers-bracket', 'grand-final'),
   kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
-  kase('game-over-buttons', 'bot', '2p', 'tournament', 'loser-wins', 'hidden-bots', 'hidden-online', 'hidden-running'),
+  kase('game-over-buttons', 'bot', '2p', 'tournament', 'loser-wins', 'one-set', 'hidden-bots', 'hidden-online', 'hidden-running'),
   kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'),
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'),
   kase('touch-sticks', 'sticks', 'jump-button'),

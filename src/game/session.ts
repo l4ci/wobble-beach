@@ -26,8 +26,8 @@ import { t } from '../i18n';
 import { clearReason, clearZoom, showReason, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
-import { applyCustomRules, drawPersonalities, isBot, isLive, matchConfig, nameOf, personalityField, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
-export { applyCustomRules, bothNamed, customRulesOn, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
+import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, nameOf, personalityField, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
+export { applyCustomRules, bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { effectiveBotLevel } from './weekly-event';
@@ -229,7 +229,8 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   const txt = t('hud.gameWin', { name: who });
   showZoom(hud, txt, blobs[idx].color, true, who);
   clearReason(hud);
-  deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
+  // No confetti on a loss (#2162): the result after a defeat is no party.
+  if (!deviceLost(app, idx)) deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   deps.buzz([60, 40, 60]);
   if (s.mode === 'tournament') deps.tourRecord(idx, ms);
   if (!s.attract) deps.recordProfileGame(idx, ms);

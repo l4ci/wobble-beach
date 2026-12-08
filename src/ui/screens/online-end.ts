@@ -7,7 +7,7 @@ import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../co
 import { getLang, t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { onlineErrorText, ruleLabels } from './online-status';
-import { setScoreHtml, statsHtml, winnerSide } from './game-over';
+import { createScoreFloor, setScoreHtml, statsHtml, winnerSide } from './game-over';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { createAwardPresenter } from '../components/award-presenter';
@@ -93,7 +93,7 @@ const HTML = boardHtml({
 export interface OnlineEndPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'exitToMenu' | 'online'>;
-  query: Pick<SessionQuery, 'features' | 'online' | 'phase' | 'matchScore'>;
+  query: Pick<SessionQuery, 'features' | 'online' | 'phase' | 'matchScore' | 'matchOverview'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
@@ -109,6 +109,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
+  const scoreFloor = createScoreFloor();
   const event = el.querySelector<HTMLElement>('.oe-event')!, eventName = el.querySelector<HTMLElement>('.oe-event-name')!;
   const eventRules = el.querySelector<HTMLElement>('.rule-pills')!;
   let shownTitle = '', shownScore = '', shownEvent = '';
@@ -154,19 +155,20 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     const m = model();
     const focused = document.activeElement as HTMLElement | null;
     const opening = el.hidden && m.visible, holding = !el.hidden && !!focused && el.contains(focused);
-    if (!m.visible) { if (!el.hidden) close(holding); return; }
+    if (!m.visible) { scoreFloor(null); if (!el.hidden) close(holding); return; }
     if (opening) { opener = focused && focused !== document.body ? focused : null; el.hidden = false; }
     shownPlaylist = m.playlist ?? null;
     if (m.title !== shownTitle) { shownTitle = m.title; setBoardTitle(el, m.title); }
     // The board covers the painted score and stats lines of the court, so a match played out repeats them (as the result board).
     const online = ctx.query.online;
     const played = m.played;
-    const scoreKey = played ? JSON.stringify([ctx.query.matchScore.sets, ctx.query.matchScore.setScores, ctx.query.matchScore.stats, getLang()]) : '';
+    const scoreKey = played ? JSON.stringify([ctx.query.matchOverview.maxSets, ctx.query.matchScore.sets, ctx.query.matchScore.setScores, ctx.query.matchScore.stats, getLang()]) : '';
     if (scoreKey !== shownScore) {
       shownScore = scoreKey;
-      score.innerHTML = played ? setScoreHtml(ctx.query.matchScore) : ''; score.hidden = !played;
+      score.innerHTML = played ? setScoreHtml(ctx.query.matchScore, ctx.query.matchOverview.maxSets) : ''; score.hidden = !played;
       stats.innerHTML = played ? statsHtml(ctx.query.matchScore) : ''; stats.hidden = !played;
     }
+    scoreFloor(played ? score : null);
     const eventKey = m.event ? JSON.stringify(m.event) : '';
     if (eventKey !== shownEvent) {
       shownEvent = eventKey;

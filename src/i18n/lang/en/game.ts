@@ -21,7 +21,7 @@ export const enGame = {
   'matchStatus.point': 'Point for player {player}, {name}. Score {x}–{y}. Player {server}, {servername}, serves.',
   'matchStatus.over': 'Match over. Player {player}, {name}, wins {x}–{y} in sets.',
   'hud.stats.longest': 'Longest rally: {n} {n|touch|touches}',
-  'hud.stats.smashFault': 'Smashes {a} : {b}   ·   Four-touch faults {c} : {d}',
+  'hud.stats.smashFault': 'Smashes {a} : {b}   ·   Too many touches {c} : {d}',
   'hud.stats.streak': 'Win streak: {cur}   ·   Best: {best}   ({level})',
   'hud.menu': '☰ Menu',
   'hud.menuTitle': 'Menu (Esc)',

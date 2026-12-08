@@ -21,7 +21,7 @@ export const trGame = {
   "matchStatus.point": "Puan: Oyuncu {player}, {name}. Skor {x}:{y}. Servis atan: Oyuncu {server}, {servername}.",
   "matchStatus.over": "Maç bitti. Oyuncu {player}, {name}, setlerde {x}:{y} kazandı.",
   "hud.stats.longest": "En uzun ralli: {n}{n||} vuruş",
-  "hud.stats.smashFault": "Smaç {a} : {b}   ·   4 vuruş faulü {c} : {d}",
+  "hud.stats.smashFault": "Smaç {a} : {b}   ·   Fazla vuruş {c} : {d}",
   "hud.stats.streak": "Seri: {cur}   ·   En iyi: {best}   ({level})",
   "hud.menu": "☰ Menü",
   "hud.menuTitle": "Menü (Esc)",
