@@ -574,7 +574,7 @@ export function memoryMatchStore(
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
   /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
   fenced: (accountId: string) => boolean = () => false,
-): MatchStore & { issuedAt(id: string): number | null } {
+): MatchStore {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
   const careerWins = (accountId: string, profileId: string, earned = false): string[] => [...tickets.values()]
@@ -631,8 +631,6 @@ export function memoryMatchStore(
     return { kind: 'ok', ticket: copyTicket(row) };
   };
   return {
-    // The economy rollback's late check (#1532) reads `issued_at` as the PostgreSQL store joins `match_tickets`.
-    issuedAt: id => tickets.get(id)?.issuedAt ?? null,
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {
       return guard(proof, device, () => {

@@ -209,8 +209,7 @@ describe('1703 payout after the invitee settlement on PostgreSQL', () => {
   });
 
   it('waits for an open epoch even when the economy switch is on', async () => {
-    const r = await rig(), { inviter, invitee } = await r.bound();
-    await r.store.cutover.close(r.now());
+    const r = await rig(pool, { economyLive: true }, false), { inviter, invitee } = await r.bound();
     for (let i = 0; i < GAMES; i++) await r.play(invitee);
     expect(await r.referralRows(inviter.accountId)).toEqual([]);
     expect(await r.referralRows(invitee.accountId)).toEqual([]);
