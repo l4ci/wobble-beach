@@ -175,7 +175,7 @@ Steps of `deploy`:
 6. On failure it resets the recreated services in reverse order to their `rollback-<timestamp>` image (`docker tag … :latest`, then `up -d --no-deps --no-build --force-recreate`) and exits with an error. Applied migrations stay in the database; the message says so. Before that it resets `SIGNAL_BUILD_IDS` to the build ID of the old web image.
 7. Only after a successful deployment it trims the `rollback-*` tags to `KEEP_ROLLBACK` (default: 5). Then `docker builder prune -f --filter until=168h` removes unused build cache older than 7 days. This cache prune is host-wide: on Eve only Wobble builds images.
 
-   `docker image prune -f --filter label=com.docker.compose.project=wobble-beach` then removes only untagged, unused images of the Compose project `wobble-beach`; images of other projects such as woolf stay untouched.
+   `docker image prune -f --filter label=com.docker.compose.project=wobble-beach` then removes only untagged, unused images of the Compose project `wobble-beach`; images of other projects on the host stay untouched.
 
    A failing cleanup command only warns; the healthy deployment stays and the other command still runs. Failed deployments and both rollback paths do no cleanup; there is no cron job or systemd timer for it.
 
@@ -217,7 +217,7 @@ A difference is not a repository bug as long as the maintainer has not resolved 
 ### Edge logging and exceptions outside the snippet (#1401)
 
 - The snippet has a site block for the two old names. A site block without `log` keeps its hosts out of the edge's default access log, also for the automatic port 80 redirect.
-- On 2026-11-23 two changes were made outside the snippet: the global block of the shared `/etc/caddy/Caddyfile` contains `log default { exclude http.log.access }`, so requests for hosts without a site block (bare IP, scanner subdomains) are not logged. `/srv/woolf/edge/compose.yaml` limits the edge container's log to json-file, 10 MiB × 3 files.
+- On 2026-11-23 two changes were made outside the snippet: the global block of the shared `/etc/caddy/Caddyfile` contains `log default { exclude http.log.access }`, so requests for hosts without a site block (bare IP, scanner subdomains) are not logged. The edge compose file (other project) limits the edge container's log to json-file, 10 MiB × 3 files.
 - Both files belong to the other project's repository; its next push or sync can overwrite them. The changes must be adopted there.
 - Check:
 
@@ -465,7 +465,7 @@ Measured on 2026-11-18 (14:36 to 14:44 UTC) on Eve (Hetzner CX23, 2 vCPU, 3.8 GB
 | Delivery | 18005 sent, 18000 received per side (rest in flight at the stop); nothing throttled |
 | Refusals | none (`turnUnavailable` did not occur, `/healthz` stayed `200`) |
 
-A 25-second warm-up run gave 5 percent of one core, the same order. This is a single run. In bytes the synthetic traffic is about 20 percent above the local measurement of a real match (18.3 against 15.7 kB/s per direction and allocation); CPU follows the packet rate, which is the same. Other services on Eve at 14:35 UTC that day: every container under 0.2 percent CPU; Caddy 17 MB, Wobble API 43 MB, Wobble web 27 MB, Wobble DB 27 MB, woolf together about 73 MB; host total 989 MB.
+A 25-second warm-up run gave 5 percent of one core, the same order. This is a single run. In bytes the synthetic traffic is about 20 percent above the local measurement of a real match (18.3 against 15.7 kB/s per direction and allocation); CPU follows the packet rate, which is the same. Other services on Eve at 14:35 UTC that day: every container under 0.2 percent CPU; Caddy 17 MB, Wobble API 43 MB, Wobble web 27 MB, Wobble DB 27 MB, other project's containers together about 73 MB; host total 989 MB.
 
 **Not measured: 2, 4 and 8 concurrent matches.** Both test clients share one public address and so one quota identity (`--user-quota=2`: 2 allocations; `TURN_USERS_PER_ADDRESS`: 4 usernames per hour). More concurrent matches would need more addresses or bypassing the limits; both were ruled out. So the capacity below is a linear estimate from one match; linearity is not proven.
 
