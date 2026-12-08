@@ -5,6 +5,7 @@ import { predict } from './predict';
 import type { Rng } from './rng';
 import { difficultyOf, opp } from './side';
 import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
+import { SIM_VERSION } from './version';
 
 /** The numbers side `idx`'s bot plays with: its level's difficulty under its personality (#1724). `classic` returns the level's own numbers. */
 export interface BotProfile { react: number; err: number; jumpP: number; speed: number; planWeights: PlanTuple; planOff: PlanTuple; home: number; timedJump: readonly [boolean, boolean, boolean]; noAttackJump: boolean; feint: boolean; lobMisread: number; flatMisread: number }
@@ -53,6 +54,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
   const afterPoint = m.phase === 'point' || m.phase === 'setend';
+  const serving = (cfg.simVersion ?? SIM_VERSION) >= 6 && m.server === idx && ball.lastHitBy === -1 && (m.phase === 'serve' || m.phase === 'play');
   const timed = d.timedJump[PLAN_INDEX[bt.plan]];
   if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
   const home = d.home;
@@ -82,7 +84,7 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // near the net: steeper over it
       bt.target = p.x + sg * off * reach + bt.noise;
       // Misread switches: the flight's apex (where the ball's speed upwards runs out; the same before and after it) tells a lob from a flat ball, and the bot stands off by the misjudged depth
-      if ((d.lobMisread !== 0 || d.flatMisread !== 0) && ball.lastHitBy !== idx) {
+      if (!serving && (d.lobMisread !== 0 || d.flatMisread !== 0) && ball.lastHitBy !== idx) {
         const apex = ball.y - ball.vy * ball.vy / (2 * ballG(cfg));
         bt.target -= sg * (apex < LOB_APEX ? d.lobMisread : apex > FLAT_APEX ? d.flatMisread : 0) * reach;
       }
@@ -90,6 +92,9 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
       bt.target = home + bt.wig;
     }
   }
+  // Until first contact, keep the server within reach of its stationary toss.
+  // Aim noise and stale idle targets must not turn a weak serve into no serve.
+  if (serving) bt.target = Math.max(ball.x - 40 * reach, Math.min(ball.x + 40 * reach, bt.target));
   const dx = bt.target - b.x;
   if (Math.abs(dx) > 4) { if (dx < 0) ctl.left = true; else ctl.right = true; }
 

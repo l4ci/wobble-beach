@@ -70,6 +70,7 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 
 ## Intentional deviation
 
+- **Bot serves (#2158):** Sim version 6 keeps the server within contact range until its first touch and skips opponent-shot misreads for that toss. Personality plans, reaction timing and rally controls stay unchanged. Versions 4 and 5 retain their original bot serves for replay compatibility; the version-4 bot golden fixtures stay frozen. `tests/unit/sim/bot-serve.test.ts` reports untouched serve losses for every personality and level and compares rally controls and random draws against version 5.
 - **D25:** Legacy checked `landT === frame` before writing `landT`, so the reaction never fired. Now the sim event `land` feeds the sandcastle via the sink `landNear` → `reactToLanding` (`fx/gimmicks.ts`) in the same tick (#15). The worm has no landing reaction.
 - **D27:** The loop start time is set in `startLoop`. The original caught up to 6 ticks on the first frame (invisible in the menu). To revert: measure the start time at module start and pass it to `startLoop`.
 
