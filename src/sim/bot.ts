@@ -13,8 +13,9 @@ export interface BotProfile { react: number; err: number; jumpP: number; speed: 
 export function botProfileOf(cfg: MatchConfig, idx: Side): BotProfile {
   const d = difficultyOf(cfg), p = BOT_PERSONALITIES[cfg.personality[idx]];
   if (!p) throw new Error(`Unknown bot personality ${cfg.personality[idx]}`);
+  const errK = (cfg.simVersion ?? SIM_VERSION) >= 6 && cfg.level === 0 ? p.easyErrK ?? p.errK : p.errK;
   return {
-    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * p.errK + p.errAdd, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
+    react: Math.max(1, Math.round(d.react * p.reactK)), err: d.err * errK + p.errAdd, jumpP: d.jumpP * p.jumpPK, speed: d.speed * p.speedK,
     planWeights: p.planWeights, planOff: p.planOff, home: idx === 0 ? 180 + p.homeShift : 620 - p.homeShift, timedJump: p.timedJump, noAttackJump: p.noAttackJump, feint: p.feint, lobMisread: p.lobMisread, flatMisread: p.flatMisread,
   };
 }
