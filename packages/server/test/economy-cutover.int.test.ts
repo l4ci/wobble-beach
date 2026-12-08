@@ -33,7 +33,6 @@ afterAll(async () => {
 let n = 0;
 async function rig() {
   await pool.query('ALTER TABLE economy_openings DROP CONSTRAINT IF EXISTS cutover_broken');
-  await pool.query('ALTER TABLE economy_epochs DROP CONSTRAINT IF EXISTS closing_broken');
   await pool.query(`TRUNCATE accounts, devices, account_login_grants, pending_account_deletions, revoked_device_tokens, ledger_entries, ledger_balances,
     economy_openings, economy_epochs, achievement_progress RESTART IDENTITY CASCADE`);
   const f = await accountHarness(pgStore(pool, {}, { economyLive: true }), pgAuthStore(pool));
@@ -41,7 +40,7 @@ async function rig() {
     f,
     async book(accountId: string, profileId: string, rows: ShadowRow[]) {
       for (const r of rows) {
-        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,$7)", [accountId, profileId, r.ticketId ?? `shadow-${++n}`, r.source, r.gold, r.xp, r.bookedAt ?? 1]);
+        await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,1,$7)", [accountId, profileId, r.ticketId ?? `shadow-${++n}`, r.source, r.gold, r.xp, 1]);
         if (r.source !== 'held') await pool.query(
           `INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,$3,$4,0,0,1,1)
            ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold, xp=ledger_balances.xp+EXCLUDED.xp`, [accountId, profileId, r.gold, r.xp]);
@@ -49,8 +48,6 @@ async function rig() {
     },
     // Breaks the opening of pa (gold 1234) inside its transaction, after the epoch row was written.
     async breakOpening() { await pool.query('ALTER TABLE economy_openings ADD CONSTRAINT cutover_broken CHECK (gold < 1000)'); },
-    // Breaks the close inside its transaction, after the saves were written back.
-    async breakClosing() { await pool.query('ALTER TABLE economy_epochs ADD CONSTRAINT closing_broken CHECK (closed_at IS NULL)'); },
   };
 }
 

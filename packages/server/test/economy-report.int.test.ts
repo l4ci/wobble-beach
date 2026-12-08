@@ -6,7 +6,6 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { levelFor, levelRewards, type QuestState } from '@wobble/shared/match';
 import { createPool, migrate } from '../src/db';
 import { reconcile, takeBaseline } from '../src/economy-reconcile';
-import { pgEconomyCutover } from '../src/pg-economy-cutover';
 import { ZONE, profileBody, statsBody } from './quest-fixtures';
 
 // The reconciliation report (#1513, #1347 plan T4) on PostgreSQL. A throwaway schema, not a throwaway database: search_path
@@ -146,48 +145,10 @@ function cli(...args: string[]): { code: number; out: string } {
     return { code: x.status, out: x.stderr };
   }
 }
-/** A bot ticket of (acc, pid) issued at `issuedAt`, as `match_tickets` stores it. */
-const matchTicket = (acc: string, pid: string, id: string, issuedAt: number) => db.query(
-  `INSERT INTO match_tickets(id,account_id,profile_id,declared_loadout,declared_quest_period,mode,rules,seed,version,issued_at,expires_at)
-   VALUES($1,$2,$3,'{}'::jsonb,'{}'::jsonb,'bot','{}'::jsonb,1,'v',$4,$5)`, [id, acc, pid, issuedAt, issuedAt + 60_000]);
-
-it('1532 economy-report --late lists the late rows per profile; --write-late adds their gold and XP to the save once', async () => {
-  await db.query('TRUNCATE economy_epochs CASCADE');
-  try {
-    const acc = await account(), A: Client = { gold: 500, xp: XP, goldEarned: 900, rewardLevel: LEVEL };
-    await save(acc, { pa: A });
-    const cutover = pgEconomyCutover(db);
-    await cutover.open(1_000);
-    await matchTicket(acc, 'pa', 'live-1', 1_500);
-    expect(await cutover.close(2_000)).toEqual({ epoch: 1, written: 1 });
-    const closed = (await db.query<{ revision: string; through: string; closed_at: string }>(
-      `SELECT c.revision, o.written_through_id AS through, e.closed_at FROM account_collections c, economy_openings o, economy_epochs e
-        WHERE c.account_id=$1 AND o.account_id=$1 AND o.profile_id='pa'`, [acc])).rows[0]!;
-    expect({ through: Number(closed.through), closedAt: Number(closed.closed_at) }).toEqual({ through: 0, closedAt: 2_000 });
-    // Booked after the close for the ticket issued while live; a row of a ticket issued after the close is not late.
-    await book(acc, 'pa', 'match', 30, 12, { ticket: 'live-1', at: 2_100 });
-    await matchTicket(acc, 'pa', 'after-1', 2_500);
-    await book(acc, 'pa', 'match', 70, 20, { ticket: 'after-1', at: 2_600 });
-
-    expect(cli('--late')).toEqual({ code: 0, out: `${acc}  pa  late  count 1  gold 30  xp 12\n`
-      + 'economy-report --late: 1 profiles with late rows not yet written back (gold 30, xp 12); write them back with --write-late. late-unopened rows have no opening and are never written back.\n' });
-    expect(JSON.parse(cli('--late', '--json').out)).toEqual([{ accountId: acc, profileId: 'pa', label: 'late', count: 1, gold: 30, xp: 12 }]);
-    expect(cli('--late', '--write-late')).toMatchObject({ code: 1, out: expect.stringContaining('Usage:') });
-
-    expect(cli('--write-late')).toEqual({ code: 0, out: 'economy-report --write-late: 1 profiles written back (gold 30, xp 12), 0 skipped (no longer in the save)\n' });
-    const stats = async () => {
-      const r = (await db.query<{ body: string; revision: string }>('SELECT body, revision FROM account_collections WHERE account_id=$1', [acc])).rows[0]!;
-      const doc = (JSON.parse(r.body) as { key: string; body: { gold: number; xp: number } }[]).find(d => d.key === 'stats:pa')!;
-      return { revision: Number(r.revision), gold: doc.body.gold, xp: doc.body.xp };
-    };
-    const paid = await stats();
-    expect(paid).toEqual({ revision: Number(closed.revision) + 1, gold: 530, xp: XP + 12 });
-    expect(JSON.parse(cli('--late', '--json').out)).toEqual([{ accountId: acc, profileId: 'pa', label: 'late-written', count: 1, gold: 30, xp: 12 }]);
-    expect(JSON.parse(cli('--write-late', '--json').out)).toEqual({ written: 0, skipped: 0, gold: 0, xp: 0 });
-    expect(await stats()).toEqual(paid);
-  } finally {
-    await db.query('TRUNCATE economy_epochs CASCADE');
-  }
+it('#2156 rejects the removed --late and --write-late with the usage line and exit code 1', () => {
+  const usage = { code: 1, out: 'Usage: node dist/economy-report.mjs [--baseline] [--json]\n' };
+  expect(cli('--late')).toEqual(usage);
+  expect(cli('--write-late')).toEqual(usage);
 }, 60_000);
 
 it('counts weekend gold and XP in the same report balance without doubling level rewards', async () => {

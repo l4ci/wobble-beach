@@ -18,13 +18,12 @@ async function rig() {
         const b = balance ?? EMPTY_BALANCE;
         return {
           result: undefined,
-          entries: [{ ticketId: r.ticketId ?? `shadow-${++n}`, accountId, profileId, source: r.source, gold: r.gold, xp: r.xp, economyVersion: ECONOMY_VERSION, bookedAt: r.bookedAt ?? OPEN_AT - 10_000 }],
+          entries: [{ ticketId: r.ticketId ?? `shadow-${++n}`, accountId, profileId, source: r.source, gold: r.gold, xp: r.xp, economyVersion: ECONOMY_VERSION, bookedAt: OPEN_AT - 10_000 }],
           ...(r.source === 'held' ? {} : { balance: { ...b, gold: b.gold + r.gold, xp: b.xp + r.xp } }),
         };
       });
     },
     async breakOpening() { ledger.cutover.open = () => { throw new Error('forced opening fault'); }; },
-    async breakClosing() { ledger.cutover.close = () => { throw new Error('forced closing fault'); }; },
   };
 }
 

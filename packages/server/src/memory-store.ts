@@ -14,8 +14,7 @@ import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
 import { memoryAchievementProgress } from './achievement-progress';
 import { memoryBracketBook, memoryTournamentStore } from './tournaments';
-import { liveEconomy, memoryEconomyCutover, serverWrittenBases } from './economy-cutover';
-import { profileViews } from './economy-fence';
+import { liveEconomy, memoryEconomyCutover } from './economy-cutover';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from './admin-store';
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
@@ -96,13 +95,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
-  const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at),{
-    stored:()=>[...collections].map(([id,s])=>[id,clone(s.collection)] as const),
-    views:(accountId,ids)=>profileViews({ledger,achievements,matches},accountId,ids),
-    issuedAt:id=>matches.issuedAt(id),
-    // The rollback's writes (#1532): the next revision, and the written stats documents start new growth bases.
-    write:(accountId,collection,keys,at)=>{const save=collections.get(accountId)!;collections.set(accountId,{collection:clone(collection),revision:save.revision+1});growthBases.set(accountId,serverWrittenBases(growthBases.get(accountId)??{},collection,keys,at));},
-  });
+  const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at));
   // Invite friends (#1703): the binding runs in `select`, the payout right after each ledger booking, never inside it.
   const referrals=memoryReferralBook({
     deviceState:id=>!rows.has(id)?'unknown':memberships.has(id)?'linked':'guest',
