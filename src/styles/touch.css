@@ -29,6 +29,12 @@
   #ctrlhint.off{opacity:0}
   .hintbox{position:absolute;bottom:22%;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   #hintL{left:12%}#hintR{right:12%}
+  /* A new player's first match (#2160): the hint stays until the first touch, larger and on a dark plate. Keys, pad and
+     tilt put the jump box on the player's own (left) half; a touch jump keeps its box over the real jump button. */
+  #ctrlhint.held .hintbox{padding:10px 14px;border-radius:14px;background:rgba(0,0,0,.5);font-size:17px}
+  #ctrlhint.held #hintL{left:6%}
+  #ctrlhint.held:is(.dev-kb,.pad,.tilt) #hintR{right:54%}
+  @media (pointer:fine){#ctrlhint.held:not(.dev-touch) #hintR{right:54%}}
   .ghoststick{width:var(--stick-w);height:var(--stick-h);border-radius:var(--stick-pill);border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);position:relative}
   .ghoststick::before,.ghoststick::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.7}
   .ghoststick::after{content:"▶";left:auto;right:14px}

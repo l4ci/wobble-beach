@@ -4,6 +4,7 @@ import { eventRuleInputs } from '../../src/config/weekly-event';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { collectErrors } from '../visual/errors';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { playFirstMatch } from '../support/first-match';
 import { signalingUrl, test } from './signaling';
 
 const opened: BrowserContext[] = [];
@@ -40,6 +41,7 @@ async function openApp(browser: Browser, name: string) {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-playbig')).toBeVisible();
   await dismissFullscreenOffer(page);
+  await playFirstMatch(page);   // later PLAY presses open the play screen (#2160)
   return { page, errors, messages };
 }
 async function eventEntry(page: Page): Promise<string> {

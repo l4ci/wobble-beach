@@ -68,8 +68,11 @@ const html = (b: Readonly<Bindings>): string => {
 
 export interface ControlHintHandle {
   el: HTMLElement;
-  /** Shows the hint for 3 s after a match start; `visible` is false for bot-vs-bot. */
-  flash(visible: boolean): void;
+  /**
+   * Shows the hint for 3 s after a match start; `visible` is false for bot-vs-bot. With `release` (a new player's first
+   * match, #2160) it stays, larger and on the player's own half, until `release()` turns true (the first ball touch).
+   */
+  flash(visible: boolean, release?: () => boolean): void;
   /** Shows the gamepad hint instead of the key/stick hint while a gamepad controls a side. */
   setGamepad(active: boolean): void;
   /** Tilt control (#132): "tilt"/"tap" instead of the ghost stick and jump arrow. */
@@ -87,6 +90,9 @@ export function mountControlHint(): ControlHintHandle {
   const kbBoxes = ['#hintL', '#hintR'].map(id => el.querySelector<HTMLElement>(`${id} .kbonly`)!);
   const padJump = el.querySelector<HTMLElement>('#hintR .padonly')!;
   applyI18n(el);
+  /** One timer at a time: a new start drops the fade or the release check of the hint before it. */
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = (): void => { clearTimeout(timer); clearInterval(timer); timer = undefined; };
   return {
     el,
     setSelectedDevice(device, bindings) {
@@ -99,9 +105,13 @@ export function mountControlHint(): ControlHintHandle {
     setTilt(active) { el.classList.toggle('tilt', active); },
     setTouchJump(mode) { el.classList.toggle('tj-stick', mode === 'stick'); },
     setTouchLayout(fixed) { el.classList.toggle('fixedctl', fixed); },
-    flash(visible) {
+    flash(visible, release) {
+      stop();
       el.style.display = visible ? '' : 'none'; el.classList.remove('off');
-      if (visible) setTimeout(() => el.classList.add('off'), 3000);
+      el.classList.toggle('held', visible && !!release);
+      if (!visible) return;
+      if (!release) { timer = setTimeout(() => el.classList.add('off'), 3000); return; }
+      timer = setInterval(() => { if (release()) { stop(); el.classList.add('off'); } }, 100);
     },
   };
 }

@@ -116,6 +116,10 @@ function resumeDestination(h: NavigationContext): boolean {
   }
   const pending = dest.pendingDestination;
   dest.pendingDestination = null; dest.resumedSource = pending.source;
+  // A link the player came through (a room, a screen route) replaces the new player's first match (#2160); a plain start
+  // records its own home address here too, and keeps it.
+  const link = new URL(pending.url);
+  if (roomFromSearch(link.search) !== null || !['', '#', '#/'].includes(link.hash)) S.firstMatch = null;
   history.replaceState(history.state, '', pending.url);
   h.navigation.resume();
   return true;

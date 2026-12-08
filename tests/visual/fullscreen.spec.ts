@@ -306,9 +306,10 @@ test('native page fullscreen exposes only working settings controls @desktop @mo
   await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
 });
 
-// #2018: exercise the real onboarding order, including browsers with only the home-screen hint.
+// #2018, #2160: exercise the real onboarding order, including browsers with only the home-screen hint. The welcome closes
+// on its own, the first PLAY starts a match at once, and the offer waits until the player is back from that first match.
 for (const [width, height] of [[390, 844], [844, 390]]) for (const supported of [true, false]) {
-  test(`onboarding welcome follows fullscreen supported=${supported} at ${width}x${height} @desktop @mobile`, async ({ page }) => {
+  test(`onboarding welcome, first match, then fullscreen supported=${supported} at ${width}x${height} @desktop @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await emulateFullscreen(page, supported);
     await page.clock.install();
@@ -317,18 +318,25 @@ for (const [width, height] of [[390, 844], [844, 390]]) for (const supported of 
     await page.locator('#ob-new').click();
     await page.locator('#ob-name').fill('Beach guest');
     await page.locator('#ob-go').click();
-    await expect(page.locator('#fullscreen-offer')).toBeVisible();
-    await expect(page.locator('#toast')).toBeHidden();
-    await page.clock.runFor(8000);
-    await expect(page.locator('#fullscreen-offer')).toBeVisible();
-    await expect(page.locator('#toast')).toBeHidden();
-    await page.locator('#fullscreen-decline').click();
-    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
     const welcome = page.locator('#toast .toast-item').filter({ hasText: 'Beach guest' });
     await expect(welcome).toBeVisible();
-    await expect(page.locator('#fullscreen-decline')).not.toBeFocused();
-    await welcome.click();
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    await page.clock.runFor(4500);
     await expect(welcome).toHaveCount(0);
-    await expect(page.locator('#m-playbig')).toBeVisible();
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    await page.locator('#m-playbig').click();
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+    await expect(page.locator('#m-sub')).toBeHidden();
+    await page.locator('#menubtn').click();
+    await page.clock.runFor(1000);
+    await page.locator('#p-main').click();
+    await page.clock.runFor(1000);
+    // The offer opens only on the visible home screen, so it also proves the return from the match.
+    await expect(page.locator('#fullscreen-offer')).toBeVisible();
+    await page.locator('#fullscreen-decline').click();
+    await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+    // Later PLAY presses open the play screen as before.
+    await page.locator('#m-playbig').click();
+    await expect(page.locator('#m-sub')).toBeVisible();
   });
 }

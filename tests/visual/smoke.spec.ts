@@ -1,3 +1,4 @@
+import { dismissDueFullscreenOffer } from '../support/first-match';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { diffPng } from './compare';
@@ -47,12 +48,10 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
   await shown(page, '#m-step1');
   await expect(page.locator('#m-profile1')).toContainText('Smoke');
 
-  // mode select -> bot match setup -> start
+  // The first PLAY of a new player starts an Easy one-set match at once, without mode select or setup (#2160).
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
-  await shown(page, '#m-step2');
-  await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#m-sub')).toBeHidden();
 }
 
 // Build with VITE_API_ORIGIN=/api (pnpm build:cloud): the API is unreachable, the game must start and play as usual.
@@ -345,6 +344,7 @@ test.describe('language switch reaches hidden screens', () => {
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
     await press('#p-main');
     await shown(page, '#m-step1');
+    await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="bots"]');
     await page.click('#m-play');
@@ -426,6 +426,7 @@ test.describe('smoke', () => {
     // give up -> main menu -> trophy -> stats tab: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
+    await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await page.click('#m-profile1');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
@@ -543,7 +544,7 @@ test.describe('menu motion', () => {
       const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
     });
     await startMenu(page);
-    await page.click('#m-playbig');
+    await openPlay(page);
     await shown(page, '#m-sub');
     expect(await card()).toEqual({ duration: '0.3s', delay: '0s' });
     await page.click('#oc-friend');
@@ -589,7 +590,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
   await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
-  await page.click('#m-playbig');
+  await openPlay(page);
   await page.click('.modebtn[data-mode="bot"]');
   await expect(page.locator('#m-input')).toBeHidden();
   await page.click('#m-back'); await page.click('#settings-button');
@@ -649,11 +650,12 @@ for (const available of [true, false]) {
     await page.locator('#pf-switch .chip', { hasText: 'Tilt' }).click();
     await page.click('#pf-back');
     await page.reload();
+    await dismissDueFullscreenOffer(page);   // no match played yet, so the reload brings the offer (#2160)
     await page.click('#settings-button');
     await page.click('#settings-tab-input');
     await check('8');
     await page.click('#m-settings-back');
-    await page.click('#m-playbig');
+    await openPlay(page);
     await page.click('.modebtn[data-mode="tournament"]');
     await expect(tiltSlider(page)).toHaveCount(0); // Tilt remains an input option here.
     await page.click('#t-players > .slot.add');

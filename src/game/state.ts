@@ -223,6 +223,11 @@ export type MatchVariant =
 export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
   /** What this bot match plays instead of the ordinary settings (#1824): a weekly event or a career opponent, never both; never persisted. */
   matchVariant: MatchVariant | null;
+  /**
+   * A new player's first match (#2160), never persisted: `due` once onboarding created the profile in this page session,
+   * `playing` from that first match start, null again from the next start.
+   */
+  firstMatch: 'due' | 'playing' | null;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
   /** Economy multiplier captured at this match start, independent of later clock changes. */
@@ -302,7 +307,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchVariant: null,
+    matchVariant: null, firstMatch: null,
     matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],

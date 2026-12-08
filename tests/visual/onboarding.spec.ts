@@ -1,3 +1,4 @@
+import { dismissDueFullscreenOffer } from '../support/first-match';
 import { seedPage } from './boot-page';
 import { dismissFullscreenOffer } from './menu-entry';
 import { finishAnimations } from './scenarios';
@@ -56,6 +57,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Final name');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Final name');
+  await dismissDueFullscreenOffer(page);   // no first match was played, so the reload brings the offer (#2160)
   await page.click('#settings-button');
   await expect(page.locator('#c-lang .dd-val')).toHaveText('English');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Gelb', country: 'GB' });
@@ -305,3 +307,15 @@ for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }]) {
     }
   });
 }
+
+// #2160: the welcome belongs to the main menu; the next screen closes it, so it never waits over that screen's title.
+test('the welcome toast closes on the next screen @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await page.locator('#ob-new').click();
+  await page.locator('#ob-go').click();
+  const welcome = page.locator('#toast .toast-item');
+  await expect(welcome).toHaveCount(1);
+  await page.locator('#m-profile1').click();
+  await expect(page.locator('#m-step1')).toBeHidden();
+  await expect(welcome).toHaveCount(0);
+});

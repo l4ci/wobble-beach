@@ -12,6 +12,7 @@ export function recordStartedPlay(session: Session, save: (mode: PlayHistoryMode
   const event = session.mode === 'online' ? onlineView(session).playlist : botEvent(session);
   const mode = event ? 'event' : careerMatch(session) ? 'career' : session.mode;
   recordPlay(session, mode);
+  session.firstMatch = session.firstMatch === 'due' ? 'playing' : null;   // any started match is the new player's first one (#2160)
   save(mode);
 }
 
