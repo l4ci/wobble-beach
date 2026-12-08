@@ -110,7 +110,8 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
   const { hud } = h.matchScreens;
   /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone. */
   const renderRotateHint = (): void => {
-    const inMatch = !S.replayPlayer && !menu.menuOpen() && matchLiveness(S).live;
+    // The debug harness keeps it off, like bot reactions, so the portrait mobile scenes stay fixed; the catalog case shows it.
+    const inMatch = !h.match.debug.on && !S.replayPlayer && !menu.menuOpen() && matchLiveness(S).live;
     h.matchScreens.rotateHint.update(inMatch, hud.size() === 'phone' && hud.portrait());
   };
   return createFrame({
