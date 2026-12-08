@@ -86,7 +86,7 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 
 ## Sim determinism (`sim/math.ts`, `pnpm test:engines`)
 
-`Math.sin` and `Math.hypot` return values 1 ulp apart in Chromium, WebKit and Node (spike `engine-math-divergence`). So `src/sim` uses only `sin` and `hypot` from `sim/math.ts`; the architecture test bans the engine-dependent `Math` functions in `src/sim` and limits `sim/math.ts` itself to `sqrt`, `floor`, `abs`, `imul`.
+`Math.sin` and `Math.hypot` return values 1 ulp apart in Chromium, WebKit and Node (measured 2026-11-01: WebKit's `hypot` differed from Chromium and Node in 40 % of game coordinate pairs). So `src/sim` uses only `sin` and `hypot` from `sim/math.ts`; the architecture test bans the engine-dependent `Math` functions in `src/sim` and limits `sim/math.ts` itself to `sqrt`, `floor`, `abs`, `imul`.
 
 - `sin` is a port of fdlibm 5.3. It was compared once against the compiled C original: 2.5 million inputs, 0 bit differences. It is deliberately not bit-identical to `Math.sin`; the sim defines its own sine. The 64 reference values in `tests/unit/sim/math.test.ts` come from `tests/unit/sim/gen-sin-reference.mjs` (300-bit BigInt, no transcendental `Math` functions).
 - `hypot` is V8's two-argument algorithm. With two addends V8's Kahan compensation never changes the result, so it is a plain sum.

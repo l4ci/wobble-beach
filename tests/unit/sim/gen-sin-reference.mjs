@@ -63,7 +63,7 @@ function referenceSin(x) {
 }
 
 const XS = [
-  // the issue's pins and the first engine divergences of spike deterministic-math-parity
+  // the issue's pins and the first inputs where engines diverged (measured 2026-11-01)
   6.9, 9.9, 35.1, -35.1, 41.5, 1e6, 2 ** 20, -3.0,
   // hover angles frame*0.1
   0.1, 0.2, 2.5, 7, 100.1, 1000.3, 8230000.1,

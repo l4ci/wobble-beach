@@ -45,7 +45,7 @@ const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
 };
 
 /**
- * Results of these can differ by 1 ulp between engines (spike engine-math-divergence), which desyncs a lockstep match.
+ * Results of these can differ by 1 ulp between engines (see docs/architecture.md), which desyncs a lockstep match.
  * A text match: destructuring (`const { sin } = Math`) and aliasing (`const m = Math`) are out of scope.
  */
 const ENGINE_DEPENDENT_MATH = /\bMath(?:\.|\[\s*['"`])(?:a?(?:sin|cos|tan)h?|atan2|hypot|pow|exp|expm1|log|log2|log10|log1p|cbrt)\b(?:['"`]\s*\])?/g;
