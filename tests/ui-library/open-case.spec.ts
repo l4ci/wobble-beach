@@ -50,8 +50,9 @@ test('openCase names an aborted module request of a direct frame', async ({ page
 });
 
 test('the dev server logs failed requests into the kept output folder', async ({ request }, testInfo) => {
-  const missing = `/src/missing-${testInfo.testId}.ts`;
-  expect((await request.get(missing)).status()).toBe(404);
+  // The catalog origin refuses service routes (tools/ui-library/vite.config.ts), so this request always fails.
+  const refused = `/api/log-check-${testInfo.testId}`;
+  expect((await request.get(refused)).status()).toBe(403);
   const log = join(testInfo.project.outputDir, 'vite-server.log');
-  await expect.poll(() => { try { return readFileSync(log, 'utf8'); } catch { return ''; } }).toContain(`404 GET ${missing}`);
+  await expect.poll(() => { try { return readFileSync(log, 'utf8'); } catch { return ''; } }).toContain(`403 GET ${refused}`);
 });
