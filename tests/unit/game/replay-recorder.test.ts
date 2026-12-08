@@ -144,7 +144,9 @@ describe('replay failures preserve the match lifecycle', () => {
         }).not.toThrow();
         expect(app.session.match.phase).toBe('over');
         expect(result).toHaveBeenCalledExactlyOnceWith(expect.any(Number), app.session.match.stats);
-        expect(confetti).toHaveBeenCalledOnce(); expect(buzz).toHaveBeenCalledOnce();
+        // A bot win over the idle player plays no confetti (#2162); every other end still bursts once.
+        const botWon = mode === 'bot' && result.mock.calls[0]![0] === 1;
+        expect(confetti).toHaveBeenCalledTimes(botWon ? 0 : 1); expect(buzz).toHaveBeenCalledOnce();
         expect(app.session.hud.zoomFx).not.toBeNull();
         if (mode === 'tournament') expect(tournament).toHaveBeenCalledExactlyOnceWith(expect.any(Number), app.session.match.stats);
         else expect(streak).toHaveBeenCalledExactlyOnceWith(app.session.level, app.session.streaks[app.session.level]);
