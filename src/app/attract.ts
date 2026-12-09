@@ -21,7 +21,7 @@ export interface AttractDeps {
 /**
  * Attract match behind onboarding (#1240). It runs while a player without a profile sees the onboarding start or
  * login view, and nowhere else. `sync()` runs once per tick, before the simulation, so every way into or out of
- * that state (boot, "New here", "Back", a created profile, a sign-in) starts or stops it without its own hook.
+ * that state (boot, "Play now", "Back", a created profile, a sign-in) starts or stops it without its own hook.
  * Showing another screen also calls `leave()`, so the next screen never sees the attract match (or its borrowed mode).
  */
 export function createAttract(d: AttractDeps) {
@@ -32,7 +32,7 @@ export function createAttract(d: AttractDeps) {
   function leave(): void {
     if (!s.attract || wanted()) return;
     G.stopAttract(d.app, d.rng);
-    // "New here": the home scene with the colour preview fades in; any other exit (a created profile) cuts.
+    // "Play now": the home scene with the colour preview fades in; any other exit (a created profile) cuts.
     if (d.visibleScreen() === 'm-onboard') veilTicks = ATTRACT_FADE_TICKS;
   }
   return {

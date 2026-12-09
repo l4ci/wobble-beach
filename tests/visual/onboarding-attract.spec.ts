@@ -26,7 +26,7 @@ test('a scoreless bot match runs behind the onboarding start and login views and
   await expect(page.locator('#menubtn')).toBeHidden();
 
   // Input never reaches the match: Escape opens no pause, keys and the gamepad's pause leave it running.
-  // Space goes first, while no button has focus: Escape and the arrows focus "New here" (Escape after a 30 ms timer),
+  // Space goes first, while no button has focus: Escape and the arrows focus "Play now" (Escape after a 30 ms timer),
   // and a Space after that focus clicks the button and leaves the start view (#1483).
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.keyboard.press('Space');
@@ -50,7 +50,7 @@ test('a scoreless bot match runs behind the onboarding start and login views and
   expect(await storage(page)).toBe(before);
 });
 
-test('New here fades to the home scene; Back brings the match back; the profile opens the main menu @desktop', async ({ page }) => {
+test('Play now fades to the home scene; Back brings the match back; the profile opens the main menu @desktop', async ({ page }) => {
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page, '#m-onboard');
   await expect.poll(async () => (await state(page)).attract).not.toBeNull();

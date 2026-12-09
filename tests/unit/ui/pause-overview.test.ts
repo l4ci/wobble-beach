@@ -75,7 +75,7 @@ it('replaces setup with a read-only semantic overview', () => {
   expect(html).toContain('&lt;Anna &amp; Ben&gt;');
   expect(html).toContain('vs');
   expect(html).toContain('Best of 5');
-  expect(html).toContain('1.25×');
+  expect(html).toContain('Turbo · bis 10');
   expect(html).toContain('Schwer');
   expect(html).not.toMatch(/<(input|select|button|a)\b/);
 });
@@ -120,6 +120,14 @@ it('lists every changed custom rule with the setup labels', () => {
   expect(r).toEqual([['Sets', 'Best of 5'], ['Speed', 'Hyper · 1.5×'], ['Points', 'to 21'], ['Lead', 'Any'], ['Gravity', 'Moon'], ['Ball size', 'Huge'], ['Touches', '2']]);
   setLang('de');
   expect(rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } })).map(x => x[0])).toContain('Berührungen');
+});
+it('names the standard speeds with the setup preset labels, Turbo included (#2163)', () => {
+  const f = fixture();
+  setLang('en');
+  const speed = (speedFactor: number) => rows(overviewHtml({ ...f.ctx.query.matchOverview, speedFactor, custom: false, customRules: null }))[1];
+  expect(speed(1.25)).toEqual(['Speed', 'Turbo · to 10']);
+  expect(speed(1)).toEqual(['Speed', 'Normal · to 15']);
+  setLang('de');
 });
 it('shows unlimited touches as infinity', () => {
   const f = fixture();

@@ -141,7 +141,7 @@ const POLYGLOT_PLAYER = {
 
 for (const [random, en, de] of [
   [1 / 32, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
-  [3 / 32, 'like crack, but free', 'wie Crack, nur gratis'],
+  [3 / 32, 'free, except for your sleep', 'kostet nichts außer Schlaf'],
   [5 / 32, 'can’t stop won’t stop', 'kann nicht aufhören, will nicht aufhören'],
   [7 / 32, 'gg wp ez', 'gg wp ez'],
 ] as const) {

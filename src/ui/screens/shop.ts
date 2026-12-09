@@ -273,7 +273,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!visible.length) $('shop-grid').innerHTML = ownAllHtml(true, t('screens.shop.allBought'));
     else if (tab === FEATURED) {
       const f = featuredShop(seasons(), ctx.newUpTo);
-      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn', { version: f.newest.release }), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';
+      $('shop-grid').innerHTML = f.newest ? section(t('screens.shop.newIn'), shopGroups(f.newest.items, p.inventory, s.showOwnedInShop)) : '';
     } else {
       const season = shopTabSeason(tab)!;
       // Owned parts stay as owned cards while the setting shows them, as on New (#2079); a fully bought season keeps its

@@ -61,9 +61,9 @@ it('hides the credits link while the settings sit over a match', () => {
   const { get } = setup(false, { kind: 'pause', profileIdentity: null, mode: 'bot', matchIdentity: 1, runner: null, roomCode: '' });
   expect(get('r-credits').hidden).toBe(true);
 });
-it('labels every language with its English and its native name', () => {
+it('labels every language with its English and its native name, the active German with its own name only', () => {
   dropdowns.length = 0;
   setup(false);
   const languages = dropdowns.find(d => d.labels.includes('English'))!.labels;
-  expect(languages).toEqual(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
+  expect(languages).toEqual(['Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
 });

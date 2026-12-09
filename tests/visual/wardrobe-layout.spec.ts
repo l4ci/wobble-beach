@@ -18,13 +18,20 @@ for (const locale of ['de-DE', 'en-US']) {
           const cats = [...document.querySelectorAll('#inv-cats .chip')];
           const ribbon = box(document.querySelector('.cardwrap > .ptitle')!), card = box(document.querySelector('#cardwrap')!);
           const gold = box(document.querySelector('#m-inventory > .ov-head > .gold-chip')!), grid = box(document.querySelector('#inv-grid')!);
+          const strip = document.querySelector('#inv-cats')!, edge = box(strip);
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, count: cats.length,
+            catsScroll: strip.scrollWidth > strip.clientWidth, catsCut: cats.some(c => box(c).left < edge.left - 0.5 || box(c).right > edge.right + 0.5),
             ribbonTop: ribbon.top, ribbonBottom: ribbon.bottom, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
             goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,
             overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
-        // #1122: one scrolling chip row at every width, the ribbon on the panel edge, the gold small beside it.
-        expect(layout.rows).toBe(1);
+        // #1122: phones keep one scrolling chip row. #2163: beside the preview on a desktop or tablet (min 701x501) the tabs
+        // wrap into lines instead, so no tab is cut at the card edge.
+        if (width >= 701 && height >= 501) {
+          expect(layout.catsScroll).toBe(false);
+          expect(layout.catsCut).toBe(false);
+        } else expect(layout.rows).toBe(1);
+        // The ribbon on the panel edge, the gold small beside it.
         // #1976: sunglasses alone do not complete Rapper, so this preset has nine item categories and no Sets chip.
         expect(layout.count).toBe(9);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);

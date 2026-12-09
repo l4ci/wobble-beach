@@ -24,7 +24,7 @@ export const plMenu = {
 
   // main menu
   'menu.main.tagline.lan': "tylko dla weteranów LAN-ów",
-  'menu.main.tagline.free': "wciąga jak nałóg, ale za darmo",
+  'menu.main.tagline.free': "za darmo, kosztuje tylko sen",
   'menu.main.tagline.again': "jeszcze jeden, ostatni mecz",
   'menu.main.tagline.gg': "gg wp ez",
   'menu.main.tagline.set': "jeszcze tylko jeden set",

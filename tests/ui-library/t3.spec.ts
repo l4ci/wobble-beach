@@ -483,7 +483,7 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await frame.locator('#ob-start-lang').selectOption('en');
   await expect(frame.locator('#ob-explanation')).toContainText('Beach volleyball');
-  await expect(frame.locator('#ob-new')).toHaveText('New here');
+  await expect(frame.locator('#ob-new')).toHaveText('Play now');
   await frame.locator('#ob-new').click();
   await expect(frame.locator('#ob-lang')).toHaveValue('en');
   await expect(frame.locator('#ob-name')).toBeVisible();

@@ -1,8 +1,8 @@
 import { decl } from './menu.decl';
 export { order } from './menu.decl';
 import type { LibraryCase, StateExpectation } from '../types';
-import { COMPLETE_LANGS, LANGUAGES, languageLabel } from '../../../src/i18n/registry';
-import { t } from '../../../src/i18n';
+import { COMPLETE_LANGS, LANGUAGES } from '../../../src/i18n/registry';
+import { languageChoiceLabel, t } from '../../../src/i18n';
 import type { TextKey } from '../../../src/i18n';
 import { keyLabel } from '../../../src/config/binding-labels';
 import type { BindSet, KeyAction } from '../../../src/config/bindings';
@@ -80,7 +80,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     }
     let selectedLanguage = fixture.locale as string;
     const languageChoices = variant === 'eight-languages' || variant === 'locale-review' ? {
-      options: LANGUAGES.filter(({ code }) => variant === 'eight-languages' || COMPLETE_LANGS.some(complete => complete === code)).map(entry => ({ value: entry.code, label: languageLabel(entry) })),
+      options: LANGUAGES.filter(({ code }) => variant === 'eight-languages' || COMPLETE_LANGS.some(complete => complete === code)).map(entry => ({ value: entry.code, label: languageChoiceLabel(entry) })),
       value: () => selectedLanguage,
       select: async (code: string) => { selectedLanguage = code; fixture.emit({ name: 'settings.language.fixture', value: code }); return false; },
     } : undefined;
