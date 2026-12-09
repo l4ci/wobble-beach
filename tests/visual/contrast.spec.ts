@@ -1,4 +1,4 @@
-import { seedPage } from './boot-page';
+import { bootPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
@@ -11,9 +11,7 @@ const WHITE: Rgb = [255, 255, 255];
 const DIM_FLOOR: Rgb = [13, 16, 29];
 
 async function home(page: Page): Promise<void> {
-  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
-  await page.goto(BUILD + '?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  await bootPage(page, { preset: PRESETS.player, clock: 'deterministic', url: BUILD + '?wbdebug=1' });
   await page.evaluate(() => window.__tick(5));
   await expectBooted(page);
 }

@@ -46,3 +46,11 @@
 .admin-chart figcaption{font-size:14px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 #m-admin .admin-chart p{margin:2px 0 6px;font-size:12px}
 #m-admin #admin-rooms-switch{font-size:13px;padding:3px 10px;margin:0 0 10px}
+
+/* Personality rows keep all three levels readable within the admin board. */
+.admin-bots-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin:12px 0 18px}
+.admin-bots-table caption{text-align:left;font-size:13px;font-weight:600;margin-bottom:8px;overflow-wrap:anywhere}
+.admin-bots-table th,.admin-bots-table td{padding:8px 3px;border-bottom:1px solid var(--ink);vertical-align:top;text-align:center;overflow-wrap:anywhere}
+.admin-bots-table th:first-child{width:27%;text-align:left}
+#admin-bots .admin-periods{justify-content:flex-start;margin:10px 0}
+#admin-bots .admin-periods button{max-width:100%;white-space:normal;overflow-wrap:anywhere}

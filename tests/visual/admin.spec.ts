@@ -8,6 +8,12 @@ import { expectBooted } from './wait-for-state';
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
   asOf: '2026-11-03T00:00:00.000Z',
+  bots: { window: 'utc-days', minMatches: 10, days: [
+    { day: '2026-11-02', personality: 'classic', level: 0, matches: 12, playerWins: 9 },
+    { day: '2026-11-03', personality: 'classic', level: 2, matches: 10, playerWins: 2 },
+    { day: '2026-11-02', personality: 'wall', level: 1, matches: 1, playerWins: 1 },
+    { day: '2026-10-10', personality: 'classic', level: 0, matches: 20, playerWins: 5 },
+  ] },
   tracking: {
     coverage: 'recorded', live: { windowSeconds: 60, visitors: 4, matches: { total: 3, solo: 1, '2p': 0, bots: 0, tournament: 1, online: 1 } },
     periods: ([7, 30] as const).map(days => ({ days, from: days === 7 ? '2026-10-27T00:00:00.000Z' : '2026-10-04T00:00:00.000Z', to: '2026-11-03T00:00:00.000Z', visits: days === 7 ? 1234 : 4321, directVisits: 20,
@@ -21,6 +27,7 @@ const stats: AdminStats = {
 };
 async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
+  let botStats = stats.bots;
   const hits: string[] = [], errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await seedPage(page, { preset: PRESETS.player, clear: true }, ({ lang }) => {
@@ -33,13 +40,13 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
       await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : accountJson(admin) }); return;
     }
     if (path === '/api/admin/accounts') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: stats.asOf }, { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null }], nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return; }
-    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
+    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
     await route.fulfill({ status: 200, json: {} });
   });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
-  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; } };
+  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; }, bots(value: AdminStats['bots']) { botStats = value; } };
 }
 /** The admin entry lives in Settings since the Lobby home (#1126). */
 async function openAdmin(page: Page) { await page.click('#settings-button'); await page.click('#settings-admin'); }
@@ -213,3 +220,35 @@ test('1632 admin tabs support gamepad selection and one-step Back @desktop', asy
   await expect(page.locator('#m-settings')).toBeVisible();
   expect(state.errors).toEqual([]);
 });
+
+for (const lang of ['de', 'en'] as const) {
+  test(`2159 verified bot rates, sparse values, period and difficulty in ${lang} @desktop @mobile`, async ({ page }) => {
+    const state = await setup(page, lang);
+    await openAdmin(page);
+    await page.locator('#admin-tab-statistics').click();
+    const section = page.locator('#admin-bots');
+    await expect(section).toContainText('10');
+    await expect(section.locator('[data-bots-cell="classic-0"]')).toContainText('75');
+    await expect(section.locator('[data-bots-cell="wall-1"]')).toContainText(lang === 'de' ? 'zu wenige' : 'too few');
+    await expect(section.locator('[data-bots-cell="wall-1"]')).not.toContainText('100');
+    await expect(section.locator('#admin-bots-chart .chart-legend li')).toHaveCount(6);
+    await page.locator('#admin-bots-level-2').click();
+    await expect(page.locator('#admin-bots-level-2')).toBeFocused();
+    await expect(page.locator('#admin-bots-level-2')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#admin-period-30').click();
+    await expect(section.locator('[data-bots-cell="classic-0"]')).toContainText('44');
+    await expect(page.locator('#admin-bots-level-2')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#admin-refresh').click();
+    await expect(page.locator('#admin-bots-level-2')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    state.bots({ window: 'utc-days', minMatches: 10, days: [] });
+    await page.locator('#admin-refresh').click();
+    await expect(section.locator('table')).toHaveCount(0);
+    await expect(section).toContainText(lang === 'de' ? 'Keine' : 'No verified');
+    state.bots(undefined);
+    await page.locator('#admin-refresh').click();
+    await expect(section).toContainText(lang === 'de' ? 'Nicht verfügbar' : 'Unavailable');
+    await expect(page.locator('#admin-tracking [data-live-visitors]')).toHaveText('4');
+    expect(state.errors).toEqual([]);
+  });
+}

@@ -1,3 +1,4 @@
+import type { MatchBotPersonality } from './src/protocol/match';
 import type { VisitMode } from './src/protocol/visit';
 
 /** One UTC day of recorded visit activity. */
@@ -16,6 +17,21 @@ export interface AdminGrowthDay {
   devices: number;
   guestDevices: number;
 }
+
+/**
+ * Verified bot matches of one UTC day for one bot personality and level (#2159): `matches` finished and verified, `playerWins` of
+ * them won by the signed-in player (side 0). The bot won the rest. Days, personalities and levels without a match are absent.
+ */
+export interface AdminBotDay {
+  day: string;
+  personality: MatchBotPersonality;
+  level: number;
+  matches: number;
+  playerWins: number;
+}
+
+/** Fewer matches than this in a table cell or chart point read as "too few", not as a win rate. */
+export const ADMIN_BOT_MIN_MATCHES = 10;
 
 /** Server aggregates only. No account/device identifiers or private save contents. */
 export interface AdminStats {
@@ -61,6 +77,12 @@ export interface AdminStats {
   };
   /** Optional for older servers. New records per UTC day, as `daily`; accounts of unknown creation date are in no day. */
   growth?: { window: 'utc-days'; days: AdminGrowthDay[] };
+  /**
+   * Optional for older servers and missing when the bot read failed (#2159). Verified `mode: 'bot'` tickets of live signed-in
+   * accounts (free bot matches, events, career) over the same 30 UTC days as `growth`, counted on the day of verification.
+   * Sparse: only day, personality and level groups with a match. `minMatches`: the server's "too few" threshold.
+   */
+  bots?: { window: 'utc-days'; minMatches: number; days: AdminBotDay[] };
 }
 
 /** Admin-only account activity. Separate from the aggregate-only AdminStats contract. */

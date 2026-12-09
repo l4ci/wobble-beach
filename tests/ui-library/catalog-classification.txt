@@ -12,6 +12,7 @@ account-session composition
 account-sign-out-refused composition
 account-status composition
 admin-accounts composition
+admin-bots composition
 admin-figures composition
 admin-home composition
 admin-system composition
@@ -265,6 +266,7 @@ replays-share-denied composition
 replays-share-too-large composition
 replays-share-try-later composition
 replays-verdict composition
+rotate-hint per-state-atom
 rule-pills single-sheet-atom
 save-conflict per-state-atom
 save-conflict-economy-live per-state-atom

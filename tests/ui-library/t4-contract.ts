@@ -17,6 +17,7 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'account-deletion-status': ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'],
   'account-save-status': ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'],
   'save-conflict-economy-live': ['selection', 'confirm'],
+  'admin-bots': ['data', 'sparse', 'none', 'unavailable', 'period-30', 'level-filter'],
   'admin-accounts': ['ready', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied'],
   'admin-tile': ['number', 'zero', 'unavailable', 'size'],
   'admin-home': ['ready', 'loading', 'error', 'denied', 'unavailable'],

@@ -187,6 +187,7 @@ export const itMenu = {
   'menu.ctrl.tap': 'Tocca',
   'menu.ctrl.jump': 'Salta',
   'menu.tilt.enable': 'Attiva inclinazione',
+  'menu.rotateHint': 'Ruota il telefono in orizzontale: campo più grande.',
   'menu.help.kb.tour': 'Torneo: dispositivi nel tabellone · Esc = Pausa',
   'menu.help.kb.bots': 'Bot vs bot: mettiti comodo. Esc o Menu mette in pausa.',
   'menu.help.kb.two': 'P1: A/D muovi, W/Spazio salta · P2: ← → muovi, ↑ salta · Esc = Pausa',

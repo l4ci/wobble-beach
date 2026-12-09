@@ -1,5 +1,6 @@
 import { blobK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
+import { matchLiveness } from '../../game/match-liveness';
 import { createFrame } from '../frame';
 import { gameView } from '../game-view-load';
 import { createSettingsUi } from '../settings-ui';
@@ -35,7 +36,7 @@ interface InputInputs {
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
-  matchScreens: Pick<MatchScreens, 'controlHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
+  matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
 }
 
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
@@ -103,9 +104,16 @@ export function buildInput(h: InputInputs): InputGroup {
 }
 
 function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'settingsUi'>, reactionUi: { update(): void }): ReturnType<typeof createFrame> {
-  const { app, ctx, CLOUDS, GLITTER, sandTex } = h.core.host;
+  const { app, S, ctx, CLOUDS, GLITTER, sandTex } = h.core.host;
   const { menu } = h.menu;
   const { inputApi } = h;
+  const { hud } = h.matchScreens;
+  /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone. */
+  const renderRotateHint = (): void => {
+    // The debug harness keeps it off, like bot reactions, so the portrait mobile scenes stay fixed; the catalog case shows it.
+    const inMatch = !h.match.debug.on && !S.replayPlayer && !menu.menuOpen() && matchLiveness(S).live;
+    h.matchScreens.rotateHint.update(inMatch, hud.size() === 'phone' && hud.portrait());
+  };
   return createFrame({
     scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },
     hud: gameView.current,
@@ -122,7 +130,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     onboardingColor: () => h.profileScreens.onboarding.previewColor, menuColorPreview: () => h.profileScreens.inventory.previewColor,
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
     attract: h.routing.attract,
-    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, renderGameOver: () => h.matchScreens.gameOver.render(), renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
+    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
     // Per tick: update the tilt buttons and the hint variant (idempotent, writes only on change)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

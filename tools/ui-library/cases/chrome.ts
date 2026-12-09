@@ -13,7 +13,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 
 /**
- * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, menu button, touch controls,
+ * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, rotate hint, menu button, touch controls,
  * control hint, navigation dialog, brand, boot error and level ring. Every case mounts the production factory
  * through the same ports as the menu cases; ports emit visible events and never reach a service.
  */
@@ -243,6 +243,27 @@ const tiltHud: LibraryCase = {
   },
 };
 let hud: import('../../../src/ui/screens/tilt-hud').TiltHudHandle | null = null;
+
+// ---------------------------------------------------------------- Rotate hint
+const rotateHint: LibraryCase = {
+  ...decl('rotate-hint'), presentation: 'atom', title: 'Rotate hint · portrait phone match', group: 'Screens',
+  description: 'The short line that suggests turning the phone sideways in a portrait phone match (#2164). It sits below the court and above the fixed touch controls; only its close X takes pointer events. Once closed (or once the player rotates while it shows) it stays away for the page session.',
+  sources: [src(`${C}rotate-hint.ts`, 'mountRotateHint', '#rotate-hint / #rotate-hint-close')], owners: ['rotate-hint'],
+  obligations: ['Orientation and the phone size class come from the frame loop; here update(inMatch, portraitPhone) is driven directly.'],
+  capabilities: 'Real hint factory; the close X runs its production handler.',
+  expectations: [
+    { state: 'shown', selector: '#rotate-hint:not([hidden])[role="status"]', text: key('menu.rotateHint') },
+    { state: 'hidden', selector: '#rotate-hint[hidden]', act: () => rotate?.update(false, true) },
+    { state: 'closed', selector: '#rotate-hint[hidden]', act: () => { rotate?.update(true, true); click('#rotate-hint-close'); } },
+  ],
+  async mount() {
+    const { mountRotateHint } = await import('../../../src/ui/components/rotate-hint');
+    hideMenu();
+    rotate = mountRotateHint(document.body);
+    rotate.update(true, true);
+  },
+};
+let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | null = null;
 
 // ---------------------------------------------------------------- Game over
 /** A real GameAwardView: awardFor() prices the result, streakAward() adds the streak extra, exactly like the profile service. */
@@ -567,7 +588,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 
