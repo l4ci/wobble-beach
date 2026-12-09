@@ -38,6 +38,21 @@ describe('toast timer holds', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+  it('closes a screen toast as soon as its screen is no longer shown (#2160)', async () => {
+    const { screenToast } = await load();
+    const observers: (() => void)[] = [];
+    vi.stubGlobal('MutationObserver', class { constructor(fn: () => void) { observers.push(fn); } observe() {} disconnect() {} });
+    let left = false;
+    const screen = { closest: () => left ? {} : null, parentElement: null } as unknown as HTMLElement;
+    screenToast('welcome', screen);
+    expect(shownTitles()).toEqual(['welcome']);
+    for (const fn of observers) fn();   // a change that keeps the screen shown
+    expect(shownTitles()).toEqual(['welcome']);
+    left = true;
+    for (const fn of observers) fn();
+    expect(shownTitles()).toEqual([]);
+  });
+
   it('keeps a popup past its reading time while any of two holds is outstanding', async () => {
     const { toast, holdToastTimers, TOAST_DURATION_MS } = await load();
     toast('held');

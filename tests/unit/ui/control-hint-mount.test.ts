@@ -55,4 +55,35 @@ describe('control hint mount', () => {
     vi.useRealTimers();
     expect(d.get('ctrlhint')).toBe(hint.el);
   });
+  it('holds the hint of a first match past the 3 s until its release, then fades it (#2160)', () => {
+    fakeDom();
+    vi.useFakeTimers();
+    const hint = mountControlHint();
+    let touched = false;
+    hint.flash(true, () => touched);
+    expect(hint.el.classList.contains('held')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(hint.el.classList.contains('off')).toBe(false);
+    touched = true;
+    vi.advanceTimersByTime(500);
+    expect(hint.el.classList.contains('off')).toBe(true);
+    // The next ordinary match flashes for 3 s again, without the first-match look.
+    hint.flash(true);
+    expect(hint.el.classList.contains('held')).toBe(false);
+    vi.advanceTimersByTime(3000);
+    expect(hint.el.classList.contains('off')).toBe(true);
+    vi.useRealTimers();
+  });
+  it('a new start drops the release check of the held hint before it', () => {
+    fakeDom();
+    vi.useFakeTimers();
+    const hint = mountControlHint();
+    let released = false;
+    hint.flash(true, () => released);
+    hint.flash(true, () => false);
+    released = true;
+    vi.advanceTimersByTime(60_000);
+    expect(hint.el.classList.contains('off')).toBe(false);
+    vi.useRealTimers();
+  });
 });

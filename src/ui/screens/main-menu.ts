@@ -2,7 +2,7 @@ import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
 import type { EconomyPorts } from '../contracts/economy';
 import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
-import { quickPlayModes } from '../../profile/play-history';
+import { firstMatchDue, quickPlayModes } from '../../profile/play-history';
 import { careerState } from '../../profile/career';
 import type { CareerPorts } from './career-model';
 import { openClaimCount } from '../../profile/achievements';
@@ -122,7 +122,7 @@ export interface MainMenuPorts {
   actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
-  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode'>;
+  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
   /** Starts the next career opponent from the quick play row (#1839); absent, the row never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
@@ -260,7 +260,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (entry?.closest('.fly')?.getAnimations().some(a => a.playState !== 'finished')) entry.setPointerCapture(e.pointerId);
   });
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
-  $('m-playbig').addEventListener('click', openPlay);
+  // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
+  $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) playCareer(); else openPlay(); });
   // The weekly event chip opens the play screen with the event details popup (#1115).
   $('m-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
   // A mode chip clicks its tile on the play screen. Online has no tile: the chip opens the play screen on its Online card's Quick-Match and starts no search.

@@ -1,4 +1,5 @@
 import { PLAY_HISTORY_MODES, type PlayHistoryMode, type Settings } from '../config/types';
+import { visibleFeatures } from './features';
 
 type History = Pick<Settings, 'playCounts' | 'lastPlayedMode'>;
 type OrdinaryMode = Exclude<PlayHistoryMode, 'event'>;
@@ -25,6 +26,18 @@ export function quickPlayModes({ playCounts, lastPlayedMode }: Partial<History>,
     return mode;
   };
   return [last ?? next(), 'event', most ?? next()];
+}
+
+/** A new player's first match (#2160): `due` after onboarding in this page session, `playing` from its start, null otherwise. */
+export type FirstMatch = 'due' | 'playing' | null;
+
+/**
+ * A new player's first match (#2160): onboarding created the profile in this page session, no match started since, and
+ * the career is shown (not Purist). PLAY then starts the first career opponent, an Easy one-set bot, and the fullscreen
+ * offer waits until that match started.
+ */
+export function firstMatchDue(s: Pick<Settings, 'purist'> & { readonly firstMatch: FirstMatch; readonly profile: object | null }): boolean {
+  return s.firstMatch === 'due' && !!s.profile && visibleFeatures(s).career;
 }
 
 /** Called once per actual match start; saturating avoids an invalid counter after a very long device lifetime. */

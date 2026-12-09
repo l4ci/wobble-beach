@@ -5,6 +5,7 @@ import type { QuestState } from '../../../src/config/quests';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { CAREER_LENGTH } from '../../../src/data/career';
+import { careerState } from '../../../src/profile/career';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -222,5 +223,29 @@ describe('1839 Career in the quick play row', () => {
     Object.assign(m.ctx.session, { lastPlayedMode: 'career', playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 4 } });
     m.handle.render();
     expect([m.d.get('quick-last').dataset, m.d.get('quick-most').dataset]).toMatchObject([{ quick: 'bot' }, { quick: 'online' }]);
+  });
+});
+
+describe('2160 first PLAY of a new player', () => {
+  function play(firstMatch: 'due' | 'playing' | null) {
+    const m = mount();
+    const start = vi.fn(), open = vi.fn();
+    Object.assign(m.ctx, { career: { start, open } });
+    Object.assign(m.ctx.session, { purist: false, firstMatch });
+    m.d.get('m-playbig').fire('click');
+    return { ...m, start };
+  }
+  it('starts the first career match, an Easy one-set bot, without the play screen', () => {
+    const { start, modeSelect, ctx } = play('due');
+    expect(start).toHaveBeenCalledWith(careerState(0).next!.id);
+    expect(careerState(0).next!.level).toBe(0);
+    expect(modeSelect.render).not.toHaveBeenCalled();
+    expect(ctx.router.show).not.toHaveBeenCalledWith('m-sub');
+  });
+  it.each(['playing', null] as const)('opens the play screen as before once the first match started (%s)', firstMatch => {
+    const { start, modeSelect, ctx } = play(firstMatch);
+    expect(start).not.toHaveBeenCalled();
+    expect(modeSelect.render).toHaveBeenCalled();
+    expect(ctx.router.show).toHaveBeenCalledWith('m-sub');
   });
 });

@@ -9,6 +9,17 @@ import { persistStartedPlay, recordStartedPlay } from '../../../src/app/play-his
 
 const fresh = () => createAppState({ createFxState, rng: seededRng(1) }).session;
 describe('recording actual play starts', () => {
+  it('moves the first match of a new player from due to playing, and ends it at the next start (#2160)', () => {
+    const session = fresh(), save = vi.fn();
+    session.mode = 'bot';
+    recordStartedPlay(session, save);
+    expect(session.firstMatch).toBeNull();   // no onboarding in this page session
+    session.firstMatch = 'due';
+    recordStartedPlay(session, save);
+    expect(session.firstMatch).toBe('playing');
+    recordStartedPlay(session, save);
+    expect(session.firstMatch).toBeNull();
+  });
   it('records every local mode and saves device settings once per start', () => {
     const session = fresh(), save = vi.fn();
     for (const mode of ['bot', '2p', 'bots', 'tournament'] as const) { session.mode = mode; recordStartedPlay(session, save); }

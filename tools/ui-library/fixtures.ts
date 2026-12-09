@@ -33,7 +33,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     replay: id => { const el = document.getElementById(id); if (el) replay(el, true); },
   });
   const session: SessionView = {
-    profile: null, profiles: [], stats: {}, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
+    profile: null, profiles: [], stats: {}, firstMatch: null, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
     inputPreferences: emptyInputPreferences(), bindings: cloneBindings(DEFAULT_BINDINGS), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },

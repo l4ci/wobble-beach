@@ -6,7 +6,7 @@ import { inputSelectionChips } from '../components/input-selection';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
-import { toast } from '../components/toast';
+import { screenToast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect, showFlagPreview } from './profile';
@@ -207,7 +207,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     showView('start');
     const profile = ctx.profileActions.createFromDraft({ ...completed, name: completed.name.trim() });
     ctx.router.show('m-step1'); ctx.home.title(); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
-    toast(t('screens.onboard.toast', { name: profile.name }));
+    screenToast(t('screens.onboard.toast', { name: profile.name }), $('m-step1'));   // closes on the next screen (#2160)
   });
   applyI18n(el);
   return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, get view() { return view; }, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };

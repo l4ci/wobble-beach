@@ -7,7 +7,8 @@ import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/acc
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips: () => {} }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips: () => {} }));
-vi.mock('../../../src/ui/components/toast', () => ({ toast: () => {} }));
+vi.mock('../../../src/ui/components/toast', () => ({ toast: () => {}, screenToast: vi.fn() }));
+import { screenToast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/screens/profile', () => ({ renderCountrySelect: () => {} }));
 
 /** Only the members `OnboardingPorts` declares. */
@@ -54,6 +55,8 @@ describe('onboarding mount', () => {
     expect(p.refreshButton).toHaveBeenCalledOnce();
     expect(p.render).toHaveBeenCalledOnce();
     expect(screen.previewColor).toBeNull();
+    // The welcome belongs to the main menu: it closes on the next screen (#2160).
+    expect(screenToast).toHaveBeenCalledWith(expect.any(String), d.get('m-step1'));
   });
 
   describe('start screen', () => {

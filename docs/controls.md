@@ -22,7 +22,7 @@ In single-player with "Stick up", the stick starts anywhere, including over fixe
 
 "Jump button" keeps the stick left and jump area right. Local two-player assigns the left half to P1, right to P2.
 
-A three-second startup hint explains controls. With fixed Touch, animations match stick/button positions and sizes, including auto-hide. "Stick up" shows only an upward-moving stick. Hints pass touches through; floating controls and local halves retain their previous hint placement.
+A three-second startup hint explains controls. In a new player's first match (the one the first PLAY after onboarding starts) it stays until that player's first ball touch, larger and on a dark plate; keyboard, pad and tilt hints sit on the player's own half. With fixed Touch, animations match stick/button positions and sizes, including auto-hide. "Stick up" shows only an upward-moving stick. Hints pass touches through; floating controls and local halves retain their previous hint placement.
 
 ## Tilt controls
 
