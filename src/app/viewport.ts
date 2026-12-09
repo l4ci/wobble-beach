@@ -1,12 +1,5 @@
 import { readViewportMetrics, type ViewportMetrics } from '../render/view';
 
-/** Body class for a narrow portrait visible area (#1359). Media queries read the layout viewport, which an offset or zoomed
- *  visual viewport leaves wider than the app; fixed controls sit in the visible area, so their layout keys on this class. */
-export const NARROW_PORTRAIT = 'visible-narrow-portrait';
-export const markViewportShape = (body: { classList: { toggle(name: string, on: boolean): unknown } }, width: number, height: number): void => {
-  body.classList.toggle(NARROW_PORTRAIT, width < 368 && height > width);
-};
-
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
@@ -21,7 +14,6 @@ export function attachViewport(resize: () => void): () => void {
     // A shorter visual viewport keeps legacy vh anchors tied to the taller layout viewport.
     // Ignore subpixel rounding so normal viewport styling remains unchanged.
     document.body.classList.toggle('viewport-constrained', next.height < innerHeight - 1);
-    markViewportShape(document.body, next.width, next.height);
     const style = document.body.style;
     style.width = next.width + 'px'; style.height = next.height + 'px';
     style.transform = `translate(${next.left}px, ${next.top}px)`;
