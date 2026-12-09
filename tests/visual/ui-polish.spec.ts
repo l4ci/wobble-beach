@@ -93,13 +93,15 @@ test('inventory swatches have separate 32px targets and taps reach their edges @
     .not.toBe(before);
 });
 
-test('variant bar keeps its position and an action button for owned and locked colours @desktop @mobile', async ({ page }) => {
+test('variant bar stays aligned with its action row and restores its position after a locked-colour preview @desktop @mobile', async ({ page }) => {
   await page.click('#m-inv1');
   await page.click('[data-chip="head-top"]');
   await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
   const geometry = () => page.evaluate(() => {
     const box = (id: string) => { const r = document.getElementById(id)!.getBoundingClientRect(); return { y: Math.round(r.y), height: Math.round(r.height) }; };
-    return { vbar: box('inv-vbar'), buybar: box('inv-buybar'), buy: (document.getElementById('inv-buy') as HTMLButtonElement).textContent };
+    const foot = document.getElementById('inv-foot')!.getBoundingClientRect();
+    return { vbar: box('inv-vbar'), buybar: box('inv-buybar'), foot: { height: Math.round(foot.height), bottom: Math.round(foot.bottom) },
+      buy: (document.getElementById('inv-buy') as HTMLButtonElement).textContent };
   });
   // First pick opens the bar with an owned colour: the action row is already there.
   const owned = await geometry();
@@ -108,8 +110,19 @@ test('variant bar keeps its position and an action button for owned and locked c
   await page.locator('#inv-vbar .inv-sw.dim').first().click();
   await expect(page.locator('#inv-no')).toBeVisible();
   const locked = await geometry();
-  expect(locked.vbar).toEqual(owned.vbar);
-  expect(locked.buybar).toEqual(owned.buybar);
+  await expect(page.locator('#inv-buy')).toBeDisabled();
+  await expect(page.locator('#inv-foot .item-bar-earning')).toBeVisible();
+  expect(locked.buy).toBeTruthy();
+  // The unaffordable preview adds earning guidance below both controls. Their row moves up together,
+  // by exactly the footer's added height, while the footer keeps its bottom anchor.
+  const addedHeight = locked.foot.height - owned.foot.height;
+  expect(addedHeight).toBeGreaterThan(0);
+  expect(locked.foot.bottom).toBe(owned.foot.bottom);
+  expect(locked.vbar.height).toBe(owned.vbar.height);
+  expect(locked.buybar.height).toBe(owned.buybar.height);
+  expect(locked.vbar.y - locked.buybar.y).toBe(owned.vbar.y - owned.buybar.y);
+  expect(Math.abs(owned.vbar.y - locked.vbar.y - addedHeight)).toBeLessThanOrEqual(1);
+  expect(Math.abs(owned.buybar.y - locked.buybar.y - addedHeight)).toBeLessThanOrEqual(1);
   await page.click('#inv-no');
   expect(await geometry()).toEqual(owned);
 });

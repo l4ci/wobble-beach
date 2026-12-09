@@ -191,6 +191,8 @@ async function finishParticipationQuest(page: Page): Promise<void> {
       return { id: old.id, slot: old.slot, gold: def.gold, typeId, target: def.targets[0], progress: 0, distinct: [], params: {} };
     });
     st.quests = q;
+    // This fixture isolates quest payouts: the one-time first-win bonus was already paid.
+    st.firstWinGold = true;
     st.rewardLevel = 999;
     await repo.saveStats(S.profile!.id, st);
     quests.replace();
