@@ -51,7 +51,8 @@ test('every Foundations, Controls and Feedback case is classified as an atom; sc
     };
   }, '/tools/ui-library/manifest.ts');
   expect(result.notAtoms).toEqual([]);
-  // Only the logo, the tilt permission button and the legal page are atom-like members of the Screens group. The legal
-  // page is a static document on its own background (public/impressum/ and the others), so no beach backdrop goes behind it.
-  expect(result.screenAtoms).toEqual(['legal-page', 'menu-brand', 'tilt-hud']);
+  // Only the logo, the tilt permission button, the rotate hint and the legal page are atom-like members of the Screens group.
+  // The tilt permission button and the rotate hint are in-match overlays drawn over the court (#2164), like the tilt HUD.
+  // The legal page is a static document on its own background (public/impressum/ and the others), so no beach backdrop goes behind it.
+  expect(result.screenAtoms).toEqual(['legal-page', 'menu-brand', 'rotate-hint', 'tilt-hud']);
 });

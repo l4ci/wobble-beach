@@ -154,6 +154,8 @@ describe('shadow ledger conformance through the match route', () => {
     });
   });
 
+  // Plays all 15 bot fixtures on one profile, so it cannot be split per fixture (#2188). Measured worst 11.5 s under `pnpm test`
+  // load, 10.3-11.0 s alone (base 72e97c2ff); the 5 s default failed it. 30 s is about 2.6x that worst case.
   it('one profile playing every bot fixture in order: streaks and level gold accumulate as on the client', async () => {
     const r = await setup(), a = await r.account('serial', 'p1'), st = newProfileStats();
     closers.push(r.close);
@@ -163,5 +165,5 @@ describe('shadow ledger conformance through the match route', () => {
       expect(await r.store.ledger.balance(a.id, 'p1'), fx.name).toEqual(balanceOf(st));
     }
     expect(st.rewardLevel ?? 1).toBeGreaterThan(1);
-  });
+  }, 30_000);
 });

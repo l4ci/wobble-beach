@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const SCRIPT = process.env.DEPLOY_SCRIPT_UNDER_TEST ?? join(process.cwd(), 'deploy/deploy.sh');
+// One child is a deploy run with its fake commands. Under `pnpm test` beside `pnpm test:ui-library`
+// a 10 s limit killed children (status null); 30 s keeps a hung script bounded and fails it loudly.
+const SPAWN_TIMEOUT_MS = 30_000;
 const BUILD_ID = '0123456789ab';
 const BASE_ENV = 'POSTGRES_PASSWORD=test-secret\nSIGNAL_BUILD_IDS=aaaaaaaaaaaa\n';
 const dirs: string[] = [];
@@ -69,7 +72,7 @@ exit "\${DEPLOY_TEST_FAIL_MIGRATE:-0}"
 
 interface DeployScenario {
   failBuild?: boolean; failUp?: string; unhealthy?: string; failPrune?: string; tags?: string[];
-  containerdStore?: boolean; failMigrate?: number;
+  containerdStore?: boolean; failMigrate?: number; timeoutMs?: number;
 }
 function setup(missingImages: string, scenario: DeployScenario = {}) {
   const dir = mkdtempSync(join(tmpdir(), `deploy-rollback${process.env.ROTA_DB_SUFFIX ?? ''}-`));
@@ -99,6 +102,7 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
     writeFileSync(join(bin, name), text, { mode: 0o755 });
     chmodSync(join(bin, name), 0o755);
   }
+  const timeoutMs = scenario.timeoutMs ?? SPAWN_TIMEOUT_MS;
   const bash = (args: string[]) => {
     const r = spawnSync('bash', args, {
       env: {
@@ -110,8 +114,12 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
         DEPLOY_TEST_FAIL_PRUNE: scenario.failPrune ?? '', CONTAINERD_STORE: scenario.containerdStore ? '1' : '',
         DEPLOY_TEST_FAIL_MIGRATE: String(scenario.failMigrate ?? 0),
       },
-      encoding: 'utf8', timeout: 10_000,
+      encoding: 'utf8', timeout: timeoutMs,
     });
+    // A killed child has status null; name the limit and the signal instead of a bare null.
+    if (r.status === null) {
+      throw new Error(`deploy script timed out or was killed: signal ${r.signal}, limit ${timeoutMs} ms, ${r.error?.message ?? 'no spawn error'}\n${r.stdout}${r.stderr}`);
+    }
     return { status: r.status, out: r.stdout + r.stderr };
   };
   const run = (...args: string[]) => bash([join(repo, 'deploy/deploy.sh'), ...args]);
@@ -124,8 +132,8 @@ function setup(missingImages: string, scenario: DeployScenario = {}) {
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 // Each test runs the script and up to two dozen fake commands as real processes; under a loaded
-// `pnpm check` that took over 5 s. The limit matches two spawnSync calls of 10 s each.
-const SPAWN_TESTS = { timeout: 30_000 };
+// `pnpm check` that took over 5 s. The limit matches two spawnSync calls of SPAWN_TIMEOUT_MS each.
+const SPAWN_TESTS = { timeout: 2 * SPAWN_TIMEOUT_MS };
 
 describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
   it('prunes old build cache and only Wobble dangling images after both health checks', () => {
@@ -244,6 +252,11 @@ describe('deploy with unresolvable running images', SPAWN_TESTS, () => {
     }
     expect(r.out).not.toContain('no rollback image');
     expect(r.out).toContain('deployment done');
+  });
+
+  it('names the timeout and the signal when the deploy script is killed', () => {
+    const t = setup('', { timeoutMs: 1 });
+    expect(() => t.run('--no-pull')).toThrow(/timed out.*SIGTERM/);
   });
 });
 
