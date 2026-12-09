@@ -538,7 +538,7 @@ const FEATURED_SAMPLE = '0.17.0';
 const emptyState = (at: string) => `${at} > .shop-empty-ic[aria-hidden="true"] > svg`;
 const shopInSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · New · winter (December)',
-  description: `Default New tab in December: "New in version" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The shop has no category tabs (#1684): single items are bought in the wardrobe. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (an owned card, since "Show owned items in the shop" is on here; off, see Shop · New · owned hidden). The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
+  description: `Default New tab in December: "Just arrived" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The shop has no category tabs (#1684): single items are bought in the wardrobe. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (an owned card, since "Show owned items in the shop" is on here; off, see Shop · New · owned hidden). The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]', text: () => t('screens.shop.new') },
@@ -616,7 +616,7 @@ const shopOverlappingSeasons: LibraryCase = {
 };
 const shopOutOfSeason: LibraryCase = {
   ...shopMeta, ...decl('shop-featured-out-of-season'), title: 'Shop · New · out of season (July)',
-  description: `Default New tab in July: only the "New in version" section shows; winter items are absent. Bought colours do not show; with "Show owned items in the shop" on, a fully bought part stays as an owned card. The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
+  description: `Default New tab in July: only the "Just arrived" section shows; winter items are absent. Bought colours do not show; with "Show owned items in the shop" on, a fully bought part stays as an owned card. The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
 
   expectations: [
     { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },

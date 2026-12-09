@@ -19,7 +19,7 @@ export const trMenu = {
   "participant.country.say": "Ülke: {country}",
   "participant.country.say.unknown": "Ülke bilinmiyor",
   "menu.main.tagline.lan": "sadece usta LAN oyuncularına",
-  "menu.main.tagline.free": "bağımlılık yapar, ama bedava",
+  "menu.main.tagline.free": "bedava, sadece uykuna mal olur",
   "menu.main.tagline.again": "duramıyorum, durmak da istemiyorum",
   "menu.main.tagline.gg": "gg wp ez",
   "menu.main.tagline.set": "bir set daha, bu kadar",

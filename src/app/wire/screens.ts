@@ -225,7 +225,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   replayService.setOpener(openReplay);
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx, zoomBar, lazy.part(() => import('../../ui/screens/settings-bindings')));
-  const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}).handle;
+  const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
   // Back without a history entry to step onto: the profile as it was when opened from its header (not a home screen), else the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
   onAccountCloudChange(() => {

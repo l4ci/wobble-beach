@@ -36,7 +36,7 @@ export const obligations: readonly Obligation[] = [
     at(RECORDS, `state:TintTable.${table}`, 'variant tint table', recordsOf('part', 'variant').filter(r => r.tints === table).flatMap(recordItemIds).filter(id => id.includes(':')), ['registry-items'])),
   ...([[5, 'headband:gold'], [10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const).map(([lvl, id]) => at('src/data/level-rewards.ts', `registry:MILESTONE_ITEMS.${lvl}`, 'item', [id], ['registry-items'])),
   at('src/data/items.ts', 'registry:ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
-  // The release table only feeds the Featured "New in version" section (#1061).
+  // The release table only feeds the Featured "Just arrived" section (#1061).
   at('src/data/items.ts', 'registry:FREE_ITEMS.bumps', 'item', ['bumps'], ['registry-items']),
   at('src/data/items.ts', 'registry:FREE_ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
   // Hair tint variants shared by hair and moustache items (colors.ts): shown as registry-items tint states.

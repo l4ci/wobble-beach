@@ -40,7 +40,6 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
         <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
-        <p class="ob-note" data-i18n="screens.onboard.note"></p>
         <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
       </div>
       <div id="ob-loginview" class="ob-body" hidden>
@@ -61,7 +60,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       ${legalLinksHost('ob-legal')}
     </div>`;
 
-/** Enter acts on the main control of the visible view: "New here" on the start view, the create button on the profile form. */
+/** Enter acts on the main control of the visible view: "Play now" on the start view, the create button on the profile form. */
 export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', primary: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go') };
 
 /** The views inside the card: the start choice, the profile form, the e-mail login. */
@@ -142,8 +141,11 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       d.inputs = value; d.explicitInputs = true; renderOnboard();
     }, () => draft === d && !el.hidden, () => d.inputs);
     renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country, $('ob-flag'));
-    for (const language of languages) language.value = getLang();
-    renderLegalLinks($('ob-legal'));   // on every step, before any profile exists (#1378)
+    for (const language of languages) {
+      for (const option of language.options) if (isLang(option.value)) option.text = langLabel(option.value);   // the active language shows its own name only (#2163)
+      language.value = getLang();
+    }
+    renderLegalLinks($('ob-legal'), { notice: false });   // on every step, before any profile exists (#1378); the notice stays on the legal pages (#2163)
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
