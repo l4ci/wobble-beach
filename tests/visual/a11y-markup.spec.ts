@@ -1,4 +1,4 @@
-import { seedPage } from './boot-page';
+import { bootPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
@@ -10,12 +10,22 @@ const BUILD = '/dist/index.html';
 
 /** Starts on the home screen with an existing profile, independent of the onboarding views. */
 async function home(page: Page): Promise<void> {
-  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
-  await page.goto(BUILD + '?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  // bootPage polls the hook from the runner: page.waitForFunction polls on the page's animation frames, which the
+  // deterministic clock freezes, so a hook that mounts after the load event was never seen (#2190).
+  await bootPage(page, { preset: PRESETS.player, clock: 'deterministic', url: BUILD + '?wbdebug=1' });
   await page.evaluate(() => window.__tick(5));
   await expectBooted(page);
 }
+
+// Under gate load the app can mount after the load event; a wait that polls on the page's frozen animation frames then
+// never looks again (#2190). Holding back the chunk that installs the hook makes that order certain.
+test('home() still boots when the app mounts after the load event (#2190) @desktop', async ({ page }) => {
+  let held = 0;
+  await page.route('**/assets/wiring-*.js', async route => { held++; await new Promise(r => setTimeout(r, 1_000)); await route.continue(); });
+  await home(page);
+  expect(held, 'the chunk that installs the hook was held back').toBeGreaterThan(0);
+  expect(await page.evaluate(() => !!window.__wbDebug)).toBe(true);
+});
 
 test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden page behind (#831 #833 #839 #841) @desktop', async ({ page }) => {
   const errors = collectErrors(page);
