@@ -37,6 +37,7 @@ import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
 import { mountControlHint } from '../../ui/screens/control-hint';
+import { mountRotateHint } from '../../ui/components/rotate-hint';
 import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import { mountSettings } from '../../ui/screens/settings';
@@ -144,6 +145,8 @@ interface ProfileScreensInputs {
 export interface MatchScreens {
   tournamentOverlay: ReturnType<typeof mountTournamentOverlay>;
   controlHint: ReturnType<typeof mountControlHint>;
+  /** Portrait phone match: suggests turning the phone (#2164). */
+  rotateHint: ReturnType<typeof mountRotateHint>;
   tiltHud: ReturnType<typeof mountTiltHud>;
   gameOver: ReturnType<typeof mountGameOver>;
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
@@ -255,7 +258,7 @@ async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replay
   }
 }
 
-/** Match area: tournament overlay, control hint, game-over and the online overlays. */
+/** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */
 export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const { S, devs, twoHumans } = h.core.host;
   const { uiCtx } = h.context;
@@ -264,7 +267,16 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   /** Finished games of each profile on a seat; guest and bot seats have no profile and pass nothing (#1358). */
   const seatGames = (): number[] => [0, 1].flatMap(i => { const p = h.core.profiles.profileAt(i); return p ? [S.stats[p.id]?.games ?? 0] : []; });
   /** Sets the touch layout from the current settings and flashes the hint while a seated profile is below the game limit; shared by the session and online start paths. */
-  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null, S.bindings); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames())); };
+  /**
+   * A new player's first match (#2160), against a bot on side 1: its hint stays until the player's first ball touch, or
+   * until the match ends or the menu returns. The hint flashes inside the start, before the start is recorded, so the
+   * first match still reads `due` here.
+   */
+  const firstMatchRelease = (): (() => boolean) | undefined => {
+    if (S.firstMatch !== 'due' || S.mode !== 'bot') return undefined;
+    return () => S.match.stats.touches[0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
+  };
+  const showControlHint: MatchScreens['showControlHint'] = humans => { const hint = controlHint; hint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null, S.bindings); hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease()); };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
@@ -281,5 +293,6 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
-  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
+  const rotateHint = mountRotateHint(document.body);
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
 }

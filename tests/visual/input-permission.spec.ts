@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
+import { dismissDueFullscreenOffer } from '../support/first-match';
 import { dismissFullscreenOffer, openPlay, readSetupInputChoice, pickSetupInput } from './menu-entry';
 
 const BUILD = '/dist/index.html';
@@ -135,7 +136,9 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
     await page.fill('#ob-name', 'Pad choice'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
-    await page.reload(); await page.click('#settings-button'); await page.click('#settings-tab-input');
+    // No match started before the reload, so the deferred fullscreen offer opens on this home screen (#2160).
+    await page.reload(); await dismissDueFullscreenOffer(page);
+    await page.click('#settings-button'); await page.click('#settings-tab-input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
   });

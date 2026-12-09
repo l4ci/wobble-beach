@@ -206,6 +206,7 @@ export const enMenu = {
   'menu.ctrl.tap': 'Tap',
   'menu.ctrl.jump': 'Jump',
   'menu.tilt.enable': 'Enable tilt',
+  'menu.rotateHint': 'Turn your phone sideways for a bigger court.',
 
   // control help (keyboard / touch)
   'menu.help.kb.tour': 'Tournament: devices are set in the bracket · Esc = Pause',

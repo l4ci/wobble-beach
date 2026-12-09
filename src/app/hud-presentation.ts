@@ -11,22 +11,24 @@ export function readHudSize(): HudSize {
   return hudSize({ width: vp?.width, height: vp?.height, finePointer, hover, anyCoarsePointer, maxTouchPoints: navigator.maxTouchPoints ?? 0 });
 }
 
-export interface HudPresentation { size(): HudSize; safeTop(): number }
+export interface HudPresentation { size(): HudSize; safeTop(): number; portrait(): boolean }
 
-/** HUD size and top safe-area inset, read once and again only after an event (#1873): otherwise the frame asks the browser
+/** HUD size, top safe-area inset and portrait (viewport taller than wide, #2164), read once and again only after an event (#1873): otherwise the frame asks the browser
  *  every time. Safe-area changes come with resize or rotation; zoom is reported by `visualViewport` via resize. */
 export function createHudPresentation(): HudPresentation {
-  let cached: { size: HudSize; safeTop: number } | null = null;
+  type Read = { size: HudSize; safeTop: number; portrait: boolean };
+  let cached: Read | null = null;
   const invalidate = (): void => { cached = null; };
   for (const event of ['resize', 'orientationchange', 'pageshow'] as const) addEventListener(event, invalidate);
   if (typeof visualViewport !== 'undefined') visualViewport?.addEventListener('resize', invalidate);
   for (const q of QUERIES) matchMedia(q).addEventListener('change', invalidate);
-  const read = (): { size: HudSize; safeTop: number } => {
+  const read = (): Read => {
     if (cached) return cached;
-    const next = { size: readHudSize(), safeTop: readSafeAreaInsets().top };
+    const vp = readViewportMetrics();
+    const next = { size: readHudSize(), safeTop: readSafeAreaInsets().top, portrait: !!vp && vp.height > vp.width };
     // Rotation can briefly report zero dimensions; read again next frame instead of keeping that guess.
-    if (readViewportMetrics()) cached = next;
+    if (vp) cached = next;
     return next;
   };
-  return { size: () => read().size, safeTop: () => read().safeTop };
+  return { size: () => read().size, safeTop: () => read().safeTop, portrait: () => read().portrait };
 }

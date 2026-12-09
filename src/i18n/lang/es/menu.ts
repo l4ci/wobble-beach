@@ -187,6 +187,7 @@ export const esMenu = {
   'menu.ctrl.tap': 'Tocar',
   'menu.ctrl.jump': 'Saltar',
   'menu.tilt.enable': 'Activar inclinación',
+  'menu.rotateHint': 'Gira el móvil en horizontal para ver más pista.',
   'menu.help.kb.tour': 'Torneo: controles en el cuadro · Esc = pausa',
   'menu.help.kb.bots': 'Bot contra bot: relájate. Esc o Menú para pausar.',
   'menu.help.kb.two': 'P1: A/D moverse, W/Espacio saltar · P2: ← → moverse, ↑ saltar · Esc = pausa',

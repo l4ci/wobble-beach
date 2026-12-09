@@ -1,3 +1,4 @@
+import { leaveFirstMatch } from '../support/first-match';
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -17,8 +18,14 @@ export async function openPlay(page: Page): Promise<void> {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await dismissFullscreenOffer(page);
   await clickHomeEntry(page, '#m-playbig');
+  // The first PLAY after onboarding starts a match at once (#2160): leave it, as a player would, and press PLAY again.
+  if (await page.locator('#menu.hidden').count()) {
+    await leaveFirstMatch(page);
+    await clickHomeEntry(page, '#m-playbig');
+  }
   await expect(page.locator('#m-sub')).toBeVisible();
 }
+
 
 /**
  * Clicks an entry of the home nav once its fly-in has finished. A press before the slide and a release during it land on

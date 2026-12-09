@@ -13,7 +13,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 
 /**
- * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, menu button, touch controls,
+ * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, rotate hint, menu button, touch controls,
  * control hint, navigation dialog, brand, boot error and level ring. Every case mounts the production factory
  * through the same ports as the menu cases; ports emit visible events and never reach a service.
  */
@@ -244,6 +244,27 @@ const tiltHud: LibraryCase = {
 };
 let hud: import('../../../src/ui/screens/tilt-hud').TiltHudHandle | null = null;
 
+// ---------------------------------------------------------------- Rotate hint
+const rotateHint: LibraryCase = {
+  ...decl('rotate-hint'), presentation: 'atom', title: 'Rotate hint · portrait phone match', group: 'Screens',
+  description: 'The short line that suggests turning the phone sideways in a portrait phone match (#2164). It sits below the court and above the fixed touch controls; only its close X takes pointer events. Once closed (or once the player rotates while it shows) it stays away for the page session.',
+  sources: [src(`${C}rotate-hint.ts`, 'mountRotateHint', '#rotate-hint / #rotate-hint-close')], owners: ['rotate-hint'],
+  obligations: ['Orientation and the phone size class come from the frame loop; here update(inMatch, portraitPhone) is driven directly.'],
+  capabilities: 'Real hint factory; the close X runs its production handler.',
+  expectations: [
+    { state: 'shown', selector: '#rotate-hint:not([hidden])[role="status"]', text: key('menu.rotateHint') },
+    { state: 'hidden', selector: '#rotate-hint[hidden]', act: () => rotate?.update(false, true) },
+    { state: 'closed', selector: '#rotate-hint[hidden]', act: () => { rotate?.update(true, true); click('#rotate-hint-close'); } },
+  ],
+  async mount() {
+    const { mountRotateHint } = await import('../../../src/ui/components/rotate-hint');
+    hideMenu();
+    rotate = mountRotateHint(document.body);
+    rotate.update(true, true);
+  },
+};
+let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | null = null;
+
 // ---------------------------------------------------------------- Game over
 /** A real GameAwardView: awardFor() prices the result, streakAward() adds the streak extra, exactly like the profile service. */
 async function awardView(name: string, xpBefore: number, won: boolean, streak?: number): Promise<GameAwardView> {
@@ -411,17 +432,18 @@ const reactionPickerTouch: LibraryCase = {
 };
 
 let hint: import('../../../src/ui/screens/control-hint').ControlHintHandle | null = null;
-const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; off?: boolean } = {}) => (): void => {
+const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; held?: boolean; off?: boolean } = {}) => (): void => {
   const h = hint!;
   h.setGamepad(!!state.pad); h.setTilt(!!state.tilt); h.setTouchJump(state.stick ? 'stick' : 'button'); h.setTouchLayout(!!state.fixed);
+  h.el.classList.toggle('held', !!state.held);
   h.el.classList.toggle('off', !!state.off);
 };
 const controlHint: LibraryCase = {
   ...decl('control-hint'), title: 'Control hint · start-of-match overlay', group: 'Screens',
-  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout and the faded-out state. It is one fixed layer, so the states switch the production classes.',
+  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout, the first match of a new player (held until the first touch: larger, on a dark plate, both boxes on the own half) and the faded-out state. It is one fixed layer, so the states switch the production classes.',
   sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint')], owners: ['ctrlhint'],
 
-  obligations: ['The 3 s auto fade is a timer in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
+  obligations: ['The 3 s auto fade and the first-match release check are timers in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
   capabilities: 'Real hint factory without the flash timer.',
   expectations: [
     { state: 'keyboard', selector: '#ctrlhint:not(.off):not(.pad):not(.tilt) .kbonly .key', act: hintState() },
@@ -429,6 +451,7 @@ const controlHint: LibraryCase = {
     { state: 'tilt', selector: '#ctrlhint.tilt .tiltonly', act: hintState({ tilt: true }) },
     { state: 'stick-jump', selector: '#ctrlhint.tj-stick .tjs', act: hintState({ stick: true }) },
     { state: 'fixed-layout', selector: '#ctrlhint.fixedctl', act: hintState({ fixed: true }) },
+    { state: 'first-match', selector: '#ctrlhint.held:not(.off) .kbonly .key', act: hintState({ held: true }) },
     { state: 'off', selector: '#ctrlhint.off', act: hintState({ off: true }) },
   ],
   async mount() {
@@ -562,7 +585,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 

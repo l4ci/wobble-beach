@@ -204,6 +204,7 @@ export const deMenu = {
   'menu.ctrl.tap': 'Tippen',
   'menu.ctrl.jump': 'Springen',
   'menu.tilt.enable': 'Neigung aktivieren',
+  'menu.rotateHint': 'Dreh dein Handy quer für ein größeres Spielfeld.',
 
   // controls help (keyboard / touch)
   'menu.help.kb.tour': 'Turnier: Geräte stehen im Spielplan · Esc = Pause',

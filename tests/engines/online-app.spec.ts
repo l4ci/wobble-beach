@@ -1,4 +1,5 @@
 import { pickSetupInput } from '../visual/menu-entry';
+import { leaveFirstMatch } from '../support/first-match';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { XP_PER_GAME, XP_PER_POINT } from '../../src/data/economy';
 import { IDLE } from '../../src/sim/input-frame';
@@ -90,7 +91,11 @@ const expectServingBall = async (page: Page) => {
 /** The play screen (`m-sub`) with the Online card. */
 const openPlay = async (page: Page) => {
   if (await page.locator('#m-sub').evaluate(e => !(e as HTMLElement).hidden)) return;
-  await page.click('#m-playbig'); await shown(page, '#m-sub');
+  await dismissFullscreenOffer(page);   // a reload before the first match brings the offer (#2160)
+  await page.click('#m-playbig');
+  // The first PLAY after onboarding starts a match at once (#2160): leave it and press PLAY again.
+  if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
+  await shown(page, '#m-sub');
 };
 const openLobby = async (page: Page) => {
   if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;

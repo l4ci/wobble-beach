@@ -206,6 +206,7 @@ export const plMenu = {
   'menu.ctrl.tap': "Dotknij",
   'menu.ctrl.jump': "Skok",
   'menu.tilt.enable': "Włącz przechylanie",
+  'menu.rotateHint': 'Obróć telefon poziomo, aby boisko było większe.',
 
   // control help (keyboard / touch)
   'menu.help.kb.tour': "Turniej: urządzenia ustawisz w drabince · Esc = pauza",

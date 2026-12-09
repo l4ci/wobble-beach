@@ -195,6 +195,7 @@ export const daMenu = {
   'menu.ctrl.tap': "Tryk",
   'menu.ctrl.jump': "Hop",
   'menu.tilt.enable': "Aktiver hældning",
+  'menu.rotateHint': 'Drej telefonen på tværs for en større bane.',
   'menu.help.kb.tour': "Turnering: Styring vælges i kampprogrammet · Esc = Pause",
   'menu.help.kb.bots': "Bot mod bot – læn dig tilbage. Esc eller Menu sætter på pause.",
   'menu.help.kb.two': "P1: A/D bevæg, W/Mellemrum hop · P2: ← → bevæg, ↑ hop · Esc = Pause",

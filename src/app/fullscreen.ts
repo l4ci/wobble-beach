@@ -12,8 +12,8 @@ interface FullscreenDeps {
   document: Document;
   settings: { fullscreenOffered?: boolean };
   repository: LockableSaveRepository;
-  /** A deferred room destination and its online session must finish before the automatic offer. */
-  offerContext?(): { url: string; onlineFlow: boolean };
+  /** A deferred room destination and its online session must finish before the automatic offer, and so must a new player's first match (#2160). */
+  offerContext?(): { url: string; onlineFlow: boolean; firstMatch?: boolean };
 }
 
 const WEBKIT_FULLSCREEN_WAIT_MS = 5_000;
@@ -35,7 +35,7 @@ export function createFullscreen(d: FullscreenDeps): FullscreenUi {
   const offerDue = (): boolean => {
     const context = d.offerContext?.();
     const roomFlow = context && (new URL(context.url).searchParams.has('room') || context.onlineFlow);
-    return !roomFlow && !standalone() && !active() && !offered && !d.settings.fullscreenOffered;
+    return !roomFlow && !context?.firstMatch && !standalone() && !active() && !offered && !d.settings.fullscreenOffered;
   };
   const listeners = new Set<() => void>();
   const changed = (): void => { for (const fn of listeners) fn(); };
