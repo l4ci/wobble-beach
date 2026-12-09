@@ -37,6 +37,11 @@ export function applyCustomRules(app: AppState): void { const s = app.session; s
 export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
 /** Both sides are people (HUD labels show two human names). */
 export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
+/** A person on this device lost: the bot beat the player, or the online opponent won (#2162). Two people on one device and bot vs bot always cheer the winner. */
+export function deviceLost(app: AppState, winner: number): boolean {
+  const s = app.session;
+  return (s.mode === 'bot' && winner === 1) || (s.mode === 'online' && winner !== s.online.side);
+}
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;

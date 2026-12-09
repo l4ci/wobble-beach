@@ -150,6 +150,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
         }
         return [...days.values()];
       },
+      botMatchesPerDay: at => matches.botMatchesPerDay(at),
       async stats(at){
         const active=[...rows].filter(([id])=>!fenced(memberships.get(id)));
         const docs=active.flatMap(([,mine])=>[...mine.values()].map(r=>r.doc));

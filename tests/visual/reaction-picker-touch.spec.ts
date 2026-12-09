@@ -10,7 +10,7 @@ type Box = { x: number; y: number; w: number; h: number };
 const ORIENTATIONS = ['portrait', 'landscape'] as const;
 const LAYOUTS = ['button', 'stick'] as const;
 
-async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p' } = {}): Promise<void> {
+async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p'; asBot?: boolean } = {}): Promise<void> {
   const size = o.size ?? page.viewportSize()!;
   const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
@@ -35,8 +35,22 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
+  if (o.mode !== '2p') {
+    // Reactions are off against a bot (#2161): one touch player on a phone reacts only online. Play the running bot match as a
+    // live online one (no channel: a send shows the own bubble and goes nowhere), as the online-end scenarios in scenarios.ts do.
+    await expect(page.locator('#react-btn')).toBeHidden();
+    if (o.asBot) return;
+    await page.evaluate(() => { const { S } = window.__wbDebug!.core!.host; S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing'; });
+  }
   await expect(page.locator('#react-btn')).toBeVisible();
 }
+
+test('a bot match has no reaction opener and no picker (#2161) @mobile', async ({ page }) => {
+  await startMatch(page, 'portrait', 'button', { asBot: true });
+  await page.waitForTimeout(500);   // several frames of the running match: the opener never shows
+  await expect(page.locator('#react-btn')).toBeHidden();
+  await expect(page.locator('.reaction-wheel:not([hidden])')).toHaveCount(0);
+});
 
 async function box(page: Page, selector: string): Promise<Box | null> {
   return page.evaluate(sel => {

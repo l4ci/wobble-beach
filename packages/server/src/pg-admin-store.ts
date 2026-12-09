@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { AdminBotDay } from '@wobble/shared';
 import { DAY_MS, seriesStart, type AdminStore } from './admin-store';
 import { liveAccount, liveDevice } from './pg-read-fence';
 
@@ -10,6 +11,16 @@ export function pgAdminStore(pool:pg.Pool):AdminStore {
     WHERE d.created_at >= $1 AND d.created_at <= $2 AND ${liveDevice('d.secret_hash')}
     AND ${liveAccount('d.account_id')} GROUP BY 1`,[new Date(seriesStart(now)),new Date(now)]);
    return r.rows.map(row=>({day:row.day,devices:Number(row.devices),guestDevices:Number(row.guests)}));
+  },
+  async botMatchesPerDay(now){
+   const r=await pool.query<{day:string;personality:AdminBotDay['personality'];level:number;matches:string;player_wins:string}>(`SELECT
+    to_char(to_timestamp(r.verified_at / 1000.0) AT TIME ZONE 'UTC','YYYY-MM-DD') AS day,
+    coalesce(t.rules->'personality'->>1,'classic') AS personality,(t.rules->>'level')::integer AS level,
+    count(*) AS matches,count(*) FILTER(WHERE r.winner=0) AS player_wins
+    FROM match_tickets t JOIN match_results r ON r.ticket_id=t.id
+    WHERE t.mode='bot' AND t.status='settled' AND t.account_id IS NOT NULL AND ${liveAccount('t.account_id')}
+    AND r.verified_at >= $1 AND r.verified_at <= $2 GROUP BY 1,2,3`,[seriesStart(now),now]);
+   return r.rows.map(row=>({day:row.day,personality:row.personality,level:row.level,matches:Number(row.matches),playerWins:Number(row.player_wins)}));
   },
   async stats(now){
    // All component totals share one MVCC snapshot, including deletion fences.

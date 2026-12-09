@@ -105,7 +105,11 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       noticeTexts.add(message);
       // The icon of the quest itself (#1715); several quests finished together show the first one's.
       const [first] = event.typeIds;
-      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests });
+      // A tap on "claim N gold" claims it where the toast shows, the result board included (#2162); the paid toast only closes.
+      const claim = event.kind === 'ready' ? () => {
+        for (const id of event.instanceIds) void ctx.quests?.claim(event.profileId, id).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
+      } : undefined;
+      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, open: claim });
     }
   });
   return {

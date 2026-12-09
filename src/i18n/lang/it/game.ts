@@ -20,7 +20,7 @@ export const itGame = {
   'matchStatus.point': 'Punto al giocatore {player}, {name}. Punteggio {x}–{y}. Al servizio il giocatore {server}, {servername}.',
   'matchStatus.over': 'Partita conclusa. Il giocatore {player}, {name}, vince per {x}–{y} set.',
   'hud.stats.longest': 'Scambio più lungo: {n} {n|tocco|tocchi}',
-  'hud.stats.smashFault': 'Schiacciate {a} : {b}   ·   Falli di 4 tocchi {c} : {d}',
+  'hud.stats.smashFault': 'Schiacciate {a} : {b}   ·   Troppi tocchi {c} : {d}',
   'hud.stats.streak': 'Serie di vittorie: {cur}   ·   Record: {best}   ({level})',
   'hud.menu': '☰ Menu',
   'hud.menuTitle': 'Menu (Esc)',

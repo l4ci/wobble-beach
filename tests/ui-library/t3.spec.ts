@@ -478,7 +478,9 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
   const frame = await openCase(page, 'onboarding', '&verify=off');
   await expect(frame.locator('#m-onboard')).toBeVisible();
   await expect(frame.locator('#ob-explanation')).toContainText('Beachvolleyball');
-  await expect(frame.locator('#m-brand .menu-brand')).toBeVisible();
+  // The card logo is the only one: no home brand, version or tagline behind the start card (#2166).
+  await expect(frame.locator('#ob-start .ob-brand .logo')).toBeVisible();
+  await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await frame.locator('#ob-start-lang').selectOption('en');
   await expect(frame.locator('#ob-explanation')).toContainText('Beach volleyball');
   await expect(frame.locator('#ob-new')).toHaveText('Play now');

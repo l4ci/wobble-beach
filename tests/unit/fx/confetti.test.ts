@@ -9,6 +9,7 @@ function setup() {
     view: { x0: 0, x1: 800, y0: 0, y1: 450 },
     blobs: [mkBlob(200, '#orange', '#peach', 'A'), mkBlob(600, '#blue', '#sky', 'B')],
     faces: [{ kind: 'lost' }, { kind: 'cheer' }],
+    celebrates: (_side: number) => true,
   };
 }
 
@@ -27,5 +28,12 @@ describe('victory confetti', () => {
     const st = createFxState();
     updateConfetti(st, { next: () => 0.5 }, { ...setup(), ...overrides });
     expect(st.confetti).toHaveLength(0);
+  });
+
+  it('does not rain confetti for a winner this device does not cheer (#2162 AC-2: a loss to the bot or online)', () => {
+    const st = createFxState(), sides: number[] = [];
+    updateConfetti(st, { next: () => 0.5 }, { ...setup(), celebrates: side => { sides.push(side); return false; } });
+    expect(st.confetti).toHaveLength(0);
+    expect(sides).toEqual([1]);
   });
 });

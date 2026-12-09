@@ -81,6 +81,7 @@ async function equipBallFixture(page: Page, ball: 'ball:earth' | 'ball:swirl') {
     localStorage.setItem('bv.identities', JSON.stringify(profiles));
   }, ball);
   await page.reload();
+  // Page-side wait is safe: its callers open the app without a fake clock, so the page's animation frames run (#2193).
   await page.waitForFunction(() => !!window.__wbDebug);
 }
 const expectServingBall = async (page: Page) => {
@@ -203,7 +204,9 @@ test.describe('online duel in the app', () => {
       localStorage.setItem(`bv.stats.${id}`, JSON.stringify({ ...stats, quests: 'pinned-off' }));
     });
     await page.reload();
-    await page.waitForFunction(() => !!window.__wbDebug);
+    // Wait for the booted menu, not only the hook: the hook mounts before boot ends, and while #m-step1 is still hidden
+    // dismissFullscreenOffer reports 'inactive', so a later offer blocks the next click (#2193).
+    await shown(page, '#m-step1');
   };
   // In a match the cog is hidden: pause (Escape) if the pause list is not up, then open Settings from it.
   async function openSettingsFromPause(page: Page): Promise<void> {

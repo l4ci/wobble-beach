@@ -7,6 +7,8 @@ import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src
 import { DeletionPendingError, type DeletionJournal } from '../src/deletion-store';
 import { activate, DAY, NOW } from './admin-store-contract';
 import { contractSuite } from './contract-guard';
+import { input, ok, ticket } from './ledger-contract';
+import { MATCH_TICKET_TTL_MS } from '@wobble/shared';
 
 /**
  * The read-side deletion fence (#1665) on memory (read-fence.test.ts) and PostgreSQL (read-fence.int.test.ts): an account
@@ -38,18 +40,23 @@ export function readFenceContract(name: string, make: () => Promise<FenceRig>): 
       await f.store.accounts.select(proof, device, { local: [doc], accountRevision: 0, deviceRevision: 0, choice: 'local' }, limits);
       await f.seed(a.accountId, 1000, 3);
       await f.store.boardEntries.publish(proof, device, { profileId: `prof-${tag}`, name: tag, country: 'DE', chosen: false });
+      // A verified bot match (#2159).
+      const bot = `bot-${tag}`;
+      expect(await f.store.matches.issue(proof, device, { ...ticket(bot, 'bot', null), issuedAt: CREATED, expiresAt: CREATED + MATCH_TICKET_TTL_MS }, 20)).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.commit(proof, device, bot, input(1, ok(bot), { now: CREATED + 1 }))).toMatchObject({ kind: 'verdict' });
       return { proof, device };
     }
     /** Every fenced read, as the ids, counts and names the live accounts leave in it. */
     async function reads(f: FenceRig, reader: Seat) {
-      const [stats, perDay, page, admin, devicesPerDay, board] = await Promise.all([
-        f.auth.stats(NOW), f.auth.accountsPerDay(NOW), f.auth.accountsPage(null), f.store.admin.stats(NOW), f.store.admin.devicesPerDay(NOW),
+      const [stats, perDay, page, admin, devicesPerDay, bots, board] = await Promise.all([
+        f.auth.stats(NOW), f.auth.accountsPerDay(NOW), f.auth.accountsPage(null), f.store.admin.stats(NOW), f.store.admin.devicesPerDay(NOW), f.store.admin.botMatchesPerDay(NOW),
         leaderboardReader(f.store.leaderboard, 0).read(reader.proof, reader.device),
       ]);
       return {
         accounts: stats.total, accounts7Days: stats.new7Days, accountsPerDay: perDay,
         page: page.accounts.map(a => [a.accountId, a.deviceCount]).sort(),
         devices7Days: admin.devices.new7Days, accountDocuments: admin.storage.accountDocuments, devicesPerDay,
+        botMatches: bots.reduce((n, b) => n + b.matches, 0),
         board: board.top.map(r => r.name).sort(),
       };
     }
@@ -63,14 +70,14 @@ export function readFenceContract(name: string, make: () => Promise<FenceRig>): 
       expect(await reads(f, stays)).toEqual({
         accounts: 2, accounts7Days: 2, accountsPerDay: [{ day, accounts: 2 }],
         page: [[gone.proof.accountId, 1], [stays.proof.accountId, 1]].sort(),
-        devices7Days: 2, accountDocuments: 2, devicesPerDay: [{ day, devices: 2, guestDevices: 0 }], board: ['gone', 'stays'],
+        devices7Days: 2, accountDocuments: 2, devicesPerDay: [{ day, devices: 2, guestDevices: 0 }], botMatches: 2, board: ['gone', 'stays'],
       });
       expect(await f.auth.issueDeletion('delete-gone', gone.proof, NOW + DAY)).not.toBeNull();
       const halted = f.store.deletions.delete(gone.proof, 'delete-gone', journal(), { beforePurge: async () => { throw new Error('halt after fence'); } });
       await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
       expect(await reads(f, stays)).toEqual({
         accounts: 1, accounts7Days: 1, accountsPerDay: [{ day, accounts: 1 }], page: [[stays.proof.accountId, 1]],
-        devices7Days: 1, accountDocuments: 1, devicesPerDay: [{ day, devices: 1, guestDevices: 0 }], board: ['stays'],
+        devices7Days: 1, accountDocuments: 1, devicesPerDay: [{ day, devices: 1, guestDevices: 0 }], botMatches: 1, board: ['stays'],
       });
     });
   });

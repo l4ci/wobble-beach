@@ -1,4 +1,4 @@
-import { seedPage } from './boot-page';
+import { bootPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
@@ -10,9 +10,7 @@ test.use({ locale: 'de-DE' });
 for (const mode of ['bot', 'bots'] as const) {
   test(`participant labels: ${mode} identity survives settings and language @desktop @mobile`, async ({ page }, info) => {
     const errors = collectErrors(page);
-    await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
-    await page.goto('/dist/index.html?wbdebug=1');
-    await page.waitForFunction(() => !!window.__wbDebug);
+    await bootPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => window.__tick(1));
     await openPlay(page);

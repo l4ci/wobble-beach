@@ -130,3 +130,24 @@ describe('admin charts', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('2159 chart value labels', () => {
+  const spec = {
+    id: 'samples', title: 'Player win rate (%)', days: ['2026-11-06', '2026-11-07'], emptyText: 'too few',
+    series: [{ id: 'classic', label: 'Classic', style: CHART_STYLES.blue, values: [null, 75], valueLabels: ['3 matches · too few', '12 matches · 75 %'] }],
+  };
+  it('uses custom sample labels in its accessible value table and escapes them', () => {
+    const html = lineChartHtml(spec, 560);
+    expect(html).toContain('<td>3 matches · too few</td>');
+    expect(html).toContain('<td>12 matches · 75 %</td>');
+    expect(lineChartHtml({ ...spec, series: [{ ...spec.series[0], valueLabels: ['<sample>', '&count'] }] }, 560)).toContain('&lt;sample&gt;');
+  });
+  it('keeps the legend and labeled table for a custom all-sparse empty state', () => {
+    const html = lineChartHtml({ ...spec, series: [{ ...spec.series[0], values: [null, null], valueLabels: ['3 matches · too few', '9 matches · too few'] }] }, 560);
+    expect(html).toContain('too few');
+    expect(html).toContain('chart-legend');
+    expect(html).toContain('<td>3 matches · too few</td>');
+    expect(html).not.toContain('<svg viewBox="0 0 560 200"');
+    expect(html).not.toContain('class="chart-line"');
+  });
+});

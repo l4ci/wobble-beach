@@ -21,7 +21,7 @@ export const daGame = {
   'matchStatus.point': "Point til spiller {player}, {name}. Stilling {x}:{y}. Spiller {server}, {servername}, serverer.",
   'matchStatus.over': "Kampen er slut. Spiller {player}, {name}, vinder {x}:{y} i sæt.",
   'hud.stats.longest': "Længste rally: {n} {n|berøring|berøringer}",
-  'hud.stats.smashFault': "Smashes {a} : {b}   ·   4-berøringsfejl {c} : {d}",
+  'hud.stats.smashFault': "Smashes {a} : {b}   ·   For mange berøringer {c} : {d}",
   'hud.stats.streak': "Sejrsrække: {cur}   ·   Bedste: {best}   ({level})",
   'hud.menu': "☰ Menu",
   'hud.menuTitle': "Menu (Esc)",

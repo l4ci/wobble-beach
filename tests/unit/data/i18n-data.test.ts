@@ -36,9 +36,9 @@ describe('localised data', () => {
     for (const c of COUNTRY_CODES) for (const l of ['de', 'en']) expect(typeof T[l][`country.${c}`]).toBe('string');
     setLang('de'); const d = countries();
     setLang('en'); const e = countries();
-    expect(d[0]).toEqual(['DE', 'Deutschland']);
-    expect(e[0]).toEqual(['DE', 'Germany']);
-    expect(e.map(x => x[0])).toEqual(d.map(x => x[0]));
+    expect(d).toContainEqual(['DE', 'Deutschland']);
+    expect(e).toContainEqual(['DE', 'Germany']);
+    expect(e.map(x => x[0]).sort()).toEqual(d.map(x => x[0]).sort());   // same codes; the order follows each language's names (#2161)
   });
   it('achievements: every id and tier has a name in both languages', () => {
     for (const a of ACH) for (const l of ['de', 'en'] as const) {

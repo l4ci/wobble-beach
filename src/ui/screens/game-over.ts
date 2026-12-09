@@ -34,10 +34,36 @@ export function winnerTitle(overview: MatchOverview, score: MatchScore): string 
   return t('screens.go.winner', { name: overview.participants[winnerSide(score)].name });
 }
 
-/** Visible set score under the ribbon: sets won, then each set's points. */
-export function setScoreHtml(score: MatchScore): string {
+/** Visible score under the ribbon: sets won, then each set's points; a one-set match shows its points large and no set line (#2162). */
+export function setScoreHtml(score: MatchScore, maxSets: number): string {
+  if (maxSets === 1 && score.setScores.length === 1) {
+    const [a, b] = score.setScores[0]!;
+    return `<span class="go-sets">${a} : ${b}</span>`;
+  }
   const list = score.setScores.map(([a, b]) => `${a}:${b}`).join(' · ');
   return `<span class="go-sets">${score.sets[0]} : ${score.sets[1]}</span><small>${esc(t('screens.go.setResults', { list }))}</small>`;
+}
+
+/**
+ * Toasts start under the result score, so a reward or quest note never covers it (#2162): one board publishes the line
+ * (`--result-score-end`, read by `styles/toast.css`) while it shows and releases only the value it set.
+ */
+export function createScoreFloor(): (score: HTMLElement | null) => void {
+  let shown = '';
+  return score => {
+    const value = score ? `${layoutBottom(score) + 8}px` : '';
+    if (value === shown) return;
+    shown = value;
+    if (value) document.documentElement.style.setProperty('--result-score-end', value);
+    else document.documentElement.style.removeProperty('--result-score-end');
+  };
+}
+
+/** Bottom edge in the viewport from layout offsets: unlike `getBoundingClientRect`, it ignores the board's entrance transform. */
+function layoutBottom(el: HTMLElement): number {
+  let bottom = el.offsetHeight;
+  for (let at: HTMLElement | null = el; at; at = at.offsetParent as HTMLElement | null) bottom += at.offsetTop;
+  return bottom;
 }
 
 // The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),
@@ -72,6 +98,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
   const stats = el.querySelector<HTMLElement>('.go-stats')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
+  const scoreFloor = createScoreFloor();
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
     'go-exit': () => ctx.actions.exitToMenu(),
@@ -86,19 +113,20 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);
       if (el.hidden === show) el.hidden = !show;
-      if (!show) return;
+      if (!show) { scoreFloor(null); return; }
       const overview = ctx.query.matchOverview, result = ctx.query.matchScore;
       presentAwards(ctx.session.lastAwards, ctx.query.features.progression, [overview.participants[0].color, overview.participants[1].color]);
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
       if (board) board.classList.toggle('narrow', !el.classList.contains('twoawards'));
       if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; }
-      const key = JSON.stringify([overview.participants.map(p => p.name), result.sets, result.setScores, result.stats]);
+      const key = JSON.stringify([overview.participants.map(p => p.name), overview.maxSets, result.sets, result.setScores, result.stats]);
       if (key !== shownResult) {
         shownResult = key;
         setBoardTitle(el, winnerTitle(overview, result));
-        score.innerHTML = setScoreHtml(result);
+        score.innerHTML = setScoreHtml(result, overview.maxSets);
         stats.innerHTML = statsHtml(result);
       }
+      scoreFloor(score);
       if (shownMode === mode) return;
       shownMode = mode;
       // Labelled buttons in the footer row. The DOM keeps today's order, so the first Tab stop stays the primary button;
