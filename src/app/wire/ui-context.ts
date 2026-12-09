@@ -24,6 +24,7 @@ import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
 import type { Bindings } from '../../config/bindings';
 import type { DestinationState } from '../navigation/wire';
+import { firstMatchDue } from '../../profile/play-history';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -83,6 +84,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         return {
           url: h.destination.dest.pendingDestination?.url ?? location.href,
           onlineFlow: online.conn.phase !== 'idle' || online.phase !== 'idle',
+          firstMatch: firstMatchDue(S),
         };
       },
     }),

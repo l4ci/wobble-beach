@@ -83,4 +83,14 @@ describe('three-slot notification queue', () => {
     expect(shown).toEqual(['24', '25', '26', '27', '28', '29']);
     expect(visible.size).toBe(0);
   });
+  it('a close handle hides its shown toast, frees the slot and drops a waiting one (#2160)', () => {
+    const { queue, visible } = setup();
+    const closeA = queue.push('a'); queue.push('b'); queue.push('c');
+    const closeD = queue.push('d'); queue.push('e');
+    closeD(); closeA();
+    expect([...visible.values()]).toEqual(['b', 'c', 'e']);
+    closeA();   // a repeat is a no-op
+    expect([...visible.values()]).toEqual(['b', 'c', 'e']);
+  });
 });
+

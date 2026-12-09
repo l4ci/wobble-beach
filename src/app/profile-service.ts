@@ -130,6 +130,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
     applyProfileToPlayer1(); applyColors(true);
     activateQuestProfile();
+    S.firstMatch = 'due';   // the onboarded player's first PLAY starts a match at once (#2160)
     return S.profile;
   }
   // Which profile plays on side i? (null = none → no stats for this side)

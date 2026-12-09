@@ -60,10 +60,16 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
     fill();
   }
   return {
-    push(msg: ToastMsg): void {
+    /** Queues `msg`; the returned close hides it when shown, or drops it while it waits. */
+    push(msg: ToastMsg): () => void {
       pending.push(msg); refresh();
       // Preserve visible messages; a burst retains only the newest waiting notices.
       pending.splice(0, Math.max(0, pending.length - TOAST_PENDING_LIMIT));
+      return () => {
+        const waiting = pending.indexOf(msg);
+        if (waiting >= 0) { pending.splice(waiting, 1); return; }
+        for (const [id, entry] of active) if (entry.msg === msg) { dismiss(id); return; }
+      };
     },
     dismiss, refresh,
     setPaused(value: boolean): void {
@@ -165,3 +171,15 @@ export function holdToastTimers(): () => void { return (queue ??= mountQueue()).
 /** Hide notifications and preserve their queue and reading time until this presentation ends. */
 export function holdToastPresentation(): () => void { return (queue ??= mountQueue()).holdTimers(true); }
 export function toast(msg: ToastMsg): void { (queue ??= mountQueue()).push(msg); }
+/**
+ * A toast about the screen just shown (#2160): it closes after its reading time, or at the first change that hides
+ * `screen` (another screen, a match start), so it never waits over a later screen and its title.
+ */
+export function screenToast(msg: ToastMsg, screen: HTMLElement): void {
+  const close = (queue ??= mountQueue()).push(msg);
+  const watch = new MutationObserver(() => {
+    if (!screen.closest('[hidden], .hidden')) return;
+    watch.disconnect(); close();
+  });
+  for (let node: HTMLElement | null = screen; node; node = node.parentElement) watch.observe(node, { attributes: true, attributeFilter: ['hidden', 'class'] });
+}
