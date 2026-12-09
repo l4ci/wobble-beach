@@ -156,7 +156,7 @@ export function createFrame(d: FrameDeps) {
         updateClouds(clouds, fxRng, view);
         updateGimmicks(fxState, fxRng, { fx: shownFlags(), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
-        updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces });
+        updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces, celebrates: side => !G.deviceLost(app, side) });
       },
     });
   }

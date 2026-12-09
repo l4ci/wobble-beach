@@ -585,7 +585,7 @@ export const canvasInterpolation: LibraryCase = {
     scene.fx.clouds = true; scene.fx.particles = true;
     const decor = { ...scene.decor, ...fx, clouds: createClouds(seededRng(490)) }, decorBlend = createDecorInterpolator(decor);
     decorBlend.capture(); updateParticles(fx);
-    updateConfetti(fx, seededRng(490), { particlesOn: false, phase: 'play', tickFrame: 241, zoomActive: false, view: scene.view, blobs: match.blobs, faces: [] });
+    updateConfetti(fx, seededRng(490), { particlesOn: false, phase: 'play', tickFrame: 241, zoomActive: false, view: scene.view, blobs: match.blobs, faces: [], celebrates: () => true });
     updateClouds(decor.clouds, seededRng(490), scene.view);
     const hud = scene.hud, shownHud = { ...hud };
     hud.scoreFx = { idx: 0, t: 10 };

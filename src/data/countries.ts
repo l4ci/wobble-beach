@@ -1,4 +1,4 @@
-import { t, type TextKey } from '../i18n';
+import { getLang, t, type TextKey } from '../i18n';
 import { deCountries } from '../i18n/lang/de/countries';
 import { enCountries } from '../i18n/lang/en/countries';
 
@@ -17,8 +17,28 @@ const isCountryCode = (v: unknown): v is CountryCode => typeof v === 'string' &&
 export const flagCode = (code: string): CountryCode => isCountryCode(code) ? code : 'XX';
 /** Name in the active language. */
 export const countryName = (code: string): string => t(nameKey(code));
-/** Option list `[code, "Deutschland"]` in the active language (native options; the preview beside it shows the flag); built fresh on every call, never cache it. */
-export const countries = (): (readonly [code: CountryCode, label: string])[] => COUNTRY_CODES.map(c => [c, countryName(c)] as const);
+/**
+ * Option list `[code, "Deutschland"]` in the active language (native options; the preview beside it shows the flag); built
+ * fresh on every call, never cache it. "No country" (`XX`) comes first, the rest by name in the active language (#2161).
+ */
+export function countries(): (readonly [code: CountryCode, label: string])[] {
+  const byName = new Intl.Collator(getLang()).compare;
+  const named = COUNTRY_CODES.filter(c => c !== 'XX').map(c => [c, countryName(c)] as const).sort((a, b) => byName(a[1], b[1]));
+  return [['XX', countryName('XX')] as const, ...named];
+}
+
+/**
+ * Default country of a new profile (#2161): the region of the first browser locale tag that names one (`de-AT` → `AT`), when
+ * the list has it; otherwise no country (`XX`). A tag without a region (`de`) gives no guess from its language.
+ */
+export function countryFromLocales(tags: readonly string[]): CountryCode {
+  for (const tag of tags) {
+    let region: string | undefined;
+    try { region = new Intl.Locale(tag).region; } catch { continue; }
+    if (region) return isCountryCode(region) && region !== 'XX' ? region : 'XX';
+  }
+  return 'XX';
+}
 
 const norm = (s: string) => s.normalize('NFC').toLowerCase().trim();
 const BY_NAME = new Map<string, string>();

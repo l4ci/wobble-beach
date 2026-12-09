@@ -14,7 +14,7 @@ function rig(touchSide = -1, twoHumans = false) {
   const win = new Map<string, (e: unknown) => void>();
   vi.stubGlobal('addEventListener', (n: string, cb: (e: unknown) => void) => win.set(n, cb));
   const app = createAppState({ createFxState, rng: seededRng(1) });
-  app.session.mode = 'bot'; app.session.match.phase = 'play';
+  app.session.mode = '2p'; app.session.match.phase = 'play';   // no bot: reactions are off against one (#2161)
   const intents: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const views: WheelView[][] = [[], []];
   // The fake picker has one emoji per 50 px column left of x = 300, at any height.

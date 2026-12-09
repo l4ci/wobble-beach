@@ -279,7 +279,7 @@ async function awardView(name: string, xpBefore: number, won: boolean, streak?: 
     ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
   };
 }
-interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore'] }
+interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore']; maxSets?: number }
 /** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
 const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } };
 const setGameOver = (spec: GameOverSpec) => (): void => {
@@ -287,6 +287,7 @@ const setGameOver = (spec: GameOverSpec) => (): void => {
   ctx.session.mode = spec.mode ?? 'bot';
   (ctx.query as Mutable<UiContext['query']>).phase = spec.phase ?? 'over';
   (ctx.query as Mutable<UiContext['query']>).matchScore = spec.score ?? WON_21;
+  (ctx.query as Mutable<UiContext['query']>).matchOverview = { ...ctx.query.matchOverview, maxSets: spec.maxSets ?? 3 };
   ctx.session.purist = !!spec.purist;
   if (spec.awards) (ctx.session as Mutable<UiContext['session']>).lastAwards = [spec.awards[0] ?? null, spec.awards[1] ?? null];
   render();
@@ -314,6 +315,8 @@ const gameOverButtons: LibraryCase = {
     { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
     { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] } } }) },
     { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
+    // #2162 AC-1: a one-set match shows its points as the large score, no set line.
+    { state: 'one-set', selector: '#gameover .go-sets', text: '1 : 10', absent: '#gameover .go-score small', act: setGameOver({ mode: 'bot', maxSets: 1, score: { sets: [0, 1], setScores: [[1, 10]], stats: { longest: 3, smashes: [0, 1], faults: [1, 0] } } }) },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
     { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
     { state: 'hidden-bots', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bots' }) },

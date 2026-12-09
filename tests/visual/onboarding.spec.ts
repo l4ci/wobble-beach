@@ -170,7 +170,7 @@ test('login opens the e-mail view and Back returns to the start screen @desktop 
   await expect(page.locator('#ob-loginview')).toBeHidden();
 });
 
-// Desktop reserves space beside the unchanged home brand; phones reserve space below it.
+// The start card centres with no home brand behind it (#2166); the brand shows on the home screen after onboarding.
 test('start explains the game, translates the brand and carries language into the profile (#932) @desktop @mobile', async ({ page }, info) => {
   // Pin the LAN tagline, whose German and English texts differ (#1036).
   await page.addInitScript(() => { Math.random = () => 1 / 32; });
@@ -186,19 +186,15 @@ test('start explains the game, translates the brand and carries language into th
   });
   console.log('ONBOARDING_METRICS', info.project.name, JSON.stringify(metrics));
   await page.screenshot({ path: info.outputPath('start.png') });
-  await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
-  await expect(page.locator('#m-brand')).toHaveJSProperty('inert', true);
-  await expect(page.locator('#m-brand .menu-version')).toHaveCount(1);   // the version shows above the logo again (#1232)
+  // No second logo, version or tagline behind the card: the card carries the logo (#2166).
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await expect(page.locator('#ob-explanation')).toContainText('Beachvolleyball');
   expect(metrics.explanationSentences).toBeGreaterThanOrEqual(1);
   expect(metrics.explanationSentences).toBeLessThanOrEqual(2);
   expect(metrics.visibleH1).toBe(1);
   await expect(page.locator('#m-onboard')).toHaveAccessibleName('Wobble Beach');
   const card = (await page.locator('#cardwrap').boundingBox())!;
-  const brand = await brandInk(page);
-  const overlap = Math.max(0, Math.min(card.x + card.width, brand.x + brand.width) - Math.max(card.x, brand.x))
-    * Math.max(0, Math.min(card.y + card.height, brand.y + brand.height) - Math.max(card.y, brand.y));
-  expect(overlap, 'card leaves the home brand uncovered').toBe(0);
+  expect(Math.abs(card.x + card.width / 2 - page.viewportSize()!.width / 2), 'start card is centred (#2166)').toBeLessThanOrEqual(1);
   for (const selector of ['#ob-start-lang', '#ob-new', '#ob-login']) {
     await page.locator(selector).scrollIntoViewIfNeeded();
     const box = (await page.locator(selector).boundingBox())!;
@@ -224,7 +220,7 @@ test('start explains the game, translates the brand and carries language into th
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.click('#ob-back');
   await expect(page.locator('#ob-start-lang')).toHaveValue('de');
-  await expect(page.locator('#m-brand .menu-brand')).toBeVisible();
+  await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await page.click('#ob-login');
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await page.click('#ob-login-back');
@@ -233,9 +229,9 @@ test('start explains the game, translates the brand and carries language into th
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await finishAnimations(page);   // the brand flies in after the profile is made
-  // The Lobby home centres the brand under the top bar (#1126); the start screen keeps it beside the card, so the position differs. It must stay whole and on screen.
+  // The home brand appears only after onboarding (#2166); it must stay whole and on screen.
   const home = await brandInk(page), viewport = page.viewportSize()!;
-  expect(home.width).toBeLessThanOrEqual(brand.width + 1);
+  expect(home.width).toBeGreaterThan(0);
   expect(home.x).toBeGreaterThanOrEqual(0); expect(home.x + home.width).toBeLessThanOrEqual(viewport.width);
   expect(home.y).toBeGreaterThanOrEqual(0);
 });
@@ -271,12 +267,9 @@ for (const { width, height, tag } of [
           return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
         }), `${selector} receives a tap`).toBe(true);
       }
-      if (height > 500) {
-        const card = (await page.locator('#cardwrap').boundingBox())!;
-        const brand = await brandInk(page);
-        const slack = width === 701 && height === 568 ? 6 : 0;   // at 701x568 the rotated words' boxes are 6px wider than their ink
-        expect(card.x + slack >= brand.x + brand.width || card.y >= brand.y + brand.height, 'brand stays uncovered').toBe(true);
-      }
+      await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
+      const card = (await page.locator('#cardwrap').boundingBox())!;
+      expect(Math.abs(card.x + card.width / 2 - width / 2), 'start card is centred (#2166)').toBeLessThanOrEqual(1);
     }
     await page.click('#ob-login');
     await expect(page.locator('#ob-email')).toBeVisible();
@@ -305,6 +298,27 @@ for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }]) {
         return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
       }), `${id} receives a tap without scrolling`).toBe(true);
     }
+  });
+}
+
+// #2161: a new profile takes its country from the browser locale region, or none, and starts without a news backlog.
+// `languages` null: the browser's own (the emulated locale); a list replaces it, since WebKit emulates no region-less or unlisted locale.
+for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null, country: 'FR' }, { locale: 'en-US', languages: ['en'], country: 'XX' }]) {
+  test.describe(languages?.join() ?? locale, () => {
+    test.use({ locale });
+    test(`a new profile from locale ${languages?.join() ?? locale} gets country ${country} and at most one unread post @desktop @mobile`, async ({ page }) => {
+      if (languages) await page.addInitScript(list => { Object.defineProperty(Navigator.prototype, 'languages', { get: () => list }); }, languages);
+      await page.goto('/dist/index.html');
+      await expectBooted(page, '#m-onboard');
+      await page.click('#ob-new');
+      await expect(page.locator('#ob-country')).toHaveValue(country);
+      await expect(page.locator('#ob-country option').first()).toHaveAttribute('value', 'XX');   // "no country" first, then by name
+      await page.click('#ob-go'); await dismissFullscreenOffer(page);
+      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
+      const badge = page.locator('#m-news-badge');
+      if (await badge.isVisible()) await expect(badge).toHaveText('1');
+    });
   });
 }
 
