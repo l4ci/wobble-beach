@@ -37,6 +37,7 @@ import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { mountTournamentOverlay } from '../../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../../ui/screens/touch-sticks';
 import { mountControlHint } from '../../ui/screens/control-hint';
+import { mountRotateHint } from '../../ui/components/rotate-hint';
 import { controlHintDue } from '../../profile/stats';
 import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import { mountSettings } from '../../ui/screens/settings';
@@ -144,6 +145,8 @@ interface ProfileScreensInputs {
 export interface MatchScreens {
   tournamentOverlay: ReturnType<typeof mountTournamentOverlay>;
   controlHint: ReturnType<typeof mountControlHint>;
+  /** Portrait phone match: suggests turning the phone (#2164). */
+  rotateHint: ReturnType<typeof mountRotateHint>;
   tiltHud: ReturnType<typeof mountTiltHud>;
   gameOver: ReturnType<typeof mountGameOver>;
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
@@ -255,7 +258,7 @@ async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replay
   }
 }
 
-/** Match area: tournament overlay, control hint, game-over and the online overlays. */
+/** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */
 export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const { S, devs, twoHumans } = h.core.host;
   const { uiCtx } = h.context;
@@ -290,5 +293,6 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
-  return { tournamentOverlay, controlHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
+  const rotateHint = mountRotateHint(document.body);
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, onlinePause, appControls, hud, showControlHint };
 }

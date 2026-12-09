@@ -187,6 +187,7 @@ export const trMenu = {
   "menu.ctrl.tap": "Dokun",
   "menu.ctrl.jump": "Zıpla",
   "menu.tilt.enable": "Eğimi etkinleştir",
+  "menu.rotateHint": "Daha büyük bir saha için telefonunu yan çevir.",
   "menu.help.kb.tour": "Turnuva: cihazlar maç planında belli · Esc = Duraklat",
   "menu.help.kb.bots": "Bot vs Bot – arkana yaslan. Esc ya da Menü duraklatır.",
   "menu.help.kb.two": "P1: A/D hareket, W/Boşluk zıpla · P2: ← → hareket, ↑ zıpla · Esc = Duraklat",

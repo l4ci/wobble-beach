@@ -11,7 +11,7 @@ export { TAP_MS, TAP_PX } from './pointer-model';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression.
  * Every dialog counts, wherever it is mounted, and so does the toast stack: the touch guards would otherwise swallow their taps (#1722, #1749). */
-const UI_AREAS = 'dialog, #toast, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #react-btn, .reaction-wheel';
+const UI_AREAS = 'dialog, #toast, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #rotate-hint, #react-btn, .reaction-wheel';
 
 export const look = { x: 400, y: 200 };
 
@@ -55,7 +55,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
     // Non-menu overlays own their whole target area, including blank space around controls.
-    if (tg.closest('#app-controls, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud')) return;
+    if (tg.closest('#app-controls, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #rotate-hint')) return;
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Free menu: a click on the scene (not on a control) triggers the small effects

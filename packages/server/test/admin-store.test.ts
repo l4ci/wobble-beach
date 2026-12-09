@@ -46,3 +46,11 @@ it('1631 memory stores share the linked device count where they are built, with 
  await store.createDevice('guest');
  expect((await auth.accountsPage(null)).accounts.map(a=>a.deviceCount)).toEqual([2]);
 });
+
+import { accountHarness } from './account-saves-contract';
+import { seedBotMatches, sortedBotDays } from './admin-store-contract';
+it('2159 memory counts verified bot matches per UTC day, bot personality and level', async () => {
+  const store = memoryStore(), f = await accountHarness(store, memoryAuthStore());
+  const expected = await seedBotMatches(f);
+  expect(sortedBotDays(await store.admin.botMatchesPerDay(NOW))).toEqual(expected);
+});
