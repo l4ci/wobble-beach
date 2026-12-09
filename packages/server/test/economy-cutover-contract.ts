@@ -22,17 +22,14 @@ import { SANTA, SANTA_PARTS, WINTER, setPriceOf } from './shop-contract';
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 /**
  * A raw shadow row of (account, profile), as an earlier settlement booked it; the balance row moves with it except for `held`.
- * A `quest` row is a settlement's quest booking before #1501 (no request id), under its receipt `ticketId`. `ticketId` may also
- * name a real match ticket (a late row, #1532); `bookedAt` is the booking time.
+ * A `quest` row is a settlement's quest booking before #1501 (no request id), under its receipt `ticketId`.
  */
-export interface ShadowRow { source: 'match' | 'level' | 'held' | 'quest'; gold: number; xp: number; ticketId?: string; bookedAt?: number }
+export interface ShadowRow { source: 'match' | 'level' | 'held' | 'quest'; gold: number; xp: number; ticketId?: string }
 export interface CutoverRig {
   f: Harness;
   book(accountId: string, profileId: string, rows: ShadowRow[]): Promise<void>;
   /** Makes every later opening fail inside its write (PostgreSQL: a check the snapshot breaks; memory: a throwing snapshot). */
   breakOpening(): Promise<void>;
-  /** Makes every later close fail inside its write (PostgreSQL: a check the close breaks; memory: a throwing close). */
-  breakClosing(): Promise<void>;
 }
 
 /** 2026-07-01 12:00 UTC: no shop season anywhere. */
@@ -70,7 +67,6 @@ async function settle(f: Harness, id: string, issuedAt: number, at: number, prof
   await issue(f, id, issuedAt, profileId);
   return commit(f, id, at);
 }
-const sum = (rows: readonly LedgerEntry[]) => ({ gold: rows.reduce((n, e) => n + e.gold, 0), xp: rows.reduce((n, e) => n + e.xp, 0) });
 /** The stored account save: its revision and the gold and XP of `profileId`'s stats document. */
 async function savedStats(f: Harness, profileId = 'pa'): Promise<{ revision: number; gold: number; xp: number }> {
   const account = (await f.store.accounts.read(f.proof, f.device)).account!;
@@ -224,106 +220,19 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await read(f)).toEqual({ live: false });
     });
 
-    it('#1532 boot with the env unset closes the epoch and writes the server view into the save once, with a revision bump; a second boot writes nothing', async () => {
+    it('#2156 boot with the env unset and an open epoch refuses to start, logs why and writes nothing; the epoch stays open', async () => {
       const r = await make(), f = r.f, me = f.proof.accountId, log: string[] = [];
       await store(f, FIXTURE);
       await f.store.cutover.open(OPEN_AT);
       await r.book(me, 'pa', [{ source: 'match', gold: 100, xp: 0 }]);
       const before = await savedStats(f);
-      expect(before.gold).toBe(1234);
 
-      expect(await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line))).toBe(true);
-      const after = await savedStats(f);
-      expect(after.gold).toBe(1334);
-      expect(after).toEqual({ revision: before.revision + 1, gold: 1334, xp: 5678 });
-      expect(log).toEqual(['economy closed: epoch 1, 1 saves written back']);
-      expect(await f.store.cutover.epoch()).toBeNull();
-      expect(await read(f)).toEqual({ live: false });
-
-      await economyAtBoot(f.store.cutover, false, OPEN_AT + 2000, line => log.push(line));
-      expect(await savedStats(f)).toEqual(after);
-      expect(log).toHaveLength(1);
-
-      // The client's first write after the rollback carries the gold earned while live; its growth is judged from what the
-      // close wrote, so it is accepted.
-      const pulled = (await f.store.accounts.read(f.proof, f.device)).account!;
-      expect(await f.store.accounts.write(f.proof, f.device, pulled.collection, pulled.revision, LIMITS)).toMatchObject({ revision: pulled.revision + 1 });
-    });
-
-    it('#1532 a failed close logs why and tells the boot not to serve; the epoch stays open and no save changes', async () => {
-      const r = await make(), f = r.f, me = f.proof.accountId, log: string[] = [];
-      await store(f, FIXTURE);
-      await f.store.cutover.open(OPEN_AT);
-      await r.book(me, 'pa', [{ source: 'match', gold: 100, xp: 0 }]);
-      const before = await savedStats(f);
-      await r.breakClosing();
       expect(await economyAtBoot(f.store.cutover, false, OPEN_AT + 1000, line => log.push(line))).toBe(false);
-      expect(log).toHaveLength(1);
-      expect(log[0]).toMatch(/^economy closing failed: .+/);
-      expect(await f.store.cutover.epoch()).toMatchObject({ epoch: 1, closedAt: null });
+      expect(await economyAtBoot(f.store.cutover, false, OPEN_AT + 2000, line => log.push(line))).toBe(false);
+      expect(log).toEqual(Array(2).fill('economy switch missing: epoch 1 is open and ECONOMY_LIVE is not 1; the API does not start until ECONOMY_LIVE=1 is set again'));
+      expect(await f.store.cutover.epoch()).toEqual({ epoch: 1, openedAt: OPEN_AT, closedAt: null, boundaryId: expect.any(Number) });
       expect(await savedStats(f)).toEqual(before);
-    });
-
-    it('#1532 rows booked after the close for a ticket issued while live are late; the late write-back adds their gold and XP once and never runs on its own', async () => {
-      const r = await make(), f = r.f, me = f.proof.accountId, CLOSE = OPEN_AT + 1000;
-      await store(f, FIXTURE);
-      await f.store.cutover.open(OPEN_AT);
-      const live = sum(await settle(f, 'live', OPEN_AT + 10, OPEN_AT + 20));
-      await issue(f, 'late', OPEN_AT + 500);
-      await settle(f, 'pre', OPEN_AT - 1, OPEN_AT + 600);
-      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
-      const closed = await savedStats(f);
-      expect(closed).toMatchObject({ gold: 1234 + live.gold, xp: 5678 + live.xp });
-      expect(await f.store.cutover.late()).toEqual([]);
-
-      // What a settlement after the close books for the ticket issued while live.
-      await r.book(me, 'pa', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late', bookedAt: CLOSE + 100 }]);
-      const late = { gold: 30, xp: 12 };
-      // Issued after the close: the client pays it itself, so it is not late.
-      await settle(f, 'after', CLOSE + 50, CLOSE + 200);
-      const row = { accountId: me, profileId: 'pa', count: 1, gold: 30, xp: late.xp };
-      expect(await f.store.cutover.late()).toEqual([{ ...row, label: 'late' }]);
-
-      // A boot never pays them.
-      await economyAtBoot(f.store.cutover, false, CLOSE + 300, () => undefined);
-      expect(await savedStats(f)).toEqual(closed);
-
-      expect(await f.store.cutover.writeLate(CLOSE + 400)).toEqual({ written: 1, skipped: 0, gold: 30, xp: late.xp });
-      const paid = await savedStats(f);
-      expect(paid).toEqual({ revision: closed.revision + 1, gold: closed.gold + 30, xp: closed.xp + late.xp });
-      expect(await f.store.cutover.late()).toEqual([{ ...row, label: 'late-written' }]);
-      expect(await f.store.cutover.writeLate(CLOSE + 500)).toEqual({ written: 0, skipped: 0, gold: 0, xp: 0 });
-      expect(await savedStats(f)).toEqual(paid);
-    });
-
-    it('#1532 the late write-back refuses while an epoch is open and skips a profile the save no longer holds', async () => {
-      const r = await make(), f = r.f, CLOSE = OPEN_AT + 1000;
-      await store(f, FIXTURE);
-      await f.store.cutover.open(OPEN_AT);
-      await expect(f.store.cutover.writeLate(OPEN_AT + 10)).rejects.toThrow(/open/);
-      await issue(f, 'late', OPEN_AT + 500);
-      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
-      await r.book(f.proof.accountId, 'pa', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late', bookedAt: CLOSE + 100 }]);
-      await store(f, FIXTURE.filter(d => !d.key.endsWith(':pa')));
-      const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
-      expect(await f.store.cutover.writeLate(CLOSE + 400)).toMatchObject({ written: 0, skipped: 1, gold: 0 });
-      expect((await f.store.accounts.read(f.proof, f.device)).account!.revision).toBe(before);
-      expect((await f.store.cutover.late()).map(l => l.label)).toEqual(['late']);
-    });
-
-    it('#1532 late rows of a profile first seen while live are listed as late-unopened and never written back', async () => {
-      const r = await make(), f = r.f, me = f.proof.accountId, CLOSE = OPEN_AT + 1000;
-      await store(f, FIXTURE);
-      await f.store.cutover.open(OPEN_AT);
-      const pb = { key: 'profile:pb', body: { id: 'pb', name: 'B', color: 'Orange', ball: 'standard', ballEquipmentVersion: 2, country: '', skin: {}, inventory: [] }, updatedAt: 1 };
-      await store(f, [...FIXTURE, pb as AccountCollection[number]]);
-      await issue(f, 'late-b', OPEN_AT + 500, 'pb');
-      await economyAtBoot(f.store.cutover, false, CLOSE, () => undefined);
-      await r.book(me, 'pb', [{ source: 'match', gold: 30, xp: 12, ticketId: 'late-b', bookedAt: CLOSE + 100 }]);
-      expect(await f.store.cutover.late()).toEqual([{ accountId: me, profileId: 'pb', count: 1, gold: 30, xp: 12, label: 'late-unopened' }]);
-      const before = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
-      expect(await f.store.cutover.writeLate(CLOSE + 400)).toEqual({ written: 0, skipped: 0, gold: 0, xp: 0 });
-      expect((await f.store.accounts.read(f.proof, f.device)).account!.revision).toBe(before);
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1334 });
     });
 
     it('#1530 a podium whose final ticket was issued before the opening books a preopen row and moves no balance; one issued after pays 60', async () => {
