@@ -25,7 +25,7 @@ const R = [0.02, 0.1, 0.3, 0.5, 0.7, 0.9, 0.45, 0.2];
 
 /** Runs `botControl` on a case's state with its scripted randoms. */
 export function runBotCase(c: Pick<BotCase, 'level' | 'idx' | 'randoms' | 'state'>): Pick<BotCase, 'out' | 'consumed' | 'botsAfter'> {
-  const cfg = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: c.level });
+  const cfg = cfgFrom({ simVersion: 4, mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: c.level });
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
   m.phase = c.state.gameState; m.frame = c.state.frame; m.score = [...c.state.score]; m.server = c.state.server;
   Object.assign(m.ball, c.state.ball);
