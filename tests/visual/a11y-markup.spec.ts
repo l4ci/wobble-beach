@@ -58,6 +58,9 @@ test('the match canvas is an image with a name and zoom is locked while it is th
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  // The canvas attributes are static HTML. Wait for startup before hiding the menu, otherwise
+  // boot's openMenu('start') can reopen onboarding after this test switches to the match surface.
+  await expectBooted(page, '#m-onboard');
   await expect(page.locator('canvas#c')).toHaveAttribute('role', 'img');
   await expect(page.locator('canvas#c')).toHaveAttribute('aria-label', 'Beach volleyball match');
   await page.evaluate(() => document.getElementById('menu')!.classList.add('hidden'));
