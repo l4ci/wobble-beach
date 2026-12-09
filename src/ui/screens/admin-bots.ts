@@ -2,6 +2,7 @@ import type { AdminStats } from '@wobble/shared';
 import { isAdminBots } from '@wobble/shared/protocol';
 import { BOT_PERSONALITIES, type BotPersonalityId } from '../../config/bot-personality';
 import { t } from '../../i18n';
+import { dayKey } from '../../profile/quest-calendar';
 import { esc } from '../dom';
 import { CHART_STYLES, chartNumber, type LineChartSpec } from '../components/line-chart';
 
@@ -16,7 +17,6 @@ export interface AdminBotsModel {
 }
 const PERSONALITIES = Object.keys(BOT_PERSONALITIES) as BotPersonalityId[];
 const DAY = 86_400_000;
-const dayString = (time: number) => new Date(time).toISOString().slice(0, 10);
 const emptyCell = (): BotCell => ({ matches: 0, playerWins: 0, rate: null });
 
 /** Counts are combined before rounding percentages; only the chart is narrowed by level. */
@@ -25,8 +25,8 @@ export function adminBots(bots: unknown, asOf: string, period: 7 | 30, level: Bo
   if (!isAdminBots(bots) || !Number.isFinite(asOfTime)) return null;
   const end = Math.floor(asOfTime / DAY) * DAY, start = end - (period - 1) * DAY;
   // The monthly view starts each UTC week on Monday, clipped to the selected window.
-  const bucketFor = (time: number): string => dayString(period === 7 ? time
-    : Math.max(start, time - ((new Date(time).getUTCDay() + 6) % 7) * DAY));
+  const bucketFor = (time: number): string => dayKey((period === 7 ? time
+    : Math.max(start, time - ((new Date(time).getUTCDay() + 6) % 7) * DAY)) / DAY);
   const buckets = [...new Set(Array.from({ length: period }, (_, i) => bucketFor(start + i * DAY)))];
   const table = PERSONALITIES.map(personality => ({ personality, cells: Array.from({ length: 3 }, emptyCell) }));
   const series = PERSONALITIES.map(personality => ({ personality, cells: buckets.map(emptyCell), values: [] as (number | null)[] }));
@@ -49,7 +49,7 @@ export function adminBots(bots: unknown, asOf: string, period: 7 | 30, level: Bo
 }
 
 const STYLES = Object.values(CHART_STYLES);
-export function adminBotsChart(stats: AdminStats, period: 7 | 30, level: BotLevelFilter = 'all'): LineChartSpec | null {
+export function adminBotsChart(stats: AdminStats, period: 7 | 30, level?: BotLevelFilter): LineChartSpec | null {
   const model = adminBots(stats.bots, stats.asOf, period, level);
   if (!model?.total) return null;
   return { id: 'admin-bots-chart', title: t('admin.bots.chart'), days: model.buckets, emptyText: t('admin.bots.tooFew'),
@@ -59,8 +59,7 @@ const cellText = (cell: BotCell): string => t('admin.bots.cell', { n: chartNumbe
 
 export function adminBotsFigures(stats: AdminStats, period: 7 | 30, level: BotLevelFilter = 'all'): string {
   const model = adminBots(stats.bots, stats.asOf, period, level);
-  const heading = `<h3>${esc(t('admin.bots.title'))}</h3><p>${esc(t('admin.bots.source'))}</p>`;
-  const section = (body: string) => `<section id="admin-bots" class="sect">${heading}${body}</section>`;
+  const section = (body: string) => `<section id="admin-bots" class="sect"><h3>${esc(t('admin.bots.title'))}</h3><p>${esc(t('admin.bots.source'))}</p>${body}</section>`;
   if (!model) return section(`<p>${esc(t('admin.unavailable'))}</p>`);
   const notes = `<p>${esc(t('admin.bots.minimum', { n: model.minMatches }))}</p><p>${esc(t('admin.bots.utc'))}</p>`;
   if (!model.total) return section(`${notes}<p>${esc(t('admin.bots.none'))}</p>`);
