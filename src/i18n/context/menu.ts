@@ -205,6 +205,7 @@ export const ctxMenu = {
   'menu.ctrl.tap': 'Small control hint for touch: tap the screen (jump). Use plain text; a drawn icon appears beside the label. Keep under 14 characters.',
   'menu.ctrl.jump': 'Control hint caption: jump action. Keep under 12 characters.',
   'menu.tilt.enable': 'Button asking permission to use the device tilt sensor and start tilt control. Keep under 22 characters.',
+  'menu.rotateHint': 'In-match banner on a phone held upright, suggesting to turn it to landscape for a bigger court. One short sentence, keep under 55 characters.',
 
   // control help (keyboard / touch)
   'menu.help.kb.tour': 'Help line under the court in a tournament on keyboard: devices are listed in the schedule, Esc pauses. Keep "Esc". Keep under 70 characters.',
