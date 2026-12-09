@@ -22,7 +22,7 @@ async function dirWith(names: string[]): Promise<string> {
   return dir + '/';
 }
 /** The reserved source list as the files before 037 write it: 037 (#1347 T1) added preopen, 042 weekend, 043 referral, 045 career. */
-const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen' && x !== 'weekend' && x !== 'referral' && x !== 'career').sort();
+const BEFORE_037 = LEDGER_SOURCES.filter(x => x !== 'preopen' && x !== 'weekend' && x !== 'referral' && x !== 'career' && x !== 'first-win').sort();
 /**
  * 037 (#1347 T1) recreates the source check with preopen and lands after the whole 029-034 batch (Eve is at 028, every file
  * applies in name order at the dark deploy). A test of a late file among that batch stops before 037 and applies it last.
@@ -490,7 +490,7 @@ describe('migration 029 (achievement claims)', () => {
   /** The sources the check allows, read back from the catalogue. */
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
     const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
-    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+    return [...def.matchAll(/'([a-z-]+)'/g)].map(m => m[1]!).sort();
   };
 
   it('keeps every entry; the check holds the full reserved list (LEDGER_SOURCES); a claim names its receipt and request, positive gold', async () => {
@@ -545,7 +545,7 @@ describe('migration 032 (held match gold, #1445)', () => {
   /** The sources the check allows, read back from the catalogue. */
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
     const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
-    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+    return [...def.matchAll(/'([a-z-]+)'/g)].map(m => m[1]!).sort();
   };
   it('keeps every entry; the check holds the full reserved list with held; a held row names its ticket, no request, no item', async () => {
     const files = await realFiles();
@@ -704,7 +704,7 @@ describe('migration 031 (side-correct local tickets and the tournament podium, #
       match: ['m1', null, null, 5, 10], afk: ['m2', null, null, 5, 10], departure: ['m3', null, null, 5, 10], streak: ['m4', null, null, 5, 10], level: ['m5', null, null, 5, 0],
       purchase: [null, 'r1', 'cap:rot', -60, 0], quest: ['quest:d1', null, null, 30, 0], achievement: ['achievement:games:1', 'r2', null, 20, 0],
       tournament: ['tournament:t2', null, null, 60, 0], held: ['m6', null, null, 5, 10], preopen: ['m7', null, null, 5, 10], weekend: ['m8', null, null, 5, 10],
-      referral: ['referral:x1', 'referral/x1', null, 200, 0], career: ['career:sunny', null, null, 40, 0],
+      referral: ['referral:x1', 'referral/x1', null, 200, 0], career: ['career:sunny', null, null, 40, 0], 'first-win': ['first-win', null, null, 100, 0],
     };
     for (const source of LEDGER_SOURCES) {
       const [t, request, item, gold, xp] = shapes[source];
@@ -790,7 +790,7 @@ describe('migration 030 (quest claims, #1408 AC-5)', () => {
   const CLAIMS = '030_quest_claims.sql';
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
     const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
-    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+    return [...def.matchAll(/'([a-z-]+)'/g)].map(m => m[1]!).sort();
   };
   const quest = (pool: pg.Pool, a: string, ticket: string | null, request: string | null, item: string | null, gold: number, xp = 0) => pool.query(
     "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1',$2,$3,$4,'quest',$5,$6,1,3)", [a, ticket, request, item, gold, xp]);
@@ -857,7 +857,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
   const CUTOVER = '037_economy_cutover.sql';
   const allowed = async (pool: pg.Pool): Promise<string[]> => {
     const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
-    return [...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort();
+    return [...def.matchAll(/'([a-z-]+)'/g)].map(m => m[1]!).sort();
   };
   const entry = (pool: pg.Pool, a: string, ticket: string | null, source: string, request: string | null = null, item: string | null = null, gold = 5, xp = 0) => pool.query(
     'INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,3)', [a, 'p1', ticket, request, item, source, gold, xp]);
@@ -924,7 +924,7 @@ describe('migration 037 (economy cutover, #1347 T1)', () => {
     for (const f of files.filter(x => x >= '035')) {
       const sql = await readFile(REAL + f, 'utf8');
       const add = /ADD CONSTRAINT ledger_entries_source_check CHECK \(source IN \(([^)]*)\)\)/.exec(sql);
-      if (add) expect([...add[1]!.matchAll(/'([a-z]+)'/g)].map(m => m[1]!).sort(), f).toEqual(LEDGER_SOURCES.filter(x => x !== 'weekend' && x !== 'referral' && x !== 'career').sort());
+      if (add) expect([...add[1]!.matchAll(/'([a-z-]+)'/g)].map(m => m[1]!).sort(), f).toEqual(LEDGER_SOURCES.filter(x => x !== 'weekend' && x !== 'referral' && x !== 'career' && x !== 'first-win').sort());
     }
   });
 
@@ -1104,7 +1104,7 @@ describe('migration 043 (invite friends, #1703)', () => {
 
 describe('migration 045 (career ladder, #1725)', () => {
   it('preserves rows, accepts a career row only in its receipt shape, a career only on a bot ticket of a profile, and is re-runnable as a script', async () => {
-    const files = await realFiles(), pool = await schemas.fresh();
+    const files = (await realFiles()).filter(f => f < '048'), pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < '045')));
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('career@example.com') RETURNING id")).id;
     const insert = (ticket: string | null, gold = 40, xp = 0, request: string | null = null, item: string | null = null) => pool.query(
@@ -1115,11 +1115,11 @@ describe('migration 045 (career ladder, #1725)', () => {
     await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','old','match',7,11,1,1)", [a]);
     const before = (await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows;
     await expect(insert('career:sunny')).rejects.toThrow(/ledger_entries_source_check/);
-    expect(await migrate(pool)).toEqual(files.filter(f => f >= '045'));
+    expect(await migrate(pool, await dirWith(files))).toEqual(files.filter(f => f >= '045'));
     expect((await pool.query('SELECT * FROM ledger_entries ORDER BY id')).rows).toEqual(before);
     // The source check holds exactly the reserved list.
     const def = (await one(pool, "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace=current_schema()::regnamespace AND conname='ledger_entries_source_check'")).d as string;
-    expect([...def.matchAll(/'([a-z]+)'/g)].map(m => m[1]).sort()).toEqual([...LEDGER_SOURCES].sort());
+    expect([...def.matchAll(/'([a-z-]+)'/g)].map(m => m[1]).sort()).toEqual(LEDGER_SOURCES.filter(x => x !== 'first-win').sort());
     await insert('career:sunny');
     await expect(insert('career:sunny')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
     for (const [t, gold, xp, request, item] of [[null, 40, 0, null, null], ['quest:x', 40, 0, null, null], ['career:x', 0, 0, null, null], ['career:x', 40, 5, null, null],
@@ -1128,7 +1128,7 @@ describe('migration 045 (career ladder, #1725)', () => {
     await ticket('c1', 'bot', { id: 'sunny', next: true });
     for (const [id, mode, career, profile] of [['c2', 'online', { id: 'sunny', next: true }, 'p1'], ['c3', 'bot', { id: 'sunny', next: true }, null], ['c4', 'bot', { id: 'sunny' }, 'p1'], ['c5', 'bot', 'sunny', 'p1']] as const)
       await expect(ticket(id, mode, career, profile)).rejects.toThrow(/match_tickets_career_mode/);
-    expect(await migrate(pool)).toEqual([]);
+    expect(await migrate(pool, await dirWith(files))).toEqual([]);
     const once = await schemaOf(pool);
     await pool.query(await readFile(REAL + '045_career.sql', 'utf8'));
     expect(await schemaOf(pool)).toEqual(once);
@@ -1148,5 +1148,27 @@ describe('migration 047 (anonymous device activity)', () => {
     expect(row.last_active_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect((await pool.query('SELECT * FROM docs WHERE device_id=$1', [device.id])).rowCount).toBe(1);
     expect(await migrate(pool)).toEqual([]);
+  });
+});
+
+
+describe('migration 048 (profile first-win bonus, #2165)', () => {
+  it('accepts one exact first-win receipt per profile and is re-runnable', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '048')));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('first-win@example.com') RETURNING id")).id;
+    await migrate(pool);
+    const insert = (ticket: string | null, gold = 100, xp = 0, request: string | null = null, item: string | null = null, profile = 'p1') => pool.query(
+      "INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,'first-win',$6,$7,3,3)", [a, profile, ticket, request, item, gold, xp]);
+    await insert('first-win');
+    await expect(insert('first-win')).rejects.toThrow(/ledger_entries_ticket_id_account_id_profile_id_source_key/);
+    await insert('first-win', 100, 0, null, null, 'p2');
+    await insert('first-win', 0, 0, null, null, 'imported');
+    for (const [t, gold, xp, request, item] of [[null, 100, 0, null, null], ['win-2', 100, 0, null, null], ['first-win', 99, 0, null, null],
+      ['first-win', 100, 1, null, null], ['first-win', 100, 0, 'r1', null], ['first-win', 100, 0, null, 'cap:rot']] as const)
+      await expect(insert(t, gold, xp, request, item, 'invalid')).rejects.toThrow(/ledger_entries_first_win/);
+    const once = await schemaOf(pool);
+    await pool.query(await readFile(REAL + '048_first_win.sql', 'utf8'));
+    expect(await schemaOf(pool)).toEqual(once);
   });
 });

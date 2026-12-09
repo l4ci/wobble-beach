@@ -138,8 +138,9 @@ describe('1806 the invitation of a code on PostgreSQL', () => {
 });
 
 describe('1703 binding in the linking transaction on PostgreSQL', () => {
-  it('binds a new account whose guest device holds a valid code, and clears the device code', async () => {
+  it.each([false, true])('binds a new account and clears the device code (imported receipt: %s)', async imported => {
     const r = await rig(), { inviter, guest } = await r.invited(), invitee = await r.account();
+    if (imported) await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'p1','first-win','first-win',0,0,3,1)", [invitee.accountId]);
     await r.link(invitee, guest);
     expect(await r.store.referrals.list(inviter.accountId)).toEqual([{ name: null, invitedAt: r.now(), games: 0, needed: GAMES, paid: false, seen: false }]);
     expect(await r.deviceCode(guest)).toEqual({ referral_code: null, referral_at: null });
@@ -256,6 +257,7 @@ describe('1703 payout after the invitee settlement on PostgreSQL', () => {
     const r = await rig(), { inviter, invitee } = await r.bound();
     await pool.query("INSERT INTO board_entries(account_id,profile_id,name,country,chosen,hidden,updated_at) VALUES($1,'bp','Bea','DE',true,false,1)", [inviter.accountId]);
     if (hasPaid) await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'old','x1','match',5,10,1,1),($1,'lp','x2','match',5,10,1,2),($1,'gone','x3','held',5,10,1,3)", [inviter.accountId]);
+    await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,'imported','first-win','first-win',0,0,3,4)", [inviter.accountId]);
     for (let i = 0; i < GAMES; i++) await r.play(invitee);
     expect(await r.referralRows(inviter.accountId)).toMatchObject([{ profileId: hasPaid ? 'lp' : 'a1', gold: GOLD }]);
   });

@@ -158,6 +158,8 @@ export interface GameAwardView {
   levelGold?: number;
   /** Cosmetic ids granted by the milestone levels of this settlement; absent without one. */
   levelItems?: string[];
+  /** Profile-wide first-win bonus, already paid into the profile, separate from match gold. */
+  firstWinGold?: number;
   /** First-win gold of a career opponent (#1725), already inside the profile, not inside `gold`; absent without one. */
   careerGold?: number;
   /** Name of that career opponent, for the summary line; set together with `careerGold`. */

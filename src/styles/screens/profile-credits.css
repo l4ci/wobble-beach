@@ -179,7 +179,7 @@
      rarity badge, then the price or "Owned") across the full width, above one row of colour strip (when the part has colours),
      primary button and the wardrobe's Cancel. The strip scrolls sideways. One height in both screens and for every content
      type, 82 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
-     to a second one (98 px) instead of being cut (PR #1745 review). */
+     to a second one (98 px) instead of being cut (PR #1745 review). Unaffordable purchases add a wrapping earning hint below. */
   .cardwrap > .cv > .item-bar{--item-bar-row:42px;box-sizing:border-box;align-items:center;gap:2px var(--ctl-gap);margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
   .cardwrap > .cv > .item-bar[hidden]{display:none}
   .item-bar-strip{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--item-bar-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
@@ -220,6 +220,7 @@
   .item-bar-strip .set-part b{font-size:12px}
   .item-bar-strip .set-part small{font-size:11px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .item-bar-strip .set-part.owned > *{color:var(--text-hint);text-decoration:line-through}
+  .item-bar .item-bar-earning{grid-area:3/1/4/-1;min-width:0;margin:4px 0 0;font-size:13px;font-weight:500;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
   .item-bar .item-bar-buy{grid-area:2/2}
   .item-bar .item-bar-cancel{grid-area:2/3}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}

@@ -24,7 +24,7 @@ export interface Boundary {
 export type Opening = Pick<ProfileStats, 'gold' | 'xp'> & Partial<Pick<ProfileStats, 'rewardStreak' | 'rewardLevel'>> & { /** Items owned before the match; default none. */ inventory?: string[] };
 
 /** Per side: the settled balance after the match, or null for a side without an opening. */
-export interface SettledSide { award: Award | null; gold: number; xp: number; goldEarned: number; rewardStreak: number; rewardLevel: number; levelGold: number; levelItems: string[]; inventory: string[] }
+export interface SettledSide { award: Award | null; gold: number; xp: number; goldEarned: number; rewardStreak: number; rewardLevel: number; firstWinGold: number; levelGold: number; levelItems: string[]; inventory: string[] }
 
 /** Everything a fixture pins: the finish, the end state's checksum, the base awards and the settled balances. */
 export interface Observed {
@@ -103,7 +103,7 @@ export function observe(b: Boundary, fx: ConformanceFixture): Observed {
     const { inventory: owned, ...balance } = open;
     const st = { ...b.newProfileStats(), ...balance }, inventory = [...(owned ?? [])];
     const s = b.settleSide(st, outcome, side, { hour: fx.hour, inventory, seasons: fx.seasons ?? [] });
-    return { award: s?.award ?? null, gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1, levelGold: s?.view?.levelGold ?? 0, levelItems: s?.view?.levelItems ?? [], inventory };
+    return { award: s?.award ?? null, gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1, firstWinGold: s?.view?.firstWinGold ?? 0, levelGold: s?.view?.levelGold ?? 0, levelItems: s?.view?.levelItems ?? [], inventory };
   }) as [SettledSide | null, SettledSide | null];
   return {
     version: outcome.version, ticks: outcome.ticks, frame: m.frame, checksum: hex(outcome.checksum), winner: outcome.finish?.winner ?? null,

@@ -54,6 +54,71 @@ export interface BalanceTimeout { make: () => Promise<Harness>; holdBalance: (ac
 
 export function ledgerContract(name: string, make: () => Promise<Harness>, holdDevice?: HoldDevice, timeout?: BalanceTimeout): void {
   contractSuite(`1343 ${name} shadow ledger contract`, () => {
+    it('2165 serial and simultaneous winning tickets pay one first-win receipt per profile', async () => {
+      const f = await make();
+      await withProfile(f, f.proof, f.device, 'p1');
+      for (const id of ['first-a', 'first-b']) await f.store.matches.issue(f.proof, f.device, ticket(id, 'bot', 'p1'), limits);
+      await Promise.all(['first-a', 'first-b'].map(id => f.store.matches.commit(f.proof, f.device, id, input(1, ok(id)))));
+      await f.store.matches.commit(f.proof, f.device, 'first-a', input(1, ok('first-a')));
+      expect((await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'first-win')).toEqual([
+        expect.objectContaining({ ticketId: 'first-win', gold: 100, xp: 0, profileId: 'p1' }),
+      ]);
+    });
+
+    it('2165 concurrent guest import and another seat settling a win keep one receipt and matching balance', async () => {
+      const f = await make(), m = f.store.matches;
+      await withProfile(f, f.proof, f.device, 'p1');
+      const b = await opponent(f, 'import-race-opponent', 'p2'), id = 'import-race';
+      await m.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits);
+      await m.join(b.proof, b.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.checkpoint(b.proof, b.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS);
+      await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 }));
+      const save = (await f.store.accounts.read(f.proof, f.device)).account!, guest = await f.store.createDevice('import-race-device');
+      await Promise.all([
+        f.store.accounts.select(f.proof, guest, { local: [...save.collection, { key: 'stats:p1', body: { firstWinGold: true }, updatedAt: 100 }], accountRevision: save.revision, deviceRevision: 0, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 }),
+        m.status(b.proof, b.device, id, 300 + DEFAULT_ENDINGS.objectionMs, V, DEFAULT_ENDINGS),
+      ]);
+      expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'settled' });
+      const rows = (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.profileId === 'p1');
+      expect(rows.filter(e => e.source === 'first-win')).toHaveLength(1);
+      expect(await f.store.ledger.balance(f.proof.accountId, 'p1')).toMatchObject({ gold: sum(rows, 'gold'), xp: sum(rows, 'xp') });
+    });
+
+    it('2165 an opening receipt remains authoritative after later save replacement', async () => {
+      const f = await make();
+      await withProfile(f, f.proof, f.device, 'p1');
+      const save = (await f.store.accounts.read(f.proof, f.device)).account!;
+      await f.store.accounts.write(f.proof, f.device, [...save.collection, { key: 'stats:p1', body: { firstWinGold: true }, updatedAt: 100 }], save.revision, { maxDocs: 100, maxBytes: 1_000_000 });
+      await f.store.cutover.open(150);
+      await f.store.accounts.write(f.proof, f.device, save.collection, save.revision + 1, { maxDocs: 100, maxBytes: 1_000_000 });
+      await f.store.matches.issue(f.proof, f.device, { ...ticket('opening', 'bot', 'p1'), issuedAt: 151 }, limits);
+      await f.store.matches.commit(f.proof, f.device, 'opening', input(1, ok('opening')));
+      expect((await f.store.ledger.entries(f.proof.accountId)).some(e => e.source === 'first-win')).toBe(false);
+    });
+
+    it('2165 ordinary shadow stats saved before result do not suppress the verified first-win row', async () => {
+      const f = await make();
+      await withProfile(f, f.proof, f.device, 'p1');
+      const save = (await f.store.accounts.read(f.proof, f.device)).account!;
+      await f.store.accounts.write(f.proof, f.device, [...save.collection, { key: 'stats:p1', body: { firstWinGold: true }, updatedAt: 100 }], save.revision, { maxDocs: 100, maxBytes: 1_000_000 });
+      await f.store.matches.issue(f.proof, f.device, ticket('shadow-paid', 'bot', 'p1'), limits);
+      await f.store.matches.commit(f.proof, f.device, 'shadow-paid', input(1, ok('shadow-paid')));
+      expect((await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'first-win')).toEqual([
+        expect.objectContaining({ ticketId: 'first-win', gold: 100 }),
+      ]);
+    });
+
+    it('2165 a guest receipt selected into an account suppresses a second payout', async () => {
+      const f = await make();
+      await withProfile(f, f.proof, f.device, 'p1');
+      const save = (await f.store.accounts.read(f.proof, f.device)).account!;
+      const guest = await f.store.createDevice('imported-receipt-device');
+      await f.store.accounts.select(f.proof, guest, { local: [...save.collection, { key: 'stats:p1', body: { firstWinGold: true }, updatedAt: 100 }], accountRevision: save.revision, deviceRevision: 0, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+      await f.store.matches.issue(f.proof, f.device, ticket('imported', 'bot', 'p1'), limits);
+      await f.store.matches.commit(f.proof, f.device, 'imported', input(1, ok('imported')));
+      expect((await f.store.ledger.entries(f.proof.accountId)).filter(e => e.source === 'first-win')).toEqual([expect.objectContaining({ gold: 0 })]);
+    });
+
     for (const deletedSide of [0, 1] as const) for (const ranked of [false, true]) for (const submitBeforeDelete of [false, true]) {
       it(`1861 keeps status and pays the surviving seat after deleting seat ${deletedSide} (ranked=${ranked}, submitted=${submitBeforeDelete})`, async () => {
         const f = await make(), m = f.store.matches;
@@ -139,7 +204,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(entries.filter(e => e.source === 'match')).toHaveLength(1);
       expect(entries[0]).toMatchObject({ ticketId: 'b1', accountId: me, profileId: 'p1', economyVersion: ECONOMY_VERSION, bookedAt: 200 });
       const balance = await l.balance(me, 'p1');
-      expect(balance).toMatchObject({ gold: sum(entries, 'gold'), xp: sum(entries, 'xp'), rewardStreak: 1 });
+      expect(balance).toMatchObject({ gold: sum(await l.entries(me), 'gold'), xp: sum(entries, 'xp'), rewardStreak: 1 });
       expect(balance!.gold).toBeGreaterThan(0);
     });
 
@@ -169,7 +234,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(theirs.filter(e => e.source === 'match')).toHaveLength(1);
       // Seat 0 won 15-3, seat 1 lost: the winner earns more, the loser's streak is reset.
       expect(sum(mine, 'gold')).toBeGreaterThan(sum(theirs, 'gold'));
-      expect(await l.balance(b.proof.accountId, 'p1')).toMatchObject({ rewardStreak: 0, gold: sum(theirs, 'gold'), xp: sum(theirs, 'xp') });
+      expect(await l.balance(b.proof.accountId, 'p1')).toMatchObject({ rewardStreak: 0, gold: sum(await l.entries(b.proof.accountId), 'gold'), xp: sum(theirs, 'xp') });
     });
 
     it('1330 books both seats of a ranked ticket that issueRanked stored, when both commit at the same time', async () => {
@@ -183,8 +248,8 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       const mine = ofTicket(await l.entries(me), 'rk1'), theirs = ofTicket(await l.entries(b.proof.accountId), 'rk1');
       expect(mine.filter(e => e.source === 'match')).toHaveLength(1);
       expect(theirs.filter(e => e.source === 'match')).toHaveLength(1);
-      expect(await l.balance(me, 'p1')).toMatchObject({ gold: sum(mine, 'gold'), xp: sum(mine, 'xp') });
-      expect(await l.balance(b.proof.accountId, 'p2')).toMatchObject({ gold: sum(theirs, 'gold'), xp: sum(theirs, 'xp') });
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: sum(await l.entries(me), 'gold'), xp: sum(mine, 'xp') });
+      expect(await l.balance(b.proof.accountId, 'p2')).toMatchObject({ gold: sum(await l.entries(b.proof.accountId), 'gold'), xp: sum(theirs, 'xp') });
     });
 
     it('books a ticket the sweep and two status reads decide at the same time once per profile (one-receipt)', async () => {

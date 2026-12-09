@@ -52,6 +52,17 @@ export async function priorEntryIn(client: Client, accountId: string, requestId:
   return r.rows[0] ? entryOf(r.rows[0]) : null;
 }
 
+/** Receipt state read under the caller's existing account/balance locks during settlement. The frozen opening baseline
+ * survives later save replacement. Ordinary shadow stats writes do not suppress a verified shadow reward. */
+export async function firstWinPaidIn(client: Client, accountId: string, profileId: string): Promise<boolean> {
+  const r = await client.query<{ paid: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='first-win')
+       OR EXISTS (SELECT 1 FROM achievement_progress WHERE account_id=$1 AND profile_id=$2 AND baseline_stats->'firstWinGold'='true'::jsonb)
+       AS paid`,
+    [accountId, profileId]);
+  return r.rows[0]!.paid;
+}
+
 export const defaultLedgerError = (e: unknown): void => { console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`); };
 
 /**
@@ -81,10 +92,12 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
       const row = await client.query<BalanceRow>('SELECT * FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [a, p]);
       balances.set(pairKey(a, p), balanceOf(row.rows[0]!));
     }
+    const firstWins = new Set<string>();
+    for (const [a, p] of pairs) if (await firstWinPaidIn(client, a, p)) firstWins.add(pairKey(a, p));
     const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
       .rows.map(r => pairKey(r.account_id, r.profile_id)));
     // A balance row this booking created reads as none: the settlement starts from the fresh profile, as the memory twin does.
-    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held, preopen)
+    const sides = bookingsOf(t, result, (a, p) => (fresh.has(pairKey(a, p)) ? null : balances.get(pairKey(a, p)) ?? null), at, idle, held, preopen, (a, p) => firstWins.has(pairKey(a, p)))
       .filter(b => !booked.has(pairKey(b.accountId, b.profileId)));
     for (const b of sides) {
       for (const e of b.entries) {
@@ -114,6 +127,7 @@ export async function deleteAccountLedger(client: Client, accountId: string): Pr
 
 export function pgLedgerStore(pool: pg.Pool): LedgerStore {
   return {
+    firstWinPaid(accountId, profileId) { return firstWinPaidIn(pool, accountId, profileId); },
     async balance(accountId, profileId) {
       const r = await pool.query<BalanceRow>('SELECT * FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [accountId, profileId]);
       return r.rows[0] ? balanceOf(r.rows[0]) : null;
@@ -124,13 +138,14 @@ export function pgLedgerStore(pool: pg.Pool): LedgerStore {
     // One statement, so the epoch, the opening, the sums, the items and the count come from the same snapshot; the index
     // (account_id, profile_id, id) bounds it to the profile's rows after the open epoch's boundary (all its rows without one).
     // Bought items in the order of their first purchase, after the opening's items, as `profileEconomyOf`; `held` (#1445) and
-    // `preopen` (#1347 T1) rows were never paid by the server and count nowhere.
+    // `preopen` (#1347 T1) rows were never paid by the server and count nowhere. Imported zero first-win receipts are
+    // metadata too: no sums, owned items or paid economy revision.
     async profileEconomy(accountId, profileId) {
       const r = await pool.query<{ gold: string; xp: string; revision: string; owned: string[]; o_gold: string | null; o_xp: string | null; o_owned: string[] | null }>(
         `WITH ep AS (SELECT epoch, boundary_id FROM economy_epochs WHERE closed_at IS NULL),
               o AS (SELECT gold, xp, owned FROM economy_openings WHERE account_id=$1 AND profile_id=$2 AND epoch=(SELECT epoch FROM ep)),
               e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries
-                     WHERE account_id=$1 AND profile_id=$2 AND source NOT IN ('held','preopen') AND id > COALESCE((SELECT boundary_id FROM ep), 0))
+                     WHERE account_id=$1 AND profile_id=$2 AND source NOT IN ('held','preopen') AND NOT (source='first-win' AND gold=0) AND id > COALESCE((SELECT boundary_id FROM ep), 0))
          SELECT (SELECT COALESCE(SUM(gold),0) FROM e) AS gold, (SELECT COALESCE(SUM(xp),0) FROM e) AS xp, (SELECT COUNT(*) FROM e) AS revision,
                 (SELECT COALESCE(ARRAY_AGG(item_id ORDER BY first), '{}') FROM (SELECT item_id, MIN(id) AS first FROM e WHERE source='purchase' AND item_id IS NOT NULL GROUP BY item_id) p) AS owned,
                 (SELECT gold FROM o) AS o_gold, (SELECT xp FROM o) AS o_xp, (SELECT owned FROM o) AS o_owned`,

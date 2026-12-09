@@ -345,6 +345,9 @@ const gameOverAwards: LibraryCase = {
       const view = await awardView('Ada', thresholdFor(5) - 5, true), r = levelRewards(4, 5);
       setGameOver({ awards: [{ ...view, levelGold: r.gold, levelItems: r.items }, null] })();
     } },
+    { state: 'first-win', selector: '.award .awline.firstwingold', text: key('screens.go.firstWinGold', { n: 100 }), act: async () => {
+      setGameOver({ awards: [{ ...await awardView('Ada', 100, true), firstWinGold: 100 }, null] })();
+    } },
     { state: 'progression-off', selector: '#gameover:not([hidden])', absent: '.award', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), null], purist: true })() },
     { state: 'no-awards', selector: '#gameover:not(.hasawards)', act: setGameOver({ awards: [null, null] }) },
   ],

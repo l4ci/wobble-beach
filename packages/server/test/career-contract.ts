@@ -61,7 +61,7 @@ export function careerContract(name: string, make: MakeCareer): void {
       const rows = await careerRows(f);
       expect(rows).toEqual([expect.objectContaining({ ticketId: `career:${O0.id}`, profileId: 'p1', source: 'career', gold: O0.firstWinGold, xp: 0, economyVersion: ECONOMY_VERSION })]);
       const match = (await f.store.ledger.entries(f.proof.accountId)).filter(e => e.ticketId === id).reduce((n, e) => n + e.gold, 0);
-      expect((await f.store.ledger.profileEconomy(f.proof.accountId, 'p1')).gold).toBe(before + match + O0.firstWinGold);
+      expect((await f.store.ledger.profileEconomy(f.proof.accountId, 'p1')).gold).toBe(before + match + O0.firstWinGold + 100);
       expect((await f.store.ledger.balance(f.proof.accountId, 'p1'))?.goldEarned).toBeGreaterThanOrEqual(O0.firstWinGold);
     });
 

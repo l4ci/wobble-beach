@@ -4,7 +4,7 @@ import { storedDoc, storedCollection } from './stored-save';
 import { memoryReplayStore } from './replay-store';
 import { memoryBoardEntryStore } from './board-entry-store';
 import { memoryMatchStore } from './match-store';
-import { memoryLedgerStore, postEntries } from './ledger';
+import { memoryLedgerStore, postEntries, firstWinImports } from './ledger';
 import { careerEntriesOf, type CareerBooker } from './career';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
@@ -81,6 +81,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress();
+  ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
   const brackets=memoryBracketBook();
   // The one economy-live rule (#1822) that career gold and the invite reward's payout ask.
   const economyOn=():boolean=>liveEconomy(config.economyLive,()=>ledger.cutover.epoch()!==null);
@@ -207,6 +208,10 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
           const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):growthBases.get(proof.accountId)??{};
           const result={collection:clone(chosen),revision:revision+1};
           // One online save: the guest docs of the joining device are not kept beside the account, whichever save won.
+          // Only a guest/local selection imports a receipt; ordinary shadow writes can precede their verified result.
+          if(selection.choice==='local')for(const e of firstWinImports(proof.accountId,chosen,proof.now())) {
+            ledger.post(proof.accountId,e.profileId,entries=>({result:undefined,...(entries.some(r=>r.profileId===e.profileId&&r.source==='first-win')?{}:{entries:[e]})}));
+          }
           referrals.bind(device,proof.accountId,proof.now(),![...memberships.values()].includes(proof.accountId));
           collections.set(proof.accountId,result);growthBases.set(proof.accountId,bases);rows.get(device)!.clear();memberships.set(device,proof.accountId);
           return clone(result);

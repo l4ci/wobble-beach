@@ -1,3 +1,4 @@
+import { FIRST_WIN_GOLD } from '../data/economy';
 import type { BuyStatus } from '../profile/shop';
 import type { SeasonId } from '../data/seasons';
 import { t } from '../i18n';
@@ -81,15 +82,17 @@ export interface ItemBarView {
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
 /**
  * The one selected-item bar of shop and wardrobe (#1683): a colour strip, the name line (name, rarity, price or owned state),
- * the primary button and the wardrobe's Cancel. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
+ * the primary button and the wardrobe's Cancel, plus earning guidance when the price is unaffordable. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
  * the screen's footer element carries the `item-bar` class and takes this as its content.
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
+  const earningId = v.line.priceShort ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button.data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
     `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
-    `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` +
-    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') + `</div>`;
+    `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` +
+    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') + `</div>` +
+    (earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '');
 }
 
 /** Fills the screen's bar element, or hides it (null). The strip keeps its sideways scroll across renders. */

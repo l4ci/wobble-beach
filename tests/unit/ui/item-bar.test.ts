@@ -18,6 +18,17 @@ describe('itemBarHtml', () => {
     expect(html).toMatch(/id="bar-price">60 gold</);
   });
 
+  it('explains earning gold beside an unaffordable purchase in the shared bar', () => {
+    const html = itemBarHtml(view({ line: { ...line, priceShort: true }, button: { label: 'Too dear', disabled: true, data: {} } }), IDS);
+    expect(html).toContain('class="item-bar-earning"');
+    expect(html).toContain('aria-describedby="bar-buy-earning"');
+    expect(html).toContain('id="bar-buy-earning"');
+    expect(html).toContain('Matches, Quests und erste Karrieresiege');
+    expect(html).toContain('+100 Gold');
+    expect(html).toContain('abgeschlossenen Sieg gegen einen Bot oder online');
+    expect(itemBarHtml(view(), IDS)).not.toContain('item-bar-earning');
+  });
+
   it('hides an empty strip when there are no colours', () => {
     expect(stripTag(itemBarHtml(view(), IDS))).toMatch(/ hidden>$/);
   });

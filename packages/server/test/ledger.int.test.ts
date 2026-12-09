@@ -12,7 +12,7 @@ import { careerContract } from './career-contract';
 let pool: pg.Pool, quick: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); quick = createPool(process.env.DATABASE_URL, undefined, { ...DEFAULT_POOL_CONFIG, statementTimeoutMs: 1_500 }); });
 afterAll(async () => { await quick.end(); await pool.end(); });
-const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances CASCADE');
+const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens,ledger_entries,ledger_balances,economy_epochs CASCADE');
 
 // A device row held FOR SHARE parks a request of its account after the account row lock (account, then device).
 const holdDevice = async (device: string) => {

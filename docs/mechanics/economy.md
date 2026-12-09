@@ -21,7 +21,7 @@ Local two-player: a side with no input throughout the match earns no XP/gold; th
 
 ## Weekend Bonus
 
-Matches starting Saturday 00:00 UTC through Monday 00:00 UTC pay 2 times match XP/gold, including streaks, after bot/streak factors. Account matches use server-ticket issuance time; without a ticket, use device UTC at start. The factor lasts through match end. Quest, achievement, level, invitation and tournament podium gold stay unchanged. Main/play menus show a small tilted "Weekend ×2" sticker. Tapping shows doubled rewards, Saturday/Sunday UTC and a live countdown (#1968). Results label the extra "Weekend Bonus". Purist hides these displays; payouts continue.
+Matches starting Saturday 00:00 UTC through Monday 00:00 UTC pay 2 times match XP/gold, including streaks, after bot/streak factors. Account matches use server-ticket issuance time; without a ticket, use device UTC at start. The factor lasts through match end. Quest, achievement, level, invitation, career, first-win and tournament podium gold stay unchanged. Main/play menus show a small tilted "Weekend ×2" sticker. Tapping shows doubled rewards, Saturday/Sunday UTC and a live countdown (#1968). Results label the extra "Weekend Bonus". Purist hides these displays; payouts continue.
 
 ## Gold
 
@@ -35,6 +35,14 @@ Matches starting Saturday 00:00 UTC through Monday 00:00 UTC pay 2 times match X
 Gold = own points (cap 15/set, Turbo 10) × 1 + 5 per won set + 10 for match win, then multiply by bot factor and round. Losers also earn point/set gold. Regular Best-of-3 wins with 15:0 sets pay 50; Best-of-5 pays 70, before factors. Results show components before factors/streaks and the credited total, including online.
 
 Eligible bot/online wins multiply all gold (points, sets, match) by the streak after the bot factor. Losses have no streak bonus and reset the streak. Only full matches qualify: at least 15 points/set, with Turbo 10 counted as full. Tournament matches use factor 1; place 1 also earns the fixed tournament prize. Giving up pays nothing. Existing gold remains.
+
+## First-win bonus
+
+A profile earns 100 extra gold once, on its first completed win against a bot (including career) or online. Any difficulty and ruleset counts. Local two-player, local tournaments, bot-versus-bot, losses, AFK, departure and forfeit endings do not. This flat bonus is separate from difficulty, streak, Weekend Bonus and career-opponent rewards. The result card labels it separately.
+
+Guest profiles save the receipt with their stats. Account profiles receive a separate first-win ledger receipt, unique per profile and booked with the verified match. Replayed submissions and simultaneous wins cannot pay it twice; held and pre-opening tickets do not consume it. A paid guest receipt brought into an account is retained as a zero-gold ledger entry, so deleting or replacing its stats document cannot pay it again. Existing profiles without a receipt can earn it on their next qualifying win; no balance is granted retroactively.
+
+Shop and wardrobe explain earning gold from matches, quests and career first wins beside an unaffordable selected item, including the first-win bonus.
 
 ## Bot factors
 

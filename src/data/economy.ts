@@ -15,6 +15,8 @@ export const SET_EXTRA_BY_TARGET: Readonly<Record<number, number>> = { 5: 1, 10:
 export const SET_EXTRA = 5;
 /** Extra for the match winner only. */
 export const GAME_EXTRA = 10;
+/** Once per profile, for its first completed human bot or online win; outside every multiplier. */
+export const FIRST_WIN_GOLD = 100;
 /** Least gold for the declared winner of an AFK end, even before any set was finished (#282). */
 export const AFK_WINNER_MIN_GOLD = 20;
 /** Gold for first place in a tournament. */

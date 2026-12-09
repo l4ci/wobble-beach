@@ -52,7 +52,7 @@ async function rig(economy: MemoryStoreOptions & { economyLive: boolean } = { re
     expect(await store.referrals.setPending(guest, code, now)).toBe('stored');
     return { inviter, code, guest };
   };
-  return { store, auth, account, device, link, play, referralRows, deleteAccount, invited, advance: (ms: number) => { now += ms; }, now: () => now };
+  return { store, ledger, auth, account, device, link, play, referralRows, deleteAccount, invited, advance: (ms: number) => { now += ms; }, now: () => now };
 }
 
 describe('referral config', () => {
@@ -150,8 +150,9 @@ describe('1806 the invitation of a code', () => {
 });
 
 describe('binding at the first device link', () => {
-  it('binds a new account whose guest device holds a valid code, and clears the device code', async () => {
+  it.each([false, true])('binds a new account and clears the device code (imported receipt: %s)', async imported => {
     const r = await rig(), { inviter, guest } = await r.invited(), invitee = await r.account();
+    if (imported) r.ledger.post(invitee.accountId, 'p1', () => ({ result: undefined, entries: [{ ticketId: 'first-win', accountId: invitee.accountId, profileId: 'p1', source: 'first-win', gold: 0, xp: 0, economyVersion: 3, bookedAt: r.now() }] }));
     await r.link(invitee, guest);
     expect(await r.store.referrals.list(inviter.accountId)).toEqual([{ name: null, invitedAt: r.now(), games: 0, needed: GAMES, paid: false, seen: false }]);
     expect(r.store.referrals.pending(guest)).toBeNull();
@@ -305,6 +306,7 @@ describe('payout after the invitee settlement', () => {
       r.play(inviter, 'lp');
       r.play(inviter, 'held', { held: [true, false] });
     }
+    r.ledger.post(inviter.accountId, 'imported', () => ({ result: undefined, entries: [{ ticketId: 'first-win', accountId: inviter.accountId, profileId: 'imported', source: 'first-win', gold: 0, xp: 0, economyVersion: 3, bookedAt: r.now() }] }));
     await r.link(invitee, guest);
     r.advance(1000);
     for (let i = 0; i < GAMES; i++) r.play(invitee);

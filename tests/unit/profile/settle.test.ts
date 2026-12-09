@@ -26,13 +26,13 @@ describe('settleGame game', () => {
     const { award, view } = settleGame(st, game(), weekend);
     expect(award).toMatchObject({ xp: 240, gold: 240 });
     expect(view).toMatchObject({ weekendExtraXp: 120, weekendExtraGold: 120, streakExtraXp: 20, streakExtraGold: 20, levelGold: 40 });
-    expect(st).toMatchObject({ xp: 240, gold: 280, goldEarned: 280, rewardStreak: 2, rewardLevel: 2 });
+    expect(st).toMatchObject({ xp: 240, gold: 380, goldEarned: 380, rewardStreak: 2, rewardLevel: 2 });
   });
   it('a bot win pays base times the streak boost, scales the card by the bot factor and moves the streak', () => {
     const st = newProfileStats(); st.rewardStreak = 1;
     const { award, view, unlocks } = settleGame(st, game(), hour);
     expect(award).toMatchObject({ xp: 120, gold: 120 });   // 2nd win pays 1.2x
-    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold + 40, rewardStreak: 2 });   // + level 2 gold: 120 xp reaches level 2
+    expect(st).toMatchObject({ games: 1, wins: 1, xp: award!.xp, gold: award!.gold + 140, rewardStreak: 2 });   // +100 first-win and +40 level 2 gold: 120 xp reaches level 2
     expect(view).toMatchObject({ name: 'Ann', xpBefore: 0, xpAfter: award!.xp, goldFactor: 1.5, streakCount: 2, streakTenths: 12 });
     expect(unlocks.length).toBeGreaterThan(0);   // first game, first win
   });

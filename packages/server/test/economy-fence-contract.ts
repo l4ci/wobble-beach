@@ -68,6 +68,39 @@ const write = (app: App, headers: Record<string, string>, collection: AccountCol
   app.inject({ method: 'PUT', url: `${prefix}/account/saves`, headers, payload: { collection, revision } });
 
 contractSuite(`1516 ${name} economy fence while live`, () => {
+  it('2165 imports a guest first-win receipt and protects it against later removal', async () => {
+    const f = await fixture(), app = await f.appWith(true);
+    const selected = await select(app, f.headers, docs('G', { firstWinGold: true }));
+    expect(selected.statusCode).toBe(200);
+    expect(doc(selected.json().collection as AccountCollection, 'stats:G').firstWinGold).toBe(true);
+    const written = await write(app, f.headers, docs('G', { games: 1 }), 1);
+    expect(written.statusCode).toBe(200);
+    expect(doc(written.json().collection as AccountCollection, 'stats:G').firstWinGold).toBe(true);
+  });
+
+  it('2165 an imported receipt survives omitted and tombstoned stats documents', async () => {
+    const f = await fixture(), app = await f.appWith(true);
+    expect((await select(app, f.headers, docs('G', { firstWinGold: true }))).statusCode).toBe(200);
+    const omitted = await write(app, f.headers, docs('G', {}).filter(d => !d.key.startsWith('stats:')), 1);
+    expect(omitted.statusCode).toBe(200);
+    expect((omitted.json().collection as AccountCollection).some(d => d.key === 'stats:G')).toBe(false);
+    expect(await f.store.ledger.firstWinPaid(f.accountId, 'G')).toBe(true);
+    const tombstoned = await write(app, f.headers, docs('G', {}).map(d => d.key.startsWith('stats:') ? { ...d, body: null } : d), omitted.json().revision as number);
+    expect(tombstoned.statusCode).toBe(200);
+    expect((tombstoned.json().collection as AccountCollection).find(d => d.key === 'stats:G')?.body).toBeNull();
+    expect(await f.store.ledger.firstWinPaid(f.accountId, 'G')).toBe(true);
+    const restored = await write(app, f.headers, docs('G', {}), tombstoned.json().revision as number);
+    expect(doc(restored.json().collection as AccountCollection, 'stats:G').firstWinGold).toBe(true);
+  });
+
+  it('2165 a normal save cannot forge a first-win receipt', async () => {
+    const f = await fixture(), app = await f.appWith(true);
+    expect((await select(app, f.headers, docs('G', {}))).statusCode).toBe(200);
+    const written = await write(app, f.headers, docs('G', { firstWinGold: true, games: 1 }), 1);
+    expect(written.statusCode).toBe(200);
+    expect(doc(written.json().collection as AccountCollection, 'stats:G').firstWinGold).toBeUndefined();
+  });
+
   it('1865 fences worn parts and head shapes to owned or free items on select and write', async () => {
     const f = await fixture(); await f.fundA(); const app = await f.appWith(true);
     const sent = docs('A', {}, ['headband:gold', 'cap:gold', 'monocle']);
