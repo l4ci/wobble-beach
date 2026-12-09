@@ -22,7 +22,7 @@ body.settings-online-pause:has(#settings-button:not([hidden])) #online-pause{top
 body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 /* Narrow award notices leave the shared control row visible. */
 @container app-viewport (max-width:480px){
-  body:has(#settings-button:not([hidden])) #toast.achtoast{top:max(68px,calc(env(safe-area-inset-top) + 68px),var(--oq-end,0px))}
+  body:has(#settings-button:not([hidden])) #toast.achtoast{top:max(68px,calc(env(safe-area-inset-top) + 68px),var(--oq-end,0px),var(--result-score-end,0px))}
 }
 /* One X on the pause (#1204): the board's own X resumes, so the menu button (an X while the menu is open in a match) steps aside. */
 body:has(#menu:not(.hidden) #m-pause:not([hidden])) #app-controls #menubtn{display:none}

@@ -19,7 +19,7 @@ export const deGame = {
   'matchStatus.point': 'Punkt für Spieler {player}, {name}. Stand {x}:{y}. Spieler {server}, {servername}, schlägt auf.',
   'matchStatus.over': 'Spielende. Spieler {player}, {name}, gewinnt {x}:{y} nach Sätzen.',
   'hud.stats.longest': 'Längster Ballwechsel: {n} {n|Berührung|Berührungen}',
-  'hud.stats.smashFault': 'Schmetterbälle {a} : {b}   ·   Vierfach-Fehler {c} : {d}',
+  'hud.stats.smashFault': 'Schmetterbälle {a} : {b}   ·   Zu viele Berührungen {c} : {d}',
   'hud.stats.streak': 'Siegesserie: {cur}   ·   Beste: {best}   ({level})',
   'hud.menu': '☰ Menü',
   'hud.menuTitle': 'Menü (Esc)',

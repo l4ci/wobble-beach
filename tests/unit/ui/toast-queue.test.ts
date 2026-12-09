@@ -44,6 +44,14 @@ describe('three-slot notification queue', () => {
     expect([...visible.values()]).toEqual(['d']);
     vi.advanceTimersByTime(1000); expect(visible.size).toBe(0);
   });
+  it('shows one toast at a time while a result board holds the limit to one (#2162), three again after', () => {
+    const { queue, visible } = setup();
+    queue.setLimit(1);
+    for (const msg of ['a', 'b', 'c']) queue.push(msg);
+    expect([...visible.values()]).toEqual(['a']);
+    vi.advanceTimersByTime(TOAST_DURATION_MS); expect([...visible.values()]).toEqual(['b']);
+    queue.setLimit(3); expect([...visible.values()]).toEqual(['b', 'c']);
+  });
   it('does not consume messages or their reading time while the court is active', () => {
     const { queue, visible } = setup();
     queue.setPaused(true); queue.push('deferred');

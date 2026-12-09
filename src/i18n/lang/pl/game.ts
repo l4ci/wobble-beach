@@ -21,7 +21,7 @@ export const plGame = {
   'matchStatus.point': "Punkt dla gracza {player}, {name}. Wynik {x}–{y}. Zagrywka: gracz {server}, {servername}.",
   'matchStatus.over': "Koniec meczu. Gracz {player}, {name}, wygrywa {x}–{y} w setach.",
   'hud.stats.longest': "Najdłuższa wymiana – odbicia: {n}{n||}",
-  'hud.stats.smashFault': "Ataki {a} : {b}   ·   Błędy czterech odbić {c} : {d}",
+  'hud.stats.smashFault': "Ataki {a} : {b}   ·   Za dużo odbić {c} : {d}",
   'hud.stats.streak': "Seria zwycięstw: {cur}   ·   Rekord: {best}   ({level})",
   'hud.menu': "☰ Menu",
   'hud.menuTitle': "Menu (Esc)",

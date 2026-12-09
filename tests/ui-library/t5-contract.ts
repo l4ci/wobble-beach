@@ -19,7 +19,7 @@ export const REQUIRED_CHROME_CASES: Readonly<Record<string, readonly string[]>> 
   'tournament-finished': ['finished', 'podium', 'stats-box', 'again', 'to-menu'],
   'tournament-double': ['losers-bracket', 'grand-final'],
   'tilt-hud': ['hidden', 'permission-visible', 'granted-hidden'],
-  'game-over-buttons': ['bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'],
+  'game-over-buttons': ['bot', '2p', 'tournament', 'loser-wins', 'one-set', 'hidden-bots', 'hidden-online', 'hidden-running'],
   'game-over-awards': ['one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'progression-off', 'no-awards'],
   'menu-button': ['menu', 'in-match', 'close', 'hidden'],
   'touch-sticks': ['sticks', 'jump-button'],

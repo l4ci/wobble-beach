@@ -17,7 +17,7 @@ export type ToastIconId = GainIconId | NoticeIconId;
 
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
 /** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
-/** `open`: a tap also opens the place the toast is about (the invite tab, #1703); it closes the toast either way. */
+/** `open`: a tap also does what the toast offers: opens the place it is about (the invite tab, #1703) or claims a finished quest's gold (#2162); it closes the toast either way. */
 interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; open?: () => void }
 /** A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715). */
 export interface GainToast extends ToastCopy { gain: GainIconId }
@@ -39,7 +39,7 @@ export function takeNext(queue: ToastMsg[]): ToastMsg | undefined {
 export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide: (id: number) => void) {
   const pending: ToastMsg[] = [];
   const active = new Map<number, { msg: ToastMsg; timer?: ReturnType<typeof setTimeout> }>();
-  let serial = 0, paused = false;
+  let serial = 0, paused = false, limit = TOAST_LIMIT;
   function arm(id: number): void {
     const entry = active.get(id)!;
     entry.timer = setTimeout(() => dismiss(id), TOAST_DURATION_MS);
@@ -49,7 +49,7 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
     clearTimeout(entry.timer); active.delete(id); hide(id);
   }
   function fill(): void {
-    while (!paused && active.size < TOAST_LIMIT) {
+    while (!paused && active.size < limit) {
       const msg = takeNext(pending); if (msg === undefined) break;
       const id = ++serial; active.set(id, { msg }); show(id, msg); arm(id);
     }
@@ -72,6 +72,8 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
       };
     },
     dismiss, refresh,
+    /** Fewer slots leave the visible toasts; the queue fills only up to the new limit. */
+    setLimit(value: number): void { limit = value; fill(); },
     setPaused(value: boolean): void {
       if (value !== paused) {
         paused = value;
@@ -89,7 +91,11 @@ let queue: ToastPresenter | undefined;
 function mountQueue(): ToastPresenter {
   const root = $('toast'), nodes = new Map<number, HTMLButtonElement>();
   let timerHolds = 0, presentationHolds = 0;
-  const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'];
+  const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'], resultIds = ['gameover', 'online-end'];
+  const shown = (id: string): boolean => {
+    const el = document.getElementById(id);
+    return !!el && !el.hidden && !el.classList.contains('hidden') && (!(el instanceof HTMLDialogElement) || el.open);
+  };
   let returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   // Announce only the added popup, rather than repeating the entire stack on each addition/removal.
   root.setAttribute('aria-atomic', 'false'); root.setAttribute('aria-relevant', 'additions');
@@ -129,16 +135,14 @@ function mountQueue(): ToastPresenter {
     const menu = document.getElementById('menu');
     // Pause, replay, onboarding and online lobby/status share #menu. The bracket and results
     // have their own hosts; the native conflict dialog can cover an otherwise hidden menu.
-    const overlay = contextIds.some(id => {
-      const el = document.getElementById(id);
-      return el && !el.hidden && !el.classList.contains('hidden')
-        && (!(el instanceof HTMLDialogElement) || el.open);
-    });
+    const overlay = contextIds.some(shown);
     // #online-pause also carries AFK warnings during play. Only its nonempty pause/reconnect
     // note means the match is held; a live AFK warning must keep the court clear.
     const onlinePause = document.getElementById('online-pause');
     const heldOnline = onlinePause && !onlinePause.hidden && !!document.getElementById('op-note')?.textContent;
     const court = !!menu && !overlay && !heldOnline;
+    // A result board leaves room under its score for one toast only, clear of its buttons (#2162).
+    controller.setLimit(resultIds.some(shown) ? 1 : TOAST_LIMIT);
     root.hidden = court || presentationHolds > 0;
     controller.setPaused(court || timerHolds > 0);
   };
