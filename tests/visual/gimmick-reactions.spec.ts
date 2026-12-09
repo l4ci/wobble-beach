@@ -1,4 +1,4 @@
-import { seedPage } from './boot-page';
+import { bootPage } from './boot-page';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { PRESETS } from './presets';
@@ -118,7 +118,6 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
   settings.fx = { ...settings.fx, clouds: false, sun: false, particles: false };
   settings.devs = touch ? ['touch', 'touch'] : ['wasd', 'arrows'];
   preset['bv.settings'] = JSON.stringify(settings);
-  await seedPage(page, { preset });
   if (touch) await page.addInitScript(() => {
     // As in input-flows: keep native touch while making local multiplayer available.
     const nativeMatchMedia = window.matchMedia.bind(window);
@@ -128,9 +127,7 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
       return result;
     };
   });
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
-  await page.goto('/dist/index.html?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  await bootPage(page, { preset, clock: 'deterministic' });
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await tick(page, 5);
   await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
