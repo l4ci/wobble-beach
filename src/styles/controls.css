@@ -107,14 +107,15 @@
   /* The shared confirmation toggles the idle Delete's hidden attribute on every reset path. */
   .replay-actions:has(.replay-delete[hidden]) > :is([data-replay-open],[data-replay-share]){display:none}
   #replays-list .btn:disabled{opacity:.45;cursor:default}
-  /* Close X at the panel corner (#1112): the screen's own Back button, drawn as an X. The text stays as the accessible name. */
+  /* Close X at the panel corner (#1112): the screen's own Back button, drawn as an X. The text stays as the accessible name.
+     The in-match rotate hint (#2164) wears the same X at its corner. */
   /* One explicit 1fr cell: the hidden label text is its own grid item and would otherwise get an auto row that shares the height and lifts the X (#1234). */
-  :is(.cardwrap,.board) .pclose{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;grid-template:1fr/1fr;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
-  :is(.cardwrap,.board) .pclose::before,:is(.cardwrap,.board) .pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
-  :is(.cardwrap,.board) .pclose::after{transform:rotate(-45deg)}
-  @media (hover:hover){:is(.cardwrap,.board) .pclose:hover{background:var(--panel-light)}}
+  :is(.cardwrap,.board,.rotate-hint) .pclose{position:absolute;top:-16px;right:-12px;z-index:3;display:grid;grid-template:1fr/1fr;place-items:center;box-sizing:border-box;width:32px;height:32px;margin:0;padding:0;border-radius:50%;border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);font-size:0;line-height:0;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
+  :is(.cardwrap,.board,.rotate-hint) .pclose::before,:is(.cardwrap,.board,.rotate-hint) .pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+  :is(.cardwrap,.board,.rotate-hint) .pclose::after{transform:rotate(-45deg)}
+  @media (hover:hover){:is(.cardwrap,.board,.rotate-hint) .pclose:hover{background:var(--panel-light)}}
   #menu :is(.cardwrap,.board) .pclose:focus-visible,#menu.kb :is(.cardwrap,.board) .pclose:focus{outline:3px solid var(--ink);outline-offset:2px}
-  :is(.cardwrap,.board) .pclose:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  :is(.cardwrap,.board,.rotate-hint) .pclose:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .actions button:disabled{opacity:.45;cursor:default}
   .actions .left{margin-right:auto;display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
   /* Danger link: red text link that expands to a box; the box takes the whole row while open. */
