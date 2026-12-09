@@ -13,14 +13,19 @@ function running(mode: GameMode) {
   return app;
 }
 
-describe('reactions against a bot (#2161)', () => {
-  it('are hidden when a bot plays: a bot match and a bot-only match', () => {
-    for (const mode of ['bot', 'bots'] as const) {
-      const app = running(mode);
-      expect(reactionsAvailable(app), mode).toBe(false);
-      expect(sendLocalReaction(app, 0, 'wave', 0), mode).toBe(false);
-      expect(app.session.reactions.bubble(0, 0), mode).toBeNull();
-    }
+describe('reactions and bots (#2197 reverses the #2161 bot gate)', () => {
+  it('a player against a bot can react: bots react too, so the player answers', () => {
+    const app = running('bot');
+    expect(reactionsAvailable(app)).toBe(true);
+    expect(sendLocalReaction(app, 0, 'wave', 0)).toBe(true);
+    expect(app.session.reactions.bubble(0, 0)?.id).toBe('wave');
+  });
+
+  it('a bot-only match has no player to react', () => {
+    const app = running('bots');
+    expect(reactionsAvailable(app)).toBe(false);
+    expect(sendLocalReaction(app, 0, 'wave', 0)).toBe(false);
+    expect(app.session.reactions.bubble(0, 0)).toBeNull();
   });
 
   it('stay for two humans at one device', () => {

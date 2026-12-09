@@ -3,14 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openPlay, pickSetupInput } from './menu-entry';
 
-// #1359: on touch the reaction picker opens at the opener the player touched, so one thumb opens and picks.
+// #1359: on touch the reaction picker opens at the opener the player touched. #2197: the opener sits in the top control column
+// under the menu button, clear of the move and jump halves' thumbs, and the picker opens below it.
 test.use({ locale: 'de-DE' });
 
 type Box = { x: number; y: number; w: number; h: number };
 const ORIENTATIONS = ['portrait', 'landscape'] as const;
 const LAYOUTS = ['button', 'stick'] as const;
 
-async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p'; asBot?: boolean } = {}): Promise<void> {
+async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p' } = {}): Promise<void> {
   const size = o.size ?? page.viewportSize()!;
   const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
@@ -35,21 +36,15 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
-  if (o.mode !== '2p') {
-    // Reactions are off against a bot (#2161): one touch player on a phone reacts only online. Play the running bot match as a
-    // live online one (no channel: a send shows the own bubble and goes nowhere), as the online-end scenarios in scenarios.ts do.
-    await expect(page.locator('#react-btn')).toBeHidden();
-    if (o.asBot) return;
-    await page.evaluate(() => { const { S } = window.__wbDebug!.core!.host; S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing'; });
-  }
   await expect(page.locator('#react-btn')).toBeVisible();
 }
 
-test('a bot match has no reaction opener and no picker (#2161) @mobile', async ({ page }) => {
-  await startMatch(page, 'portrait', 'button', { asBot: true });
-  await page.waitForTimeout(500);   // several frames of the running match: the opener never shows
-  await expect(page.locator('#react-btn')).toBeHidden();
-  await expect(page.locator('.reaction-wheel:not([hidden])')).toHaveCount(0);
+test('a bot match has the reaction opener and sends a reaction (#2197) @mobile', async ({ page }) => {
+  await startMatch(page, 'portrait', 'button');
+  await page.locator('#react-btn').tap();
+  await page.locator('.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="4"]').tap();
+  await expect(page.locator('.reaction-wheel.touch')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.reactions()[0])).toBe('wave');
 });
 
 async function box(page: Page, selector: string): Promise<Box | null> {
@@ -79,27 +74,32 @@ const SIZES = [
   ...[360, 320].map(width => ({ orientation: 'portrait' as const, size: { width, height: width === 320 ? 568 : 740 }, label: `portrait ${width} px` })),
 ];
 for (const { orientation, size, label } of SIZES) for (const layout of LAYOUTS) {
-  test(`touch picker opens at the opener and clears the controls and the score: ${label}, ${layout} jump @mobile`, async ({ page }, testInfo) => {
+  test(`touch picker opens at the top opener and clears the controls: ${label}, ${layout} jump @mobile`, async ({ page }, testInfo) => {
     await startMatch(page, orientation, layout, { size });
     await page.locator('#react-btn').tap();
     await expect(page.locator('.reaction-wheel.touch:not([hidden])')).toBeVisible();
     const { width, height } = page.viewportSize()!;
     const opener = (await box(page, '#react-btn'))!, picker = (await box(page, '.reaction-wheel.touch:not([hidden]) .reaction-slot'))!;
     const stick = await box(page, '#stick'), jump = await box(page, '#jumpbtn');
-    // The score block is drawn on the canvas, top centre; score and names end about 75 px each side and 90 px down on a phone.
-    const score: Box = { x: width / 2 - 130, y: 0, w: 260, h: 120 };
-    const gap = Math.round(opener.y - (picker.y + picker.h));
+    const menu = (await box(page, '#menubtn'))!;
+    const gap = Math.round(picker.y - (opener.y + opener.h));
     await page.screenshot({ path: testInfo.outputPath(`picker-${label.replace(/ /g, '-')}-${layout}.png`) });   // evidence for review, never committed
-    console.log('touch picker geometry', JSON.stringify({ label, layout, width, height, opener, picker, stick, jump, gap }));
-    // AC-1: the picker sits right above the opener, its right edge flush with the opener's.
+    console.log('touch picker geometry', JSON.stringify({ label, layout, width, height, opener, picker, stick, jump, menu, gap }));
+    // AC-2: the opener sits at the top right under the menu button, far from the thumbs, on the touch controls' right inset (24 px).
+    expect(Math.round(opener.y - (menu.y + menu.h))).toBeGreaterThanOrEqual(0);
+    expect(Math.round(opener.y - (menu.y + menu.h))).toBeLessThanOrEqual(16);
+    expect(opener.x < menu.x + menu.w && menu.x < opener.x + opener.w, 'opener and menu button share the column').toBe(true);
+    expect(Math.round(width - (opener.x + opener.w))).toBe(24);
+    // AC-3: the picker opens right below the opener, its right edge flush with the opener's, in the top part of the screen.
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(16);
     expect(Math.abs(picker.x + picker.w - (opener.x + opener.w))).toBeLessThanOrEqual(1);
-    // AC-2: neither covers the stick, the jump button or the score, and the picker stays on screen.
+    // Over the sky, above the sand where the wobbles play: landscape (three columns, two rows) ends at about 54 %, portrait 320 px at 46 %.
+    expect(picker.y + picker.h, 'the picker stays in the upper 60 % of the screen').toBeLessThanOrEqual(height * 0.6);
+    // Neither covers the stick or the jump button.
     for (const el of [opener, picker]) {
       if (stick) expect(overlaps(el, stick), `${JSON.stringify(el)} covers the stick`).toBe(false);
       if (jump) expect(overlaps(el, jump), `${JSON.stringify(el)} covers the jump button`).toBe(false);
-      expect(overlaps(el, score), `${JSON.stringify(el)} covers the score`).toBe(false);
     }
     expect(picker.x).toBeGreaterThanOrEqual(0); expect(picker.y).toBeGreaterThanOrEqual(0);
     expect(picker.x + picker.w).toBeLessThanOrEqual(width); expect(picker.y + picker.h).toBeLessThanOrEqual(height);
