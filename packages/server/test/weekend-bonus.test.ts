@@ -47,14 +47,15 @@ describe('weekend bonus', () => {
     expect(booked.entries.some(e => e.source === 'weekend')).toBe(bonus);
   });
 
-  it('separates the bonus including streak and leaves level gold single', () => {
+  it('separates the bonus including streak and leaves level and first-win gold single', () => {
     const opening = { ...EMPTY_BALANCE, xp: 90, rewardStreak: 2 };
     const normal = bookingsOf(ticket(SAT - 1), result, () => opening, SAT - 1)[0]!;
     const bonus = bookingsOf(ticket(SAT), result, () => opening, SAT + 1000)[0]!;
-    const single = normal.entries.filter(e => e.source !== 'level');
+    const single = normal.entries.filter(e => e.source !== 'level' && e.source !== 'first-win');
     const extra = bonus.entries.find(e => e.source === 'weekend');
     expect(extra).toMatchObject({ gold: single.reduce((n, e) => n + e.gold, 0), xp: single.reduce((n, e) => n + e.xp, 0) });
-    expect(bonus.entries.filter(e => e.source !== 'level' && e.source !== 'weekend')).toEqual(single.map(e => ({ ...e, bookedAt: SAT + 1000 })));
+    expect(bonus.entries.filter(e => e.source !== 'level' && e.source !== 'weekend' && e.source !== 'first-win')).toEqual(single.map(e => ({ ...e, bookedAt: SAT + 1000 })));
+    for (const booking of [normal, bonus]) expect(booking.entries.filter(e => e.source === 'first-win')).toMatchObject([{ ticketId: 'first-win', gold: 100, xp: 0 }]);
     expect(normal.entries.some(e => e.source === 'weekend')).toBe(false);
     expect(normal.entries.some(e => e.source === 'streak')).toBe(true);
     expect(bonus.balance!.gold).toBe(bonus.entries.reduce((n, e) => n + e.gold, 0));

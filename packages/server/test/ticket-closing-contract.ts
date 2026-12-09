@@ -289,7 +289,8 @@ export function ticketClosingContract(name: string, make: () => Promise<Harness>
       expect(await f.store.matches.issue(b.proof, b.device, ticket(later, 'online', 'p2'), limits)).toMatchObject({ kind: 'ok' });
       expect(await f.store.matches.join(c.proof, c.device, later, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
       await normal(f, later, c, lim, b);
-      const paid = (await f.store.ledger.entries(b.proof.accountId)).filter(e => e.ticketId === later);
+      const paid = (await f.store.ledger.entries(b.proof.accountId)).filter(e => e.ticketId === later || (e.profileId === 'p2' && e.source === 'first-win'));
+      expect(paid.filter(e => e.source === 'first-win')).toMatchObject([{ ticketId: 'first-win', gold: 100 }]);
       expect(paid.map(e => e.source)).toContain('match');
       expect((await f.store.ledger.balance(b.proof.accountId, 'p2'))!.gold).toBe(bBefore.gold + paid.reduce((n, e) => n + e.gold, 0));
       expect([await heldRows(a), await heldRows(b)]).toEqual(heldBefore);
