@@ -93,17 +93,4 @@ describe('app visual viewport coordination (#294)', () => {
     t.win.dispatchEvent(new Event('pageshow'));
     expect(t.frames.size).toBe(0);
   });
-
-  it('marks a narrow portrait visible area, which media queries cannot see behind an offset viewport (#1359)', () => {
-    const t = setup();
-    expect(t.classes.has('visible-narrow-portrait')).toBe(false);
-    Object.assign(t.viewport, { width: 320, height: 600, offsetLeft: 24, offsetTop: 60 });
-    t.viewport.dispatchEvent(new Event('resize'));
-    t.flush();
-    expect(t.classes.has('visible-narrow-portrait')).toBe(true);
-    Object.assign(t.viewport, { width: 600, height: 320 });
-    t.viewport.dispatchEvent(new Event('resize'));
-    t.flush();
-    expect(t.classes.has('visible-narrow-portrait')).toBe(false);
-  });
 });

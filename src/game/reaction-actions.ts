@@ -9,12 +9,13 @@ import { isMatchRunning } from '../sim/phase-class';
 
 /**
  * Reactions can be opened right now: a running match (also mid-rally), a live online match, not a replay, not purist,
- * and no bot on the court (#2161): reactions are for people. A bot's own reactions (`bot-reactions`) are not gated here.
+ * and a person on the court. Against a bot too (#2197 reverses #2161): bots react, so the player can answer.
+ * A bot's own reactions (`bot-reactions`) are not gated here.
  */
 export function reactionsAvailable(app: AppState): boolean {
   const s = app.session;
   if (!visibleFeatures(s).reactions || s.replayPlayer) return false;
-  if (isBot(app, 0) || isBot(app, 1)) return false;
+  if (isBot(app, 0) && isBot(app, 1)) return false;
   if (s.mode === 'online') return s.online.phase === 'playing';
   return isMatchRunning(s.match.phase);
 }
