@@ -196,7 +196,7 @@ test.describe('online duel in the app', () => {
     const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, number>;
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
-  /** Quest gold (#1038) is paid on top of match gold and its board differs per profile: mark the stored quest state as unreadable so the quest service stays off and only match and level gold remain. */
+  /** Quest gold (#1038) is paid on top of match gold and its board differs per profile: mark the stored quest state as unreadable so the quest service stays off. */
   const pinQuestBoard = async (page: Page) => {
     await page.evaluate(() => {
       const id = (JSON.parse(localStorage.getItem('bv.identities')!) as { id: string }[])[0]!.id;
@@ -1424,10 +1424,11 @@ test.describe('online duel in the app', () => {
       const rewards = await Promise.all([storedResult(a.page), storedResult(b.page)]);
       expect(rewards.every(r => r.xp > 0)).toBe(true);
       // Standard 15:0: 15 points + 5 for the won set + 10 for the match, plus 40 level gold: the winner reaches level 2 (20 x level, #943).
+      // Both profiles are fresh, so the winner also earns the flat 100 gold first-win bonus (#2165).
       // The driven clock lets the idle loser score a point of its own (a serve landing on the other side): that point pays 1 gold
       // and 2 XP (XP_PER_POINT, GOLD_PER_POINT). Gold per point is the one rule, so the loser's gold equals the XP above the game base / 2.
       const winner = rewards.find(r => r.wins === 1)!, loser = rewards.find(r => r.losses === 1)!;
-      expect(winner.gold).toBe(30 + 40);
+      expect(winner.gold).toBe(30 + 40 + 100);
       expect(loser.gold).toBe((loser.xp - XP_PER_GAME) / XP_PER_POINT);
       for (const p of [a.page, b.page]) await expect(p.locator('#oe-rewards')).toBeHidden();
 
