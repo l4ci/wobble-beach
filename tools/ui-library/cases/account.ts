@@ -268,7 +268,7 @@ const adminCases: LibraryCase[] = [
       setAdmin({ stats })();
     } },
     { state: 'sparse', selector: '#admin-bots [data-bots-cell="wall-1"]', text: key('admin.bots.tooFew') },
-    { state: 'sparse', selector: '#admin-bots-values table', text: key('admin.bots.tooFew') },
+    { state: 'sparse', selector: '#admin-bots-chart .sr-only table', text: key('admin.bots.tooFew') },
     { state: 'sparse', selector: '#admin-bots-chart', absent: '#admin-bots-chart path.chart-line' },
     { state: 'none', selector: '#admin-bots', text: key('admin.bots.none'), absent: '#admin-bots table', act: () => {
       const stats = demoBotStats(); stats.bots!.days = []; setAdmin({ stats })();

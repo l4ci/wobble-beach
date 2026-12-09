@@ -13,8 +13,8 @@ for (const locale of ['de', 'en']) {
         const cell = page.locator('[data-bots-cell="wall-1"]');
         await expect(cell).toContainText('3');
         await expect(cell).not.toContainText('%');
-        await expect(page.locator('#admin-bots-values tbody')).toContainText('3');
-        await expect(page.locator('#admin-bots-values tbody')).not.toContainText('%');
+        await expect(page.locator('#admin-bots-chart .sr-only tbody')).toContainText('3');
+        await expect(page.locator('#admin-bots-chart .sr-only tbody')).not.toContainText('%');
       }
     }
   });
@@ -24,7 +24,7 @@ for (const locale of ['de', 'en']) {
     const tableCell = frame.locator('[data-bots-cell="classic-0"]');
     await expect(tableCell).toContainText('50');
     const chart = frame.locator('#admin-bots-chart');
-    const valueTable = frame.locator('#admin-bots-values table');
+    const valueTable = frame.locator('#admin-bots-chart .sr-only table');
     const values = () => valueTable.locator('tbody').innerText();
     const allValues = await values();
     await expect(chart.locator('.sr-only table tbody')).toContainText('75');
@@ -83,6 +83,22 @@ for (const locale of ['de', 'en']) {
       return issues;
     });
     expect(overflow).toEqual([]);
-    await expect(page.locator('#admin-bots-values table')).toBeAttached();
+    const chart = page.locator('#admin-bots-chart');
+    await expect(chart.locator('.sr-only table')).toBeAttached();
+    await chart.scrollIntoViewIfNeeded();
+    const svg = chart.locator(':scope > svg');
+    const box = (await svg.boundingBox())!;
+    await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2);
+    const tip = chart.locator('.chart-tip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText(/20 [Mm]atches · 25 %/);
+    const bounds = await chart.evaluate(host => {
+      const chart = host.getBoundingClientRect(), tip = host.querySelector('.chart-tip')!.getBoundingClientRect();
+      return { chart: { left: chart.left, right: chart.right, top: chart.top, bottom: chart.bottom }, tip: { left: tip.left, right: tip.right, top: tip.top, bottom: tip.bottom } };
+    });
+    expect(bounds.tip.left).toBeGreaterThanOrEqual(bounds.chart.left - 1);
+    expect(bounds.tip.right).toBeLessThanOrEqual(bounds.chart.right + 1);
+    expect(bounds.tip.top).toBeGreaterThanOrEqual(bounds.chart.top - 1);
+    expect(bounds.tip.bottom).toBeLessThanOrEqual(bounds.chart.bottom + 1);
   });
 }

@@ -242,10 +242,6 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
       const host = document.getElementById(c.spec.id);
       if (!host) continue;
       if (c.kind === 'pie') { mountPieChart(host, c.spec); continue; }
-      if (c.spec.id === 'admin-bots-chart' && c.spec.series?.every(s => s.values.every(v => v === null))) {
-        host.innerHTML = `<p class="chart-state" data-bots-too-few>${esc(t('admin.bots.tooFew'))}</p>`;
-        continue;
-      }
       mountLineChart(host, c.spec, id => {
         const mode = VISIT_MODES.find(m => m === id);
         if (!mode) return;

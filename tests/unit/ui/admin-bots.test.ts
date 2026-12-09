@@ -111,15 +111,14 @@ describe('2159 bot matches: section', () => {
     expect(html).toContain('id="admin-bots-chart"');
   });
   it('preserves sample counts and suppressed rates in the accessible chart values', () => {
-    const html = section({ ...base, bots: bots(DATA) });
-    const values = html.slice(html.indexOf('id="admin-bots-values"'));
-    expect(values).toContain('2026-11-05');
+    const html = lineChartHtml(adminBotsChart({ ...base, bots: bots(DATA) }, 7)!, 560);
+    const values = html.slice(html.indexOf('<tbody>'));
+    expect(values).toContain('5. Nov.');
     expect(values).toContain('3 Matches · zu wenige');
     expect(values).toContain('10 Matches · 20 %');
-    const sparse = section({ ...base, bots: bots([row('2026-11-07', 'wall', 1, 3, 1)]) });
-    expect(sparse).toContain('data-bots-sparse');
+    const sparse = lineChartHtml(adminBotsChart({ ...base, bots: bots([row('2026-11-07', 'wall', 1, 3, 1)]) }, 7)!, 560);
     expect(sparse).not.toContain('33 %');
-    expect(sparse).toContain('id="admin-bots-values"');
+    expect(sparse).toContain('<table>');
   });
   it('states signed-in verification, exclusions, minimum and UTC weeks in both primary languages', () => {
     const stats = { ...base, bots: bots(DATA) };
