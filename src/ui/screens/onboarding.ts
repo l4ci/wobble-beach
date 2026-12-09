@@ -1,9 +1,11 @@
-import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, UiActions } from '../context';
+import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
 import { randomName } from '../../data/names';
+import { countryFromLocales } from '../../data/countries';
+import { NEWS, newsBacklog } from '../../data/news';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
 import { toast } from '../components/toast';
@@ -81,7 +83,9 @@ export interface OnboardingHandle extends ScreenHandle {
 export interface OnboardingPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'title'>;
-  actions: Pick<UiActions, 'requestTilt' | 'setLanguage'>;
+  actions: Pick<UiActions, 'requestTilt' | 'setLanguage' | 'saveSettings'>;
+  /** News read on this device: a new profile starts without the backlog (#2161). */
+  session: Pick<SessionView, 'newsRead'>;
   profileActions: Pick<ProfileActions, 'createFromDraft' | 'refreshButton'>;
   query: Pick<SessionQuery, 'tiltDenied'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
@@ -130,7 +134,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
 
   function renderOnboard(): void {
     title();
-    const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
+    const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: browserCountry() });
     $<HTMLInputElement>('ob-name').value = d.name;
     chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
     $('ob-devrow').style.display = '';
@@ -200,12 +204,25 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-login-status').textContent = '';
     account?.open?.();
   }
+  /** The country the browser locale names, or none (#2161); never one fixed country for everyone. */
+  function browserCountry(): string {
+    const nav = typeof navigator === 'undefined' ? null : navigator;
+    return countryFromLocales(nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []);
+  }
+  /** The first screen shows no unread backlog: every post but the newest counts as read (#2161). */
+  function skipNewsBacklog(): void {
+    const read = ctx.session.newsRead, missing = newsBacklog(NEWS).filter(id => !read.includes(id));
+    if (!missing.length) return;
+    read.push(...missing);
+    ctx.actions.saveSettings();
+  }
   $('ob-go').addEventListener('click', () => {
     const completed = draft;
     draft = null; // Invalidate pending permission callbacks before creating the profile.
     if (!completed) return;
     showView('start');
     const profile = ctx.profileActions.createFromDraft({ ...completed, name: completed.name.trim() });
+    skipNewsBacklog();
     ctx.router.show('m-step1'); ctx.home.title(); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
