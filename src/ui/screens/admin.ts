@@ -11,6 +11,7 @@ import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
 import { ADMIN_DEF } from './defs';
+import { adminBotsChart, adminBotsFigures, type BotLevelFilter } from './admin-bots';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
@@ -50,8 +51,8 @@ function readableBytes(value: number): string {
   return `${size.toLocaleString(getLang(), { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
 }
 
-/** Screen-local chart choices: the match modes shown as extra lines, and the rooms as table instead of chart. */
-export interface AdminChartView { modes?: ReadonlySet<VisitMode>; roomsTable?: boolean }
+/** Screen-local chart choices: extra match-mode lines, room table, and bot difficulty. */
+export interface AdminChartView { modes?: ReadonlySet<VisitMode>; roomsTable?: boolean; botLevel?: BotLevelFilter }
 type ChartSpec = { kind: 'line'; spec: LineChartSpec } | { kind: 'pie'; spec: PieChartSpec };
 
 /** One mode, one look: the same colour in the matches line chart and the match-types pie. */
@@ -75,14 +76,17 @@ const matchTotal = (r: AdminVisitDay): number | null =>
 /** Every chart of a tab, built from the aggregates; missing data gives a null series (Unavailable), never zeros. */
 export function adminCharts(stats: AdminStats, tab: AdminTab, period: 7 | 30 = 7, view: AdminChartView = {}): ChartSpec[] {
   if (tab === 'statistics') {
+    const bots = adminBotsChart(stats, period, view.botLevel);
+    const botCharts: ChartSpec[] = bots ? [{ kind: 'line', spec: bots }] : [];
     const tracking = stats.tracking;
-    if (!tracking || tracking.coverage !== 'recorded') return [];
+    if (!tracking || tracking.coverage !== 'recorded') return botCharts;
     const all = dayRows<AdminVisitDay>(tracking.daily?.days)?.slice(-period) ?? null, since = tracking.daily?.since;
     const days = all?.map(r => r.day) ?? [];
     // Rows before the first recorded day are zero only because nothing was recorded: no data, not a count.
     const rows = all && all.map(r => typeof since === 'string' && r.day >= since ? r : null);
     const modes = view.modes ?? new Set<VisitMode>(), p = tracking.periods.find(x => x.days === period);
     return [
+      ...botCharts,
       lineOf('admin-chart-visits', t('admin.chart.visits'), days, rows, [
         { id: 'visits', label: t('admin.tracking.visits'), style: CHART_STYLES.blue, pick: r => r.visits },
         { id: 'direct', label: t('admin.tracking.direct'), style: CHART_STYLES.orange, pick: r => r.directVisits }]),
@@ -134,7 +138,7 @@ export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 
     const tracking = stats.tracking;
     return `<dl class="admin-home">${adminTile(t('admin.tracking.visitors'), tracking?.coverage === 'recorded' ? number(tracking.live.visitors) : t('admin.unavailable'), 'data-live-visitors')}</dl>`;
   }
-  if (tab === 'statistics') return trackingFigures(stats.tracking, period, charts);
+  if (tab === 'statistics') return trackingFigures(stats.tracking, period, charts) + adminBotsFigures(stats, period, view.botLevel);
   if (tab === 'accounts') return group('accounts', 'admin.accountHint') + group('devices', 'admin.deviceHint') + charts.map(c => chartCard(c, t('admin.chart.days'))).join('');
   return group('storage') + roomFigures(stats.rooms, charts, !!view.roomsTable);
 }
@@ -191,6 +195,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
   const modes = new Set<VisitMode>();
+  let botLevel: BotLevelFilter = 'all';
   function selectTab(id: string): void {
     tab = id as AdminTab;
     render();
@@ -207,7 +212,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const stats = allowed ? view.stats : null;
     tabRow($('admin-tabs'), TABS.map(id => ({ id, label: t(`admin.tab.${id}`), elId: `admin-tab-${id}`, controls: 'admin-panel' })), tab, selectTab);
     $('admin-panel').setAttribute('aria-labelledby', `admin-tab-${tab}`);
-    const chartView = { modes, roomsTable };
+    const chartView = { modes, roomsTable, botLevel };
     $('admin-figures').innerHTML = stats ? adminFigures(stats, tab, period, chartView) : '';
     if (stats) mountCharts(adminCharts(stats, tab, period, chartView));
     $('admin-periods').hidden = tab !== 'statistics';
@@ -237,6 +242,10 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
       const host = document.getElementById(c.spec.id);
       if (!host) continue;
       if (c.kind === 'pie') { mountPieChart(host, c.spec); continue; }
+      if (c.spec.id === 'admin-bots-chart' && c.spec.series?.every(s => s.values.every(v => v === null))) {
+        host.innerHTML = `<p class="chart-state" data-bots-too-few>${esc(t('admin.bots.tooFew'))}</p>`;
+        continue;
+      }
       mountLineChart(host, c.spec, id => {
         const mode = VISIT_MODES.find(m => m === id);
         if (!mode) return;
@@ -245,6 +254,9 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
         document.getElementById(c.spec.id)?.querySelector<HTMLElement>(`[data-chart-toggle="${mode}"]`)?.focus();
       });
     }
+    for (const level of ['all', 0, 1, 2] as const) document.getElementById(`admin-bots-level-${level}`)?.addEventListener('click', () => {
+      botLevel = level; render(); document.getElementById(`admin-bots-level-${level}`)?.focus();
+    });
     document.getElementById('admin-rooms-switch')?.addEventListener('click', () => {
       roomsTable = !roomsTable; render(); $('admin-rooms-switch').focus();
     });
@@ -264,7 +276,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   });
   function show(): void {
     if (!ctx.admin?.view.allowed) return;
-    tab = 'home'; period = 7; accountsLoaded = false; roomsTable = false; modes.clear();
+    tab = 'home'; period = 7; accountsLoaded = false; roomsTable = false; modes.clear(); botLevel = 'all';
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();

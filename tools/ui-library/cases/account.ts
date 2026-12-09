@@ -1,6 +1,7 @@
 import { decl } from './account.decl';
 export { order } from './account.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { AdminStats } from '@wobble/shared';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
@@ -165,6 +166,15 @@ const accountCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Admin
+/** Literal verification-day aggregates relative to demoStatsAdmin's 2026-11-07 asOf. */
+const demoBotStats = (): AdminStats => ({ ...demoStatsAdmin(), bots: { window: 'utc-days', minMatches: 10, days: [
+  { day: '2026-11-06', personality: 'classic', level: 0, matches: 20, playerWins: 15 },
+  { day: '2026-11-07', personality: 'classic', level: 0, matches: 20, playerWins: 5 },
+  { day: '2026-11-06', personality: 'smasher', level: 2, matches: 10, playerWins: 2 },
+  { day: '2026-11-07', personality: 'smasher', level: 2, matches: 10, playerWins: 4 },
+  { day: '2026-11-05', personality: 'wall', level: 1, matches: 3, playerWins: 1 },
+  { day: '2026-10-20', personality: 'classic', level: 0, matches: 20, playerWins: 20 },
+] } });
 const adminSources = [src('admin.ts', 'mountAdmin / adminFigures', '#m-admin'), { file: 'src/ui/contracts/admin.ts', symbol: 'AdminView' }];
 async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, tab = 'home'): Promise<void> {
   const [{ mountAdmin }, svc] = await Promise.all([import('../../../src/ui/screens/admin'), serviceModel(fixture, options)]);
@@ -173,13 +183,18 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   svc.ctx.router.show('m-admin');
   handle.render();
   setCurrent({ ...svc, render: () => handle.render() });
+  // Model the service notification after refresh so interaction checks also cover a redraw.
+  const admin = svc.ctx.admin;
+  if (!admin) throw new Error('Admin fixture missing');
+  const refresh = admin.refresh.bind(admin);
+  admin.refresh = async () => { await refresh(); handle.render(); };
   click(`#admin-tab-${tab}`);
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
-  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], expectations,
+  ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
   obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
-  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' ? 'statistics' : id === 'admin-system' ? 'system' : 'home'),
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, id === 'admin-bots' ? { admin: { stats: demoBotStats() } } : {}, id === 'admin-accounts' || id === 'admin-figures' ? 'accounts' : id === 'admin-tracking' || id === 'admin-bots' ? 'statistics' : id === 'admin-system' ? 'system' : 'home'),
 });
 const adminCases: LibraryCase[] = [
   {
@@ -239,6 +254,35 @@ const adminCases: LibraryCase[] = [
     { state: 'unavailable-value', selector: '#admin-figures [data-admin-group="storage"] div:first-child dd', text: key('admin.unavailable'), act: () => click('#admin-tab-system') },
     { state: 'growth', selector: '#admin-chart-growth path.chart-line', act: () => click('#admin-tab-accounts') },
     { state: 'growth', selector: '#admin-chart-growth .chart-legend', text: key('admin.chart.newGuests') },
+  ]),
+  adminCase('admin-bots', 'Admin · verified bot match balance', 'Production Statistics table and win-rate chart for verified signed-in bot matches, with minimum-count gaps and a chart-only level filter.', [
+    { state: 'data', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '40', act: setAdmin({ stats: demoBotStats() }) },
+    { state: 'data', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '50' },
+    { state: 'data', selector: '#admin-bots', text: key('admin.bots.source') },
+    { state: 'data', selector: '#admin-bots', text: () => t('admin.bots.minimum', { n: 10 }) },
+    { state: 'data', selector: '#admin-bots-chart path.chart-line' },
+    { state: 'data', selector: '#admin-bots-chart .sr-only table', text: key('admin.bots.name.smasher') },
+    { state: 'sparse', selector: '#admin-bots [data-bots-cell="wall-1"]', text: '3', act: () => {
+      const stats = demoBotStats();
+      stats.bots!.days = stats.bots!.days.filter(row => row.personality === 'wall');
+      setAdmin({ stats })();
+    } },
+    { state: 'sparse', selector: '#admin-bots [data-bots-cell="wall-1"]', text: key('admin.bots.tooFew') },
+    { state: 'sparse', selector: '#admin-bots-values table', text: key('admin.bots.tooFew') },
+    { state: 'sparse', selector: '#admin-bots-chart', absent: '#admin-bots-chart path.chart-line' },
+    { state: 'none', selector: '#admin-bots', text: key('admin.bots.none'), absent: '#admin-bots table', act: () => {
+      const stats = demoBotStats(); stats.bots!.days = []; setAdmin({ stats })();
+    } },
+    { state: 'unavailable', selector: '#admin-bots', text: key('admin.unavailable'), absent: '#admin-bots table', act: setAdmin({ stats: demoStatsAdmin() }) },
+    { state: 'period-30', selector: '#admin-bots table caption', text: () => t('admin.bots.caption', { days: 30 }), act: () => {
+      setAdmin({ stats: demoBotStats() })(); click('#admin-period-30');
+    } },
+    { state: 'period-30', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '67' },
+    { state: 'level-filter', selector: '#admin-bots-level-2[aria-pressed="true"]', focused: true, act: () => {
+      setAdmin({ stats: demoBotStats() })(); click('#admin-period-7'); click('#admin-bots-level-2');
+    } },
+    { state: 'level-filter', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '40' },
+    { state: 'level-filter', selector: '#admin-bots-chart .sr-only table', text: key('admin.bots.name.smasher') },
   ]),
   adminCase('admin-tracking', 'Admin · visit and match activity', 'Persisted live visits, rolling windows, zero counts and unavailable tracking.', [
     { state: 'recorded', selector: '#admin-tracking [data-live-visitors]', text: '4', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },

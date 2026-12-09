@@ -41,7 +41,7 @@ Wait for readiness first. The test database is disposable; the tests empty their
 ## Admin view tabs
 
 - **Home** (opens first): current visits and the link to **Statistics**.
-- **Statistics**: live values with five game modes, a 7/30-day switch, the referrer list.
+- **Statistics**: live values with five game modes, a 7/30-day switch, the referrer list, and verified bot match win rates by personality and difficulty.
 - **Accounts**: account and device totals, the list "Last online per account".
 - **System**: six storage values, open rooms of this instance, the daily code/quick table. Sizes use B, KiB, MiB or larger, with the exact byte count below.
 
@@ -81,6 +81,16 @@ All visit numbers are lower bounds. Blocked, lost or dropped messages and unreco
 - `growth`: per day new activated accounts (`accounts`), new devices (`devices`, linked ones included) and new unlinked guest devices (`guestDevices`). Accounts with unknown creation date are only in `accounts.unknownCreatedAt`. Counts are current stock; a device linked later is no longer a guest.
 
 **Difference from the 7/30-day totals:** totals are rolling 24-hour multiples, series are calendar days. The sum of the last 7 (30) rows misses what lies between the window start and the next UTC midnight: up to 24 hours.
+
+## Verified bot matches
+
+**Statistics → Bot matches** uses verified finished matches of signed-in players: free bot matches, career opponents and weekly bot events. Guests and unsigned/offline matches are missing. Bot-vs-bot, local two-player, tournament and online matches do not count. Tickets need a settled, verified result; rejected, void, open and expired unverified tickets are excluded. Anonymised tickets and accounts pending deletion are excluded.
+
+The table groups matches by the bot's personality and difficulty level. Each cell shows the finished match count and the **player's** win rate; the bot wins the rest. The player is side 0, the bot side 1, so the personality is `rules.personality[1]`; an absent personality means Classic. Results count on their server verification day, including accepted results uploaded later. A cell or chart point needs **10 matches** to show a percentage. Smaller samples show their count and **Too few matches**, and leave a gap in the chart.
+
+The existing **7 / 30 days** switch selects UTC calendar days, including the running day. The chart has one line per personality: daily for 7 days, Monday-start UTC weeks for 30 days. The first and current weeks can be partial; the first bucket is labelled by its first day in the selected window. The difficulty filter affects the chart and its accessible values table; the summary table keeps all three levels. Weekly and combined-level percentages use total wins divided by total matches, rather than averaging percentages. Refresh keeps the selected period and level; reopening Admin resets them.
+
+**Wire:** the optional `bots` field of `GET /api/admin/stats` is `{ window: 'utc-days', minMatches: 10, days: [{ day, personality, level, matches, playerWins }] }`. It covers the same 30 UTC days as the daily series and contains only groups with matches. It adds no account, profile, device or match identifiers. The existing `growth` and `tracking.daily` contracts are unchanged. Missing, malformed or unreadable bot data shows **Unavailable**, while a valid empty period shows **No verified bot matches**. A failed bot read leaves the other statistics available. No new tracking or retention policy is introduced; these aggregates use the existing match ledger.
 
 ## Last online per account
 

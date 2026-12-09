@@ -91,3 +91,11 @@ it('1631 an index on devices.account_id backs the per-page device count join', a
   const defs = (await pool.query<{ indexdef: string }>("SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'devices'")).rows.map(r => r.indexdef);
   expect(defs.filter(d => /\(account_id\)/.test(d))).toHaveLength(1);
 });
+
+import { accountHarness } from './account-saves-contract';
+import { seedBotMatches, sortedBotDays } from './admin-store-contract';
+it('2159 postgres counts verified bot matches per UTC day, bot personality and level', async () => {
+  const store = pgStore(pool), f = await accountHarness(store, pgAuthStore(pool));
+  const expected = await seedBotMatches(f);
+  expect(sortedBotDays(await store.admin.botMatchesPerDay(NOW))).toEqual(expected);
+});
