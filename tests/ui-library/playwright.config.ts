@@ -3,16 +3,18 @@ import { defineConfig } from '@playwright/test';
 import { playwrightPorts } from '../support/playwright-ports';
 
 const { port: PORT, workers } = playwrightPorts('ui-library');
+const outputDir = fileURLToPath(new URL('../visual/__out__/ui-library/results', import.meta.url));
 
 export default defineConfig({
   testDir: '.', testMatch: '*.spec.ts', workers, timeout: 30_000,
-  outputDir: '../visual/__out__/ui-library/results', reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'ui-library' }]],
+  outputDir, reporter: [['list'], ['../support/keep-failure-reporter.ts', { name: 'ui-library' }]],
   // No trace (#1228): a full trace added about a sixth to the run (catalog.spec.ts, chromium: 76 s to 90 s) and 5 s waits timed out under it.
   use: { baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     command: 'pnpm exec vite --config tools/ui-library/vite.config.ts',
-    env: { UI_LIBRARY_TEST: '1', UI_LIBRARY_PORT: String(PORT) },
+    // The server log lands in the output folder, which the keep reporter saves when the run fails (#2167).
+    env: { UI_LIBRARY_TEST: '1', UI_LIBRARY_PORT: String(PORT), UI_LIBRARY_SERVER_LOG: `${outputDir}/vite-server.log` },
     url: `http://127.0.0.1:${PORT}/tools/ui-library/index.html`, reuseExistingServer: false,
   },
   projects: [
