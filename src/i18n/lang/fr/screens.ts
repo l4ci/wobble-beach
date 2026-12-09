@@ -618,7 +618,7 @@ export const frScreens = {
   "screens.go.setResults": "Sets · {list}",
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} or",
-  "screens.go.firstWinGold": "Première victoire : +{n} or",
+  "screens.go.firstWinGold": "Première victoire : +{n} or",
   "screens.go.streak": "Série ×{n}",
   "screens.go.lv": "NIV.",
   "screens.go.levelUp": "Niveau supérieur !",

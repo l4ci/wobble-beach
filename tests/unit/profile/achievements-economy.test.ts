@@ -63,10 +63,11 @@ describe('gold earned', () => {
     buy(profile([...FREE_ITEMS]), st, item.id);
     expect(st.gold).toBeLessThan(500); expect(def('goldearned').val(st)).toBe(500);
   });
-  it('a settled game adds its award, boost included', () => {
+  it('a settled game adds its award and first-win bonus, boost included', () => {
     const st = newProfileStats();
     const { award, view } = settleGame(st, game('online', 0), { hour: 12, inventory: [] });
-    expect(st.goldEarned).toBe(award!.gold + (view!.levelGold ?? 0));   // level-up gold counts as earned too
+    expect(view!.firstWinGold).toBe(100);
+    expect(st.goldEarned).toBe(award!.gold + (view!.levelGold ?? 0) + 100);   // level-up and first-win gold count as earned too
   });
   it('old stats without the field start at 0, and encode unchanged until used', () => {
     const raw = JSON.stringify({ ...newProfileStats() });
