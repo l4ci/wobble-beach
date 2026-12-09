@@ -148,7 +148,8 @@ test('offset viewport keeps native controls and touch effects aligned @mobile', 
 
 test('native mobile card scrolling stays inside the app @mobile', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Native swipe injection uses Chromium CDP; WebKit card bounds and input are covered separately.');
-  await page.setViewportSize({ width: 390, height: 500 });
+  // 450 px high: without the onboarding developer note (#2163) the profile form overflows a 500 px card by only 15 px.
+  await page.setViewportSize({ width: 390, height: 450 });
   await boot(page, false);
   const card = page.locator('#cardwrap > .cv:not([hidden])');   // the card scrolls inside the panel
   expect(await card.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true);
