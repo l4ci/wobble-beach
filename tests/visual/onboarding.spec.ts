@@ -301,6 +301,27 @@ for (const size of [{ width: 844, height: 390 }, { width: 740, height: 360 }]) {
   });
 }
 
+// #2161: a new profile takes its country from the browser locale region, or none, and starts without a news backlog.
+// `languages` null: the browser's own (the emulated locale); a list replaces it, since WebKit emulates no region-less or unlisted locale.
+for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null, country: 'FR' }, { locale: 'en-US', languages: ['en'], country: 'XX' }]) {
+  test.describe(languages?.join() ?? locale, () => {
+    test.use({ locale });
+    test(`a new profile from locale ${languages?.join() ?? locale} gets country ${country} and at most one unread post @desktop @mobile`, async ({ page }) => {
+      if (languages) await page.addInitScript(list => { Object.defineProperty(Navigator.prototype, 'languages', { get: () => list }); }, languages);
+      await page.goto('/dist/index.html');
+      await expectBooted(page, '#m-onboard');
+      await page.click('#ob-new');
+      await expect(page.locator('#ob-country')).toHaveValue(country);
+      await expect(page.locator('#ob-country option').first()).toHaveAttribute('value', 'XX');   // "no country" first, then by name
+      await page.click('#ob-go'); await dismissFullscreenOffer(page);
+      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
+      const badge = page.locator('#m-news-badge');
+      if (await badge.isVisible()) await expect(badge).toHaveText('1');
+    });
+  });
+}
+
 // #2160: the welcome belongs to the main menu; the next screen closes it, so it never waits over that screen's title.
 test('the welcome toast closes on the next screen @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');

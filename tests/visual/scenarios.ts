@@ -187,6 +187,14 @@ const openSetup = async (page: Page, mode: string) => {
   await click(page, `.modebtn[data-mode="${mode}"]`);
   await tick(page, 2);
 };
+/** The running bot match as a live online one, without a channel (a send shows the own bubble and goes nowhere); like the online-end scenarios. */
+const asOnlineMatch = (page: Page) => page.evaluate(() => {
+  const { S } = window.__wbDebug!.core!.host;
+  S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing'; S.online.connectionAlive = true;
+  S.online.cosmetics[0].name = S.profile!.name; S.online.cosmetics[0].country = S.profile!.country; S.online.cosmetics[1].name = 'Ben';
+  S.playerCountries = [S.profile!.country, 'XX'];
+  window.__tick(2);   // the frame that shows the opener
+});
 const startMatch = async (page: Page, mode: string) => {
   await openSetup(page, mode);
   if (mode === '2p' && page.url().includes('/dist/')) {
@@ -905,6 +913,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, 'bot');
       await tick(page, 100);
       await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await asOnlineMatch(page);   // reactions are off against a bot (#2161): one phone player reacts only online
       await click(page, '#react-btn');
       await tick(page, 2);
     },
@@ -915,6 +924,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, 'bot');
       await tick(page, 100);
       await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await asOnlineMatch(page);   // reactions are off against a bot (#2161): one phone player reacts only online
       await click(page, '#react-btn');
       await tick(page, 2);
       await click(page, '.reaction-wheel:not([hidden]) .reaction-slot[data-slot="1"]');

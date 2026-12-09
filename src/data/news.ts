@@ -71,6 +71,9 @@ export function unreadCount(entries: readonly NewsEntry[], read: readonly string
   return entries.filter(e => !seen.has(e.id) && (since === null ? isRecent(e, now) : Date.parse(`${e.date}T00:00:00Z`) >= since)).length;
 }
 
+/** Ids a new player never needs as unread (#2161): every post except the newest. */
+export const newsBacklog = (entries: readonly NewsEntry[]): string[] => newestFirst(entries).slice(1).map(e => e.id);
+
 /** Date order: `prev` is the next older entry, `next` the next newer one; `null` at the ends or for an unknown id. */
 export function neighbours(entries: readonly NewsEntry[], id: string): { prev: NewsEntry | null; next: NewsEntry | null } {
   const order = newestFirst(entries), i = order.findIndex(e => e.id === id);

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
 import { fakeDom } from './fake-dom';
 import { t } from '../../../src/i18n';
+import { NEWS, newestFirst, unreadCount } from '../../../src/data/news';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
@@ -13,13 +14,13 @@ vi.mock('../../../src/ui/screens/profile', () => ({ renderCountrySelect: () => {
 
 /** Only the members `OnboardingPorts` declares. */
 function ports(account?: OnboardingPorts['account']) {
-  const createFromDraft = vi.fn(() => ({ name: 'Zed' })), show = vi.fn(), refreshButton = vi.fn(), render = vi.fn(), setLanguage = vi.fn(), title = vi.fn();
+  const createFromDraft = vi.fn(() => ({ name: 'Zed' })), show = vi.fn(), refreshButton = vi.fn(), render = vi.fn(), setLanguage = vi.fn(), title = vi.fn(), saveSettings = vi.fn();
   const ctx = {
     hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
-    router: { show }, home: { title }, actions: { requestTilt: vi.fn(), setLanguage }, profileActions: { createFromDraft, refreshButton },
-    query: { tiltDenied: false }, screens: { mainMenu: { render } }, account,
+    router: { show }, home: { title }, actions: { requestTilt: vi.fn(), setLanguage, saveSettings }, profileActions: { createFromDraft, refreshButton },
+    query: { tiltDenied: false }, screens: { mainMenu: { render } }, session: { newsRead: [] as string[] }, account,
   } as unknown as OnboardingPorts;
-  return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title };
+  return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title, saveSettings };
 }
 
 /** Both language selects take their options through `add`, which the generic double lacks. */
@@ -49,7 +50,7 @@ describe('onboarding mount', () => {
     screen.render();
     d.get('ob-name').fire('input', { target: { value: '  Zed  ' } });
     d.get('ob-go').fire('click');
-    expect(p.createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ name: 'Zed', color: 'Orange', country: 'DE' }));
+    expect(p.createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ name: 'Zed', color: 'Orange' }));
     expect(p.show).toHaveBeenCalledWith('m-step1');
     expect(p.title).toHaveBeenCalledOnce();
     expect(p.refreshButton).toHaveBeenCalledOnce();
@@ -57,6 +58,36 @@ describe('onboarding mount', () => {
     expect(screen.previewColor).toBeNull();
     // The welcome belongs to the main menu: it closes on the next screen (#2160).
     expect(screenToast).toHaveBeenCalledWith(expect.any(String), d.get('m-step1'));
+  });
+
+  describe('defaults of a new profile (#2161)', () => {
+    function created(languages: readonly string[], newsRead: string[] = []) {
+      vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+      vi.stubGlobal('navigator', { languages, language: languages[0] ?? '' });
+      const d = fakeDom(), p = ports();
+      Object.assign(p.ctx, { session: { newsRead } });
+      withLanguageSelect(d);
+      mountOnboarding(d.root, p.ctx).render();
+      d.get('ob-go').fire('click');
+      return p;
+    }
+    it('takes the country from the browser locale region when the list has it', () => {
+      expect(created(['fr-FR', 'en']).createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ country: 'FR' }));
+      expect(created(['en-US']).createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ country: 'US' }));
+    });
+    it('gives no country without a known region, never Germany by default', () => {
+      expect(created(['en']).createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ country: 'XX' }));
+      expect(created(['lb-LU']).createFromDraft).toHaveBeenCalledWith(expect.objectContaining({ country: 'XX' }));
+    });
+    it('marks the news backlog read, so only the newest post can count as unread', () => {
+      const newsRead = ['v0-11-0'], p = created(['en'], newsRead);
+      const newest = newestFirst(NEWS)[0].id;
+      expect(newsRead).not.toContain(newest);
+      expect(new Set(newsRead)).toEqual(new Set(NEWS.filter(e => e.id !== newest).map(e => e.id)));
+      expect(newsRead).toHaveLength(NEWS.length - 1);
+      expect(unreadCount(NEWS, newsRead, Date.parse(`${NEWS.at(-1)!.date}T12:00:00Z`))).toBeLessThanOrEqual(1);
+      expect(p.saveSettings).toHaveBeenCalledOnce();
+    });
   });
 
   describe('start screen', () => {
