@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { dismissFullscreenOffer } from './menu-entry';
+import { dismissFullscreenOffer, openPlay } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 
 // A controlled VisualViewport event stream isolates toolbar/keyboard/rotation ordering.
@@ -78,7 +78,7 @@ test('repeated mobile rotation keeps a tilt match, score and native tap coordina
   await boot(page, false);
   await page.locator('#ob-dev').getByRole('button', { name: /Tilt|Neigung/ }).click();
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
-  await page.locator('#m-playbig').click();
+  await openPlay(page);
   await page.locator('.modebtn[data-mode="bot"]').click();
   await page.locator('#m-play').click();
   await page.evaluate(() => { window.__tick(200); window.__wbDebug!.setScore([3, 2]); });
@@ -120,7 +120,7 @@ test('offset viewport keeps native controls and touch effects aligned @mobile', 
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await boot(page);
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
-  await page.locator('#m-playbig').click();
+  await openPlay(page);
   await page.locator('.modebtn[data-mode="bot"]').click();
   await page.locator('#m-play').click();
   await viewport(page, 320, 600, 24, 60);
@@ -168,7 +168,7 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await boot(page);
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
-  await page.locator('#m-playbig').click();
+  await openPlay(page);
   await page.locator('.modebtn[data-mode="bot"]').click();
   await page.locator('#m-play').click();
   await page.evaluate(() => window.__tick(200));

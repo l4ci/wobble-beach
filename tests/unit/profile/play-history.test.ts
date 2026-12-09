@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, decodeSettings, encodeSettings } from '../../../src/storage/settings-codec';
-import { quickPlayModes, recordPlay } from '../../../src/profile/play-history';
+import { firstMatchDue, quickPlayModes, recordPlay } from '../../../src/profile/play-history';
 
 const history = (lastPlayedMode: ReturnType<typeof defaultSettings>['lastPlayedMode'], playCounts = {}) => ({ ...defaultSettings(), lastPlayedMode, playCounts: { ...defaultSettings().playCounts, ...playCounts } });
 
@@ -51,5 +51,18 @@ describe('quick play history', () => {
     st.playCounts.online = Number.MAX_SAFE_INTEGER;
     recordPlay(st, 'online');
     expect(st.playCounts.online).toBe(Number.MAX_SAFE_INTEGER);
+  });
+});
+
+describe('first match of a new player (#2160)', () => {
+  const player = (firstMatch: 'due' | 'playing' | null = 'due', purist = false) => ({ firstMatch, purist, profile: { id: 'p' } });
+  it('is due after onboarding until the first match starts', () => {
+    expect(firstMatchDue(player())).toBe(true);
+  });
+  it('is over once that match started, and never due without onboarding, in Purist or without a profile', () => {
+    expect(firstMatchDue(player('playing'))).toBe(false);
+    expect(firstMatchDue(player(null))).toBe(false);
+    expect(firstMatchDue(player('due', true))).toBe(false);
+    expect(firstMatchDue({ ...player(), profile: null })).toBe(false);
   });
 });

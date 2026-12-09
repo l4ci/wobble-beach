@@ -101,8 +101,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const owned = (i: CosmeticItem) => s.profile!.inventory.includes(i.id);
   const unbought = (g: ShopGroup): CosmeticItem[] => g.items.filter(i => !owned(i));
   /**
-   * The empty state of a fully bought tab, set section or whole shop (#1967, #2071): the shopping-bag icon over the own-everything line.
-   * A whole tab announces it once (`live`); a set section does not, since several sections of one view may be empty.
+   * The empty state of a fully bought tab or whole shop (#1967, #2071): the shopping-bag icon over the own-everything line.
    */
   const ownAllHtml = (live: boolean, text = t('screens.shop.ownAll')): string =>
     `<div class="shop-empty"${live ? ' role="status"' : ''}><span class="shop-empty-ic" aria-hidden="true">${icon('mark:shopping', marks)}</span><p>${esc(text)}</p></div>`;
@@ -217,14 +216,16 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     return [setName(o), ...parts, t('screens.shop.setPrice', { price: gold(o.price), full: gold(o.fullPrice) }),
       ...save > 0 ? [t('screens.shop.setSave', { gold: gold(save) })] : [], ...note ? [note] : []].join(', ');
   }
-  /** The Sets view's sections (#1734) over every offered set, so a category of complete sets keeps its heading; `shown` drops complete sets unless the setting shows them (#1967). */
+  /** The Sets view's visible sections: hide complete sets unless the setting shows them (#1967), then drop empty categories (#2157). */
   function setView(): { section: SetSection<SetOffer>; shown: SetOffer[] }[] {
-    return setSections(setOffers(), o => o.set, seasons()).map(section => ({ section, shown: section.entries.filter(o => s.showOwnedInShop || !o.complete) }));
+    return setSections(setOffers(), o => o.set, seasons())
+      .map(section => ({ section, shown: section.entries.filter(o => s.showOwnedInShop || !o.complete) }))
+      .filter(v => v.shown.length);
   }
   /** The selectable set cards in display order: a purchase hands focus to a neighbour from this list. */
   const setOrder = (): string[] => setView().flatMap(v => v.shown.filter(o => !o.complete).map(o => SET_PART + o.set.id));
-  /** Jump chips only for sections with a card left (#1967 AC-4). */
-  const jumpCategories = (): SetCategory[] => setView().filter(v => v.shown.length).map(v => v.section.category);
+  /** Jump chips follow the visible sections (#2157). */
+  const jumpCategories = (): SetCategory[] => setView().map(v => v.section.category);
   const selectedSet = (offers: readonly SetOffer[]): SetOffer | undefined => offers.find(o => !o.complete && sel?.part === SET_PART + o.set.id);
 
   function statusText(group: ShopGroup): string {
@@ -306,9 +307,9 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!chosen) sel = null;
     renderItemBar($('shop-foot'), chosen ? setFootView(chosen) : null, BAR_IDS);
     $('shop-status').textContent = chosen ? setStatusText(chosen) : '';
-    // A section that hiding left empty keeps its heading, marked so the scroll spy skips it, over the own-everything line (#1967).
+    // Finished categories leave the view; buying the last offered set hands over to another tab in render (#2157).
     $('shop-grid').innerHTML = view.map(({ section: sec, shown }) =>
-      `<h2 class="shop-sec" id="${setSectionId(sec.category)}"${shown.length ? '' : ' data-empty=""'}>${esc(t(setCategoryKey(sec.category)))}</h2>${shown.length ? shown.map(setCardHtml).join('') : ownAllHtml(false)}`).join('');
+      `<h2 class="shop-sec" id="${setSectionId(sec.category)}">${esc(t(setCategoryKey(sec.category)))}</h2>${shown.map(setCardHtml).join('')}`).join('');
     renderJumps(jumpCategories());
     paintThumbs();
     syncCountdown();
@@ -347,7 +348,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   el.addEventListener('scroll', () => {
     const row = $('shop-setcats'); if (tab !== SETS_TAB || row.hidden) return;
     if (pinned) { pinned = false; return; }   // the jump's own scroll: the chosen chip stays, also for a last section too short to reach the row
-    const edge = jumpEdge() + 8, headings = [...el.querySelectorAll<HTMLElement>('#shop-grid .shop-sec:not([data-empty])')];
+    const edge = jumpEdge() + 8, headings = [...el.querySelectorAll<HTMLElement>('#shop-grid .shop-sec')];
     const inView = headings.filter(h => h.getBoundingClientRect().top <= edge).at(-1) ?? headings[0];
     const id = inView?.id.slice('shop-setsec-'.length) as SetCategory | undefined;
     if (!id || id === jump) return;

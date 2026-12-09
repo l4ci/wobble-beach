@@ -278,7 +278,14 @@ for (const signedIn of [false, true]) {
         if (!signedIn) {
           await context.clearCookies();
           // The browser has lost its session: the app notices on its next read and drops the account scope. Let that settle before the link arrives.
+          // Dropping the scope reloads the app (the 401 on /api/account signs out, then bootstrap's `location.reload()`).
+          // Wait for that second load: an evaluate still running in the old document dies with it (#2155).
+          let loads = 0;
+          const counted = (): void => { loads++; };
+          page.on('load', counted);
           await page.goto('/');
+          await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
+          page.off('load', counted);
           await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope), { timeout: 15_000 }).toBeNull();
         }
         await page.goto('about:blank');

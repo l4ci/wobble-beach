@@ -211,3 +211,24 @@ for (const input of ['pad', 'tilt'] as const) test(`fixed setting leaves ${input
   expect(fixed).toEqual(await hintRects(other));
   expect(fixed.left.y + fixed.left.height).not.toBeCloseTo(await anchorBottom(page), 1);
 });
+
+// #2160: a new player's first match keeps the hint until the first ball touch, both keyboard boxes on the own (left) half.
+test('first match after onboarding holds the hint on the own half @desktop', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/dist/index.html');
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
+  await page.locator('#ob-new').click();
+  await page.locator('#ob-go').click();
+  await page.locator('#m-playbig').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await page.clock.runFor(3500);
+  const hint = page.locator('#ctrlhint');
+  await expect(hint).toHaveClass(/\bheld\b/);
+  await expect(hint).not.toHaveClass(/\boff\b/);
+  const viewport = page.viewportSize()!;
+  const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+  expect(right.x + right.width).toBeLessThan(viewport.width / 2);
+  // The welcome toast closed with the screen change to the match.
+  await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+});

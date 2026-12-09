@@ -73,7 +73,7 @@ docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs 
 
 ## Economy reconciliation report
 
-`economy-report` compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run; another `--baseline` run keeps every stored row and only adds new profiles. Commands in `/srv/wobble-beach/repo` (flags: `--baseline`, `--late`, `--write-late`, each with optional `--json`; at most one of the three):
+`economy-report` compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run; another `--baseline` run keeps every stored row and only adds new profiles. Commands in `/srv/wobble-beach/repo` (`node dist/economy-report.mjs [--baseline] [--json]`):
 
 ```sh
 # Store the baseline (only adds profiles that have none).
@@ -92,7 +92,6 @@ Per line: `client` is the change in the save, `server` the sum of ledger rows af
 - `achievement-gap`: achievement tiers in `achClaims` since the baseline without a server booking, with their gold.
 - `quest-settled`: quest rows without `request_id`, booked at settlement before #1501. Their gold is in `server`.
 - `held`: held gold or XP (#1445). Not in the shadow balance but counted in `server`, since the client pays held matches locally. Alone it creates no line; on a differing line it only names the amount.
-- `late`, `late-written`, `late-unopened`: rows after an economy rollback. They appear only with `--late`, never in the report without the flag; before a rollback they do not exist. `late`: not yet in the save; `late-written`: entered by `--write-late`; `late-unopened`: profile without opening (first synced while the switch was on); never written back, not even by hand (decision on #1544). There will be no economy rollback (maintainer, 2026-12-08), so these labels stay empty.
 - `unexplained`: the rest that no label explains.
 
 Judge the `unexplained` lines first. The report computes level gold in the client's level frame: from the baseline `rewardLevel` up to the level from baseline XP plus server XP. The shadow ledger's `level` rows do not count, because its balance started at zero. The client grants milestone items of these levels itself (#1529); they count in `server` under inventory like purchases.

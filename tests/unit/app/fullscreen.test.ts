@@ -28,6 +28,15 @@ function fixture(prefixed = false, displayMode = 'browser') {
 }
 
 describe('page fullscreen wrapper', () => {
+  it('defers the offer without consuming it until a new player started the first match (#2160)', () => {
+    const f = fixture();
+    Object.assign(f.offerContext, { firstMatch: true });
+    expect(f.full.offerDue).toBe(false);
+    f.full.shown();
+    expect(f.settings.fullscreenOffered).toBeUndefined();
+    Object.assign(f.offerContext, { firstMatch: false });
+    expect(f.full.offerDue).toBe(true);
+  });
   it.each([true, false])('defers the offer without consuming it during room URLs and their online flow (supported: %s)', async supported => {
     const f = fixture(); f.doc.fullscreenEnabled = supported;
     for (const url of ['https://beach.test/en/?room=ABCD', 'https://beach.test/en/?room=ABCD&invite=friend#/play/online']) {
