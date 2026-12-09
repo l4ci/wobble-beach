@@ -29,6 +29,8 @@ export interface LineSeries {
   style: ChartStyle;
   /** One value per day of the spec; null: no data for that day. */
   values: readonly (number | null)[];
+  /** Optional sample counts or units, used by the table and pointer readout. */
+  valueLabels?: readonly string[];
   /** The legend offers a button that shows or hides this series. */
   toggle?: boolean;
   hidden?: boolean;
@@ -41,6 +43,8 @@ export interface LineChartSpec {
   days: readonly string[];
   /** null: the server did not deliver this data. */
   series: readonly LineSeries[] | null;
+  /** Custom empty state retains the legend and accessible value table. */
+  emptyText?: string;
 }
 
 export const CHART_DEFAULT_WIDTH = 560;
@@ -51,8 +55,8 @@ const dayDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const shortDay = (day: string) => dayDate(day).toLocaleDateString(getLang(), { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 export const fullDay = (day: string): string => dayDate(day).toLocaleDateString(getLang(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 /** The text shown instead of a chart: Unavailable (no data delivered) or the empty text (nothing recorded). */
-export const chartState = (kind: 'unavailable' | 'empty'): string =>
-  `<p class="chart-state" data-chart-${kind}>${esc(t(kind === 'unavailable' ? 'admin.unavailable' : 'admin.chart.empty'))}</p>`;
+export const chartState = (kind: 'unavailable' | 'empty', text?: string): string =>
+  `<p class="chart-state" data-chart-${kind}>${esc(text ?? t(kind === 'unavailable' ? 'admin.unavailable' : 'admin.chart.empty'))}</p>`;
 
 function niceStep(max: number): number {
   const raw = max / 3, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
@@ -85,6 +89,12 @@ function scale(spec: LineChartSpec): { step: number; top: number } {
 }
 const value = (v: number | null | undefined): number | null => v === null || v === undefined || !Number.isFinite(v) ? null : v;
 
+/** One label for both the screen-reader table and pointer readout. */
+function valueLabel(series: LineSeries, index: number): string {
+  const n = value(series.values[index]);
+  return series.valueLabels?.[index] ?? (n === null ? t('admin.chart.noData') : chartNumber(n));
+}
+
 function legend(spec: LineChartSpec): string {
   const items = (spec.series ?? []).map(s => s.toggle
     ? `<li><button type="button" class="chart-legend-btn" data-chart-toggle="${esc(s.id)}" aria-pressed="${!s.hidden}">${lineSwatch(s.style)}${esc(s.label)}</button></li>`
@@ -93,9 +103,9 @@ function legend(spec: LineChartSpec): string {
 }
 
 function table(spec: LineChartSpec): string {
-  const cols = shown(spec), cell = (v: number | null | undefined) => { const n = value(v); return `<td>${esc(n === null ? t('admin.chart.noData') : chartNumber(n))}</td>`; };
+  const cols = shown(spec);
   const head = `<tr><th scope="col">${esc(t('admin.chart.day'))}</th>${cols.map(s => `<th scope="col">${esc(s.label)}</th>`).join('')}</tr>`;
-  const rows = spec.days.map((day, i) => `<tr><th scope="row">${esc(fullDay(day))}</th>${cols.map(s => cell(s.values[i])).join('')}</tr>`).join('');
+  const rows = spec.days.map((day, i) => `<tr><th scope="row">${esc(fullDay(day))}</th>${cols.map(s => `<td>${esc(valueLabel(s, i))}</td>`).join('')}</tr>`).join('');
   return `<div class="sr-only"><table><caption>${esc(spec.title)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
 
@@ -103,7 +113,8 @@ function table(spec: LineChartSpec): string {
 export function lineChartHtml(spec: LineChartSpec, width: number): string {
   if (!spec.series) return chartState('unavailable');
   const recorded = spec.series.some(s => s.values.some(v => value(v) !== null));
-  if (!spec.days.length || !recorded) return chartState('empty');
+  if (!spec.days.length || !recorded) return chartState('empty', spec.emptyText)
+    + (spec.emptyText === undefined ? '' : legend(spec) + table(spec));
   const { step, top } = scale(spec), g = geometry(spec, width, top), plotTop = 12, plotHeight = H - plotTop - 26;
   const y = (v: number) => plotTop + plotHeight - v / top * plotHeight, f = (v: number) => v.toFixed(1);
   let out = '';
@@ -175,8 +186,7 @@ export function mountLineChart(host: HTMLElement, spec: LineChartSpec, onToggle?
       const i = Math.max(0, Math.min(g.n - 1, g.n > 1 ? Math.round((x - g.left) / g.plotWidth * (g.n - 1)) : 0));
       guide.setAttribute('x1', g.x(i).toFixed(1)); guide.setAttribute('x2', g.x(i).toFixed(1)); guide.setAttribute('visibility', 'visible');
       tip.innerHTML = `<b>${esc(fullDay(spec.days[i]))}</b>` + shown(spec).map(s => {
-        const v = value(s.values[i]);
-        return `<span><i style="background:${s.style.color}"></i>${esc(s.label)}: ${esc(v === null ? t('admin.chart.noData') : chartNumber(v))}</span>`;
+        return `<span><i style="background:${s.style.color}"></i>${esc(s.label)}: ${esc(valueLabel(s, i))}</span>`;
       }).join('');
       tip.hidden = false;
       const px = g.x(i) * box.width / width, room = host.clientWidth - tip.offsetWidth;
