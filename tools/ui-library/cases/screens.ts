@@ -532,7 +532,7 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
 }
 const onboardingCase: LibraryCase = {
   ...decl('onboarding'), title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
-  description: `First-run card on a tilt-capable touch device: the start screen with both logos, a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
   owners: ['m-onboard'],
   obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
@@ -540,7 +540,8 @@ const onboardingCase: LibraryCase = {
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
     { state: 'start', selector: '#ob-explanation', text: () => t('screens.onboard.explanation') },
-    { state: 'start', selector: '#ob-start-lang', also: '#m-brand:not([hidden])[inert] .logo[role="img"]' },
+    // The card carries the only logo: no home brand, version or tagline behind it, and the card is centred (#2166).
+    { state: 'start', selector: '#ob-start-lang', also: '#ob-start .ob-brand .logo[role="img"]', absent: '#m-brand:not([hidden])' },
     { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading' },
     // Imprint and privacy before any profile exists (#1378): the row sits outside the inner views, so every step shows it.
     { state: 'start', selector: '#m-onboard > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('start') },
