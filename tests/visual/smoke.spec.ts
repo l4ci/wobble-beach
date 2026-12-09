@@ -1,5 +1,5 @@
 import { dismissDueFullscreenOffer } from '../support/first-match';
-import { seedPage } from './boot-page';
+import { bootPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { diffPng } from './compare';
 import { collectErrors } from './errors';
@@ -678,9 +678,7 @@ for (const available of [true, false]) {
 test('tilt sensitivity changed in pause affects the running match @mobile', async ({ page }) => {
   await tiltCapability(page);
   // A fixed RNG needs a pinned ball: choosing a different random style would otherwise loop.
-  await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic' });
-  await page.goto(BUILD + '?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  await bootPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic', url: BUILD + '?wbdebug=1' });
   await page.evaluate(() => window.__tick(5));
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
