@@ -3,7 +3,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 22;
-export const LINE_STATES = ['one-series', 'several-series', 'toggles', 'gaps', 'one-point', 'all-zero', 'empty', 'unavailable', 'long-labels', 'phone', 'readout', 'locale-en'] as const;
+export const LINE_STATES = ['one-series', 'several-series', 'toggles', 'gaps', 'one-point', 'all-zero', 'empty', 'unavailable', 'long-labels', 'phone', 'readout', 'formatted-values', 'formatted-empty', 'locale-en'] as const;
 export const PIE_STATES = ['data', 'one-slice', 'all-zero', 'unavailable', 'long-labels', 'phone', 'locale-en'] as const;
 export const caseDecls = [
   kase('line-chart', ...LINE_STATES),

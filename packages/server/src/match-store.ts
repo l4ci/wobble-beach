@@ -1,3 +1,5 @@
+import { seriesStart, utcDay } from './admin-store';
+import type { AdminBotDay } from '@wobble/shared';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { isMatchRejectReason, isMatchVoidReason, weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
@@ -574,7 +576,7 @@ export function memoryMatchStore(
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
   /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
   fenced: (accountId: string) => boolean = () => false,
-): MatchStore {
+): MatchStore & { botMatchesPerDay(now: number): Promise<AdminBotDay[]> } {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
   const careerWins = (accountId: string, profileId: string, earned = false): string[] => [...tickets.values()]
@@ -631,6 +633,20 @@ export function memoryMatchStore(
     return { kind: 'ok', ticket: copyTicket(row) };
   };
   return {
+    async botMatchesPerDay(now) {
+      const days = new Map<string, AdminBotDay>();
+      const start = seriesStart(now);
+      for (const t of tickets.values()) {
+        // Local bot verification stores its result and closedAt together, matching match_results.verified_at.
+        if (t.mode !== 'bot' || t.status !== 'settled' || !t.result || t.accountId === null || fenced(t.accountId)
+          || t.closedAt === null || t.closedAt < start || t.closedAt > now) continue;
+        const day = utcDay(t.closedAt), personality = t.rules.personality?.[1] ?? 'classic', level = t.rules.level;
+        const key = `${day}:${personality}:${level}`, row = days.get(key) ?? { day, personality, level, matches: 0, playerWins: 0 };
+        row.matches++; if (t.result.winner === 0) row.playerWins++;
+        days.set(key, row);
+      }
+      return [...days.values()];
+    },
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {
       return guard(proof, device, () => {

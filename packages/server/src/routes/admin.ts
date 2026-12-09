@@ -1,4 +1,4 @@
-import { ROUTES, type AdminStats } from '@wobble/shared';
+import { ADMIN_BOT_MIN_MATCHES, ROUTES, type AdminStats } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../app';
 import { parseAdminAccountCursor } from '../admin-accounts';
@@ -27,9 +27,9 @@ export function adminRoutes(app: FastifyInstance, deps: AppDeps, roomStats: (now
     if (!session.isAdmin) throw new AuthError(403, 'forbidden');
     const now = app.now();
     try {
-      const [accounts, rest, rooms, tracking, newAccounts, newDevices] = await Promise.all([deps.auth!.store.stats(now), deps.store.admin.stats(now), roomStats(now), trackingStats(now).catch(() => ({ coverage: 'unavailable' as const })), deps.auth!.store.accountsPerDay(now), deps.store.admin.devicesPerDay(now)]);
+      const [accounts, rest, rooms, tracking, newAccounts, newDevices, botDays] = await Promise.all([deps.auth!.store.stats(now), deps.store.admin.stats(now), roomStats(now), trackingStats(now).catch(() => ({ coverage: 'unavailable' as const })), deps.auth!.store.accountsPerDay(now), deps.store.admin.devicesPerDay(now), deps.store.admin.botMatchesPerDay(now).catch(() => undefined)]);
       const growth = { window: 'utc-days' as const, days: growthDays(now, newAccounts, newDevices) };
-      const result: AdminStats = { asOf: new Date(now).toISOString(), accounts, ...rest, rooms, tracking, growth };
+      const result: AdminStats = { asOf: new Date(now).toISOString(), accounts, ...rest, rooms, tracking, growth, ...(botDays === undefined ? {} : { bots: { window: 'utc-days' as const, minMatches: ADMIN_BOT_MIN_MATCHES, days: botDays } }) };
       return result;
     } catch {
       return reply.code(503).send({ error: 'stats-unavailable' });

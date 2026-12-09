@@ -143,3 +143,29 @@ it('995 applies live admin checks, readiness and shared auth limits to every pag
   expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(200);
   expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(429);
 });
+
+import { ADMIN_BOT_MIN_MATCHES } from '@wobble/shared';
+import { accountHarness } from './account-saves-contract';
+import { NOW, seedBotMatches, sortedBotDays } from './admin-store-contract';
+describe('2159 bot matches per UTC day, personality and level', () => {
+  it('serves counts of verified bot tickets only, with no ids', async () => {
+    const f = await fixture(); f.advance(NOW - f.now());
+    const expected = await seedBotMatches(await accountHarness(f.store, f.auth));
+    const admin = await f.login('admin@example.com', true);
+    const r = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toHaveProperty('bots');
+    const bots = r.json().bots;
+    expect({ ...bots, days: sortedBotDays(bots.days) }).toEqual({ window: 'utc-days', minMatches: ADMIN_BOT_MIN_MATCHES, days: expected });
+    expect(JSON.stringify(bots)).not.toMatch(/wall-win|career|event|sunny|"pa"|accountId|profileId|ticketId/);
+    expect(r.json().growth.days).toHaveLength(30);
+  });
+  it('omits only the bot section when its read fails', async () => {
+    const f = await fixture(), admin = await f.login('admin@example.com', true);
+    f.store.admin.botMatchesPerDay = async () => { throw new Error('unavailable'); };
+    const r = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).not.toHaveProperty('bots');
+    expect(r.json()).toMatchObject({ accounts: { total: 1 }, growth: { window: 'utc-days' } });
+  });
+});
