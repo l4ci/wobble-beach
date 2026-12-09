@@ -19,7 +19,7 @@ export const frMenu = {
   "participant.country.say": "pays : {country}",
   "participant.country.say.unknown": "pays inconnu",
   "menu.main.tagline.lan": "réservé aux vétérans des LAN",
-  "menu.main.tagline.free": "comme une drogue, mais gratuit",
+  "menu.main.tagline.free": "gratuit, ça ne coûte que du sommeil",
   "menu.main.tagline.again": "impossible de décrocher",
   "menu.main.tagline.gg": "gg wp ez",
   "menu.main.tagline.set": "encore un petit set",

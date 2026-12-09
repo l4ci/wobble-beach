@@ -22,7 +22,7 @@ export const daMenu = {
   'participant.country.say.unknown': "land ukendt",
   // main menu
   'menu.main.tagline.lan': "kun for erfarne LAN-gamere",
-  'menu.main.tagline.free': "som crack, bare gratis",
+  'menu.main.tagline.free': "gratis, koster kun søvn",
   'menu.main.tagline.again': "kan ikke stoppe, vil ikke stoppe",
   'menu.main.tagline.gg': "gg wp ez",
   'menu.main.tagline.set': "bare ét sæt til",

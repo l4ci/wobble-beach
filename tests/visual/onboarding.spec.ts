@@ -3,6 +3,7 @@ import { dismissFullscreenOffer } from './menu-entry';
 import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
+import { languageOptions } from './settings-lang';
 
 test.use({ locale: 'de-DE' });
 
@@ -24,7 +25,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.click('#ob-new');
   const language = page.getByRole('combobox', { name: 'Sprache', exact: true });
   await expect(language).toHaveValue('de');
-  await expect(language.locator('option')).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
+  await expect(language.locator('option')).toHaveText(languageOptions('de'));
   await page.fill('#ob-name', '  Draft name  ');
   await page.selectOption('#ob-country', 'FR');
   await page.locator('#ob-color').getByRole('button', { name: 'Gelb', exact: true }).click();
@@ -136,14 +137,14 @@ test('onboarding opens on a start screen with the logo and two choices @desktop 
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ob-start')).toBeVisible();
   await expect(page.locator('#ob-start').getByRole('img', { name: 'Wobble Beach' })).toBeVisible();
-  await expect(page.locator('#ob-new')).toHaveText('Neu hier');
+  await expect(page.locator('#ob-new')).toHaveText('Jetzt spielen');
   await expect(page.locator('#ob-login')).toHaveText('Schon ein Konto - anmelden');
   await expect(page.locator('#ob-profile')).toBeHidden();
   await expect(page.locator('#ob-loginview')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBeNull();
 });
 
-test('New here opens the profile form and Back returns to the start screen @desktop @mobile', async ({ page }) => {
+test('Play now opens the profile form and Back returns to the start screen @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
   await page.click('#ob-new');
   await expect(page.locator('#ob-profile')).toBeVisible();
@@ -211,7 +212,7 @@ test('start explains the game, translates the brand and carries language into th
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('#ob-start-lang')).toHaveValue('en');
   await expect(page.locator('#ob-explanation')).toContainText('Beach volleyball');
-  await expect(page.locator('#ob-new')).toHaveText('New here');
+  await expect(page.locator('#ob-new')).toHaveText('Play now');
   await expect(page.locator('#ob-login')).toHaveText('Already have an account - login');
   await expect(tagline).toHaveText('only for experienced LAN gamers');
   await expect(page.locator('label[for="ob-start-lang"]')).toHaveText('Language');

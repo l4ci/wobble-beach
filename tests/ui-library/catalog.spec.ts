@@ -9,6 +9,7 @@ import { fr } from '../../src/i18n/lang/fr';
 import { it as itLang } from '../../src/i18n/lang/it';
 import { pl } from '../../src/i18n/lang/pl';
 import { tr } from '../../src/i18n/lang/tr';
+import { languageOptions } from '../visual/settings-lang';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
@@ -58,9 +59,9 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
         await frame.locator('body').screenshot({ path: test.info().outputPath(`${id}-${locale}-${viewport}.png`), animations: 'disabled' });
       }
       await expect(frame.locator('#l-lang')).toHaveText(({ es: 'Idioma', it: 'Lingua', pl: 'Język', fr: 'Langue', tr: 'Dil', da: 'Sprog' })[locale]);
-      await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(({ es: 'Spanish / Español', it: 'Italian / Italiano', pl: 'Polish / Polski', fr: 'French / Français', tr: 'Turkish / Türkçe', da: 'Danish / Dansk' })[locale]);
+      await expect(frame.locator('#c-lang [role="combobox"]')).toHaveText(({ es: 'Español', it: 'Italiano', pl: 'Polski', fr: 'Français', tr: 'Türkçe', da: 'Dansk' })[locale]);
       await frame.locator('#c-lang [role="combobox"]').click();
-      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(languageOptions(locale));
       await frame.locator('#c-lang [role="combobox"]').press('Escape');
       await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
       await expect(page.locator('#preview-state')).toHaveText('Rendered');
@@ -68,7 +69,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(page).toHaveURL(new RegExp(`locale=${locale}`));
       frame = await openCase(page, 'settings-default', `&verify=off&locale=${locale}&viewport=${viewport}`);
       await frame.locator('#c-lang [role="combobox"]').click();
-      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
+      await expect(frame.locator('#c-lang [role="option"]')).toHaveText(languageOptions(locale));
     });
   }
 }

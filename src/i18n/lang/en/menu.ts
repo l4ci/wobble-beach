@@ -24,7 +24,7 @@ export const enMenu = {
 
   // main menu
   'menu.main.tagline.lan': 'only for experienced LAN gamers',
-  'menu.main.tagline.free': 'like crack, but free',
+  'menu.main.tagline.free': 'free, except for your sleep',
   'menu.main.tagline.again': 'can’t stop won’t stop',
   'menu.main.tagline.gg': 'gg wp ez',
   'menu.main.tagline.set': 'just one more set',

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
 import { fakeDom } from './fake-dom';
-import { t } from '../../../src/i18n';
+import { loadLang, setLang, t } from '../../../src/i18n';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
@@ -23,7 +23,7 @@ function ports(account?: OnboardingPorts['account']) {
 
 /** Both language selects take their options through `add`, which the generic double lacks. */
 function withLanguageSelect(d: ReturnType<typeof fakeDom>) {
-  for (const id of ['ob-start-lang', 'ob-lang']) Object.assign(d.get(id), { add: vi.fn() });
+  for (const id of ['ob-start-lang', 'ob-lang']) Object.assign(d.get(id), { add: vi.fn(), options: [] });
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,6 +56,22 @@ describe('onboarding mount', () => {
     expect(screen.previewColor).toBeNull();
   });
 
+  it('keeps the developer note and the legal notice off the onboarding; the legal links stay (#2163)', async () => {
+    vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+    await loadLang('en'); setLang('en');
+    try {
+      const d = fakeDom(), p = ports();
+      withLanguageSelect(d);
+      let markup = '';
+      const insert = d.root.insertAdjacentHTML.bind(d.root);
+      d.root.insertAdjacentHTML = (position, html) => { markup += html; insert(position, html); };
+      mountOnboarding(d.root, p.ctx).render();
+      expect(markup).not.toContain('screens.onboard.note');
+      expect(d.get('ob-legal').innerHTML).toContain(t('legal.imprint'));
+      expect(d.get('ob-legal').innerHTML).not.toContain(t('legal.notice'));
+    } finally { setLang('de'); }
+  });
+
   describe('start screen', () => {
     function mounted(account?: OnboardingPorts['account']) {
       vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
@@ -68,7 +84,7 @@ describe('onboarding mount', () => {
     const email = (d: ReturnType<typeof fakeDom>, value: string, valid = true) => Object.assign(d.get('ob-email'), { value, checkValidity: () => valid });
     const submit = (d: ReturnType<typeof fakeDom>) => { const preventDefault = vi.fn(); d.get('ob-login-form').fire('submit', { preventDefault }); return preventDefault; };
 
-    it('offers both choices and opens the profile form from "New here"', () => {
+    it('offers both choices and opens the profile form from "Play now"', () => {
       const { d, flags } = mounted();
       d.get('ob-new').fire('click');
       expect(flags()).toEqual({ start: true, profile: false, login: true });

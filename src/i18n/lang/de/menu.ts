@@ -22,7 +22,7 @@ export const deMenu = {
 
   // main menu
   'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',
-  'menu.main.tagline.free': 'wie Crack, nur gratis',
+  'menu.main.tagline.free': 'kostet nichts außer Schlaf',
   'menu.main.tagline.again': 'kann nicht aufhören, will nicht aufhören',
   'menu.main.tagline.gg': 'gg wp ez',
   'menu.main.tagline.set': 'nur noch ein Satz',
