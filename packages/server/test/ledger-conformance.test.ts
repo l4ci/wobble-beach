@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, idleSides, newProfileStats, resimulate, settleSide, type CanonicalOutcome } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
@@ -91,7 +91,6 @@ describe('shadow ledger conformance through the match route', () => {
     let now = 10_000_000, seed = 1;
     const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
-    closers.push(() => app.close());
     const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const account = async (name: string, profileId: string) => {
       const a = await login(app, store, auth.token, name);
@@ -119,16 +118,19 @@ describe('shadow ledger conformance through the match route', () => {
       }
       return true;
     };
-    return { store, account, play };
+    return { store, account, play, post, close: () => app.close() };
   }
 
-  it('a fresh profile per fixture: the booked balance equals settleSide on a fresh client profile, both seats online', async () => {
-    const r = await setup();
-    let played = 0;
-    for (const [i, fx] of fixtures.filter(f => f.rules.mode !== 'bots').entries()) {
+  // One test per fixture on one shared server (#2180): booking every fixture in a single test ran near vitest's 5 s default.
+  describe('a fresh profile per fixture: the booked balance equals settleSide on a fresh client profile, both seats online', () => {
+    const routed = fixtures.filter(f => f.rules.mode !== 'bots');
+    let r: Awaited<ReturnType<typeof setup>>;
+    beforeAll(async () => { r = await setup(); });
+    afterAll(async () => { await r.close(); });
+
+    it.each(routed.map((fx, i) => [fx.name, fx, i] as const))('%s', async (_name, fx, i) => {
       const a = await r.account(`fresh-a${i}`, 'pa'), b = await r.account(`fresh-b${i}`, 'pb');
-      if (!(await r.play(fx, a, 'pa', b, 'pb'))) continue;
-      played++;
+      if (!(await r.play(fx, a, 'pa', b, 'pb'))) return;
       const o = outcomeOf(fx);
       for (const [side, acc, p] of [[0, a, 'pa'], [1, b, 'pb']] as const) {
         if (side === 1 && fx.rules.mode !== 'online') continue;
@@ -136,12 +138,25 @@ describe('shadow ledger conformance through the match route', () => {
         settleSide(st, o, side, { hour: 12, inventory: [] });
         expect(await r.store.ledger.balance(acc.id, p), `${fx.name} side ${side}`).toEqual(balanceOf(st));
       }
-    }
-    expect(played).toBeGreaterThanOrEqual(5);
+    });
+
+    // A fixture whose rules the route refuses is not booked above; this keeps at least five of them booked (a ticket issued is
+    // a fixture played: past the ticket, `play` asserts every step). Its own server: the shared one has used up its login-mail cap for new addresses (`allowMail`).
+    it('the route issues a ticket for at least five of the fixtures', async () => {
+      const s = await setup();
+      closers.push(s.close);
+      let issued = 0;
+      for (const [i, fx] of routed.entries()) {
+        const a = await s.account(`issue-a${i}`, 'pa');
+        if ((await s.post(a, TICKETS, { ...request(fx), profileId: 'pa' })).statusCode === 201) issued++;
+      }
+      expect(issued).toBeGreaterThanOrEqual(5);
+    });
   });
 
   it('one profile playing every bot fixture in order: streaks and level gold accumulate as on the client', async () => {
     const r = await setup(), a = await r.account('serial', 'p1'), st = newProfileStats();
+    closers.push(r.close);
     for (const fx of fixtures.filter(f => f.rules.mode === 'bot')) {
       expect(await r.play(fx, a, 'p1')).toBe(true);
       settleSide(st, outcomeOf(fx), 0, { hour: 12, inventory: [] });

@@ -84,7 +84,10 @@ beforeAll(() => {
 });
 afterAll(() => { rmSync(fixture, { recursive: true, force: true }); });
 
-describe('Node checker declaration seam', () => {
+// Each test starts the checker as a subprocess, which boots a Vite server and loads every case module:
+// about 2 s alone, up to 6.5 s while `pnpm test` and `pnpm test:ui-library` share the machine (#2178).
+// Vitest's 5 s default fails there; 30 s leaves over four times the measured worst case.
+describe('Node checker declaration seam', { timeout: 30_000 }, () => {
   it('discovers a new group with local source mappings and no central edit', () => {
     declareLocal();
     const result = check();
