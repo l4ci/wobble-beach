@@ -122,6 +122,17 @@ describe('lazy screens (#1878)', () => {
     expect(mount).toHaveBeenCalledTimes(2);
   });
 
+  it('leaves an on-open screen to its first open: warm and preload never fetch it (#2163)', async () => {
+    const { lazy } = setup();
+    const module = vi.fn(async () => () => ({ el: { hidden: true } as HTMLElement, def: { id: 'm-admin', group: 'menu' } as ScreenDef, render() {}, open() {}, from: () => '' }));
+    const admin = lazy.screen<ShopLike>({ id: 'm-admin', group: 'menu' }, module, { from: () => '' }, { onOpen: true });
+    lazy.warm();
+    await lazy.preload();
+    expect(module).not.toHaveBeenCalled();
+    await admin.load();
+    expect(module).toHaveBeenCalledOnce();
+  });
+
   it('fetches every module at once without mounting, and mounts each once on its first open', async () => {
     const { lazy, shop, mount, built, opened } = setup();
     lazy.warm();

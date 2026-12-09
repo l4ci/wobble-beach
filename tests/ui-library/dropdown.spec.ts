@@ -3,6 +3,7 @@ import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/cases/screens';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { languageOptions } from '../visual/settings-lang';
 
 // Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
 // staying inside a phone in landscape (about 360px high).
@@ -142,7 +143,7 @@ for (const viewport of ['1280x800', '390x844']) {
     const button = frame.locator('#c-lang .dd-btn');
     await button.click();
     const options = frame.locator('#c-lang [role=option]');
-    await expect(options).toHaveText(['German / Deutsch', 'English', 'Spanish / Español', 'Italian / Italiano', 'Polish / Polski', 'French / Français', 'Turkish / Türkçe', 'Danish / Dansk']);
+    await expect(options).toHaveText(languageOptions('de'));
     await button.press('End');
     await expect(button).toHaveAttribute('aria-activedescendant', /-o7$/);
     const list = frame.locator('#c-lang .dd-list');

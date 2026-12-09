@@ -39,9 +39,13 @@ describe('language state', () => {
     off(); setLang('de');
     expect(cb).toHaveBeenCalledTimes(1);
   });
-  it('names every language in itself', () => {
+  it('names every language in English and in itself, the active one only in itself (#2163)', () => {
+    setLang('en');
     expect(langLabel('de')).toBe('German / Deutsch');
     expect(langLabel('en')).toBe('English');
+    setLang('de');
+    expect(langLabel('de')).toBe('Deutsch');
+    expect(langLabel('es')).toBe('Spanish / Español');
   });
 });
 

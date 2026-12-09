@@ -29,9 +29,12 @@ export interface LazyScreensDeps {
   mounted(screen: ScreenHandle): void;
 }
 
+/** `onOpen`: the code loads on the screen's first open only, never by `warm` or `preload` (the admin screen, #2163). */
+export interface LazyScreenOptions { readonly onOpen?: boolean }
+
 export interface LazyScreens {
   /** `module` fetches the screen's code and answers with its mount, called once. */
-  screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: NoInfer<Idle<H>>): LazyScreen<H>;
+  screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: NoInfer<Idle<H>>, options?: LazyScreenOptions): LazyScreen<H>;
   /** Runs `then` at once for a mounted or eager screen, else after its module arrived (same rules as a waiting action). */
   when(id: ScreenId, then: () => void): void;
   /**
@@ -56,7 +59,9 @@ const hosts = new WeakMap<object, HiddenHost>();
  * Until then the old screen stays on show, so the player never sees a blank card; the newest action wins.
  */
 export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
-  const loaders = new Map<ScreenId, { load(): Promise<unknown>; warm(): void; ready(): boolean }>();
+  const loaders = new Map<ScreenId, { load(): Promise<unknown>; warm(): void; ready(): boolean; onOpen: boolean }>();
+  /** Screens and parts `warm` and `preload` fetch: every one but the on-open screens. */
+  const ahead = () => [...[...loaders.values()].filter(lazy => !lazy.onOpen), ...parts];
   /** Hidden-tab content: no router entry, so not reachable by `when`; `warm` and `preload` fetch it after the screens. */
   const parts: { load(): Promise<unknown>; warm(): void }[] = [];
   let latest = 0;
@@ -72,7 +77,7 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
     attempt();
   }
 
-  function screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: Idle<H>): LazyScreen<H> {
+  function screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: Idle<H>, options: LazyScreenOptions = {}): LazyScreen<H> {
     let mounted: H | null = null;
     let loading: Promise<H> | null = null;
     const assigned = new Map<PropertyKey, unknown>();
@@ -111,7 +116,7 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       get hidden() { return mounted ? mounted.el.hidden : true; },
       set hidden(value) { if (mounted) mounted.el.hidden = value; },
     });
-    loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null });
+    loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null, onOpen: options.onOpen === true });
     return { handle, load };
   }
 
@@ -136,10 +141,10 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       else after(lazy.load, then);
     },
     warm() {
-      for (const lazy of [...loaders.values(), ...parts]) lazy.warm();
+      for (const lazy of ahead()) lazy.warm();
     },
     async preload() {
-      const all = [...loaders.values(), ...parts];
+      const all = ahead();
       for (const lazy of all) lazy.warm();
       for (const lazy of all) await lazy.load().catch(() => undefined);
     },

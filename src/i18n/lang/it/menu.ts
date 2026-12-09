@@ -19,7 +19,7 @@ export const itMenu = {
   'participant.country.say': 'paese: {country}',
   'participant.country.say.unknown': 'paese sconosciuto',
   'menu.main.tagline.lan': 'solo per veterani dei LAN party',
-  'menu.main.tagline.free': 'come il crack, ma gratis',
+  'menu.main.tagline.free': 'gratis, ti costa solo il sonno',
   'menu.main.tagline.again': 'non posso smettere, non voglio smettere',
   'menu.main.tagline.gg': 'gg wp ez',
   'menu.main.tagline.set': 'solo un altro set',

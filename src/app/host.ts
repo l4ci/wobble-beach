@@ -14,7 +14,7 @@ import { setupCloud } from './cloud';
 import { createAccountCloud } from './account-cloud';
 import { accountRequestsFor } from './account-request';
 import { BUILD_ID } from '../config/build';
-import { applyLanguage } from './language';
+import { applyLanguage, languageFromPath } from './language';
 import { browserTabs, onAccountStoreWrite } from './tabs';
 import { ReplayStore } from '../storage/replay-store';
 import { ReplayService } from './replay-service';
@@ -59,8 +59,9 @@ export async function createHost() {
   const canvas = (): HTMLCanvasElement => canvasEl ??= document.getElementById('c') as HTMLCanvasElement;
   const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext('2d') as CanvasRenderingContext2D;
 
-  // Browser language before the first random name: createAppState rolls the names (they are saved with the profile).
-  await applyLanguage(null);
+  // Visit language before the first random name: createAppState rolls the names (they are saved with the profile). A language
+  // path wins over the browser language, as in boot(), so /en/ never loads the browser's table (#2163).
+  await applyLanguage(null, undefined, languageFromPath(location.pathname));
   const app = createAppState({ rng: mathRng, createFxState });
   seedPersonalityDraws(app.session);   // #1724: the queued Random draws of the first two bot matches
   const S = app.session;

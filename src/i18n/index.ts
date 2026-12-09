@@ -1,8 +1,8 @@
 // Language layer: browser-free. Detection (navigator.languages) and applying to the DOM live in `app/` and `ui/`.
 import type { ListKey, MsgKey, TextKey } from './keys';
 import type { Msg, Params } from './types';
-import { DEFAULT_LANG, FALLBACK_LANG, fallbackValue, type Lang } from './registry';
-export { LANGUAGES, LANGS, DEFAULT_LANG, FALLBACK_LANG, detectLang, isLang, languageFromPath, langLabel, languageLabel, langPath } from './registry';
+import { DEFAULT_LANG, FALLBACK_LANG, LANGUAGES, fallbackValue, languageLabel, type Lang, type LanguageEntry } from './registry';
+export { LANGUAGES, LANGS, DEFAULT_LANG, FALLBACK_LANG, detectLang, isLang, languageFromPath, languageLabel, langPath } from './registry';
 export type { Lang } from './registry';
 
 type Table = Record<string, Msg>;
@@ -51,6 +51,13 @@ export function setLang(l: Lang): void {
   current = l;
   for (const cb of [...listeners]) cb(l);
 }
+
+/**
+ * Picker label (#1233, #2163): English and native name ("German / Deutsch"), so a player who cannot read the active language
+ * still finds their own; the active language itself shows its native name only ("Deutsch" in the German list).
+ */
+export const languageChoiceLabel = (entry: Pick<LanguageEntry, 'code' | 'name' | 'english'>): string => entry.code === current ? entry.name : languageLabel(entry);
+export const langLabel = (code: Lang): string => languageChoiceLabel(LANGUAGES.find(entry => entry.code === code)!);
 
 /** Reports every language change and every fallback table that arrives after a miss; returns the unsubscribe. */
 export function onLangChange(cb: (l: Lang) => void): () => void {

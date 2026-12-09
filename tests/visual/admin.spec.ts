@@ -130,8 +130,11 @@ for (const role of [null, false] as const) {
     const state = await setup(page, 'en', role);
     await openSettings(page);
     await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);
-    await page.evaluate(() => { document.getElementById('r-admin')!.hidden = false; document.getElementById('settings-admin')!.click(); document.getElementById('m-admin')!.hidden = false; document.getElementById('admin-refresh')!.click(); });
-    await expect(page.locator('#admin-figures')).toBeEmpty(); expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
+    await page.evaluate(() => { document.getElementById('r-admin')!.hidden = false; document.getElementById('settings-admin')!.click(); });
+    // The admin screen mounts only when an admin opens it (#2163): a revealed entry leaves no admin markup to unhide or refresh.
+    await expect(page.locator('#m-settings')).toBeVisible();
+    await expect(page.locator('#m-admin, #admin-figures, #admin-refresh')).toHaveCount(0);
+    expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
   });
 }
 test('224 loading response cannot restore aggregates after logout @desktop @mobile', async ({ page }) => {
