@@ -1140,7 +1140,13 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'game-over-mobile-2p', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
-      await reachGameOver(page);
+      // Stop on the winning frame: a 100-frame batch can fire the 600 ms achievement timer before
+      // the quest save and the result overlay's toast-limit observer get a turn. Keep the clock
+      // frozen until the real saved quest notice is shown, so it owns the single result slot.
+      await reachGameOver(page, 1);
+      const questToast = page.locator('#toast .toast-item .tt');
+      const ready = /^Quest (geschafft: 10 Gold abholen|complete: claim 10 gold)$/;
+      await expect(questToast).toHaveText([ready]);
       await page.mouse.click(200, 200);   // mouse away from the buttons: otherwise the hover state depends on the click on 'Spielen'
       await tick(page, 2);
       await expectShown(page, '#gameover');
@@ -1149,6 +1155,7 @@ export const SCENARIOS: Scenario[] = [
       if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help is visible on the game-over screen');
       await tick(page, 100);
       await finishAnimations(page);
+      await expect(questToast).toHaveText([ready]);
       await expectAwardsClearOfButtons(page);
     },
   },
