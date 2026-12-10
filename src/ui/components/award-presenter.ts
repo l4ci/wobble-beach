@@ -61,11 +61,12 @@ export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[], reserv
     : up ? `<div class="awline levelup">${t('screens.go.levelUp')}</div>` : '';
   // The first-win gold of a career opponent (#1725): its own line, outside the match totals and the Weekend Bonus.
   const career = a.careerGold ? `<div class="awline careergold">${t('screens.go.careerGold', { name: esc(a.careerName ?? ''), n: a.careerGold })}</div>` : '';
+  const firstWin = a.firstWinGold ? `<div class="awline firstwingold">${t('screens.go.firstWinGold', { n: a.firstWinGold })}</div>` : '';
   // On the result board (#1204) the card is a light card on sand and names its side with the player's colour.
   const who = color === undefined ? '' : `<div class="who" aria-hidden="true"><span class="av" style="--av:${esc(color)}"></span>${esc(a.name)}</div>`;
   return `<div class="award" role="group" aria-label="${esc(a.name)}">${who}${streak}${weekend}<div class="awtotals"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
     + `<div class="lvpill"><span class="lvbadge">${t('screens.go.lv')} <span class="lvnum">${num}</span></span><div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div></div>`
-    + `${levelUp}${levelItems}${career}</div>`;
+    + `${levelUp}${levelItems}${career}${firstWin}</div>`;
 }
 
 /** Starts exactly one animation per element on each card (Web Animations API; `fill: both` holds the end state, `finish()` jumps there). */

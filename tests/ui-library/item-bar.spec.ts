@@ -43,7 +43,8 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
       const strip = content === 'part-colours';
       for (const state of ITEM_BAR_SHOP_STATES) {
         const shop = await barFacts(page, 'shop', `${content}-${state}`);
-        expect.soft(shop.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
+        if (state === 'too-dear') expect.soft(shop.height, `${state}: room for earning guidance`).toBeGreaterThan(82);
+        else expect.soft(shop.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(82);
         // Seasonal exists only in the shop: the wardrobe lists a seasonal item only once owned (#1236, #1764).
         if (!(ITEM_BAR_WARDROBE_STATES as readonly string[]).includes(state)) continue;
         const wardrobe = await barFacts(page, 'wardrobe', `${content}-${state}`);
@@ -82,3 +83,36 @@ for (const locale of LANGS) {
     }
   });
 }
+
+// #2165: guidance is visible beside the purchase control, including at the narrowest phone width.
+for (const locale of LANGS) {
+  test(`earning gold ${locale}: unaffordable shop and wardrobe purchases explain the rewards`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    let sharedText: string | null = null;
+    for (const screen of ['shop', 'wardrobe']) {
+      await openVerifiedFrame(page, 'item-bar', `${screen}-part-plain-too-dear`, 'noon', { locale });
+      const help = page.locator('.item-bar-earning');
+      await expect(help).toBeVisible();
+      await expect(help).toContainText('+100');
+      if (sharedText === null) sharedText = await help.textContent();
+      else await expect(help).toHaveText(sharedText);
+      await expect(page.locator('.item-bar-buy')).toHaveAttribute('aria-describedby', await help.getAttribute('id') as string);
+      const fit = await help.evaluate(el => {
+        const r = el.getBoundingClientRect(), bar = el.closest('.item-bar')!.getBoundingClientRect();
+        return { wraps: el.scrollWidth <= el.clientWidth + 1, inside: r.left >= bar.left && r.right <= bar.right && r.bottom <= bar.bottom && r.bottom <= innerHeight };
+      });
+      expect(fit).toEqual({ wraps: true, inside: true });
+      if (locale === 'de' && screen === 'shop') await page.screenshot({ path: testInfo.outputPath('earning-help-mobile.png') });
+      await openVerifiedFrame(page, 'item-bar', `${screen}-part-plain-buyable`, 'noon', { locale });
+      await expect(page.locator('.item-bar-earning')).toHaveCount(0);
+    }
+  });
+}
+
+test('first-win reward: the result card names the one-time bonus', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openVerifiedFrame(page, 'game-over-awards', 'first-win');
+  await expect(page.locator('.award .firstwingold')).toContainText('+100');
+  await expect(page.locator('.award .firstwingold')).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('first-win-mobile.png') });
+});

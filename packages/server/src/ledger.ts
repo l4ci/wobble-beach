@@ -1,4 +1,4 @@
-import { weekendBonusAt, type VerifiedResult } from '@wobble/shared';
+import { weekendBonusAt, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, newProfileStats, settleVerified } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
@@ -20,9 +20,10 @@ import { issuedBeforeOpening } from './issued-before-opening';
  * pre-cutover client already paid it, so it counts nowhere) or an invite reward (`referral`, #1703; receipt `referral:<id>`,
  * request id `referral/<id>`, booked on both accounts) or a career opponent's first-win gold (`career`, #1725; receipt
  * `career:<opponent id>`, so the unique key pays it once per profile; `career.ts`). The current source list is widened by additive
- * migrations of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`, 043 `referral`, 045 adds `career`).
+ * migrations of `ledger_entries_source_check` (037 added `preopen`, 042 added `weekend`, 043 `referral`, 045 added `career`, 048 adds `first-win`).
  */
-export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen', 'referral', 'career'] as const;
+/** `first-win` (#2165): flat profile bonus, constant receipt, also paid by guest/shadow settlement; imported receipts carry zero gold. */
+export const LEDGER_SOURCES = ['match', 'afk', 'departure', 'streak', 'weekend', 'level', 'purchase', 'quest', 'achievement', 'tournament', 'held', 'preopen', 'referral', 'career', 'first-win'] as const;
 export type LedgerSource = typeof LEDGER_SOURCES[number];
 /** The sources whose rows are never paid: they count in no balance, no read and no revision. */
 export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
@@ -32,10 +33,11 @@ export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
  * signed-in client pays no first-win gold of its own; the server books it once the economy is live, also what waited before.
  */
 export const SERVER_ONLY_SOURCES: readonly LedgerSource[] = ['referral', 'career'];
-const paid = (s: LedgerSource): boolean => !UNPAID_SOURCES.includes(s);
+/** Imported first-win receipts carry no reward; they are metadata, like unpaid rows, for economy/referral reads. */
+export const paidEntry = (e: Pick<LedgerEntry, 'source' | 'gold'>): boolean => !UNPAID_SOURCES.includes(e.source) && !(e.source === 'first-win' && e.gold === 0);
 
 export interface LedgerEntry {
-  /** The settled ticket, or the receipt of a quest or achievement claim; null for a purchase. */
+  /** The settled ticket, or a reward receipt (including the constant first-win receipt); null for a purchase. */
   ticketId: string | null;
   /** The request id of a purchase or claim (unique per account) and the item a purchase bought; absent on ticket entries. */
   requestId?: string;
@@ -63,6 +65,8 @@ export interface LedgerStore {
    * it is the profile's opening (none: the fresh economy) plus its rows after the epoch's boundary; without one, all its rows.
    */
   profileEconomy(accountId: string, profileId: string): Promise<ProfileEconomy>;
+  /** Whether this profile's one-time first-win bonus was paid locally or by the ledger. */
+  firstWinPaid(accountId: string, profileId: string): Promise<boolean>;
   /** Called inside the account-deletion purge: the account's entries and balances. */
   deleteAllForAccount(accountId: string): Promise<void>;
 }
@@ -79,7 +83,7 @@ export function profileEconomyOf(entries: readonly LedgerEntry[], profileId: str
   let gold = 0, xp = 0, revision = 0;
   const owned: string[] = [];
   for (const e of entries) {
-    if (e.profileId !== profileId || !paid(e.source)) continue;
+    if (e.profileId !== profileId || !paidEntry(e)) continue;
     gold += e.gold; xp += e.xp; revision++;
     if (e.source === 'purchase' && e.itemId !== undefined && !owned.includes(e.itemId)) owned.push(e.itemId);
   }
@@ -117,16 +121,17 @@ export const seatHeld = (held: HeldSeats | null, side: 0 | 1): boolean => held?.
 /**
  * What a ticket settled with `result` books, per seat that holds an (account, profile): the shared settlement
  * (`settleVerified`, the client's rules) run on the seat's current balance, split into the base award of the ending, the
- * streak and weekend extras and the level gold. `idle`: the local two-player rule from the re-simulation (null for online tickets and
+ * streak and weekend extras, the level gold and the first-win bonus. `idle`: the local two-player rule from the re-simulation (null for online tickets and
  * whenever the caller did not re-simulate). Nothing for a ticket of another economy version: this server has only its own rules.
  * `held`: the seats the suspicious-pair rule holds (#1445, decision on #1480; `heldSeats` in ending-counts.ts), null for none:
  * a held seat books one `held` row with the gold and XP it would have been paid, and its balance (streak and level included)
  * stays as it is. The held row is never paid, not even when the pair's flag clears later. The other seat books as usual.
  * `preopen` (#1347 T1): the ticket was issued before the open epoch's opening. Each seat that is not held books one `preopen`
  * row with what it would have been paid, and its balance stays as it is: the pre-cutover client paid the ticket itself, and
- * the opening took the client's numbers. A held seat books `held` as before.
+ * the opening took the client's numbers. A held seat books `held` as before. Both unpaid rows include a hypothetical
+ * first-win bonus but never consume its receipt. `firstWinPaid` reads trusted receipts under the caller's existing locks.
  */
-export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null, preopen = false): SideBooking[] {
+export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (accountId: string, profileId: string) => LedgerBalance | null, at: number, idle: readonly [boolean, boolean] | null = null, held: HeldSeats | null = null, preopen = false, firstWinPaid: (accountId: string, profileId: string) => boolean = () => false): SideBooking[] {
   const economyVersion = economyOf(t.version);
   if (economyVersion !== ECONOMY_VERSION) return [];
   const seats = [[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const, out: SideBooking[] = [];
@@ -137,16 +142,17 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
     const st = { ...newProfileStats(), gold: before.gold, xp: before.xp, goldEarned: before.goldEarned, rewardStreak: before.rewardStreak, rewardLevel: before.rewardLevel };
     // The hour feeds only a secret counter, the inventory only milestone items: neither is booked (gold and XP only).
     // The server's trusted ticket close/booking time decides the bonus, including online grace periods (#1865).
-    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], weekendFactor: weekendBonusAt(at).factor, ...(idle ? { idle } : {}) });
+    const s = settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], firstWinGold: !firstWinPaid(accountId, profileId), weekendFactor: weekendBonusAt(at).factor, ...(idle ? { idle } : {}) });
     if (!s?.award) continue;
     const view = s.view, extraGold = view?.streakExtraGold ?? 0, extraXp = view?.streakExtraXp ?? 0, levelGold = view?.levelGold ?? 0;
-    const weekendGold = view?.weekendExtraGold ?? 0, weekendXp = view?.weekendExtraXp ?? 0;
+    const weekendGold = view?.weekendExtraGold ?? 0, weekendXp = view?.weekendExtraXp ?? 0, firstWinGold = view?.firstWinGold ?? 0;
     const entry = (source: LedgerSource, gold: number, xp: number): LedgerEntry => ({ ticketId: t.id, accountId, profileId, source, gold, xp, economyVersion, bookedAt: at });
-    if (seatHeld(held, side) || preopen) { out.push({ accountId, profileId, entries: [entry(seatHeld(held, side) ? 'held' : 'preopen', s.award.gold + levelGold, s.award.xp)], balance: null }); continue; }
+    if (seatHeld(held, side) || preopen) { out.push({ accountId, profileId, entries: [entry(seatHeld(held, side) ? 'held' : 'preopen', s.award.gold + levelGold + firstWinGold, s.award.xp)], balance: null }); continue; }
     const entries = [entry(result.ending === 'afk' || result.ending === 'departure' ? result.ending : 'match', s.award.gold - extraGold - weekendGold, s.award.xp - extraXp - weekendXp)];
     if (extraGold || extraXp) entries.push(entry('streak', extraGold, extraXp));
     if (weekendGold || weekendXp) entries.push(entry('weekend', weekendGold, weekendXp));
     if (levelGold) entries.push(entry('level', levelGold, 0));
+    if (firstWinGold) entries.push({ ...entry('first-win', firstWinGold, 0), ticketId: FIRST_WIN_RECEIPT });
     out.push({ accountId, profileId, entries, balance: { gold: st.gold, xp: st.xp, goldEarned: st.goldEarned ?? 0, rewardStreak: st.rewardStreak ?? 0, rewardLevel: st.rewardLevel ?? 1 } });
   }
   return out;
@@ -157,6 +163,17 @@ export interface LedgerBooker {
   /** The open epoch for closing policy; absent when the booker has no cutover. */
   openedAt?(): number | null;
   book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null, preopen?: boolean): void;
+}
+
+export const FIRST_WIN_RECEIPT = 'first-win';
+
+/** Zero-value receipt metadata from an authorized local save selection, never an ordinary account write. */
+export function firstWinImports(accountId: string, collection: AccountCollection, at: number): LedgerEntry[] {
+  const profiles = collection.flatMap(d => {
+    const b = d.body;
+    return d.key.startsWith('stats:') && typeof b === 'object' && b !== null && 'firstWinGold' in b && b.firstWinGold === true ? [d.key.slice(6)] : [];
+  });
+  return [...new Set(profiles)].map(profileId => ({ ticketId: FIRST_WIN_RECEIPT, accountId, profileId, source: 'first-win', gold: 0, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: at }));
 }
 
 const key = (accountId: string, profileId: string): string => `${accountId}\u0000${profileId}`;
@@ -187,7 +204,7 @@ export function applyEntries(balance: LedgerBalance | null, booked: readonly Led
     if (r !== null) receipts.add(r);
     if (q !== null) requests.add(q);
     added.push(e);
-    if (paid(e.source)) b = { ...b, gold: b.gold + e.gold, goldEarned: b.goldEarned + Math.max(0, e.gold) };
+    if (paidEntry(e)) b = { ...b, gold: b.gold + e.gold, goldEarned: b.goldEarned + Math.max(0, e.gold) };
   }
   return { added, balance: b };
 }
@@ -233,10 +250,12 @@ export interface MemoryCutoverBook {
 export type BookedListener = (accountIds: readonly string[], at: number) => void;
 
 /** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `post` the memory shop's and the claims'. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; onBooked(listener: BookedListener): void } {
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; onBooked(listener: BookedListener): void; bindFirstWinReceipt(reader: (accountId: string, profileId: string) => boolean): void } {
   // Each entry keeps the id PostgreSQL's bigserial would give it, so an epoch's boundary means the same on both stores.
   const balances = new Map<string, LedgerBalance>(), rows: { id: number; e: LedgerEntry }[] = [];
   const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>();
+  let trustedFirstWin = (_accountId: string, _profileId: string): boolean => false;
+  const firstWinPaid = (a: string, p: string): boolean => trustedFirstWin(a, p) || rows.some(r => r.e.accountId === a && r.e.profileId === p && r.e.source === 'first-win');
   let lastId = 0;
   const listeners: BookedListener[] = [];
   const append = (list: readonly LedgerEntry[]): void => { for (const e of list) rows.push({ id: ++lastId, e: { ...e } }); };
@@ -262,13 +281,15 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
   };
   return {
     cutover,
+    bindFirstWinReceipt(reader) { trustedFirstWin = reader; },
+    async firstWinPaid(a, p) { return firstWinPaid(a, p); },
     openedAt: () => open()?.openedAt ?? null,
     onBooked(listener) { listeners.push(listener); },
     book(t, result, at, idle, held = null, preopen = issuedBeforeOpening(t.issuedAt, open()?.openedAt ?? null)) {
       let accounts: string[];
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
-        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen)
+        const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen, firstWinPaid)
           .filter(b => !rows.some(r => r.e.ticketId === t.id && r.e.accountId === b.accountId && r.e.profileId === b.profileId));
         for (const b of booked) { append(b.entries); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
         accounts = [...new Set(booked.map(b => b.accountId))];

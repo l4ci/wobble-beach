@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type AccountCollection, type BoardEntry } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
-import { postEntries, UNPAID_SOURCES, type LedgerEntry, type LedgerPost } from './ledger';
+import { postEntries, paidEntry, type LedgerEntry, type LedgerPost } from './ledger';
 
 /**
  * Invite friends (#1703). An account's invite code is minted on its first read. A guest device keeps the first unexpired code
@@ -97,7 +97,7 @@ export interface MemoryReferralBook extends ReferralStore {
  * the account's saved collection, else its board-entry profile; null (the payout waits) with none of these.
  */
 export function inviterProfileOf(collection: AccountCollection | undefined, entries: readonly LedgerEntry[], board: BoardEntry | null): string | null {
-  const last = [...entries].reverse().find(e => !UNPAID_SOURCES.includes(e.source));
+  const last = [...entries].reverse().find(paidEntry);
   if (last) return last.profileId;
   const doc = collection?.find(d => d.key.startsWith('profile:') && d.body !== null);
   return doc ? doc.key.slice('profile:'.length) : board?.profileId ?? null;
@@ -185,7 +185,7 @@ export function memoryReferralBook(wiring: ReferralWiring, deps: ReferralDeps = 
       if (!p || !live(p, at) || !firstLink) return;
       const owner = owners.get(p.code);
       if (owner === undefined || owner === accountId) return;
-      if (records.some(r => r.inviteeAccountId === accountId) || wiring.entriesOf(accountId).some(e => !UNPAID_SOURCES.includes(e.source))) return;
+      if (records.some(r => r.inviteeAccountId === accountId) || wiring.entriesOf(accountId).some(paidEntry)) return;
       records.push({ id: `ref-${++serial}`, inviterAccountId: owner, inviteeAccountId: accountId, boundAt: at, paidAt: null, seenAt: null });
     },
     payoutNow,

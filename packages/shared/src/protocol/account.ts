@@ -12,9 +12,10 @@ export interface AccountSaveReply extends AccountSave { economy: SaveEconomy }
 /**
  * The profile fields the server owns while the economy is live: `inventory` of `profile:<id>`, the rest of `stats:<id>`. A
  * save write stores the server's values of them, whatever the client sent. `careerStep` (#1725): the server's career step; only
- * the save choice of a kept local save (`select` with `local`) may raise it, a write never.
+ * the save choice of a kept local save (`select` with `local`) may raise it, a write never. The same selection can import
+ * `firstWinGold`, the guest first-win receipt; later writes cannot create or remove it.
  */
-export const PROTECTED_PROFILE_FIELDS = ['gold', 'xp', 'inventory', 'goldEarned', 'rewardStreak', 'rewardLevel', 'achClaims', 'careerStep'] as const;
+export const PROTECTED_PROFILE_FIELDS = ['gold', 'xp', 'inventory', 'goldEarned', 'rewardStreak', 'rewardLevel', 'achClaims', 'careerStep', 'firstWinGold'] as const;
 export type ProtectedProfileField = typeof PROTECTED_PROFILE_FIELDS[number];
 export interface AccountSaveCandidates {
   account: AccountSave | null;

@@ -1,4 +1,4 @@
-import { BOT_FACTOR } from '../data/economy';
+import { BOT_FACTOR, FIRST_WIN_GOLD } from '../data/economy';
 import { ownedCounts } from '../data/achievements';
 import type { GameMode, RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
@@ -83,9 +83,10 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * Settles one finished game into `st` (mutated in place: the service holds the live document, and a pending AFK write keeps
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  * `ctx.career`: the id of the career opponent of a local bot game (#1725), with `ctx.careerName` its display name for the card;
+ * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; firstWinGold?: boolean }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode, o.full);
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
@@ -112,6 +113,9 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor) };
       const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
+      const firstWinGold = ctx.firstWinGold !== false && st.firstWinGold !== true && o.kind === 'game' && won
+        && (mode === 'online' || (mode === 'bot' && o.side === 0)) ? FIRST_WIN_GOLD : 0;
+      if (firstWinGold) { applyAward(st, { gold: firstWinGold, xp: 0 }); st.firstWinGold = true; }
       const careerGold = o.kind === 'game' && mode === 'bot' && ctx.career ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
       if (streaming) setRewardStreak(st, next);
@@ -122,6 +126,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
         ...(levelItems.length ? { levelItems } : {}),
         ...streakFields(boosted),
         ...(weekendExtraXp || weekendExtraGold ? { weekendExtraXp, weekendExtraGold } : {}),
+        ...(firstWinGold ? { firstWinGold } : {}),
         ...(careerGold ? { careerGold, careerName: ctx.careerName ?? '' } : {}),
       };
       return { award, view };

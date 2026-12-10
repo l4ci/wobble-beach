@@ -9,8 +9,8 @@ import { withAccountRowsTransaction } from './pg-account-transaction';
 import { codeUnexpired, newReferralCode, referralReceipt, referralRequest, type PendingResult, type ReferralStore } from './referral-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-/** The paid sources, as `UNPAID_SOURCES` excludes them: a row of another source makes an account "not new" and names a profile. */
-const PAID = "source NOT IN ('held','preopen')";
+/** The paid entries, as `paidEntry` reads them: a row of another source makes an account "not new" and names a profile. */
+const PAID = "source NOT IN ('held','preopen') AND NOT (source='first-win' AND gold=0)";
 /** The invitee's distinct `match` tickets booked at or after the binding (`countedMatches` of the memory book). */
 const GAMES_SQL = (account: string, boundAt: string) =>
   `(SELECT count(DISTINCT e.ticket_id) FROM ledger_entries e WHERE e.account_id=${account} AND e.source='match' AND e.ticket_id IS NOT NULL AND e.booked_at>=${boundAt})`;

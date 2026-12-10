@@ -257,7 +257,8 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(committed).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
       expect(bought).toMatchObject({ kind: 'ok' });
       expect(await m.read(f.proof, f.device, 't1')).toMatchObject({ status: 'settled' });
-      const entries = await l.entries(me), won = entries.filter(e => e.ticketId === 't1');
+      const entries = await l.entries(me), won = entries.filter(e => e.ticketId === 't1' || (e.profileId === 'p1' && e.source === 'first-win'));
+      expect(won.filter(e => e.source === 'first-win')).toMatchObject([{ ticketId: 'first-win', gold: 100 }]);
       expect(won.length).toBeGreaterThan(0);
       expect(entries.filter(e => e.source === 'purchase')).toHaveLength(1);
       const earned = won.reduce((n, e) => n + e.gold, 0);

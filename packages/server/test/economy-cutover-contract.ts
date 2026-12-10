@@ -152,7 +152,10 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(await read(f)).toEqual({ live: true, gold: 1174, xp: 5678, owned: [...A_OWNED, 'cap:rot'], revision: 1, quests: null });
 
       // A ticket issued at the opening pays as usual, on top of the snapshot, in the read and the balance alike.
-      const post = await settle(f, 'post', OPEN_AT, OPEN_AT + 300);
+      const match = await settle(f, 'post', OPEN_AT, OPEN_AT + 300);
+      const firstWin = (await f.store.ledger.entries(me)).filter(e => e.profileId === 'pa' && e.source === 'first-win');
+      expect(firstWin).toMatchObject([{ ticketId: 'first-win', gold: 100 }]);
+      const post = [...match, ...firstWin];
       expect(post.map(e => e.source)).toContain('match');
       const gold = 1174 + post.reduce((n, e) => n + e.gold, 0), xp = 5678 + post.reduce((n, e) => n + e.xp, 0);
       expect(await read(f)).toEqual({ live: true, gold, xp, owned: [...A_OWNED, 'cap:rot'], revision: 1 + post.length, quests: null });

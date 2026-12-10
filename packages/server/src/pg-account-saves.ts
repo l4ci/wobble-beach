@@ -1,5 +1,8 @@
 import type pg from 'pg';
 import { withAccountTransaction } from './pg-account-transaction';
+import { firstWinImports } from './ledger';
+import { pairKey } from './pg-ledger';
+import { lockBalances } from './pg-quest-ledger';
 import { bindReferral } from './pg-referral-store';
 import type { ReferralConfig } from './config';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';
@@ -9,6 +12,15 @@ import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, 
 export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void>; referral?: ReferralConfig }
 interface Locked { deviceRevision:number; linked:boolean; account:AccountSave|null; bases:AccountBases }
 function decode(body:string):AccountCollection {const out=normalizeCollection(JSON.parse(body) as unknown);if(!out)throw new Error('invalid stored account collection');return out;}
+/** Import receipts share settlement's balance locks: another seat can settle this account under KEY SHARE while its save
+ * holds NO KEY UPDATE. Without these locks a skipped receipt insert could still leave a computed +100 balance behind. */
+async function importFirstWins(client: pg.PoolClient, accountId: string, collection: AccountCollection, at: number): Promise<void> {
+ const entries=firstWinImports(accountId,collection,at);if(!entries.length)return;
+ const pairs=entries.map(e=>[accountId,e.profileId] as const),fresh=await lockBalances(client,pairs,at);
+ for(const e of entries)await client.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,'first-win',0,0,$4,$5) ON CONFLICT DO NOTHING",[accountId,e.profileId,e.ticketId,e.economyVersion,at]);
+ // A receipt changes no balance. Remove only rows this import created, never an existing balance.
+ for(const [a,p]of pairs)if(fresh.has(pairKey(a,p)))await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2',[a,p]);
+}
 export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}):AccountSaveStore {
  async function transaction<T>(proof:AccountProof,device:string,operation:string,linked:boolean,run:(client:pg.PoolClient,locked:Locked)=>Promise<T>,lock:'update'|'share'='update'):Promise<T> {
   return withAccountTransaction(pool,proof,device,async(client,state)=>{
@@ -47,6 +59,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    const picked=selection.choice==='local'?selection.local:state.account?.collection;
    if(!picked)throw new AccountSaveError('invalid-choice');const chosen=fence?fence(picked):picked;checkCollectionQuota(chosen,limits);
    const bases=selection.choice==='local'?adoptAccountBases(chosen,proof.now()):state.bases;
+   if(selection.choice==='local')await importFirstWins(client,proof.accountId,chosen,proof.now());
    const result=await put(client,proof.accountId,chosen,revision+1,bases);
    // Invite friends (#1703): the device's pending code binds (a new account only) and is cleared, before the device joins.
    await bindReferral(client,device,proof.accountId,proof.now(),options.referral);

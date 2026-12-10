@@ -60,6 +60,15 @@ describe('cardHtml: slim reward block (#581)', () => {
     expect(html).toContain('role="group"');
     for (const gone of ['goldparts', 'streakbonus', 'streakm', 'xpline', 'Punkte', 'points', '×1.2', '× 1.5', 'Siegesbonus', 'Streak bonus', 'to go', 'noch']) expect(html, gone).not.toContain(gone);
   });
+  it('shows the first-win bonus separately from match gold and career rewards', () => {
+    setLang('en');
+    const award = { ...base, firstWinGold: 100, careerGold: 20, careerName: 'Sunny' };
+    const html = cardHtml(award, levelSegments(0, 110));
+    expect(html).toContain('<div class="awline firstwingold">First win: +100 gold</div>');
+    expect(html).toContain('First win over Sunny: +20 gold');
+    expect(html).toContain('<span class="plus gold">+45 gold</span>');
+    expect(cardHtml(base, levelSegments(0, 110))).not.toContain('firstwingold');
+  });
   it('shows the streak line above the counts and none below the bar; none without a streak', () => {
     setLang('en');
     const html = cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30));

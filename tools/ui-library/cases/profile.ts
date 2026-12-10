@@ -1068,6 +1068,7 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
     { state: name, selector: `${bar} .item-foot-name .cosmetic-name .rarity-pill`, act },
     { state: name, selector: `${bar} .item-foot-price${state === 'too-dear' ? '.short' : ':not(.short)'}`, text: price },
     { state: name, selector: `${bar} .item-bar-buy${button.on ? ':not(:disabled)' : ':disabled'}`, ...button.label ? { text: () => button.label!(itemBar!.price(id)) } : {} },
+    ...(state === 'too-dear' ? [{ state: name, selector: `${bar} .item-bar-earning`, text: () => t('screens.shop.earning', { n: 100 }) }] : [{ state: name, selector: bar, absent: `${bar} .item-bar-earning` }]),
     content === 'part-colours'
       ? { state: name, selector: `${bar} .item-bar-strip:not([hidden]) .inv-sw` }
       : { state: name, selector: bar, absent: `${bar} .item-bar-strip:not([hidden])` },
@@ -1079,7 +1080,7 @@ const itemBarCase: LibraryCase = {
   sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('shop.ts', 'footView', '#shop-foot'), src('inventory.ts', 'render', '#inv-foot'),
     { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
   title: 'Item bar · shop and wardrobe',
-  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Seasonal is a Halloween item on 20 October. ${NOTE}`,
+  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px before any earning guidance, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Unaffordable purchases add the shared earning explanation below the controls. Seasonal is a Halloween item on 20 October. ${NOTE}`,
   capabilities: 'Production shop and wardrobe factories in one frame on one fixture profile; each state sets the gold (none when too dear) and the connection of a server-owned economy (offline), then opens its screen and picks its item.',
   obligations: [
     'An owned item leaves the shop, so owned and worn exist only in the wardrobe.',

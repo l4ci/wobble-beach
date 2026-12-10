@@ -203,17 +203,19 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   }
   expect(states.map(s => s.rows)).toEqual([1, 2, 3, 4, 5]);
   expect(states[3].sets).toEqual([2, 2]);
-  expect(states[4]).toMatchObject({ phase: 'over', sets: [3, 2], rows: 5, gold: 70, games: 1, wins: 1, streak: 1 });
+  expect(states[4]).toMatchObject({ phase: 'over', sets: [3, 2], rows: 5, gold: 170, games: 1, wins: 1, streak: 1 });
   // #286 replaced the "SATZ n · SÄTZE a : b" line with set diamonds; set-progress.spec.ts covers
   // the five-slot Bo5 layout (fifth-final). Here: the completed result paints no text set line.
   expect(await page.evaluate(() => { window.__bo5Text = []; window.__tick(1); return window.__bo5Text.some(p => /(?:SATZ|SET) [0-9] ·/.test(p.text)); })).toBe(false);
   await expect(page.locator('#gameover .award .gold')).toHaveText(lang === 'de' ? '+70 Gold' : '+70 gold');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(70);
+  // The profile also receives the one-time +100 first-win bonus; match gold stays +70.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(170);
+  await expect(page.locator('#gameover .award .firstwingold')).toHaveText(lang === 'de' ? 'Erster Sieg: +100 Gold' : 'First win: +100 gold');
   await finishAnimations(page);
   await fits(page.locator('#gameover .award'));
   const card = await page.locator('#gameover .award').boundingBox(), buttons = await page.locator('#gameover .board-foot').boundingBox();
   expect(card!.y + card!.height + 8).toBeLessThanOrEqual(buttons!.y);
-  console.log(`MEASURE ${lang} five sets: rows=${states[4].rows}, winner=${states[4].sets[0]}, credited/displayed gold=70, award/button gap=${buttons!.y - card!.y - card!.height}`);
+  console.log(`MEASURE ${lang} five sets: rows=${states[4].rows}, winner=${states[4].sets[0]}, match gold=70, first-win bonus=100, award/button gap=${buttons!.y - card!.y - card!.height}`);
 
   // A comparable Bo3 goes through the same app frame and persisted profile store.
   await page.click('#go-exit'); await finishAnimations(page);
