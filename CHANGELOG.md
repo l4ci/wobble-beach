@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.29.0 — 2026-12-10
+
+A bonus for your first win, reactions against bots and a smoother first visit.
+
+- Your first win earns 100 extra gold, once per profile. Shop and wardrobe now say how to earn gold when an item is out of reach.
+- Reactions are back in matches against bots. On phones the button sits top right under the menu, and the picker opens over the sky, away from your controls.
+- On a phone held upright, the game suggests turning it sideways.
+
+- New players: the first Play starts an easy match right away, the control hint stays until your first touch, and new profiles start without a preset flag or a pile of news and quest badges.
+- The result screen shows points as the main score and keeps the confetti for wins.
+- The first screen on desktop is tidier: one logo and a centred panel.
+- Clearer onboarding text and quest names, bigger touch targets, and wardrobe tabs that wrap instead of getting cut off.
+- The shop hides set categories you already own completely.
+- A bot no longer walks away from its own serve.
+- If the game cannot load at start, you see a readable error with a reload hint.
+
+- Security, performance and server optimisations.
+
+130 commits, 422 files changed, +4242 −2165 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.28.0...v0.29.0
+
 ## v0.28.0 — 2026-12-07
 
 Faster start and better search results.

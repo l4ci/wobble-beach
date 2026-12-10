@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.29.0: Bonus für den ersten Sieg, Reaktionen gegen Bots, sanfterer Start",
+  "extract": "Dein erster Sieg bringt Extra-Gold, Reaktionen sind in Spielen gegen Bots zurück und der erste Besuch läuft runder.",
+  "body": [
+    "## Neu",
+    "",
+    "- Dein erster Sieg bringt 100 Extra-Gold, einmal pro Profil. Shop und Garderobe sagen jetzt, wie du Gold verdienst, wenn ein Item noch außer Reichweite ist",
+    "- Reaktionen sind in Spielen gegen Bots zurück. Auf dem Handy sitzt der Button oben rechts unter dem Menü, und die Auswahl öffnet sich über dem Himmel, weg von deinen Steuerelementen",
+    "- Hältst du das Handy aufrecht, schlägt dir das Spiel vor, es zu drehen",
+    "",
+    "## Verbessert",
+    "",
+    "- Neue Spieler: Das erste Spielen startet sofort ein leichtes Match, der Steuerungshinweis bleibt bis zur ersten Berührung, und neue Profile starten ohne voreingestellte Flagge und ohne einen Haufen News- und Quest-Marker",
+    "- Der Ergebnisbildschirm zeigt Punkte als Hauptergebnis und hebt sich das Konfetti für Siege auf",
+    "- Der erste Bildschirm am Desktop ist aufgeräumter: ein Logo und ein zentriertes Panel",
+    "- Klarere Einführungstexte und Quest-Namen, größere Touch-Flächen und Garderoben-Tabs, die umbrechen statt abgeschnitten zu werden",
+    "- Der Shop blendet Set-Kategorien, die du schon besitzt, ganz aus",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Bot läuft nicht mehr von seinem eigenen Aufschlag weg",
+    "- Wenn das Spiel beim Start nicht laden kann, siehst du eine lesbare Fehlermeldung mit Hinweis zum Neuladen",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
