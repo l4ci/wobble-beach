@@ -4,6 +4,7 @@ import fixture from '../../fixtures/replays/net-squeeze-state.json';
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, NET_W, NET_X } from '../../../src/config/constants';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { updateBall } from '../../../src/sim/ball';
+import { blobBallCollision } from '../../../src/sim/collision';
 import { IDLE } from '../../../src/sim/input-frame';
 import { newMatchState, stepMatch } from '../../../src/sim/match';
 import { configFromRules, type ReplayRules } from '../../../src/sim/replay';
@@ -99,4 +100,21 @@ it.each([
   expect(events).toEqual(oldEvents);
   expect(current).toEqual(old);
   [current.ball.x, current.ball.y, current.ball.vx, current.ball.vy].forEach((value, i) => expect(value).toBeCloseTo(expected[i], 12));
+});
+
+it('resolves a post squeeze without lifting the flat ball for the player', () => {
+  const cfg = configFromRules({ mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
+  const m = newMatchState([['#fff', '#fff'], ['#fff', '#fff']], ['P1', 'P2']);
+  m.phase = 'play'; m.blobs[0].x = 355;
+  Object.assign(m.ball, { x: 365, y: 440, vx: 0, vy: 0 });
+  blobBallCollision(m, 0, cfg, seededRng(1), []);
+  expect(m.ball.x).toBe(365);
+  // Ordinary circle contact sends this ball downward. The net must not lift it
+  // onto the player's upper circle: the pressing player yields room instead.
+  expect(m.ball.y).toBeGreaterThan(440);
+  expect(m.blobs[0].x).toBeLessThan(355);
+  const b = m.blobs[0];
+  for (const [cy, r] of [[b.y - BLOB_UP_Y, BLOB_R_UP], [b.y - BLOB_LOW_Y, BLOB_R_LOW]]) {
+    expect(Math.hypot(m.ball.x - b.x, m.ball.y - cy)).toBeGreaterThanOrEqual(r + cfg.ballR - 1e-8);
+  }
 });

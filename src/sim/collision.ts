@@ -33,16 +33,18 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
   const hitUp = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - BLOB_UP_Y * k, BLOB_R_UP * k, b);
   const hitLow = circleHit(ball, cfg.ballR, cfg.bounceK, rallyK, b.x, b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k, b);
   if ((hitUp || hitLow) && (cfg.simVersion ?? SIM_VERSION) >= 7 && collideNet(m, cfg, out, fromX, fromY)) {
-    // The net has priority over the player's displacement. Slide up to free space
-    // rather than leave the clamped ball inside the player or add an impulse.
-    const dx = ball.x - b.x;
+    // Keep the net correction from gifting the ball height. The pressing player
+    // yields the smallest horizontal space that clears both collision circles.
+    const priorX = b.x;
     const circles = [[b.y - BLOB_UP_Y * k, BLOB_R_UP * k], [b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k]] as const;
-    if (circles.some(([cy, r]) => hypot(dx, ball.y - cy) < r + cfg.ballR)) {
-      for (const [cy, r] of circles) {
-        const min = r + cfg.ballR;
-        if (Math.abs(dx) < min) ball.y = Math.min(ball.y, cy - Math.sqrt(min * min - dx * dx));
+    for (const [cy, r] of circles) {
+      const dy = ball.y - cy, min = r + cfg.ballR;
+      if (Math.abs(dy) < min) {
+        const gap = Math.sqrt(min * min - dy * dy);
+        b.x = idx === 0 ? Math.min(b.x, ball.x - gap) : Math.max(b.x, ball.x + gap);
       }
     }
+    if (b.x !== priorX) b.vx = 0; // blocked, as at the post; the hit impulse is already set
   }
   if ((hitUp || hitLow) && b.cd === 0) {
     b.cd = 8;
