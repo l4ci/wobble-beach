@@ -85,7 +85,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
         gridHeight: rect.height, overflow: grid.scrollWidth > grid.clientWidth + 1 };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`colours-${width}.png`) });
-    // Eyes: a short category that still grows with the free area; the hat category is long enough to stay at the 64px minimum (#1273).
+    // Eyes: a short category; its previews take the drawer's one cell size like every other category (#2295).
     await page.click('[data-chip="eyes"]');
     // Native ResizeObserver work is allowed to settle after a category or viewport change: wait until what is read next holds still.
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .ov-head')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
@@ -141,6 +141,54 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.items.label).toBeGreaterThan(13);
       expect(s.items.dot).toBeGreaterThan(9);
       expect(s.bar.paint).toBe(32);
+    }
+  }
+});
+
+/** Tile width and preview size of the first item tile in every category but Sets (sets keep their own card size). */
+async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; thumb: number; columns: number }>> {
+  const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!).filter(id => id !== 'sets'));
+  const sizes: Record<string, { tile: number; height: number; thumb: number; columns: number }> = {};
+  for (const chip of chips) {
+    await page.click(`[data-chip="${chip}"]`);
+    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid .inv-tile, #inv-grid canvas, #inv-grid img, #inv-grid .inv-color')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `${chip} at ${label}`);
+    sizes[chip] = await page.locator('#inv-grid').evaluate(grid => {
+      const tiles = [...grid.querySelectorAll('.inv-tile:not(.inv-set)')];
+      const tile = tiles[0].getBoundingClientRect();
+      const thumb = tiles[0].querySelector('canvas, .inv-main > img, .inv-x, .inv-color')!.getBoundingClientRect();
+      // The preview square is the size class; the tile box still grows with its content (price line, variant dots, name lines).
+      return { tile: Math.round(tile.width), height: Math.round(thumb.height), thumb: Math.round(thumb.width),
+        columns: new Set(tiles.map(e => Math.round(e.getBoundingClientRect().left))).size };
+    });
+  }
+  return sizes;
+}
+
+// #2295: one tile size in every category on large desktops; the item count changes only rows and scroll length.
+test('wardrobe tiles keep one size across categories on large desktops @desktop', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
+  const consoleErrors = collectConsoleErrors(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height, lower] of [[3840, 2160, 1300], [2560, 1440, 900], [1920, 1080, 700]]) {
+    await page.setViewportSize({ width, height });
+    await openMenu(page, consoleErrors);
+    await page.click('#m-inv1');
+    await page.evaluate(() => document.fonts.ready);
+    const full = await tileSizes(page, `${width}x${height}`);
+    console.log(`${width}x${height} ${JSON.stringify(full)}`);
+    const one = Object.values(full)[0];
+    for (const [chip, size] of Object.entries(full)) {
+      expect({ tile: size.tile, thumb: size.thumb, height: size.height }, `${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
+        .toEqual({ tile: one.tile, thumb: one.thumb, height: one.height });
+      // A short category (eyes) does not stretch its tiles over the row: the row keeps the shared column count.
+      expect(size.columns, `${chip} at ${width}x${height} stretches`).toBeGreaterThan(1);
+    }
+    await page.setViewportSize({ width, height: lower });
+    await page.click('[data-chip="color"]');
+    const low = await tileSizes(page, `${width}x${lower}`);
+    for (const [chip, size] of Object.entries(low)) {
+      expect(size.tile, `${chip} at ${width}x${lower}: ${JSON.stringify(low)}`).toBe(Object.values(low)[0].tile);
+      expect(size.thumb, `${chip} at ${width}x${lower} keeps the height-independent size`).toBe(full[chip].thumb);
     }
   }
 });
