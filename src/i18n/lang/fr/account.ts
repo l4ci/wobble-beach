@@ -17,6 +17,7 @@ export const frAccount = {
   "account.identity.signedInNoEmail": "Connecté",
   "account.identity.adminSuffix": " · Admin",
   "account.resend": "Renvoyer le lien",
+  "account.sending": "Envoi…",
   "account.note.guest": "Le compte est facultatif. Il sauvegarde profils, statistiques et succès sur tes appareils. Les commandes et réglages restent locaux.",
   "account.note.local": "Les commandes et réglages restent propres à chaque appareil.",
   "account.status.guest": "Sauvegarde sur cet appareil",

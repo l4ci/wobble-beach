@@ -180,6 +180,61 @@ describe('onboarding mount', () => {
       expect(d.get('ob-login-form').hidden).toBe(false);
       expect(d.get('ob-mail').hidden).toBe(true);
     });
+    describe('mail view: sending state, resend and a changed address (#2312)', () => {
+      /** A link request that stays open until the test settles it, so the running state can be read. */
+      function pendingLogin() {
+        const view = { status: 'idle' as AccountView['status'], session: null };
+        let settle = (): void => {};
+        const requestLink = vi.fn(() => new Promise<void>(resolve => { settle = () => { view.status = 'sent'; resolve(); }; }));
+        const m = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });
+        m.d.get('ob-new').fire('click'); // runs the reset a real mount gets from its markup
+        m.d.get('ob-login').fire('click');
+        email(m.d, 'me@example.com');
+        return { ...m, requestLink, settle: async () => { settle(); await vi.advanceTimersByTimeAsync(0); } };
+      }
+      afterEach(() => { vi.useRealTimers(); });
+
+      it('reads "Sending…" on the send button while the request runs, then its label again', async () => {
+        vi.useFakeTimers();
+        const { d, settle } = pendingLogin();
+        submit(d);
+        expect(d.get('ob-login-send').textContent).toBe(t('account.sending'));
+        expect(d.get('ob-login-send').disabled).toBe(true);
+        await settle();
+        expect(d.get('ob-login-send').textContent).toBe(t('account.send'));
+        expect(d.get('ob-login-send').disabled).toBe(false);
+      });
+      it('offers a resend that counts the cooldown down in seconds and is disabled until it ends', async () => {
+        vi.useFakeTimers();
+        const { d, settle, requestLink } = pendingLogin();
+        submit(d); await settle();
+        const resend = d.get('ob-resend');
+        expect(d.get('ob-mail').hidden).toBe(false);
+        expect(resend.disabled).toBe(true);
+        expect(resend.textContent).toBe(t('screens.onboard.resendIn', { seconds: 60 }));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(resend.textContent).toBe(t('screens.onboard.resendIn', { seconds: 59 }));
+        await vi.advanceTimersByTimeAsync(59_000);
+        expect(resend.disabled).toBe(false);
+        expect(resend.textContent).toBe(t('account.resend'));
+        resend.fire('click');
+        expect(requestLink).toHaveBeenLastCalledWith('me@example.com');
+        expect(resend.textContent).toBe(t('account.sending'));
+        await settle();
+        expect(resend.disabled).toBe(true);
+        expect(resend.textContent).toBe(t('screens.onboard.resendIn', { seconds: 60 }));
+      });
+      it('names the address the mail went to and lets the player change it', async () => {
+        vi.useFakeTimers();
+        const { d, settle } = pendingLogin();
+        submit(d); await settle();
+        expect(d.get('ob-mail-text').textContent).toContain('me@example.com');
+        d.get('ob-mail-change').fire('click');
+        expect(d.get('ob-login-form').hidden).toBe(false);
+        expect(d.get('ob-mail').hidden).toBe(true);
+        expect(d.get('ob-email').value).toBe('me@example.com');
+      });
+    });
     describe('sign-in code', () => {
       type Status = AccountView['status'];
       function sentLogin(opts: { code?: Status; session?: boolean; saves?: { status: AccountSaveView['status']; after?: AccountSaveView['status'] } } = {}) {

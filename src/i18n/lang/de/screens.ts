@@ -110,6 +110,8 @@ export const deScreens = {
   'screens.onboard.loginText': 'Wir schicken dir einen Anmeldelink. Dein Profil und dein Fortschritt kommen aus deinem Konto.',
   'screens.onboard.mailTitle': 'Prüfe dein Postfach',
   'screens.onboard.mailText': 'Wir haben einen Anmeldelink und einen 6-stelligen Code an {email} geschickt. Öffne den Link oder gib hier den Code ein.',
+  "screens.onboard.resendIn": "Erneut senden in {seconds} s",
+  "screens.onboard.changeEmail": "E-Mail ändern",
   'screens.onboard.signedIn': 'Angemeldet. Dein Profil wird geladen.',
 
   // ----- Settings -----

@@ -106,6 +106,8 @@ export const trScreens = {
   "screens.onboard.loginText": "Sana bir giriş bağlantısı göndereceğiz. Profilin ve ilerlemen hesabından yüklenir.",
   "screens.onboard.mailTitle": "Posta kutunu kontrol et",
   "screens.onboard.mailText": "Giriş bağlantısı ve 6 haneli bir kod gönderdik: {email}. Bağlantıyı aç ya da kodu buraya gir.",
+  "screens.onboard.resendIn": "{seconds} sn sonra tekrar gönder",
+  "screens.onboard.changeEmail": "E-postayı değiştir",
   "screens.onboard.signedIn": "Giriş yapıldı. Profilin yükleniyor.",
   "screens.settings.tiltSensitivity": "Eğim hassasiyeti",
   "screens.settings.tiltRecalibrate": "Eğimi yeniden hizala",

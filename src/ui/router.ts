@@ -9,6 +9,11 @@ export interface ScreenDef {
   group: ScreenGroup;
   /** id of the element to focus first, or a resolver receiving the screen root. */
   primary?: string | ((root: HTMLElement) => HTMLElement | null);
+  /**
+   * The Back button of the visible inner view, for a screen whose Back changes with its view (onboarding, #2306): Escape and
+   * pad B click it; `null` means the view has none and they do nothing. Screens without it use `backButton` (config/screens.ts).
+   */
+  back?: (root: HTMLElement) => HTMLElement | null;
 }
 
 export interface HiddenHost { hidden: boolean }
@@ -64,6 +69,10 @@ export class ScreenRouter {
 
   primaryOf(id: ScreenId): ScreenDef['primary'] | null {
     return this.find(id)?.def.primary ?? null;
+  }
+
+  backOf(id: ScreenId): ScreenDef['back'] | null {
+    return this.find(id)?.def.back ?? null;
   }
 }
 

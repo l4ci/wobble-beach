@@ -514,12 +514,16 @@ const tournamentCases: LibraryCase[] = [{
 // ---------------------------------------------------------------- Onboarding
 /** Sends the sign-in mail from the login view, then submits a code in the check-your-mail state. */
 async function enterOnboardingCode(code: string): Promise<void> {
+  await sendOnboardingMail();
+  (document.getElementById('ob-code') as HTMLInputElement).value = code;
+  (document.getElementById('ob-code-form') as HTMLFormElement).requestSubmit();
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+}
+/** Sends the sign-in mail from the login view and waits for the check-your-mail state. */
+async function sendOnboardingMail(): Promise<void> {
   showOnboardingView('login');
   (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
   (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
-  await new Promise<void>(resolve => setTimeout(resolve, 0));
-  (document.getElementById('ob-code') as HTMLInputElement).value = code;
-  (document.getElementById('ob-code-form') as HTMLFormElement).requestSubmit();
   await new Promise<void>(resolve => setTimeout(resolve, 0));
 }
 /** Moves the onboarding card to one of its views by clicking through its own buttons, from whichever view is open. */
@@ -531,11 +535,11 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
   if (view === 'login') click('ob-login');
 }
 const onboardingCase: LibraryCase = {
-  ...decl('onboarding'), title: 'Onboarding · start, login, draft, random name, tilt permission', group: 'Screens',
-  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state, and the profile draft. Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  ...decl('onboarding'), title: 'Onboarding · start, login, mail resend, draft, random name, tilt permission', group: 'Screens',
+  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state (resend with a cooldown in seconds, change address, "Sending…" while a request runs, #2312), and the profile draft. Every view ends with the imprint and privacy links under its buttons (#2317). Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
   owners: ['m-onboard'],
-  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised. The mail-sending state holds the request open; resend-ready moves the frame clock past the 60 s cooldown instead of waiting.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
@@ -543,21 +547,39 @@ const onboardingCase: LibraryCase = {
     // The card carries the only logo: no home brand, version or tagline behind it, and the card is centred (#2166).
     { state: 'start', selector: '#ob-start-lang', also: '#ob-start .ob-brand .logo[role="img"]', absent: '#m-brand:not([hidden])' },
     { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading' },
-    // Imprint and privacy before any profile exists (#1378): the row sits outside the inner views, so every step shows it.
-    { state: 'start', selector: '#m-onboard > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('start') },
-    { state: 'login', selector: '#m-onboard > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('login') },
-    { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: async () => {
-      showOnboardingView('login');
-      (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
-      (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
-    }, also: '#ob-code, #ob-mail-heading' },
+    // Imprint and privacy before any profile exists (#1378): the last line under each view's buttons, so every step shows them at one place (#2317).
+    { state: 'start', selector: '#ob-start .actions > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('start') },
+    { state: 'login', selector: '#ob-loginview > .actions > #ob-login-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('login') },
+    { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: sendOnboardingMail, also: '#ob-code, #ob-mail-heading' },
+    // After a sent mail the resend waits out its cooldown, counted in seconds; the address can be changed (#2312).
+    { state: 'mail-sent', selector: '#ob-loginview > .actions > #ob-resend:disabled', text: () => t('screens.onboard.resendIn', { seconds: 60 }) },
+    { state: 'mail-sent', selector: '#ob-loginview > .actions > #ob-mail-change:not(:disabled)', text: () => t('screens.onboard.changeEmail') },
     { state: 'code-wrong', selector: '#ob-mail:not([hidden]) #ob-code:not(:disabled)', act: async () => { await enterOnboardingCode('111111'); }, also: '#ob-login-status' },
     { state: 'code-expired', selector: '#ob-login-form:not([hidden]) #ob-login-send', act: async () => { await enterOnboardingCode('222222'); }, also: '#ob-login-status' },
     { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile'), also: '#ob-profile-heading' },
+    { state: 'default', selector: '#ob-profile > .actions > #ob-profile-legal a[target="_blank"]', role: 'link' },
     { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { showOnboardingView('profile'); const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
     { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
     { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
+    // Change address: back to the e-mail field with the typed address kept (#2312).
+    { state: 'email-change', selector: '#ob-login-form:not([hidden]) #ob-email', value: 'a@b.test', act: async () => {
+      await sendOnboardingMail();
+      (document.getElementById('ob-mail-change') as HTMLButtonElement).click();
+    }, also: '#ob-login-send' },
+    // The cooldown is over: the frame clock moves 61 s on (the fixture does not wait a minute), the resend is enabled again.
+    { state: 'resend-ready', selector: '#ob-loginview > .actions > #ob-resend:not(:disabled)', text: () => t('account.resend'), act: async () => {
+      await sendOnboardingMail();
+      const real = Date.now.bind(Date);
+      Date.now = () => real() + 61_000;
+      setupApi().render();
+    }, also: '#ob-mail-text' },
+    // Last, as its request stays open: the send button reads "Sending…" and is disabled while the request runs (#2312).
+    { state: 'mail-sending', selector: '#ob-login-send:disabled', text: () => t('account.sending'), act: () => {
+      showOnboardingView('login');
+      setupApi().ctx.account!.actions.requestLink = () => new Promise<void>(() => {});
+      (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
+      (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
+    } },
   ],
   async mount(fixture) {
     const [{ mountOnboarding }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([

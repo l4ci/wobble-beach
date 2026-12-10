@@ -42,6 +42,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
+  { selector: '#ob-rnd', height: 28, reason: 'onboarding dice beside the name input (#2317): its 28px box plus the 4px chip ledge spans the 32px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-quests-screen .quest-list button', height: 'ctl-h', reason: 'quest lines (#1575): from 1280px the help and claim buttons grow with the line, 32px times 1.3 at 1280px up to 1.6 at 1920px; 32px below 1280px' },
 ];
 

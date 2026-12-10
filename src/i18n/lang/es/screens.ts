@@ -106,6 +106,8 @@ export const esScreens = {
   'screens.onboard.loginText': 'Te enviamos un enlace de acceso. Tu perfil y progreso se cargarán desde tu cuenta.',
   'screens.onboard.mailTitle': 'Revisa tu correo',
   'screens.onboard.mailText': 'Hemos enviado un enlace de acceso y un código de 6 cifras a {email}. Abre el enlace o introduce el código aquí.',
+  "screens.onboard.resendIn": "Reenviar en {seconds} s",
+  "screens.onboard.changeEmail": "Cambiar correo",
   'screens.onboard.signedIn': 'Sesión iniciada. Cargando tu perfil.',
   'screens.settings.tiltSensitivity': 'Sensibilidad de inclinación',
   'screens.settings.tiltRecalibrate': 'Recalibrar inclinación',

@@ -271,7 +271,7 @@
   .news-date{margin:0 0 4px;font:600 13px/1.3 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:.04em;color:var(--text-hint)}
   .news-article h2{margin:0 0 var(--space-3);font:400 25px/1.08 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}
-  .ob-body :is(p,small){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+  .ob-body :is(p,small):not(.legal-links){font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
   .news-body{font:500 15.5px/1.5 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);overflow-wrap:anywhere}
   .news-body p,.news-body ul,.news-body ol{margin:0 0 var(--space-3)}
   .news-body li{margin:0 0 3px}
@@ -299,17 +299,27 @@
   /* Touch targets (#2163): the onboarding buttons have no hit extender (touch-hit.css), so under a coarse pointer they are 44 px
      high themselves (their --ctl-h). Colour dots and chips reach 44 px through their extenders. */
   @media (pointer:coarse){ #m-onboard .actions{--ctl-h:44px} }
+  /* Legal links (#2317): the last line under the buttons of every view, left, so start, profile, login and mail show them at one place. */
+  #ob-loginview > .actions > [hidden]{display:none}
+  #m-onboard .actions > .legal-links{flex-basis:100%;margin-top:calc(6px - var(--ctl-gap))}   /* 6 px under the buttons: the row gap plus this margin; the links' hit areas meet the buttons' (touch-hit.css) */
+  /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
+  #ob-profile > .row{margin-block:10px}
+  #ob-profile > .prow{flex-wrap:nowrap}
+  #ob-profile > .prow > #ob-name{min-width:0}
+  /* The dice box plus its 4 px shadow ledge (.chip) spans the input's height, so it is centred at rest; pressed it moves 3 px
+     like every button and its 1 px ledge still ends on the input's bottom edge. */
+  #ob-rnd{height:calc(var(--ctl-h) - 4px);margin-bottom:4px}
   /* Short landscape (#2163): Country and Language share a line, rows sit closer and the footer pads less, so the whole profile
      form, Language included, shows above the buttons instead of under the footer's fade. */
   @media (orientation:landscape) and (max-height:500px){
     #ob-profile:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-content:start}
     #ob-profile > *{grid-column:1 / -1}
     #ob-profile > .ob-title{margin-top:4px}
-    #ob-profile > .row{margin-block:3px}
+    #ob-profile > .row{margin-block:4px}
     #ob-profile > .row:has(> :is(#ob-country,#ob-lang)){grid-column:auto;flex-wrap:nowrap}
     #ob-profile > .row:has(> :is(#ob-country,#ob-lang)) .rl{min-width:0}
     #ob-profile > .row > :is(#ob-country,#ob-lang){flex:1 1 auto;min-width:0}
-    #ob-profile > .actions{padding-top:6px;padding-bottom:8px}
+    #ob-profile > .actions{--ob-foot-pad:8px;padding-top:6px;padding-bottom:var(--ob-foot-pad)}
   }
   .ob-login-explanation{color:var(--text-hint);margin:0 0 8px}
   #ob-login-status:empty{display:none}

@@ -31,6 +31,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <div class="actions ob-choices">
           <button id="ob-new" class="primary" data-i18n="screens.onboard.startNew"></button>
           <button id="ob-login" data-i18n="screens.onboard.startLogin"></button>
+          ${legalLinksHost('ob-legal')}
         </div>
       </div>
       <div id="ob-profile" class="ob-body" hidden>
@@ -40,14 +41,14 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
         <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
-        <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
+        <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button>${legalLinksHost('ob-profile-legal')}</div>
       </div>
       <div id="ob-loginview" class="ob-body" hidden>
         <form id="ob-login-form">
           <h1 id="ob-login-heading" class="label ob-title" data-i18n="screens.onboard.loginTitle"></h1>
           <p class="ob-login-explanation" data-i18n="screens.onboard.loginText"></p>
           <div class="row prow"><label class="rl" for="ob-email" data-i18n="account.email"></label><input id="ob-email" type="email" autocomplete="email" maxlength="254" required></div>
-          <div class="actions"><button id="ob-login-send" class="primary" type="submit" data-i18n="account.send"></button></div>
+          <div class="actions"><button id="ob-login-send" class="primary" type="submit"></button></div>
         </form>
         <div id="ob-mail" hidden>
           <h1 id="ob-mail-heading" class="label ob-title" data-i18n="screens.onboard.mailTitle"></h1>
@@ -55,13 +56,25 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
           ${loginCodeHtml('ob-code')}
         </div>
         <p id="ob-login-status" class="kstatus" role="status" aria-live="polite"></p>
-        <div class="actions"><button id="ob-login-back" data-i18n="screens.onboard.back"></button></div>
+        <div class="actions"><button id="ob-login-back" data-i18n="screens.onboard.back"></button><button id="ob-mail-change" type="button" data-i18n="screens.onboard.changeEmail" hidden></button><button id="ob-resend" type="button" hidden></button>${legalLinksHost('ob-login-legal')}</div>
       </div>
-      ${legalLinksHost('ob-legal')}
     </div>`;
 
-/** Enter acts on the main control of the visible view: "Play now" on the start view, the create button on the profile form. */
-export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', primary: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go') };
+/**
+ * Enter acts on the main control of the visible view: "Play now" on the start view, the create button on the profile form.
+ * Escape and pad B click the visible view's Back (profile, login and mail views); the start view has none, so they do nothing (#2306).
+ */
+export const ONBOARDING_DEF: ScreenDef = {
+  id: 'm-onboard', group: 'menu',
+  primary: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
+  back: root => root.querySelector<HTMLElement>('#ob-profile:not([hidden]) #ob-back, #ob-loginview:not([hidden]) #ob-login-back'),
+};
+
+/** The link row of each view, under its buttons: start, profile, login and mail. */
+const LEGAL_HOSTS = ['ob-legal', 'ob-profile-legal', 'ob-login-legal'] as const;
+
+/** Seconds before the mail view offers another mail (#2312); the server's own caps are hourly and daily, this keeps a player from stacking mails. */
+export const RESEND_COOLDOWN_S = 60;
 
 /** The views inside the card: the start choice, the profile form, the e-mail login. */
 type OnboardView = 'start' | 'profile' | 'login';
@@ -120,10 +133,44 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       : $('ob-mail').hidden ? 'ob-login-heading' : 'ob-mail-heading';
     el.setAttribute('aria-labelledby', heading);
   }
+  /** The e-mail form or the check-your-mail view; the mail view's change and resend buttons share the footer with Back (#2312). */
+  function showMail(on: boolean): void {
+    $('ob-login-form').hidden = on;
+    for (const id of ['ob-mail', 'ob-mail-change', 'ob-resend']) $(id).hidden = !on;
+  }
+  /** Back to the e-mail form; the typed address stays, so a wrong one is quick to change (#2312). */
+  function showForm(): void {
+    showMail(false);
+    code.clear(); stopCooldown();
+    title();
+  }
   function resetLogin(): void {
-    $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
+    showForm();
     $('ob-login-status').textContent = '';
-    code.clear();
+  }
+  // The mail request: "Sending…" while it runs; after a sent mail the resend waits out its cooldown, counted in seconds (#2312).
+  let sending = false, sentTo = '', resendAt = 0, tick: ReturnType<typeof setTimeout> | undefined;
+  function paintSend(): void {
+    const send = $<HTMLButtonElement>('ob-login-send'), resend = $<HTMLButtonElement>('ob-resend');
+    const left = Math.ceil((resendAt - Date.now()) / 1000);
+    send.disabled = sending;
+    send.textContent = t(sending ? 'account.sending' : 'account.send');
+    resend.disabled = sending || left > 0;
+    resend.textContent = sending ? t('account.sending') : left > 0 ? t('screens.onboard.resendIn', { seconds: left }) : t('account.resend');
+  }
+  function startCooldown(): void {
+    stopCooldown();
+    resendAt = Date.now() + RESEND_COOLDOWN_S * 1000;
+    const step = (): void => {
+      paintSend();
+      const ms = resendAt - Date.now();
+      tick = ms > 0 ? setTimeout(step, ms % 1000 || 1000) : undefined;   // wakes on each whole second left
+    };
+    step();
+  }
+  function stopCooldown(): void {
+    clearTimeout(tick); tick = undefined; resendAt = 0;
+    paintSend();
   }
   const languages = ['ob-start-lang', 'ob-lang'].map(id => $<HTMLSelectElement>(id));
   for (const language of languages) {
@@ -145,7 +192,10 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       for (const option of language.options) if (isLang(option.value)) option.text = langLabel(option.value);   // the active language shows its own name only (#2163)
       language.value = getLang();
     }
-    renderLegalLinks($('ob-legal'), { notice: false });   // on every step, before any profile exists (#1378); the notice stays on the legal pages (#2163)
+    paintSend();
+    // On every step, before any profile exists (#1378), as the last line under each view's buttons, so the row keeps one place (#2317).
+    // The notice stays on the legal pages (#2163).
+    for (const id of LEGAL_HOSTS) renderLegalLinks($(id), { notice: false });
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); $<HTMLInputElement>('ob-name').value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
@@ -159,19 +209,25 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     const input = $<HTMLInputElement>('ob-email');
     if (input.checkValidity()) void sendLink(input.value.trim());
   });
+  $('ob-resend').addEventListener('click', () => { if (sentTo) void sendLink(sentTo); });
+  $('ob-mail-change').addEventListener('click', () => { resetLogin(); $('ob-email').focus(); });
   async function sendLink(email: string): Promise<void> {
-    const account = ctx.account, send = $<HTMLButtonElement>('ob-login-send');
-    send.disabled = true;
-    try { await account?.actions.requestLink(email); } finally { send.disabled = false; }
+    const account = ctx.account;
+    sending = true; paintSend();
+    try { await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
     if (view !== 'login') return;
     const status = account?.view.status;
     if (status === 'sent') {
-      $('ob-login-form').hidden = true; $('ob-mail').hidden = false;
+      // A resend mails a new code: the digits of the old one go.
+      if (!$('ob-mail').hidden) code.clear();
+      sentTo = email;
+      showMail(true);
       $('ob-mail-text').textContent = t('screens.onboard.mailText', { email });
       $('ob-login-status').textContent = '';
+      startCooldown();
       title();
     } else {
-      // Not sent: keep the form so the player can try again, and say why.
+      // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
       $('ob-login-status').textContent = t(accountStatusKey(status === 'rate-limited' || status === 'unavailable' ? status : 'error'));
     }
   }
@@ -189,8 +245,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (status === 'wrong-code') { say('wrong-code'); code.retry(); return; }
     if (status === 'code-locked' || status === 'code-expired') {
       // The code is dead: back to the e-mail form, which asks for a new mail.
-      $('ob-login-form').hidden = false; $('ob-mail').hidden = true; code.clear();
-      title(); say(status); return;
+      showForm(); say(status); return;
     }
     say(status === 'rate-limited' || status === 'unavailable' ? status : 'error');
   }
