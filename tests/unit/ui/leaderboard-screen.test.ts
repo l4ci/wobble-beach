@@ -12,7 +12,8 @@ const others = top.map(r => ({ ...r, you: false }));
 const ready = (me: LeaderboardMe, rows: LeaderboardRow[] = top): LeaderboardView => ({ status: 'ready', reply: { top: rows, me, asOf: 1000, activeDays: 30, regional: [] } });
 
 const messages: Record<string, string> = {
-  signin: t('screens.leaderboard.signin'),
+  off: t('screens.leaderboard.signin'),
+  guest: t('screens.leaderboard.meGuest'),
   loading: t('screens.leaderboard.loading'),
   error: t('screens.leaderboard.error'),
   empty: t('screens.leaderboard.empty'),
@@ -25,7 +26,8 @@ const messages: Record<string, string> = {
 describe('leaderboard screen body (#1334 AC-2)', () => {
   // Each state renders its own message and none of the other states' messages.
   const rendered: Record<string, () => string> = {
-    signin: () => leaderboardBody({ status: 'signin', reply: null }),
+    off: () => leaderboardBody({ status: 'off', reply: null }),
+    guest: () => leaderboardBody(ready({ state: 'guest' }, others)),
     loading: () => leaderboardBody({ status: 'loading', reply: null }),
     error: () => leaderboardBody({ status: 'error', reply: null }),
     empty: () => leaderboardBody(ready({ state: 'listed', row: row(1, 'X') }, [])),
@@ -39,10 +41,21 @@ describe('leaderboard screen body (#1334 AC-2)', () => {
     expect(html).toContain(messages[state]);
     for (const [other, text] of Object.entries(messages)) if (other !== state) expect(html, `${state} shows the ${other} message`).not.toContain(text);
   });
-  it('signin shows the sign-in hint and no list', () => {
-    const html = leaderboardBody({ status: 'signin', reply: null });
-    expect(html).toContain(messages.signin);
+  it('off (no account server) keeps the sign-in hint and no list', () => {
+    const html = leaderboardBody({ status: 'off', reply: null });
+    expect(html).toContain(messages.off);
     expect(html).not.toContain('lb-row');
+  });
+  it('#2322 a guest sees the list and, in place of the own line, the invitation with a Sign in button', () => {
+    const html = leaderboardBody(ready({ state: 'guest' }, others));
+    expect(html).toContain('<ol class="lb-list"');
+    expect(html).not.toContain('aria-current');
+    expect(html).toMatch(new RegExp(`<p class="lb-me">${messages.guest}</p><button class="btn" id="lb-signin" type="button">${t('screens.leaderboard.signIn')}</button>`));
+  });
+  it('#2322 a guest on an empty board still gets the invitation', () => {
+    const html = leaderboardBody(ready({ state: 'guest' }, []));
+    expect(html).toContain(messages.empty);
+    expect(html).toContain('id="lb-signin"');
   });
   it('loading shows the loading message', () => {
     expect(leaderboardBody({ status: 'loading', reply: null })).toContain(messages.loading);
@@ -145,9 +158,10 @@ describe('regional boards and scope tabs (#1699 S2)', () => {
     return { ...v, reply: { ...v.reply!, regional } };
   };
 
-  it('a reply without a regional board has no tabs', () => {
-    expect(leaderboardScopeTabs(ready({ state: 'unrated' }).reply)).toEqual([]);
-    expect(leaderboardScopeTabs(null)).toEqual([]);
+  it('#2313 a reply without a regional board, and the time before any reply, have the Global tab alone', () => {
+    const global = [{ id: 'global', label: t('screens.leaderboard.scopeGlobal'), controls: 'lb-body', elId: 'lb-scope-global' }];
+    expect(leaderboardScopeTabs(ready({ state: 'unrated' }).reply)).toEqual(global);
+    expect(leaderboardScopeTabs(null)).toEqual(global);
   });
 
   it('a reply with regional boards gets Global, the continent name and the country name, in that order', () => {

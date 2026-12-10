@@ -17,6 +17,28 @@ test('leaderboard ratings end at one x with and without the provisional mark', a
   expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(0.5);
 });
 
+// #2313: the card, the tab row and the list area have one size from loading on, so nothing moves when the board arrives.
+test('leaderboard keeps one card size and list area in loading, the board, the error and the guest board', async ({ page }) => {
+  const boxes: Record<string, string> = {};
+  for (const state of ['loading', 'ready', 'error', 'guest', 'empty']) {
+    await openVerifiedFrame(page, 'leaderboard', state);
+    boxes[state] = await page.evaluate(() => ['cardwrap', 'lb-scopes', 'lb-body'].map(id => {
+      const r = document.getElementById(id)!.getBoundingClientRect();
+      // The list area grows past the card with a long board (the card scrolls), so only its top and width are fixed; the tab row
+      // keeps its place and height, its width follows the tabs the reply carries.
+      return id === 'cardwrap' ? [r.left, r.top, r.width, r.height] : id === 'lb-scopes' ? [r.top, r.height] : [r.top, r.width];
+    }).flat().map(Math.round).join());
+  }
+  expect(new Set(Object.values(boxes)).size, JSON.stringify(boxes)).toBe(1);
+  // The list area fills the card while it holds only a status line.
+  await openVerifiedFrame(page, 'leaderboard', 'loading');
+  const fill = await page.evaluate(() => {
+    const card = document.getElementById('m-leaderboard')!.getBoundingClientRect(), body = document.getElementById('lb-body')!.getBoundingClientRect();
+    return { body: body.height, status: document.querySelector('#lb-body .lb-status')!.getBoundingClientRect().height, card: card.height };
+  });
+  expect(fill.body, JSON.stringify(fill)).toBeGreaterThan(fill.status * 3);
+});
+
 test('quest coins stand at one x whatever the gold amount', async ({ page }) => {
   await openVerifiedFrame(page, 'quests-pause', 'open');
   const coins = await page.locator('.quest-line .quest-gold .quest-coin').evaluateAll(els => els.map(el => el.getBoundingClientRect().left));

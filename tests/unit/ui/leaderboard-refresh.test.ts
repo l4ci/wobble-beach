@@ -6,6 +6,7 @@ import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toggle-switch', () => ({ toggleSwitch: vi.fn() }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -25,13 +26,13 @@ function fakeDom() {
   return { get, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
 }
 
-function screen(board?: LeaderboardPorts['board']) {
+function screen(board?: LeaderboardPorts['board'], view: unknown = { status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }) {
   const dom = fakeDom();
   const refresh = vi.fn(async (_opts?: { background?: boolean }) => {});
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
     router: { show: (id: string) => { dom.get(id).hidden = false; } },
-    leaderboard: { view: () => ({ status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }), refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
+    leaderboard: { view: () => view, refresh, open, close: svcClose, scope: () => 'global', select: () => {} },
     ...(board ? { board } : {}),
   } as unknown as LeaderboardPorts;
   const handle = mountLeaderboard(dom.root, ctx, left);
@@ -52,6 +53,18 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     expect(state()).toBe('covered');
     s.close();
     expect(state()).toBe('closed');
+  });
+  it('#2322 a guest gets the rules tip, never the Hide-me row', () => {
+    const s = screen({ view: () => ({ status: 'ready', hidden: false, saving: false }) } as unknown as LeaderboardPorts['board'],
+      { status: 'ready', reply: { top: [], me: { state: 'guest' }, asOf: 1, activeDays: 30, regional: [] } });
+    s.handle.show();
+    expect(s.get('lb-rulesrow').hidden).toBe(false);
+    expect(s.get('lb-hiddenrow').hidden).toBe(true);
+  });
+  it('#2313 the scope tabs hold their row while the board loads', () => {
+    const s = screen(undefined, { status: 'loading', reply: null });
+    s.handle.show();
+    expect(s.get('lb-scopes').hidden).toBe(false);
   });
   it('#1699 the rules tip shows for a signed-in player without a board entry, the Hide-me row does not', () => {
     const s = screen();
