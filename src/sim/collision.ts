@@ -36,7 +36,7 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     // The net has priority over the player's displacement. Slide up to free space
     // rather than leave the clamped ball inside the player or add an impulse.
     const dx = ball.x - b.x;
-    const circles = [[b.y - BLOB_UP_Y * k, BLOB_R_UP * k], [b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k]];
+    const circles = [[b.y - BLOB_UP_Y * k, BLOB_R_UP * k], [b.y - BLOB_LOW_Y * k, BLOB_R_LOW * k]] as const;
     if (circles.some(([cy, r]) => hypot(dx, ball.y - cy) < r + cfg.ballR)) {
       for (const [cy, r] of circles) {
         const min = r + cfg.ballR;
