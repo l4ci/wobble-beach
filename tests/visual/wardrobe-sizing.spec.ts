@@ -145,10 +145,11 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
   }
 });
 
-/** Tile width and preview size of the first item tile in every category but Sets (sets keep their own card size). */
-async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; thumb: number; columns: number }>> {
+/** Tile box and preview size in every category but Sets (sets keep their own card size). `height` is the tallest tile box,
+ * `heights` the number of distinct box heights in the category: one when the price line, dots and name lines have reserved room. */
+async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }>> {
   const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!).filter(id => id !== 'sets'));
-  const sizes: Record<string, { tile: number; height: number; thumb: number; columns: number }> = {};
+  const sizes: Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }> = {};
   for (const chip of chips) {
     await page.click(`[data-chip="${chip}"]`);
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid .inv-tile, #inv-grid canvas, #inv-grid img, #inv-grid .inv-color')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `${chip} at ${label}`);
@@ -156,8 +157,8 @@ async function tileSizes(page: Page, label: string): Promise<Record<string, { ti
       const tiles = [...grid.querySelectorAll('.inv-tile:not(.inv-set)')];
       const tile = tiles[0].getBoundingClientRect();
       const thumb = tiles[0].querySelector('canvas, .inv-main > img, .inv-x, .inv-color')!.getBoundingClientRect();
-      // The preview square is the size class; the tile box still grows with its content (price line, variant dots, name lines).
-      return { tile: Math.round(tile.width), height: Math.round(thumb.height), thumb: Math.round(thumb.width),
+      const heights = tiles.map(e => Math.round(e.getBoundingClientRect().height));
+      return { tile: Math.round(tile.width), height: Math.max(...heights), heights: new Set(heights).size, thumb: Math.round(thumb.width),
         columns: new Set(tiles.map(e => Math.round(e.getBoundingClientRect().left))).size };
     });
   }
@@ -178,8 +179,8 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
     console.log(`${width}x${height} ${JSON.stringify(full)}`);
     const one = Object.values(full)[0];
     for (const [chip, size] of Object.entries(full)) {
-      expect({ tile: size.tile, thumb: size.thumb, height: size.height }, `${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
-        .toEqual({ tile: one.tile, thumb: one.thumb, height: one.height });
+      expect({ tile: size.tile, thumb: size.thumb, height: size.height, heights: size.heights }, `${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
+        .toEqual({ tile: one.tile, thumb: one.thumb, height: one.height, heights: 1 });
       // A short category (eyes) does not stretch its tiles over the row: the row keeps the shared column count.
       expect(size.columns, `${chip} at ${width}x${height} stretches`).toBeGreaterThan(1);
     }
@@ -189,6 +190,7 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
     for (const [chip, size] of Object.entries(low)) {
       expect(size.tile, `${chip} at ${width}x${lower}: ${JSON.stringify(low)}`).toBe(Object.values(low)[0].tile);
       expect(size.thumb, `${chip} at ${width}x${lower} keeps the height-independent size`).toBe(full[chip].thumb);
+      expect(size.height, `${chip} at ${width}x${lower} keeps the tile height`).toBe(full[chip].height);
     }
   }
 });

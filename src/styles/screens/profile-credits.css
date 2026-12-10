@@ -265,6 +265,15 @@
   .inv-scaled .inv-dots.hint{gap:calc(3px * var(--inv-scale,1));height:auto;min-height:calc(10px * var(--inv-scale,1));flex-wrap:wrap}
   .inv-scaled .inv-dot{width:calc(9px * var(--inv-scale,1));height:calc(9px * var(--inv-scale,1))}
   .inv-scaled .inv-tile .inv-dice{font-size:calc(28px * var(--inv-scale,1));top:calc(14px * var(--inv-scale,1))}
+  /* One tile box in every category (#2295): each roomy item tile reserves two name lines, the price line and two dot rows
+     (many variants wrap), present or not, so its height no longer follows its content. Sets keep their own card. */
+  .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:1rem;--inv-dots-h:calc(21px * var(--inv-scale,1))}
+  .inv-scaled .inv-tile:not(.inv-set) > .inv-main{flex:1;justify-content:flex-start}
+  .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b{line-height:1.1;min-height:2.2em}
+  .inv-scaled .inv-lock{display:block;height:var(--inv-lock-h);line-height:var(--inv-lock-h)}
+  .inv-scaled .inv-tile:not(.inv-set) > .inv-main:not(:has(.inv-lock))::after{content:"";flex:none;height:var(--inv-lock-h)}
+  .inv-scaled .inv-tile:not(.inv-set) > .inv-dots{min-height:var(--inv-dots-h);margin-top:0;align-content:flex-start}
+  .inv-scaled .inv-tile:not(.inv-set):not(:has(> .inv-dots))::after{content:"";flex:none;height:var(--inv-dots-h)}
   /* News overlay (#1127): the beach board at a fixed height (the design's .board.news: 640 px wide, 600 px high, capped to the room). The post scrolls inside it; Older at the left and Newer at the right of the footer. */
   #menu:has(#m-news:not([hidden])) .cardwrap{width:min(640px,100%);height:600px}
   .news-article{padding:var(--space-4) 0 var(--space-2)}
