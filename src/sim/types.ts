@@ -42,7 +42,7 @@ export interface MatchState {
 }
 
 export interface MatchConfig {
-  /** Absent in live configs: current sim. Older recordings preserve their countdown and bot behaviour. */
+  /** Absent in live configs: current sim. Older recordings preserve their countdown, bot and net behaviour. */
   simVersion?: number;
   mode: GameMode; level: number;
   /** Effective rules (R.effTarget/effSets/effDeuce/gravK). */

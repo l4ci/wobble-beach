@@ -7,7 +7,7 @@ import type { InputFrame, MatchConfig, MatchState, Side } from './types';
 
 /**
  * `personality`: the bot personality per side (#1724); a replay or ticket from before it has none and plays `classic`.
- * `simVersion`: historic countdown (#1889) and bot behaviour (#2158). Raw logs default to current; decodeReplay normalizes old stored docs to 4.
+ * `simVersion`: historic countdown (#1889), bot (#2158) and net behaviour (#2323). Raw logs default to current; decodeReplay normalizes old stored docs to 4.
  */
 export interface ReplayRules extends R.RuleInputs { simVersion?: number; level?: number; ballR?: number; maxTouches?: number; personality?: [BotPersonalityId, BotPersonalityId] }
 
