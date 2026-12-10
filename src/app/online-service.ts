@@ -654,7 +654,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
     playBotWhileWaiting() {
       if (c.phase === 'failed' && (c.error === 'no-direct' || c.error === 'nobody')) {
-        api.leave(); d.startBot(); return;
+        // Failure already released the transport. Keep its card if the local start's wait is cancelled.
+        d.startBot(); return;
       }
       if (!c.quick || !c.policy.alternatives || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.apply({ type: 'background', on: true });

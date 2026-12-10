@@ -1238,11 +1238,11 @@ describe('online service: the match code comes before the transport (#2088)', ()
 
 
 describe('bot after failed connection (#2311)', () => {
-  it.each(['no-direct', 'nobody'] as const)('leaves %s and plays a bot without keeping a dead search', error => {
+  it.each(['no-direct', 'nobody'] as const)('plays a bot after %s while preserving the failure card for a cancelled local start', error => {
     const { svc, app, startBot } = setup();
     onlineMatch(app).conn.apply({ type: 'failed', error });
     svc.playBotWhileWaiting();
     expect(startBot).toHaveBeenCalledTimes(1);
-    expect(app.session.online.conn).toMatchObject({ phase: 'idle', quick: false, background: false });
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error, background: false });
   });
 });

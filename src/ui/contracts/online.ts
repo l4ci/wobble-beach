@@ -18,7 +18,7 @@ export interface OnlineActions {
   currentEvent?(): Promise<WeeklyEventDescriptor>;
   eventNow?(): number;
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
-  // After no-direct or nobody, leaves the failed attempt and plays a bot without a search.
+  // After no-direct or nobody, plays a bot without a search; keeps the failure view if its local start is cancelled.
   playBotWhileWaiting(): void;
   /** Host only, once `conn.phase` is `found`: begins the match. */
   start(): void;
