@@ -18,6 +18,8 @@ All compares are exactly zero on a clean build, so every drift line is a real vi
 was not renewed (or a new noise source).
 The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
+The seven `impact-*` scenarios capture real fixed-tick player, ground, wall and net contacts, plus smash shake on desktop/mobile and with reduced motion (14 comparisons across Chromium and WebKit). They check unchanged HTML toolbar bounds, the existing three-tick smash hit-stop and identical contact pixels on repeated paints. The ground fixture clears the separate score pulse and random point quip to isolate contact motion.
+
 The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
 blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
 `inventory-tablet-hair` captures the wardrobe tiles. Run these checks with

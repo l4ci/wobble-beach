@@ -1,3 +1,4 @@
+import { createImpactMotion } from '../fx/impact-motion';
 import { effectiveBotLevel } from '../game/weekly-event';
 import { BALL_R0 } from '../config/constants';
 import { screenMeta, type ScreenId } from '../config/screens';
@@ -121,6 +122,27 @@ export function createFrame(d: FrameDeps) {
     isBot: side => G.isBot(app, side),
   }) : null;
   let reactionMatch = -1;
+  const impact = createImpactMotion();
+  let impactSource: MatchState | null = null, impactIdentity = -1, impactFrame = -1;
+  let impactReplayHud: Scene['hud'] | null = null;
+  const confirmedSource = (): MatchState => S.replayPlayer?.doc ? S.replayPlayer.match : match;
+  function syncImpactSource(): void {
+    const source = confirmedSource(), replayHud = S.replayPlayer?.hud ?? null;
+    if (source !== impactSource || S.matchIdentity !== impactIdentity || source.frame !== impactFrame || replayHud !== impactReplayHud || source.phase === 'menu') impact.reset(source);
+    impactSource = source; impactIdentity = S.matchIdentity; impactFrame = source.frame; impactReplayHud = replayHud;
+  }
+  const observeContact: NonNullable<EffectSinks['onBallContact']> = e => {
+    const source = confirmedSource();
+    const cfg = S.replayPlayer?.doc ? configFromRules(S.replayPlayer.doc.rules, S.replayPlayer.doc.names) : G.matchConfig(app);
+    impact.contact(e, source, cfg.netTop, cfg.blobK);
+  };
+  const hitSound: EffectSinks['hitSound'] = (idx, smash) => {
+    const ball = confirmedSource().ball;
+    d.sinks.hitSound(idx, smash, Math.hypot(ball.vx, ball.vy));
+  };
+  const impactSinks: EffectSinks = Object.assign(Object.create(d.sinks) as EffectSinks, {
+    onBallContact: (e: Parameters<typeof observeContact>[0]) => { observeContact(e); d.sinks.onBallContact?.(e); }, hitSound,
+  });
 
   function stepGame(): void {
     if (S.replayPlayer) {
@@ -130,8 +152,10 @@ export function createFrame(d: FrameDeps) {
       updateParticles(fxState);
       player.advance(events => {
         // Explicit allowlist: playback never enters live match/result/progression callbacks.
-        for (const e of events) switch (e.kind) {
-          case 'hit': d.sinks.hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.doc!.colors[e.idx][0], e.smash ? 12 : 6); break;
+        for (const e of events) {
+          if (e.kind === 'hit' || e.kind === 'wall' || e.kind === 'net' || e.kind === 'point') observeContact(e);
+          switch (e.kind) {
+          case 'hit': hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.doc!.colors[e.idx][0], e.smash ? 12 : 6); break;
           case 'wall': d.sinks.wallSound(); break;
           case 'net': d.sinks.netSound(); break;
           case 'point': if (e.ends) d.sinks.matchEndSound(); else d.sinks.pointSound(); break;
@@ -139,6 +163,7 @@ export function createFrame(d: FrameDeps) {
           case 'serveStart': d.sinks.serveSound(); break;
           case 'jump': d.sinks.sandSpray(e.x, 8, false); break;
           case 'land': d.sinks.sandSpray(e.x, 16, true); break;
+          }
         }
       });
       return;
@@ -149,7 +174,7 @@ export function createFrame(d: FrameDeps) {
     }
     if (S.matchIdentity !== reactionMatch) { reactionMatch = S.matchIdentity; S.reactions.clear(); botReactions?.reset(); }   // a new match starts with a clean gate and no bubble
     G.tickGame(app, {
-      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
+      rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks,
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
         if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
@@ -224,6 +249,7 @@ export function createFrame(d: FrameDeps) {
     return stillCourt;
   }
   function buildScene(alpha = 1): Scene {
+    syncImpactSource();
     let shownMatch = interp.view(shownSource(), alpha);
     if (S.viewZoomPreview === null) stillCourt = null;
     else if (shownMatch.phase === 'menu') shownMatch = stillCourtOf(shownMatch);
@@ -240,7 +266,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, hudView, match: shownMatch, trailIntensity, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
@@ -258,7 +284,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, menuBall, lobby,
+      view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
@@ -285,7 +311,18 @@ export function createFrame(d: FrameDeps) {
       if (priorScore) scoreInterp.capture(priorScore);
       if (priorZoom) zoomInterp.capture(priorZoom);
       interp.beginTick(shownSource(), corrections());
+      const source = confirmedSource();
+      syncImpactSource();
+      const priorBall = { frame: source.frame, vx: source.ball.vx, vy: source.ball.vy, phase: source.phase };
       stepGame();
+      // The dead ball keeps bouncing after point/set/game end without emitting sim events.
+      // Sample only the confirmed source; prediction corrections never create contacts.
+      const after = confirmedSource();
+      if (after.frame === priorBall.frame + 1 && (priorBall.phase === 'point' || priorBall.phase === 'setend' || priorBall.phase === 'over')) {
+        if (priorBall.vy > 1 && after.ball.vy < 0) observeContact({ kind: 'point', reason: 'ground', winner: 0, greedy: false, x: after.ball.x, y: after.ball.y });
+        if (priorBall.vx * after.ball.vx < 0) observeContact({ kind: 'wall' });
+      }
+      impact.advance(confirmedSource()); impactFrame = confirmedSource().frame;
       const shownAfterTick = shownSource(), runner = S.online.runner;
       interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
       const shown = shownSource();

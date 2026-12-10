@@ -28,10 +28,12 @@ const HIT = ['gameSounds.hitSound', 'sfx.thump'];
 const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle', bell: 'bell', bubup: 'two-note bu-bup' };
 
 export const SOUNDS: SoundEntry[] = [
-  ball('hit.normal.s0', 'Normal hit, side 0', 'A player of side 0 touches the ball without a smash.', HIT, () => gameSounds.hitSound(0, false)),
-  ball('hit.normal.s1', 'Normal hit, side 1', 'A player of side 1 touches the ball without a smash.', HIT, () => gameSounds.hitSound(1, false)),
-  ball('hit.smash.s0', 'Smash, side 0', 'A player of side 0 smashes the ball.', HIT, () => gameSounds.hitSound(0, true)),
-  ball('hit.smash.s1', 'Smash, side 1', 'A player of side 1 smashes the ball.', HIT, () => gameSounds.hitSound(1, true)),
+  ball('hit.normal.s0', 'Normal hit, side 0', 'A player of side 0 touches the ball without a smash.', HIT, () => gameSounds.hitSound(0, false, 13.2)),
+  ball('hit.normal.s1', 'Normal hit, side 1', 'A player of side 1 touches the ball without a smash.', HIT, () => gameSounds.hitSound(1, false, 13.2)),
+  ball('hit.smash.s0', 'Smash, side 0', 'A player of side 0 smashes the ball.', HIT, () => gameSounds.hitSound(0, true, 20)),
+  ball('hit.smash.s1', 'Smash, side 1', 'A player of side 1 smashes the ball.', HIT, () => gameSounds.hitSound(1, true, 20)),
+  ball('hit.soft.s0', 'Soft touch, side 0', 'A soft touch at 0 world units per tick; the 12 dB mapping keeps its floor audible.', HIT, () => gameSounds.hitSound(0, false, 0)),
+  ball('hit.fast.s0', 'Fast hit, side 0', 'A hit at 24 world units per tick; compare its loudness and pitch with the soft touch.', HIT, () => gameSounds.hitSound(0, false, 24)),
   ball('wall', 'Wall bounce', 'The ball bounces off the rubber wall.', ['gameSounds.wallSound'], () => gameSounds.wallSound()),
   ball('net', 'Net', 'The ball touches the net.', ['gameSounds.netSound'], () => gameSounds.netSound()),
   { code: 'countdown', group: 'rally', label: 'Countdown beep', when: 'Each step of the countdown before a serve.', uses: ['gameSounds.countdownSound'], play: () => gameSounds.countdownSound() },
@@ -65,6 +67,7 @@ export const SOUNDS: SoundEntry[] = [
 export interface Sequence { id: string; label: string; steps: { at: number; code: string }[] }
 /** Rally sequences. Codes `point` and `end` stand for the entry of the chosen style. */
 export const SEQUENCES: Sequence[] = [
+  { id: 'seq.hit-variants', label: 'Six equal-speed hits: timbre and jitter', steps: Array.from({ length: 6 }, (_, i) => ({ at: i * 0.4, code: 'hit.normal.s0' })) },
   { id: 'seq.countdown', label: 'Countdown and serve', steps: [{ at: 0, code: 'countdown' }, { at: 0.8, code: 'countdown' }, { at: 1.6, code: 'countdown' }, { at: 2.4, code: 'serve' }] },
   { id: 'seq.hit-hit-smash', label: 'Hit, hit, smash', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.6, code: 'hit.normal.s1' }, { at: 1.2, code: 'hit.smash.s0' }] },
   { id: 'seq.hit-wall-hit', label: 'Hit, wall, hit', steps: [{ at: 0, code: 'hit.normal.s0' }, { at: 0.5, code: 'wall' }, { at: 1.0, code: 'hit.normal.s1' }] },

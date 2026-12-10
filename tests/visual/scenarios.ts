@@ -876,6 +876,45 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
+  // Fixed-tick impacts: use the real local simulation and the production frame/renderer.
+  ...(['wall', 'ground', 'net', 'player', 'smash', 'smash-reduced', 'smash-mobile'] as const).map((contact): Scenario => ({
+    name: `impact-${contact}`, preset: 'twoPlayers', viewport: contact === 'smash-mobile' ? 'mobile' : 'desktop', compare: 'ref', query: '?wbdebug=1',
+    run: async page => {
+      if (contact === 'smash-reduced') await page.emulateMedia({ reducedMotion: 'reduce' });
+      await startMatch(page, '2p'); await tick(page, 100);
+      const toolbar = await page.locator('#menubtn').boundingBox();
+      const result = await page.evaluate(kind => {
+        const S = window.__wbDebug!.core!.host.S, m = S.match;
+        m.phase = 'play'; m.hitStop = 0; m.timer = 100;
+        S.ballBySide = ['ball:logo', 'ball:logo'];
+        S.hud.zoomFx = null; S.hud.scoreFx = null;
+        for (const [i, b] of m.blobs.entries()) Object.assign(b, { x: i ? 600 : 200, y: 500, vx: 0, vy: 0, cd: 0 });
+        Object.assign(m.ball, { x: 200, y: 180, vx: 0, vy: 0, ang: .7, grounded: false });
+        if (kind === 'wall') Object.assign(m.ball, { x: 29, vx: -20 });
+        else if (kind === 'ground') Object.assign(m.ball, { x: 680, y: 471, vy: 18 });
+        else if (kind === 'net') Object.assign(m.ball, { x: 360, y: 350, vx: 20 });
+        else if (kind === 'player') Object.assign(m.ball, { x: 200, y: 380, vx: 1, vy: 3 });
+        else {
+          Object.assign(m.blobs[0], { y: 350, vy: -12 });
+          Object.assign(m.ball, { x: 210, y: 225, vx: 1, vy: 3 });
+        }
+        m.trail = [{ x: m.ball.x - m.ball.vx * 3, y: m.ball.y - 20 }, { x: m.ball.x - m.ball.vx * 2, y: m.ball.y - 10 }, { x: m.ball.x, y: m.ball.y }];
+        const smashes = m.stats.smashes[0];
+        window.__tick(1);
+        // Isolate contact motion from the existing random score pulse and point quip.
+        S.hud.scoreFx = null; S.hud.zoomFx = null; window.__wbDebug!.paintScene();
+        return { smashes: m.stats.smashes[0] - smashes, hitStop: m.hitStop };
+      }, contact);
+      if (contact.startsWith('smash')) { expect(result.smashes).toBe(1); expect(result.hitStop).toBe(3); }
+      else expect(result.smashes).toBe(0);
+      expect(await page.locator('#menubtn').boundingBox()).toEqual(toolbar);
+      // A repaint cannot advance either effect or consume cosmetic random state.
+      const first = await page.locator('#c').evaluate(el => (el as HTMLCanvasElement).toDataURL());
+      await page.evaluate(() => window.__wbDebug!.paintScene());
+      const second = await page.locator('#c').evaluate(el => (el as HTMLCanvasElement).toDataURL());
+      expect(second === first, 'contact pixels stay identical on a same-tick repaint').toBe(true);
+    },
+  })),
   // Emoji reactions (#769): the open wheel aimed at a slot, and the bubble above the sender after the release
   {
     name: 'reaction-wheel', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref',

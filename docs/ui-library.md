@@ -139,6 +139,8 @@ Limits: the boot-error notice and the touch sticks are fixed full-viewport layer
 
 The page calls the game's own audio code (`gameSounds`, `sfx`) and the game's volume curve (`setVolume`, `volumeGain`), so it holds no synthesis value. Each sound has a stable code and a line on when the game plays it. Rally sequences chain these sounds; `point` and `end` steps follow the chosen point-sound style.
 
+The hit examples include `hit.soft.s0` and `hit.fast.s0` for the speed mapping, and `seq.hit-variants` for six equal-speed contacts with non-repeating recipes and pitch/volume jitter. Canvas cases `canvas-ball-impact` and `canvas-smash-shake` show the canonical contact deformation, recovery and reduced-motion behavior.
+
 Entries live in `tools/ui-library/sound-catalog.ts`. `tests/unit/ui-library/sound-catalog.test.ts` (part of `pnpm check`) fails when `game-sounds.ts` or `sfx.ts` exports a sound that no entry lists, and when an entry lists an export that is gone. A new building block that is not a sound of its own goes into `INTERNAL` with a reason. `tests/ui-library/sounds.spec.ts` plays every entry in a browser (`pnpm test:ui-library`).
 
 ## Main-screen icon tooltips

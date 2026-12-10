@@ -16,15 +16,16 @@ export function splash(): void {
   }
 }
 // Ball contact: dull "plop" (sine with falling pitch) + short leather slap (filtered noise)
-export function thump(pitch: number): void {
+export function thump(pitch: number, voice: { gain: number; variant: 0 | 1 | 2 } = { gain: 1, variant: 1 }): void {
   const ac = audioCtx(); if (!ac) return;
   const t0 = ac.currentTime;
+  const duration = [.14, .16, .18][voice.variant]!;
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = 'sine';
   o.frequency.setValueAtTime(pitch, t0); o.frequency.exponentialRampToValueAtTime(pitch * 0.4, t0 + 0.12);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + 0.17);
-  noiseBurst(ac, t0, 0.05, 1800, 0.8, 0.12);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35 * voice.gain, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + duration + .01);
+  noiseBurst(ac, t0, 0.05, [1500, 1800, 2100][voice.variant]!, 0.8, 0.12 * voice.gain);
 }
 // Sun: short, bright bell · post: hollow metal knock
 export function sunDing(): void {
