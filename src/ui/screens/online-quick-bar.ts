@@ -1,3 +1,4 @@
+import { formatSeconds } from '../../config/display-format';
 import type { OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import { t } from '../../i18n';
@@ -9,18 +10,20 @@ export interface QuickBarModel {
   visible: boolean;
   /** Plain text: the opponent's name is theirs to choose, the bar writes it with `textContent`. */
   text: string;
+  /** Separate from the live status label so ticking neither announces every second nor gets ellipsized. */
+  elapsed: string;
   /** A match was found: this side's player can say yes (either role; the match starts when both did). */
   canPlay: boolean;
 }
 
 /** The indicator of a quick-match search that runs in the background (a bot match, the menus): the search, or the match found with the seconds left. */
-export function quickBarModel(mode: string, v: OnlineView): QuickBarModel {
+export function quickBarModel(mode: string, v: OnlineView, now = v.conn.searchSince): QuickBarModel {
   const { conn } = v;
-  if (mode === 'online' || !conn.quick || !conn.background) return { visible: false, text: '', canPlay: false };
+  if (mode === 'online' || !conn.quick || !conn.background) return { visible: false, text: '', elapsed: '', canPlay: false };
   const prefix = v.playlist ? `${t(v.playlist.nameKey)} · ` : '';
-  if (conn.acceptLeft === null) return { visible: true, text: prefix + t('online.bar.searching'), canPlay: false };
+  if (conn.acceptLeft === null) return { visible: true, text: prefix + t('online.bar.searching'), elapsed: formatSeconds((now - conn.searchSince) / 1000), canPlay: false };
   const host = conn.role === 'host';
-  return { visible: true, text: prefix + t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), canPlay: true };
+  return { visible: true, text: prefix + t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), elapsed: '', canPlay: true };
 }
 
 /** App-local CSS box of the match score block (score, names, reason line). */
@@ -43,6 +46,7 @@ export function quickBarDock(score: ScoreBox | null): 'corner' | 'below' | null 
 // Cancel keeps its label as button text (the accessible name); CSS hides it and draws an X, as the panel close does.
 const HTML = `<div id="online-quick-bar" hidden>
     <span class="oq-dot" aria-hidden="true"></span>
+    <span id="oq-elapsed" hidden></span>
     <span id="oq-text" role="status"></span>
     <button id="oq-play" type="button" data-i18n="online.bar.play" hidden></button>
     <button id="oq-cancel" type="button" data-i18n="online.bar.cancel" data-i18n-title="online.bar.cancel"></button>
@@ -65,6 +69,7 @@ export interface OnlineQuickBarPorts {
 export function mountOnlineQuickBar(ctx: OnlineQuickBarPorts): ScreenHandle {
   const el = insertBefore('help', 'online-quick-bar', HTML);
   applyI18n(el);
+  const elapsed = el.querySelector<HTMLElement>('#oq-elapsed')!;
   const text = el.querySelector<HTMLElement>('#oq-text')!, play = el.querySelector<HTMLButtonElement>('#oq-play')!;
   // A mouse press must not focus a button: a focused button would take Space for itself.
   el.addEventListener('mousedown', e => e.preventDefault());
@@ -75,10 +80,12 @@ export function mountOnlineQuickBar(ctx: OnlineQuickBarPorts): ScreenHandle {
     el, def: { id: 'online-quick-bar', group: 'overlay' },
     /** Per frame: only writes what changed. */
     render() {
-      const m = quickBarModel(ctx.session.mode, ctx.query.online);
+      const m = quickBarModel(ctx.session.mode, ctx.query.online, performance.now());
       if (el.hidden === m.visible) el.hidden = !m.visible;
       if (!m.visible) return;
       if (text.textContent !== m.text) text.textContent = m.text;
+      if (elapsed.textContent !== m.elapsed) elapsed.textContent = m.elapsed;
+      if (elapsed.hidden === !!m.elapsed) elapsed.hidden = !m.elapsed;
       if (play.hidden === m.canPlay) play.hidden = !m.canPlay;
       const score = ctx.scoreBox?.() ?? null, dock = quickBarDock(score) ?? '';
       if (dock !== shownDock) { shownDock = dock; if (dock) el.dataset.dock = dock; else delete el.dataset.dock; }

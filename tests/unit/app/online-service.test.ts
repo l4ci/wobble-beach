@@ -41,21 +41,21 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
 }
 
 function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving'], matchCode?: OnlineDeps['matchCode']) {
-  const changed = vi.fn();
+  const changed = vi.fn(), startBot = vi.fn();
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
   /** New signalling sockets open at once; false keeps them connecting, as against a server that is down. */
   const signal = { opens: true };
   const app: AppState = createAppState({ createFxState, rng: seededRng(1) });
   const svc: OnlineService = createOnlineService({
-    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed, download, startBot() {}, notify() {},
+    app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed, download, startBot, notify() {},
     ...(matchCode ? { matchCode } : {}),
     net: {
       connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
     },
   });
-  return { app, svc, attempts, sockets, signal, changed };
+  return { app, svc, attempts, sockets, signal, changed, startBot };
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -514,6 +514,43 @@ describe('quick match', () => {
     await flush();
     return { ...t, link, ch };
   }
+
+  it('redraws quick search every second and keeps its start through retries (#2310)', async () => {
+    const { svc, app, changed, attempts } = setup();
+    const since = Date.now();
+    svc.quick();
+    expect(app.session.online.conn.searchSince).toBe(since);
+    changed.mockClear();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(changed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(changed).toHaveBeenCalledTimes(1);
+    attempts[0]!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(app.session.online.conn.searchSince).toBe(since);
+    changed.mockClear();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(changed).toHaveBeenCalledTimes(1);
+    svc.leave(); changed.mockClear();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('keeps refreshing while seated as the lone quick host (#2310)', async () => {
+    const { svc, attempts, changed, app } = setup();
+    svc.quick();
+    attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    expect(app.session.online.conn.phase).toBe('waiting');
+    changed.mockClear();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(changed).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(499);
+    attempts[0]!.reject(new ConnectError('timeout')); await flush();
+    changed.mockClear();
+    await vi.advanceTimersByTimeAsync(501);
+    expect(changed, 'a pairing retry keeps the original one-second refresh cadence').toHaveBeenCalledTimes(1);
+    svc.leave();
+  });
 
   it('sends its own build id and plays the quick rules', async () => {
     const { svc, attempts, app } = setup();
@@ -1196,5 +1233,16 @@ describe('online service: the match code comes before the transport (#2088)', ()
     expect(t.sockets).toHaveLength(0);
     expect(t.app.session.online.conn.phase).toBe('failed');
     expect(t.app.session.online.phase).toBe('idle');
+  });
+});
+
+
+describe('bot after failed connection (#2311)', () => {
+  it.each(['no-direct', 'nobody'] as const)('leaves %s and plays a bot without keeping a dead search', error => {
+    const { svc, app, startBot } = setup();
+    onlineMatch(app).conn.apply({ type: 'failed', error });
+    svc.playBotWhileWaiting();
+    expect(startBot).toHaveBeenCalledTimes(1);
+    expect(app.session.online.conn).toMatchObject({ phase: 'idle', quick: false, background: false });
   });
 });

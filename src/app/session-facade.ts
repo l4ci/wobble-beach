@@ -82,19 +82,22 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const sessionKey = (): string => { const s = app.session; return `${s.mode}|${s.match.phase}|${s.matchIdentity}|${s.attract}`; };
   /** The live start waiting for its ticket, or null. A second start during the wait starts nothing; any other change cancels it. */
   let waiting: object | null = null;
-  const endWait = (): void => { if (waiting === null) return; waiting = null; d.startWait?.(false); };
+  let releaseWait: (() => void) | undefined;
+  const endWait = (): void => { if (waiting === null) return; waiting = null; const release = releaseWait; releaseWait = undefined; release?.(); d.startWait?.(false); };
   /**
    * A signed-in match start in a ticket mode asks `LocalTickets.start` once: go ahead now (on a ticket, without one, or paying
    * nothing), or wait (#1540). While it waits the host blocks input; the start goes ahead only if the session did not move on.
    */
   /** Holds input while `until` settles, then runs `then` unless the wait was cancelled or the session moved on; a rejection starts nothing. */
-  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}): void => {
+  const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}, cancel?: () => void): void => {
     const token = {}, before = sessionKey();
-    waiting = token; d.startWait?.(true);
+    waiting = token; releaseWait = cancel; d.startWait?.(true);
     const finish = (ok: boolean): void => {
       if (waiting !== token) return;   // cancelled meanwhile
+      const moved = sessionKey() !== before;
+      if (!moved) releaseWait = undefined;
       endWait();
-      if (sessionKey() !== before) return;   // the session moved on (an online match opened): this start is void
+      if (moved) return;   // the session moved on (an online match opened): this start is void
       if (ok) then(); else onFail();
     };
     void until.then(() => finish(true), () => finish(false));
@@ -130,7 +133,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
     // `until` never rejects; a rejection would still end the wait and start
     const after = (): void => run(depsFor(tickets!.startAfterWait(snapshot())));
-    hold(answer.until, after, after);
+    hold(answer.until, after, after, answer.cancel);
   }));
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
