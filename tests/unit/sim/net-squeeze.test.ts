@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/replays/net-squeeze-state.json';
 import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, NET_W, NET_X } from '../../../src/config/constants';
@@ -13,7 +14,7 @@ import type { InputFrame, MatchState } from '../../../src/sim/types';
 // State immediately before the first pass, tick 2518 (41.97 s), extracted by replayMatch.
 describe('#2323 net squeeze', () => {
   it('keeps the replay ball on its original side below the net top', () => {
-    const m = structuredClone(fixture.state) as MatchState;
+    const m = structuredClone(fixture.state) as unknown as MatchState;
     const cfg = configFromRules({ ...fixture.rules, simVersion: undefined } as ReplayRules);
     expect(m.ball.x).toBeLessThan(NET_X);
     expect(m.ball.y).toBeGreaterThan(cfg.netTop);
@@ -74,7 +75,7 @@ function pressure(simVersion: number) {
 
 it('prevents below-top crossings and post penetration over 256 seeds from both sides', () => {
   const base = pressure(6), current = pressure(7);
-  console.log('net pressure, 512 starts per version:', JSON.stringify({ base, current }));
+  if (process.env.NET_PRESSURE_REPORT) writeFileSync(process.env.NET_PRESSURE_REPORT, JSON.stringify({ base, current }) + '\n');
   expect(base.crossings).toBeGreaterThan(0); // This workload exercises the reported fault.
   expect(current.contacts).toBeGreaterThan(512);
   expect(current.crossings).toBe(0);

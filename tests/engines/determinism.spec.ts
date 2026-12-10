@@ -1,4 +1,4 @@
-import netSqueezeReplay from '../fixtures/replays/before-2323-net-squeeze.json';
+import { readFileSync } from 'node:fs';
 import { decodeReplay, type ReplayDoc } from '../../src/storage/replay-codec';
 import { setBreakProfile } from './set-break-profile';
 import { expect, test } from '@playwright/test';
@@ -6,6 +6,8 @@ import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
 import { botsLog, rallyLog } from './golden-logs';
+
+const netSqueezeReplay = JSON.parse(readFileSync(new URL('../fixtures/replays/before-2323-net-squeeze.json', import.meta.url), 'utf8')) as ReplayDoc;
 
 const HARNESS = '/tests/visual/__out__/engines/index.html';
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
