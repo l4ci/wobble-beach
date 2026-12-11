@@ -48,3 +48,14 @@ test('clickHomeEntry presses a home entry only after the entrance that follows o
   expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
   await expect(page.locator('#st-tabs')).toBeVisible();
 });
+
+// Under gate load WebKit once left the home nav's 660 ms fly-in unfinished for the whole 5 s expect budget, so
+// `openPlay` failed before the spec under test began (#2342). A fly-in slower than that budget stands in for the
+// starved animation clock: the helper must still open the play screen.
+test('openPlay opens the play screen while the home nav fly-in is still running (#2342) @desktop @mobile', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.twoPlayers, clock: 'deterministic' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.addStyleTag({ content: '#m-step1 .home-nav.fly{animation-duration:60s!important}' });
+  await openPlay(page);
+  await expect(page.locator('#m-sub')).toBeVisible();
+});
