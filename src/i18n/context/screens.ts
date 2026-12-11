@@ -343,6 +343,7 @@ export const ctxScreens = {
   'screens.onboard.mailText': 'Body after the mail was sent. {email} is the address the player typed. The mail holds a sign-in link and a 6-digit code (keep "6"). Max ~130 characters.',
   'screens.onboard.resendIn': 'Disabled resend button in the onboarding mail view while its cooldown runs. {seconds} is the whole number of seconds left (60 down to 1), followed by the unit "s". Keep under 24 characters.',
   'screens.onboard.changeEmail': 'Button in the onboarding mail view: returns to the e-mail field, with the typed address kept, to send to another address. Keep under 18 characters.',
+  'screens.onboard.waitSeconds': 'Status line in the onboarding login and mail views after the server refused a mail request for too many attempts. {seconds} is the whole number of seconds left to wait (counts down, often 60 or less), followed by the unit "s". Keep under 60 characters.',
   'screens.onboard.signedIn': 'Status/toast after a successful sign-in while the profile loads. Max ~50 characters.',
 
   // ----- settings -----

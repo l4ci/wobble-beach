@@ -108,6 +108,7 @@ export const frScreens = {
   "screens.onboard.mailText": "Un lien de connexion et un code à 6 chiffres ont été envoyés à {email}. Ouvre le lien ou saisis le code ici.",
   "screens.onboard.resendIn": "Renvoyer dans {seconds} s",
   "screens.onboard.changeEmail": "Changer d’e-mail",
+  "screens.onboard.waitSeconds": "Trop de tentatives. Réessaie dans {seconds} s.",
   "screens.onboard.signedIn": "Connexion réussie. Chargement du profil.",
   "screens.settings.tiltSensitivity": "Sensibilité à l’inclinaison",
   "screens.settings.tiltRecalibrate": "Recalibrer l’inclinaison",

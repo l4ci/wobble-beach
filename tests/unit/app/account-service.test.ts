@@ -88,6 +88,13 @@ describe('223 account identity service', () => {
     await service.confirm();
     expect(service.view).toMatchObject({ status, pendingConfirmation: true, session: null, busy: false });
   });
+  it('names the wait of a refused link request and drops it with the next request (#2312)', async () => {
+    const { service } = setup([replyOf(429, {}, 30_000), replyOf(429, {}), reply({ ok: true }, 202)]);
+    await service.requestLink('a@b.test');
+    expect(service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: 30_000 });
+    await service.requestLink('a@b.test');
+    expect(service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: undefined });
+  });
   it('shows a persistent signed-out notice after an expired session on 401', async () => {
     const { service } = setup([reply(identity), reply({}, 401), reply({}, 401)]);
     await service.refresh(); await service.refresh();

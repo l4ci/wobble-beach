@@ -108,6 +108,7 @@ export const daScreens = {
   'screens.onboard.mailText': "Vi har sendt et login-link og en 6-cifret kode til {email}. Åbn linket, eller skriv koden her.",
   "screens.onboard.resendIn": "Send igen om {seconds} s",
   "screens.onboard.changeEmail": "Skift e-mail",
+  "screens.onboard.waitSeconds": "For mange forsøg. Prøv igen om {seconds} s.",
   'screens.onboard.signedIn': "Logget ind. Din profil hentes.",
   'screens.settings.tiltSensitivity': "Hældningsfølsomhed",
   'screens.settings.tiltRecalibrate': "Kalibrer hældning igen",

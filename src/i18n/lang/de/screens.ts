@@ -112,6 +112,7 @@ export const deScreens = {
   'screens.onboard.mailText': 'Wir haben einen Anmeldelink und einen 6-stelligen Code an {email} geschickt. Öffne den Link oder gib hier den Code ein.',
   "screens.onboard.resendIn": "Erneut senden in {seconds} s",
   "screens.onboard.changeEmail": "E-Mail ändern",
+  "screens.onboard.waitSeconds": "Zu viele Versuche. Versuche es in {seconds} s erneut.",
   'screens.onboard.signedIn': 'Angemeldet. Dein Profil wird geladen.',
 
   // ----- Settings -----

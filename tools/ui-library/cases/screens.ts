@@ -526,6 +526,12 @@ async function sendOnboardingMail(): Promise<void> {
   (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
   await new Promise<void>(resolve => setTimeout(resolve, 0));
 }
+/** Ends the wait of the mailed address: one render with the frame clock 61 s on, then the real clock again. */
+function endOnboardingWait(): void {
+  const now = Date.now;
+  Date.now = () => now.call(Date) + 61_000;
+  try { setupApi().render(); } finally { Date.now = now; }
+}
 /** Moves the onboarding card to one of its views by clicking through its own buttons, from whichever view is open. */
 function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
   const click = (id: string): void => (document.getElementById(id) as HTMLButtonElement).click();
@@ -536,10 +542,10 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
 }
 const onboardingCase: LibraryCase = {
   ...decl('onboarding'), title: 'Onboarding · start, login, mail resend, draft, random name, tilt permission', group: 'Screens',
-  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state (resend with a cooldown in seconds, change address, "Sending…" while a request runs, #2312), and the profile draft. Every view ends with the imprint and privacy links under its buttons (#2317). Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state (resend with a cooldown in seconds that survives Back and a changed address, a refused resend that waits as long as the server says, change address, "Sending…" while a request runs, #2312), and the profile draft. Every view ends with the imprint and privacy links under its buttons (#2317). Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
   owners: ['m-onboard'],
-  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised. The mail-sending state holds the request open; resend-ready moves the frame clock past the 60 s cooldown instead of waiting.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised. The mail-sending state holds the request open; resend-ready moves the frame clock past the 60 s cooldown for one render instead of waiting; resend-refused answers the resend as refused with a 30 s wait, the real server limit is not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
@@ -566,15 +572,25 @@ const onboardingCase: LibraryCase = {
       await sendOnboardingMail();
       (document.getElementById('ob-mail-change') as HTMLButtonElement).click();
     }, also: '#ob-login-send' },
-    // The cooldown is over: the frame clock moves 61 s on (the fixture does not wait a minute), the resend is enabled again.
+    // The cooldown is over: the frame clock moves 61 s on for one render (the fixture does not wait a minute), which ends the
+    // wait; the clock is restored after it, as the news clock is, and the resend stays enabled.
     { state: 'resend-ready', selector: '#ob-loginview > .actions > #ob-resend:not(:disabled)', text: () => t('account.resend'), act: async () => {
       await sendOnboardingMail();
-      const real = Date.now.bind(Date);
-      Date.now = () => real() + 61_000;
-      setupApi().render();
+      endOnboardingWait();
     }, also: '#ob-mail-text' },
+    // A refused resend: the server names a 30 s wait; the resend counts it down disabled and the status line says how long (#2312).
+    { state: 'resend-refused', selector: '#ob-loginview > .actions > #ob-resend:disabled', text: () => t('screens.onboard.resendIn', { seconds: 30 }), act: async () => {
+      await sendOnboardingMail();
+      endOnboardingWait();
+      const account = setupApi().ctx.account!;
+      account.actions.requestLink = async () => { Object.assign(account.view, { status: 'rate-limited', retryAfterMs: 30_000 }); };
+      (document.getElementById('ob-resend') as HTMLButtonElement).click();
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    } },
+    { state: 'resend-refused', selector: '#ob-login-status', text: () => t('screens.onboard.waitSeconds', { seconds: 30 }) },
     // Last, as its request stays open: the send button reads "Sending…" and is disabled while the request runs (#2312).
     { state: 'mail-sending', selector: '#ob-login-send:disabled', text: () => t('account.sending'), act: () => {
+      endOnboardingWait();   // the address of the states before still waits; this one sends
       showOnboardingView('login');
       setupApi().ctx.account!.actions.requestLink = () => new Promise<void>(() => {});
       (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';

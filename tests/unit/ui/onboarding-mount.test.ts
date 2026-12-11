@@ -183,15 +183,75 @@ describe('onboarding mount', () => {
     describe('mail view: sending state, resend and a changed address (#2312)', () => {
       /** A link request that stays open until the test settles it, so the running state can be read. */
       function pendingLogin() {
-        const view = { status: 'idle' as AccountView['status'], session: null };
+        const view: { status: AccountView['status']; session: null; retryAfterMs?: number } = { status: 'idle', session: null };
         let settle = (): void => {};
-        const requestLink = vi.fn(() => new Promise<void>(resolve => { settle = () => { view.status = 'sent'; resolve(); }; }));
+        const requestLink = vi.fn((_email: string) => new Promise<void>(resolve => { settle = resolve; }));
         const m = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });
         m.d.get('ob-new').fire('click'); // runs the reset a real mount gets from its markup
         m.d.get('ob-login').fire('click');
         email(m.d, 'me@example.com');
-        return { ...m, requestLink, settle: async () => { settle(); await vi.advanceTimersByTimeAsync(0); } };
+        return { ...m, requestLink, settle: async (status: AccountView['status'] = 'sent', retryAfterMs?: number) => {
+          view.status = status; view.retryAfterMs = retryAfterMs; settle(); await vi.advanceTimersByTimeAsync(0);
+        } };
       }
+      it('keeps the cooldown of an address through Back and "Change email"; the same address shows its mail view again unsent', async () => {
+        vi.useFakeTimers();
+        const { d, settle, requestLink } = pendingLogin();
+        submit(d); await settle();
+        await vi.advanceTimersByTimeAsync(5000);
+        d.get('ob-mail-change').fire('click');
+        email(d, 'me@example.com'); submit(d);
+        expect(requestLink).toHaveBeenCalledOnce();
+        expect(d.get('ob-mail').hidden).toBe(false);
+        expect(d.get('ob-resend').disabled).toBe(true);
+        expect(d.get('ob-resend').textContent).toBe(t('screens.onboard.resendIn', { seconds: 55 }));
+        d.get('ob-login-back').fire('click'); d.get('ob-login').fire('click');
+        email(d, ' ME@example.com '); submit(d);
+        expect(requestLink).toHaveBeenCalledOnce();
+        expect(d.get('ob-resend').textContent).toBe(t('screens.onboard.resendIn', { seconds: 55 }));
+      });
+      it('sends to a different address at once', async () => {
+        vi.useFakeTimers();
+        const { d, settle, requestLink } = pendingLogin();
+        submit(d); await settle();
+        d.get('ob-mail-change').fire('click');
+        email(d, 'other@example.com'); submit(d);
+        expect(requestLink).toHaveBeenLastCalledWith('other@example.com');
+        await settle();
+        expect(d.get('ob-mail-text').textContent).toContain('other@example.com');
+      });
+      it('after a rate-limited resend keeps the resend disabled for the wait the server named and says how long', async () => {
+        vi.useFakeTimers();
+        const { d, settle } = pendingLogin();
+        submit(d); await settle();
+        await vi.advanceTimersByTimeAsync(60_000);
+        d.get('ob-resend').fire('click'); await settle('rate-limited', 30_000);
+        const resend = d.get('ob-resend');
+        expect(resend.disabled).toBe(true);
+        expect(resend.textContent).toBe(t('screens.onboard.resendIn', { seconds: 30 }));
+        expect(d.get('ob-login-status').textContent).toBe(t('screens.onboard.waitSeconds', { seconds: 30 }));
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(d.get('ob-login-status').textContent).toBe(t('screens.onboard.waitSeconds', { seconds: 29 }));
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(resend.disabled).toBe(false);
+        expect(d.get('ob-login-status').textContent).toBe('');
+      });
+      it('after a rate-limited first send without a stated wait keeps Send disabled for the normal cooldown and says how long', async () => {
+        vi.useFakeTimers();
+        const { d, settle, requestLink } = pendingLogin();
+        submit(d); await settle('rate-limited');
+        expect(d.get('ob-login-form').hidden).toBe(false);
+        expect(d.get('ob-login-send').disabled).toBe(true);
+        expect(d.get('ob-login-status').textContent).toBe(t('screens.onboard.waitSeconds', { seconds: 60 }));
+        submit(d);
+        expect(requestLink).toHaveBeenCalledOnce();
+        email(d, 'other@example.com'); d.get('ob-email').fire('input');
+        expect(d.get('ob-login-send').disabled).toBe(false);
+        email(d, 'me@example.com'); d.get('ob-email').fire('input');
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(d.get('ob-login-send').disabled).toBe(false);
+        expect(d.get('ob-login-status').textContent).toBe('');
+      });
       afterEach(() => { vi.useRealTimers(); });
 
       it('reads "Sending…" on the send button while the request runs, then its label again', async () => {

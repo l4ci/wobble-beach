@@ -103,7 +103,7 @@ export interface OnboardingPorts extends DevicePorts {
   screens: Pick<ScreenRegistry, 'mainMenu'>;
   /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the account tab. */
   account?: {
-    readonly view: Pick<AccountView, 'status' | 'session'>;
+    readonly view: Pick<AccountView, 'status' | 'session' | 'retryAfterMs'>;
     readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
     readonly saves?: SoleProfileSaves;
     open?(): void;
@@ -138,39 +138,49 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-login-form').hidden = on;
     for (const id of ['ob-mail', 'ob-mail-change', 'ob-resend']) $(id).hidden = !on;
   }
-  /** Back to the e-mail form; the typed address stays, so a wrong one is quick to change (#2312). */
+  /** Back to the e-mail form; the typed address stays, so a wrong one is quick to change (#2312). The wait of an address stays too. */
   function showForm(): void {
     showMail(false);
-    code.clear(); stopCooldown();
+    code.clear(); paintSend();
     title();
   }
   function resetLogin(): void {
     showForm();
-    $('ob-login-status').textContent = '';
+    setStatus('');
   }
-  // The mail request: "Sending…" while it runs; after a sent mail the resend waits out its cooldown, counted in seconds (#2312).
-  let sending = false, sentTo = '', resendAt = 0, tick: ReturnType<typeof setTimeout> | undefined;
+  /** Every line in the login status but the wait note goes through here: a newer message ends the note (#2312). */
+  function setStatus(text: string): void {
+    if (wait) wait.note = false;
+    $('ob-login-status').textContent = text;
+  }
+  // The mail request reads "Sending…" while it runs (#2312). One address at a time waits: after a sent mail the resend
+  // cooldown, after a refused request the wait the server named (else the cooldown). The wait survives Back and "Change email";
+  // another address sends at once. `sent`: a mail went to the address, so sending to it again opens its mail view unsent.
+  // `note`: the status line counts the wait down, until a newer message replaces it.
+  let sending = false, sentTo = '', tick: ReturnType<typeof setTimeout> | undefined;
+  let wait: { email: string; until: number; sent: boolean; note: boolean } | null = null;
+  const addressKey = (email: string): string => email.trim().toLowerCase();
+  /** Whole seconds the address still waits; 0 for another address or none. */
+  const waitLeft = (email: string): number => wait && wait.email === addressKey(email) ? Math.max(0, Math.ceil((wait.until - Date.now()) / 1000)) : 0;
   function paintSend(): void {
+    // An ended wait goes with its note and its timer, whichever clock read ends it.
+    if (wait && wait.until <= Date.now()) { if (wait.note) $('ob-login-status').textContent = ''; wait = null; clearTimeout(tick); tick = undefined; }
     const send = $<HTMLButtonElement>('ob-login-send'), resend = $<HTMLButtonElement>('ob-resend');
-    const left = Math.ceil((resendAt - Date.now()) / 1000);
-    send.disabled = sending;
+    const typed = waitLeft($<HTMLInputElement>('ob-email').value ?? ''), left = waitLeft(sentTo);
+    send.disabled = sending || (typed > 0 && !wait!.sent);
     send.textContent = t(sending ? 'account.sending' : 'account.send');
     resend.disabled = sending || left > 0;
     resend.textContent = sending ? t('account.sending') : left > 0 ? t('screens.onboard.resendIn', { seconds: left }) : t('account.resend');
+    if (wait?.note) $('ob-login-status').textContent = t('screens.onboard.waitSeconds', { seconds: Math.ceil((wait.until - Date.now()) / 1000) });
   }
-  function startCooldown(): void {
-    stopCooldown();
-    resendAt = Date.now() + RESEND_COOLDOWN_S * 1000;
+  function startWait(email: string, ms: number, sent: boolean, note: boolean): void {
+    clearTimeout(tick);
+    wait = { email: addressKey(email), until: Date.now() + ms, sent, note };
     const step = (): void => {
       paintSend();
-      const ms = resendAt - Date.now();
-      tick = ms > 0 ? setTimeout(step, ms % 1000 || 1000) : undefined;   // wakes on each whole second left
+      tick = wait ? setTimeout(step, (wait.until - Date.now()) % 1000 || 1000) : undefined;   // wakes on each whole second left
     };
     step();
-  }
-  function stopCooldown(): void {
-    clearTimeout(tick); tick = undefined; resendAt = 0;
-    paintSend();
   }
   const languages = ['ob-start-lang', 'ob-lang'].map(id => $<HTMLSelectElement>(id));
   for (const language of languages) {
@@ -207,8 +217,13 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   $('ob-login-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = $<HTMLInputElement>('ob-email');
-    if (input.checkValidity()) void sendLink(input.value.trim());
+    if (!input.checkValidity() || sending) return;
+    const email = input.value.trim();
+    // An address that still waits is not mailed again: after a sent mail its mail view opens as it was left (#2312).
+    if (waitLeft(email) > 0) { if (wait!.sent) showSent(email); return; }
+    void sendLink(email);
   });
+  $('ob-email').addEventListener('input', paintSend);
   $('ob-resend').addEventListener('click', () => { if (sentTo) void sendLink(sentTo); });
   $('ob-mail-change').addEventListener('click', () => { resetLogin(); $('ob-email').focus(); });
   async function sendLink(email: string): Promise<void> {
@@ -220,20 +235,30 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (status === 'sent') {
       // A resend mails a new code: the digits of the old one go.
       if (!$('ob-mail').hidden) code.clear();
-      sentTo = email;
-      showMail(true);
-      $('ob-mail-text').textContent = t('screens.onboard.mailText', { email });
-      $('ob-login-status').textContent = '';
-      startCooldown();
-      title();
+      startWait(email, RESEND_COOLDOWN_S * 1000, true, false);
+      showSent(email);
+    } else if (status === 'rate-limited') {
+      // Refused: the address waits as long as the server said, and the status line counts it down. A refused resend
+      // keeps the mail that went before, so the address keeps its mail view.
+      const sent = !$('ob-mail').hidden && addressKey(sentTo) === addressKey(email);
+      startWait(email, account?.view.retryAfterMs ?? RESEND_COOLDOWN_S * 1000, sent, true);
     } else {
       // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
-      $('ob-login-status').textContent = t(accountStatusKey(status === 'rate-limited' || status === 'unavailable' ? status : 'error'));
+      setStatus(t(accountStatusKey(status === 'unavailable' ? status : 'error')));
     }
+  }
+  /** The check-your-mail view for the address the mail went to. */
+  function showSent(email: string): void {
+    sentTo = email;
+    showMail(true);
+    $('ob-mail-text').textContent = t('screens.onboard.mailText', { email });
+    setStatus('');
+    paintSend();
+    title();
   }
   /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
   function say(id: 'wrong-code' | 'code-locked' | 'code-expired' | 'rate-limited' | 'unavailable' | 'error'): void {
-    $('ob-login-status').textContent = `${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim();
+    setStatus(`${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim());
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.account;
@@ -256,9 +281,9 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
    */
   async function finishSignIn(): Promise<void> {
     const account = ctx.account;
-    $('ob-login-status').textContent = t('screens.onboard.signedIn');
+    setStatus(t('screens.onboard.signedIn'));
     if (await pickSoleProfileSave(account?.saves)) return;
-    $('ob-login-status').textContent = '';
+    setStatus('');
     account?.open?.();
   }
   /** The country the browser locale names, or none (#2161); never one fixed country for everyone. */
