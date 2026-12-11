@@ -24,8 +24,11 @@ for (const entry of ['/dist/', '/dist/de/']) {
     await expect(box).toContainText('Wobble Beach could not start. Please reload the page.');
     await expect(box).not.toContainText('boot.');
     // Per chunk: the start load and its one retry, then boot() asks once more. No request storm on a dead network.
+    // A language entry (`/de/`) also names its chunk in a `modulepreload` link (vite.config.ts). That link is one request of
+    // its own; whether an `import()` reuses its failed fetch depends on timing, so a preloaded chunk may see one request more.
     expect(seen.size, 'language chunks requested').toBeGreaterThan(0);
-    expect(Math.max(...seen.values()), 'requests for one language chunk').toBeLessThanOrEqual(3);
+    const preloaded = new Set(await page.locator('link[rel="modulepreload"]').evaluateAll(links => links.map(l => (l as HTMLLinkElement).href)));
+    for (const [url, count] of seen) expect(count, `requests for ${url}`).toBeLessThanOrEqual(3 + (preloaded.has(url) ? 1 : 0));
     await expect(box.getByRole('button', { name: 'Reload' })).toBeVisible();
     if (!REFETCHES(browserName)) return;
     await page.unroute(LANG_CHUNK);
