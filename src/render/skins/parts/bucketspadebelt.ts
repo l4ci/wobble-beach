@@ -3,7 +3,7 @@ import { applyBodyTransform } from '../body-transform';
 import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
-import { SAND, SAND_EDGE, SAND_GRAIN, TOY_RED, TOY_RED_EDGE } from './sandcastlehat';
+import { SAND, SAND_EDGE, SAND_GRAIN, TOY_RED, TOY_RED_EDGE } from './sand-colors';
 
 /** Swing strength of the bucket: short handle and a stiff toy, so low. */
 const STRENGTH = 0.7;

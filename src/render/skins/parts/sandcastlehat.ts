@@ -1,9 +1,6 @@
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
-
-/** Sand and red accent, shared with the bucket and spade belt of the Sandcastle set (#1732). */
-export const SAND = '#e8c77a', SAND_EDGE = '#9a7434', SAND_SHADE = '#c9a25a', SAND_GRAIN = '#b18a45';
-export const TOY_RED = '#e0352b', TOY_RED_EDGE = '#7a1414';
+import { SAND, SAND_EDGE, SAND_GRAIN, SAND_SHADE, TOY_RED, TOY_RED_EDGE } from './sand-colors';
 const DOOR = '#7a5426', POLE = '#5a3a1c';
 
 /**
