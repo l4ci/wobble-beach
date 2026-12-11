@@ -26,7 +26,7 @@ describe('shopItems', () => {
   const halloween: readonly SeasonId[] = ['halloween'];
   it.each([
     ['vampirecape', [440, 440, 470]],
-    ['overalls', [130, 130, 130]],
+    ['overalls', [60, 60, 60]],
     ['tutu', [240, 260, 270]],
   ] as const)('sells and equips %s with two distinct color variants', (part, prices) => {
     const clothes = bodyItems(halloween).filter(i => i.part === part);
