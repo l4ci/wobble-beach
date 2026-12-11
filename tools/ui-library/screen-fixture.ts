@@ -100,7 +100,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const actions = ctx.actions as Mutable<typeof ctx.actions>;
   const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
   Object.assign(actions, {
-    showQuests: event('quests.show'), showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'), openShop: event('shop.open'),
+    showQuests: event('quests.show'), showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'),
     openInventory: event('inventory.open'), openWardrobe: event('wardrobe.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
     resumeGame: event('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
@@ -111,6 +111,23 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       return !!p && !!st && !p.inventory.includes(id) && st.gold > 0;
     },
   });
+  // Production always supplies the canonical sets list and purchase/equipment ports.
+  const [{ COSMETIC_SETS }, { buySet, setBuyStatus }, { equipSet }] = await Promise.all([
+    import('../../src/data/cosmetic-sets'), import('../../src/profile/shop'), import('../../src/profile/inventory'),
+  ]);
+  ctx.sets = { list: COSMETIC_SETS, buySet(id) {
+    const p = session.profile, stats = p && session.stats[p.id];
+    const set = COSMETIC_SETS.find(set => set.id === id), seasons = ctx.query.itemSeasons?.() ?? [];
+    if (!p || !stats || !set || setBuyStatus(p, stats, set, seasons).kind !== 'buyable') return false;
+    buySet(p, stats, id, seasons); emit('profile.buySet', id); return true;
+  }, equipSet(id) {
+    const p = session.profile;
+    if (!p) return;
+    const loadout = equipSet(p, id); p.skin = loadout.skin;
+    if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
+    if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
+    emit('profile.equipSet', id);
+  } };
   const profileActions = ctx.profileActions as Mutable<typeof ctx.profileActions>;
   Object.assign(profileActions, {
     equip: event('profile.equip'), preview: event('profile.preview'), clearPreview: event('profile.clearPreview'), unequip: event('profile.unequip'),
@@ -132,7 +149,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   });
   // The Settings fixture's `screens` is a throwing Proxy (its get trap ignores assigned keys); replace it with the stub handles.
   const screens: Record<string, unknown> = {};
-  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'shop', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) screens[name] = handle(name);
+  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) screens[name] = handle(name);
   (ctx as { screens: UiContext['screens'] }).screens = screens as unknown as UiContext['screens'];
   if (options.phone) {
     Object.assign(ctx, { hasFine: false, hasCoarse: true });

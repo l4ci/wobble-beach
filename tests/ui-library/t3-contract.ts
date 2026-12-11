@@ -1,5 +1,5 @@
 /**
- * Menu, profile, setup, stats, news, shop and wardrobe cases whose every declared state t3.spec.ts verifies from the frame DOM.
+ * Menu, profile, setup, stats, news, wardrobe cases whose every declared state t3.spec.ts verifies from the frame DOM.
  * Ids only: the states live once, in the case declarations (`tools/ui-library/cases/*.decl.ts`), so a new state needs no edit here.
  * Registry cases are checked separately against the live registries so a new colour/item/ball/country/achievement cannot be omitted.
  */
@@ -11,7 +11,6 @@ export const T3_CASES: readonly string[] = [
   'home-guest', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-history-career', 'home-profile', 'home-event',
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
   'home-purist',
-  // #m-shop1 shows for a profile outside Purist (#1061); guest and Purist keep it hidden; the m-shop screen is catalogued as shop-featured-*, shop-seasonal-* and shop-sets-*
   'home-account-signed-out', 'home-account-signed-in',
   'mode-select',
   // The career entry (#1725): complete career, and hidden in Purist.
@@ -37,12 +36,8 @@ export const T3_CASES: readonly string[] = [
   'wardrobe-owned', 'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-footer-states', 'wardrobe-colors',
   // #1684: single items are bought in the wardrobe; every category shows locked tiles with prices.
   'wardrobe-categories',
-  'shop-featured-in-season', 'shop-seasonal-in-season', 'shop-featured-out-of-season', 'shop-selected', 'shop-too-expensive',
-  'shop-variants-bought', 'shop-all-owned',
-  // #1683: one selected-item bar for both screens, per content; an owned item leaves the shop, so only the wardrobe has owned and worn.
-  'item-bar',
-  // #1346 slice 4: the server owns the economy.
-  'shop-overlapping-seasons', 'shop-needs-connection', 'shop-buy-pending', 'shop-sets-buy-pending',
+  // #1683: one selected-item bar for showcase and category tabs.
+  'item-bar', 'wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season',
 ];
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */
 export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;

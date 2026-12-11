@@ -124,11 +124,17 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
   }
   // #670: unknown addresses show the 404 screen and keep the address.
-  for (const route of ['/shop', '/unknown']) {
+  for (const route of ['/unknown']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-notfound')).toHaveJSProperty('hidden', false);
     await expect(page).toHaveURL(new RegExp(`#${route}$`));
   }
+  // Old shop addresses open the canonical wardrobe route (#2296).
+  await page.goto('/dist/de/#/shop');
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/inventory$/);
+  await page.reload();
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
   for (const route of ['/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

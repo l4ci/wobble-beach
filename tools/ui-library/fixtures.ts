@@ -37,7 +37,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
     inputPreferences: emptyInputPreferences(), bindings: cloneBindings(DEFAULT_BINDINGS), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
-    vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, showOwnedInShop: false, tiltSensitivity: 5,
+    vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
     purist: false, newsRead: [], playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 }, lastPlayedMode: null, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
   };
   const query: SessionQuery = {
@@ -61,7 +61,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
-    openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
+    openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
     secret: unsupported('secret'), newGame: unsupported('newGame'), newRound: unsupported('newRound'),

@@ -10,7 +10,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: PRESETS.playerGold });
+        await seedPage(page, { preset: PRESETS.playerGold, clock: new Date('2026-12-01T12:00:00Z') });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const layout = await page.evaluate(() => {
@@ -28,9 +28,9 @@ for (const locale of ['de-DE', 'en-US']) {
         // #2296: showcase and category tabs share one scrolling row at every viewport.
         expect(layout.rows).toBe(1);
         // The ribbon on the panel edge, the gold small beside it.
-        // New precedes nine item categories; sunglasses alone do not complete Rapper, so there is no Sets chip.
-        expect(layout.count).toBe(10);
-        await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);
+        // New, winter and Sets precede all nine item categories.
+        expect(layout.count).toBe(12);
+        await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
         expect(layout.ribbonX).toBeGreaterThanOrEqual(layout.cardLeft);

@@ -5,7 +5,7 @@ import { cosmeticSetById } from '../../src/data/cosmetic-sets';
 import { activeSeasons } from '../../src/data/seasons';
 import { setOffer } from '../../src/profile/cosmetic-sets';
 
-// #1282 T5: the game passes the sets ports, so the Sets tabs of shop and wardrobe work in the built game.
+// #1282 T5: the game passes the sets ports, so the Sets tab of the wardrobe works in the built game.
 const DECEMBER = new Date(2026, 11, 15, 12), NOVEMBER = new Date(2026, 10, 15, 12);
 const SANTA = cosmeticSetById('santa')!;
 
@@ -39,12 +39,12 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   const price = setOffer(['bumps', 'plain', 'sunglasses'], SANTA, activeSeasons(y, m, d)).price;
   expect(price).toBeGreaterThan(0);
   await boot(page, DECEMBER, { gold: 1000 });
-  await page.locator('#m-shop1').click();
-  await page.locator('#shop-cats [data-chip="sets"]').click();
-  await page.locator('#shop-grid .shopitem[data-part="set:santa"]').click();
-  await page.locator('#shop-foot [data-buy-set="santa"]').click();
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await page.locator('#inv-grid [data-buy-set="santa"]').click();
+  await page.locator('#inv-foot #inv-buy').click();
   await expect(page.locator('.toast-item[data-title="Komplett eingekleidet"]')).toHaveCount(1);   // the "1 set" step
-  await expect(page.locator('#shop-gold')).toHaveText(String(1000 - price));   // the set price, deducted once
+  await expect(page.locator('#inv-gold')).toHaveText(String(1000 - price));   // the set price, deducted once
   expect((await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...SANTA.items]));
   expect(await storedGold(page)).toBe(1000 - price);
 
@@ -53,35 +53,38 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   await expect(page.locator('#m-gold')).toContainText(String(1000 - price));
   await page.locator('#m-inv1').click();
   await page.locator('#inv-cats [data-chip="sets"]').click();
-  await expect(page.locator('#inv-grid .inv-set-done')).toHaveCount(1);   // Santa complete; Elf has no owned part
+  await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveClass(/complete/);
   await page.locator('#inv-grid [data-wear-set="santa"]').click();
   // #1974: the set puts on its look as a whole; the worn sunglasses come off.
   await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual([...SANTA.items]);
 });
 
-test('1282 too little gold changes nothing; November shows the permanent sets and no winter set (#1686) @desktop', async ({ page }) => {
+test('1282 too little gold changes nothing; November keeps seasonal sets with buying blocked @desktop', async ({ page }) => {
   await boot(page, DECEMBER, { gold: 10 });
   expect(await storedGold(page)).toBe(10);
-  await page.locator('#m-shop1').click();
-  await page.locator('#shop-cats [data-chip="sets"]').click();
-  await page.locator('#shop-grid .shopitem[data-part="set:santa"]').click();
-  await expect(page.locator('#shop-foot [data-buy-set="santa"]')).toBeDisabled();
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await page.locator('#inv-grid [data-buy-set="santa"]').click();
+  await expect(page.locator('#inv-foot #inv-buy')).toBeDisabled();
   for (const id of SANTA.items) expect((await storedProfile(page)).inventory).not.toContain(id);
   expect(await storedGold(page)).toBe(10);
 
   await page.clock.setFixedTime(NOVEMBER);
   await page.reload();
-  await page.locator('#m-shop1').click();
-  await expect(page.locator('#shop-cats [data-chip="featured"]')).toBeVisible();
-  await page.locator('#shop-cats [data-chip="sets"]').click();
-  await expect(page.locator('#shop-grid .shopitem[data-part="set:knight"]')).toBeVisible();
-  await expect(page.locator('#shop-grid .shopitem[data-part="set:santa"]')).toHaveCount(0);
-  await expect(page.locator('#shop-grid .shopitem[data-part="set:snowman"]')).toHaveCount(0);
+  await page.locator('#m-inv1').click();
+  await expect(page.locator('#inv-cats [data-chip="featured"]')).toBeVisible();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await expect(page.locator('#inv-grid .inv-set[data-set="knight"]')).toBeVisible();
+  await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toBeVisible();
+  await expect(page.locator('#inv-grid .inv-set[data-set="snowman"]')).toBeVisible();
+  await page.locator('#inv-grid [data-buy-set="santa"]').click();
+  await expect(page.locator('#inv-foot #inv-buy')).toBeDisabled();
+  await expect(page.locator('#inv-foot #inv-buy')).toHaveText('Nur zu Weihnachten');
 });
 
-test('1282 Purist hides the shop and wardrobe, and so every set price @desktop', async ({ page }) => {
+test('1282 Purist hides the wardrobe, and so every set price @desktop', async ({ page }) => {
   await boot(page, DECEMBER, { gold: 1000, purist: true });
-  await expect(page.locator('#m-shop1')).toBeHidden();
+  await expect(page.locator('#m-shop1')).toHaveCount(0);
   await expect(page.locator('#m-inv1')).toBeHidden();
 });
 
@@ -89,12 +92,12 @@ test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop
   const set = cosmeticSetById('gingerbread')!;
   const price = setOffer([], set, activeSeasons(2026, 12, 15)).price;
   await boot(page, DECEMBER, { gold: 2000 });
-  await page.locator('#m-shop1').click();
-  await page.locator('#shop-cats [data-chip="sets"]').click();
-  const card = page.locator('#shop-grid .shopitem[data-part="set:gingerbread"]');
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  const card = page.locator('#inv-grid .inv-set[data-set="gingerbread"]');
   await expect(card).toContainText('Lebkuchen');
-  await card.click();
-  await page.locator('#shop-foot [data-buy-set="gingerbread"]').click();
+  await card.locator('[data-buy-set="gingerbread"]').click();
+  await page.locator('#inv-foot #inv-buy').click();
   await expect.poll(async () => (await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...set.items]));
   expect(await storedGold(page)).toBe(2000 - price);
   await page.reload();

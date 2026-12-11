@@ -131,11 +131,11 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
 test('a tapped wardrobe category chip keeps its node and its selected look @mobile', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   // This test must tap Sets too: use the complete-set fixture without changing shared wardrobe presets (#1976).
-  await seedPage(page, { preset: PRESETS.playerWardrobeSets });
+  await seedPage(page, { preset: PRESETS.playerWardrobeSets, clock: new Date('2026-12-01T12:00:00Z') });
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').tap();
   const chips = page.locator('#inv-cats [data-chip]');
-  await expect(chips).toHaveCount(10);
+  await expect(chips).toHaveCount(12);
   await chips.evaluateAll(nodes => { (window as unknown as { chipNodes: Element[] }).chipNodes = nodes; });
   const ids = await chips.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.chip!));
   expect(ids).toContain('sets');

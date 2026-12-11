@@ -1,10 +1,9 @@
-import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOP_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
+import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { referralDate } from '../../../src/ui/screens/referral';
 import { itemLabel } from '../../../src/ui/item-label';
-import type { ShopTabId } from '../../../src/profile/shop';
-import type { ShopHandle } from '../../../src/ui/screens/shop';
+import type { InventoryTab } from '../../../src/ui/contracts/inventory';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './profile.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
@@ -13,7 +12,6 @@ import { t } from '../../../src/i18n';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
-import { cosmeticById } from '../../../src/data/items';
 import { screenModel, type ScreenOptions } from '../screen-fixture';
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
@@ -250,13 +248,15 @@ const wardrobeNew: LibraryCase = {
   },
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
-async function mountWardrobeShowcase(fixture: FixtureContext, options: { seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: string; owned?: readonly string[]; gold?: number }): Promise<void> {
+async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number }): Promise<void> {
   const [{ mountInventory }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }, model] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
-    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: [], gold: options.gold ?? 1000 }),
+    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000 }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
   const screen = mountInventory(cardRoot(), { ...model.ctx,
+    ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
+    ...options.live ? { economy: { shown: () => ({ gold: stats.gold, xp: 0, pending: 0 }), mode: () => options.live!.mode, busy: () => options.live!.busy ?? false } } : {},
     query: { ...model.ctx.query, itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 },
     actions: { ...model.ctx.actions, buyItem(id) {
       if (buyStatus(p, stats, id, options.seasons).kind !== 'buyable') return false;
@@ -281,8 +281,8 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { seasons
     } },
   });
   model.ctx.router.register(screen.def, screen.el);
-  screen.show();
-  click(`#inv-cats [data-chip="${options.tab}"]`);
+  screen.show({ tab: options.tab });
+  if (options.select) click(`#inv-grid [data-part="${options.select}"]`);
 }
 const wardrobeShowcases: LibraryCase[] = [
   {
@@ -358,7 +358,7 @@ const WARDROBE_SIZES = {
   'size-320x568': { width: 320, height: 568 }, 'size-390x844': { width: 390, height: 844 }, 'size-844x390': { width: 844, height: 390 },
   'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
 } as const;
-/** The footer (#1556, one bar with the shop since #1683) in each of its states, on both front-display sizes. */
+/** The footer (#1556, shared item bar) in each of its states, on both front-display sizes. */
 const FOOT_KINDS = ['worn', 'owned', 'lock-price', 'level-lock', 'purchase'] as const;
 const FOOT_SIZES = { '386x534': { width: 386, height: 534 }, '382x678': { width: 382, height: 678, insetBottom: 34 } } as const;
 /** Head-top category with the cap's colour strip open; idempotent, so every state frame can run it on its own. */
@@ -466,10 +466,10 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, ...decl('wardrobe-footer-states'), title: 'Wardrobe · footer states (shared with the shop)',
-    description: `The wardrobe footer is the shop's selected-item bar (#1683, case item-bar): colour swatches, name with rarity badge, price or "Owned" and one primary action. A locked item shows its price and Buy (affordable) or the missing gold (too expensive); an owned item shows Equip and only that button wears it; the worn item shows a disabled Equipped. Selecting only changes the preview. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-footer-states'), title: 'Wardrobe · footer states',
+    description: `The selected-item bar shows the name, rarity, price, variant strip and Buy, Wear or Equipped action. ${NOTE}`,
 
-    obligations: ['The shop footer shows the not-owned, affordable and too-expensive states in shop-selected and shop-too-expensive; an owned item leaves the shop, so Equip and Equipped exist only in the wardrobe.'],
+    obligations: ['Shared bar states are compared between showcase and category tabs in item-bar.'],
     expectations: [
       { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
       { state: 'footer-owned', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), act: () => click('#inv-grid .inv-main[data-part="headband"]') },
@@ -492,7 +492,7 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, ...decl('wardrobe-categories'), title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row of the shop (#1122). ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-categories'), title: 'Wardrobe · every category', description: `One chip per item slot plus balls, in the shared scrolling chip row. ${NOTE}`,
      obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
       // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
@@ -504,7 +504,7 @@ const wardrobe: LibraryCase[] = [
       })),
       { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { click('#inv-cats [data-chip="eyes"]'); } },
       // #2296: New leads the row, before the existing category order.
-      { state: 'chip-order', selector: ['featured', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      { state: 'chip-order', selector: ['featured', 'sets', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
@@ -515,7 +515,7 @@ const wardrobe: LibraryCase[] = [
       ...COLOR_NAMES.map((name): StateExpectation => {
         const state = colorTierState(name);
         if (state.startsWith('free:')) return { state, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-main[data-part="${name}"] .inv-lock` };
-        // #1236: an unowned seasonal colour has no tile in the wardrobe; the shop sells it in season.
+        // #1236: an unowned seasonal colour has no tile in the wardrobe; its season tab sells it.
         if (state.startsWith('seasonal:')) return { state, selector: '#inv-grid .inv-tile', absent: `#inv-grid .inv-main[data-part="${name}"]` };
         return { state, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock svg[role="img"]` };
       }),
@@ -560,6 +560,7 @@ const wardrobe: LibraryCase[] = [
 
     expectations: [
       { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
+      ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => ({ state: `rarity-${rarity}`, selector: `#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="${rarity}"]` })),
       { state: 'header-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-grid .rarity-pill' },
     ],
     async mount(fixture) {
@@ -570,428 +571,13 @@ const wardrobe: LibraryCase[] = [
   },
 ];
 
-// ---------------------------------------------------------------- Shop (#1061; New, Seasonal and Sets only since #1684)
-/** Fixed local calendar date per case, so the winter offer never depends on the real clock. */
-const shopMonth = { 'in-season': 12, 'out-of-season': 7 } as const;
-/** Owned in every shop case: one top hat colour (a mixed part: the other colours are still on sale) and every Robin Hood hat colour
- * (fully bought, shown as owned, #1684). Both are in the newest release, so the New tab shows both cases. */
-const SHOP_OWNED = ['bumps', 'tophat', 'robinhoodhat', 'robinhoodhat:braun', 'robinhoodhat:grau'];
-const SHOP_REMAINING_MS = ((3 * 24 + 4) * 60 + 12) * 60_000 + 9_000;
-/** Ownership on the New tab, which lists only the newest release: a fully bought part stays as an owned card without a price or a selection. */
-const featuredOwnership = [
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"] .shop-dots' },
-  { state: 'variants-bought', selector: '#shop-grid .shopitem[data-part="tophat"]', absent: '#shop-grid .inv-sw, #shop-grid [data-buy]' },
-  { state: 'fully-owned-marked', selector: '#shop-grid div.shopitem.owned[data-part="robinhoodhat"] .shop-owned', text: () => t('screens.shop.owned'),
-    absent: '#shop-grid button.shopitem[data-part="robinhoodhat"], #shop-grid .shopitem[data-part="robinhoodhat"] .shop-price' },
-];
-interface ShopCaseOptions { /** The server owns the profile's economy (#1346): `offline` cannot be reached, `busy` has a purchase in flight. */ economy?: { mode: 'live' | 'offline'; busy?: boolean }; help?: boolean; tab?: ShopTabId; day?: number; gold?: number;
-  /** Catalogue cut at this release: New then lists that release, a fixed long sample whose states need variants (#1729). */
-  featuredUpTo?: string; everythingBought?: boolean; select?: string;
-  /** The device setting "Show owned items in the shop" (#1967); off, the production default, hides complete sets and fully bought parts. */
-  showOwned?: boolean;
-  /** Further owned items beside SHOP_OWNED (#2079: a bought winter part on the Seasonal tab). */
-  own?: readonly string[];
-  sets?: { own?: readonly string[]; ownAll?: boolean; /** Every part of this category's sets owned (#2157 hidden category). */ ownCategory?: string; /** Only these sets in the port (#1734 one-category sample). */ only?: readonly string[] } }
-/** Set offers of the mounted sets case, read lazily by the price expectations. */
-const setOffers = new Map<string, { price: number; fullPrice: number }>();
-async function mountShopCase(fixture: FixtureContext, season: keyof typeof shopMonth, options: ShopCaseOptions = {}): Promise<void> {
-  const [{ mountShop }, { activeSeasons }, { buySet, saleCatalogue, setBuyStatus }, { COSMETIC_SETS, cosmeticSetById }, { setOffer }] = await Promise.all([
-    import('../../../src/ui/screens/shop'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
-    import('../../../src/data/cosmetic-sets'), import('../../../src/profile/cosmetic-sets'),
-  ]);
-  const seasons = activeSeasons(2026, shopMonth[season], options.day ?? 1);
-  const ownSets = options.sets?.ownAll ? COSMETIC_SETS.flatMap(s => s.items)
-    : options.sets?.ownCategory ? COSMETIC_SETS.filter(s => s.category === options.sets!.ownCategory).flatMap(s => s.items) : options.sets?.own ?? [];
-  const inventory = options.everythingBought ? saleCatalogue().map(i => i.id) : [...new Set([...SHOP_OWNED, ...options.own ?? [], ...ownSets])];
-  const model = await screenModel(fixture, { profile: true, gold: options.gold ?? 500, inventory });
-  const p = model.ctx.session.profile!;
-  model.ctx.session.showOwnedInShop = options.showOwned ?? false;
-  setOffers.clear();
-  for (const set of COSMETIC_SETS) setOffers.set(set.id, setOffer(p.inventory, set, seasons));
-  const gold = options.gold ?? 500, live = options.economy;
-  const shop = mountShop(cardRoot(), { ...model.ctx,
-    ...live ? { economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : {},
-    // A fixed remaining time keeps the countdown the same on every run: 3d 04:12:09.
-    query: { itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS, blobColor: i => model.ctx.query.blobColor(i) },
-    ...options.featuredUpTo ? { newUpTo: options.featuredUpTo } : {},
-    // The sets port calls the real buySet on the fixture profile (#1282); the game passes app/profile-service.ts `buySet` through UiContext.sets.
-    ...options.sets ? { sets: { list: options.sets.only ? COSMETIC_SETS.filter(s => options.sets!.only!.includes(s.id)) : COSMETIC_SETS, buySet(id: string) {
-      const set = cosmeticSetById(id), stats = model.ctx.session.stats[p.id];
-      if (!set || setBuyStatus(p, stats, set, seasons).kind !== 'buyable') return false;
-      buySet(p, stats, id, seasons); fixture.emit({ name: 'profile.buySet', value: id }); return true;
-    } } } : {},
-  });
-  model.ctx.router.register(shop.def, shop.el);
-  shop.open(options.tab);
-  if (options.select) click(`#shop-grid .shopitem[data-part="${options.select}"]`);
-  if (options.help) click('#shop-rarity-help .helpbtn');
-}
-const shopMeta = {
-  group: 'Screens', owners: ['m-shop'], sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'featuredShop / shopTabs' }],
-  capabilities: 'Production shop factory with real catalog data and a fixed local calendar date; the New, Seasonal and Sets chips are the shared chip-row component.',
-  obligations: ['Buying is a fixture port that emits profile.buy; the purchase itself (selection clears, item leaves, focus moves) is covered by the unit tests. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
-} as const;
-/** The New-tab cases show the catalogue as of this release: a long list with colours, so their states and the card-height
- * specs do not move with each new release (the live game lists the newest one; the Shark set made it two plain items, #1729). */
-const FEATURED_SAMPLE = '0.17.0';
-/** The one empty state of a fully bought tab (#2071): the shopping-bag icon over the own-everything line. */
-const emptyState = (at: string) => `${at} > .shop-empty-ic[aria-hidden="true"] > svg`;
-const shopInSeason: LibraryCase = {
-  ...shopMeta, ...decl('shop-featured-in-season'), title: 'Shop · New · winter (December)',
-  description: `Default New tab in December: "Just arrived" lists the newest release only (the winter items sit in the Seasonal tab), one tile per part with no buy button. The shop has no category tabs (#1684): single items are bought in the wardrobe. The profile owns one top hat colour (its tile shows dots for the other colours only) and every Robin Hood hat colour (an owned card, since "Show owned items in the shop" is on here; off, see Shop · New · owned hidden). The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
-
-  expectations: [
-    { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on[aria-selected="true"]', text: () => t('screens.shop.new') },
-    { state: 'seasonal-chip', selector: '#shop-cats [data-chip="seasonal:winter"]' },
-    { state: 'no-category-chips', selector: '#shop-cats [data-chip]', absent: ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(c => `#shop-cats [data-chip="${c}"]`).join(', ') },
-    { state: 'seasonal-apart', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"], .shopitem[data-part="ball:present"], .shop-countdown' },
-    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' }, { state: 'new-release', selector: '#shop-grid [data-part="ball:pizza"]' },
-    { state: 'new-release', selector: '#shop-grid [data-part="necktie"]' },
-    ...featuredOwnership,
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, showOwned: true }),
-};
-/** #1967: the production default hides a fully bought part; a part with colours left keeps its tile. */
-const shopOwnedHidden: LibraryCase = {
-  ...shopMeta, ...decl('shop-owned-hidden'), title: 'Shop · New · owned hidden (default)',
-  description: `Default New tab with "Show owned items in the shop" off (the device default, #1967): the fully bought Robin Hood hat has no card; the top hat, with colours still on sale, keeps its tile. The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
-  expectations: [
-    { state: 'owned-hidden', selector: '#shop-grid button.shopitem[data-part="tophat"]', absent: '#shop-grid [data-part="robinhoodhat"], #shop-grid .shopitem.owned' },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE }),
-};
-const shopSeasonalTab: LibraryCase = {
-  ...shopMeta, ...decl('shop-seasonal-in-season'), title: 'Shop · Seasonal tab · winter (December)',
-  description: `Seasonal tab right after New in December: every winter item on sale, one countdown above the item list and no tile countdown ("Ends in 3d 04:12:09"; fixed here, live in the game). ${NOTE}`,
-
-  expectations: [
-    { state: 'seasonal-tab', selector: '#shop-cats [data-chip="seasonal:winter"].on[aria-selected="true"]', absent: '#shop-cats [data-chip="featured"].on' },
-    { state: 'seasonal-offer', selector: '#shop-grid [data-part="santahat"]' }, { state: 'seasonal-offer', selector: '#shop-grid [data-part="ball:present"]' },
-    { state: 'seasonal-offer', selector: '#shop-grid [data-part="color:Schneemann"]' },
-    { state: 'season-label', selector: '.shopitem[data-part="santahat"] .shop-season', text: () => t('screens.shop.season.winter') },
-    { state: 'countdown', selector: '#shop-grid > .shop-countdown', text: () => t('screens.shop.endsIn', { time: '3d 04:12:09' }) },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter' }),
-};
-/** #2071: a season tab whose items are all bought keeps its countdown, but never shows it alone. */
-const shopSeasonalComplete: LibraryCase = {
-  ...shopMeta, ...decl('shop-seasonal-complete'), title: 'Shop · Seasonal tab · everything bought',
-  description: `The player owns every winter item in December: the Seasonal tab keeps its chip and countdown, and the empty state (shopping-bag icon and a line that says the player owns everything here) follows it, announced once (role="status"). The same empty state ends a complete New tab (Shop · everything bought · owned hidden) and a complete set section (Shop · Sets tab · complete sets hidden). ${NOTE}`,
-  expectations: [
-    { state: 'event-tab-complete', selector: '#shop-cats [data-chip="seasonal:winter"].on[aria-selected="true"]' },
-    { state: 'event-tab-complete', selector: '#shop-grid > .shop-countdown + .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll'), absent: '#shop-grid .shopitem, #shop-foot:not([hidden])' },
-    { state: 'event-tab-complete', selector: emptyState('#shop-grid > .shop-countdown + .shop-empty') },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', everythingBought: true }),
-};
-/** #2079: season tabs follow "Show owned items in the shop" like New. The Santa hat, a winter part without colours, is bought. */
-const shopSeasonalOwnedShown: LibraryCase = {
-  ...shopMeta, ...decl('shop-seasonal-owned-shown'), title: 'Shop · Seasonal tab · owned shown',
-  description: `Seasonal tab in December with "Show owned items in the shop" on: the bought Santa hat stays as an owned card (no price, no selection, as on New); the other winter parts keep their tiles under the countdown. ${NOTE}`,
-  expectations: [
-    { state: 'season-owned-shown', selector: '#shop-grid div.shopitem.owned[data-part="santahat"] .shop-owned', text: () => t('screens.shop.owned'),
-      absent: '#shop-grid button.shopitem[data-part="santahat"], #shop-grid .shopitem[data-part="santahat"] .shop-price, #shop-grid .shop-empty' },
-    { state: 'season-owned-shown', selector: '#shop-grid > .shop-countdown ~ button.shopitem[data-part="ball:present"]' },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', own: ['santahat'], showOwned: true }),
-};
-const shopSeasonalOwnedHidden: LibraryCase = {
-  ...shopMeta, ...decl('shop-seasonal-owned-hidden'), title: 'Shop · Seasonal tab · owned hidden (default)',
-  description: `Seasonal tab in December with "Show owned items in the shop" off (the device default): the bought Santa hat has no card; the other winter parts keep their tiles under the countdown. ${NOTE}`,
-  expectations: [
-    { state: 'season-owned-hidden', selector: '#shop-grid > .shop-countdown ~ button.shopitem[data-part="ball:present"]', absent: '#shop-grid [data-part="santahat"], #shop-grid .shopitem.owned' },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', own: ['santahat'] }),
-};
-const shopOverlappingSeasons: LibraryCase = {
-  ...shopMeta, ...decl('shop-overlapping-seasons'), title: 'Shop · Christmas and winter tabs',
-  description: 'December 20: Christmas and Winter have separate named tabs. Each tab has one countdown above its own items; the default remains New.',
-  expectations: [
-    { state: 'season-tabs', selector: '#shop-cats [data-chip="seasonal:christmas"]', text: () => t('screens.shop.seasonName.christmas') },
-    { state: 'season-tabs', selector: '#shop-cats [data-chip="seasonal:winter"].on', text: () => t('screens.shop.seasonName.winter') },
-    { state: 'season-isolated', selector: '#shop-grid [data-part="santahat"]', absent: '#shop-grid [data-part="treestar"], .shopitem .shop-countdown' },
-    { state: 'single-countdown', selector: '#shop-grid > .shop-countdown[data-season="winter"]' },
-  ],
-  mount: fixture => mountShopCase(fixture, 'in-season', { day: 20, tab: 'seasonal:winter' }),
-};
-const shopOutOfSeason: LibraryCase = {
-  ...shopMeta, ...decl('shop-featured-out-of-season'), title: 'Shop · New · out of season (July)',
-  description: `Default New tab in July: only the "Just arrived" section shows; winter items are absent. Bought colours do not show; with "Show owned items in the shop" on, a fully bought part stays as an owned card. The catalogue ends at release ${FEATURED_SAMPLE}, a fixed sample. ${NOTE}`,
-
-  expectations: [
-    { state: 'featured-tab', selector: '#shop-cats [data-chip="featured"].on' },
-    { state: 'new-release', selector: '#shop-grid [data-part="knighthelmet"]' },
-    { state: 'winter-absent', selector: '#shop-grid .shop-sec', absent: '.shopitem[data-part="santahat"]' },
-    { state: 'seasonal-chip-absent', selector: '#shop-cats [data-chip="featured"]', absent: '#shop-cats [data-chip="seasonal:winter"]' },
-    ...featuredOwnership,
-  ],
-  mount: fixture => mountShopCase(fixture, 'out-of-season', { featuredUpTo: FEATURED_SAMPLE, showOwned: true }),
-};
-const shopSelected: LibraryCase[] = [
-  {
-    ...shopMeta, ...decl('shop-rarity-help'), title: 'Shop · rarity legend',
-    description: 'The coloured borders (no badge on the cards, #1353), the tier pill in the footer name and the selected ring; "Rarity ?" at the right of the header opens the legend of the four tiers, without prices (#1238). Pick 500×900 or 390×844 for the header row and the three-column grid of narrow screens.',
-
-    expectations: [
-      { state: 'rarity-help', selector: '#shop-rarity-help .helpbtn[aria-expanded="true"]' },
-      { state: 'rarity-header', selector: '#m-shop > .ov-head > .gold-chip + #shop-rarity-help .helpbtn.captioned', absent: '#shop-rarity-help .rarity-help-note' },
-      { state: 'rarity-selected', selector: '#shop-grid .shopitem.on[data-rarity="pebble"]', absent: '#shop-grid .rarity-pill' },
-      ...(['pebble', 'shell', 'starfish', 'pearl'] as const).map(rarity => ({ state: `rarity-${rarity}`, selector: `#shop-rarity-help .rarity-help-row[data-rarity="${rarity}"]` })),
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', select: 'earmuffs', help: true }),   // near the top: a selection that scrolls the card would close the legend
-  },
-  {
-    ...shopMeta, ...decl('shop-selected'), title: 'Shop · tile selected, footer buys',
-    description: `A Santa hat tile on the Seasonal tab is selected: the tile gets the blue frame and the sticky footer shows the item, its price and Kaufen. The tiles have no buy button of their own. ${NOTE}`,
-
-    expectations: [
-      { state: 'selected-tile', selector: '#shop-grid .shopitem.on[data-part="santahat"][aria-pressed="true"]', absent: '#shop-grid [data-buy]' },
-      { state: 'footer-buy', selector: '#shop-foot:not([hidden]) #shop-buy[data-buy="santahat"]:not(:disabled)', text: () => t('screens.shop.buy') },
-      { state: 'footer-buy', selector: '#shop-foot .item-foot-line .item-foot-name + .item-foot-price:not(.short)' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', select: 'santahat' }),
-  },
-  {
-    ...shopMeta, ...decl('shop-too-expensive'), title: 'Shop · too expensive item selected',
-    description: `The player has no gold: the pizza ball tile of the New tab stays selectable, the footer price turns to the warning colour and the button is disabled and names the missing amount. ${NOTE}`,
-
-    expectations: [
-      { state: 'too-expensive', selector: '#shop-grid .shopitem.on[data-part="ball:pizza"]' },
-      { state: 'too-expensive', selector: '#shop-foot .shop-price.short' },
-      { state: 'too-expensive', selector: '#shop-buy:disabled', text: 'Gold' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, gold: 0, select: 'ball:pizza' }),
-  },
-  {
-    ...shopMeta, ...decl('shop-variants-bought'), title: 'Shop · part with some colours bought',
-    description: `The top hat of the New tab with the base colour bought: the tile shows dots for the colours still on sale only, the first of them is preselected, and the footer offers just those colours. ${NOTE}`,
-
-    expectations: [
-      { state: 'variants-bought', selector: '#shop-grid .shopitem.on[data-part="tophat"] .shop-dots' },
-      { state: 'colour-choice', selector: '#shop-foot #shop-colors.item-bar-strip .inv-sw.on[data-id="tophat:grau"]', absent: '#shop-foot [data-id="tophat"]' },
-      { state: 'colour-choice', selector: '#shop-buy[data-buy="tophat:grau"]:not(:disabled)' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, select: 'tophat' }),
-  },
-  {
-    ...shopMeta, ...decl('shop-all-owned'), title: 'Shop · everything bought',
-    description: `The player owns everything on sale (#1684 AC-4): the shop entry stays and the New tab still lists the newest release, every part as an owned card while "Show owned items in the shop" is on; the active season tab stays. ${NOTE}`,
-
-    expectations: [
-      { state: 'new-tab-kept', selector: '#shop-cats:not([hidden]) [data-chip="featured"].on', absent: '#shop-grid .shop-empty' },
-      { state: 'owned-marked', selector: '#shop-grid div.shopitem.owned[data-part="knighthelmet"] .shop-owned', text: () => t('screens.shop.owned'), absent: '#shop-grid button.shopitem, #shop-foot:not([hidden])' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, everythingBought: true, showOwned: true }),
-  },
-  {
-    ...shopMeta, ...decl('shop-all-owned-hidden'), title: 'Shop · everything bought · owned hidden (default)',
-    description: `The player owns everything on sale and "Show owned items in the shop" is off (#1967 AC-4): the New tab keeps its chip and heading, and the empty state (icon and a line that says the player owns everything here) replaces an empty area (#2071). ${NOTE}`,
-    expectations: [
-      { state: 'item-tab-complete', selector: '#shop-cats:not([hidden]) [data-chip="featured"].on' },
-      { state: 'item-tab-complete', selector: '#shop-grid > h2.shop-sec + .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll'), absent: '#shop-grid .shopitem' },
-      { state: 'item-tab-complete', selector: emptyState('#shop-grid > h2.shop-sec + .shop-empty') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { featuredUpTo: FEATURED_SAMPLE, everythingBought: true }),
-  },
-  {
-    ...shopMeta, ...decl('shop-all-bought'), title: 'Shop · no tab left',
-    description: `No tab is left (July: no season; no Sets tab; the New tab capped before the first release, the fixture's way to empty it): the chip row hides and the grid shows the same empty state as a complete tab, with the everything-bought text, announced once (role="status", #2071). ${NOTE}`,
-    expectations: [
-      { state: 'shop-complete', selector: '#shop-cats[hidden]' },
-      { state: 'shop-complete', selector: '#shop-grid > .shop-empty[role="status"]:only-child > p', text: () => t('screens.shop.allBought'), absent: '#shop-grid .shopitem, #shop-foot:not([hidden])' },
-      { state: 'shop-complete', selector: emptyState('#shop-grid > .shop-empty') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'out-of-season', { featuredUpTo: '0.0.0' }),
-  },
-];
-// ---------------------------------------------------------------- Shop · cosmetic sets (#1282, T1: library only)
-const goldText = (n: number) => t('screens.common.gold', { n });
-/** The spoken state of one set part, as setPartsSpoken writes it. */
 const partSpoken = (id: string, owned: boolean) => () => `${itemLabel(id)}: ${t(owned ? 'screens.shop.owned' : 'screens.shop.notOwned')}`;
-const setPrice = (id: string) => () => goldText(setOffers.get(id)!.price);
-const setFull = (id: string) => () => goldText(setOffers.get(id)!.fullPrice);
-const setCard = (id: string, tag = '') => `#shop-grid ${tag}.shop-set[data-part="set:${id}"]`;
-const setSave = (id: string) => () => t('screens.shop.setSave', { gold: goldText(setOffers.get(id)!.fullPrice - setOffers.get(id)!.price) });
-/** The buy bar of a selected set (#1966): every part with its single price, the owned ones struck through, the price against the sum and the saving. */
-function setBarExpectations(id: string, owned: readonly string[]): StateExpectation[] {
-  const state = owned.length ? 'set-bar-some-owned' : 'set-bar-none-owned', bar = '#shop-foot:not([hidden])';
-  const parts = COSMETIC_SETS.find(s => s.id === id)!.items;
-  return [
-    { state, selector: `${bar} .item-bar-strip:not([hidden])[role="group"]` },
-    ...parts.map((part, i): StateExpectation => ({ state, selector: `${bar} .item-bar-strip > ${owned.includes(part) ? 's.set-part.owned' : 'span.set-part'}:nth-child(${i + 1})`,
-      text: () => `${itemLabel(part)}${goldText(cosmeticById(part)!.price)}` })),
-    ...owned.length ? [] : [{ state, selector: bar, absent: `${bar} .set-part.owned` }],
-    { state, selector: `${bar} .item-foot-price:not(.short)`, text: setPrice(id) },
-    { state, selector: `${bar} s.item-foot-full`, text: setFull(id) },
-    { state, selector: `${bar} .item-foot-save`, text: setSave(id) },
-    { state, selector: `${bar} #shop-buy[data-buy-set="${id}"]:not(:disabled)`, text: () => t('screens.shop.buy') },
-  ];
-}
-const setsMeta = {
-  ...shopMeta, sources: [src('shop.ts', 'mountShop / setCardHtml', '#shop-grid .shop-set'), { file: 'src/profile/cosmetic-sets.ts', symbol: 'setOffer' }, { file: 'src/profile/shop.ts', symbol: 'setBuyStatus / buySet' }],
-  obligations: ['The game passes the same sets port through UiContext.sets (#1282). Buying runs the real buySet on the fixture profile. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
-} as const;
-const shopSets: LibraryCase[] = [
-  {
-    ...setsMeta, ...decl('shop-sets'), title: 'Shop · Sets tab · winter (December)',
-    description: `The Sets tab after New and Seasonal: one item-sized card per set on sale, with one dressed wobble, its rarest part’s rarity, the set price (20 % off the missing parts, rounded down) and the single prices struck through. The player owns the Santa beard, so Santa costs less. Select a card to buy in the footer; a bought set leaves the view (#1967) and focus moves to the next card. ${NOTE}`,
-
-    expectations: [
-      { state: 'set-with-colour', selector: `${setCard('snowman')} canvas[data-set-thumb*="color:Schneemann"]` },
-      { state: 'set-with-colour', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('color:Schneemann', false) },
-      { state: 'set-with-ball', selector: `${setCard('snowman')} canvas[data-set-thumb*="ball:snowball"]` },
-      { state: 'set-with-ball', selector: `${setCard('snowman')} > .sr-only`, text: partSpoken('ball:snowball', false) },
-      // #1944: permanent sets with a matching colour or ball show them on the card too (Sandcastle, Frog, Hawaii).
-      { state: 'set-with-colour', selector: `${setCard('sandcastle')} canvas[data-set-thumb*="color:Sand"]` },
-      { state: 'set-with-colour', selector: `${setCard('frog')} canvas[data-set-thumb*="color:Frosch"]` },
-      { state: 'set-with-ball', selector: `${setCard('sandcastle')} canvas[data-set-thumb*="ball:beach"]` },
-      { state: 'set-with-ball', selector: `${setCard('hawaii')} canvas[data-set-thumb*="ball:coconut"]` },
-      { state: 'sets-chip', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets'), absent: '#shop-cats [data-chip="featured"].on' },
-      { state: 'set-cards', selector: setCard('santa'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-cards', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
-      { state: 'set-cards', selector: `${setCard('santa')} canvas[data-set-thumb="santahat santabeard santaoutfit"]` }, { state: 'set-cards', selector: `${setCard('elf')} canvas[data-set-thumb="elfhat elfoutfit"]` },
-      // A permanent set (#1686) is on sale in December too; a set names one colour, the Lifeguard the red cap.
-      { state: 'set-cards', selector: setCard('lifeguard'), text: () => t('screens.cosmeticSet.lifeguard') }, { state: 'set-cards', selector: `${setCard('lifeguard')} canvas[data-set-thumb="cap:rot lifeguardswimsuit whistle"]` },
-      // The spoken line names each part with its state: the owned beard and the missing hat (#1835).
-      { state: 'set-part-owned', selector: `${setCard('santa')} > .sr-only`, text: partSpoken('santabeard', true), absent: `${setCard('elf')} .shop-set-done` },
-      { state: 'set-part-owned', selector: `${setCard('santa')} > .sr-only`, text: partSpoken('santahat', false) },
-      { state: 'set-price', selector: `${setCard('santa')} .shop-price`, text: setPrice('santa') }, { state: 'set-price', selector: `${setCard('santa')} s.shop-set-full`, text: setFull('santa') },
-      { state: 'set-price', selector: `${setCard('elf')} .shop-price`, text: setPrice('elf') }, { state: 'set-price', selector: `${setCard('elf')} s.shop-set-full`, text: setFull('elf') },
-      { state: 'set-selected', selector: `${setCard('santa')}.on[aria-pressed="true"]`, act: () => click(setCard('santa')) },
-      { state: 'set-selected', selector: '#shop-foot:not([hidden]) #shop-buy[data-buy-set="santa"]:not(:disabled)', text: () => t('screens.shop.buy') },
-      { state: 'set-selected', selector: '#shop-foot .item-foot-price:not(.short)', text: setPrice('santa') },
-      { state: 'set-bought', selector: `${setCard('santa', 'button')}`, absent: `${setCard('elf')}, #shop-foot:not([hidden])`, act: () => { click(setCard('elf')); click('#shop-buy[data-buy-set="elf"]'); } },
-      { state: 'set-bought', selector: '#shop-gold', text: () => String(500 - setOffers.get('elf')!.price) },
-      // #1734: one heading per category in the fixed order, Holidays first while winter runs; a jump chip per category.
-      { state: 'set-categories', selector: '#shop-grid > h2.shop-sec:first-child#shop-setsec-holidays', text: () => t('screens.setCategory.holidays') },
-      { state: 'set-categories', selector: '#shop-setsec-holidays ~ #shop-setsec-jobs ~ #shop-setsec-heroes', text: () => t('screens.setCategory.heroes') },
-      { state: 'set-categories', selector: '#shop-setsec-holidays + .shop-set[data-part="set:santa"]' },
-      { state: 'set-jump', selector: '#shop-setcats:not([hidden]) [data-chip="holidays"]:first-child', text: () => t('screens.setCategory.holidays') },
-      { state: 'set-jump', selector: '#shop-setcats [data-chip="style"].on[aria-selected="true"]', text: () => t('screens.setCategory.style'), act: () => click('#shop-setcats [data-chip="style"]') },
-      { state: 'set-season-mark', selector: `${setCard('ski')} .shop-season`, text: () => t('screens.shop.season.winter'), absent: `${setCard('santa')} .shop-season, ${setCard('knight')} .shop-season` },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santabeard'] } }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-one-category'), title: 'Shop · Sets tab · one category on offer',
-    description: `Only the Santa and Elf sets are in the port: the view shows the Holidays heading and no jump row, since one category needs no control (#1734). ${NOTE}`,
-
-    expectations: [
-      { state: 'set-one-category', selector: '#shop-grid > h2.shop-sec#shop-setsec-holidays', text: () => t('screens.setCategory.holidays'), absent: '#shop-setcats:not([hidden]), #shop-setcats .chip' },
-      { state: 'set-one-category', selector: setCard('elf'), text: () => t('screens.cosmeticSet.elf') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { only: ['santa', 'elf'] } }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-complete'), title: 'Shop · Sets tab · one set complete, owned shown',
-    description: `The player owns every Santa part and "Show owned items in the shop" is on: the Santa card shows all parts checked and "Owned", with no price and no buy action; Elf is still on sale. ${NOTE}`,
-
-    expectations: [
-      { state: 'set-complete', selector: `${setCard('santa', 'div')}.complete .shop-set-done`, text: () => t('screens.shop.owned'), absent: `${setCard('santa')} .shop-price, ${setCard('santa', 'button')}` },
-      { state: 'set-complete', selector: `${setCard('elf', 'button')}:not(.complete) .shop-price`, text: setPrice('elf') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', showOwned: true, sets: { own: ['santahat', 'santabeard', 'santaoutfit'] } }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-owned-hidden'), title: 'Shop · Sets tab · complete sets hidden (default)',
-    description: `The player owns every Holidays set and "Show owned items in the shop" is off: the finished category has no heading, cards or empty state (#2157). The remaining categories keep their headings, cards and jump chips. ${NOTE}`,
-    expectations: [
-      { state: 'complete-hidden', selector: '#shop-grid .shop-set', absent: `${setCard('santa')}, ${setCard('elf')}, #shop-grid .shop-set.complete` },
-      { state: 'set-section-complete', selector: '#shop-grid > h2.shop-sec:first-child#shop-setsec-beach', text: () => t('screens.setCategory.beach'), absent: '#shop-setsec-holidays, #shop-grid .shop-empty' },
-      { state: 'jump-skips-empty', selector: '#shop-setcats:not([hidden]) [data-chip]:first-child', absent: '#shop-setcats [data-chip="holidays"]' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { ownCategory: 'holidays' } }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-too-expensive'), title: 'Shop · Sets tab · too little gold',
-    description: `The player has 50 gold: the Elf card stays selectable, the footer price turns to the warning colour and the button is disabled and names the missing amount, as for single items. ${NOTE}`,
-
-    expectations: [
-      { state: 'set-too-expensive', selector: `${setCard('elf')}.on` },
-      { state: 'set-too-expensive', selector: '#shop-foot .item-foot-price.short', text: setPrice('elf') },
-      { state: 'set-too-expensive', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.short', { missing: setOffers.get('elf')!.price - 50 }) },
-      // #1966: the parts and the saving stay in the bar of a set the player cannot afford.
-      { state: 'set-bar-too-expensive', selector: '#shop-foot .item-bar-strip:not([hidden]) .set-part:not(.owned)', text: () => `${itemLabel('elfhat')}${goldText(cosmeticById('elfhat')!.price)}` },
-      { state: 'set-bar-too-expensive', selector: '#shop-foot .item-foot-save', text: setSave('elf') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 50, sets: {}, select: 'set:elf' }),
-  },
-  {
-    ...setsMeta, ...decl('shop-set-bar-some-owned'), title: 'Shop · set buy bar · some parts owned',
-    description: `Santa selected while the player owns the Santa beard (#1966): the bar names the set, its price, the struck-through sum of the missing parts and the saving in gold; the strip lists every part with its single price, the owned beard struck through. ${NOTE}`,
-    expectations: setBarExpectations('santa', ['santabeard']),
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: { own: ['santabeard'] }, select: 'set:santa' }),
-  },
-  {
-    ...setsMeta, ...decl('shop-set-bar-none-owned'), title: 'Shop · set buy bar · no part owned',
-    description: `Elf selected with no part owned (#1966): every part with its single price, none struck through, the set price against the sum of all parts and the saving. ${NOTE}`,
-    expectations: setBarExpectations('elf', []),
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', sets: {}, select: 'set:elf' }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-out-of-season'), title: 'Shop · Sets tab out of season (July)',
-    description: `In July the permanent sets are on sale, so the Sets tab stays (#1686); the winter sets (Santa, Elf, Snowman, Ski) and the other seasonal sets have no card. ${NOTE}`,
-
-    expectations: [
-      { state: 'sets-out-of-season', selector: '#shop-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
-      { state: 'sets-out-of-season', selector: setCard('knight'), text: () => t('screens.cosmeticSet.knight'), absent: `${setCard('santa')}, ${setCard('elf')}, ${setCard('snowman')}, ${setCard('ski')}, ${setCard('leprechaun')}` },
-    ],
-    mount: fixture => mountShopCase(fixture, 'out-of-season', { tab: 'sets', sets: {} }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-all-complete'), title: 'Shop · no Sets tab once every set on sale is complete (July)',
-    description: `The player owns every part of every set and every other item. Opening Sets hands over to New: no Sets chip remains, and the fully bought tab shows one empty state, announced once (#2157). ${NOTE}`,
-
-    expectations: [
-      { state: 'sets-chip-absent', selector: '#shop-cats [data-chip="featured"].on', absent: '#shop-cats [data-chip="sets"], #shop-grid .shop-set, #shop-grid [id^="shop-setsec-"]' },
-      { state: 'sets-chip-absent', selector: '#shop-grid > .shop-empty[role="status"] > p', text: () => t('screens.shop.ownAll') },
-      { state: 'sets-chip-absent', selector: emptyState('#shop-grid > .shop-empty') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'out-of-season', { tab: 'sets', everythingBought: true, sets: { ownAll: true } }),
-  },
-];
-// ---------------------------------------------------------------- Shop · server economy (#1346, sets #1523)
-const shopLive: LibraryCase[] = [
-  {
-    ...shopMeta, ...decl('shop-needs-connection'), title: 'Shop · offline, server economy',
-    description: `A profile whose economy the server owns, with no connection (the browser is offline or the last request failed): a selected item keeps its price, but the button is disabled and reads "Needs a connection"; the polite status region says the same. Nothing is queued. ${NOTE}`,
-
-    expectations: [
-      { state: 'needs-connection', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
-      { state: 'needs-connection', selector: '#shop-buy:disabled', text: () => t('screens.shop.needsConnection') },
-      { state: 'needs-connection', selector: '#shop-status', text: () => t('screens.shop.needsConnection') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', select: 'santahat', economy: { mode: 'offline' } }),
-  },
-  {
-    ...shopMeta, ...decl('shop-buy-pending'), title: 'Shop · purchase waits for the server',
-    description: `A profile whose economy the server owns, with its purchase on the way: the button is disabled and reads "Buying…" until the server answers. ${NOTE}`,
-
-    expectations: [
-      { state: 'buy-pending', selector: '#shop-grid .shopitem.on[data-part="santahat"]' },
-      { state: 'buy-pending', selector: '#shop-buy:disabled', text: () => t('screens.shop.buying') },
-      { state: 'buy-pending', selector: '#shop-status', text: () => t('screens.shop.buying') },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'seasonal:winter', select: 'santahat', economy: { mode: 'live', busy: true } }),
-  },
-  {
-    ...setsMeta, ...decl('shop-sets-buy-pending'), title: 'Shop · Sets tab · purchase waits for the server',
-    description: `A profile whose economy the server owns buys a set through the server's set route (#1523), with its purchase on the way: the set's button is disabled and reads "Buying…" until the server answers, as for a single item. ${NOTE}`,
-
-    expectations: [
-      { state: 'set-buy-pending', selector: `${setCard('elf')}.on` },
-      { state: 'set-buy-pending', selector: '#shop-buy[data-buy-set="elf"]:disabled', text: () => t('screens.shop.buying') },
-      { state: 'set-buy-pending', selector: '#shop-status', text: () => t('screens.shop.buying'), absent: '#shop-foot .shop-price.short' },
-    ],
-    mount: fixture => mountShopCase(fixture, 'in-season', { tab: 'sets', gold: 500, sets: {}, select: 'set:elf', economy: { mode: 'live', busy: true } }),
-  },
-];
-const shopCases: LibraryCase[] = [shopInSeason, shopOwnedHidden, shopSeasonalTab, shopSeasonalComplete, shopSeasonalOwnedShown, shopSeasonalOwnedHidden, shopOutOfSeason, ...shopSelected, ...shopSets, ...shopLive];
 
 const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] as const).map(state => ({
   ...invMeta, ...decl(`wardrobe-present-${state}`), title: `Wardrobe · present ball · ${state}`,
   description: state === 'owned'
     ? `The shipped present ball, owned: it stays in the wardrobe, equipped, in any season (#1236). ${NOTE}`
-    : `The ball category with the present unowned, ${state === 'in-season' ? 'in December' : 'in July'}: the wardrobe lists no seasonal tile and offers no purchase; the shop's Seasonal tab sells it (#1236). ${NOTE}`,
+    : `The ball category with the present unowned, ${state === 'in-season' ? 'in December' : 'in July'}: the wardrobe lists no seasonal tile and offers no purchase; its season tab sells it. ${NOTE}`,
 
   expectations: state === 'owned'
     ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-foot:not([hidden])' }]
@@ -1045,103 +631,89 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
 }));
 
 // ---------------------------------------------------------------- Wardrobe Sets tab (#1282)
-const SET_WORN = ['curls', 'cap', 'sunglasses', 'lei'] as const;
 const invSet = (id: string, more = '') => `#inv-grid .inv-set[data-set="${id}"]${more}`;
-async function mountWardrobeSets(fixture: FixtureContext, own: readonly string[]): Promise<void> {
-  const [{ mountInventory }, { COSMETIC_SETS }, { equipSet }] = await Promise.all([
-    import('../../../src/ui/screens/inventory'), import('../../../src/data/cosmetic-sets'), import('../../../src/profile/inventory'),
-  ]);
-  const model = await screenModel(fixture, { profile: true, inventory: [...OWNED, 'lei', 'curls', ...own], skinParts: SET_WORN, gold: 500 });
-  const p = model.ctx.session.profile!;
-  const screen = mountInventory(cardRoot(), { ...model.ctx,
-    // The sets port runs the real equipSet on the fixture profile; the game passes app/profile-service.ts `equipSet` through UiContext.sets (#1282).
-    sets: { list: COSMETIC_SETS, equipSet(id: string) {
-      const loadout = equipSet(p, id); p.skin = loadout.skin;
-      if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
-      if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
-      fixture.emit({ name: 'profile.equipSet', value: id });
-    } },
-  });
-  model.ctx.router.register(screen.def, screen.el); screen.show();
-  if (document.querySelector('#inv-cats [data-chip="sets"]')) click('#inv-cats [data-chip="sets"]');
-}
-const wardrobeSetsMeta = {
-  ...invMeta, sources: [src('inventory.ts', 'mountInventory / setCardHtml', '#inv-grid .inv-set'), src('inventory-model.ts', 'wardrobeSets'), { file: 'src/profile/inventory.ts', symbol: 'equipSet' }],
-  obligations: ['The game passes the same sets port through UiContext.sets (#1282). Wear set runs the real equipSet on the fixture profile; the menu figure it dresses is outside this frame. Inspect at desktop (1280×800), phone (390×844) and 320px viewport presets.'],
-} as const;
+const SETS_OWNED = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'];
 const wardrobeSetCases: LibraryCase[] = [
   {
-    ...wardrobeSetsMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets tab',
-    description: `Only complete sets appear in the wardrobe. Santa, Elf, Snowman and Sandcastle are fully owned; their cards preview every part, including colour and ball. Partly owned Lifeguard, Ninja, Hawaii and Rapper sets are absent. Cards announce completion without an owned/total count. Wear set runs the production equipSet and resets uncovered slots (#1974). ${NOTE}`,
-
+    ...invMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets · complete and incomplete',
+    description: `Every set appears under its category. Complete Santa, Elf, Snowman and Sandcastle sets can be worn; incomplete sets can be tried and bought. Seasonal sets stay visible when unavailable. ${NOTE}`,
     expectations: [
       { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },
       { state: 'set-with-colour', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('color:Schneemann', true) },
       { state: 'set-with-ball', selector: invSet('snowman', ' canvas[data-set-thumb*="ball:snowball"]') },
-      { state: 'set-with-ball', selector: invSet('snowman', '.on .inv-check'), act: () => click(`${invSet('snowman')} button[data-wear-set="snowman"]`) },
       { state: 'set-with-ball', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('ball:snowball', true) },
       { state: 'wardrobe-sets-chip', selector: '#inv-cats [data-chip="sets"].on[aria-selected="true"]', text: () => t('screens.shop.sets') },
-      { state: 'set-card-parts', selector: invSet('santa', ' b'), text: () => t('screens.cosmeticSet.santa') }, { state: 'set-card-parts', selector: invSet('elf', ' b'), text: () => t('screens.cosmeticSet.elf') },
       { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
-      { state: 'set-card-parts', selector: invSet('elf', ' canvas[data-set-thumb="elfhat elfoutfit"]') },
-      { state: 'set-partial-hidden', selector: invSet('elf'), absent: [invSet('lifeguard'), invSet('ninja'), invSet('hawaii'), invSet('rapper')].join(', ') },
-      // Complete is announced in the card's spoken line, not by a hidden mark (#1835).
+      { state: 'set-incomplete', selector: invSet('lifeguard', ':not(.complete) [data-buy-set="lifeguard"]') },
       { state: 'set-complete-mark', selector: invSet('elf', '.complete > span.sr-only'), text: () => t('screens.inv.setComplete') },
-      { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), absent: invSet('elf', '.on'), act: () => click(`${invSet('santa')} button[data-wear-set="santa"]`) },
-      { state: 'set-worn', selector: `${invSet('santa')} button.inv-set-wear`, text: () => t('screens.cosmeticSet.santa') },
-      // #1734: the shop's categories, one heading per category with an owned set.
-      { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-holidays', text: () => t('screens.setCategory.holidays') },
-      { state: 'wardrobe-set-sections', selector: '#inv-setsec-holidays + .inv-set[data-set="santa"]' },
-      { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.shop-sec#inv-setsec-beach', text: () => t('screens.setCategory.beach') },
+      { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), act: () => click(`${invSet('santa')} [data-wear-set="santa"]`) },
+      { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.inv-setsec#inv-setsec-holidays' },
+      { state: 'set-cards', selector: '#inv-grid .inv-set' },
+      { state: 'set-price', selector: invSet('lifeguard', ' .inv-set-prices') },
+      { state: 'set-categories', selector: '#inv-grid > h2.inv-setsec' },
     ],
-    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach']),
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'sets', owned: [...OWNED, 'lei', 'curls', ...SETS_OWNED], skinParts: ['curls', 'cap', 'sunglasses', 'lei'], gold: 500 }),
   },
+  ...[
+    { id: 'wardrobe-set-bar-some-owned', title: 'some set parts owned', seasons: ['winter'], owned: ['santabeard'], gold: 1000, select: 'set:santa' },
+    { id: 'wardrobe-sets-incomplete', title: 'no complete set', seasons: ['winter'], owned: ['santabeard'], gold: 1000 },
+    { id: 'wardrobe-sets-too-expensive', title: 'too little gold', seasons: ['winter'], owned: [], gold: 50 },
+    { id: 'wardrobe-sets-out-of-season', title: 'unavailable seasonal sets', seasons: [], owned: [], gold: 1000 },
+    { id: 'wardrobe-sets-buy-pending', title: 'purchase pending', seasons: ['winter'], owned: [], gold: 1000, live: { mode: 'live', busy: true } },
+  ].map(options => ({
+    ...invMeta, ...decl(options.id), title: `Wardrobe · Sets · ${options.title}`,
+    description: `Merged Sets uses the canonical set card and shared selected-item bar. ${NOTE}`,
+    expectations: [{ state: 'set-selected', selector: '#inv-foot:not([hidden]) #inv-buy[data-buy-set]'  }],
+    mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { ...options, seasons: options.seasons as ('winter')[], tab: 'sets', select: options.select ?? 'set:elf', live: options.live as { mode: 'live'; busy: boolean } | undefined }),
+  })),
   {
-    ...wardrobeSetsMeta, ...decl('wardrobe-sets-none'), title: 'Wardrobe · no Sets tab without a complete set',
-    description: `The player owns the Santa hat and beard, plus the Snowman colour and ball, but neither full set. The wardrobe has no Sets chip even with the sets port. ${NOTE}`,
-
-    expectations: [{ state: 'wardrobe-sets-absent', selector: '#inv-cats [data-chip="color"].on', absent: '#inv-cats [data-chip="sets"], #inv-grid .inv-set' }],
-    mount: fixture => mountWardrobeSets(fixture, ['santahat', 'santabeard', 'color:Schneemann', 'ball:snowball']),
+    ...invMeta, ...decl('wardrobe-all-owned'), title: 'Wardrobe · all owned',
+    description: `New retains every owned item, and Sets retains every complete set. ${NOTE}`,
+    expectations: [{ state: 'owned-kept', selector: '#inv-grid .inv-tile:not(.locked)', absent: '#inv-grid .inv-tile.locked' }],
+    async mount(fixture) {
+      const [{ ITEMS, COLOR_ITEMS }, { BALL_ITEMS }] = await Promise.all([import('../../../src/data/items'), import('../../../src/data/balls')]);
+      const ids = [...ITEMS, ...COLOR_ITEMS, ...BALL_ITEMS].map(item => item.id);
+      await mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'featured', owned: ids });
+    },
   },
+  ...[false, true].map(winter => ({
+    ...invMeta, ...decl(winter ? 'wardrobe-no-new-season' : 'wardrobe-no-new'), title: `Wardrobe · no New · ${winter ? 'Winter' : 'Sets'}`,
+    description: `Without a release showcase, the row starts with the active season or Sets; category tabs remain available. ${NOTE}`,
+    expectations: [{ state: 'no-new', selector: '#inv-cats [data-chip="sets"]', absent: '#inv-cats [data-chip="featured"]' }],
+    mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { seasons: winter ? ['winter'] : [], tab: 'featured', newUpTo: '0.0.0' }),
+  })),
 ];
 
-// ---------------------------------------------------------------- Item bar · shop and wardrobe (#1683)
-type BarScreen = 'shop' | 'wardrobe';
+// ---------------------------------------------------------------- Item bar · showcase and category tabs (#1683)
+type BarScreen = 'showcase' | 'wardrobe';
 type BarContent = typeof ITEM_BAR_CONTENTS[number];
-type BarState = typeof ITEM_BAR_WARDROBE_STATES[number] | typeof ITEM_BAR_SHOP_STATES[number];
-/**
- * The item each state shows. Seasonal exists only in the shop: the wardrobe lists a seasonal item only once it is owned (#1236,
- * #1764). The shop shows the real Halloween fangs, witch hat, colour (Skelett) and ball (pumpkin) on 20 October. Worn and owned
- * exist only in the wardrobe: an owned item leaves the shop.
- */
-const BAR_ITEMS: Record<BarContent, { buy: string; shopBuy: string; seasonal: string; owned: string; worn: string }> = {
-  'part-colours': { buy: 'surferhair', shopBuy: 'surferhair', seasonal: 'fangs', owned: 'napoleon', worn: 'headband:rot' },
-  'part-plain': { buy: 'headmirror', shopBuy: 'shellnecklace', seasonal: 'witchhat', owned: 'whitescarf', worn: 'goldmedal' },
-  colour: { buy: 'color:Schwarz', shopBuy: 'color:Skelett', seasonal: 'color:Skelett', owned: 'color:Sand', worn: 'color:Pfirsich' },
-  ball: { buy: 'ball:pizza', shopBuy: 'ball:pumpkin', seasonal: 'ball:pumpkin', owned: 'ball:beach', worn: 'ball:panels' },
+type BarState = typeof ITEM_BAR_WARDROBE_STATES[number] | typeof ITEM_BAR_SHOWCASE_STATES[number];
+/** Fixed real items for each content type and purchase/equipment state. */
+const BAR_ITEMS: Record<BarContent, { buy: string; showcaseBuy: string; seasonal: string; owned: string; worn: string }> = {
+  'part-colours': { buy: 'surferhair', showcaseBuy: 'surferhair', seasonal: 'fangs', owned: 'napoleon', worn: 'headband:rot' },
+  'part-plain': { buy: 'headmirror', showcaseBuy: 'shellnecklace', seasonal: 'witchhat', owned: 'whitescarf', worn: 'goldmedal' },
+  colour: { buy: 'color:Schwarz', showcaseBuy: 'color:Skelett', seasonal: 'color:Skelett', owned: 'color:Sand', worn: 'color:Pfirsich' },
+  ball: { buy: 'ball:pizza', showcaseBuy: 'ball:pumpkin', seasonal: 'ball:pumpkin', owned: 'ball:beach', worn: 'ball:panels' },
 };
-/**
- * The shop sells only the newest release and the seasonal offer (#1684): its buy samples are parts of the New tab, cut at this
- * release so a later release does not move them (#2001), and the Halloween colour and ball, which only the Seasonal tab sells.
- */
+/** Pin the New showcase samples so future releases do not move them. */
 const BAR_NEW_RELEASE = '0.23.0';
 const BAR_OWNED = ['bumps', 'napoleon', 'headband', 'headband:rot', 'whitescarf', 'goldmedal', 'color:Sand', 'color:Pfirsich', 'ball:beach', 'ball:panels'];
 const BAR_GOLD = 9999;
 /** The mounted frame's handles and its two mutable inputs (gold, connection); each state's act sets them, then opens its screen and picks. */
-let itemBar: { shop: ShopHandle; inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; shopTab(id: string): 'featured' | 'seasonal:halloween' } | null = null;
+let itemBar: { inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; showcaseTab(id: string): 'featured' | 'seasonal:halloween' } | null = null;
 const barItem = (screen: BarScreen, content: BarContent, state: BarState): string => {
   const items = BAR_ITEMS[content];
-  return state === 'seasonal' ? items.seasonal : state === 'owned' || state === 'worn' ? items[state] : screen === 'shop' ? items.shopBuy : items.buy;
+  return state === 'seasonal' ? items.seasonal : state === 'owned' || state === 'worn' ? items[state] : screen === 'showcase' ? items.showcaseBuy : items.buy;
 };
-/** The tile's `data-part`: a part id (colours of one part share it), a ball id, the colour name in the wardrobe and the colour id in the shop. */
-const barTile = (screen: BarScreen, id: string): string =>
-  id.startsWith('ball:') ? id : id.startsWith('color:') ? (screen === 'shop' ? id : id.slice('color:'.length)) : id.split(':')[0];
-const barBox = (screen: BarScreen): string => (screen === 'shop' ? '#shop-foot.item-bar' : '#inv-foot.item-bar');
+/** Tile ids use a part, ball id or colour name. */
+const barTile = (_screen: BarScreen, id: string): string =>
+  id.startsWith('ball:') ? id : id.startsWith('color:') ? id.slice('color:'.length) : id.split(':')[0];
+const barBox = (_screen: BarScreen): string => '#inv-foot.item-bar';
 function showItemBar(screen: BarScreen, content: BarContent, state: BarState): void {
   const bar = itemBar!, id = barItem(screen, content, state);
   bar.stats.gold = state === 'too-dear' ? 0 : BAR_GOLD;
   bar.mode = state === 'offline' ? 'offline' : 'local';
-  if (screen === 'shop') { bar.shop.open(bar.shopTab(id)); click(`#shop-grid .shopitem[data-part="${barTile(screen, id)}"]`); }
+  if (screen === 'showcase') { bar.inventory.show({ tab: bar.showcaseTab(id) }); click(`#inv-grid .inv-main[data-part="${barTile(screen, id)}"]`); }
   else {
     bar.inventory.show();
     click(`#inv-cats [data-chip="${bar.chip(id)}"]`);
@@ -1172,48 +744,41 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
     content === 'part-colours'
       ? { state: name, selector: `${bar} .item-bar-strip:not([hidden]) .inv-sw` }
       : { state: name, selector: bar, absent: `${bar} .item-bar-strip:not([hidden])` },
-    ...screen === 'shop' && state === 'seasonal' ? [{ state: name, selector: `#shop-grid .shopitem.on[data-part="${barTile(screen, id)}"] .shop-season` }] : [],
+    ...screen === 'showcase' && state === 'seasonal' ? [{ state: name, selector: '#inv-grid > .inv-countdown[data-season="halloween"]' }] : [],
   ];
 }
 const itemBarCase: LibraryCase = {
-  ...decl('item-bar'), group: 'Screens', owners: ['m-shop', 'm-inventory'],
-  sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('shop.ts', 'footView', '#shop-foot'), src('inventory.ts', 'render', '#inv-foot'),
+  ...decl('item-bar'), group: 'Screens', owners: ['m-inventory'],
+  sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('inventory.ts', 'render', '#inv-foot'),
     { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
-  title: 'Item bar · shop and wardrobe',
-  description: `One selected-item bar for shop and wardrobe (#1683), from one markup and one stylesheet: for a part with colours, a part without colours, a colour and a ball, the shop states buyable, too dear, seasonal and offline and the wardrobe states buyable, too dear, owned, worn and offline. The name and its rarity show in every state, also with the colour strip open. One height in both screens and for every content type: 82 px before any earning guidance, with name, rarity and price as a caption above the strip (when there are colours) and the buttons; a name too long for one line wraps to a second caption line (98 px) instead of being cut. Unaffordable purchases add the shared earning explanation below the controls. Seasonal is a Halloween item on 20 October. ${NOTE}`,
-  capabilities: 'Production shop and wardrobe factories in one frame on one fixture profile; each state sets the gold (none when too dear) and the connection of a server-owned economy (offline), then opens its screen and picks its item.',
-  obligations: [
-    'An owned item leaves the shop, so owned and worn exist only in the wardrobe.',
-    'A worn item without colours has no bar in the wardrobe: a tap takes the part off or wears the colour or ball again, so those worn states show the worn tile and no bar. Equipped shows only with the colour strip open.',
-    'The wardrobe lists seasonal items only once owned (#1236), so seasonal exists only in the shop (#1764): the real Halloween fangs and witch hat, colour (Skelett) and ball (pumpkin).',
-    'The shop sells only its New and Seasonal tabs (#1684): its buy states use parts of the New tab (surfer hair, shell necklace) and the Halloween colour and ball, its only colour and ball on sale. The wardrobe buy samples share the rarity of each shop sample, so the pills compare.',
-    'Shop and wardrobe heights, element order and type are compared in tests/ui-library/item-bar.spec.ts. Inspect at the phone (390×844) and desktop (1280×800) viewport presets.',
-  ],
+  title: 'Item bar · showcase and category tabs',
+  description: `The same wardrobe handle shows each content type on showcase and category tabs: buyable, too dear, seasonal, offline, owned and worn states. Inspect at phone and desktop widths. ${NOTE}`,
+  capabilities: 'Canonical wardrobe factory; each state changes fixture gold and connection before selecting its tab and item.',
+  obligations: ['Seasonal purchases appear in season tabs; category tabs retain the owned seasonal rule.', 'A worn plain item has no bar; a worn part with variants shows Equipped.'],
   expectations: ITEM_BAR_CONTENTS.flatMap(content => [
-    ...ITEM_BAR_SHOP_STATES.flatMap(state => itemBarExpectations('shop', content, state)),
+    ...ITEM_BAR_SHOWCASE_STATES.flatMap(state => itemBarExpectations('showcase', content, state)),
     ...ITEM_BAR_WARDROBE_STATES.flatMap(state => itemBarExpectations('wardrobe', content, state)),
   ]),
   async mount(fixture) {
-    const [{ mountShop }, { mountInventory }, { itemById, cosmeticById }, { activeSeasons }, { featuredShop }, model] = await Promise.all([
-      import('../../../src/ui/screens/shop'), import('../../../src/ui/screens/inventory'), import('../../../src/data/items'),
-      import('../../../src/data/seasons'), import('../../../src/profile/shop'), screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
+    const [{ mountInventory }, { itemById, cosmeticById }, { activeSeasons }, { featuredShop }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
+      screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
     ]);
     const p = model.ctx.session.profile!;
     p.color = 'Pfirsich'; p.ball = 'ball:panels';
     const seasons = activeSeasons(2026, 10, 20);
     const economy = { shown: () => null, mode: () => itemBar?.mode ?? 'local' };
-    const query = { ...model.ctx.query, itemSeasons: () => seasons, itemSeasonRemaining: () => SHOP_REMAINING_MS };
+    const query = { ...model.ctx.query, itemSeasons: () => seasons, itemSeasonRemaining: () => 3 * 86400000 };
     const newest = new Set(featuredShop(seasons, BAR_NEW_RELEASE).newest?.items.map(i => i.id));
-    const shop = mountShop(cardRoot(), { ...model.ctx, query, economy, newUpTo: BAR_NEW_RELEASE });
-    const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy });
-    model.ctx.router.register(shop.def, shop.el); model.ctx.router.register(inventory.def, inventory.el);
-    itemBar = { shop, inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
-      chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), shopTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };
+    const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy, newUpTo: BAR_NEW_RELEASE });
+    model.ctx.router.register(inventory.def, inventory.el);
+    itemBar = { inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
+      chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), showcaseTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };
     inventory.show();
   },
 };
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...shopCases, shopOverlappingSeasons, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;

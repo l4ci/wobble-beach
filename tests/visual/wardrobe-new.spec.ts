@@ -10,7 +10,7 @@ test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop
   await expect(page.locator('#m-inventory')).toBeVisible();
   await expect(page.locator('#inv-cats > .chip').first()).toHaveAttribute('data-chip', 'featured');
   await expect(page.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#m-shop')).toBeHidden();
+  await expect(page.locator('#m-shop, #m-shop1')).toHaveCount(0);
 
   const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? localStorage.getItem('bv.profiles')!)[0].skin.parts as string[]);
   await page.locator('#inv-grid [data-part="sellerhat"]').click();

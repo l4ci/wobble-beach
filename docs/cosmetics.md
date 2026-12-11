@@ -14,15 +14,17 @@ Matches capture both participants' balls at startup. The serving player's ball a
 
 Loading older saves preserves valid explicit selections and adds them to inventory. The free logo ball is always added; random/invalid selections become logo without unlocking others. Ownership/equipment persist with the profile; purchases update its gold balance.
 
-## Shop
+## Wardrobe
 
-Wardrobe also lists the newest permanent release in a New tab before its categories, including owned items. The home gold chip opens that tab; the Wardrobe button keeps opening Colors. New uses the wardrobe's usual try-on, Buy and Wear controls, and the tabs share one scrolling row at every screen size. See the `wardrobe-new` [UI-library case](ui-library.md).
+Wardrobe is the place to browse, try on, buy and wear cosmetics. The home gold chip opens New, or the first active season or Sets when there is no New release. The Wardrobe button keeps opening Colors. Purist mode hides these entries. Old `#/shop` links open Wardrobe.
 
-The home dock opens Shop only with an active profile outside Purist mode. Its tabs are New (default), active seasons and Sets, without Wardrobe category tabs since #1684. Older individual items are bought in Wardrobe; see [Shop cases](ui-library.md). Both use `buyItem` through `buyStatus`/`buy`, with identical price, gold, level and season rules; purchases are immediately wearable.
+The single scrolling tab row lists New, one tab per active season, Sets, then the nine item categories. New shows permanent items from the highest sold release; each item's `release` lives in `src/data/cosmetic-records.ts`. Owned items stay visible. A season tab shows only its season's items and a countdown that updates every second. If a season ends while its tab is open, the wardrobe drops that tab and its trial selection. Category tabs show seasonal items only when owned, including after the season ends.
 
-Each part has one tile. Select it, then choose a color and buy in the footer (`variantSwatchHtml`, `src/ui/cosmetic-tiles.ts`). Only unowned colors are selectable. Fully owned seasonal parts disappear (`shopGroups`, `src/profile/shop.ts`); New and Sets can retain owned cards when showing owned items is enabled. Variantless colors/balls follow the same ownership filtering. New and active-season tabs remain even when fully owned; Sets appears while sets remain purchasable.
+Every tab uses the wardrobe's canonical tiles and selected-item bar. A part has one tile with its colour variants; selecting an unowned item tries it on, Buy purchases and wears it, and Wear equips an owned selection. Trying on and Cancel do not save equipment. The same canonical `buyStatus` and `buy` rules enforce prices, gold and season availability.
 
-New shows permanent items from the highest release currently sold, one tile per part with its variants; seasonal items have separate tabs and season notices. Each item's `release` lives in `src/data/cosmetic-records.ts`; `src/data/releases.ts` derives the version list. Variants inherit their part's release; new items receive the next version. `tests/unit/data/cosmetic-records.test.ts` rejects sold items without known releases; IDs are unique.
+Sets lists every set under its category heading. Complete sets can be worn; incomplete sets can be bought for the price of their missing parts with the existing set discount. Out-of-season sets stay visible but cannot be bought until their seasonal parts are on sale. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
+
+See the [wardrobe showcase cases](ui-library.md) at desktop and phone widths.
 
 ## Bot identities
 
@@ -34,7 +36,7 @@ Click/tap the cruise ship to break and sink it. Touching the kite string breaks 
 
 ## Seasonal visitors
 
-Selected holidays occasionally replace familiar decorations. The device's local calendar refreshes at startup/between sets. Windows include both endpoints and last at least 14 days; seasonal shop items/sets share them (mummy/vampire: Halloween). Overlapping holidays all remain active; when replacing the same motif, the later-starting holiday wins.
+Selected holidays occasionally replace familiar decorations. The device's local calendar refreshes at startup/between sets. Windows include both endpoints and last at least 14 days; seasonal wardrobe items/sets share them (mummy/vampire: Halloween). Overlapping holidays all remain active; when replacing the same motif, the later-starting holiday wins.
 
 | Occasion | Window | Motif |
 | --- | --- | --- |
@@ -57,4 +59,4 @@ All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leavin
 
 Sold items cost multiples of 10 gold: Pebble 20 to 80, Shell 90 to 180, Starfish 200 to 380, Pearl 400 to 700. Gold body color is the 1000-gold exception. Purple costs 700; Lavender, Magenta and Berry sit lower within Pearl. Black/White precede dark/vivid colors and patterns; basic/pastel colors sit lowest. Five free body colors and level rewards remain unsold.
 
-The [full color ladder](mechanics/economy.md#shop-prices) lists every body color/variant and tier. Shop, Wardrobe and purchase bar price the selected variant. `pnpm prices:table` compares every sold ID with the previous catalogue, reporting both totals. The catalogue version is a content hash of the sale table (`src/profile/shop.ts`). A changed table makes the server reject purchase requests from an older catalogue and prompts a reload. Ownership/booked gold remain unchanged. Deploy API before webclient.
+The [full color ladder](mechanics/economy.md#shop-prices) lists every body color/variant and tier. Wardrobe and its purchase bar price the selected variant. `pnpm prices:table` compares every sold ID with the previous catalogue, reporting both totals. The catalogue version is a content hash of the sale table (`src/profile/shop.ts`). A changed table makes the server reject purchase requests from an older catalogue and prompts a reload. Ownership/booked gold remain unchanged. Deploy API before webclient.

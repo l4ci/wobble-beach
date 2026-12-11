@@ -93,7 +93,7 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
   for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
     const frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=390x844`);
     const labels = await fitReport(frame, '.home-nav-side .nav-label');
-    expect(labels.length, locale).toBeGreaterThan(3);
+    expect(labels.length, locale).toBe(3);
     for (const label of labels) expect(label, `${locale} ${label.id}`).toMatchObject({ fits: true });
     if (locale === 'de') for (const label of labels) expect(label.size, `${locale} ${label.id}`).toBe('12.5px');
   }
@@ -651,22 +651,13 @@ test('monocle contact sheet shows every eye family in both directions', async ({
   await frame.locator('#canvas-specimens').screenshot({ path: 'tests/visual/__out__/ui-library/monocle-faces.png' });
 });
 
-for (const [lang, label] of [['de', 'Nur im Winter'], ['en', 'Winter only']] as const) {
-  test(`seasonal shop shows its winter window and hides the offer in summer (${lang})`, async ({ page }) => {
-    let frame = await openCase(page, 'shop-seasonal-in-season', `&view=whole&locale=${lang}`);
-    for (const id of ['santahat', 'ball:present', 'color:Schneemann']) {
-      await expect(frame.locator(`.shopitem[data-part="${id}"] .shop-season`), id).toHaveText(label);
-      await expect(frame.locator('#shop-grid > .shop-countdown')).toBeVisible();
-      await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toBeEnabled();
-    }
-    frame = await openCase(page, 'shop-featured-in-season', `&view=whole&locale=${lang}`);
-    await expect(frame.locator('.shopitem[data-part="santahat"]')).toHaveCount(0);
-    await expect(frame.locator('.shopitem[data-part="knighthelmet"]')).toBeVisible();
-    frame = await openCase(page, 'shop-featured-out-of-season', `&view=whole&locale=${lang}`);
-    for (const id of ['santahat', 'ball:present', 'color:Schneemann']) await expect(frame.locator(`.shopitem[data-part="${id}"]`), id).toHaveCount(0);
-    await expect(frame.locator('.shopitem[data-part="knighthelmet"]')).toBeVisible();
-  });
-}
+for (const lang of ['de', 'en']) test(`wardrobe seasonal offer is isolated from ordinary categories (${lang})`, async ({ page }) => {
+  const frame = await openCase(page, 'wardrobe-seasonal', `&view=whole&locale=${lang}&verify=off`);
+  await expect(frame.locator('#inv-grid > .inv-countdown')).toBeVisible();
+  for (const id of ['santahat', 'ball:present', 'Schneemann']) await expect(frame.locator(`#inv-grid .inv-main[data-part="${id}"]`)).toBeEnabled();
+  await frame.locator('#inv-cats [data-chip="ball"]').click();
+  await expect(frame.locator('#inv-grid .inv-main[data-part="ball:present"]')).toHaveCount(0);
+});
 
 for (const lang of ['de', 'en']) {
   for (const state of ['in-season', 'out-of-season', 'owned']) {

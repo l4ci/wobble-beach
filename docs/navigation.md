@@ -30,7 +30,8 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile/achievements` | Achievements when enabled |
 | `#/profile/account` | Profile, Account tab when the account service is enabled |
 | `#/profile/invite` | Profile, Invite tab; opens Settings and writes `#/profile` while the tab is not offered (guest, Purist) |
-| `#/inventory` | Inventory when enabled and a profile exists |
+| `#/inventory` | Wardrobe when enabled and a profile exists |
+| `#/shop` | Old alias of `#/inventory`; the address is rewritten to it |
 | `#/credits` | Credits |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |
@@ -44,13 +45,12 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/match/bot`, `#/match/bots`, `#/match/local`, `#/match/tournament`, `#/match/online` | Current in-memory match; an expired identity or fresh load opens its setup/lobby |
 | Match fragment plus `/pause` | Current paused match; never resumes it on traversal |
 
-Unsupported or unavailable destinations, including the hidden `#/shop`, replace
-with the main menu and an explanation. Onboarding retains a requested destination
+Unsupported or unavailable destinations replace with the main menu and an explanation. Onboarding retains a requested destination
 and continues once after profile creation. Replays, profiles, scores, settings
 drafts and match data are not serialized into routes.
 
-The home gold chip opens Wardrobe on New. The Wardrobe dock button and
-`#/inventory` keep opening its Colors category.
+The home gold chip opens Wardrobe on New, falling back to the first active season
+and then Sets. The Wardrobe dock button and `#/inventory` keep opening Colors.
 
 A distinct user destination pushes one history entry. Initial normalization,
 guard fallbacks, language choices and automatic room/session changes replace it.

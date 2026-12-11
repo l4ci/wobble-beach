@@ -34,7 +34,7 @@ for (const locale of ['de-DE', 'en-US']) {
       async function open(page: Page, gold: number) {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: PRESETS.playerGold }, ({ gold, lang }) => {
+        await seedPage(page, { preset: PRESETS.playerGold, clock: new Date('2026-12-01T12:00:00Z') }, ({ gold, lang }) => {
           // The unversioned preset profile migrates on load: five free colours plus its own Blau.
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
           profiles[0].stats = { gold, goldEarned: gold };
@@ -56,9 +56,9 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 40 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        // #1976: sunglasses alone do not complete Rapper, so this preset has nine item categories and no Sets chip.
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(10);
-        await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);
+        // New, winter and Sets share the row with the nine item categories (#2296).
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(12);
+        await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         await act(page, '[data-chip="color"]');

@@ -1,7 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
-// #1894: on a phone the three-column shop and wardrobe grids show every item name in full (a second line, never an
+// #1894: on a phone the three-column showcase and category grids show every item name in full (a second line, never an
 // ellipsis), in English and German. Tiles of one row keep one height, and their prices sit on one line.
 
 type Tile = { name: string; top: number; height: number; price: number | null; clipped: boolean; lines: number };
@@ -46,14 +46,14 @@ function check(found: Tile[], label: string) {
 }
 
 const VIEWPORTS = ['320x568', '360x800', '390x844'];
-const SHOP = ['shop-featured-in-season', 'shop-seasonal-in-season', 'shop-sets'];
+const SHOWCASES = ['wardrobe-new', 'wardrobe-seasonal', 'wardrobe-sets'];
 
 for (const locale of ['en', 'de']) for (const viewport of VIEWPORTS) {
-  test(`shop grid names are readable in full at ${viewport} (${locale})`, async ({ page }) => {
-    for (const id of SHOP) {
+  test(`wardrobe showcase grid names are readable in full at ${viewport} (${locale})`, async ({ page }) => {
+    for (const id of SHOWCASES) {
       await open(page, id, locale, viewport);
-      if (id === 'shop-sets') await page.locator('#shop-cats [data-chip="sets"]').click();
-      check(await tiles(page, '#shop-grid', '.shopitem', '.shop-price'), `${id} ${viewport} ${locale}`);
+      if (id === 'wardrobe-sets') await page.locator('#inv-cats [data-chip="sets"]').click();
+      check(await tiles(page, '#inv-grid', '.inv-tile', '.item-foot-price'), `${id} ${viewport} ${locale}`);
     }
   });
 

@@ -105,7 +105,8 @@ const fitFacts = (frame: FrameLocator): Promise<Fit> => frame.locator('body').ev
     const cs = getComputedStyle(e), r = e.getBoundingClientRect();
     if (hasText(e) && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || cs.webkitLineClamp !== 'none')
       && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) clipped.push(label(e));
-    if (r.right > vw + 0.5 || r.left < -0.5) outside.push(label(e));
+    // Wardrobe chips scroll horizontally; their reachability is checked individually below.
+    if ((r.right > vw + 0.5 || r.left < -0.5) && !e.closest('#inv-cats > .chip')) outside.push(label(e));
   }
   const c = card.getBoundingClientRect();
   return { clipped, outside, vw, vh, card: { top: c.top, bottom: c.bottom, left: c.left, right: c.right }, fits: c.top >= -0.5 && c.bottom <= vh + 0.5 && c.left >= -0.5 && c.right <= vw + 0.5 };
@@ -114,13 +115,26 @@ const fitFacts = (frame: FrameLocator): Promise<Fit> => frame.locator('body').ev
 test.describe('AC-4 screens fit at a 130% root', () => {
   // A long quest name that stays too long at the data-fit floor ends in an ellipsis by design (#1377): it happens at a 100% root already.
   // So the 130% root may clip nothing beyond what the same case clips at 100%.
-  const CASES = ['quests-daily-claimable-mobile', 'quests-weekly-claimable-mobile', 'shop-featured-in-season', 'settings-default'];
+  const CASES = ['quests-daily-claimable-mobile', 'quests-weekly-claimable-mobile', 'wardrobe-seasonal', 'settings-default'];
   for (const id of CASES) for (const viewport of ['320x568', '1280x800']) {
     test(`${id} at ${viewport}: the card fits and a 130% root clips no text beyond the 100% root`, async ({ browser }, info) => {
       const facts: Record<string, Fit> = {};
       for (const root of ['100%', '130%']) {
         const page = await browser.newPage();
-        facts[root] = await fitFacts(await open(page, id, viewport, root));
+        const frame = await open(page, id, viewport, root);
+        if (id === 'wardrobe-seasonal') {
+          const chips = frame.locator('#inv-cats > .chip');
+          for (const chip of await chips.all()) {
+            await chip.scrollIntoViewIfNeeded();
+            const fit = await chip.evaluate(el => {
+              const box = el.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect();
+              return { reachable: box.left >= Math.max(0, row.left) - 0.5 && box.right <= Math.min(innerWidth, row.right) + 0.5,
+                textFits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 };
+            });
+            expect(fit, `${root} ${await chip.textContent()}`).toEqual({ reachable: true, textFits: true });
+          }
+        }
+        facts[root] = await fitFacts(frame);
         await page.close();
         // The numbers for the PR (#1801 AC-4).
         console.log(`FIT ${id} ${viewport} ${root} ${info.project.name} ${JSON.stringify(facts[root])}`);
