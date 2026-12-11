@@ -6,6 +6,7 @@ vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {}, renderChipLabel() {} }));
 vi.mock('../../../src/ui/components/toggle-switch', () => ({ toggleSwitch() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 /** A minimal fake DOM: every id resolves to one recorded node; listeners are kept so a test can fire them. */
