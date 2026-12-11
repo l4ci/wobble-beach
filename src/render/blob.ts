@@ -21,6 +21,8 @@ export interface BlobEnv {
   palette: Palette; skin: Skin; face: FaceKind;
   /** Wobble size factor (#1693), 1 by default. */
   size?: number;
+  /** Blended loose-piece angles of this character (#2302); missing outside a match, so parts draw at rest. */
+  swing?: { a: number; b: number };
 }
 
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
@@ -34,6 +36,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   const gaze = Math.atan2(target.y - (b.y + g.uy * k), target.x - b.x);
   const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze, env.face);
   frames['eye-line'].frontEye = frontEyeCenter(skin.eyes);
+  if (env.swing) for (const f of Object.values(frames)) f.swing = env.swing;
   const body = { g, shape: skin.headShape, x: b.x, y: b.y };
   // A sized wobble scales about its foot point, so body, face and every cosmetic follow without knowing the size
   if (k !== 1) { ctx.save(); ctx.translate(b.x, b.y); ctx.scale(k, k); ctx.translate(-b.x, -b.y); }

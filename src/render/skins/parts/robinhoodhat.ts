@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Quill feather: stiff and short above the crown, so well below medium (more hides it behind the hat). */
+const STRENGTH = 0.5;
 const FILL = '#3f7a2e', EDGE = '#1d3d14', FEATHER = '#d23a3a', FEATHER_EDGE = '#701818';
 
 /**
@@ -10,15 +13,17 @@ const FILL = '#3f7a2e', EDGE = '#1d3d14', FEATHER = '#d23a3a', FEATHER_EDGE = '#
  */
 export const robinhoodhat: SkinPart = {
   id: 'robinhoodhat',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
     // Feather behind the crown
     ctx.save(); ctx.translate(-4, -7); ctx.rotate(-0.55);
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-6, -10, -4, -24, 0, -32); ctx.bezierCurveTo(4, -24, 6, -10, 0, 0); ctx.closePath();
+    // the feather bends from its root behind the crown (rotation keeps the side)
+    const p = swingPath(ctx, f, [0, -2], [0, -16], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(0, 0); p.bezierCurveTo(-6, -10, -4, -24, 0, -32); p.bezierCurveTo(4, -24, 6, -10, 0, 0); ctx.closePath();
     fillStroke(ctx, FEATHER, FEATHER_EDGE);
-    ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -28); ctx.stroke();
+    ctx.lineWidth = 1.1; ctx.beginPath(); p.moveTo(0, 2); p.lineTo(0, -28); ctx.stroke();
     ctx.restore();
     // Crown with the tip to the back
     ctx.beginPath(); ctx.moveTo(-24, 11); ctx.quadraticCurveTo(-27, -4, -36, -19); ctx.quadraticCurveTo(-8, -26, 12, -12);

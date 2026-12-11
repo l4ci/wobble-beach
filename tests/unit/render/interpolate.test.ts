@@ -266,3 +266,15 @@ it('keeps exact correction motion and the captured rotation and deformation toge
   expect(m).toEqual(before);
   expect(interp.view(m, 1)).toBe(m);
 });
+
+it('reports the blob movement of an ordinary tick and none for a pause, a seek or a teleport (#2302)', () => {
+  const m = matchAt(10, 100), it = createInterpolator();
+  it.beginTick(m); m.frame = 11; m.blobs[0].x = 55; m.blobs[1].y -= 7; it.endTick(m);
+  expect(it.blobSteps(m)).toEqual([{ x: 5, y: 0 }, { x: 0, y: -7 }]);
+  it.beginTick(m); it.endTick(m);   // paused: same frame
+  expect(it.blobSteps(m)).toBeNull();
+  it.beginTick(m); m.frame = 40; it.endTick(m);   // replay seek
+  expect(it.blobSteps(m)).toBeNull();
+  it.beginTick(m); m.frame = 41; m.blobs[0].x += 200; it.endTick(m);   // teleport
+  expect(it.blobSteps(m)).toBeNull();
+});

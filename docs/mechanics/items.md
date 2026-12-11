@@ -49,7 +49,7 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | goldchain | neck | 110 | Shell | ![goldchain](../item-images/goldchain.png) | silber (Shell, 130) ![goldchain:silber](../item-images/goldchain%253Asilber.png), roségold (Starfish, 260) ![goldchain:roségold](../item-images/goldchain%253Aros%25C3%25A9gold.png) | 130, 260 |
 | piratebelt | body | 130 | Shell | ![piratebelt](../item-images/piratebelt.png) | blau (Shell, 130) ![piratebelt:blau](../item-images/piratebelt%253Ablau.png), lila (Shell, 160) ![piratebelt:lila](../item-images/piratebelt%253Alila.png), gelb (Shell, 130) ![piratebelt:gelb](../item-images/piratebelt%253Agelb.png) | 130, 160 |
 | tutu | body | 240 | Starfish | ![tutu](../item-images/tutu.png) | weiß (Starfish, 260) ![tutu:weiß](../item-images/tutu%253Awei%25C3%259F.png), lila (Starfish, 270) ![tutu:lila](../item-images/tutu%253Alila.png) | 260, 270 |
-| overalls | body | 130 | Shell | ![overalls](../item-images/overalls.png) | grün (Shell, 130) ![overalls:grün](../item-images/overalls%253Agr%25C3%25BCn.png), braun (Shell, 130) ![overalls:braun](../item-images/overalls%253Abraun.png) | 130 |
+| overalls | body | 60 | Pebble | ![overalls](../item-images/overalls.png) | grün (Pebble, 60) ![overalls:grün](../item-images/overalls%253Agr%25C3%25BCn.png), braun (Pebble, 60) ![overalls:braun](../item-images/overalls%253Abraun.png) | 60 |
 | vampirecape | body | 440 | Pearl | ![vampirecape](../item-images/vampirecape.png) | rot (Pearl, 440) ![vampirecape:rot](../item-images/vampirecape%253Arot.png), lila (Pearl, 470) ![vampirecape:lila](../item-images/vampirecape%253Alila.png) | 440, 470 |
 | leatherbelt | body | 60 | Pebble | ![leatherbelt](../item-images/leatherbelt.png) | schwarz (Pebble, 80) ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun (Pebble, 60) ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 80, 60 |
 | nerdglasses | eye-line | 20 | Pebble | ![nerdglasses](../item-images/nerdglasses.png) | rot (Pebble, 20) ![nerdglasses:rot](../item-images/nerdglasses%253Arot.png), blau (Pebble, 20) ![nerdglasses:blau](../item-images/nerdglasses%253Ablau.png), grün (Pebble, 20) ![nerdglasses:grün](../item-images/nerdglasses%253Agr%25C3%25BCn.png) | 20 |
@@ -63,10 +63,10 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | bandana | neck | 40 | Pebble | ![bandana](../item-images/bandana.png) | rot (Pebble, 40) ![bandana:rot](../item-images/bandana%253Arot.png), gelb (Pebble, 40) ![bandana:gelb](../item-images/bandana%253Agelb.png), grün (Pebble, 40) ![bandana:grün](../item-images/bandana%253Agr%25C3%25BCn.png) | 40 |
 | spacesuit | body | 440 | Pearl | ![spacesuit](../item-images/spacesuit.png) | blau (Pearl, 440) ![spacesuit:blau](../item-images/spacesuit%253Ablau.png), gelb (Pearl, 440) ![spacesuit:gelb](../item-images/spacesuit%253Agelb.png) | 440 |
 | jumpsuit | body | 440 | Pearl | ![jumpsuit](../item-images/jumpsuit.png) | lila (Pearl, 470) ![jumpsuit:lila](../item-images/jumpsuit%253Alila.png), rot (Pearl, 440) ![jumpsuit:rot](../item-images/jumpsuit%253Arot.png) | 470, 440 |
-| swimring | body | 130 | Shell | ![swimring](../item-images/swimring.png) | rot (Shell, 130) ![swimring:rot](../item-images/swimring%253Arot.png), blau (Shell, 130) ![swimring:blau](../item-images/swimring%253Ablau.png), grün (Shell, 130) ![swimring:grün](../item-images/swimring%253Agr%25C3%25BCn.png) | 130 |
-| stripedswimsuit | body | 130 | Shell | ![stripedswimsuit](../item-images/stripedswimsuit.png) | blau (Shell, 130) ![stripedswimsuit:blau](../item-images/stripedswimsuit%253Ablau.png), grün (Shell, 130) ![stripedswimsuit:grün](../item-images/stripedswimsuit%253Agr%25C3%25BCn.png) | 130 |
+| swimring | body | 60 | Pebble | ![swimring](../item-images/swimring.png) | rot (Pebble, 60) ![swimring:rot](../item-images/swimring%253Arot.png), blau (Pebble, 60) ![swimring:blau](../item-images/swimring%253Ablau.png), grün (Pebble, 60) ![swimring:grün](../item-images/swimring%253Agr%25C3%25BCn.png) | 60 |
+| stripedswimsuit | body | 60 | Pebble | ![stripedswimsuit](../item-images/stripedswimsuit.png) | blau (Pebble, 60) ![stripedswimsuit:blau](../item-images/stripedswimsuit%253Ablau.png), grün (Pebble, 60) ![stripedswimsuit:grün](../item-images/stripedswimsuit%253Agr%25C3%25BCn.png) | 60 |
 | hawaiishirt | body | 240 | Starfish | ![hawaiishirt](../item-images/hawaiishirt.png) | rot (Starfish, 240) ![hawaiishirt:rot](../item-images/hawaiishirt%253Arot.png), gelb (Starfish, 240) ![hawaiishirt:gelb](../item-images/hawaiishirt%253Agelb.png), lila (Starfish, 270) ![hawaiishirt:lila](../item-images/hawaiishirt%253Alila.png) | 240, 270 |
-| lifevest | body | 130 | Shell | ![lifevest](../item-images/lifevest.png) | gelb (Shell, 130) ![lifevest:gelb](../item-images/lifevest%253Agelb.png), rot (Shell, 130) ![lifevest:rot](../item-images/lifevest%253Arot.png) | 130 |
+| lifevest | body | 60 | Pebble | ![lifevest](../item-images/lifevest.png) | gelb (Pebble, 60) ![lifevest:gelb](../item-images/lifevest%253Agelb.png), rot (Pebble, 60) ![lifevest:rot](../item-images/lifevest%253Arot.png) | 60 |
 | herocape | body | 440 | Pearl | ![herocape](../item-images/herocape.png) | blau (Pearl, 440) ![herocape:blau](../item-images/herocape%253Ablau.png), lila (Pearl, 470) ![herocape:lila](../item-images/herocape%253Alila.png), gelb (Pearl, 440) ![herocape:gelb](../item-images/herocape%253Agelb.png) | 440, 470 |
 | santahat | head-top | 130 | Shell | ![santahat](../item-images/santahat.png) | – | – |
 | santabeard | mouth | 90 | Shell | ![santabeard](../item-images/santabeard.png) | rot (Shell, 90) ![santabeard:rot](../item-images/santabeard%253Arot.png) | 90 |
@@ -94,7 +94,7 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | divinghelmet | head-top | 240 | Starfish | ![divinghelmet](../item-images/divinghelmet.png) | silber (Starfish, 260) ![divinghelmet:silber](../item-images/divinghelmet%253Asilber.png), roségold (Starfish, 280) ![divinghelmet:roségold](../item-images/divinghelmet%253Aros%25C3%25A9gold.png) | 260, 280 |
 | divingsuit | body | 440 | Pearl | ![divingsuit](../item-images/divingsuit.png) | grau (Pearl, 440) ![divingsuit:grau](../item-images/divingsuit%253Agrau.png), braun (Pearl, 440) ![divingsuit:braun](../item-images/divingsuit%253Abraun.png) | 440 |
 | chefhat | head-top | 130 | Shell | ![chefhat](../item-images/chefhat.png) | – | – |
-| apron | body | 130 | Shell | ![apron](../item-images/apron.png) | rot (Shell, 130) ![apron:rot](../item-images/apron%253Arot.png), blau (Shell, 130) ![apron:blau](../item-images/apron%253Ablau.png) | 130 |
+| apron | body | 60 | Pebble | ![apron](../item-images/apron.png) | rot (Pebble, 60) ![apron:rot](../item-images/apron%253Arot.png), blau (Pebble, 60) ![apron:blau](../item-images/apron%253Ablau.png) | 60 |
 | sellerhat | head-top | 130 | Shell | ![sellerhat](../item-images/sellerhat.png) | – | – |
 | stripedapron | body | 130 | Shell | ![stripedapron](../item-images/stripedapron.png) | – | – |
 | icecreamcone | mouth | 20 | Pebble | ![icecreamcone](../item-images/icecreamcone.png) | – | – |
@@ -175,9 +175,9 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | superherosuit | body | 440 | Pearl | ![superherosuit](../item-images/superherosuit.png) | lila (Pearl, 470) ![superherosuit:lila](../item-images/superherosuit%253Alila.png), grün (Pearl, 440) ![superherosuit:grün](../item-images/superherosuit%253Agr%25C3%25BCn.png) | 470, 440 |
 | tracksuit | body | 240 | Starfish | ![tracksuit](../item-images/tracksuit.png) | blau (Starfish, 240) ![tracksuit:blau](../item-images/tracksuit%253Ablau.png), grün (Starfish, 240) ![tracksuit:grün](../item-images/tracksuit%253Agr%25C3%25BCn.png), lila (Starfish, 270) ![tracksuit:lila](../item-images/tracksuit%253Alila.png) | 240, 270 |
 | wetsuit | body | 240 | Starfish | ![wetsuit](../item-images/wetsuit.png) | rot (Starfish, 240) ![wetsuit:rot](../item-images/wetsuit%253Arot.png), grau (Starfish, 240) ![wetsuit:grau](../item-images/wetsuit%253Agrau.png) | 240 |
-| boardshorts | body | 130 | Shell | ![boardshorts](../item-images/boardshorts.png) | rot (Shell, 130) ![boardshorts:rot](../item-images/boardshorts%253Arot.png), grün (Shell, 130) ![boardshorts:grün](../item-images/boardshorts%253Agr%25C3%25BCn.png) | 130 |
+| boardshorts | body | 60 | Pebble | ![boardshorts](../item-images/boardshorts.png) | rot (Pebble, 60) ![boardshorts:rot](../item-images/boardshorts%253Arot.png), grün (Pebble, 60) ![boardshorts:grün](../item-images/boardshorts%253Agr%25C3%25BCn.png) | 60 |
 | tailcoat | body | 440 | Pearl | ![tailcoat](../item-images/tailcoat.png) | – | – |
-| volleyballjersey | body | 130 | Shell | ![volleyballjersey](../item-images/volleyballjersey.png) | rot (Shell, 130) ![volleyballjersey:rot](../item-images/volleyballjersey%253Arot.png), grün (Shell, 130) ![volleyballjersey:grün](../item-images/volleyballjersey%253Agr%25C3%25BCn.png) | 130 |
+| volleyballjersey | body | 60 | Pebble | ![volleyballjersey](../item-images/volleyballjersey.png) | rot (Pebble, 60) ![volleyballjersey:rot](../item-images/volleyballjersey%253Arot.png), grün (Pebble, 60) ![volleyballjersey:grün](../item-images/volleyballjersey%253Agr%25C3%25BCn.png) | 60 |
 | glittertophat | head-top | 130 | Shell | ![glittertophat](../item-images/glittertophat.png) | – | – |
 | heartantennae | head-top | 130 | Shell | ![heartantennae](../item-images/heartantennae.png) | – | – |
 | leprechaunhat | head-top | 130 | Shell | ![leprechaunhat](../item-images/leprechaunhat.png) | – | – |
@@ -207,9 +207,9 @@ Level-only parts, never sold (see levels.md).
 | ID | Level | Image |
 | --- | --- | --- |
 | headband:gold | 5 | ![headband:gold](../item-images/headband%253Agold.png) |
-| cap:gold | 10 | ![cap:gold](../item-images/cap%253Agold.png) |
-| wizard:gold | 15 | ![wizard:gold](../item-images/wizard%253Agold.png) |
-| crown:gold | 20 | ![crown:gold](../item-images/crown%253Agold.png) |
+| cap:gold | 15 | ![cap:gold](../item-images/cap%253Agold.png) |
+| wizard:gold | 25 | ![wizard:gold](../item-images/wizard%253Agold.png) |
+| crown:gold | 35 | ![crown:gold](../item-images/crown%253Agold.png) |
 
 ## Body colors
 

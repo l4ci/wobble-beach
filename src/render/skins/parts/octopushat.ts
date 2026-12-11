@@ -1,7 +1,10 @@
 import { tintFill } from '../../gold';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Soft, short tentacles: a bit above medium. */
+const STRENGTH = 1.2;
 const FILL = '#e8628a', EDGE = '#7a1f3d', SUCKER = '#f8c6d4', EYE = '#ffffff', PUPIL = '#1d1a20';
 
 /** Tentacles at the head sides: start point, control point, end, curl control point, curl end. */
@@ -18,23 +21,26 @@ const ARMS = [
  */
 export const octopushat: SkinPart = {
   id: 'octopushat',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
     const fill = tintFill(ctx, f.tint, FILL, [-27, -29, 25, 18]);
-    // Tentacles: dark outline, arm colour on top
+    // Tentacles: dark outline, arm colour on top; each arm bends from its root under the mantle
+    const arms = [[[-19, 4], [-24, 9]], [[-12, 7], [-14, 11]], [[15, 5], [21, 7]]] as const;
+    const swings = arms.map(([j1, j2]) => swingPath(ctx, f, j1, j2, STRENGTH, f.facing as 1 | -1));
     for (const [w, style] of [[6.4, edge], [3.8, fill]] as const) {
       ctx.lineWidth = w; ctx.strokeStyle = style;
-      for (const [a, b, c, d, e] of ARMS) {
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]);
-        ctx.quadraticCurveTo(b[0], b[1], c[0], c[1]); ctx.quadraticCurveTo(d[0], d[1], e[0], e[1]);
+      ARMS.forEach(([a, b, c, d, e], i) => {
+        const p = swings[i];
+        ctx.beginPath(); p.moveTo(a[0], a[1]);
+        p.quadraticCurveTo(b[0], b[1], c[0], c[1]); p.quadraticCurveTo(d[0], d[1], e[0], e[1]);
         ctx.stroke();
-      }
+      });
     }
     // Suckers on the long rear arm
     ctx.fillStyle = SUCKER;
-    for (const [x, y] of [[-24.5, 8], [-25, 11.5], [-22, 13.8]] as const) { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill(); }
+    for (const [x, y] of [[-24.5, 8], [-25, 11.5], [-22, 13.8]] as const) swings[0].rigid(x, y, () => { ctx.beginPath(); ctx.arc(x, y, 1, 0, Math.PI * 2); ctx.fill(); });
     // Mantle: dome on the crown, a bit lower at the back
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(-22, 8);

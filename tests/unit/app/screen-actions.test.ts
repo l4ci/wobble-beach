@@ -133,6 +133,16 @@ describe('wiring helpers', () => {
     expect(reorientHome).toHaveBeenCalledTimes(1);
     expect(reorientWardrobe).not.toHaveBeenCalled();
   });
+  it('resizes home-backed cards and still updates the Settings zoom row; pause cards keep the court', () => {
+    const reorientHome = vi.fn(), rerenderZoom = vi.fn();
+    const deps = { resizeCanvas() {}, visibleScreen: () => 'm-settings' as const, reorientWardrobe() {}, reorientHome, rerenderZoom };
+    createResizeHandler({ ...deps, homeBackdrop: () => true })();
+    expect(reorientHome).toHaveBeenCalledOnce();
+    expect(rerenderZoom).toHaveBeenCalledWith('m-settings');
+    createResizeHandler({ ...deps, homeBackdrop: () => false })();
+    expect(reorientHome).toHaveBeenCalledOnce();
+    expect(rerenderZoom).toHaveBeenCalledTimes(2);
+  });
   it('tiltPermission reacts only to denied', () => {
     const f = vi.fn(), h = createTiltPermissionHandler(f);
     h('needed'); h('granted'); expect(f).not.toHaveBeenCalled();

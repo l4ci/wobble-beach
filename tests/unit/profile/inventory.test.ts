@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus } from '../../../src/profile/shop';
+import { FREE_ITEMS } from '../../../src/data/items';
 import { newProfileStats } from '../../../src/profile/model';
 import { equip, equipBall, equipSet, equippedIn, unequip, withItem, wornIn } from '../../../src/profile/inventory';
+import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
+import type { Profile } from '../../../src/config/types';
 import { categoryOfSlot, slotsInCategory } from '../../../src/profile/categories';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
 
 describe('equip', () => {
+  it.each(['cap:gold', 'wizard:gold', 'crown:gold'])('keeps and equips an old guest reward %s through save reload (#2324)', id => {
+    const profile: Profile = { id: 'guest', name: 'Guest', color: 'Orange', device: 'auto', country: 'DE',
+      ball: 'ball:logo', ballEquipmentVersion: 2, inventory: [...FREE_ITEMS, id], skin: { id: 'bumps', parts: [id] } };
+    const reloaded = decodeProfiles(encodeProfiles([profile]), profile.id, () => 'unused').profiles[0]!;
+    expect(reloaded).toEqual(profile);
+    expect(equip(reloaded, id)).toEqual({ id: 'bumps', parts: [id] });
+  });
+
   it('puts an owned part into a free slot', () => {
     expect(equip(p({ id: 'bumps', parts: [] }, OWNED), 'cap')).toEqual({ id: 'bumps', parts: ['cap'] });
   });
@@ -150,7 +161,7 @@ describe('level items', () => {
   });
   it('a level item cannot be bought, however much gold there is', () => {
     const st = { ...newProfileStats(), gold: 99999 }, prof = { skin: { id: 'bumps', parts: [] }, inventory: [...OWNED] } as never;
-    expect(buyStatus(prof, st, 'crown:gold')).toEqual({ kind: 'level', level: 20 });
+    expect(buyStatus(prof, st, 'crown:gold')).toEqual({ kind: 'level', level: 35 });
     expect(() => buy(prof, st, 'crown:gold')).toThrow();
   });
 });

@@ -1,8 +1,11 @@
 import { tintFill } from '../../gold';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
 const FILL = '#2a2630', EDGE = '#0d0b12', TASSEL = '#f4c64e', TASSEL_EDGE = '#8a6015';
+/** Light cord and tassel hanging free from the board corner: a bit more than medium (#2302). */
+const STRENGTH = 1.2;
 
 /**
  * Graduation cap in three-quarter view: cap with a flat board seen at an angle, its front corner pointing toward the
@@ -11,7 +14,7 @@ const FILL = '#2a2630', EDGE = '#0d0b12', TASSEL = '#f4c64e', TASSEL_EDGE = '#8a
  */
 export const gradcap: SkinPart = {
   id: 'gradcap',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
@@ -28,11 +31,12 @@ export const gradcap: SkinPart = {
     // board edge
     ctx.beginPath(); ctx.moveTo(-29, -11); ctx.lineTo(-29, -9); ctx.lineTo(5, -3); ctx.lineTo(28, -11); ctx.lineTo(28, -13); ctx.lineTo(5, -5); ctx.closePath();
     fillStroke(ctx, edge, edge);
-    // tassel: button → rear corner → down
+    // tassel: button → rear corner → down; the cord on the board stays, the hanging end bends below the corner
+    const p = swingPath(ctx, f, [-27, -10], [-27, -1], STRENGTH, f.facing as 1 | -1);
     ctx.strokeStyle = TASSEL; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(-15, -13, -27, -10); ctx.lineTo(-27, -1); ctx.stroke();
+    ctx.beginPath(); p.moveTo(0, -12); p.quadraticCurveTo(-15, -13, -27, -10); p.lineTo(-27, -1); ctx.stroke();
     ctx.fillStyle = TASSEL; ctx.strokeStyle = TASSEL_EDGE; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-28.5, -2); ctx.lineTo(-25.5, -2); ctx.lineTo(-24.5, 7); ctx.lineTo(-29.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); p.moveTo(-28.5, -2); p.lineTo(-25.5, -2); p.lineTo(-24.5, 7); p.lineTo(-29.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.arc(0, -12, 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
   },

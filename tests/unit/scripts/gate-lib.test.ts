@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, chainOf, portPlan, selectSteps, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, portPlan, selectSteps, serialOrder, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 
 describe('selectSteps', () => {
   it('runs only check for text files', () => {
@@ -144,5 +144,41 @@ describe('summaryLines', () => {
   it('keeps only the lines that carry test counts', () => {
     const log = ['noise', '  1491 passed (8.3m)', '  3 skipped', '     Tests  4526 passed (4526)', 'ℹ tests 8', 'more noise'].join('\n');
     expect(summaryLines(log)).toEqual(['1491 passed (8.3m)', '3 skipped', 'Tests  4526 passed (4526)', 'ℹ tests 8']);
+  });
+});
+
+describe('gate --plan step order', () => {
+  const root = new URL('../../../', import.meta.url);
+  /** The group names `pnpm gate --plan` lists, in the order it prints them. */
+  const planned = (args: string[], env: Record<string, string>): string[] => {
+    const { ROTA_PORT_BASE: _base, ROTA_PORT_BLOCK: _block, PORT: _port, ...rest } = process.env;
+    const out = execFileSync(process.execPath, ['scripts/gate.mjs', '--plan', ...args], { cwd: root, encoding: 'utf8', env: { ...rest, ...env } });
+    return out.split('\n').filter(l => /^ {2}\S/.test(l)).map(l => l.trim().split(/[ :]/)[0]!);
+  };
+
+  it('runs a serial gate shortest step first: builds, then the short suites, visual last; deploy after accounts', () => {
+    expect(planned(['--serial'], {})).toEqual(['build-dist', 'build-cloud', 'assets', 'check', 'accounts', 'deploy', 'engines', 'ui-library', 'visual']);
+  });
+
+  it('keeps the declared order for a parallel gate', () => {
+    expect(planned(['--jobs', '2'], { PORT: '4173' })).toEqual(['build-dist', 'build-cloud', 'visual', 'engines', 'check', 'ui-library', 'accounts', 'assets', 'deploy']);
+  });
+});
+
+describe('serialOrder', () => {
+  const group = (name: string, needs: string[] = []) => ({ name, needs });
+  const names = (groups: { name: string }[]) => groups.map(g => g.name);
+
+  it('starts the shortest ready group, waits for needs, keeps the declared order on ties and runs unknown groups last', () => {
+    const groups = [group('slow'), group('new'), group('short', ['slow']), group('b'), group('a')];
+    expect(names(serialOrder(groups, { slow: 50, short: 1, a: 10, b: 10 }))).toEqual(['b', 'a', 'slow', 'short', 'new']);
+  });
+
+  it('refuses a need that is no group', () => {
+    expect(() => serialOrder([group('deploy', ['gone'])], {})).toThrow(/no order for deploy/);
+  });
+
+  it('has a typical time for every gate group', () => {
+    expect(Object.keys(TYPICAL_SECONDS).sort()).toEqual(['build-cloud', 'build-dist', ...STEPS].sort());
   });
 });

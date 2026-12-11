@@ -2,7 +2,7 @@ import { customOn, effSets, effTarget, endsSetsEarly, goldenOn, targetScore, tim
 import type { SeasonId } from '../config/sky';
 import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
-import { LEVEL_GOLD, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
+import { LEVEL_GOLD, MILESTONE_GOLD_START, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { levelFor, thresholdFor } from './level';
 import type { ProfileStats } from '../config/types';
 
@@ -166,12 +166,14 @@ export interface GameAwardView {
   careerName?: string;
 }
 
+const isGoldMilestone = (level: number): boolean => level >= MILESTONE_GOLD_START && (level - MILESTONE_GOLD_START) % MILESTONE_STEP === 0;
+
 /** Gold and in-season cosmetic ids for the levels after `fromLevel` up to and including `toLevel`; nothing when `toLevel <= fromLevel`. */
 export function levelRewards(fromLevel: number, toLevel: number, seasons: readonly SeasonId[] = []): { gold: number; items: string[] } {
   let gold = 0; const items: string[] = [];
   for (let l = fromLevel + 1; l <= toLevel; l++) {
     const item = MILESTONE_ITEMS[l];
-    gold += LEVEL_GOLD * l * (l > 20 && l % MILESTONE_STEP === 0 && !item ? 2 : 1);
+    gold += LEVEL_GOLD * l * (isGoldMilestone(l) && !item ? 2 : 1);
     if (item && itemInSeason(cosmeticById(item), seasons)) items.push(item);
   }
   return { gold, items };
@@ -182,10 +184,10 @@ export function milestoneItemsUpTo(level: number, seasons: readonly SeasonId[] =
   return Object.entries(MILESTONE_ITEMS).filter(([l, id]) => Number(l) <= level && itemInSeason(cosmeticById(id), seasons)).map(([, id]) => id);
 }
 
-/** The next level above `level` that pays a cosmetic (5, 10, 15, 20), else the next tenth level, which pays gold only. */
+/** The next cosmetic milestone (5, 15, 25, 35), then double gold at 45 and every tenth level after it. */
 export function nextMilestone(level: number): { level: number; item: string | null; gold: number } {
   let l = level + 1;
-  while (!MILESTONE_ITEMS[l] && !(l > 20 && l % MILESTONE_STEP === 0)) l++;
+  while (!MILESTONE_ITEMS[l] && !isGoldMilestone(l)) l++;
   return { level: l, item: MILESTONE_ITEMS[l] ?? null, gold: levelRewards(l - 1, l).gold };
 }
 

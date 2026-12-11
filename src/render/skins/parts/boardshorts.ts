@@ -1,6 +1,9 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 
+/** Swing strength of the drawstring ends: short cords, so low. */
+const STRENGTH = 0.6;
 const FILL = '#1e86c8', EDGE = '#0c3f66', STRIPE = '#fff8ee', STRIPE_EDGE = '#f4c64e', CORD = '#fff8ee';
 
 /**
@@ -8,7 +11,7 @@ const FILL = '#1e86c8', EDGE = '#0c3f66', STRIPE = '#fff8ee', STRIPE_EDGE = '#f4
  * the front, a bold white side stripe with a yellow edge and a leg slit in the middle. Symmetric, no `facing`.
  */
 export const boardshorts: SkinPart = {
-  id: 'boardshorts', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'boardshorts', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
@@ -29,9 +32,11 @@ export const boardshorts: SkinPart = {
     ctx.fillStyle = edge;
     ctx.beginPath(); ctx.rect(-42, 17, 84, 4); ctx.fill();
     ctx.strokeStyle = CORD; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-2, 19); ctx.quadraticCurveTo(-4, 23, -5, 27); ctx.moveTo(2, 19); ctx.quadraticCurveTo(4, 23, 5, 27); ctx.stroke();
+    // the cord ends swing below the waistband with the movement (#2302), the aglets ride on them
+    const p = swingPath(ctx, f, [0, 19], [0, 24], STRENGTH, 1);
+    ctx.beginPath(); p.moveTo(-2, 19); p.quadraticCurveTo(-4, 23, -5, 27); p.moveTo(2, 19); p.quadraticCurveTo(4, 23, 5, 27); ctx.stroke();
     ctx.fillStyle = CORD;
-    ctx.beginPath(); ctx.arc(-5, 27, 1.3, 0, Math.PI * 2); ctx.arc(5, 27, 1.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); p.rigid(-5, 27, () => ctx.arc(-5, 27, 1.3, 0, Math.PI * 2)); p.rigid(5, 27, () => ctx.arc(5, 27, 1.3, 0, Math.PI * 2)); ctx.fill();
     ctx.restore();
   },
 };
