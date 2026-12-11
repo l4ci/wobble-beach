@@ -1,3 +1,4 @@
+import { featuredShop } from '../../../src/profile/shop';
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
@@ -340,13 +341,13 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBeNull();
   });
 
-  it('opens on the first visible tab of the row, even after another tab was picked (#667)', () => {
+  it('keeps the first category as its usual start after showcase tabs were added (#2296)', () => {
     const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'body');
     m.screen.show();
     const first = /data-chip="([^"]+)"/.exec(m.cats.innerHTML)![1];
     const active = [...m.cats.innerHTML.matchAll(/class="chip on"[^>]*data-chip="([^"]+)"/g)].map(x => x[1]);
-    expect(first).toBe('color');
-    expect(active).toEqual([first]);
+    expect(first).toBe('featured');
+    expect(active).toEqual(['color']);
   });
 });
 
@@ -470,4 +471,29 @@ describe('preview Buy on a profile the server owns', () => {
     m.buy();
     expect(m.bar().label).toBe(t('screens.shop.buying'));
   });
+});
+
+
+it('New uses wardrobe tiles to try and buy an unowned release item (#2296)', () => {
+  const item = featuredShop().newest!.items[0];
+  const m = mount({ color: 'Orange', inventory: ['bumps'] });
+  m.screen.show({ tab: 'featured' });
+  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="featured"/);
+  const tile = tilesFor('featured', { skin: bare, inventory: ['bumps'] }).find(t => t.id === item.id || t.swatches.some(s => s.id === item.id))!;
+  m.tap(tile.part);
+  expect(m.bar()).toMatchObject({ label: 'Kaufen', disabled: false });
+  m.buyItem.mockReturnValue(true);
+  m.buy();
+  expect(m.buyItem).toHaveBeenCalledWith(item.id);
+});
+
+it('New keeps owned release items available to wear through the wardrobe bar (#2296)', () => {
+  const item = featuredShop().newest!.items[0];
+  const m = mount({ color: 'Orange', inventory: ['bumps', item.id] });
+  m.screen.show({ tab: 'featured' });
+  const tile = tilesFor('featured', { skin: bare, inventory: ['bumps', item.id] }).find(t => t.id === item.id || t.swatches.some(s => s.id === item.id))!;
+  m.tap(tile.part);
+  m.buy();
+  expect(m.equip).toHaveBeenCalledWith(item.id);
+  expect(m.buyItem).not.toHaveBeenCalled();
 });

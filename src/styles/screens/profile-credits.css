@@ -137,9 +137,7 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
-  /* Beside the preview on a desktop (#2163) the tabs wrap into lines instead of scrolling: no tab is cut at the card edge.
-     Phones, also in landscape, keep the scrolling row: lines of tabs would take the item grid's height. */
-  @media (min-width:701px) and (min-height:501px){ .inv-cats{flex-wrap:wrap;overflow-x:visible;touch-action:auto} }
+  /* Showcase and category tabs share one scrolling row at every size (#2296). */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
   @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }
   .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}

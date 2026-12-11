@@ -105,7 +105,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     router, render: id => homeScreens[id]().render(),
     setTitle: text => { $('m-title').textContent = text; }, replay: id => replay($(id), true),
   });
-  const screenNav = createScreenNav({ home, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: () => h.profileScreens.inventory.show() }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
+  const screenNav = createScreenNav({ home, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: options => h.profileScreens.inventory.show(options) }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),

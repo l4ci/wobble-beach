@@ -1,3 +1,4 @@
+import type { WardrobeOpenOptions } from './contracts/inventory';
 import type { FirstMatch } from '../profile/play-history';
 import type { ViewZoomUi } from './contracts/view-zoom';
 import type { FullscreenUi } from './contracts/fullscreen';
@@ -140,6 +141,7 @@ export interface UiActions {
   openShop(): void;
   /** Opens the inventory; in purist mode back to the main menu. */
   openInventory(): void;
+  openWardrobe(options?: WardrobeOpenOptions): void;
   /** Inventory: move the camera onto the menu figure (`true`) or back (`false`). */
   focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
   /** Toggles purist mode: saves and redraws skins, profile button and main menu at once. */

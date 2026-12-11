@@ -25,15 +25,11 @@ for (const locale of ['de-DE', 'en-US']) {
             goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,
             overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
-        // #1122: phones keep one scrolling chip row. #2163: beside the preview on a desktop or tablet (min 701x501) the tabs
-        // wrap into lines instead, so no tab is cut at the card edge.
-        if (width >= 701 && height >= 501) {
-          expect(layout.catsScroll).toBe(false);
-          expect(layout.catsCut).toBe(false);
-        } else expect(layout.rows).toBe(1);
+        // #2296: showcase and category tabs share one scrolling row at every viewport.
+        expect(layout.rows).toBe(1);
         // The ribbon on the panel edge, the gold small beside it.
-        // #1976: sunglasses alone do not complete Rapper, so this preset has nine item categories and no Sets chip.
-        expect(layout.count).toBe(9);
+        // New precedes nine item categories; sunglasses alone do not complete Rapper, so there is no Sets chip.
+        expect(layout.count).toBe(10);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);

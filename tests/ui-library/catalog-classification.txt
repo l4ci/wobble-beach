@@ -379,6 +379,7 @@ shop-sets-buy-pending composition
 stats-achievement-claim-offline composition
 quests-claim-offline composition
 wardrobe-needs-connection composition
+wardrobe-new composition
 wardrobe-buy-pending composition
 stats-achievement-no-gold composition
 zoom-bar composition

@@ -1,3 +1,4 @@
+import { wardrobeStartTab } from './inventory-model';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
 import type { EconomyPorts } from '../contracts/economy';
@@ -119,8 +120,8 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
-  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
+  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
   /** Starts the next career opponent from the quick play row (#1839); absent, the row never offers Career. */
@@ -272,8 +273,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
-  // The gold balance opens the shop for now (#1232); Purist hides both, so a visible chip always has a shop behind it.
-  $('m-gold').addEventListener('click', () => { if (!$('m-shop1').hidden) ctx.actions.openShop(); });
+  // The gold balance opens the newest cosmetics in the wardrobe (#2296).
+  $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons()) }); });
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
@@ -365,8 +366,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       const note = $('m-gold-pending');
       if (note.textContent !== waiting) note.textContent = waiting;
       note.hidden = waiting === '';
-      // The name carries the visible balance and the shop the button opens (#1232).
-      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}${waiting ? `, ${waiting}` : ''}, ${t('menu.main.shop')}`);
+      // The name carries the visible balance and the wardrobe the button opens.
+      gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}${waiting ? `, ${waiting}` : ''}, ${t('menu.main.wardrobe')}`);
     }
     renderAchClaims();
     renderQuests();

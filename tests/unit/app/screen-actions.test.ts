@@ -139,3 +139,13 @@ describe('wiring helpers', () => {
     h('denied'); expect(f).toHaveBeenCalledOnce();
   });
 });
+
+
+it('opens the wardrobe on New while keeping the usual inventory start unchanged', () => {
+  const show = vi.fn();
+  const nav = createScreenNav({ home: { to() {} }, shop: { open() {} }, inventory: { show }, features: () => ({ shop: true, inventory: true }) });
+  nav.openWardrobe({ tab: 'featured' });
+  expect(show).toHaveBeenLastCalledWith({ tab: 'featured' });
+  nav.openInventory();
+  expect(show).toHaveBeenLastCalledWith();
+});

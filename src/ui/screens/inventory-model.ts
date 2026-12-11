@@ -1,20 +1,46 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
-import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
+import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
 import { wornIn, withItem } from '../../profile/inventory';
-import { slotsInCategory, type CosmeticCategory } from '../../profile/categories';
+import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../profile/categories';
 import { footAction } from '../item-foot-model';
-import { buyStatus, type BuyStatus } from '../../profile/shop';
+import { buyStatus, featuredShop, FEATURED_TAB, seasonTab, SETS_TAB, type ShopTabId, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setOffer, setSections, type SetSection } from '../../profile/cosmetic-sets';
-import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
+import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryTab, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
 
+/** First showcase destination, independent of ownership. */
+export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: string): ShopTabId {
+  return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;
+}
+
+/** New precedes the categories; owned Sets availability remains controlled by the screen. */
+export function wardrobeTabs(_profile: Profile, seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
+  const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
+  return [...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
+    ...categories.filter(c => c === 'color' || c === 'ball' || slotsInCategory(c).some(slot => ITEMS.some(i => i.slot === slot)))];
+}
+
 /** Tiles of a slot in `ITEMS` order; the category "hair" lists the head shapes first, then the hairstyles (the tile `slot` stays the item's). Owned = any item of the part in the inventory; "on" = an item of the part is worn. */
-export function tilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
+export function tilesFor(slot: CosmeticCategory | typeof FEATURED_TAB, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
+  if (slot === FEATURED_TAB) {
+    const items = featuredShop().newest?.items ?? [];
+    const ids = new Set(items.map(i => i.id));
+    const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
+    return categories.flatMap(category => tilesFor(category, p, labels)).flatMap(tile => {
+      if (tile.swatches.length) {
+        const swatches = tile.swatches.filter(s => ids.has(s.id));
+        if (!swatches.length) return [];
+        return [{ ...tile, id: swatches[0].id, price: swatches[0].price, swatches,
+          owned: swatches.some(s => s.owned), worn: swatches.some(s => s.on) }];
+      }
+      return ids.has(tile.id) ? [tile] : [];
+    }).sort((a, b) => items.findIndex(i => i.id === a.id) - items.findIndex(i => i.id === b.id));
+  }
   /** Seasonal items (#1236) show only once owned: the wardrobe takes no calendar, and an owned one stays after its season. */
   const visible = (item: { id: string; season?: SeasonId }): boolean => item.season === undefined || p.inventory.includes(item.id);
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
@@ -124,7 +150,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
   return {
     gold: stats?.gold ?? 0, tiles,
-    none: category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
+    none: category === FEATURED_TAB || category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
       ...bar, status, action,

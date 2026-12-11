@@ -61,7 +61,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
-    openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),
+    openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
     secret: unsupported('secret'), newGame: unsupported('newGame'), newRound: unsupported('newRound'),

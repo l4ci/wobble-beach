@@ -57,7 +57,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await open(page, 130);
         await act(page, '#m-inv1');
         // #1976: sunglasses alone do not complete Rapper, so this preset has nine item categories and no Sets chip.
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(9);
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(10);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(0);
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);

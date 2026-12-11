@@ -16,6 +16,8 @@ Loading older saves preserves valid explicit selections and adds them to invento
 
 ## Shop
 
+Wardrobe also lists the newest permanent release in a New tab before its categories, including owned items. The home gold chip opens that tab; the Wardrobe button keeps opening Colors. New uses the wardrobe's usual try-on, Buy and Wear controls, and the tabs share one scrolling row at every screen size. See the `wardrobe-new` [UI-library case](ui-library.md).
+
 The home dock opens Shop only with an active profile outside Purist mode. Its tabs are New (default), active seasons and Sets, without Wardrobe category tabs since #1684. Older individual items are bought in Wardrobe; see [Shop cases](ui-library.md). Both use `buyItem` through `buyStatus`/`buy`, with identical price, gold, level and season rules; purchases are immediately wearable.
 
 Each part has one tile. Select it, then choose a color and buy in the footer (`variantSwatchHtml`, `src/ui/cosmetic-tiles.ts`). Only unowned colors are selectable. Fully owned seasonal parts disappear (`shopGroups`, `src/profile/shop.ts`); New and Sets can retain owned cards when showing owned items is enabled. Variantless colors/balls follow the same ownership filtering. New and active-season tabs remain even when fully owned; Sets appears while sets remain purchasable.

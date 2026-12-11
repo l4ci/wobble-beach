@@ -214,6 +214,41 @@ export const profile: LibraryCase[] = [
 // ---------------------------------------------------------------- Wardrobe
 const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }, { file: 'src/ui/item-foot.ts', symbol: 'itemFootView' }];
 const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
+/** New uses the same wardrobe grid and bar; these ports run the canonical local purchase and equipment functions. */
+const wardrobeNew: LibraryCase = {
+  ...invMeta, ...decl('wardrobe-new'), title: 'Wardrobe · New · owned and unowned',
+  description: `The latest release in the wardrobe: an owned shell necklace beside locked items, with the shared try-on, Buy and Wear controls. Inspect at desktop (1280×800) and phone (390×844) widths. ${NOTE}`,
+  obligations: ['The menu figure is outside this frame. Gold-chip navigation and saved equipment are checked in the built game.'],
+  expectations: [
+    { state: 'new-first', selector: '#inv-cats > [data-chip="featured"]:first-child[aria-selected="true"]', text: () => t('screens.shop.new') },
+    { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="shellnecklace"])' },
+    { state: 'locked', selector: '#inv-grid .inv-tile.locked:has([data-part="sellerhat"])' },
+    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy'), act: () => click('#inv-grid [data-part="sellerhat"]') },
+    { state: 'bought', selector: '#inv-grid .inv-tile.on:not(.locked):has([data-part="sellerhat"])', act: () => {
+      if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="sellerhat"])')) {
+        if (!document.querySelector('#inv-grid .inv-tile.locked.on:has([data-part="sellerhat"])')) click('#inv-grid [data-part="sellerhat"]');
+        click('#inv-buy');
+      }
+    } },
+    { state: 'worn', selector: '#inv-grid .inv-tile.on:has([data-part="shellnecklace"])', act: () => { click('#inv-grid [data-part="shellnecklace"]'); click('#inv-buy'); } },
+  ],
+  async mount(fixture) {
+    const [{ mountInventory }, { buy, buyStatus }, { equip }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
+      screenModel(fixture, { profile: true, inventory: ['bumps', 'shellnecklace'], skinParts: [], gold: 500 }),
+    ]);
+    const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
+    const screen = mountInventory(cardRoot(), { ...model.ctx,
+      actions: { ...model.ctx.actions, buyItem(id) {
+        if (buyStatus(p, stats, id).kind !== 'buyable') return false;
+        buy(p, stats, id); fixture.emit({ name: 'profile.buy', value: id }); return true;
+      } },
+      profileActions: { ...model.ctx.profileActions, equip(id) { p.skin = equip(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
+    });
+    model.ctx.router.register(screen.def, screen.el);
+    screen.show({ tab: 'featured' });
+  },
+};
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
   if (withHome) {
@@ -403,8 +438,8 @@ const wardrobe: LibraryCase[] = [
         state: `offer-${cat}`, selector: '#inv-grid .inv-tile.locked .inv-main .inv-lock', act: () => { click(`#inv-cats [data-chip="${cat}"]`); },
       })),
       { state: 'offer-eyes', selector: '#inv-grid .inv-tile.locked .inv-main[data-part="roundeyes"] .inv-lock', text: '20', act: () => { click('#inv-cats [data-chip="eyes"]'); } },
-      // #550: Color and Ball lead the row.
-      { state: 'chip-order', selector: ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      // #2296: New leads the row, before the existing category order.
+      { state: 'chip-order', selector: ['featured', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map(cat => `.chip[data-chip="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
@@ -1113,7 +1148,7 @@ const itemBarCase: LibraryCase = {
   },
 };
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...wardrobeSizeCases, ...shopCases, shopOverlappingSeasons, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeSizeCases, ...shopCases, shopOverlappingSeasons, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;

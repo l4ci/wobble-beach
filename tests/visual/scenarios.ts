@@ -1355,6 +1355,15 @@ export const SCENARIOS: Scenario[] = [
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `wardrobe-new-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    run: async page => {
+      await click(page, '#m-gold');
+      await settleMenuScene(page);
+      await click(page, '.inv-main[data-part="sellerhat"]');
+      await tick(page, 2);
+    },
+  })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');

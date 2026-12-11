@@ -2,9 +2,12 @@ import type { BallId } from '../../data/balls';
 import type { ColorName } from '../../data/colors';
 import type { ItemSlot, Tint } from '../../data/items';
 import type { Profile, ProfileStats, SkinRef } from '../../config/types';
-import type { BuyStatus } from '../../profile/shop';
+import type { ShopTabId, BuyStatus } from '../../profile/shop';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { FootAction } from '../item-foot-model';
+
+export type InventoryTab = CosmeticCategory | ShopTabId;
+export interface WardrobeOpenOptions { tab?: InventoryTab }
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number }
 /** One tile = one part (not one item); `id` is the base item, `swatches` the colour dots (base first, empty without variants). */
@@ -28,7 +31,7 @@ export interface InventoryLabels {
 export interface InventoryFacts {
   profile: Profile;
   stats: ProfileStats | undefined;
-  category: CosmeticCategory;
+  category: CosmeticCategory | 'featured';
   picked: string | null;
   preview: string | null;
 }

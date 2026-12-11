@@ -49,6 +49,9 @@ with the main menu and an explanation. Onboarding retains a requested destinatio
 and continues once after profile creation. Replays, profiles, scores, settings
 drafts and match data are not serialized into routes.
 
+The home gold chip opens Wardrobe on New. The Wardrobe dock button and
+`#/inventory` keep opening its Colors category.
+
 A distinct user destination pushes one history entry. Initial normalization,
 guard fallbacks, language choices and automatic room/session changes replace it.
 Duplicate `popstate`/`hashchange` events do not perform a second action. In-app Back

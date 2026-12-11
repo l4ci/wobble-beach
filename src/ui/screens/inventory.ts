@@ -10,11 +10,11 @@ import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type ItemSlot } from '../../data/i
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { CosmeticCategory } from '../../profile/categories';
-import type { InventoryLabels, InventoryTileInput, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
-import { SETS_TAB } from '../../profile/shop';
+import type { InventoryLabels, InventoryTileInput, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
+import { FEATURED_TAB, SETS_TAB } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections, wardrobeTabs } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
@@ -49,8 +49,8 @@ export const SLOTS = CATEGORY_TABS;
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
 const categoryOf = (v: string | undefined): CosmeticCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
 /** A chip of the category row: an item category, or the Sets tab (#1282) when the sets port is passed. */
-type InventoryTab = CosmeticCategory | typeof SETS_TAB;
-const tabOf = (v: string | undefined): InventoryTab | undefined => v === SETS_TAB ? SETS_TAB : categoryOf(v);
+type InventoryTab = CosmeticCategory | typeof FEATURED_TAB | typeof SETS_TAB;
+const tabOf = (v: string | undefined): InventoryTab | undefined => v === FEATURED_TAB ? FEATURED_TAB : v === SETS_TAB ? SETS_TAB : categoryOf(v);
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEM_SLOT_ORDER.find(s => s === v);
 
 /** One cell size per drawer width (#2295): the fewest columns whose previews stay within the maximum, never under the minimum.
@@ -86,9 +86,9 @@ const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
   gold: n => t('screens.common.gold', { n }),
 });
-export const tilesFor = (slot: CosmeticCategory, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
+export const tilesFor = (slot: CosmeticCategory | typeof FEATURED_TAB, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
 
-export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
+export interface InventoryHandle extends ScreenHandle { show(options?: WardrobeOpenOptions): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface InventoryPorts {
@@ -166,6 +166,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
     const visible = new Set(visibleCategories());
     const chips = SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) }));
+    if (s.profile && wardrobeTabs(s.profile, ctx.query.itemSeasons?.() ?? []).includes(FEATURED_TAB)) chips.unshift({ id: FEATURED_TAB, icon: 'achievement:star', label: t('screens.shop.new') });
     if (withSets) chips.push({ id: SETS_TAB, icon: SETS_ICON, label: t('screens.shop.sets') });
     renderChipRow(cats, chips, cat, 'inv-grid');
     $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
@@ -265,8 +266,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   new ResizeObserver(sizeGrid).observe($('inv-grid'));
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
-  function show(): void {
-    cat = visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+  function show(options?: WardrobeOpenOptions): void {
+    cat = tabOf(options?.tab) ?? visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     sizeGrid();
     revealActiveChip($('inv-cats'));
     $('inv-grid').scrollTop = 0;

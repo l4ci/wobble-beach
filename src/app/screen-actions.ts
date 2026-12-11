@@ -1,3 +1,4 @@
+import type { WardrobeOpenOptions } from '../ui/contracts/inventory';
 import { shouldAutoPause } from '../game/auto-pause';
 import { t } from '../i18n';
 import { screensWhere, type ScreenId } from '../config/screens';
@@ -9,7 +10,7 @@ import type { HomeReturn, ScreenRouter } from '../ui/router';
 export interface ScreenNavDeps {
   home: Pick<HomeReturn, 'to'>;
   shop: { open(): void };
-  inventory: { show(): void };
+  inventory: { show(options?: WardrobeOpenOptions): void };
   replays?: { open(): void };
   features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
 }
@@ -20,6 +21,7 @@ export function createScreenNav(d: ScreenNavDeps) {
   return {
     openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
     openShop(): void { if (d.features().shop) d.shop.open(); else backToMainMenu(); },
+    openWardrobe(options?: WardrobeOpenOptions): void { if (d.features().inventory) d.inventory.show(options); else backToMainMenu(); },
     openInventory(): void { if (d.features().inventory) d.inventory.show(); else backToMainMenu(); },
   };
 }

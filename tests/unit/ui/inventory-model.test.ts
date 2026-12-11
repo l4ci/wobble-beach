@@ -1,3 +1,5 @@
+import * as wardrobeModel from '../../../src/ui/screens/inventory-model';
+import { FEATURED_TAB, featuredShop, SETS_TAB, seasonTab } from '../../../src/profile/shop';
 import { itemById } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -143,4 +145,27 @@ it('wardrobe sets require the owned colour and ball to be worn, with Random off'
   for (const missing of p.inventory) {
     expect(wardrobeSets({ ...p, inventory: p.inventory.filter(id => id !== missing) }, COSMETIC_SETS), `missing ${missing}`).toEqual([]);
   }
+});
+
+
+describe('wardrobe New tab (#2296 T1)', () => {
+  it('New tab lists the newest release, owned included', () => {
+    const newest = featuredShop().newest!;
+    const p = profile(); p.inventory.push(newest.items[0].id);
+    const tiles = wardrobeModel.tilesFor(FEATURED_TAB, p, labels);
+    expect(tiles.flatMap(tile => tile.swatches.length ? tile.swatches.map(s => s.id) : [tile.id]).sort()).toEqual(newest.items.map(i => i.id).sort());
+    expect(tiles.some(tile => tile.id === newest.items[0].id && tile.owned || tile.swatches.some(s => s.id === newest.items[0].id && s.owned))).toBe(true);
+    expect(tiles.some(tile => !tile.owned)).toBe(true);
+  });
+  it('models New, first active season, then Sets as the showcase fallback', () => {
+    const start = wardrobeModel.wardrobeStartTab;
+    expect(start(['winter'])).toBe(FEATURED_TAB);
+    expect(start(['winter', 'halloween'], '0.0.0')).toBe(seasonTab('winter'));
+    expect(start([], '0.0.0')).toBe(SETS_TAB);
+  });
+  it('omits New when no release has items', () => {
+    const tabs = wardrobeModel.wardrobeTabs;
+    expect(tabs(profile(), [ ], '0.0.0')).not.toContain(FEATURED_TAB);
+    expect(tabs(profile(), [ ])[0]).toBe(FEATURED_TAB);
+  });
 });
