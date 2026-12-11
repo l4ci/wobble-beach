@@ -207,9 +207,9 @@ Level-only parts, never sold (see levels.md).
 | ID | Level | Image |
 | --- | --- | --- |
 | headband:gold | 5 | ![headband:gold](../item-images/headband%253Agold.png) |
-| cap:gold | 10 | ![cap:gold](../item-images/cap%253Agold.png) |
-| wizard:gold | 15 | ![wizard:gold](../item-images/wizard%253Agold.png) |
-| crown:gold | 20 | ![crown:gold](../item-images/crown%253Agold.png) |
+| cap:gold | 15 | ![cap:gold](../item-images/cap%253Agold.png) |
+| wizard:gold | 25 | ![wizard:gold](../item-images/wizard%253Agold.png) |
+| crown:gold | 35 | ![crown:gold](../item-images/crown%253Agold.png) |
 
 ## Body colors
 

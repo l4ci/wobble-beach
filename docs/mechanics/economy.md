@@ -44,6 +44,10 @@ Guest profiles save the receipt with their stats. Account profiles receive a sep
 
 Shop and wardrobe explain earning gold from matches, quests and career first wins beside an unaffordable selected item, including the first-win bonus.
 
+## Level rewards
+
+Gold headband: level 5; gold cap: level 15; gold wizard hat: level 25; gold crown: level 35. Every level pays `20 · Level` gold once; level 45 and every 10 levels after it pay double. Levels 30, 40, 50 and so on pay normal level gold. Existing hats and paid gold are kept, with no second payment for a level. See [level rewards](levels.md#level-rewards).
+
 ## Bot factors
 
 | Difficulty | Gold/XP factor |

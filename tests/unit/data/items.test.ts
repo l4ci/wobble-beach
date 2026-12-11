@@ -89,7 +89,7 @@ describe('level items', () => {
       expect(item, id).toBeDefined(); expect(item!.level, id).toBe(Number(lvl));
       expect(PARTS[item!.part], id).toBeDefined();
     }
-    expect(Object.keys(MILESTONE_ITEMS).map(Number)).toEqual([5, 10, 15, 20]);
+    expect(Object.keys(MILESTONE_ITEMS).map(Number)).toEqual([5, 15, 25, 35]);
   });
   it('no level item is in the shop', () => {
     const shop = new Set(shopItems().map(i => i.id));

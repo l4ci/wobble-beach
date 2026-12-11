@@ -34,7 +34,7 @@ export const obligations: readonly Obligation[] = [
       : at(RECORDS, `registry:COSMETICS.${r.id}`, 'item', recordItemIds(r), ['registry-items'])),
   ...[...new Set(recordsOf('part', 'variant').flatMap(r => (r.tints ? [r.tints] : [])))].map(table =>
     at(RECORDS, `state:TintTable.${table}`, 'variant tint table', recordsOf('part', 'variant').filter(r => r.tints === table).flatMap(recordItemIds).filter(id => id.includes(':')), ['registry-items'])),
-  ...([[5, 'headband:gold'], [10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const).map(([lvl, id]) => at('src/data/level-rewards.ts', `registry:MILESTONE_ITEMS.${lvl}`, 'item', [id], ['registry-items'])),
+  ...([[5, 'headband:gold'], [15, 'cap:gold'], [25, 'wizard:gold'], [35, 'crown:gold']] as const).map(([lvl, id]) => at('src/data/level-rewards.ts', `registry:MILESTONE_ITEMS.${lvl}`, 'item', [id], ['registry-items'])),
   at('src/data/items.ts', 'registry:ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
   // The release table only feeds the Featured "Just arrived" section (#1061).
   at('src/data/items.ts', 'registry:FREE_ITEMS.bumps', 'item', ['bumps'], ['registry-items']),
