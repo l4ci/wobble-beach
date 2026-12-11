@@ -49,9 +49,9 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   expect(await storedGold(page)).toBe(1000 - price);
 
   await page.reload();
+  await expect(page.locator('#m-inventory')).toBeVisible();
   expect((await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...SANTA.items]));
   await expect(page.locator('#m-gold')).toContainText(String(1000 - price));
-  await page.locator('#m-inv1').click();
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveClass(/complete/);
   await page.locator('#inv-grid [data-wear-set="santa"]').click();
@@ -71,7 +71,7 @@ test('1282 too little gold changes nothing; November keeps seasonal sets with bu
 
   await page.clock.setFixedTime(NOVEMBER);
   await page.reload();
-  await page.locator('#m-inv1').click();
+  await expect(page.locator('#m-inventory')).toBeVisible();
   await expect(page.locator('#inv-cats [data-chip="featured"]')).toBeVisible();
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await expect(page.locator('#inv-grid .inv-set[data-set="knight"]')).toBeVisible();
@@ -101,7 +101,7 @@ test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop
   await expect.poll(async () => (await storedProfile(page)).inventory).toEqual(expect.arrayContaining([...set.items]));
   expect(await storedGold(page)).toBe(2000 - price);
   await page.reload();
-  await page.locator('#m-inv1').click();
+  await expect(page.locator('#m-inventory')).toBeVisible();
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await page.locator('#inv-grid [data-wear-set="gingerbread"]').click();
   // #1944: the set's Lebkuchen colour is worn as the wobble colour, the four items as parts.
