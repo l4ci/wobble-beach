@@ -13,9 +13,12 @@ export function isSameRoom(code: string | null, conn: Conn): boolean {
   return !!code && code === conn.code && conn.phase !== 'idle' && conn.phase !== 'failed' && !conn.quick;
 }
 
-const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status'];
+const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests'];
 
-/** Navigating away from a pre-match room closes its connection; Settings, Account and the room's own pages keep it. */
-export function leavesRoomOnNavigation(conn: Pick<Conn, 'phase'>, matchRunning: boolean, path: string, sameRoom: boolean): boolean {
-  return conn.phase !== 'idle' && !matchRunning && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path));
+/** Quests was an in-place sheet without a history entry (#2307): the step back to the home or pause list that opened it is no departure either. */
+const backFromQuests = (from: string | null | undefined, path: string): boolean => from === 'm-quests-screen' && (!path || path.endsWith('/pause'));
+
+/** Navigating away from a pre-match room closes its connection; Settings, Account, Quests and the room's own pages keep it. */
+export function leavesRoomOnNavigation(conn: Pick<Conn, 'phase'>, matchRunning: boolean, path: string, sameRoom: boolean, from?: string | null): boolean {
+  return conn.phase !== 'idle' && !matchRunning && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(from, path);
 }

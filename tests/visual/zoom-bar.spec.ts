@@ -65,8 +65,8 @@ test('zoom bar from the main menu: live over a still court, Cancel restores, Sav
   await expectBackInSettings(page);
   await expect.poll(() => stored(page)).toBe(0.6);
   await expect(page.locator('#settings-zoom-value')).toHaveText(pct(60));
-  // Menus keep Default at every stored value.
-  await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
+  // Returning to a home-backed card restores Home; the stored zoom only changes matches.
+  await expect.poll(() => scale(page)).toBeCloseTo(menu, 6);
 
   // A fresh load of the start page (a plain reload would reopen the Settings route).
   await page.goto('/dist/index.html?wbdebug=1');
@@ -138,13 +138,14 @@ for (const how of ['router', 'menu'] as const) test(`a bar hidden by the ${how} 
 
 test('main menu: a bar hidden by the router also drops the still court @desktop', async ({ page }) => {
   await boot(page);
+  const menu = await scale(page);
   await page.click('#settings-button');
   await openZoomFromSettings(page);
   await page.locator('#zoom-slider').fill('0.5');
   await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.5, 6);
-  // Settings shows the court at the fit (no lobby camera), so a leftover preview would show here.
+  // Settings restores the home camera after the preview court closes.
   await page.evaluate(() => { document.getElementById('m-zoom')!.hidden = true; document.getElementById('m-settings')!.hidden = false; });
-  await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
+  await expect.poll(() => scale(page)).toBeCloseTo(menu, 6);
   expect(await stored(page)).toBeNull();
 });
 

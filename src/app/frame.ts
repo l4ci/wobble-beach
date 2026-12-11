@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
 import * as G from '../game/session';
 import type { AppState } from '../game/state';
-import { HOME_BLOB_X, resetCamera, stepCamera } from '../game/camera';
+import { HOME_BLOB_X, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
@@ -37,7 +37,7 @@ import { createDecorInterpolator, createTickBlend } from '../render/interpolate-
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
 import { drawableSkin } from './skin-parts';
-import { cameraForScreen } from './camera-policy';
+import { createScreenCamera } from './camera-policy';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
@@ -60,6 +60,8 @@ export interface FrameDeps {
   reducedMotion?(): boolean;
   /** Visible screen (or undefined in a match). */
   visibleScreen(): ScreenId | null;
+  /** The routing camera policy also selects the scene behind home-backed cards. */
+  screenCamera?: ReturnType<typeof createScreenCamera>;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
   /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
@@ -103,6 +105,7 @@ export interface FrameDeps {
 export function createFrame(d: FrameDeps) {
   const rng = d.rng ?? mathRng, fxRng = d.fxRng ?? createFxRng();
   const { app } = d, S = app.session, { fx, match, hud, fxState } = S;
+  const screenCamera = d.screenCamera ?? createScreenCamera(S.camera);
   /** Stored fx flags as the scene runs them: Purist forces gimmicks off, the stored choice stays. */
   const shownFlags = (): FxFlags => shownFx(fx, visibleFeatures(S));
   const { clouds, glitter, sandTex } = d.scenery;
@@ -260,7 +263,7 @@ export function createFrame(d: FrameDeps) {
       // Copy presentation data only: language/chip saves and wardrobe previews must never persist the color.
       shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
     }
-    const lobby = menuScreen === 'm-step1';
+    const lobby = screenCamera.isHome(menuScreen, match.phase);
     if (lobby) shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], x: HOME_BLOB_X }, shownMatch.blobs[1]] };   // presentation only, like the colour preview
     const player = S.replayPlayer, doc = player?.doc;
     if (player && doc) {
@@ -278,9 +281,10 @@ export function createFrame(d: FrameDeps) {
     }
     const level = effectiveBotLevel(S);
     const screen = d.visibleScreen();
-    const ballKind = screen ? screenMeta(screen).ball : undefined;
-    const menuBall = match.phase === 'menu' && screen && ballKind
-      ? { ...(d.menuBallPlacement?.(screen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
+    const ballScreen = lobby ? 'm-step1' : screen;
+    const ballKind = lobby ? 'home' : screen ? screenMeta(screen).ball : undefined;
+    const menuBall = match.phase === 'menu' && ballScreen && ballKind
+      ? { ...(d.menuBallPlacement?.(ballScreen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
@@ -302,7 +306,7 @@ export function createFrame(d: FrameDeps) {
       // (When a view shows, `router.onShow` already resets the zoom before the next draw; this catches hide()/hideAll().)
       d.attract?.sync();
       const screen = d.visibleScreen();
-      if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
+      screenCamera.sync(screen, match.phase);
       cameraInterp.capture(S.camera.cur);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); cameraTick = S.camera.cur; applyView();
       shownDecor(1); decorInterp.capture();

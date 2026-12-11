@@ -43,6 +43,14 @@ describe('leavesRoomOnNavigation', () => {
     expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '/play/online', true)).toBe(false);
     expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '', true)).toBe(false);
   });
+  it('keeps the room on Quests and on the step back to its home or pause opener (#2307)', () => {
+    expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '/quests', false)).toBe(false);
+    expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '', false, 'm-quests-screen')).toBe(false);
+    expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '/match/bot/pause', false, 'm-quests-screen')).toBe(false);
+    // Another address typed over Quests is still a departure, as is the same step back from another screen.
+    expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '/profile', false, 'm-quests-screen')).toBe(true);
+    expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, false, '', false, 'm-profile')).toBe(true);
+  });
   it('does nothing when idle or a match runs', () => {
     expect(leavesRoomOnNavigation({ phase: 'idle' } as never, false, '/profile', false)).toBe(false);
     expect(leavesRoomOnNavigation({ phase: 'waiting' } as never, true, '/profile', false)).toBe(false);
