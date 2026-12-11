@@ -19,6 +19,7 @@ export const ctxAccount = {
   'account.identity.signedInNoEmail': 'Same line as account.identity.signedIn when the e-mail address is unknown. Keep under 24 characters.',
   'account.identity.adminSuffix': 'Suffix appended directly after the identity line for admins. Keep the leading space and separator dot. Keep under 12 characters.',
   'account.resend': 'Secondary button shown after a link was sent: requests another sign-in e-mail. Keep under 22 characters.',
+  'account.sending': 'Label of a send button while its sign-in mail request runs (the button is disabled meanwhile). Ends with an ellipsis. Keep under 22 characters.',
   'account.note.guest': 'Explanatory paragraph for guests: an account is optional and syncs profiles, stats and achievements across devices; controls and settings stay local. Keep under 170 characters.',
   'account.note.local': 'Short paragraph shown to signed-in players: controls and settings are never synced. Keep under 75 characters.',
   'account.status.guest': 'Status headline for guests: the save game exists only on this device. Keep under 36 characters.',

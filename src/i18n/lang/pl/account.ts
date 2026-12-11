@@ -14,6 +14,7 @@ export const plAccount = {
   "account.identity.signedInNoEmail": "Zalogowano",
   "account.identity.adminSuffix": " · Admin",
   "account.resend": "Wyślij link ponownie",
+  "account.sending": "Wysyłanie…",
   "account.note.guest": "Konto jest opcjonalne. Zachowuje profile, statystyki i osiągnięcia oraz przenosi je na inne urządzenia. Sterowanie i ustawienia zostają lokalnie.",
   "account.note.local": "Sterowanie i ustawienia pozostają na każdym urządzeniu.",
   "account.status.guest": "Zapis tylko na tym urządzeniu",

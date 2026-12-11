@@ -92,12 +92,13 @@ export function createAccountService(d: AccountDeps): AccountService {
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
   let status: AccountView['status'] = api === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
-  let busy = false;
+  let busy = false, retryAfterMs: number | undefined;
   let active: Promise<void> | null = null;
   const view: AccountView = {
     get enabled() { return api !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
+    get retryAfterMs() { return retryAfterMs; },
   };
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy || api === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
@@ -105,7 +106,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const confirmingToken = token, deletingToken = deletionToken;
     const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
+    busy = true; retryAfterMs = undefined; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
       if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
@@ -139,7 +140,10 @@ export function createAccountService(d: AccountDeps): AccountService {
         if (deleting) deletionStatus = 'error';
         else if (status !== 'invalid-link' && status !== 'wrong-browser') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
       }
-      else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
+      else if (res.status === 429) {
+        if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited';
+        if (reply.kind === 'failed' || reply.kind === 'unauthorized') retryAfterMs = reply.retryAfterMs ?? undefined;
+      }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
       else if (!res.ok) throw new Error('request failed');
       else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }

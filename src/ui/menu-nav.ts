@@ -11,7 +11,7 @@ export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   if (!id) return null;
   if (id === 'tour') return tourDone ? { click: 't-abort' } : null;
   const click = screenMeta(id).backButton;
-  return click ? { click } : null;   // main menu / onboarding: nothing
+  return click ? { click } : null;   // main menu: nothing; onboarding names its Back per view (ScreenDef.back, #2306)
 }
 
 /** Esc = one level back: runs the step of the visible view. */
@@ -19,7 +19,10 @@ export function menuBack(d: { router: ScreenRouter; tourDone(): boolean }): void
   // An open modal dialog (the weekly event popup) takes Back first: it closes, the screen stays.
   const id = d.router.visible(), dialog = id ? document.getElementById(id)?.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])') : null;
   if (dialog) { dialog.dispatchEvent(new Event('dialog-close')); return; }
-  const step = backStep(d.router.visible(), d.tourDone());
+  // A screen whose Back depends on its inner view names that button itself, or none (#2306).
+  const own = id ? d.router.backOf(id) : null;
+  if (own) { const root = document.getElementById(id!); if (root) own(root)?.click(); return; }
+  const step = backStep(id, d.tourDone());
   if (step) $(step.click).click();
 }
 

@@ -112,6 +112,9 @@ export const plScreens = {
   'screens.onboard.loginText': "Wyślemy ci link logowania. Twój profil i postęp zostaną wczytane z konta.",
   'screens.onboard.mailTitle': "Sprawdź pocztę",
   'screens.onboard.mailText': "Wysłaliśmy link logowania i 6-cyfrowy kod na {email}. Otwórz link lub wpisz tutaj kod.",
+  "screens.onboard.resendIn": "Wyślij ponownie za {seconds} s",
+  "screens.onboard.changeEmail": "Zmień e-mail",
+  "screens.onboard.waitSeconds": "Za dużo prób. Spróbuj ponownie za {seconds} s.",
   'screens.onboard.signedIn': "Zalogowano. Wczytywanie profilu.",
 
   // ----- settings -----

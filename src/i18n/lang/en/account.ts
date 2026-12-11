@@ -14,6 +14,7 @@ export const enAccount = {
   "account.identity.signedInNoEmail": "Signed in",
   "account.identity.adminSuffix": " · Admin",
   "account.resend": "Send link again",
+  "account.sending": "Sending…",
   "account.note.guest": "An account is optional. It backs up profiles, stats and achievements and brings them to other devices. Controls and settings stay local.",
   "account.note.local": "Controls and settings stay local on each device.",
   "account.status.guest": "Save only on this device",
