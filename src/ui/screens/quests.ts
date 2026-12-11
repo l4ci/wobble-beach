@@ -109,7 +109,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       const claim = event.kind === 'ready' ? () => {
         for (const id of event.instanceIds) void ctx.quests?.claim(event.profileId, id).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
       } : undefined;
-      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, open: claim });
+      toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, open: claim, merge: { kind: `${event.kind === 'credit' ? 'gold-credit' : 'quest-ready'}:${event.profileId}`, amount: event.gold, title: n => t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n }) } });
     }
   });
   return {

@@ -30,6 +30,7 @@ export const feedback: LibraryCase[] = [
       ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked'] as const).map(kind => ({
         state: `${kind}-toast`, selector: '#toast.show .achtoast .tt', text: () => t(COMMAND_TOASTS[kind]), act: () => click(`button[data-toast="${kind}"]`),
       })),
+      { state: 'merged-toast', selector: '#toast .toast-item:only-child .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="merged"]') },
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
       { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },
       { state: 'dismissed', selector: 'button[data-toast="text"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="text"]'); click('#toast .toast-item'); } },
@@ -40,7 +41,7 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
@@ -49,6 +50,7 @@ export const feedback: LibraryCase[] = [
           else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
           else if (kind === 'reward') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
           else if (kind === 'claimed') toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: 70 }), sub: 'Fixture' });
+          else if (kind === 'merged') for (const amount of [20, 50]) toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: amount }), sub: 'Fixture', merge: { kind: 'gold-credit:fixture', amount, title: gold => t('screens.ach.claimedTitle', { gold }) } });
           else if (kind === 'warning') toast({ notice: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
           // #1715: a purchase shows the icon of the bought item's category; a set shows the shop's Sets icon.
           else if (kind === 'purchase') toast({ gain: 'cosmetic:cap', title: 'Purchased', sub: 'Cap' });

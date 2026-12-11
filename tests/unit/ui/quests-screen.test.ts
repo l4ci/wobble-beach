@@ -86,3 +86,12 @@ it('a tap on a finished-quest toast claims its gold; the paid toast only closes 
   expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]);
   expect(credit!.open).toBeUndefined();
 });
+
+// Metadata follows event semantics, rather than a quest's icon or translated gold amount.
+it('groups quest gains by event kind and profile with their raw gold amounts (#2305)', () => {
+  const f = fixture(); vi.mocked(toast).mockClear();
+  f.emit({ kind: 'ready', profileId: 'p1', gold: 15, instanceIds: ['d-1'], typeIds: ['D09'] });
+  f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-2'], typeIds: ['D02'] });
+  const messages = vi.mocked(toast).mock.calls.map(([msg]) => msg);
+  expect(messages).toMatchObject([{ merge: { kind: 'quest-ready:p1', amount: 15 } }, { merge: { kind: 'gold-credit:p1', amount: 5 } }]);
+});
