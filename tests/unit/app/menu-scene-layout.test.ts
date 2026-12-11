@@ -88,7 +88,7 @@ describe('menu scene layout home stage', () => {
     vi.stubGlobal('document', { querySelector: (s: string) => s === '#m-step1 .home-quick' ? el({ left: 0, top: quick.top, right: 800, bottom: quick.bottom }) : empty });
   };
 
-  it('does not keep a stage read while the home is hidden (a wardrobe return starts the camera first)', () => {
+  it('does not keep a fallback read before the home chrome has boxes', () => {
     const layout = createMenuSceneLayout(() => canvas, () => {});
     stubDom({ top: 0, bottom: 0 });
     expect(layout.home().stage.bottom, 'hidden: fallback of 70% of the canvas').toBe(600 * 0.7);
@@ -103,4 +103,19 @@ describe('menu scene layout home stage', () => {
     stubDom({ top: 300, bottom: 340 });
     expect(layout.home()).toBe(first);
   });
+});
+
+it('measures the real home stage while a card hides Home, then restores visibility', () => {
+  const home = { hidden: true }, brandHost = { hidden: true };
+  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
+  const parts: Record<string, unknown> = {
+    '#m-step1': home, '#m-brand': brandHost, '#menu': empty,
+    '#m-brand .menu-brand': { getBoundingClientRect: () => ({ left: 0, top: 30, right: 800, bottom: brandHost.hidden ? 30 : 170 }) },
+    '#m-step1 .home-quick': { getBoundingClientRect: () => ({ left: 0, top: home.hidden ? 0 : 500, right: 800, bottom: home.hidden ? 0 : 540 }) },
+  };
+  vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? empty });
+  const layout = createMenuSceneLayout(() => canvas, () => {});
+  expect(layout.home().stage).toEqual({ left: 0, top: 174, right: 800, bottom: 492 });
+  expect(home.hidden).toBe(true);
+  expect(brandHost.hidden).toBe(true);
 });

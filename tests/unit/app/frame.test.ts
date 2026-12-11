@@ -554,7 +554,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   }
   s.profile.ball = 'ball:earth';
   expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES['ball:earth'] } });
-  for (screen of ['m-step2', 'm-profile', 'm-shop', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
+  for (screen of ['m-step2', 'm-shop', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   screen = 'm-step1'; s.match.phase = 'play';
   expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   s.match.phase = 'menu';
@@ -734,4 +734,18 @@ it('polls only replay menu actions and stops advancing if a menu action closes t
   expect(advance).toHaveBeenCalledOnce();
   expect(liveInput).not.toHaveBeenCalled();
   expect(app.session.match).toEqual(before);
+});
+
+
+it.each(['m-quests-screen', 'm-stats', 'm-profile', 'm-replays', 'm-news', 'm-settings'] as const)('%s keeps the centred home figure and hides the court net', screen => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.match.phase = 'menu';
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  const scene = frame.buildScene();
+  expect(scene.lobby).toBe(true);
+  expect(scene.match.blobs[0].x).toBe(400);
+  expect(app.session.match.blobs[0].x).toBe(200);
 });

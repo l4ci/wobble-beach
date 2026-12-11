@@ -143,7 +143,7 @@ export function createHomeCamera(d: HomeCameraDeps): HomeCamera {
     target,
     focus() {
       const cam = d.camera, to = target();
-      if (same(to, cam.to) && cam.t >= cam.dur) return;
+      if (same(to, cam.to)) return;
       // From the natural view the scene zooms in; from an already zoomed view (wardrobe) the running tween continues.
       const natural: Camera = { x: to.x, y: to.y, zoom: 1, ...naturalAnchor(to.x, to.y) };
       setCameraTarget(cam, to, d.reducedMotion() ? 0 : HOME_TWEEN_MS, isIdentity(cam.cur) ? natural : cam.cur);

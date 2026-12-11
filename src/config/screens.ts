@@ -39,8 +39,8 @@ const SCREEN_META = {
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
   'm-zoom': { backButton: 'zoom-cancel', directBack: true, rerender: true },
-  'm-profile': { backButton: 'pf-back', brand: true, rerender: true },
-  'm-quests-screen': { backButton: 'quest-close', directBack: true, brand: true, zoom: true, rerender: true },
+  'm-profile': { backButton: 'pf-back', brand: true, zoom: true, rerender: true },
+  'm-quests-screen': { path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },
   // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
   'm-pause': { backButton: 'p-close', directBack: true },

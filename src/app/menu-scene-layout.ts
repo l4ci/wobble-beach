@@ -39,16 +39,23 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
     try { return read(); } finally { animations.forEach((a, i) => { a.currentTime = clocks[i]; }); }
   };
+  /** Cards hide the home chrome. Measure its real layout without exposing it in a painted frame. */
+  const withHomeLayout = <T,>(read: () => T): T => {
+    const hosts = [element('#m-step1'), element('#m-brand')].filter((el): el is HTMLElement => !!el);
+    const hidden = hosts.map(el => el.hidden);
+    hosts.forEach(el => { el.hidden = false; });
+    try { return read(); } finally { hosts.forEach((el, i) => { el.hidden = hidden[i]; }); }
+  };
   /** The free stage of the Lobby home: below the logo and the top bar, above the quick-play row (#1126). */
   function homeViewport(): HomeViewport {
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
     const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
-    const rects = settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) }));
+    const rects = withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
     const top = Math.max(rects.brand && rects.brand.bottom > rects.brand.top ? rects.brand.bottom : 0, 0) + 4;
     const bottom = rects.quick && rects.quick.bottom > rects.quick.top ? rects.quick.top - 8 : m.height * 0.7;
     const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
-    // Read while the home screen is hidden (a wardrobe return starts the camera first) the quick row has no box yet: use the fallback once, never keep it.
+    // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (rects.quick && rects.quick.bottom > rects.quick.top) homeStage = stage;
     return stage;
   }
@@ -72,17 +79,19 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (screenMeta(screen).ball === 'wardrobe') return restingMenuBall(blobX - 94);
       const m = metrics();
       if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
-      const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
-      const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
-        const el = element(selector);
-        const r = el && rect(el, m);
-        return r && r.right > r.left && r.bottom > r.top ? [r] : [];
-      }));
-      // The prop stands in the zoomed home view, next to the large wobble (#1126).
-      const view = cameraTransform(m.width, m.height, homeTarget(blobX, homeViewport()));
-      const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
-      if (homeStage && element('#m-step1 .home-nav')!.getBoundingClientRect().height > 0) home = { width: m.width, height: m.height, x: blobX, placement };   // a hidden home has no chrome boxes yet: do not keep that placement
-      return placement;
+      return withHomeLayout(() => {
+        const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
+        const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
+          const el = element(selector);
+          const r = el && rect(el, m);
+          return r && r.right > r.left && r.bottom > r.top ? [r] : [];
+        }));
+        // The prop stands in the zoomed home view, next to the large wobble (#1126).
+        const view = cameraTransform(m.width, m.height, homeTarget(blobX, homeViewport()));
+        const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
+        if (homeStage && element('#m-step1 .home-nav')!.getBoundingClientRect().height > 0) home = { width: m.width, height: m.height, x: blobX, placement };   // cache only a complete home layout
+        return placement;
+      });
     },
   };
 }

@@ -7,7 +7,7 @@ import { mathRng } from '../../sim/rng';
 import { HOME_BLOB_X } from '../../game/camera';
 import { createHomeCamera, createSceneInteraction, createWardrobeCamera } from '../scene-interaction';
 import { createScreenNav, createSetPurist, createTiltDenied, createRerenderVisible } from '../screen-actions';
-import { cameraForScreen } from '../camera-policy';
+import { createScreenCamera } from '../camera-policy';
 import { late } from '../late';
 import { createScreenLeave, type ScreenLeave } from '../navigation/screen-leave';
 import { menuBallVisible } from '../match-phase';
@@ -38,6 +38,7 @@ export interface RoutingGroup {
   menuSceneLayout: ReturnType<typeof createMenuSceneLayout>;
   wardrobe: ReturnType<typeof createWardrobeCamera>;
   homeCamera: ReturnType<typeof createHomeCamera>;
+  screenCamera: ReturnType<typeof createScreenCamera>;
   scene: ReturnType<typeof createSceneInteraction>;
   /** The one return to a home screen (#1664); the screens reach it as `UiContext.home`. */
   home: HomeReturn;
@@ -78,10 +79,11 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     // The router retains its selected panel when the menu container closes for a match (#1887).
     if (!h.menu.menu.menuOpen()) return;
     const open = router.visible();
-    if (open === 'm-inventory') wardrobe.reorient(); else if (open === 'm-step1') homeCamera.reorient();
+    if (open === 'm-inventory') wardrobe.reorient(); else if (screenCamera.isHome(open, match.phase)) homeCamera.reorient();
   });
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
+  const screenCamera = createScreenCamera(S.camera, homeCamera);
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view, skinPartsReady });
   const screenLeave = createScreenLeave({
     replay: { open: () => !!S.replayPlayer, close: () => replayCloseSlot.ref.close() },
@@ -92,7 +94,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     inventory: { close: () => $('inv-back').click() },
     settings: { target: () => h.profileScreens.settingsScreen.target(), close: () => $('m-settings-back').click() },
   });
-  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, attract, screenLeave };
+  const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, screenCamera, attract, screenLeave };
   router.onShow = id => onShow(callbacks, id);
   router.transition = withPanelClose;
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
@@ -127,10 +129,10 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave, replayCloseSlot };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, screenCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave, replayCloseSlot };
 }
 
-function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {
+function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'screenCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {
   const { app, S } = h.core.host;
   const { profileAt } = h.core.profiles;
   h.attract.leave();   // before any skin or mode work for the new screen: the attract match borrows mode and blobs
@@ -139,8 +141,7 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id === 'm-step2') assignSkins(app, profileAt);
   h.menuBrandSlot.ref.show(id);
-  cameraForScreen(S.camera, id);
-  if (id === 'm-step1') h.homeCamera.focus();   // the large wobble of the Lobby home (#1126)
+  h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();
   h.menu.menu.syncButton();   // the X names what it does on the screen now visible
   h.menu.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
