@@ -12,13 +12,15 @@
 // else tests/visual/__out__/gate-history.jsonl; `WB_GATE_HISTORY` overrides): HEAD, steps, per step exit code, seconds, test counts and the failed
 // test ids parsed from the step logs, the drifted pixel compares (`DRIFT` lines of the visual log), wall time, `--changed`/`--jobs`, load. The scratch tree and its logs are gone after a merge run; the history
 // stays. Read it with `pnpm gate:history`. A failing history write only prints a warning.
+// One step at a time (`--serial`, or no room for the parallel ports), the steps run shortest first as far as their needs allow,
+// visual last (`serialOrder`), so a short suite fails within minutes. A failed step stops the start of further steps either way.
 // Usage: node scripts/gate.mjs [--changed [--base REF]] [--jobs N] [--serial] [--plan]
 import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, serialOrder, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
 import { keepFolder } from './gate-keep.mjs';
 import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs';
 
@@ -71,9 +73,12 @@ add('deploy', ['pnpm test:deploy'], ['build-dist', ...(has('accounts') ? ['accou
 const deployGroup = groups.find(g => g.name === 'deploy');
 if (deployGroup && ports) deployGroup.env = ports.steps.accounts;
 
+// The order steps start in: shortest first when one runs at a time, else as declared.
+const order = concurrency === 1 ? serialOrder(groups) : groups;
+
 console.log(`gate: ${reason}`);
-console.log(`gate: steps ${steps.join(', ')}; ${concurrency} at a time${ports ? `; ports from ${ports.base}` : ''}`);
-for (const g of groups) console.log(`  ${g.name}${g.needs.length ? ` (after ${g.needs.join(', ')})` : ''}: ${g.commands.join('  &&  ')}${Object.keys(g.env).length ? `   [${Object.entries(g.env).map(([k, v]) => `${k}=${v}`).join(' ')}]` : ''}`);
+console.log(`gate: steps ${steps.join(', ')}; ${concurrency} at a time${concurrency === 1 ? ', shortest first' : ''}${ports ? `; ports from ${ports.base}` : ''}`);
+for (const g of order) console.log(`  ${g.name}${g.needs.length ? ` (after ${g.needs.join(', ')})` : ''}: ${g.commands.join('  &&  ')}${Object.keys(g.env).length ? `   [${Object.entries(g.env).map(([k, v]) => `${k}=${v}`).join(' ')}]` : ''}`);
 if (flag('--plan')) process.exit(0);
 
 const busy = port => new Promise(resolve => {
@@ -119,7 +124,7 @@ let failed = false;
 const ready = g => !done.has(g.name) && !running.has(g.name) && g.needs.every(n => done.get(n)?.ok);
 while (done.size < groups.length) {
   while (!failed && running.size < concurrency) {
-    const g = groups.find(ready);
+    const g = order.find(ready);
     if (!g) break;
     running.set(g.name, runGroup(g).then(result => {
       running.delete(g.name);
