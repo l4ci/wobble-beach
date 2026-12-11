@@ -108,6 +108,13 @@ export function createInterpolator() {
       if (err && --left > 0) to = scaled(err, left / CORRECTION_TICKS);
       else { to = null; err = null; }
     },
+    /** Blob movement over the newest tick (after `endTick`), from the corrected start; null when it was no ordinary tick (seek, new match, teleport, dropped correction, pause). */
+    blobSteps(m: MatchState): readonly [Pt, Pt] | null {
+      const start = snap;
+      if (!start || !continuous(m, start)) return null;
+      const step = (i: 0 | 1): Pt => ({ x: m.blobs[i].x - start.blobs[i].x, y: m.blobs[i].y - start.blobs[i].y });
+      return [step(0), step(1)];
+    },
     view(m: MatchState, alpha: number): MatchState {
       const v = interpolateMatch(m, snap, alpha);
       if (v === m || (!from && !to)) return v;

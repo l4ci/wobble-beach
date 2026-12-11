@@ -29,7 +29,7 @@ import { handChannel } from '../net/fake-channel';
 import type { ColorName } from '../../../src/data/colors';
 import type { SeasonId } from '../../../src/data/seasons';
 import { normProfile } from '../../../src/storage/profile-codec';
-import { applyColors } from '../../../src/game/session';
+import { applyColors, toMainMenu } from '../../../src/game/session';
 import type { ScreenId } from '../../../src/config/screens';
 import type { Scene } from '../../../src/render/draw';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -821,4 +821,31 @@ it('2301 and 2303 observe online confirmed contacts without creating speculative
   frame.step();
   expect(Math.abs(frame.buildScene().impactShake!.x)).toBeLessThan(3);
   expect(frame.buildScene().ballDeformation!.normalScale).toBeGreaterThan(.8);
+});
+
+it('2302 quitting a paused match shows the menu figure and the wardrobe preview at rest', () => {
+  const rng = seededRng(1);
+  const app = createAppState({ createFxState, rng });
+  const s = app.session;
+  s.match.phase = 'play';
+  let screen: ScreenId | null = null;
+  const run = { ...IDLE, right: true };
+  const deps = {
+    app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
+    input: { poll() {}, sample: () => [run, run] as const, look: { x: 0, y: 0 } },
+    sinks: new Proxy({}, { get: () => () => {} }) as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  };
+  const frame = createFrame(deps);
+  const bent = () => (frame.buildScene().swing ?? []).some(w => Math.abs(w.a) > 1e-3 || Math.abs(w.b) > 1e-3);
+  for (let i = 0; i < 8; i++) frame.step();
+  expect(bent(), 'running bends the loose parts').toBe(true);
+  s.pausedFrom = s.match.phase; s.match.phase = 'paused';
+  frame.step();
+  expect(bent(), 'a pause holds the pose').toBe(true);
+  toMainMenu(app, { rng, openMenu() {} });
+  frame.step();
+  for (const shown of ['m-step1', 'm-inventory'] as const) {
+    screen = shown;
+    expect(bent(), `${shown}: the figure draws its rest pose`).toBe(false);
+  }
 });

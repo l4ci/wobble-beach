@@ -1,13 +1,14 @@
 import { HAIR_BASE } from '../../../data/colors';
 import type { PartFrame, SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
+import { swingPath } from '../swing';
 import { HEAD_SHAPES } from '../head-shapes';
 
 // Hair lies below hats (PART_ORDER) and above the face: the hairline stays above the brows (y ≤ 8 on average).
 // Coordinates at the crown anchor: origin on top of the head, +y down, +x forward (view direction).
 // Highest points at y ≈ −9 so a cap (crown up to y ≈ −11) fully covers the hair.
 
-type Draw = (ctx: CanvasRenderingContext2D, fill: string, edge: string) => void;
+type Draw = (ctx: CanvasRenderingContext2D, fill: string, edge: string, f: PartFrame) => void;
 
 function hair(id: string, directed: boolean, shape: Draw): SkinPart {
   return {
@@ -15,7 +16,7 @@ function hair(id: string, directed: boolean, shape: Draw): SkinPart {
     anchor: 'hair', swatch: HAIR_BASE.fill,
     draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
       beginHat(ctx, f, directed, 1.6);
-      shape(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge);
+      shape(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge, f);
       ctx.restore();
     },
   };
@@ -68,15 +69,23 @@ export const mohawk: SkinPart = {
   headShape: HEAD_SHAPES.plain,
 };
 
-/** Long hair: hair cap plus two strands that fall down the outside of the head to the shoulder. */
-export const longhair = hair('longhair', true, (ctx, fill, edge) => {
-  for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(s * 22, 6); ctx.bezierCurveTo(s * 31, 12, s * 32, 26, s * 28, 34);
-    ctx.quadraticCurveTo(s * 25, 36, s * 24, 31); ctx.bezierCurveTo(s * 26, 22, s * 24, 14, s * 21, 10); ctx.closePath();
-    fillStroke(ctx, fill, edge);
-  }
-  cap(ctx, 5); fillStroke(ctx, fill, edge);
-});
+/** Swing strength of the long strands: below medium, so the strand in front of the face stays off the eyes. */
+const LONGHAIR_STRENGTH = 0.7;
+
+/** Long hair: hair cap plus two strands that fall down the outside of the head to the shoulder; the strands swing (#2302). */
+export const longhair: SkinPart = {
+  ...hair('longhair', true, (ctx, fill, edge, f) => {
+    for (const s of [-1, 1]) {
+      // each strand bends below the temple; its root under the cap stays
+      const p = swingPath(ctx, f, [s * 24, 12], [s * 28, 24], LONGHAIR_STRENGTH, f.facing as 1 | -1);
+      ctx.beginPath(); p.moveTo(s * 22, 6); p.bezierCurveTo(s * 31, 12, s * 32, 26, s * 28, 34);
+      p.quadraticCurveTo(s * 25, 36, s * 24, 31); p.bezierCurveTo(s * 26, 22, s * 24, 14, s * 21, 10); ctx.closePath();
+      fillStroke(ctx, fill, edge);
+    }
+    cap(ctx, 5); fillStroke(ctx, fill, edge);
+  }),
+  swing: LONGHAIR_STRENGTH,
+};
 
 /** Bun at the back of the head (−x), far enough to the side to stay visible next to a cap. */
 export const bun = hair('bun', true, (ctx, fill, edge) => {

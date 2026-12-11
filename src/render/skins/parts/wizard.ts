@@ -1,13 +1,16 @@
 import { tintFill } from '../../gold';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Soft cloth cone: the floppy tip sways a little, the brim and the lower cone stay put. */
+const STRENGTH = 0.8;
 const FILL = '#5b3fd0', EDGE = '#2a1a7a';
 
 /** Wizard hat with the tip bent to the back (−x on side 0, +x on side 1 via `PartFrame.facing`). */
 export const wizard: SkinPart = {
   id: 'wizard',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true);
@@ -17,8 +20,10 @@ export const wizard: SkinPart = {
     ctx.quadraticCurveTo(30, 2, 32, 10); ctx.quadraticCurveTo(0, 4, -32, 10); ctx.closePath();
     fillStroke(ctx, fill, edge);
     // Cone, tip bent to the back
-    ctx.beginPath(); ctx.moveTo(-17, 3); ctx.bezierCurveTo(-16, -14, -6, -26, 2, -34); ctx.quadraticCurveTo(-6, -38, -19, -34);
-    ctx.quadraticCurveTo(-4, -44, 8, -30); ctx.bezierCurveTo(14, -20, 17, -8, 17, 3);
+    // The cone bends above j1; the floppy tip trails behind the movement.
+    const p = swingPath(ctx, f, [1, -20], [0, -34], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(-17, 3); p.bezierCurveTo(-16, -14, -6, -26, 2, -34); p.quadraticCurveTo(-6, -38, -19, -34);
+    p.quadraticCurveTo(-4, -44, 8, -30); p.bezierCurveTo(14, -20, 17, -8, 17, 3);
     ctx.quadraticCurveTo(0, 6, -17, 3); ctx.closePath();
     fillStroke(ctx, fill, edge);
     // Gold band and star

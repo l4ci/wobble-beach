@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Short loose cloth end: medium swing. */
+const STRENGTH = 1;
 const FILL = '#efe6cf', EDGE = '#8f8266', SHADE = '#c9bc9c';
 
 /**
@@ -10,13 +13,14 @@ const FILL = '#efe6cf', EDGE = '#8f8266', SHADE = '#c9bc9c';
  */
 export const mummywrap: SkinPart = {
   id: 'mummywrap',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.6);
     // Loose bandage end at the back
-    ctx.beginPath(); ctx.moveTo(-21, 7); ctx.quadraticCurveTo(-31, 8, -37, 14); ctx.lineTo(-32, 16.5);
-    ctx.quadraticCurveTo(-27, 12, -20, 12); ctx.closePath();
+    const p = swingPath(ctx, f, [-22, 9.5], [-29, 12], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(-21, 7); p.quadraticCurveTo(-31, 8, -37, 14); p.lineTo(-32, 16.5);
+    p.quadraticCurveTo(-27, 12, -20, 12); ctx.closePath();
     fillStroke(ctx, fill, edge);
     // Wrapped cap
     ctx.beginPath(); ctx.moveTo(-25, 14); ctx.bezierCurveTo(-27, -8, -13, -12, 1, -12); ctx.bezierCurveTo(14, -12, 26, -6, 25, 8);

@@ -17,7 +17,9 @@ export interface PartFrame { x: number; y: number; scale: number; rot: number; p
   bodyScale?: { x: number; y: number };
   /** Left/right silhouette anchors at a tilted garment-local waist/belly height.
    * Results are shared within a frame. Unsupported/nonfinite heights throw RangeError. */
-  bodyEdgesAt?: (localY: number) => { readonly left: number; readonly right: number } }
+  bodyEdgesAt?: (localY: number) => { readonly left: number; readonly right: number };
+  /** Blended world angles of the character's loose-piece spring (#2302): `a` base joint, `b` tip. Only match drawing sets it; without it parts draw at rest. */
+  swing?: { a: number; b: number } }
 
 export interface SkinPart {
   id: string;
@@ -32,6 +34,8 @@ export interface SkinPart {
   drawBehind?(ctx: CanvasRenderingContext2D, f: PartFrame): void;
   /** Surface-fitted clothing or facial hair; clip at the actual deformed silhouette. */
   clipToBody?: boolean;
+  /** Strength of the loose piece's swing (1 = medium); set only on parts that bend with `bend()` (#2302). */
+  swing?: number;
   draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
 }
 
