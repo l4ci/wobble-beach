@@ -53,17 +53,13 @@ type InventoryTab = CosmeticCategory | typeof SETS_TAB;
 const tabOf = (v: string | undefined): InventoryTab | undefined => v === SETS_TAB ? SETS_TAB : categoryOf(v);
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEM_SLOT_ORDER.find(s => s === v);
 
-/** Fit square previews into the actual drawer, reserving room for tile labels and borders.
- * At the minimum size, long categories scroll instead of shrinking their controls. */
-function fitCells(count: number, width: number, height: number, minimum: number, maximum: number, gap: number, extraWidth = 0, extraHeight = 0): { columns: number; size: number } {
-  const limit = Math.min(count, Math.max(1, Math.floor((width + gap) / (minimum + extraWidth + gap))));
-  let columns = 1, best = -Infinity;
-  for (let n = 1; n <= limit; n++) {
-    const rows = Math.ceil(count / n);
-    const size = Math.min(maximum, (width - gap * (n - 1)) / n - extraWidth, (height - gap * (rows - 1)) / rows - extraHeight);
-    if (size > best) { best = size; columns = n; }
-  }
-  return { columns, size: Math.max(minimum, Math.floor(best)) };
+/** One cell size per drawer width (#2295): the fewest columns whose previews stay within the maximum, never under the minimum.
+ * The item count and the drawer height change only the rows and the scroll length, so every category shares the size. */
+function fitCells(width: number, minimum: number, maximum: number, gap: number, extraWidth: number): { columns: number; size: number } {
+  const most = Math.max(1, Math.floor((width + gap) / (minimum + extraWidth + gap)));
+  const columns = Math.min(most, Math.max(1, Math.ceil((width + gap) / (maximum + extraWidth + gap))));
+  const size = (width - gap * (columns - 1)) / columns - extraWidth;
+  return { columns, size: Math.max(minimum, Math.min(maximum, Math.floor(size))) };
 }
 
 /** Tabs of the category row; empty slots are left out. */
@@ -252,12 +248,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (roomy) {
       const css = getComputedStyle(grid), portrait = matchMedia('(orientation:portrait)').matches;
       const width = grid.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-      let height = grid.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
-      const gap = 12;
-      // Opening variants must not feed their growing height back into their own scale.
-      height += $('inv-foot').offsetHeight;
-      const { columns, size } = fitCells(grid.querySelectorAll('.inv-tile').length,
-        width, height, 64, portrait ? 112 : 128, gap, 22, 72);
+      const { columns, size } = fitCells(width, 64, portrait ? 112 : 128, 12, 22);
       el.style.setProperty('--inv-columns', String(columns));
       el.style.setProperty('--inv-thumb', `${size}px`);
       el.style.setProperty('--inv-scale', String(size / 64));

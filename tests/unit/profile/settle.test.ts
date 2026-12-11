@@ -208,10 +208,14 @@ describe('settleGame milestone items', () => {
     expect(inventory).toContain('cap:gold'); expect(view).toMatchObject({ levelItems: ['cap:gold'] });
     expect(view).not.toHaveProperty('levelGold'); expect(st.rewardLevel).toBe(15);   // gold is paid once, the counter stays
   });
-  it.each([[10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const)('keeps an old level-%i hat and never grants a duplicate', (level, id) => {
-    const inventory = ['bumps', 'headband:gold', id], st = at(100 * (level - 1) ** 2, level);
-    settleGame(st, game({ mode: '2p' }), { hour: 12, inventory });
-    expect(inventory.filter(i => i === id)).toEqual([id]);
+  it('level 12 keeps its old cap without granting it to a fresh profile', () => {
+    const legacy = ['bumps', 'headband:gold', 'cap:gold'], fresh = ['bumps', 'headband:gold'];
+    const kept = settleGame(at(12100, 12), game({ mode: '2p' }), { hour: 12, inventory: legacy });
+    const unearned = settleGame(at(12100, 12), game({ mode: '2p' }), { hour: 12, inventory: fresh });
+    expect(legacy).toEqual(['bumps', 'headband:gold', 'cap:gold']);
+    expect(kept.view).not.toHaveProperty('levelItems');
+    expect(fresh).toEqual(['bumps', 'headband:gold']);
+    expect(unearned.view).not.toHaveProperty('levelItems');
   });
   it('grants only the items up to the current level', () => {
     const inventory = ['bumps'];

@@ -726,14 +726,19 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
   });
 
   test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {
+    const sides: number[] = [];
     for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
       const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
-      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width);
-      // 31 colour tiles and the head-top tiles (over 40 since #1273) do not fit a roomy grid larger, so they scroll at the minimum;
-      // growth with the free area is measured on a short category in tests/visual/wardrobe-sizing.spec.ts.
-      expect(side).toBe(64);
+      sides.push(await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width));
+    }
+    // Phones keep the 64px previews. A roomy drawer gives the head-top items and the 31 colours one shared, larger size (#2295):
+    // the item count changes only the scroll length. Short against long categories on large desktops: tests/visual/wardrobe-sizing.spec.ts.
+    if (viewport === '390x844') expect(sides).toEqual([64, 64]);
+    else {
+      expect(sides[0]).toBeGreaterThan(64);
+      expect(sides[1]).toBe(sides[0]);
     }
   });
 }
