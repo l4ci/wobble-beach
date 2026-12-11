@@ -1,3 +1,4 @@
+import type { SeasonId } from '../../data/seasons';
 import type { BallId } from '../../data/balls';
 import type { ColorName } from '../../data/colors';
 import type { ItemSlot, Tint } from '../../data/items';
@@ -17,9 +18,9 @@ export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'pr
 /** The selected-item bar (#1683): shown for a trial item or an open variant bar; it always names the item (#1682). */
 export interface BuyBar { hidden: boolean; actionId: string | null }
 
-/** A fully owned cosmetic set in the wardrobe's Sets tab (#1976). `worn`: every part is worn. */
-export interface WardrobeSet { id: string; parts: { id: string; owned: boolean; worn: boolean }[]; complete: boolean; worn: boolean }
-export interface InventoryTileInput { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }
+/** A cosmetic set with its canonical offer and ownership. `worn`: complete and every part is worn. */
+export interface WardrobeSet { id: string; parts: { id: string; owned: boolean; worn: boolean }[]; complete: boolean; worn: boolean; offered: boolean; price: number; fullPrice: number }
+export interface InventoryTileInput { seasons?: readonly SeasonId[]; newUpTo?: string; skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }
 /** Labels are supplied by the caller; the model never reads the current language. */
 export interface InventoryLabels {
   random: string;
@@ -31,7 +32,9 @@ export interface InventoryLabels {
 export interface InventoryFacts {
   profile: Profile;
   stats: ProfileStats | undefined;
-  category: CosmeticCategory | 'featured';
+  category: Exclude<InventoryTab, 'sets'>;
+  seasons?: readonly SeasonId[];
+  newUpTo?: string;
   picked: string | null;
   preview: string | null;
 }

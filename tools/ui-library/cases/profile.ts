@@ -249,6 +249,71 @@ const wardrobeNew: LibraryCase = {
     screen.show({ tab: 'featured' });
   },
 };
+/** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
+async function mountWardrobeShowcase(fixture: FixtureContext, options: { seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: string; owned?: readonly string[]; gold?: number }): Promise<void> {
+  const [{ mountInventory }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }, model] = await Promise.all([
+    import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
+    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: [], gold: options.gold ?? 1000 }),
+  ]);
+  const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
+  const screen = mountInventory(cardRoot(), { ...model.ctx,
+    query: { ...model.ctx.query, itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 },
+    actions: { ...model.ctx.actions, buyItem(id) {
+      if (buyStatus(p, stats, id, options.seasons).kind !== 'buyable') return false;
+      buy(p, stats, id, options.seasons); fixture.emit({ name: 'profile.buy', value: id }); return true;
+    } },
+    profileActions: { ...model.ctx.profileActions, equip(id) {
+      const color = colorOfItem(id);
+      if (color) { p.color = color; delete p.colorRandom; }
+      else if (id.startsWith('ball:')) { p.ball = equipBall(p, id); delete p.ballRandom; }
+      else p.skin = equip(p, id);
+      fixture.emit({ name: 'profile.equip', value: id });
+    } },
+    sets: { list: COSMETIC_SETS, buySet(id) {
+      const set = COSMETIC_SETS.find(set => set.id === id)!;
+      if (setBuyStatus(p, stats, set, options.seasons).kind !== 'buyable') return false;
+      buySet(p, stats, id, options.seasons); fixture.emit({ name: 'profile.buySet', value: id }); return true;
+    }, equipSet(id) {
+      const loadout = equipSet(p, id); p.skin = loadout.skin;
+      if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
+      if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
+      fixture.emit({ name: 'profile.equipSet', value: id });
+    } },
+  });
+  model.ctx.router.register(screen.def, screen.el);
+  screen.show();
+  click(`#inv-cats [data-chip="${options.tab}"]`);
+}
+const wardrobeShowcases: LibraryCase[] = [
+  {
+    ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Winter · owned and unowned',
+    description: `Winter has its own countdown and canonical wardrobe tiles, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
+    expectations: [
+      { state: 'winter-tab', selector: '#inv-cats [data-chip="seasonal:winter"].on' },
+      { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="winter"]', text: '3d 04:12:09' },
+      { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="santahat"])' },
+      { state: 'unowned', selector: '#inv-grid .inv-tile.locked:has([data-part="ball:present"])' },
+      { state: 'preview', selector: '#inv-buy:not(:disabled)', act: () => click('#inv-grid [data-part="ball:present"]') },
+      { state: 'bought', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:present"])', act: () => {
+        if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="ball:present"])')) {
+          if (document.getElementById('inv-foot')?.hidden) click('#inv-grid [data-part="ball:present"]');
+          click('#inv-buy');
+        }
+      } },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'seasonal:winter', owned: ['santahat'] }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-season-overlap'), title: 'Wardrobe · Christmas and Winter',
+    description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's items and one countdown. ${NOTE}`,
+    expectations: [
+      { state: 'season-tabs', selector: '#inv-cats [data-chip="featured"] + [data-chip="seasonal:christmas"] + [data-chip="seasonal:winter"] + [data-chip="sets"]' },
+      { state: 'winter-isolated', selector: '#inv-grid [data-part="santahat"]', absent: '#inv-grid [data-part="treestar"]', act: () => click('#inv-cats [data-chip="seasonal:winter"]') },
+      { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="santahat"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
+  },
+];
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
   if (withHome) {
@@ -1148,7 +1213,7 @@ const itemBarCase: LibraryCase = {
   },
 };
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeSizeCases, ...shopCases, shopOverlappingSeasons, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...shopCases, shopOverlappingSeasons, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;

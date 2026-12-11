@@ -345,6 +345,8 @@ wardrobe-present-owned composition
 wardrobe-preview-purchase composition
 wardrobe-random-ball composition
 wardrobe-rarity-help composition
+wardrobe-season-overlap composition
+wardrobe-seasonal composition
 wardrobe-sets composition
 wardrobe-sets-none composition
 wardrobe-sheet composition

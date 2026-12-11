@@ -108,12 +108,12 @@ it('reads a previewed item from the records the tiles list, never from a passed-
 });
 
 describe('wardrobeSets (#1282)', () => {
-  it('lists only complete sets and keeps their owned and worn states', () => {
+  it('keeps complete and incomplete sets with their owned and worn states', () => {
     const sets = wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: ['santahat'] }, inventory: ['bumps', 'santahat', 'santabeard', 'elfhat', 'elfoutfit'] }, COSMETIC_SETS);
-    expect(sets).toEqual([
+    expect(sets.filter(set => set.complete)).toMatchObject([
       { id: 'elf', complete: true, worn: false, parts: [{ id: 'elfhat', owned: true, worn: false }, { id: 'elfoutfit', owned: true, worn: false }] },
     ]);
-    expect(wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] }, COSMETIC_SETS)).toEqual([]);
+    expect(wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] }, COSMETIC_SETS).every(set => !set.complete)).toBe(true);
   });
   it('calls a complete set worn only when every part is worn', () => {
     const [santa] = wardrobeSets({ color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: ['santahat', 'santabeard', 'santaoutfit'] }, inventory: ['bumps', 'santahat', 'santabeard', 'santaoutfit'] }, COSMETIC_SETS);
@@ -124,11 +124,13 @@ describe('wardrobeSets (#1282)', () => {
 describe('wardrobeSetSections (#1734)', () => {
   const p = { color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'knighthelmet', 'knightarmor', 'santahat', 'santabeard', 'santaoutfit', 'chefhat', 'apron', 'earmuffs', 'skigoggles', 'skisuit'] };
   const shape = (seasons: Parameters<typeof wardrobeSetSections>[2]) => wardrobeSetSections(p, COSMETIC_SETS, seasons).map(s => [s.category, s.entries.map(w => w.id)]);
-  it('groups the owned sets by the shop categories, Holidays in its fixed place out of season', () => {
-    expect(shape([])).toEqual([['jobs', ['chef']], ['heroes', ['knight']], ['sport', ['ski']], ['holidays', ['santa']]]);
+  it('groups every set by category, Holidays in its fixed place out of season', () => {
+    expect(shape([]).map(section => section[0])).toEqual(['beach', 'jobs', 'heroes', 'animals', 'spooky', 'sport', 'style', 'holidays']);
+    expect(shape([]).flatMap(section => section[1])).toHaveLength(COSMETIC_SETS.length);
   });
   it('puts Holidays first while its season is active, as the shop does', () => {
-    expect(shape(['winter'])[0]).toEqual(['holidays', ['santa']]);
+    expect(shape(['winter'])[0][0]).toBe('holidays');
+    expect(shape(['winter'])[0][1]).toContain('santa');
   });
 });
 
@@ -141,9 +143,9 @@ it('wardrobe sets require the owned colour and ball to be worn, with Random off'
   // Random keeps a concrete pick but does not wear it as a chosen part.
   expect(worn({ ...p, colorRandom: true })).toBe(false);
   expect(worn({ ...p, ballRandom: true })).toBe(false);
-  expect(worn({ ...p, skin: { id: 'bumps', parts: [] }, inventory: ['color:Schneemann'] })).toBeUndefined();
+  expect(worn({ ...p, skin: { id: 'bumps', parts: [] }, inventory: ['color:Schneemann'] })).toBe(false);
   for (const missing of p.inventory) {
-    expect(wardrobeSets({ ...p, inventory: p.inventory.filter(id => id !== missing) }, COSMETIC_SETS), `missing ${missing}`).toEqual([]);
+    expect(wardrobeSets({ ...p, inventory: p.inventory.filter(id => id !== missing) }, COSMETIC_SETS).find(set => set.id === 'snowman'), `missing ${missing}`).toMatchObject({ complete: false, worn: false });
   }
 });
 
@@ -168,4 +170,29 @@ describe('wardrobe New tab (#2296 T1)', () => {
     expect(tabs(profile(), [ ], '0.0.0')).not.toContain(FEATURED_TAB);
     expect(tabs(profile(), [ ])[0]).toBe(FEATURED_TAB);
   });
+});
+
+
+describe('wardrobe season tabs and merged sets (#2296 T2)', () => {
+  it('season tab lists unowned seasonal items while categories still hide them', () => {
+    const p = profile();
+    const tiles = wardrobeModel.tilesFor('seasonal:winter', { ...p, seasons: ['winter'] }, labels);
+    expect(tiles.some(tile => tile.id === 'earmuffs' && !tile.owned)).toBe(true);
+    expect(wardrobeModel.tilesFor('head-top', p, labels).some(tile => tile.id === 'earmuffs')).toBe(false);
+  });
+  it('puts active seasons in calendar order, then Sets, before the category tabs', () => {
+    expect(wardrobeModel.wardrobeTabs(profile(), ['christmas', 'winter', 'christmas']).slice(0, 5)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter', 'sets', 'color']);
+  });
+  it('includes incomplete sets with the canonical missing-part price', () => {
+    const sets = wardrobeSets(profile(), COSMETIC_SETS);
+    expect(sets.find(s => s.id === 'chef')).toMatchObject({ complete: false, worn: false, offered: true });
+    expect(sets.find(s => s.id === 'chef')).toHaveProperty('price');
+    expect(sets.find(s => s.id === 'santa')).toMatchObject({ complete: false, offered: false });
+  });
+});
+
+it('formats a season countdown as days plus clock, with a zero floor (#2296)', () => {
+  expect(wardrobeModel.countdownText(3 * 86400_000 + 4 * 3600_000 + 12 * 60_000 + 9_000)).toBe('3d 04:12:09');
+  expect(wardrobeModel.countdownText(59 * 60_000 + 1_000)).toBe('00:59:01');
+  expect(wardrobeModel.countdownText(-5)).toBe('00:00:00');
 });

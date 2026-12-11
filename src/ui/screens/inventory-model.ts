@@ -6,7 +6,7 @@ import type { SeasonId } from '../../data/seasons';
 import { wornIn, withItem } from '../../profile/inventory';
 import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../profile/categories';
 import { footAction } from '../item-foot-model';
-import { buyStatus, featuredShop, FEATURED_TAB, seasonTab, SETS_TAB, type ShopTabId, type BuyStatus } from '../../profile/shop';
+import { buyStatus, featuredShop, FEATURED_TAB, seasonTab, seasonalShop, shopTabSeason, isShopTab, SETS_TAB, type ShopTabId, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setOffer, setSections, type SetSection } from '../../profile/cosmetic-sets';
 import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryTab, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
@@ -18,20 +18,23 @@ export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: strin
   return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;
 }
 
-/** New precedes the categories; owned Sets availability remains controlled by the screen. */
+/** New, active seasons in calendar order, Sets, then the item categories. */
 export function wardrobeTabs(_profile: Profile, seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
   const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
   return [...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
+    ...[...new Set(seasons)].map(seasonTab), SETS_TAB,
     ...categories.filter(c => c === 'color' || c === 'ball' || slotsInCategory(c).some(slot => ITEMS.some(i => i.slot === slot)))];
 }
 
 /** Tiles of a slot in `ITEMS` order; the category "hair" lists the head shapes first, then the hairstyles (the tile `slot` stays the item's). Owned = any item of the part in the inventory; "on" = an item of the part is worn. */
-export function tilesFor(slot: CosmeticCategory | typeof FEATURED_TAB, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
-  if (slot === FEATURED_TAB) {
-    const items = featuredShop().newest?.items ?? [];
+export function tilesFor(slot: InventoryTab, p: InventoryTileInput, labels: InventoryLabels): Tile[] {
+  if (slot === SETS_TAB) return [];
+  const season = shopTabSeason(slot);
+  if (slot === FEATURED_TAB || season) {
+    const items = season ? seasonalShop(p.seasons ?? []).filter(i => 'season' in i && i.season === season) : featuredShop(p.seasons, p.newUpTo).newest?.items ?? [];
     const ids = new Set(items.map(i => i.id));
     const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
-    return categories.flatMap(category => tilesFor(category, p, labels)).flatMap(tile => {
+    return categories.flatMap(category => categoryTilesFor(category, p, labels, !!season)).flatMap(tile => {
       if (tile.swatches.length) {
         const swatches = tile.swatches.filter(s => ids.has(s.id));
         if (!swatches.length) return [];
@@ -41,8 +44,12 @@ export function tilesFor(slot: CosmeticCategory | typeof FEATURED_TAB, p: Invent
       return ids.has(tile.id) ? [tile] : [];
     }).sort((a, b) => items.findIndex(i => i.id === a.id) - items.findIndex(i => i.id === b.id));
   }
-  /** Seasonal items (#1236) show only once owned: the wardrobe takes no calendar, and an owned one stays after its season. */
-  const visible = (item: { id: string; season?: SeasonId }): boolean => item.season === undefined || p.inventory.includes(item.id);
+  return isShopTab(slot) ? [] : categoryTilesFor(slot, p, labels);
+}
+
+function categoryTilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels, showcaseSeason = false): Tile[] {
+  /** Category tabs show seasonal items only once owned; a season showcase supplies its own sale filter. */
+  const visible = (item: { id: string; season?: SeasonId }): boolean => showcaseSeason || item.season === undefined || p.inventory.includes(item.id);
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
   const random = (kind: 'ball' | 'color', worn: boolean | undefined): Tile =>
     ({ part: RANDOM_PART, slot: kind, id: RANDOM_PART, name: labels.random, price: 0, swatches: [], owned: true, worn: !!worn });
@@ -106,20 +113,20 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
 }
 
-/** The wardrobe's Sets tab (#1976): only fully owned sets, including their colour and ball, in list order. */
-export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[]): WardrobeSet[] {
-  return sets.map(set => setOffer(p.inventory, set)).filter(o => o.complete).map(o => {
+/** Every set in list order, with canonical missing-part prices and sale availability. */
+export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): WardrobeSet[] {
+  return sets.map(set => setOffer(p.inventory, set, seasons)).map(o => {
     const parts = o.set.items.map(id => {
       return { id, owned: o.owned.includes(id), worn: wearsSaved(p, id) };
     });
-    return { id: o.set.id, parts, complete: o.complete, worn: parts.every(part => !part.owned || part.worn) };
+    return { id: o.set.id, parts, complete: o.complete, offered: o.offered, price: o.price, fullPrice: o.fullPrice, worn: o.complete && parts.every(part => part.worn) };
   });
 }
 
 /** The wardrobe's Sets tab by the shop's categories (#1734): same order, Holidays first while one of its sets is in season. */
 export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): SetSection<WardrobeSet>[] {
   const byId = new Map(sets.map(set => [set.id, set]));
-  return setSections(wardrobeSets(p, sets), w => byId.get(w.id)!, seasons);
+  return setSections(wardrobeSets(p, sets, seasons), w => byId.get(w.id)!, seasons);
 }
 
 /** Ownership as the tiles see it: free colours need no inventory entry. */
@@ -141,16 +148,16 @@ function wearsSaved(p: Pick<Profile, 'skin' | 'color' | 'ball' | 'colorRandom' |
 export function inventoryView(f: InventoryFacts, labels: InventoryLabels): InventoryView {
   const { profile: p, stats, category, picked, preview } = f;
   const skin = inventoryPreviewSkin(p.skin, preview);
-  const tiles = tilesFor(category, { ...p, skin }, labels);
+  const tiles = tilesFor(category, { ...p, skin, seasons: f.seasons, newUpTo: f.newUpTo }, labels);
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, barTile);
-  // No calendar here (#1764): the tiles hide every unowned seasonal item, so nothing previewed is out of season.
-  const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId) : null;
+  // The calendar constrains seasonal purchases, including a trial held while its season ends.
+  const raw = bar.actionId && stats ? buyStatus(p, stats, bar.actionId, f.seasons) : null;
   const status: BuyStatus | null = raw && bar.actionId && owns(p, bar.actionId) ? { kind: 'owned' } : raw;
   const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
   return {
     gold: stats?.gold ?? 0, tiles,
-    none: category === FEATURED_TAB || category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
+    none: isShopTab(category) || category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
       ...bar, status, action,
@@ -178,4 +185,12 @@ export function swipeStep(s: SwipeInput): -1 | 0 | 1 {
 export function swipeCategory<T>(tabs: readonly T[], current: T, step: -1 | 0 | 1): T | null {
   const at = tabs.indexOf(current);
   return step && at >= 0 ? tabs[at + step] ?? null : null;
+}
+
+
+/** A countdown with days from one day onward, otherwise a clock. */
+export function countdownText(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000)), days = Math.floor(total / 86400), p = (n: number) => String(n).padStart(2, '0');
+  const clock = `${p(Math.floor(total % 86400 / 3600))}:${p(Math.floor(total % 3600 / 60))}:${p(total % 60)}`;
+  return days > 0 ? `${days}d ${clock}` : clock;
 }

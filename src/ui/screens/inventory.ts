@@ -6,17 +6,17 @@ import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, type ItemSlot } from '../../data/items';
+import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { CosmeticCategory } from '../../profile/categories';
-import type { InventoryLabels, InventoryTileInput, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
-import { FEATURED_TAB, SETS_TAB } from '../../profile/shop';
+import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
+import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections, wardrobeTabs } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
-import { itemFootView, liveButton, renderItemBar } from '../item-foot';
+import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -25,7 +25,7 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { shownEconomy } from '../../profile/economy';
-import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, setCategoryKey } from '../text-keys';
+import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonNameKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
 import { runPurchase } from '../purchase-flow';
 
@@ -48,9 +48,8 @@ export const SLOTS = CATEGORY_TABS;
 
 /** Narrow a `data-` string back to its category or slot, without a cast; undefined when it names neither. */
 const categoryOf = (v: string | undefined): CosmeticCategory | undefined => SLOTS.find(c => c.slot === v)?.slot;
-/** A chip of the category row: an item category, or the Sets tab (#1282) when the sets port is passed. */
-type InventoryTab = CosmeticCategory | typeof FEATURED_TAB | typeof SETS_TAB;
-const tabOf = (v: string | undefined): InventoryTab | undefined => v === FEATURED_TAB ? FEATURED_TAB : v === SETS_TAB ? SETS_TAB : categoryOf(v);
+/** Showcase and category chips share the same selection and swipe controls. */
+const tabOf = (v: string | undefined): InventoryTab | undefined => isShopTab(v) ? v : categoryOf(v);
 const itemSlotOf = (v: string | undefined): ItemSlot | undefined => ITEM_SLOT_ORDER.find(s => s === v);
 
 /** One cell size per drawer width (#2295): the fewest columns whose previews stay within the maximum, never under the minimum.
@@ -86,9 +85,9 @@ const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
   gold: n => t('screens.common.gold', { n }),
 });
-export const tilesFor = (slot: CosmeticCategory | typeof FEATURED_TAB, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
+export const tilesFor = (slot: InventoryTab, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
 
-export interface InventoryHandle extends ScreenHandle { show(options?: WardrobeOpenOptions): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
+export interface InventoryHandle extends ScreenHandle { show(options?: WardrobeOpenOptions): void; dispose(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface InventoryPorts {
@@ -98,10 +97,12 @@ export interface InventoryPorts {
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
   profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
-  query: Pick<SessionQuery, 'blobColor' | 'itemSeasons'>;
+  query: Pick<SessionQuery, 'blobColor' | 'itemSeasons' | 'itemSeasonRemaining'>;
+  /** Pin the release ceiling for deterministic fixtures. */
+  newUpTo?: string;
   session: SessionView;
-  /** Cosmetic sets (#1282). Without this port the wardrobe has no Sets tab. */
-  sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'>;
+  /** Cosmetic sets (#1282). Fixtures supply the same list and action ports as production. */
+  sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'> & Partial<Pick<CosmeticSetUi, 'buySet'>>;
 }
 
 /** Wardrobe: categories and tile grid; equipping acts at once on the menu figure and is saved at once. */
@@ -109,8 +110,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
+  let shownTabs: InventoryTab[] = [];
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   const legend = rarityLegend($('inv-rarity-help'));
+  let selectedSet: string | null = null;
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
@@ -144,30 +147,31 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `${cosmeticNameHtml(tile.name, isRandom ? RANDOM_PART : thumb, 'card')}${tile.owned ? '' : `<span class="inv-lock">${icon('mark:lock', marks, { label: t('screens.ach.markLocked') })} ${tile.price}</span>`}${tile.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
-  /** Complete owned sets (#1976) by category (#1734); empty without the sets port. */
-  const ownedSets = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
+  /** Complete and incomplete sets use one canonical card and the same category grouping. */
+  const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
    * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
     const spoken = [...setPartsSpoken(w.parts),
-      ...w.complete ? [t('screens.inv.setComplete')] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
+      ...w.complete ? [t('screens.inv.setComplete')] : [t('screens.shop.setPrice', { price: t('screens.common.gold', { n: w.price }), full: t('screens.common.gold', { n: w.fullPrice }) })], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
     const items = w.parts.map(p => p.id), rarityItem = setRarityItem(items);
-    return `<div class="inv-tile inv-set${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` +
-      `<button type="button" class="inv-main inv-set-wear" data-wear-set="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc(t('screens.inv.wearSet') + ': ' + name)}">` +
+    return `<div class="inv-tile inv-set${selectedSet === w.id ? ' picked' : ''}${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` +
+      `<button type="button" class="inv-main${w.complete ? ' inv-set-wear' : ''}" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc((w.complete ? t('screens.inv.wearSet') : t('screens.shop.buy')) + ': ' + name)}">` +
       `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>` +
-      `${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
+      `${!w.complete ? `<span class="inv-set-prices"><span>${esc(t('screens.common.gold', { n: w.price }))}</span> <s>${esc(t('screens.common.gold', { n: w.fullPrice }))}</s></span>` : ''}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
-  /** The category chips; the Sets chip comes last, so the wardrobe still opens on its first category. */
-  function renderChips(withSets: boolean): void {
+  /** All showcase tabs precede the categories in a single row. */
+  function renderChips(): void {
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
-    const visible = new Set(visibleCategories());
-    const chips = SLOTS.filter(c => visible.has(c.slot)).map((c): ChipSpec => ({ id: c.slot, icon: c.ic, label: t(inventoryCategoryKey(c.slot)) }));
-    if (s.profile && wardrobeTabs(s.profile, ctx.query.itemSeasons?.() ?? []).includes(FEATURED_TAB)) chips.unshift({ id: FEATURED_TAB, icon: 'achievement:star', label: t('screens.shop.new') });
-    if (withSets) chips.push({ id: SETS_TAB, icon: SETS_ICON, label: t('screens.shop.sets') });
+    const chips = s.profile ? wardrobeTabs(s.profile, ctx.query.itemSeasons?.() ?? [], ctx.newUpTo).map((id): ChipSpec => {
+      const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
+      return { id, icon: id === FEATURED_TAB ? 'achievement:star' : season ? 'achievement:clock' : id === SETS_TAB ? SETS_ICON : category!.ic,
+        label: id === FEATURED_TAB ? t('screens.shop.new') : season ? t(seasonNameKey(season)) : id === SETS_TAB ? t('screens.shop.sets') : t(inventoryCategoryKey(category!.slot)) };
+    }) : [];
     renderChipRow(cats, chips, cat, 'inv-grid');
     $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
@@ -183,6 +187,38 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
     button?.focus({ preventScroll: true });
   }
+  function selectedSetBar(sets: readonly WardrobeSet[]): ItemBarView | null {
+    const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete);
+    const definition = ctx.sets?.list.find(set => set.id === selectedSet);
+    if (!p || !chosen || !definition) { selectedSet = null; return null; }
+    const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
+    if (!own) return null;
+    const status = setBuyStatus(p, { ...own, gold }, definition, ctx.query.itemSeasons?.() ?? []);
+    const button = liveButton(shopButton(status), ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
+    const money = (n: number) => t('screens.common.gold', { n });
+    const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
+    return { strip, stripLabel: t('screens.shop.setItems'),
+      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: money(chosen.price), priceShort: status.kind === 'short',
+        fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(chosen.fullPrice - chosen.price) }) },
+      button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } } };
+  }
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  let ticker: ReturnType<typeof setInterval> | undefined;
+  let disposed = false;
+  function stopCountdown(): void { if (ticker !== undefined) { clearInterval(ticker); ticker = undefined; } }
+  function syncCountdown(): void {
+    const want = !disposed && !el.hidden && !!shopTabSeason(cat) && !!ctx.query.itemSeasonRemaining;
+    if (!want) stopCountdown();
+    else if (ticker === undefined) ticker = setInterval(() => {
+      if (el.hidden || !shopTabSeason(cat)) { syncCountdown(); return; }
+      const season = shopTabSeason(cat)!;
+      if (!(ctx.query.itemSeasons?.() ?? []).includes(season)) { render(); return; }
+      $('inv-countdown').textContent = countdownLabel(season);
+    }, 1000);
+  }
+  const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
+  visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  function dispose(): void { disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); }
   function render(): void {
     const active = document.activeElement;
     const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
@@ -190,22 +226,33 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
-    const sets = ownedSets();
-    if (cat === SETS_TAB && !sets.length) cat = visibleCategories()[0];
+    const seasons = ctx.query.itemSeasons?.() ?? [];
+    const tabs = wardrobeTabs(p, seasons, ctx.newUpTo);
+    let changedTab = false;
+    if (!tabs.includes(cat)) {
+      changedTab = true;
+      dropPreview(); picked = null; selectedSet = null;
+      const prior = shownTabs.indexOf(cat);
+      cat = shopTabSeason(cat) ? (prior < 0 ? undefined : shownTabs.slice(prior + 1).find(id => tabs.includes(id))) ?? SETS_TAB : wardrobeStartTab(seasons, ctx.newUpTo);
+    }
+    shownTabs = tabs;
+    const sets = setSections();
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
-      renderItemBar($('inv-foot'), null, BAR_IDS); footAction = null;
-      renderChips(true);
-      $('inv-grid').innerHTML = sets.map(sec => `<h2 class="shop-sec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
+      renderItemBar($('inv-foot'), selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
+      renderChips();
+      $('inv-grid').innerHTML = sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(setCardHtml).join('')}`).join('');
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
-      sizeGrid();
+      if (barButton === 'inv-buy' && selectedSet) $opt('inv-buy')?.focus({ preventScroll: true });
+      if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
+      sizeGrid(); syncCountdown();
       return;
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
     const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
-    const view = inventoryView({ profile: p, stats: own && { ...own, gold }, category: cat, picked, preview }, inventoryLabels());
+    const view = inventoryView({ profile: p, stats: own && { ...own, gold }, category: cat, picked, preview, seasons, newUpTo: ctx.newUpTo }, inventoryLabels());
     $('inv-gold').textContent = String(gold);
     legend.render();
     const { barTile, variants } = view;
@@ -220,17 +267,19 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       footAction = { id: b.actionId, action: b.action };
     }
     renderItemBar($('inv-foot'), barView, BAR_IDS);
-    renderChips(sets.length > 0);
+    renderChips();
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
-    $('inv-grid').innerHTML = none + view.tiles.map(tileHtml).join('');
+    const season = shopTabSeason(cat);
+    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     // The bar is rebuilt on every render (#1683): a render that keeps the trial item (a gold change, a pending purchase) gives
     // keyboard and pad focus back to the same button.
     if (restoreOrigin && preview) $opt(barButton)?.focus({ preventScroll: true });
-    sizeGrid();
+    if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
+    sizeGrid(); syncCountdown();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
   function revealPickedSwatch(strip: HTMLElement): void {
@@ -263,18 +312,19 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       }
     }
   }
-  new ResizeObserver(sizeGrid).observe($('inv-grid'));
+  const resizeObserver = new ResizeObserver(sizeGrid);
+  resizeObserver.observe($('inv-grid'));
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(options?: WardrobeOpenOptions): void {
-    cat = tabOf(options?.tab) ?? visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    cat = tabOf(options?.tab) ?? visibleCategories()[0]; selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
     revealActiveChip($('inv-cats'));
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
   function selectTab(next: InventoryTab): void {
-    dropPreview(); picked = null; cat = next; render();
+    dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' || cat === SETS_TAB ? 'body' : 'head');
   }
@@ -305,6 +355,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
     if (cat === SETS_TAB) {
       const id = b.dataset.wearSet;
+      if (b.dataset.buySet) { selectedSet = b.dataset.buySet; render(); focusTile(tileFocus(b)); return; }
       if (id && ctx.sets) { ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
       return;
     }
@@ -312,7 +363,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
       const skin = previewSkin(p.skin);
-      const tile = tilesFor(cat, { ...p, skin }).find(t => t.part === b.dataset.part); if (!tile) return;
+      const tile = tilesFor(cat, { ...p, skin, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo }).find(t => t.part === b.dataset.part); if (!tile) return;
       // A first tap on a worn tile with variants only opens its bar; taking it off needs the None tile or a second tap (#671).
       const opens = !b.dataset.id && variantBarFor(tile) !== null && tile.worn && picked !== tile.part;
       if (!b.dataset.id) picked = variantBarFor(tile) ? tile.part : null;
@@ -339,6 +390,19 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     else if (closestTarget(e, '.item-bar-strip button')) onPick(e);
   });
   function onFoot(): void {
+    const seasons = ctx.query.itemSeasons?.() ?? [];
+    // Calendar changes can arrive between ticks and a click; discard the trial before any purchase.
+    if (s.profile && !wardrobeTabs(s.profile, seasons, ctx.newUpTo).includes(cat)) { render(); return; }
+    if (cat === SETS_TAB) {
+      const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
+      if (!p || !set || !ctx.sets?.buySet) return;
+      const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
+      if (!own || setBuyStatus(p, { ...own, gold }, set, seasons).kind !== 'buyable') return;
+      const button = liveButton({ label: '', disabled: false }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
+      if (button.disabled) return;
+      runPurchase(ctx.sets.buySet(set.id), { pending: () => render(), done: () => { render(); focusTile({ part: `set:${set.id}` }); } });
+      return;
+    }
     const act = footAction; if (!act) return;
     if (act.action === 'equip') {
       // The only place an owned item is worn: selecting it before only previewed it (#1237).
@@ -358,7 +422,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     runPurchase(a.buyItem(id), { pending: () => render(), done: finish });   // the button shows "Buying…" until the server answers
   }
   function close(): void {
-    dropPreview(); a.focusMenuFigure(false); ctx.home.to('m-step1');
+    dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
   // The drawer owns gestures that start in it. Close only after an outside tap
@@ -383,5 +447,5 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) $('inv-back').click();
   }, true);
   applyI18n(el);
-  return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
+  return { el, def: INVENTORY_DEF, render, show, dispose, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
 }

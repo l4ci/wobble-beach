@@ -40,6 +40,8 @@ export const caseDecls = [
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
+  kase('wardrobe-seasonal', 'winter-tab', 'countdown', 'owned', 'unowned', 'preview', 'bought'),
+  kase('wardrobe-season-overlap', 'season-tabs', 'winter-isolated', 'christmas-isolated'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),
   kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'),

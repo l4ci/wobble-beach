@@ -1,3 +1,5 @@
+import type { InventoryPorts } from '../../../src/ui/screens/inventory';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { featuredShop } from '../../../src/profile/shop';
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +15,7 @@ import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
 
+vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };
@@ -249,7 +252,7 @@ describe('ball inventory', () => {
 });
 
 
-function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }) {
+function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const node = () => {
     const own = new Map<string, (event: unknown) => void>();
     return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
@@ -268,13 +271,15 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
   const ctx = { ...economy ? { economy } : {}, session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
-    profileActions: { equip, unequip, preview, clearPreview, setColor } } as unknown as UiContext;
+    profileActions: { equip, unequip, preview, clearPreview, setColor }, ...extra } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
   if (pick) get('inv-cats').fire(target({ chip: pick }));
   // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.
   const press = (id: string) => get('inv-foot').fire({ target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
-  return { screen, get, live, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })),
+  return { screen, get, live, profile, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })),
+    tapSet: (id: string, complete = false) => get('inv-grid').fire(target(complete ? { wearSet: id } : { buySet: id })),
+    select: (id: string) => get('inv-cats').fire(target({ chip: id })),
     no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, setColor, buyItem };
 }
 /** Reads the wardrobe's selected-item bar from its markup: the strip, the primary button and Cancel. */
@@ -288,7 +293,7 @@ function barOf(html: string) {
     noHidden: !!no && no[1]!.includes('style="visibility:hidden"'),
   };
 }
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
@@ -496,4 +501,132 @@ it('New keeps owned release items available to wear through the wardrobe bar (#2
   m.buy();
   expect(m.equip).toHaveBeenCalledWith(item.id);
   expect(m.buyItem).not.toHaveBeenCalled();
+});
+
+
+it('season expiry clears its trial, falls through to the next active season, and stops its ticker when hidden (#2296)', () => {
+  vi.useFakeTimers();
+  let seasons: ('christmas' | 'winter')[] = ['christmas', 'winter'];
+  let remaining = 120000;
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    query: { blobColor: () => 'Orange', itemSeasons: () => seasons, itemSeasonRemaining: () => remaining },
+  });
+  m.screen.show({ tab: 'seasonal:christmas' });
+  expect(m.grid.innerHTML).toContain('inv-countdown');
+  m.tap('treestar');
+  expect(m.preview).toHaveBeenCalledWith('treestar');
+  seasons = ['winter']; remaining = 119000;
+  vi.advanceTimersByTime(1000);
+  expect(m.clearPreview).toHaveBeenCalledOnce();
+  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasonal:winter"/);
+  m.buy();
+  expect(m.buyItem).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  expect(m.get('inv-countdown').textContent).toContain('00:01:59');
+  m.screen.el.hidden = true;
+  vi.advanceTimersByTime(1000);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('Sets selects an incomplete set in the canonical purchase bar and keeps complete sets wearable (#2296)', () => {
+  const chef = COSMETIC_SETS.find(s => s.id === 'chef')!;
+  const buySet = vi.fn(() => true), equipSet = vi.fn();
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, {
+    sets: { list: [chef], buySet, equipSet },
+  });
+  m.screen.show({ tab: 'sets' });
+  expect(m.grid.innerHTML).toContain('data-buy-set="chef"');
+  m.tapSet('chef');
+  expect(m.bar()).toMatchObject({ label: 'Kaufen', disabled: false });
+  buySet.mockImplementation(() => { m.profile.inventory.push(...chef.items); return true; });
+  m.buy();
+  expect(buySet).toHaveBeenCalledWith('chef');
+  expect(m.grid.innerHTML).toContain('data-wear-set="chef"');
+  m.tapSet('chef', true);
+  expect(equipSet).toHaveBeenCalledWith('chef');
+
+});
+
+it('no New release opens the first active season, then Sets when none are active (#2296)', () => {
+  const winter = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    newUpTo: '0.0.0', query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'] },
+  });
+  winter.screen.show({ tab: 'featured' });
+  expect(winter.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="seasonal:winter"/);
+  expect(winter.cats.innerHTML).not.toContain('data-chip="featured"');
+  const none = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, { newUpTo: '0.0.0' });
+  none.screen.show({ tab: 'featured' });
+  expect(none.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="sets"/);
+});
+
+it('rechecks the calendar at Buy even without a countdown ticker (#2296)', () => {
+  let seasons: ('winter')[] = ['winter'];
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
+  });
+  m.screen.show({ tab: 'seasonal:winter' });
+  m.tap('santahat');
+  seasons = [];
+  m.buy();
+  expect(m.buyItem).not.toHaveBeenCalled();
+  expect(m.clearPreview).toHaveBeenCalledOnce();
+  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="sets"/);
+});
+
+it('disposes the season timer and prevents later renders from restarting it (#2296)', () => {
+  vi.useFakeTimers();
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'], itemSeasonRemaining: () => 60000 },
+  });
+  m.screen.show({ tab: 'seasonal:winter' });
+  expect(vi.getTimerCount()).toBe(1);
+  m.screen.dispose();
+  expect(vi.getTimerCount()).toBe(0);
+  m.screen.render();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('expiry of the last season selects Sets instead of an earlier active season (#2296)', () => {
+  vi.useFakeTimers();
+  let seasons: ('christmas' | 'winter')[] = ['christmas', 'winter'];
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    query: { blobColor: () => 'Orange', itemSeasons: () => seasons, itemSeasonRemaining: () => 60000 },
+  });
+  m.screen.show({ tab: 'seasonal:winter' });
+  seasons = ['christmas'];
+  vi.advanceTimersByTime(1000);
+  expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="sets"/);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+
+it.each([
+  { mode: 'live' as const, gold: 0 },
+  { mode: 'offline' as const, gold: 10000 },
+  { mode: 'live' as const, gold: 10000, busy: true },
+])('Sets keeps its purchase disabled for $mode/$gold/busy=$busy (#2296)', live => {
+  const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
+  const buySet = vi.fn(() => true);
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, live, {
+    sets: { list: [chef], buySet, equipSet() {} },
+  });
+  m.screen.show({ tab: 'sets' });
+  m.tapSet('chef');
+  expect(m.bar().disabled).toBe(true);
+  m.buy();
+  expect(buySet).not.toHaveBeenCalled();
+});
+
+it('Sets keeps an out-of-season incomplete set visible and refuses its purchase (#2296)', () => {
+  const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
+  const buySet = vi.fn(() => true);
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, {
+    sets: { list: [santa], buySet, equipSet() {} },
+  });
+  m.screen.show({ tab: 'sets' });
+  expect(m.grid.innerHTML).toContain('data-buy-set="santa"');
+  m.tapSet('santa');
+  expect(m.bar().disabled).toBe(true);
+  m.buy();
+  expect(buySet).not.toHaveBeenCalled();
 });

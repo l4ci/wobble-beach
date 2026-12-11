@@ -359,3 +359,9 @@
 
 /* Preserve clearance when the nested wardrobe scrollers align a control to the bottom. */
 #m-inventory button{scroll-margin-bottom:env(safe-area-inset-bottom)}
+
+  .inv-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .inv-setsec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
+  .inv-setsec:first-child{margin-top:0}
+  .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .inv-set-prices s{color:var(--text-hint)}
