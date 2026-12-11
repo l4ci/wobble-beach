@@ -61,8 +61,11 @@ export const caseDecls = [
   kase('item-bar', ...ITEM_BAR_STATES),
   ...['in-season', 'out-of-season', 'owned'].map(state => kase(`wardrobe-present-${state}`, `present-${state}`)),
   kase('wardrobe-sets', 'set-with-colour', 'set-with-ball', 'wardrobe-sets-chip', 'set-card-parts', 'set-incomplete', 'set-complete-mark', 'set-worn', 'wardrobe-set-sections', 'set-cards', 'set-price', 'set-categories'),
-  ...['wardrobe-set-bar-some-owned', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending'].map(id => kase(id, 'set-selected')),
-  kase('wardrobe-all-owned', 'owned-kept'),
+  ...['wardrobe-set-bar-some-owned', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending'].map(id => kase(id, 'set-selected')),
+  kase('wardrobe-sets-incomplete', 'set-selected', 'positive-card', 'positive-bar'),
+  kase('wardrobe-all-owned', 'owned-kept', 'all-set-cards'),
+  kase('wardrobe-sets-owned-out-of-season', 'partial-retained', 'unowned-hidden', 'complete-wear', 'complete-worn'),
+  kase('wardrobe-sets-zero-saving', 'zero-card', 'zero-bar'),
   kase('wardrobe-no-new', 'no-new'),
   kase('wardrobe-no-new-season', 'no-new')
 ];
@@ -112,7 +115,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at('src/ui/cosmetic-tiles.ts', 'registry:CATEGORY_TABS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   // Every set renders through the one set card; the December case shows the winter and permanent sets (#1686).
-  ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set', ['set-cards', 'set-price'], ['wardrobe-sets'])),
+  ...COSMETIC_SETS.map(({ id }) => at('src/data/cosmetic-sets.ts', `registry:COSMETIC_SETS.${id}`, 'cosmetic set, visible through ownership in every season', ['all-set-cards'], ['wardrobe-all-owned'])),
   // #1734: every category has a heading in the December case, where a set of each is on sale.
   ...SET_CATEGORIES.map(id => at('src/data/cosmetic-sets.ts', `registry:SET_CATEGORIES.${id}`, 'set category heading', ['set-categories'], ['wardrobe-sets'])),
   ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),

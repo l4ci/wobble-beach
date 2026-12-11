@@ -636,7 +636,7 @@ const SETS_OWNED = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfi
 const wardrobeSetCases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-sets'), title: 'Wardrobe · Sets · complete and incomplete',
-    description: `Every set appears under its category. Complete Santa, Elf, Snowman and Sandcastle sets can be worn; incomplete sets can be tried and bought. Seasonal sets stay visible when unavailable. ${NOTE}`,
+    description: `Permanent and current Winter sets appear under their categories. Complete Santa, Elf, Snowman and Sandcastle sets can be worn; available incomplete sets can be bought. Unowned sets of other seasons stay hidden. ${NOTE}`,
     expectations: [
       { state: 'set-with-colour', selector: invSet('snowman', ' canvas[data-set-thumb*="color:Schneemann"]') },
       { state: 'set-with-colour', selector: invSet('snowman', ' > span.sr-only'), text: partSpoken('color:Schneemann', true) },
@@ -658,22 +658,58 @@ const wardrobeSetCases: LibraryCase[] = [
     { id: 'wardrobe-set-bar-some-owned', title: 'some set parts owned', seasons: ['winter'], owned: ['santabeard'], gold: 1000, select: 'set:santa' },
     { id: 'wardrobe-sets-incomplete', title: 'no complete set', seasons: ['winter'], owned: ['santabeard'], gold: 1000 },
     { id: 'wardrobe-sets-too-expensive', title: 'too little gold', seasons: ['winter'], owned: [], gold: 50 },
-    { id: 'wardrobe-sets-out-of-season', title: 'unavailable seasonal sets', seasons: [], owned: [], gold: 1000 },
+    { id: 'wardrobe-sets-out-of-season', title: 'permanent sets outside seasonal windows', seasons: [], owned: [], gold: 1000, select: 'set:chef' },
     { id: 'wardrobe-sets-buy-pending', title: 'purchase pending', seasons: ['winter'], owned: [], gold: 1000, live: { mode: 'live', busy: true } },
   ].map(options => ({
     ...invMeta, ...decl(options.id), title: `Wardrobe · Sets · ${options.title}`,
     description: `Merged Sets uses the canonical set card and shared selected-item bar. ${NOTE}`,
-    expectations: [{ state: 'set-selected', selector: '#inv-foot:not([hidden]) #inv-buy[data-buy-set]'  }],
+    expectations: [{ state: 'set-selected', selector: '#inv-foot:not([hidden]) #inv-buy[data-buy-set]' },
+      ...options.id === 'wardrobe-sets-incomplete' ? [
+        { state: 'positive-card', selector: invSet('elf', ' .inv-set-prices s') },
+        { state: 'positive-bar', selector: '#inv-foot .item-foot-save' },
+      ] : [],
+    ],
     mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { ...options, seasons: options.seasons as ('winter')[], tab: 'sets', select: options.select ?? 'set:elf', live: options.live as { mode: 'live'; busy: boolean } | undefined }),
   })),
   {
     ...invMeta, ...decl('wardrobe-all-owned'), title: 'Wardrobe · all owned',
     description: `New retains every owned item, and Sets retains every complete set. ${NOTE}`,
-    expectations: [{ state: 'owned-kept', selector: '#inv-grid .inv-tile:not(.locked)', absent: '#inv-grid .inv-tile.locked' }],
+    expectations: [{ state: 'owned-kept', selector: '#inv-grid .inv-tile:not(.locked)', absent: '#inv-grid .inv-tile.locked' },
+      { state: 'all-set-cards', selector: '#inv-grid .inv-set.complete', act: () => click('#inv-cats [data-chip="sets"]') },
+      ...COSMETIC_SETS.map(set => ({ state: 'all-set-cards', selector: invSet(set.id, '.complete') })),
+    ],
     async mount(fixture) {
       const [{ ITEMS, COLOR_ITEMS }, { BALL_ITEMS }] = await Promise.all([import('../../../src/data/items'), import('../../../src/data/balls')]);
       const ids = [...ITEMS, ...COLOR_ITEMS, ...BALL_ITEMS].map(item => item.id);
       await mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'featured', owned: ids });
+    },
+  },
+  {
+    ...invMeta, ...decl('wardrobe-sets-owned-out-of-season'), title: 'Wardrobe · Sets · owned outside their season',
+    description: `A partly owned Santa set remains visible outside Winter, without price or Buy; the complete Elf set can still be worn. Other unowned seasonal sets stay hidden. ${NOTE}`,
+    expectations: [
+      { state: 'partial-retained', selector: invSet('santa', ':not(.complete)'), absent: `${invSet('santa')} button, ${invSet('santa')} .inv-set-prices` },
+      { state: 'unowned-hidden', selector: invSet('chef'), absent: invSet('snowman') },
+      { state: 'complete-wear', selector: invSet('elf', ' [data-wear-set="elf"]') },
+      { state: 'complete-worn', selector: invSet('elf', '.on'), act: () => click('[data-wear-set="elf"]') },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: [], tab: 'sets', owned: ['santabeard', 'elfhat', 'elfoutfit'] }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-sets-zero-saving'), title: 'Wardrobe · Sets · zero saving',
+    description: `A fixture-only Chef definition contains the real free Bumps item, with an empty inventory. The canonical offer and renderer show a zero price without a struck-through price or saving. Purchase and equipment ports are disabled for this pricing specimen. ${NOTE}`,
+    expectations: [
+      { state: 'zero-card', selector: invSet('chef', ' .inv-set-prices'), absent: `${invSet('chef')} s` },
+      { state: 'zero-bar', selector: '#inv-foot:not([hidden]) .item-foot-price', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
+    ],
+    async mount(fixture) {
+      const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, inventory: [], gold: 500 })]);
+      const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
+      const screen = mountInventory(cardRoot(), { ...model.ctx,
+        query: { ...model.ctx.query, itemSeasons: () => [] },
+        sets: { list: [{ ...chef, items: ['bumps'] }], equipSet() { throw new Error('Pricing specimen has no equipment action'); } },
+      });
+      model.ctx.router.register(screen.def, screen.el); screen.show({ tab: 'sets' });
     },
   },
   ...[false, true].map(winter => ({

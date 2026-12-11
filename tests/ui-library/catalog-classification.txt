@@ -371,3 +371,5 @@ wardrobe-all-owned composition
 wardrobe-no-new composition
 wardrobe-no-new-season composition
 wardrobe-set-bar-some-owned composition
+wardrobe-sets-owned-out-of-season composition
+wardrobe-sets-zero-saving composition

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openCase } from './open-case';
+import { setSeason } from '../../src/profile/cosmetic-sets';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../src/data/cosmetic-sets';
 
 async function open(page: Page, id: string, viewport = '390x844') {
@@ -7,14 +8,21 @@ async function open(page: Page, id: string, viewport = '390x844') {
   return openCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
+const winterSets = COSMETIC_SETS.filter(set => !setSeason(set) || setSeason(set) === 'winter');
+const permanentSets = COSMETIC_SETS.filter(set => !setSeason(set));
+const winterCategories = SET_CATEGORIES.filter(category => winterSets.some(set => set.category === category));
+const winterHeadings = [...winterCategories.filter(category => category === 'holidays'), ...winterCategories.filter(category => category !== 'holidays')];
+
 for (const viewport of ['320x568', '390x844', '1280x800']) {
-  test(`all Sets stay visible, grouped, with one dressed thumbnail at ${viewport}`, async ({ page }) => {
+  test(`current and permanent Sets stay grouped, with one dressed thumbnail at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'wardrobe-sets', viewport);
-    await expect(frame.locator('#inv-grid .inv-set')).toHaveCount(COSMETIC_SETS.length);
+    await expect(frame.locator('#inv-grid .inv-set')).toHaveCount(winterSets.length);
     await expect(frame.locator('#inv-grid .inv-set.complete')).toHaveCount(4);
+    for (const id of ['santa', 'elf', 'snowman']) await expect(frame.locator(`.inv-set[data-set="${id}"]`)).toHaveCount(1);
+    await expect(frame.locator('.inv-set[data-set="mummy"]')).toHaveCount(0);
     await expect(frame.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
     const headings = await frame.locator('#inv-grid > .inv-setsec').evaluateAll(els => els.map(el => el.id.replace('inv-setsec-', '')));
-    expect(headings).toEqual(['holidays', ...SET_CATEGORIES.filter(id => id !== 'holidays')]);
+    expect(headings).toEqual(winterHeadings);
     const santa = frame.locator('.inv-set[data-set="santa"]');
     await expect(santa.locator('canvas')).toHaveCount(1);
     await expect(santa.locator('canvas')).toHaveAttribute('data-set-thumb', 'santahat santabeard santaoutfit');
@@ -62,10 +70,10 @@ test('complete sets wear their whole look and reset uncovered slots', async ({ p
   }
 });
 
-for (const id of ['wardrobe-sets-too-expensive', 'wardrobe-sets-buy-pending', 'wardrobe-sets-out-of-season']) {
-  test(`${id} blocks unavailable purchases while keeping every set`, async ({ page }) => {
+for (const id of ['wardrobe-sets-too-expensive', 'wardrobe-sets-buy-pending']) {
+  test(`${id} blocks unavailable purchases while retaining current sets`, async ({ page }) => {
     const frame = await open(page, id);
-    await expect(frame.locator('#inv-grid .inv-set')).toHaveCount(COSMETIC_SETS.length);
+    await expect(frame.locator('#inv-grid .inv-set')).toHaveCount(winterSets.length);
     await expect(frame.locator('#inv-buy')).toBeDisabled();
     if (id.endsWith('too-expensive')) await expect(frame.locator('#inv-foot .item-bar-earning')).toBeVisible();
   });
@@ -95,7 +103,7 @@ test('rarity legend exposes every live tier as executable wardrobe states', asyn
   await expect(page.frameLocator('iframe').locator('.rarity-help-row')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
 });
 
-for (const id of ['wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-set-bar-some-owned', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season']) {
+for (const id of ['wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-set-bar-some-owned', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-owned-out-of-season', 'wardrobe-sets-zero-saving', 'wardrobe-sets-buy-pending', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season']) {
   test(`${id} verifies every declared state`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     await openCase(page, id, { query: '&viewport=390x844' });
@@ -140,4 +148,47 @@ test('free and level items have no rarity tier; paid tiers translate', async ({ 
   frame = await openCase(page, 'wardrobe-owned', { query: '&verify=off&locale=en' });
   await expect(frame.locator('#inv-grid [data-part="beret"]')).toHaveAccessibleName(/, Pebble\b/);
   await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
+});
+
+
+test('unowned seasonal sets stay hidden outside their season', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-sets-out-of-season');
+  await expect(frame.locator('#inv-grid .inv-set')).toHaveCount(permanentSets.length);
+  for (const id of ['santa', 'elf', 'snowman', 'mummy']) await expect(frame.locator(`.inv-set[data-set="${id}"]`)).toHaveCount(0);
+  await expect(frame.locator('[data-buy-set="chef"]').first()).toBeVisible();
+  await expect(frame.locator('#inv-buy')).toBeEnabled();
+});
+
+for (const viewport of ['320x568', '1280x800']) test(`owned seasonal sets outside their season retain a static partial card and complete Wear at ${viewport}`, async ({ page }) => {
+  const frame = await open(page, 'wardrobe-sets-owned-out-of-season', viewport);
+  const santa = frame.locator('.inv-set[data-set="santa"]');
+  await expect(santa).toBeVisible();
+  await expect(santa).not.toHaveClass(/complete/);
+  await expect(santa.locator('button, [data-buy-set], .inv-set-prices')).toHaveCount(0);
+  await expect(santa).not.toContainText('Gold');
+  const preview = santa.locator('div.inv-main');
+  await expect(preview).toHaveCSS('cursor', 'default');
+  await preview.hover();
+  await page.mouse.down();
+  try {
+    await expect.poll(() => preview.evaluate(el => el.matches(':active'))).toBe(true);
+    await expect(preview).toHaveCSS('transform', 'none');
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(frame.locator('.inv-set[data-set="snowman"]')).toHaveCount(0);
+  await frame.locator('[data-wear-set="elf"]').click();
+  await expect(frame.locator('.inv-set[data-set="elf"]')).toHaveClass(/\bon\b/);
+  await expect(frame.locator('#inv-foot')).toBeHidden();
+  expect(await frame.locator('#inv-grid').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+for (const zero of [false, true]) test(`set card and bar render ${zero ? 'zero' : 'positive'} saving metadata`, async ({ page }) => {
+  const frame = await open(page, zero ? 'wardrobe-sets-zero-saving' : 'wardrobe-sets-incomplete');
+  const id = zero ? 'chef' : 'elf';
+  await expect(frame.locator(`.inv-set[data-set="${id}"] .inv-set-prices s`)).toHaveCount(zero ? 0 : 1);
+  if (zero) await frame.locator(`[data-buy-set="${id}"]`).click();
+  await expect(frame.locator('#inv-foot')).toBeVisible();
+  await expect(frame.locator('#inv-foot .item-foot-full, #inv-foot .item-foot-save')).toHaveCount(zero ? 0 : 2);
+  if (zero) await expect(frame.locator('#inv-foot .item-foot-price')).toHaveText('0 Gold');
 });
