@@ -19,14 +19,14 @@ async function settle(page: Page) {
   await waitForRealFrames(page, 2);
   await page.evaluate(() => window.__tick(30));
 }
-async function boot(page: Page) {
+async function boot(page: Page, lazy = false) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' }, () => {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons };
     Object.assign(window, { cameraPad: pad });
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
   });
-  await page.goto('/dist/index.html?wbdebug=1');
+  await page.goto(`/dist/index.html?wbdebug=1${lazy ? '&wblazy=1' : ''}`);
   await expectBooted(page);
   await settle(page);
 }
@@ -37,8 +37,8 @@ async function padTap(page: Page, button: number) {
     pad.buttons[button] = { pressed: false, value: 0 }; window.__tick(2);
   }, button);
 }
-for (const menu of MENUS) test(`${menu.name} keeps the home camera through keyboard/pad entry, reload and sibling navigation @desktop @mobile`, async ({ page }) => {
-  await boot(page);
+for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} ${lazy ? 'lazy ' : ''}keeps the home camera through keyboard/pad entry, reload and sibling navigation @desktop @mobile`, async ({ page }) => {
+  await boot(page, lazy);
   const home = (await camera(page)).cur;
   await page.locator(menu.button).focus();
   await page.keyboard.press('Enter');
