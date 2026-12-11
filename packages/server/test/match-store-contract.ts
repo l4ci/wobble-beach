@@ -357,6 +357,25 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'pd2')).toMatchObject({ status: 'void', reason: 'diverged' });
     });
 
+    it('2222 the sweep settles the earliest-due ticket first, not the first-issued; equal due times go by ticket id', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-sweep-order');
+      // Issue order sd-late, sd-early, te-b, te-a. A finished log at `now` is due at now + 90 s (its objection end).
+      for (const [id, now] of [['sd-late', 400], ['sd-early', 300], ['te-b', 500], ['te-a', 500]] as const) {
+        await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
+        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        expect(await m.checkpoint(b, bd, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
+        expect(await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+      }
+      const state = async () => Object.fromEntries(await Promise.all(['sd-late', 'sd-early', 'te-b', 'te-a'].map(async id => [id, (await m.read(f.proof, f.device, id))?.status])));
+      expect(await m.settleDue(500 + 90_000, 1, 'v1')).toBe(1);
+      expect(await state()).toEqual({ 'sd-late': 'open', 'sd-early': 'settled', 'te-b': 'open', 'te-a': 'open' });
+      expect(await m.settleDue(500 + 90_000, 1, 'v1')).toBe(1);
+      expect(await state()).toEqual({ 'sd-late': 'settled', 'sd-early': 'settled', 'te-b': 'open', 'te-a': 'open' });
+      expect(await m.settleDue(500 + 90_000, 1, 'v1')).toBe(1);
+      expect(await state()).toEqual({ 'sd-late': 'settled', 'sd-early': 'settled', 'te-b': 'open', 'te-a': 'settled' });
+    });
+
     it('records the join time, presence and the receipt marker; a refused log clears the marker and leaves the ticket open', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');

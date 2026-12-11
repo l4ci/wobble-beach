@@ -15,12 +15,20 @@ export type ClosingEffect =
    * A settled career ticket (#1725), after `write-ticket` so the closing ticket counts: books the first-win gold the profile
    * earned and was not paid, only while the economy is live. A loss books no gold of its own; an earlier win's waiting gold still goes.
    */
-  | { kind: 'career' };
+  | { kind: 'career' }
+  /**
+   * The invite reward check of the booked seats (#1703, `payoutIfDue`), the LAST effect of a settlement that booked: the reward
+   * rows follow the match, streak and career rows of the closing in both stores (#2239). It is never part of the settlement:
+   * PostgreSQL runs it after COMMIT in a transaction of its own, because the inviter holds no seat of the ticket and its rows lie
+   * outside the ticket's lock order; memory has no transaction and runs it in place. A fault is logged and closes nothing back.
+   */
+  | { kind: 'referral'; accounts: string[] };
 
 /**
  * The policy of one ticket write. Prepare its ending count first, then pass the pair INCLUDING that ending to `effects`.
  * PostgreSQL prepares the count in its transaction; memory stages it until `write-ticket`, so a failed rating publishes
- * neither the ticket nor its count. The returned effects are data: the adapters supply only their storage operations.
+ * neither the ticket nor its count. The returned effects are data, in the order both stores run them: the adapters supply only
+ * their storage operations (#2239). PostgreSQL defers `log` and `referral` until after COMMIT, keeping their relative order.
  * `openedAt` is the caller's open epoch timestamp, held stable through closing; each reward effect carries its own eligibility.
  */
 export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits, openedAt: number | null = null) {
@@ -39,6 +47,7 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
         // Preopen seats credit neither store. Each effect carries the decision, independent of the credit order.
         for (const kind of ['progress', 'quests'] as const) effects.push({ kind, result: p.result, held: preopen ? [true, true] : held });
         if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });
+        effects.push({ kind: 'referral', accounts: [...new Set([t.accountId, t.opponentAccountId].filter((a): a is string => a !== null))] });
       }
       return effects;
     },

@@ -52,8 +52,12 @@ async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
   const read = (headers: Record<string, string>) => app.inject({ url: '/v4/account/referrals', headers });
   const invitation = (code: string, bearer?: string) => app.inject({ url: `/v4/referral/invitation/${code}`, headers: bearer ? { authorization: `Bearer ${bearer}` } : {} });
   const seen = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/v4/account/referrals/seen', headers, payload: {} });
-  /** Books one settled bot match of the account's profile `p1`. */
-  const play = (who: Who) => { const id = `t${++tickets}`; ledger.book(ticket(id, who.proof.accountId, 'p1', now - 1000), result(id), now, null, null); };
+  /** Books one settled bot match of the account's profile `p1`, then runs the closing's `referral` step. */
+  const play = (who: Who) => {
+    const id = `t${++tickets}`;
+    ledger.book(ticket(id, who.proof.accountId, 'p1', now - 1000), result(id), now, null, null);
+    store.referrals.payoutNow(who.proof.accountId, now);
+  };
   const remove = async (who: Who) => {
     await app.inject({ method: 'POST', url: '/account/delete-link', headers: who.headers, payload: {} });
     const token = links.at(-1)!.split('=')[1]!.split('&')[0]!;

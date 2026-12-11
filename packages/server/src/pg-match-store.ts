@@ -163,16 +163,15 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
       case 'hold': await holdSettled(client, t, at); break;
       case 'write-ticket': await persistPatch(client, t, p, now); break;
       case 'log': after.push(() => logRatingSkip(t, effect.why)); break;
-      case 'book':
-        await bookSettled(client, t, effect.result, at, idle, effect.held, effect.preopen);
-        if (after.booked) {
-          const booked = after.booked, accounts = [...new Set([t.accountId, t.opponentAccountId].filter((a): a is string => a !== null))];
-          after.push(() => booked(accounts, at).then(() => undefined, (e: unknown) => console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`)));
-        }
-        break;
+      case 'book': await bookSettled(client, t, effect.result, at, idle, effect.held, effect.preopen); break;
       case 'quests': await creditQuests(client, t, effect.result, at, effect.held); break;
       case 'progress': await creditProgress(client, t, effect.result, at, idle, effect.held); break;
       case 'career': await bookCareer(client, t, at, after.isLive); break;
+      case 'referral': {
+        const booked = after.booked;
+        if (booked) after.push(() => booked(effect.accounts, at).then(() => undefined, (e: unknown) => console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`)));
+        break;
+      }
     }
   }
 }
@@ -353,12 +352,12 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       // Tickets with a seat inside a pending account deletion are left out of the selection (the `settleDue` contract), so they
-      // never starve the others; so are the tickets the sweep gave up (`sweepFailures`).
+      // never starve the others; so are the tickets the sweep gave up (`sweepFailures`). Order: `sweepOrder` of the memory twin.
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND ${liveAccount('t.account_id')} AND ${liveAccount('t.opponent_account_id')}
           AND t.id <> ALL($3::text[])
-          ORDER BY t.due_at LIMIT $2`, [now, max, failures.givenUp()]);
+          ORDER BY t.due_at, t.id COLLATE "C" LIMIT $2`, [now, max, failures.givenUp()]);
       // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run unless `sweepFault` says it is not
       // the ticket's; `failures.skipped` logs, counts or rethrows it, as on memory.
       let n = 0;
