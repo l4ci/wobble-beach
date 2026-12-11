@@ -171,7 +171,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function renderChips(): void {
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
-    const chips = s.profile ? wardrobeTabs(s.profile, ctx.query.itemSeasons?.() ?? [], ctx.newUpTo).map((id): ChipSpec => {
+    const chips = s.profile ? wardrobeTabs(ctx.query.itemSeasons?.() ?? [], ctx.newUpTo).map((id): ChipSpec => {
       const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
       return { id, icon: id === FEATURED_TAB ? 'achievement:star' : season ? 'achievement:clock' : id === SETS_TAB ? SETS_ICON : category!.ic,
         label: id === FEATURED_TAB ? t('screens.shop.new') : season ? t(seasonNameKey(season)) : id === SETS_TAB ? t('screens.shop.sets') : t(inventoryCategoryKey(category!.slot)) };
@@ -232,7 +232,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     title();
     const p = s.profile; if (!p) return;
     const seasons = ctx.query.itemSeasons?.() ?? [];
-    const tabs = wardrobeTabs(p, seasons, ctx.newUpTo);
+    const tabs = wardrobeTabs(seasons, ctx.newUpTo);
     let changedTab = false;
     if (!tabs.includes(cat)) {
       changedTab = true;
@@ -398,7 +398,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function onFoot(): void {
     const seasons = ctx.query.itemSeasons?.() ?? [];
     // Calendar changes can arrive between ticks and a click; discard the trial before any purchase.
-    if (s.profile && !wardrobeTabs(s.profile, seasons, ctx.newUpTo).includes(cat)) { render(); return; }
+    if (s.profile && !wardrobeTabs(seasons, ctx.newUpTo).includes(cat)) { render(); return; }
     if (cat === SETS_TAB) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;

@@ -19,7 +19,7 @@ export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: strin
 }
 
 /** New, active seasons in calendar order, Sets, then the item categories. */
-export function wardrobeTabs(_profile: Profile, seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
+export function wardrobeTabs(seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
   const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
   return [...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
     ...[...new Set(seasons)].map(seasonTab), SETS_TAB,

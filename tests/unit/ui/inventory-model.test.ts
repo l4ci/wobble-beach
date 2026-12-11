@@ -169,8 +169,8 @@ describe('wardrobe New tab (#2296 T1)', () => {
   });
   it('omits New when no release has items', () => {
     const tabs = wardrobeModel.wardrobeTabs;
-    expect(tabs(profile(), [ ], '0.0.0')).not.toContain(FEATURED_TAB);
-    expect(tabs(profile(), [ ])[0]).toBe(FEATURED_TAB);
+    expect(tabs([ ], '0.0.0')).not.toContain(FEATURED_TAB);
+    expect(tabs([ ])[0]).toBe(FEATURED_TAB);
   });
 });
 
@@ -183,7 +183,7 @@ describe('wardrobe season tabs and merged sets (#2296 T2)', () => {
     expect(wardrobeModel.tilesFor('head-top', p, labels).some(tile => tile.id === 'earmuffs')).toBe(false);
   });
   it('puts active seasons in calendar order, then Sets, before the category tabs', () => {
-    expect(wardrobeModel.wardrobeTabs(profile(), ['christmas', 'winter', 'christmas']).slice(0, 5)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter', 'sets', 'color']);
+    expect(wardrobeModel.wardrobeTabs(['christmas', 'winter', 'christmas']).slice(0, 5)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter', 'sets', 'color']);
   });
   it('includes incomplete sets with the canonical missing-part price', () => {
     const sets = wardrobeSets(profile(), COSMETIC_SETS);
