@@ -16,6 +16,8 @@ const POINT_FACE_FRAMES = 85;
  * `hud` is the live object the renderer reads and is mutated in place.
  */
 export interface EffectSinks {
+  /** Confirmed contact only; app samples the post-tick match without modifying the wire events. */
+  onBallContact?(event: Extract<SimEvent, { kind: 'hit' | 'wall' | 'net' | 'point' }>): void;
   hud: HudState;
   faces: [FaceState, FaceState];
   mode(): GameMode;
@@ -23,7 +25,7 @@ export interface EffectSinks {
   blobColor(i: number): string;
   nameOf(i: number): string;
   /** Sound per event: audio/ decides pitch, length and waveform. */
-  hitSound(idx: Side, smash: boolean): void;
+  hitSound(idx: Side, smash: boolean, speed?: number): void;
   wallSound(): void;
   netSound(): void;
   /** Single whistle for a rally point that does not end a set. */
@@ -55,6 +57,7 @@ export interface EffectSinks {
 export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): void {
   const hud = s.hud;
   for (const e of events) {
+    if (e.kind === 'hit' || e.kind === 'wall' || e.kind === 'net' || e.kind === 'point') s.onBallContact?.(e);
     switch (e.kind) {
       case 'jump': s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
       case 'land': s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;

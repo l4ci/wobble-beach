@@ -1,8 +1,10 @@
 import type { Side } from '../sim/types';
 import type { PointSoundStyle } from '../config/types';
 import { audioCtx, beep, knock, noiseBurst, tone } from './context';
+import { createHitVoice } from './hit-voice';
 import { jingle, refWhistle, thump } from './sfx';
 
+const hitVoice = createHitVoice();
 const BELL_HZ = 880;
 const BUBUP_HZ = [392, 587] as const;                    // G4 → D5, rising
 const BUBUP_TRIPLET_HZ = [392, 494, 587] as const;       // G4 → B4 → D5, rising
@@ -11,9 +13,11 @@ const bubup = (ac: AudioContext, t0: number, f: number): void => tone(ac, t0, 't
 
 /** Event-named sounds for the game layer; pitch, length and waveform live here only. */
 export const gameSounds = {
-  hitSound(idx: Side, smash: boolean): void {
-    thump(smash ? (idx === 0 ? 200 : 170) : (idx === 0 ? 240 : 200));
-    const ac = audioCtx(); if (ac) noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, smash ? 0.22 : 0.10);
+  hitSound(idx: Side, smash: boolean, speed = 13.2): void {
+    const voice = hitVoice(speed);
+    const gain = voice.gain * (smash ? 1 : .7);
+    thump((smash ? (idx === 0 ? 200 : 170) : (idx === 0 ? 240 : 200)) * voice.pitch, { gain, variant: voice.variant });
+    const ac = audioCtx(); if (ac) noiseBurst(ac, ac.currentTime, 0.09, 900 * voice.pitch, 0.6, (smash ? 0.22 : 0.10) * gain);
   },
   /** Rubber bounce. */
   wallSound(): void {
