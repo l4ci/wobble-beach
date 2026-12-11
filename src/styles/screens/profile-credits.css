@@ -270,7 +270,10 @@
   .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:1rem;--inv-dots-h:calc(21px * var(--inv-scale,1))}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main{flex:1;justify-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b{line-height:1.1;min-height:2.2em}
-  .inv-scaled .inv-lock{display:block;height:var(--inv-lock-h);line-height:var(--inv-lock-h)}
+  /* A name takes at most two lines and a longer one ends in an ellipsis, in every language (maintainer, 2026-12-11).
+     The full name stays in the button text (its accessible name), the title and the item panel. */
+  .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b,.inv-scaled .inv-tile:not(.inv-set) > .inv-main .cosmetic-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block;height:var(--inv-lock-h);line-height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main:not(:has(.inv-lock))::after{content:"";flex:none;height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-dots{min-height:var(--inv-dots-h);margin-top:0;align-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set):not(:has(> .inv-dots))::after{content:"";flex:none;height:var(--inv-dots-h)}

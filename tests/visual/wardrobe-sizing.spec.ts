@@ -2,6 +2,8 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
+import { deScreens } from '../../src/i18n/lang/de/screens';
+import { esScreens } from '../../src/i18n/lang/es/screens';
 import { waitForStable } from './wait-for-state';
 
 // A real touch context covers the 44px target requirement, including tablet portrait.
@@ -166,6 +168,8 @@ async function tileSizes(page: Page, label: string): Promise<Record<string, { ti
 }
 
 // #2295: one tile size in every category on large desktops; the item count changes only rows and scroll length.
+// It runs in desktop and webkit on purpose: the tile height follows text wrapping, hyphenation and the name clamp,
+// and those differ between Chromium and WebKit (Safari).
 test('wardrobe tiles keep one size across categories on large desktops @desktop', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
   const consoleErrors = collectConsoleErrors(page);
@@ -194,3 +198,51 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
     }
   }
 });
+
+/** The inventory player in `lang`, also owning the two longest names of the #2295 review: the German suit (soft hyphens)
+ * and the Spanish costume (four words). The costume is seasonal; owning it puts it in the wardrobe out of season. */
+function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
+  const base = PRESETS.playerInventory;
+  const [profile] = JSON.parse(base['bv.profiles']) as { inventory: string[] }[];
+  return { ...base, 'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }),
+    'bv.profiles': JSON.stringify([{ ...profile, inventory: [...profile.inventory, 'lifeguardswimsuit', 'eastereggcostume'] }]) };
+}
+
+const LONG_NAMES = { de: deScreens, es: esScreens } as const;
+
+// #2295, maintainer decision 2026-12-11: a roomy tile name takes at most two lines and a longer one ends in an ellipsis,
+// so every tile keeps one height in every language. The full name stays the tile's accessible name and shows in the item panel.
+for (const lang of ['de', 'es'] as const) {
+  test(`wardrobe tiles keep one height in ${lang} on large desktops @desktop`, async ({ page }) => {
+    await seedPage(page, { preset: inventoryIn(lang), clear: true });
+    const consoleErrors = collectConsoleErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await openMenu(page, consoleErrors);
+      await page.click('#m-inv1');
+      await page.evaluate(() => document.fonts.ready);
+      const full = await tileSizes(page, `${lang} ${width}x${height}`);
+      console.log(`${lang} ${width}x${height} ${JSON.stringify(full)}`);
+      const one = Object.values(full)[0];
+      for (const [chip, size] of Object.entries(full)) {
+        expect({ tile: size.tile, height: size.height, heights: size.heights }, `${lang} ${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
+          .toEqual({ tile: one.tile, height: one.height, heights: 1 });
+      }
+      await page.click('[data-chip="body"]');
+      for (const part of ['lifeguardswimsuit', 'eastereggcostume']) {
+        const name = LONG_NAMES[lang][`screens.item.${part}` as keyof typeof LONG_NAMES[typeof lang]] as string;
+        const tile = page.locator(`#inv-grid .inv-main[data-part="${part}"]`);
+        const lines = await tile.locator('.cosmetic-name b').evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)));
+        expect(lines, `${lang} ${part} name lines at ${width}x${height}`).toBeLessThanOrEqual(2);
+        // Soft hyphens may or may not reach the accessible name; the words must.
+        const spoken = new RegExp(name.split('\u00ad').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\u00ad?'));
+        await expect(tile, `${lang} ${part} accessible name`).toHaveAccessibleName(spoken);
+        await tile.click();
+        const panel = page.locator('#inv-foot .cosmetic-name b');
+        await expect(panel).toHaveText(name);
+        expect(await panel.evaluate(b => b.scrollHeight <= b.clientHeight + 1), `${lang} ${part} full name in the item panel`).toBe(true);
+      }
+    }
+  });
+}
