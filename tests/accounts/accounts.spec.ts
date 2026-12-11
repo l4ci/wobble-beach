@@ -11,6 +11,7 @@ import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
+import { IDLE_MS } from '../../src/app/account-schedule';
 
 const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
@@ -358,9 +359,26 @@ async function renameFromMenu(page: Page, name: string): Promise<void> {
   await page.locator('#pf-back').click();
 }
 
+/** Whether the page's account save still has an upload pending. */
+const dirtyOf = (page: Page) => page.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope]?.dirty as boolean | undefined; });
+/**
+ * Runs the page's pending account timer now instead of waiting for it (#2345): the idle poll is up to IDLE_MS (15 s) away,
+ * a write waits up to 5 s after the last refresh, an offline failure backs off 30 s. Real waits of those added up past the
+ * test timeout. Each pass moves the clock by `ms`, which fires every timer due by then once, and checks `settled` briefly;
+ * a timer armed while a request was still running is fired by the next pass.
+ */
+async function syncUntil(page: Page, settled: () => Promise<void>, ms = IDLE_MS): Promise<void> {
+  await expect(async () => {
+    await page.clock.fastForward(ms);
+    await settled();
+  }).toPass({ timeout: 20_000 });
+}
+
 test('223 two browsers both edit: the second one chooses in the popup, and the chosen save wins in both', async ({ browser }) => {
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
+  // Before the first load: the account cloud's timers then run on the page clock, which runs in real time until a sync step moves it.
+  await a.clock.install(); await b.clock.install();
   try {
     const first = await a.newPage(), second = await b.newPage();
     await profile(first, 'Account A', true);
@@ -397,27 +415,28 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
       return root.accounts[root.scope].revision as number;
     });
     const selectedRevision = await accountRevision(second);
-    // Idle sync polls every 15 s; allow another 15 s for HTTP and menu hydration.
-    const idleSyncTimeout = 30_000;
-    await expect.poll(() => accountRevision(first), { timeout: idleSyncTimeout }).toBe(selectedRevision);
+    await syncUntil(first, async () => { await expect.poll(() => accountRevision(first), { timeout: 2000 }).toBe(selectedRevision); });
     await renameFromMenu(first, 'Online A');
-    await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: idleSyncTimeout });
+    // A uploads first, then B's next poll reads it.
+    await syncUntil(first, async () => { await expect.poll(() => dirtyOf(first), { timeout: 2000 }).toBe(false); });
+    await syncUntil(second, async () => { await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: 2000 }); });
     await b.setOffline(true);
     await renameFromMenu(second, 'Offline B');
     await renameFromMenu(first, 'Latest A');
     await account(first);
     // The status line already reads "Save synced" while an upload is pending, so wait for the upload itself.
-    await expect.poll(() => first.evaluate(() => { const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope]?.dirty; }), { timeout: 15_000 }).toBe(false);
+    await syncUntil(first, async () => { await expect.poll(() => dirtyOf(first), { timeout: 2000 }).toBe(false); });
     await b.setOffline(false);
-    // Both changed: B's popup offers this device (Offline B) against the account (Latest A).
-    await expect(popup).toBeVisible({ timeout: 30_000 });
+    // Both changed: B's popup offers this device (Offline B) against the account (Latest A). B's push may have failed
+    // offline, so its next refresh can be one backoff (2 × IDLE_MS) away.
+    await syncUntil(second, async () => { await expect(popup).toBeVisible({ timeout: 2000 }); }, 2 * IDLE_MS);
     await expect(popup.locator('[data-save="local"]')).toContainText('Offline B');
     await expect(popup.locator('[data-save="other"]')).toContainText('Latest A');
     await resolveConflict(second, 'local');
     await expect(second.locator('#m-profile1')).toContainText('Offline B');
     await expect(first.locator('#account-identity')).toContainText('Signed in');
     await first.locator('#pf-back').click();
-    await expect(first.locator('#m-profile1')).toContainText('Offline B', { timeout: 30_000 });
+    await syncUntil(first, async () => { await expect(first.locator('#m-profile1')).toContainText('Offline B', { timeout: 2000 }); });
   } finally { await a.close(); await b.close(); }
 });
 

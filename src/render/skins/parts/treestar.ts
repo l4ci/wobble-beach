@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** A stiff topper on a short fir tip: the star only nods. */
+const STRENGTH = 0.7;
 const FILL = '#ffd23b', EDGE = '#a2730d', SHINE = '#fff4b0', PINE = '#2f8a46', PINE_EDGE = '#17532a';
 const BAND = '#c8102e', BAND_EDGE = '#7a0a1c';
 
@@ -11,7 +14,7 @@ const BAND = '#c8102e', BAND_EDGE = '#7a0a1c';
  */
 export const treestar: SkinPart = {
   id: 'treestar',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.4);
@@ -31,16 +34,19 @@ export const treestar: SkinPart = {
       const a = -Math.PI / 2 + (k * Math.PI) / 5, d = k % 2 ? r : R;
       pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]);
     }
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); pts.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.closePath();
-    fillStroke(ctx, fill, edge);
-    // Shine facets on the facing side: per point the triangle centre–tip–next notch
-    ctx.fillStyle = SHINE;
-    ctx.beginPath();
-    for (const k of [0, 2]) {
-      ctx.moveTo(cx, cy); ctx.lineTo(pts[k]![0], pts[k]![1]); ctx.lineTo(pts[k + 1]![0], pts[k + 1]![1]); ctx.closePath();
-    }
-    ctx.fill();
+    // the star with its shine rides on the fir tip and nods around its root
+    swingPath(ctx, f, [0, -14], [cx, cy], STRENGTH, f.facing as 1 | -1).rigid(cx, cy, () => {
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); pts.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y))); ctx.closePath();
+      fillStroke(ctx, fill, edge);
+      // Shine facets on the facing side: per point the triangle centre–tip–next notch
+      ctx.fillStyle = SHINE;
+      ctx.beginPath();
+      for (const k of [0, 2]) {
+        ctx.moveTo(cx, cy); ctx.lineTo(pts[k]![0], pts[k]![1]); ctx.lineTo(pts[k + 1]![0], pts[k + 1]![1]); ctx.closePath();
+      }
+      ctx.fill();
+    });
     // Sparkles
     ctx.strokeStyle = SHINE; ctx.lineWidth = 1.2;
     ctx.beginPath();

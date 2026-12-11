@@ -239,10 +239,12 @@ describe('levelRewards', () => {
     expect(levelRewards(4, 4)).toEqual({ gold: 0, items: [] });
     expect(levelRewards(9, 3)).toEqual({ gold: 0, items: [] });
   });
-  it('doubles a milestone level above 20 and each level of a jump pays once', () => {
-    expect(levelRewards(29, 30)).toEqual({ gold: 1200, items: [] });
-    expect(levelRewards(29, 31)).toEqual({ gold: 1200 + 620, items: [] });
+  it('doubles level 45 and every tenth after, while old milestones pay normal gold', () => {
+    expect(levelRewards(29, 30)).toEqual({ gold: 600, items: [] });
+    expect(levelRewards(29, 31)).toEqual({ gold: 600 + 620, items: [] });
     expect(levelRewards(19, 20).gold).toBe(400);
+    for (const l of [30, 40, 50, 60]) expect(levelRewards(l - 1, l).gold).toBe(20 * l);
+    for (const l of [45, 55, 65]) expect(levelRewards(l - 1, l)).toEqual({ gold: 40 * l, items: [] });
   });
 });
 
@@ -253,11 +255,11 @@ describe('levelRewards milestones', () => {
     item.season = 'halloween';
     try {
       expect(levelRewards(4, 5)).toEqual({ gold: 100, items: [] });
-      expect(levelRewards(4, 10, ['winter'])).toEqual({ gold: 900, items: ['cap:gold'] });
-      expect(levelRewards(4, 10, ['winter', 'halloween'])).toEqual({ gold: 900, items: ['headband:gold', 'cap:gold'] });
-      expect(milestoneItemsUpTo(10)).toEqual(['cap:gold']);
-      expect(milestoneItemsUpTo(10, ['winter'])).toEqual(['cap:gold']);
-      expect(milestoneItemsUpTo(10, ['halloween'])).toEqual(['headband:gold', 'cap:gold']);
+      expect(levelRewards(4, 15, ['winter'])).toEqual({ gold: 2200, items: ['cap:gold'] });
+      expect(levelRewards(4, 15, ['winter', 'halloween'])).toEqual({ gold: 2200, items: ['headband:gold', 'cap:gold'] });
+      expect(milestoneItemsUpTo(15)).toEqual(['cap:gold']);
+      expect(milestoneItemsUpTo(15, ['winter'])).toEqual(['cap:gold']);
+      expect(milestoneItemsUpTo(15, ['halloween'])).toEqual(['headband:gold', 'cap:gold']);
     } finally {
       if (previous === undefined) delete item.season;
       else item.season = previous;
@@ -265,20 +267,25 @@ describe('levelRewards milestones', () => {
   });
   it('returns the milestone item of each milestone level passed', () => {
     expect(levelRewards(4, 5).items).toEqual(['headband:gold']);
-    expect(levelRewards(1, 20).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);
-    expect(levelRewards(20, 30).items).toEqual([]);
+    expect(levelRewards(1, 35).items).toEqual(['headband:gold', 'cap:gold', 'wizard:gold', 'crown:gold']);
+    expect(levelRewards(5, 14).items).toEqual([]);
+    for (const [l, id] of [[5, 'headband:gold'], [15, 'cap:gold'], [25, 'wizard:gold'], [35, 'crown:gold']] as const) {
+      expect(levelRewards(l - 1, l).items).toEqual([id]);
+      expect(milestoneItemsUpTo(l - 1)).not.toContain(id);
+    }
   });
 });
 
 describe('nextMilestone', () => {
   it('names the next milestone level with its item', () => {
     expect(nextMilestone(1)).toEqual({ level: 5, item: 'headband:gold', gold: 100 });
-    expect(nextMilestone(5)).toEqual({ level: 10, item: 'cap:gold', gold: 200 });
-    expect(nextMilestone(19)).toEqual({ level: 20, item: 'crown:gold', gold: 400 });
+    expect(nextMilestone(5)).toEqual({ level: 15, item: 'cap:gold', gold: 300 });
+    expect(nextMilestone(19)).toEqual({ level: 25, item: 'wizard:gold', gold: 500 });
   });
-  it('past level 20 it is the next tenth level with gold only', () => {
-    expect(nextMilestone(20)).toEqual({ level: 30, item: null, gold: 1200 });
-    expect(nextMilestone(35)).toEqual({ level: 40, item: null, gold: 1600 });
+  it('past level 35 it is the next level ending in 5 with double gold', () => {
+    expect(nextMilestone(25)).toEqual({ level: 35, item: 'crown:gold', gold: 700 });
+    expect(nextMilestone(35)).toEqual({ level: 45, item: null, gold: 1800 });
+    expect(nextMilestone(45)).toEqual({ level: 55, item: null, gold: 2200 });
   });
 });
 

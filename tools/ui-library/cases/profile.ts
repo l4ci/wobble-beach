@@ -175,7 +175,7 @@ export const profile: LibraryCase[] = [
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'settings', selector: '#pf-flag .flag-icon img[aria-hidden="true"]' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
       { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
       { state: 'delete-left', selector: '#m-profile .actions > #pf-delgrp.left:first-child #pf-del', absent: '#pf-stats-open' },
-    ], mount: fixture => mountProfileScreen(fixture, 'settings'),
+    ], mount: fixture => mountProfileScreen(fixture, 'settings', { xp: 1600 }),
   },
   ...boardCases,
   ...inviteCases,
@@ -375,7 +375,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
   worn: { state, selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]', also: '#inv-buy:disabled' },
   owned: { state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on' },
   'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
-  'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 10 }) },
+  'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 15 }) },
   purchase: { state, selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
 }[kind]);
 const wardrobeSizeCases: LibraryCase[] = [
@@ -439,8 +439,8 @@ const wardrobe: LibraryCase[] = [
       { state: 'bar-owned', selector: '#inv-vbar .inv-sw:not(.on):not(.dim)[aria-pressed="false"]', act: openVariantBar },
       { state: 'bar-locked', selector: '#inv-vbar .inv-sw.dim', act: openVariantBar },
       { state: 'bar-lock-price', selector: '#inv-vbar .vsw small svg[aria-hidden="true"]', act: openVariantBar },
-      // A colour that unlocks at a level shows the level in place of a price (cap:gold at level 10).
-      { state: 'bar-level-lock', selector: '#inv-vbar .vsw:has(.inv-sw[data-id="cap:gold"]) small', text: () => t('screens.inv.levelLocked', { n: 10 }), act: openVariantBar },
+      // A colour that unlocks at a level shows the level in place of a price (cap:gold at level 15).
+      { state: 'bar-level-lock', selector: '#inv-vbar .vsw:has(.inv-sw[data-id="cap:gold"]) small', text: () => t('screens.inv.levelLocked', { n: 15 }), act: openVariantBar },
       { state: 'cancel-label', selector: '#inv-no', text: () => t('screens.common.cancel'), act: () => { openVariantBar(); click('#inv-vbar .inv-sw.dim'); } },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: [], gold: 500 }),

@@ -32,9 +32,12 @@
   .row .legal-links a{--hit-half-y:6px}
   /* The translation note under the links has opacity, so it paints above the links' extenders without this. */
   .legal-links a::before{z-index:1}
-  /* Onboarding ends its scrolling card with the links, 6 px under "Log in": an extender below them would make the card scroll
+  /* Onboarding ends each view with the links, 6 px under its buttons (#2317): an extender below them would make the card scroll
      (and show its fade), so they reach the midpoint above only. */
-  #ob-legal a{--hit-top:-3px;--hit-bottom:0px}
+  #m-onboard .legal-links a{--hit-top:-3px;--hit-bottom:0px}
+  /* In the profile and login footers the buttons sit at the right, so nothing touches the links from above: they reach down
+     through the footer's bottom padding to its edge, which is the card's clip edge. */
+  #m-onboard .ob-body > .actions > .legal-links a{--hit-bottom:calc(-1 * var(--ob-foot-pad, var(--space-5)))}
   /* One side only (--hit-top, --hit-bottom: the inset from the padding box). Settings tabs in two rows (settings.css): the rows
      touch, so each row extends away from the other only. */
   @container (width < 21rem){

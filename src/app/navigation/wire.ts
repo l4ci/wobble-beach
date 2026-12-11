@@ -97,6 +97,8 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
+    openQuests: from => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests')),
+    focusQuests: from => $(from === 'pause' ? 'p-quests' : 'm-quests').focus(),
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
     openReplays: h.screenNav.openReplays,
@@ -204,7 +206,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   }
   const path = url.hash.replace(/^#/, '');
   // Leaving a pre-match room closes its connection; Settings retains the room origin.
-  if (leavesRoomOnNavigation(conn, !!S.online.runner, path, sameRoom)) {
+  if (leavesRoomOnNavigation(conn, !!S.online.runner, path, sameRoom, h.router.visible())) {
     dest.offeredRoom = null; h.uiCtx.actions.online.leave();
   }
   if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {

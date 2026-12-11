@@ -46,13 +46,13 @@ async function fixture() {
   const headers = { origin, cookie: String(login.headers['set-cookie']).split(';')[0]!, 'x-csrf-token': login.json().csrfToken as string, authorization: 'Bearer device' };
   const accountId = login.json().accountId as string;
   /** Server view of profile A: gold 1234 (1280 match + 20 achievement - 66 purchase), xp 5678, the bought swirl ball, achievement `games` tier 2. */
-  const fundA = () => {
+  const fundA = (xp = 5678) => {
     const e = (o: Partial<LedgerEntry>): LedgerEntry => ({ ticketId: null, accountId, profileId: 'A', source: 'match', gold: 0, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: 60, ...o });
     return fund(accountId, 'A', [
-      e({ ticketId: 't1', gold: 1280, xp: 5678 }),
+      e({ ticketId: 't1', gold: 1280, xp }),
       e({ ticketId: 'achievement:games:2', requestId: 'r-ach', source: 'achievement', gold: 20 }),
       e({ requestId: 'r-buy', itemId: 'ball:swirl', source: 'purchase', gold: -66 }),
-    ], { gold: 1234, xp: 5678, goldEarned: 1300, rewardStreak: 2, rewardLevel: 3 });
+    ], { gold: 1234, xp, goldEarned: 1300, rewardStreak: 2, rewardLevel: 3 });
   };
   return { store, appWith, headers, accountId, fundA };
 }
@@ -112,6 +112,23 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
     const written = await write(app, f.headers, sent, 1);
     expect(written.statusCode).toBe(200);
     expect(doc(written.json().collection as AccountCollection, 'profile:A').skin).toEqual({ id: 'bumps', parts: ['headband:gold'] });
+  });
+
+  it.each([[10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const)('2324 keeps an old level-%i hat owned and equipped through select and write', async (level, id) => {
+    const f = await fixture(); await f.fundA(100 * (level - 1) ** 2); const app = await f.appWith(true);
+    expect((await f.store.ledger.profileEconomy(f.accountId, 'A')).xp).toBe(100 * (level - 1) ** 2);
+    const sent = docs('A', {}, [id]);
+    (sent[0]!.body as Record<string, unknown>).skin = { id: 'bumps', parts: [id] };
+    const selected = await select(app, f.headers, sent);
+    expect(selected.statusCode).toBe(200);
+    const written = await write(app, f.headers, sent, selected.json().revision as number);
+    expect(written.statusCode).toBe(200);
+    for (const response of [selected, written]) {
+      expect(doc(response.json().collection as AccountCollection, 'stats:A').xp).toBe(100 * (level - 1) ** 2);
+      const p = doc(response.json().collection as AccountCollection, 'profile:A');
+      expect(p.inventory).toEqual(expect.arrayContaining([id]));
+      expect(p.skin).toEqual({ id: 'bumps', parts: [id] });
+    }
   });
 
   it('1865 leaves shadow equipment intact and keeps owned paid equipment after opening', async () => {

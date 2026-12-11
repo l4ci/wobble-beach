@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
+import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
 
@@ -77,7 +79,8 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await page.locator('#m-quests').click();
   await expect(page.locator('#cardwrap #m-quests-screen')).toBeVisible();
   await expect(page.locator('#m-title')).toHaveText('Quests');
-  expect(page.url()).toBe(menuUrl);
+  await expect(page).toHaveURL(/#\/quests$/);
+  expect(page.url()).not.toBe(menuUrl);
   await page.locator('#m-quests-screen [data-tab="daily"]').focus();
   await page.keyboard.press('ArrowUp');   // the close X sits at the panel corner, above the tabs
   await expect(page.locator('#quest-close')).toBeFocused();
@@ -96,8 +99,11 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-title')).toHaveText('Wobble Beach');
   await page.goBack();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await expect(page.locator('#m-title')).toHaveText('Quests');
+  await page.goBack();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#m-title')).toHaveText('Wobble Beach');
+  await expect(page.locator('#m-quests')).toBeFocused();
 });
 
 test('quests mobile entry and pause sheet preserve focus and fit minimum phone @mobile', async ({ page }, info) => {
@@ -133,14 +139,14 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await finishAnimations(page);
   await page.click('#p-quests');
   await expect(dialog).toBeVisible();
-  const pauseUrl = page.url();
+  await expect(page).toHaveURL(/#\/quests$/);
   await page.click('#quest-close');
   await expect(dialog).not.toBeVisible();
   await expect(page.locator('#p-quests')).toBeFocused();
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#p-resume')).toBeVisible();
   await page.click('#p-quests');
-  expect(page.url()).toBe(pauseUrl);
+  await expect(page).toHaveURL(/#\/quests$/);
   await page.click('#menubtn');
   await expect(dialog).toBeHidden();
   await expect(page.locator('#p-quests')).toBeFocused();
@@ -318,5 +324,121 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
     const close = (await page.locator('#quest-close').boundingBox())!;
     await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2);
     await expect(opener).toBeFocused();
+  }
+});
+
+
+test('quests owns browser history and reloads safely @desktop @mobile', async ({ page }, info) => {
+  await boot(page);
+  const opener = page.locator('#m-quests');
+  const before = await page.evaluate(() => history.length);
+  if (info.project.use.hasTouch) await opener.tap(); else await opener.click();
+  await expect(page).toHaveURL(/#\/quests$/);
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(before + 1);
+  await page.goBack(); // Native traversal, including the phone's Back gesture, delivers popstate.
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(opener).toBeFocused();
+  await page.goForward();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await expect(page).toHaveURL(/#\/quests$/);
+  await page.click('#quest-close');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(opener).toBeFocused();
+});
+
+test('quests browser Back and Forward retain the paused match @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await startBot(page);
+  await page.click('#menubtn');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  const identity = await page.evaluate(() => history.state.wbNav.identity);
+  await page.click('#p-quests');
+  await expect(page).toHaveURL(/#\/quests$/);
+  await page.goBack();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#p-quests')).toBeFocused();
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  await page.goForward();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  expect(await page.evaluate(() => history.state.wbNav.identity)).toBe(identity);
+  await page.reload();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.click('#quest-close');
+  // The old pause entry has no in-memory match after reload: normal expired-match fallback.
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play\/bot$/);
+});
+
+test('pad B closes quests and restores the opener @desktop', async ({ page }) => {
+  await page.addInitScript(() => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons };
+    Object.assign(window, { questPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await boot(page);
+  await page.click('#m-quests');
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.evaluate(() => {
+    const pad = (window as unknown as { questPad: { buttons: { pressed: boolean; value: number }[] } }).questPad;
+    pad.buttons[1] = { pressed: true, value: 1 };
+    window.__tick(2);
+    pad.buttons[1] = { pressed: false, value: 0 };
+    window.__tick(2);
+  });
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-quests')).toBeFocused();
+});
+
+/** A quick search left running behind a bot match (Quests opened over its pause list), then the home screen: the pill shows the search is alive (#2307 AC-3). */
+async function backgroundSearchHome(page: Page) {
+  await seedPage(page, { preset: PRESETS.player });
+  await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
+  await page.routeWebSocket(/.*/, () => {});   // a held signalling socket: the search stays waiting
+  await page.clock.install();
+  await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
+  await openPlay(page);
+  await page.click('#oc-quick');
+  await page.clock.runFor(QUICK_ALTERNATIVES_MS + 500);
+  await page.click('#os-bot');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await page.click('#menubtn');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  // Quests over the pause list: its step back is no departure either.
+  await page.click('#p-quests');
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#online-quick-bar'), 'pause: search still running').toBeVisible();
+  await page.click('#p-main');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#online-quick-bar')).toBeVisible();
+}
+
+test('leaving quests keeps a background quick search @desktop', async ({ page }) => {
+  await backgroundSearchHome(page);
+  const leaves: [string, () => Promise<unknown>][] = [
+    ['Close', () => page.click('#quest-close')],
+    ['Escape', async () => { await page.mouse.move(0, 0); await page.keyboard.press('Escape'); }],
+    ['browser Back', () => page.goBack()],
+  ];
+  for (const [how, leave] of leaves) {
+    await page.click('#m-quests');
+    await expect(page.locator('#m-quests-screen')).toBeVisible();
+    await expect(page.locator('#online-quick-bar'), `${how}: open`).toBeVisible();
+    await leave();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#online-quick-bar'), `${how}: search still running`).toBeVisible();
   }
 });

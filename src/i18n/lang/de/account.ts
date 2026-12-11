@@ -14,6 +14,7 @@ export const deAccount = {
   "account.identity.signedInNoEmail": "Angemeldet",
   "account.identity.adminSuffix": " · Admin",
   "account.resend": "Link erneut senden",
+  "account.sending": "Wird gesendet…",
   "account.note.guest": "Ein Konto ist freiwillig. Es sichert Profile, Statistik und Erfolge und bringt sie auf andere Geräte. Steuerung und Einstellungen bleiben lokal.",
   "account.note.local": "Steuerung und Einstellungen bleiben auf jedem Gerät lokal.",
   "account.status.guest": "Spielstand nur auf diesem Gerät",

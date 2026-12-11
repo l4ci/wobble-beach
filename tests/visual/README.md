@@ -1,7 +1,7 @@
 # Visual regression harness
 
-308 pixel scenarios (205 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 614 comparisons (205 in desktop, 204 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 789 PNGs in all (262 desktop, 260 webkit, 134 mobile, 133 webkit-mobile).
+309 pixel scenarios (206 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 616 comparisons (206 in desktop, 205 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 791 PNGs in all (263 desktop, 261 webkit, 134 mobile, 133 webkit-mobile).
 Inventory: 2026-11-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
@@ -19,6 +19,8 @@ was not renewed (or a new noise source).
 The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
 The seven `impact-*` scenarios capture real fixed-tick player, ground, wall and net contacts, plus smash shake on desktop/mobile and with reduced motion (14 comparisons across Chromium and WebKit). They check unchanged HTML toolbar bounds, the existing three-tick smash hit-stop and identical contact pixels on repeated paints. The ground fixture clears the separate score pulse and random point quip to isolate contact motion.
+
+`loose-parts-mid-jump` dresses both players with loose parts (hair, scarf, capes, pendant, hat tip) and ticks them 12 fixed ticks into a jump toward each other, so the render-side swing (#2302) is caught mid-motion.
 
 The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
 blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.

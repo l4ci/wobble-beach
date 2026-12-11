@@ -15,6 +15,7 @@ export const itAccount = {
   'account.identity.signedInNoEmail': 'Accesso effettuato',
   'account.identity.adminSuffix': ' · Admin',
   'account.resend': 'Invia di nuovo il link',
+  "account.sending": "Invio…",
   'account.note.guest': 'L’account è facoltativo. Salva profili, statistiche e obiettivi e li porta su altri dispositivi. Comandi e impostazioni restano locali.',
   'account.note.local': 'Comandi e impostazioni restano locali su ogni dispositivo.',
   'account.status.guest': 'Salvataggio solo su questo dispositivo',

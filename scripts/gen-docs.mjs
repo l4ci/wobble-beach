@@ -114,6 +114,8 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     `A profile earns ${E.FIRST_WIN_GOLD} extra gold once, on its first completed win against a bot (including career) or online. Any difficulty and ruleset counts. Local two-player, local tournaments, bot-versus-bot, losses, AFK, departure and forfeit endings do not. This flat bonus is separate from difficulty, streak, Weekend Bonus and career-opponent rewards. The result card labels it separately.`,
     'Guest profiles save the receipt with their stats. Account profiles receive a separate first-win ledger receipt, unique per profile and booked with the verified match. Replayed submissions and simultaneous wins cannot pay it twice; held and pre-opening tickets do not consume it. A paid guest receipt brought into an account is retained as a zero-gold ledger entry, so deleting or replacing its stats document cannot pay it again. Existing profiles without a receipt can earn it on their next qualifying win; no balance is granted retroactively.',
     'Wardrobe explains earning gold from matches, quests and career first wins beside an unaffordable selected item, including the first-win bonus.',
+    '## Level rewards',
+    `Gold headband: level 5; gold cap: level 15; gold wizard hat: level 25; gold crown: level 35. Every level pays \`${LR.LEVEL_GOLD} · Level\` gold once; level ${LR.MILESTONE_GOLD_START} and every ${LR.MILESTONE_STEP} levels after it pay double. Levels 30, 40, 50 and so on pay normal level gold. Existing hats and paid gold are kept, with no second payment for a level. See [level rewards](levels.md#level-rewards).`,
     '## Bot factors',
     table(['Difficulty', 'Gold/XP factor'], lv),
     '## Shop prices',
@@ -140,8 +142,8 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     `Level L starts at \`${E.LEVEL_STEP} · (L − 1)²\` XP; derived, never stored.`,
     table(['Level', 'Threshold (XP)', 'XP since previous'], rows),
     '## Level rewards',
-    `Each level pays \`${LR.LEVEL_GOLD} · Level\` gold once. Profile \`rewardLevel\` tracks the highest paid level; existing profiles above level 1 receive unpaid levels after their next completed game. Milestones above 20 (30, 40, …) pay double until cosmetics exist for them.`,
-    table(['Level', 'Gold', 'Cosmetic'], [2, 3, 5, 10, 15, 20, 21, 30, 40].map((l) => [l, X.levelRewards(l - 1, l).gold, LR.MILESTONE_ITEMS[l] ? `${LR.MILESTONE_ITEMS[l]} ![${LR.MILESTONE_ITEMS[l]}](${itemImageMarkdownPath(LR.MILESTONE_ITEMS[l])})` : '–'])),
+    `Each level pays \`${LR.LEVEL_GOLD} · Level\` gold once. Profile \`rewardLevel\` tracks the highest paid level; existing profiles above level 1 receive unpaid levels after their next completed game. Level ${LR.MILESTONE_GOLD_START} and every ${LR.MILESTONE_STEP} levels after it pay double when no cosmetic is defined. Existing hats and paid gold are kept; account sync accepts old hats from their original reward levels.`,
+    table(['Level', 'Gold', 'Cosmetic'], [2, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((l) => [l, X.levelRewards(l - 1, l).gold, LR.MILESTONE_ITEMS[l] ? `${LR.MILESTONE_ITEMS[l]} ![${LR.MILESTONE_ITEMS[l]}](${itemImageMarkdownPath(LR.MILESTONE_ITEMS[l])})` : '–'])),
     'These cosmetics are level-only, never sold.',
   );
 

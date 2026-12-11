@@ -21,7 +21,7 @@ import type { MatchResult } from './stats';
  * `CANONICAL_VERSION`; the conformance fixtures in `tests/fixtures/conformance` are recorded under it and fail under any other.
  */
 export { SIM_VERSION } from '../sim/version';
-export const ECONOMY_VERSION = 3; // 3: once-per-profile first completed bot/online win bonus (#2165)
+export const ECONOMY_VERSION = 4; // 4: level hats at 5/15/25/35, double level gold from 45 (#2324)
 export const CANONICAL_VERSION = `sim-${SIM_VERSION}.economy-${ECONOMY_VERSION}`;
 
 /** How a match was played: its mode, its effective rule inputs and the bot level of its config. */

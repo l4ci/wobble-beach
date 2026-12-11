@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
 import * as G from '../game/session';
 import type { AppState } from '../game/state';
-import { HOME_BLOB_X, resetCamera, stepCamera } from '../game/camera';
+import { HOME_BLOB_X, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
@@ -33,11 +33,13 @@ import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
+import { isMatchPresent } from '../sim/phase-class';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, swingTick } from '../render/skins/swing-spring';
 import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
 import { drawableSkin } from './skin-parts';
-import { cameraForScreen } from './camera-policy';
+import { createScreenCamera } from './camera-policy';
 import { createBallServerTracker } from './ball-server';
 import { createBotReactions } from '../game/bot-reactions';
 import type { Side } from '../sim/types';
@@ -60,6 +62,8 @@ export interface FrameDeps {
   reducedMotion?(): boolean;
   /** Visible screen (or undefined in a match). */
   visibleScreen(): ScreenId | null;
+  /** The routing camera policy also selects the scene behind home-backed cards. */
+  screenCamera?: ReturnType<typeof createScreenCamera>;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
   /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
@@ -103,6 +107,7 @@ export interface FrameDeps {
 export function createFrame(d: FrameDeps) {
   const rng = d.rng ?? mathRng, fxRng = d.fxRng ?? createFxRng();
   const { app } = d, S = app.session, { fx, match, hud, fxState } = S;
+  const screenCamera = d.screenCamera ?? createScreenCamera(S.camera);
   /** Stored fx flags as the scene runs them: Purist forces gimmicks off, the stored choice stays. */
   const shownFlags = (): FxFlags => shownFx(fx, visibleFeatures(S));
   const { clouds, glitter, sandTex } = d.scenery;
@@ -125,6 +130,8 @@ export function createFrame(d: FrameDeps) {
   const impact = createImpactMotion();
   let impactSource: MatchState | null = null, impactIdentity = -1, impactFrame = -1;
   let impactReplayHud: Scene['hud'] | null = null;
+  /** Loose-piece springs per side (#2302): render-only, stepped once per tick from the drawn blob movement. */
+  const swings = [newSwing(), newSwing()] as const;
   const confirmedSource = (): MatchState => S.replayPlayer?.doc ? S.replayPlayer.match : match;
   function syncImpactSource(): void {
     const source = confirmedSource(), replayHud = S.replayPlayer?.hud ?? null;
@@ -135,6 +142,7 @@ export function createFrame(d: FrameDeps) {
     const source = confirmedSource();
     const cfg = S.replayPlayer?.doc ? configFromRules(S.replayPlayer.doc.rules, S.replayPlayer.doc.names) : G.matchConfig(app);
     impact.contact(e, source, cfg.netTop, cfg.blobK);
+    if (e.kind === 'hit') kickSwing(swings[e.idx], source.ball.vx);
   };
   const hitSound: EffectSinks['hitSound'] = (idx, smash) => {
     const ball = confirmedSource().ball;
@@ -248,6 +256,10 @@ export function createFrame(d: FrameDeps) {
     }
     return stillCourt;
   }
+  /** Swing angles for the scene: only a present match bends loose pieces; menus, the wardrobe and the bracket draw them at rest. */
+  function shownSwing(phase: string, alpha: number): Scene['swing'] {
+    return isMatchPresent(phase) ? [swingAt(swings[0], alpha), swingAt(swings[1], alpha)] : undefined;
+  }
   function buildScene(alpha = 1): Scene {
     syncImpactSource();
     let shownMatch = interp.view(shownSource(), alpha);
@@ -260,13 +272,13 @@ export function createFrame(d: FrameDeps) {
       // Copy presentation data only: language/chip saves and wardrobe previews must never persist the color.
       shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
     }
-    const lobby = menuScreen === 'm-step1';
+    const lobby = screenCamera.isHome(menuScreen, match.phase);
     if (lobby) shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], x: HOME_BLOB_X }, shownMatch.blobs[1]] };   // presentation only, like the colour preview
     const player = S.replayPlayer, doc = player?.doc;
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
@@ -278,13 +290,14 @@ export function createFrame(d: FrameDeps) {
     }
     const level = effectiveBotLevel(S);
     const screen = d.visibleScreen();
-    const ballKind = screen ? screenMeta(screen).ball : undefined;
-    const menuBall = match.phase === 'menu' && screen && ballKind
-      ? { ...(d.menuBallPlacement?.(screen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
+    const ballScreen = lobby ? 'm-step1' : screen;
+    const ballKind = lobby ? 'home' : screen ? screenMeta(screen).ball : undefined;
+    const menuBall = match.phase === 'menu' && ballScreen && ballKind
+      ? { ...(d.menuBallPlacement?.(ballScreen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
+      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
@@ -302,7 +315,7 @@ export function createFrame(d: FrameDeps) {
       // (When a view shows, `router.onShow` already resets the zoom before the next draw; this catches hide()/hideAll().)
       d.attract?.sync();
       const screen = d.visibleScreen();
-      if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
+      screenCamera.sync(screen, match.phase);
       cameraInterp.capture(S.camera.cur);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); cameraTick = S.camera.cur; applyView();
       shownDecor(1); decorInterp.capture();
@@ -310,7 +323,8 @@ export function createFrame(d: FrameDeps) {
       hudInterp.capture(priorHud); priorScore = priorHud.scoreFx; priorZoom = priorHud.zoomFx;
       if (priorScore) scoreInterp.capture(priorScore);
       if (priorZoom) zoomInterp.capture(priorZoom);
-      interp.beginTick(shownSource(), corrections());
+      const shownBefore = shownSource(), frameBefore = shownBefore.frame;
+      interp.beginTick(shownBefore, corrections());
       const source = confirmedSource();
       syncImpactSource();
       const priorBall = { frame: source.frame, vx: source.ball.vx, vy: source.ball.vy, phase: source.phase };
@@ -325,7 +339,10 @@ export function createFrame(d: FrameDeps) {
       impact.advance(confirmedSource()); impactFrame = confirmedSource().frame;
       const shownAfterTick = shownSource(), runner = S.online.runner;
       interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
-      const shown = shownSource();
+      const shown = shownSource(), steps = interp.blobSteps(shown);
+      const swing = swingTick({ moved: !!steps, sameSource: shown === shownBefore, sameFrame: shown.frame === frameBefore, phase: shown.phase });
+      if (swing === 'step' && steps) swings.forEach((s, i) => stepSwing(s, steps[i].x, steps[i].y, i === 0 ? 1 : -1));
+      else swings.forEach(swing === 'hold' ? holdSwing : resetSwing);
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();
       if (S.replayPlayer) d.renderReplayViewer?.();

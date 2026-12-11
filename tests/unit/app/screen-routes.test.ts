@@ -104,6 +104,8 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const quests = { leave: vi.fn() };
+  const openQuests = vi.fn((_from: string) => { visible = 'm-quests-screen'; });
+  const focusQuests = vi.fn();
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true;
   const openInventory = vi.fn(() => { visible = 'm-inventory'; });
@@ -114,9 +116,9 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -328,5 +330,45 @@ describe('wardrobe route start tabs', () => {
     f.routes.apply(at('/inventory'), 'initial');
     expect(f.openInventory).toHaveBeenCalledExactlyOnceWith();
     expect(f.openWardrobe).not.toHaveBeenCalled();
+  });
+});
+
+describe('quests history routes (#2307)', () => {
+  it.each(['initial', 'history'] as const)('opens /quests on %s and reports its own address', source => {
+    const f = routeFixture();
+    f.routes.apply(at('/quests'), source);
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu');
+    expect(f.visibleScreen()).toBe('m-quests-screen');
+    expect(f.routes.route()).toBe('/quests');
+  });
+  it('guards quests when Purist hides them', () => {
+    const f = routeFixture(); f.app.session.purist = true;
+    f.routes.apply(at('/quests'), 'initial');
+    expect(f.openQuests).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.notice).toHaveBeenCalledOnce();
+  });
+  it('opens pause participants and restores the pause opener through history', () => {
+    const f = routeFixture();
+    f.app.session.mode = 'bot'; f.app.session.match.phase = 'paused';
+    f.setVisible('m-pause');
+    expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
+    f.routes.apply(at('/quests'), 'history');
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
+    expect(f.routes.requiresLeave(at('/credits'))).toBe(true);
+    f.routes.apply(at('/match/bot/pause'), 'history');
+    expect(f.focusQuests).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(f.quests.leave).toHaveBeenCalledOnce();
+  });
+  it('restores the home opener on browser Back', () => {
+    const f = routeFixture(); f.setVisible('m-quests-screen');
+    f.routes.apply(at(''), 'history');
+    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.focusQuests).toHaveBeenCalledExactlyOnceWith('menu');
+  });
+  it('requires confirmation before a running match leaves for quests', () => {
+    const f = routeFixture(); f.app.session.match.phase = 'play'; f.setVisible('m-step1');
+    expect(f.routes.requiresLeave(at('/quests'))).toBe(true);
   });
 });

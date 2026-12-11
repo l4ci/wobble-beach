@@ -81,3 +81,27 @@ describe('menuBack with a modal dialog', () => {
     expect(t.back.click).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('menuBack on a screen whose Back depends on its inner view (#2306)', () => {
+  const setup = (resolved: boolean) => {
+    const back = { click: vi.fn() };
+    const card = { querySelector: () => null };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-onboard' ? card : null });
+    const resolve = vi.fn((root: unknown) => resolved && root === card ? back as unknown as HTMLElement : null);
+    const router = new ScreenRouter(); router.register({ id: 'm-onboard', group: 'menu', back: resolve }, { hidden: false });
+    return { back, resolve, router };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  it('clicks the Back the screen resolves for its visible view', () => {
+    const t = setup(true);
+    menuBack({ router: t.router, tourDone: () => false });
+    expect(t.resolve).toHaveBeenCalledTimes(1);
+    expect(t.back.click).toHaveBeenCalledTimes(1);
+  });
+  it('does nothing when the visible view has no Back (the onboarding start)', () => {
+    const t = setup(false);
+    menuBack({ router: t.router, tourDone: () => false });
+    expect(t.resolve).toHaveBeenCalledTimes(1);
+    expect(t.back.click).not.toHaveBeenCalled();
+  });
+});

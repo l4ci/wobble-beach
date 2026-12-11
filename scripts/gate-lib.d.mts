@@ -10,6 +10,8 @@ export function chainOf(script: string): string[];
 export function withoutSharedBuilds(script: string): string[];
 export const PRODUCTION_BUILD_DIR: string;
 export function withIsolatedProductionBuild(script: string): string[];
+export const TYPICAL_SECONDS: Record<string, number>;
+export function serialOrder<G extends { name: string; needs: string[] }>(groups: G[], seconds?: Record<string, number>): G[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
 export function summaryLines(log: string): string[];
 export interface DriftCompare { scenario: string; project: string; ratio: number; cluster: number; x: number; y: number }

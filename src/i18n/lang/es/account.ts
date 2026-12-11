@@ -17,6 +17,7 @@ export const esAccount = {
   'account.identity.signedInNoEmail': 'Sesión iniciada',
   'account.identity.adminSuffix': ' · Admin',
   'account.resend': 'Reenviar enlace',
+  "account.sending": "Enviando…",
   'account.note.guest': 'La cuenta es opcional. Guarda perfiles, estadísticas y logros para otros dispositivos. Los controles y ajustes se quedan en cada dispositivo.',
   'account.note.local': 'Los controles y ajustes se quedan en cada dispositivo.',
   'account.status.guest': 'Progreso solo en este dispositivo',

@@ -17,6 +17,7 @@ export const trAccount = {
   "account.identity.signedInNoEmail": "Giriş yapıldı",
   "account.identity.adminSuffix": " · Admin",
   "account.resend": "Linki tekrar gönder",
+  "account.sending": "Gönderiliyor…",
   "account.note.guest": "Hesap isteğe bağlı. Profilleri, istatistikleri ve başarıları yedekler, başka cihazlara taşır. Kontroller ve ayarlar yerel kalır.",
   "account.note.local": "Kontroller ve ayarlar her cihazda yerel kalır.",
   "account.status.guest": "Kayıt yalnızca bu cihazda",

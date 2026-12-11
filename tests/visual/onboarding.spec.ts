@@ -171,6 +171,47 @@ test('login opens the e-mail view and Back returns to the start screen @desktop 
   await expect(page.locator('#ob-loginview')).toBeHidden();
 });
 
+// Escape and pad B do what the on-screen Back does in the inner views; on the start view, which has no Back, they do nothing (#2306).
+test('Escape and pad B go back from the profile and login views and do nothing on the start view (#2306) @desktop', async ({ page }) => {
+  await page.addInitScript(() => {
+    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.assign(window, { onboardPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#ob-start')).toBeVisible();
+  /** One press and release of pad B (button 1), each held for two frames so the menu poll sees the edge. */
+  const padB = () => page.evaluate(async () => {
+    const pad = (window as unknown as { onboardPad: { buttons: { pressed: boolean; value: number }[] } }).onboardPad;
+    const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    pad.buttons[1] = { pressed: true, value: 1 }; await frames();
+    pad.buttons[1] = { pressed: false, value: 0 }; await frames();
+  });
+  const startShown = async () => { await expect(page.locator('#ob-start')).toBeVisible(); await expect(page.locator('#ob-profile')).toBeHidden(); await expect(page.locator('#ob-loginview')).toBeHidden(); };
+
+  await page.keyboard.press('Escape');
+  await startShown();
+  await expect(page.locator('#m-onboard')).toBeVisible();
+  await padB();
+  await startShown();
+
+  await page.click('#ob-new');
+  await expect(page.locator('#ob-profile')).toBeVisible();
+  // As on every screen, Escape in a text field stays with the field (input/keyboard.ts); here the focus is on no field.
+  await page.keyboard.press('Escape');
+  await startShown();
+
+  await page.click('#ob-new');
+  await expect(page.locator('#ob-profile')).toBeVisible();
+  await padB();
+  await startShown();
+
+  await page.click('#ob-login');
+  await expect(page.locator('#ob-loginview')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await startShown();
+});
+
 // The start card centres with no home brand behind it (#2166); the brand shows on the home screen after onboarding.
 test('start explains the game, translates the brand and carries language into the profile (#932) @desktop @mobile', async ({ page }, info) => {
   // Pin the LAN tagline, whose German and English texts differ (#1036).

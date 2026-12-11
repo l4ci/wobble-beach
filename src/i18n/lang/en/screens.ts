@@ -111,6 +111,9 @@ export const enScreens = {
   'screens.onboard.loginText': 'We send you a sign-in link. Your profile and progress load from your account.',
   'screens.onboard.mailTitle': 'Check your mail',
   'screens.onboard.mailText': 'We sent a sign-in link and a 6-digit code to {email}. Open the link, or enter the code here.',
+  "screens.onboard.resendIn": "Send again in {seconds} s",
+  "screens.onboard.changeEmail": "Change email",
+  "screens.onboard.waitSeconds": "Too many attempts. Try again in {seconds} s.",
   'screens.onboard.signedIn': 'Signed in. Loading your profile.',
 
   // ----- settings -----

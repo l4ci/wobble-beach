@@ -915,6 +915,25 @@ export const SCENARIOS: Scenario[] = [
       expect(second === first, 'contact pixels stay identical on a same-tick repaint').toBe(true);
     },
   })),
+  // Loose parts (#2302): two dressed characters jump toward each other; the hair, cloth, pendants and hat tips trail behind mid-jump.
+  {
+    name: 'loose-parts-mid-jump', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        document.getElementById('ctrlhint')?.remove();
+        window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['pigtails', 'scarf', 'herocape'] }, { id: 'plain', parts: ['elfhat', 'goldmedal', 'vampirecape'] }]);
+        const m = window.__wbDebug!.core!.host.S.match;
+        m.phase = 'play'; m.hitStop = 0; m.timer = 100;
+        Object.assign(m.ball, { x: 400, y: 120, vx: 0, vy: 0 });
+      });
+      for (const k of ['KeyD', 'KeyW', 'ArrowLeft', 'ArrowUp']) await page.keyboard.down(k);
+      await tick(page, 12);
+      for (const k of ['KeyD', 'KeyW', 'ArrowLeft', 'ArrowUp']) await page.keyboard.up(k);
+      await page.evaluate(() => { const S = window.__wbDebug!.core!.host.S; S.hud.scoreFx = null; S.hud.zoomFx = null; window.__wbDebug!.paintScene(); });
+    },
+  },
   // Emoji reactions (#769): the open wheel aimed at a slot, and the bubble above the sender after the release
   {
     name: 'reaction-wheel', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref',

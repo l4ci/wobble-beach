@@ -1,5 +1,5 @@
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection, type ProtectedProfileField } from '@wobble/shared';
-import { clampCareerStep, defaultSkinRef, FREE_ITEMS, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
+import { clampCareerStep, defaultSkinRef, FREE_ITEMS, LEGACY_MILESTONE_LEVELS, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
 import { claimOf } from './achievement-claims';
 import { AccountSaveError } from './account-save-store';
 import { EMPTY_BALANCE } from './ledger';
@@ -73,11 +73,15 @@ const sentCareerStep = (v: unknown): number => (typeof v === 'number' && Number.
 
 /**
  * The server's owned items plus the milestone cosmetics the client sent for levels the server's XP reached: the client grants
- * those itself (`settle.ts`) and the ledger books none (#1529, option b). Every other sent item the server does not know is dropped.
+ * those itself (`settle.ts`) and the ledger books none (#1529, option b). Hats granted at the old thresholds remain eligible
+ * (#2324): the server has no per-hat grant receipt. This allowance retains sent hats; it never grants absent ones. Every other
+ * sent item the server does not know is dropped.
  */
 function fencedInventory(sent: unknown, view: ProfileView): string[] {
-  const earned = milestoneItemsUpTo(levelFor(view.xp));
-  const granted = Array.isArray(sent) ? sent.filter((id): id is string => typeof id === 'string' && earned.includes(id)) : [];
+  const level = levelFor(view.xp);
+  const earned = new Set([...milestoneItemsUpTo(level), ...Object.entries(LEGACY_MILESTONE_LEVELS)
+    .filter(([, originalLevel]) => originalLevel <= level).map(([id]) => id)]);
+  const granted = Array.isArray(sent) ? sent.filter((id): id is string => typeof id === 'string' && earned.has(id)) : [];
   return [...new Set([...view.inventory, ...granted])];
 }
 

@@ -31,10 +31,13 @@ export async function openPlay(page: Page): Promise<void> {
  * Clicks an entry of the home nav once its fly-in has finished. A press before the slide and a release during it land on
  * different elements, so the click goes to their common ancestor and the entry's handler never runs (#1313, #1738: after
  * onboarding the home screen shows and the nav flies in again). Wait for the home screen first: a hidden nav has no animations.
+ * The fly-in runs on the browser's real animation clock, not the harness clock: under gate load WebKit once left the 660 ms
+ * slide unfinished for the whole 5 s expect budget (#2342). So jump it to its end state, as `finishAnimations` does for scenarios.
  */
 export async function clickHomeEntry(page: Page, selector: string): Promise<void> {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   const entry = page.locator(selector);
+  await entry.evaluate(el => { for (const a of el.closest('.fly')!.getAnimations()) a.finish(); });
   await expect.poll(() => entry.evaluate(el => el.closest('.fly')!.getAnimations().every(a => a.playState === 'finished'))).toBe(true);
   await entry.click();
 }

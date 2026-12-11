@@ -42,6 +42,7 @@ export interface ScreenOptions {
   /** Touch device with a tilt sensor. */
   tilt?: boolean;
   gold?: number;
+  xp?: number;
   /** The server's economy is live for the profile (#1346): the gold chip shows the server balance and this many gold waiting to be booked. */
   economy?: { gold: number; pending: number };
   /** Leave the reached achievement tiers unclaimed (#1406); by default the fixture profile has claimed every reached tier. */
@@ -59,10 +60,10 @@ export const demoProfile = (inventory: readonly string[] = ['bumps']): Profile =
   id: 'p-ada', name: 'Ada', color: 'Orange', device: 'mouse', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
   skin: defaultSkinRef(), inventory: [...inventory],
 });
-export const demoStats = (gold: number): ProfileStats => ({
+export const demoStats = (gold: number, xp = 1450): ProfileStats => ({
   games: 42, wins: 25, losses: 17, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, faults: 21, longestRally: 17,
   botWins: [9, 6, 3], tournaments: 3, tournamentWins: 1, seconds: 5400, bestStreak: 6, streak: 2, botWatchSeconds: 30,
-  shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, goldEarned: gold, xp: 1450,
+  shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, goldEarned: gold, xp,
 });
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -84,7 +85,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
   const profile = options.profile ? demoProfile(options.inventory) : null;
   Object.assign(session, {
-    profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120) } : {},
+    profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120, options.xp) } : {},
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });

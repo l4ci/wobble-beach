@@ -17,6 +17,7 @@ export const daAccount = {
   'account.identity.signedInNoEmail': "Logget ind",
   'account.identity.adminSuffix': " · Admin",
   'account.resend': "Send link igen",
+  "account.sending": "Sender…",
   'account.note.guest': "En konto er frivillig. Den sikrer profiler, statistik og præstationer og tager dem med til andre enheder. Styring og indstillinger forbliver lokale.",
   'account.note.local': "Styring og indstillinger forbliver lokale på hver enhed.",
   'account.status.guest': "Gemt spil kun på denne enhed",

@@ -1,6 +1,9 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 
+/** Swing strength of the skirt plates: heavy lacquered plates on short cords, so low. */
+const STRENGTH = 0.5;
 const FILL = '#2b2b33', EDGE = '#0c0c10', GOLD = '#f4c64e', GOLD_EDGE = '#8a6015', LACE = '#d23a2a';
 
 /** Mixes a hex colour with white (k = 0 … 1): lacquer shine for the base and variant colour. */
@@ -23,7 +26,7 @@ function knot(ctx: CanvasRenderingContext2D, x: number, y: number): void {
  * and a skirt of separate plates (kusazuri). Symmetric; the low neck edge leaves the face clear.
  */
 export const samuraiarmor: SkinPart = {
-  id: 'samuraiarmor', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'samuraiarmor', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE, shine = sheen(fill, 0.28);
     ctx.save(); applyBodyTransform(ctx, f);
@@ -58,11 +61,15 @@ export const samuraiarmor: SkinPart = {
     // Belt
     ctx.fillStyle = GOLD; ctx.strokeStyle = GOLD_EDGE; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.rect(-42, 29, 84, 3.2); ctx.fill(); ctx.stroke();
-    // Plate skirt (kusazuri): separate plates with a gap and shine edge
+    // Plate skirt (kusazuri): separate plates with a gap and shine edge; each plate hangs from the belt and swings
+    // about its top middle with the movement (#2302)
     for (const x of [-42, -21, 0, 21]) {
-      ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.rect(x + 0.8, 32.5, 19.4, 10.8); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = shine; ctx.fillRect(x + 2, 34, 17, 1.6);
+      const cx = x + 10.5, p = swingPath(ctx, f, [cx, 32.5], [cx, 38], STRENGTH, 1);
+      p.rigid(cx, 38, () => {
+        ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.rect(x + 0.8, 32.5, 19.4, 10.8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = shine; ctx.fillRect(x + 2, 34, 17, 1.6);
+      });
     }
     ctx.restore();
   },

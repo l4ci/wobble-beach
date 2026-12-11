@@ -1,16 +1,22 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
+
+/** Swing strength of the cape: wide cloth that would otherwise lift its far edge like a wing, so below medium. */
+const STRENGTH = 0.8;
 
 /** Superhero cape: flowing sheet behind the body (may exceed the collision circle), clasps at the chest. */
 export const herocape: SkinPart = {
-  id: 'herocape', anchor: 'body', swatch: '#d62f3f',
+  id: 'herocape', anchor: 'body', swatch: '#d62f3f', swing: STRENGTH,
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineWidth = 1.5;
     ctx.fillStyle = f.tint?.fill ?? '#d62f3f'; ctx.strokeStyle = f.tint?.edge ?? '#6e1020';
-    ctx.beginPath(); ctx.moveTo(-15, -8); ctx.quadraticCurveTo(-30, 8, -42, 40);
-    ctx.quadraticCurveTo(-28, 36, -14, 42); ctx.quadraticCurveTo(0, 36, 14, 42);
-    ctx.quadraticCurveTo(28, 36, 42, 40); ctx.quadraticCurveTo(30, 8, 15, -8);
+    // The sheet bends away from the movement from its shoulder line (#2302).
+    const p = swingPath(ctx, f, [0, -8], [0, 34], STRENGTH, 1);
+    ctx.beginPath(); p.moveTo(-15, -8); p.quadraticCurveTo(-30, 8, -42, 40);
+    p.quadraticCurveTo(-28, 36, -14, 42); p.quadraticCurveTo(0, 36, 14, 42);
+    p.quadraticCurveTo(28, 36, 42, 40); p.quadraticCurveTo(30, 8, 15, -8);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   },

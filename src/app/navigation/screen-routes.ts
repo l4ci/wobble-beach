@@ -7,6 +7,7 @@ import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
 import type { ProfileHandle, ProfileTab } from '../../ui/screens/profile';
 import type { LeaderboardFrom } from '../../ui/context';
+import type { QuestsFrom } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { OnlineStatusHandle } from '../../ui/screens/online-status';
@@ -39,6 +40,9 @@ interface RouteDeps {
   /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
+  openQuests(from: QuestsFrom): void;
+  /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
+  focusQuests(from: QuestsFrom): void;
   openInventory(): void;
   openWardrobe(options: WardrobeOpenOptions): void;
   wardrobeStartTab(): ShopTabId;
@@ -99,7 +103,7 @@ export function createScreenRoutes(d: RouteDeps) {
     // Pause, result and tournament return through their established transaction when Settings closes over them.
     if (d.leave.route(previous, path) && (route() === path || (hasMatch() && path === matchRoute()))) return;
     if (!s.profile) { d.menu.openMenu('start'); return; }
-    if (!path) { show('m-step1'); return; }
+    if (!path) { show('m-step1'); if (previous === 'm-quests-screen') d.focusQuests('menu'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
     if (path === '/settings') {
       if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
@@ -138,6 +142,14 @@ export function createScreenRoutes(d: RouteDeps) {
       d.menu.showContainer();
       if (previous === 'm-stats') d.stats.setTab(tab);
       else d.stats.show(previous === 'm-pause' ? 'pause' : 'menu', tab);
+      return;
+    }
+    if (path === '/quests') {
+      if (!visibleFeatures(s).quests) { unavailable(); return; }
+      const from = hasMatch() && paused() ? 'pause' : 'menu', back = returning;
+      d.whenMounted('m-quests-screen', () => {
+        d.menu.showContainer(); d.openQuests(from); d.replayScreen('m-quests-screen', back);
+      });
       return;
     }
     // Old shop addresses canonicalize to /inventory through route(), like /account above.
@@ -185,7 +197,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const mode = routeMode(match[1])!;
       const owned = d.entryIdentity();
       if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
-        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats') d.focusPauseStats(); }
+        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
       return;
@@ -201,6 +213,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
     // Stats over the paused match is the same kind of detour.
     if ((path === '/profile/stats' || path === '/profile/achievements') && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
+    // Quests is a detour over the pause list; other departures still use Leave/Stay.
+    if (path === '/quests' && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);

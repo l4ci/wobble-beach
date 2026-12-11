@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Stiff felt: the bent tip sways a little, the cone and brim stay put. */
+const STRENGTH = 0.8;
 const FILL = '#2f2a3d', EDGE = '#0f0c14', SHINE = '#4c4562';
 const BAND = '#8a3fc4', BAND_EDGE = '#4a1d70', BUCKLE = '#f2c23a', BUCKLE_EDGE = '#8a6414';
 
@@ -12,18 +15,20 @@ const BAND = '#8a3fc4', BAND_EDGE = '#4a1d70', BUCKLE = '#f2c23a', BUCKLE_EDGE =
  */
 export const witchhat: SkinPart = {
   id: 'witchhat',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     beginHat(ctx, f, true, 1.6);
     // Cone with the tip bent to the back
-    ctx.beginPath(); ctx.moveTo(-16, 5);
-    ctx.bezierCurveTo(-14, -10, -9, -19, -6, -26); ctx.lineTo(-11, -32); ctx.lineTo(-21, -38);
-    ctx.lineTo(-7, -35); ctx.quadraticCurveTo(-3, -33, -1, -28);
-    ctx.bezierCurveTo(6, -18, 13, -8, 16, 5); ctx.quadraticCurveTo(0, 8, -16, 5); ctx.closePath();
+    // The cone bends above j1; the bent tip (a stiff fold) rides rigid on the bend at (-6,-26).
+    const p = swingPath(ctx, f, [-4, -18], [-5, -27], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(-16, 5);
+    p.bezierCurveTo(-14, -10, -9, -19, -6, -26); p.rigid(-6, -26, () => { ctx.lineTo(-11, -32); ctx.lineTo(-21, -38);
+      ctx.lineTo(-7, -35); }); p.quadraticCurveTo(-3, -33, -1, -28);
+    p.bezierCurveTo(6, -18, 13, -8, 16, 5); ctx.quadraticCurveTo(0, 8, -16, 5); ctx.closePath();
     fillStroke(ctx, FILL, EDGE);
     // Bend creases and shine line
     ctx.strokeStyle = SHINE; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-6, -26); ctx.lineTo(-1, -28); ctx.moveTo(4, -16); ctx.quadraticCurveTo(9, -8, 11, 0); ctx.stroke();
+    ctx.beginPath(); p.rigid(-6, -26, () => { ctx.moveTo(-6, -26); ctx.lineTo(-1, -28); }); ctx.moveTo(4, -16); ctx.quadraticCurveTo(9, -8, 11, 0); ctx.stroke();
     // Band
     ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-15, -3); ctx.quadraticCurveTo(0, 0, 14.6, -3); ctx.lineTo(16, 5); ctx.quadraticCurveTo(0, 8, -16, 5); ctx.closePath();

@@ -29,18 +29,22 @@ Level L starts at `100 · (L − 1)²` XP; derived, never stored.
 
 ## Level rewards
 
-Each level pays `20 · Level` gold once. Profile `rewardLevel` tracks the highest paid level; existing profiles above level 1 receive unpaid levels after their next completed game. Milestones above 20 (30, 40, …) pay double until cosmetics exist for them.
+Each level pays `20 · Level` gold once. Profile `rewardLevel` tracks the highest paid level; existing profiles above level 1 receive unpaid levels after their next completed game. Level 45 and every 10 levels after it pay double when no cosmetic is defined. Existing hats and paid gold are kept; account sync accepts old hats from their original reward levels.
 
 | Level | Gold | Cosmetic |
 | --- | --- | --- |
 | 2 | 40 | – |
 | 3 | 60 | – |
 | 5 | 100 | headband:gold ![headband:gold](../item-images/headband%253Agold.png) |
-| 10 | 200 | cap:gold ![cap:gold](../item-images/cap%253Agold.png) |
-| 15 | 300 | wizard:gold ![wizard:gold](../item-images/wizard%253Agold.png) |
-| 20 | 400 | crown:gold ![crown:gold](../item-images/crown%253Agold.png) |
-| 21 | 420 | – |
-| 30 | 1200 | – |
-| 40 | 1600 | – |
+| 10 | 200 | – |
+| 15 | 300 | cap:gold ![cap:gold](../item-images/cap%253Agold.png) |
+| 20 | 400 | – |
+| 25 | 500 | wizard:gold ![wizard:gold](../item-images/wizard%253Agold.png) |
+| 30 | 600 | – |
+| 35 | 700 | crown:gold ![crown:gold](../item-images/crown%253Agold.png) |
+| 40 | 800 | – |
+| 45 | 1800 | – |
+| 50 | 1000 | – |
+| 55 | 2200 | – |
 
 These cosmetics are level-only, never sold.
