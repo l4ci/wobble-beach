@@ -1,6 +1,7 @@
 import { SAVE_COUNTER_MAX, SAVE_GOLD_MAX, SAVE_REWARD_STREAK_MAX, SAVE_XP_MAX, SYNC_FIRST_GOLD_MAX, SYNC_FIRST_XP_MAX, SYNC_GOLD_PER_DAY_MAX, SYNC_XP_PER_DAY_MAX } from '../config/save-limits';
 import type { ProfileStats } from '../config/types';
 import { itemById } from '../data/items';
+import { LEGACY_MILESTONE_LEVELS } from '../data/level-rewards';
 import { levelFor } from '../profile/level';
 
 const DAY_MS = 86_400_000;
@@ -27,10 +28,10 @@ export function statsViolations(st: ProfileStats): string[] {
   return out;
 }
 
-/** Inventory without level-gated items above the level derived from `xp`. */
+/** Inventory within its ownership thresholds, including hats earned at their original levels before #2324. */
 export function dropLockedItems(inventory: readonly string[], xp: number): string[] {
   const level = levelFor(xp);
-  return inventory.filter(id => { const lv = itemById(id)?.level; return lv === undefined || lv <= level; });
+  return inventory.filter(id => { const lv = itemById(id)?.level; return lv === undefined || Math.min(lv, LEGACY_MILESTONE_LEVELS[id] ?? lv) <= level; });
 }
 
 /** Server-time baseline a stats document's growth is measured against. It stays fixed while a day has not passed, so many small pushes cannot each earn a fresh allowance. */
