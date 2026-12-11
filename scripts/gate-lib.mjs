@@ -103,6 +103,29 @@ export function withIsolatedProductionBuild(script) {
     ] : [c]);
 }
 
+/**
+ * Typical seconds per gate group: medians of the green full gates in gate-history.jsonl, 2026-12-08 to 2026-12-11.
+ * Only their order matters: a gate that runs one step at a time starts the short ones first (#2346).
+ */
+export const TYPICAL_SECONDS = { 'build-dist': 2, 'build-cloud': 2, assets: 9, deploy: 27, check: 190, accounts: 261, engines: 266, 'ui-library': 391, visual: 1309 };
+
+/**
+ * The order a gate running one step at a time starts its groups (each `{ name, needs }`): each time the group with the
+ * shortest typical time whose needs have run, ties in declared order. A failing short suite then shows within minutes,
+ * not after the visual suite. A group without a typical time runs last.
+ */
+export function serialOrder(groups, seconds = TYPICAL_SECONDS) {
+  const order = [], placed = new Set();
+  const cost = g => seconds[g.name] ?? Number.POSITIVE_INFINITY;
+  while (order.length < groups.length) {
+    const ready = groups.filter(g => !placed.has(g.name) && g.needs.every(n => placed.has(n)));
+    if (!ready.length) throw new Error(`gate: no order for ${groups.filter(g => !placed.has(g.name)).map(g => g.name).join(', ')}: a need is not a group`);
+    const next = ready.reduce((best, g) => (cost(g) < cost(best) ? g : best));
+    order.push(next); placed.add(next.name);
+  }
+  return order;
+}
+
 /** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
 export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 11] };
 export const PORT_SPAN = 27;
