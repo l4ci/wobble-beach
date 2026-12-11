@@ -79,7 +79,7 @@ test('1282 too little gold changes nothing; November keeps seasonal sets with bu
   await expect(page.locator('#inv-grid .inv-set[data-set="snowman"]')).toBeVisible();
   await page.locator('#inv-grid [data-buy-set="santa"]').click();
   await expect(page.locator('#inv-foot #inv-buy')).toBeDisabled();
-  await expect(page.locator('#inv-foot #inv-buy')).toHaveText('Nur zu Weihnachten');
+  await expect(page.locator('#inv-foot #inv-buy')).toHaveText('Nur im Winter');
 });
 
 test('1282 Purist hides the wardrobe, and so every set price @desktop', async ({ page }) => {
