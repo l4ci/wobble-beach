@@ -221,4 +221,19 @@ describe('a match start and its ticket, from a session snapshot (#1540)', () => 
     expect(r.tickets.startAfterWait(snap({ req: now, next }))).toMatchObject({ ticket: { id: 'own' }, unpaid: false });
   });
 
+  it('cancelling while another draw is in flight drops its late ticket and sends no follow-up request (#2314)', async () => {
+    const r = rig();
+    const next: LocalTicketRequest = { ...BOT, personality: ['classic', 'smasher'] };
+    r.tickets.prime(next);
+    const answer = r.tickets.start(snap());
+    expect(answer.kind).toBe('wait');
+    if (answer.kind !== 'wait') return;
+    answer.cancel?.();
+    await r.answer(next, 'late');
+    expect(r.asked, 'a cancelled start must not ask for its own ticket later').toHaveLength(1);
+    expect(await settled(answer.until)).toBe(true);
+    expect(r.tickets.start(snap({ req: next })).kind, 'the cancelled late spare was released').toBe('wait');
+    expect(r.asked).toHaveLength(2);
+  });
+
 });

@@ -217,6 +217,8 @@ export const frScreens = {
   "screens.leaderboard.loading": "Chargement du classement…",
   "screens.leaderboard.error": "Impossible de charger le classement.",
   "screens.leaderboard.retry": "Réessayer",
+  "screens.leaderboard.meGuest": "Connecte-toi et joue en Ranked pour entrer au classement.",
+  "screens.leaderboard.signIn": "Se connecter",
   "screens.leaderboard.empty": "Personne n'est encore au classement.",
   "screens.leaderboard.meHidden": "Ton profil est masqué. Ton score : {rating}",
   "screens.leaderboard.meNoEntry": "Tu n'es pas encore au classement. Ton score : {rating}",

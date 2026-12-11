@@ -1,3 +1,4 @@
+import type { BallDeformation } from '../fx/impact-motion';
 import { GROUND } from '../config/constants';
 import { paletteFor } from '../data/colors';
 import type { Cloud, Glitter } from '../fx/clouds';
@@ -39,6 +40,9 @@ export interface Scene extends HudScene {
   lobby?: boolean;
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
   trailIntensity: number;
+  ballDeformation?: BallDeformation;
+  /** Canvas court offset in CSS pixels; HUD and HTML overlays stay fixed. */
+  impactShake?: { x: number; y: number };
   /** Emoji reaction bubble per side, drawn above the blob. */
   reactions?: readonly [BubbleView | null, BubbleView | null];
   /** Attract match behind onboarding (#1240): the scene runs without its HUD (no score, set markers or names). */
@@ -56,7 +60,10 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
+  ctx.save();
   drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
+  // Keep the full-bleed background covered; only court objects move under the fixed sky and HUD.
+  if (scene.impactShake) ctx.translate(scene.impactShake.x / view.s, scene.impactShake.y / view.s);
   const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // none at night
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
@@ -90,7 +97,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     }
     ctx.globalAlpha = 1;
   }
-  if (!menuScene) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle);
+  if (!menuScene) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle, GROUND, scene.ballDeformation);
   else if (scene.menuBall) {
     const prop = scene.menuBall;
     ctx.save();
@@ -121,6 +128,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
   drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
+  ctx.restore();
   if (!scene.attract) scene.drawHud?.(ctx, scene);
   if (scene.veil) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

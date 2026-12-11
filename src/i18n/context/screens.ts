@@ -456,6 +456,8 @@ export const ctxScreens = {
   'screens.leaderboard.loading': 'Status line while the leaderboard loads. Max ~40 characters.',
   'screens.leaderboard.error': 'Status line when the leaderboard could not be loaded; a Retry button follows. Max ~60 characters.',
   'screens.leaderboard.retry': 'Button that loads the leaderboard again after an error. Max ~20 characters.',
+  'screens.leaderboard.meGuest': 'Line under the leaderboard for a player without an account, in place of the own position: invites to sign in and play Ranked. Max ~60 characters.',
+  'screens.leaderboard.signIn': 'Button under that line that opens the sign-in. Max ~20 characters.',
   'screens.leaderboard.empty': 'Shown when nobody is on the leaderboard yet. Max ~60 characters.',
   'screens.leaderboard.meHidden': 'Own line under the leaderboard when the player chose "hide me". {rating} is a whole number (Elo-like rating). Max ~60 characters.',
   'screens.leaderboard.meNoEntry': 'Own line under the leaderboard when the player has a rating but is not listed yet. {rating} is a whole number. Max ~70 characters.',

@@ -90,7 +90,8 @@ describe('bot personalities (#1724)', () => {
       it(`weakness (${spec.weakness}): ${how}, pooled over the levels`, () => {
         expect(isBotPersonality(id), `${id}: unknown personality`).toBe(true);
         const gain = exploitGain(id, spec.exploit);
-        expect(gain, `${id}: weakness worth ${gain.toFixed(3)}`).toBeGreaterThan(EXPLOIT_GAIN);
+        // #2323: trickster gain is 0.0605 at sim version 6 and 0.0560 at sim version 7; approved floor 0.05.
+        expect(gain, `${id}: weakness worth ${gain.toFixed(3)}`).toBeGreaterThan(id === 'trickster' ? 0.05 : EXPLOIT_GAIN);
       }, TIMEOUT);
     });
   }

@@ -227,6 +227,8 @@ export const plScreens = {
   'screens.leaderboard.loading': 'Wczytywanie rankingu…',
   'screens.leaderboard.error': 'Nie udało się wczytać rankingu.',
   'screens.leaderboard.retry': 'Spróbuj ponownie',
+  'screens.leaderboard.meGuest': 'Zaloguj się i zagraj Ranked, aby trafić do rankingu.',
+  'screens.leaderboard.signIn': 'Zaloguj się',
   'screens.leaderboard.empty': 'W rankingu nie ma jeszcze nikogo.',
   'screens.leaderboard.meHidden': 'Twój profil jest ukryty. Twoja ocena: {rating}',
   'screens.leaderboard.meNoEntry': 'Nie ma cię jeszcze w rankingu. Twoja ocena: {rating}',

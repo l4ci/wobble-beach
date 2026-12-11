@@ -560,3 +560,28 @@ for (const [locale, messages] of Object.entries({ de: deAccount, en: enAccount, 
     });
   }
 }
+
+
+for (const state of ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'unreachable', 'signin']) {
+  test(`online failure ${state} offers exactly one primary recovery (#2311)`, async ({ page }) => {
+    await openVerifiedFrame(page, 'online-status-failures', state);
+    await expect(page.locator('#os-title')).not.toBeEmpty();
+    await expect(page.locator('#os-actions button.primary:visible')).toHaveCount(1);
+    await expect(page.locator('#os-actions button:visible').first()).toBeEnabled();
+  });
+}
+
+for (const [state, selector, action] of [
+  ['no-direct', '#os-retry', 'online.retry'],
+  ['nobody', '#os-bot', 'online.playBotWhileWaiting'],
+  ['full', '#os-quick-instead', 'online.quick'],
+]) {
+  test(`online failure ${state} runs its recovery action (#2311)`, async ({ page }) => {
+    await page.addInitScript(() => window.addEventListener('message', e => {
+      if (e.data?.channel === 'wb-ui-library' && e.data.type === 'event') Reflect.set(window, '__lastOnlineAction', e.data.event.name);
+    }));
+    await openVerifiedFrame(page, 'online-status-failures', state);
+    await page.locator(selector).click();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, '__lastOnlineAction'))).toBe(action);
+  });
+}

@@ -38,6 +38,8 @@ const hideHelpSurfaces = [
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
+    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
@@ -724,14 +726,19 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
   });
 
   test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {
+    const sides: number[] = [];
     for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
       const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
-      const side = await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width);
-      // 31 colour tiles and the head-top tiles (over 40 since #1273) do not fit a roomy grid larger, so they scroll at the minimum;
-      // growth with the free area is measured on a short category in tests/visual/wardrobe-sizing.spec.ts.
-      expect(side).toBe(64);
+      sides.push(await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width));
+    }
+    // Phones keep the 64px previews. A roomy drawer gives the head-top items and the 31 colours one shared, larger size (#2295):
+    // the item count changes only the scroll length. Short against long categories on large desktops: tests/visual/wardrobe-sizing.spec.ts.
+    if (viewport === '390x844') expect(sides).toEqual([64, 64]);
+    else {
+      expect(sides[0]).toBeGreaterThan(64);
+      expect(sides[1]).toBe(sides[0]);
     }
   });
 }
@@ -930,6 +937,8 @@ for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
 for (const locale of LANGS) {
   test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
+    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
     const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(row).toBeVisible();

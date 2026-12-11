@@ -217,6 +217,8 @@ export const esScreens = {
   'screens.leaderboard.loading': 'Cargando la clasificación…',
   'screens.leaderboard.error': 'No se pudo cargar la clasificación.',
   'screens.leaderboard.retry': 'Reintentar',
+  'screens.leaderboard.meGuest': 'Inicia sesión y juega Ranked para entrar en la clasificación.',
+  'screens.leaderboard.signIn': 'Iniciar sesión',
   'screens.leaderboard.empty': 'Todavía no hay nadie en la clasificación.',
   'screens.leaderboard.meHidden': 'Tu perfil está oculto. Tu puntuación: {rating}',
   'screens.leaderboard.meNoEntry': 'Aún no apareces en la clasificación. Tu puntuación: {rating}',

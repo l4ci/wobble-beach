@@ -216,6 +216,8 @@ export const itScreens = {
   'screens.leaderboard.loading': 'Caricamento della classifica…',
   'screens.leaderboard.error': 'Impossibile caricare la classifica.',
   'screens.leaderboard.retry': 'Riprova',
+  'screens.leaderboard.meGuest': 'Accedi e gioca Ranked per entrare in classifica.',
+  'screens.leaderboard.signIn': 'Accedi',
   'screens.leaderboard.empty': 'Nessuno è ancora in classifica.',
   'screens.leaderboard.meHidden': 'Il tuo profilo è nascosto. Il tuo punteggio: {rating}',
   'screens.leaderboard.meNoEntry': 'Non sei ancora in classifica. Il tuo punteggio: {rating}',

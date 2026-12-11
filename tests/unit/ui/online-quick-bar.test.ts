@@ -12,7 +12,7 @@ const view = (over: Partial<OnlineView['conn']> = {}, names: [string, string] = 
 
 describe('quickBarModel', () => {
   it('shows the running search with Cancel', () => {
-    expect(quickBarModel('bot', view())).toMatchObject({ visible: true, text: 'Suche Gegner …', canPlay: false });
+    expect(quickBarModel('bot', view())).toMatchObject({ visible: true, text: 'Suche Gegner …', elapsed: '0:00', canPlay: false });
   });
   it('shows the opponent and the seconds left on a match found; the host can play', () => {
     expect(quickBarModel('bot', view({ phase: 'found', acceptLeft: 12 }))).toMatchObject({ visible: true, text: 'Ben · 12 s', canPlay: true });
@@ -32,4 +32,11 @@ describe('the name', () => {
     const m = quickBarModel('bot', view({ phase: 'found', acceptLeft: 3 }, ['Ann', '<img src=x>']));
     expect(m.text).toBe('<img src=x> · 3 s');
   });
+});
+
+
+it('shows the same elapsed search clock in the background (#2310)', () => {
+  expect(quickBarModel('bot', view({ searchSince: 5000 }), 5999).elapsed).toBe('0:00');
+  expect(quickBarModel('bot', view({ searchSince: 5000 }), 6000).elapsed).toBe('0:01');
+  expect(quickBarModel('bot', view({ searchSince: 5000 }), 70000).elapsed).toBe('1:05');
 });

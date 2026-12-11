@@ -66,7 +66,8 @@ describe('profileRank (#1334 AC-3)', () => {
   it('is null when not listed or no reply', () => {
     expect(profileRank(view({ state: 'hidden', rating: 1, games: 1, provisional: true }), 'p1', 'p1')).toBeNull();
     expect(profileRank(view({ state: 'unrated' }), 'p1', 'p1')).toBeNull();
-    expect(profileRank({ status: 'signin', reply: null }, 'p1', 'p1')).toBeNull();
+    expect(profileRank({ status: 'loading', reply: null }, 'p1', 'p1')).toBeNull();
+    expect(profileRank(view({ state: 'guest' }), 'p1', 'p1')).toBeNull();
     expect(profileRank(null, 'p1', 'p1')).toBeNull();
   });
 });

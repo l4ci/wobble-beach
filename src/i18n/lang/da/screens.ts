@@ -217,6 +217,8 @@ export const daScreens = {
   'screens.leaderboard.loading': 'Indlæser ranglisten…',
   'screens.leaderboard.error': 'Ranglisten kunne ikke indlæses.',
   'screens.leaderboard.retry': 'Prøv igen',
+  'screens.leaderboard.meGuest': 'Log ind og spil Ranked for at komme på listen.',
+  'screens.leaderboard.signIn': 'Log ind',
   'screens.leaderboard.empty': 'Der er endnu ingen på ranglisten.',
   'screens.leaderboard.meHidden': 'Du er skjult. Din rating: {rating}',
   'screens.leaderboard.meNoEntry': 'Du er ikke på ranglisten endnu. Din rating: {rating}',

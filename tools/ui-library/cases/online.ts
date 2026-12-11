@@ -105,18 +105,20 @@ const statusCases: LibraryCase[] = [
     { state: 'found', selector: '#os-rules.rule-pills .pill', text: key('online.rule.turbo') },
     { state: 'found', selector: '#os-spinner[hidden]' },
     { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
-    { state: 'failed', selector: '#os-actions[hidden]' },
+    { state: 'failed', selector: '#os-actions:not([hidden]) #os-retry.primary:not([hidden])' },
   ]),
-  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload, an unreachable server Retry (emits online.retry).',
+  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure names the failure and offers a next step, with exactly one primary action: retry, quick match, reload or sign in; no-direct and nobody also offer a bot.',
     FAILURES.flatMap((error): StateExpectation[] => [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
+      { state: error, selector: '#os-actions .primary:not([hidden])' },
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
       ...(error === 'signin' ? [{ state: error, selector: '#os-signin:not([hidden])', text: key('online.status.signIn') }] : [{ state: error, selector: '#os-signin[hidden]' }]),
-      ...(error === 'unreachable' ? [{ state: error, selector: '#os-retry:not([hidden])', text: key('online.status.retry') }] : [{ state: error, selector: '#os-retry[hidden]' }]),
+      ...(['unreachable', 'no-direct', 'queue-full', 'other', 'ranked'].includes(error) ? [{ state: error, selector: '#os-retry:not([hidden])', text: key('online.status.retry') }] : [{ state: error, selector: '#os-retry[hidden]' }]),
     ])),
   status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
      [
-      { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: setConn({ phase: 'waiting', quick: true, role: 'host' }) },
+      { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: () => setConn({ phase: 'waiting', quick: true, role: 'host', searchSince: performance.now() - 65000 })() },
+      { state: 'quick-searching', selector: '#os-detail', text: '1:05' },
       { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
       { state: 'quick-alternatives', selector: '#os-bot:not([hidden])' },
       { state: 'host-waiting', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
@@ -314,10 +316,12 @@ async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], optio
 // Opens on the found state, as before #1719 (t4.spec.ts plays it); the states switch between both.
 const QUICK = { quick: true, background: true, acceptLeft: 12, role: 'host' as const };
 const barStates: StateExpectation[] = [
-  { state: 'searching', selector: '#online-quick-bar:not([hidden]) #oq-text', text: key('online.bar.searching'), act: () => patchOnline({}, { acceptLeft: null }) },
+  { state: 'searching', selector: '#online-quick-bar:not([hidden]) #oq-text', text: key('online.bar.searching'), act: () => patchOnline({}, { acceptLeft: null, searchSince: performance.now() - 65000 }) },
+  { state: 'searching', selector: '#oq-elapsed:not([hidden])', text: '1:05' },
   { state: 'searching', selector: '#oq-cancel:not([hidden])', absent: '#oq-play:not([hidden])' },
   { state: 'found', selector: '#oq-play:not([hidden])', text: key('online.bar.play'), act: () => patchOnline({}, { acceptLeft: 12 }) },
   { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
+  { state: 'found', selector: '#oq-elapsed[hidden]' },
 ];
 const quickBar = (id: string, where: string, description: string, options: ServiceOptions, backdrop: QuickBarBackdrop): LibraryCase => ({
   ...decl(id), title: `Search indicator · ${where}`, group: 'Screens', description: `${description} ${NOTE}`,

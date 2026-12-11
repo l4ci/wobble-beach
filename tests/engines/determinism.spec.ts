@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { decodeReplay, type ReplayDoc } from '../../src/storage/replay-codec';
 import { setBreakProfile } from './set-break-profile';
 import { expect, test } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
 import { botsLog, rallyLog } from './golden-logs';
+
+const netSqueezeReplay = JSON.parse(readFileSync(new URL('../fixtures/replays/before-2323-net-squeeze.json', import.meta.url), 'utf8')) as ReplayDoc;
 
 const HARNESS = '/tests/visual/__out__/engines/index.html';
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
@@ -36,5 +40,18 @@ for (const [speed, ticks] of [[0.75, 210], [1, 270], [1.25, 330], [1.5, 390]]) {
     await page.goto(HARNESS);
     const browser = await page.evaluate(s => window.__wbSetBreak(s), speed);
     expect(browser).toEqual(node);
+  });
+}
+
+for (const simVersion of [6, 7]) {
+  test(`net squeeze replay version ${simVersion}: checksums agree with Node`, async ({ page, browserName }) => {
+    const log = decodeReplay(netSqueezeReplay as ReplayDoc);
+    log.rules.simVersion = simVersion;
+    const node = checksumMatch(replayMatch(log));
+    if (simVersion === 6) expect(node).toBe(1366024756);
+    await page.goto(HARNESS);
+    const browser = await page.evaluate(l => window.__wbChecksum(l), log);
+    console.log(`net squeeze version ${simVersion} ${browserName} ${hex(browser)} node ${hex(node)}`);
+    expect(browser).toBe(node);
   });
 }

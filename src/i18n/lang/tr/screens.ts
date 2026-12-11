@@ -217,6 +217,8 @@ export const trScreens = {
   "screens.leaderboard.loading": "Lider tablosu yükleniyor…",
   "screens.leaderboard.error": "Lider tablosu yüklenemedi.",
   "screens.leaderboard.retry": "Tekrar dene",
+  "screens.leaderboard.meGuest": "Lider tablosuna girmek için giriş yap ve Ranked oyna.",
+  "screens.leaderboard.signIn": "Giriş yap",
   "screens.leaderboard.empty": "Lider tablosunda henüz kimse yok.",
   "screens.leaderboard.meHidden": "Gizlisin. Puanın: {rating}",
   "screens.leaderboard.meNoEntry": "Henüz lider tablosunda değilsin. Puanın: {rating}",
