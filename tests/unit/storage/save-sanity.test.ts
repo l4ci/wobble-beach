@@ -38,6 +38,11 @@ describe('statsViolations (strict wire check)', () => {
 });
 
 describe('dropLockedItems', () => {
+  it.each([[10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const)('2324 retains an old level-%i hat and still rejects it below its original level', (level, id) => {
+    expect(dropLockedItems([id], 100 * (level - 1) ** 2)).toEqual([id]);
+    expect(dropLockedItems([id], 100 * (level - 1) ** 2 - 1)).toEqual([]);
+  });
+
   it('drops level items above the level derived from xp and keeps the rest', () => {
     expect(dropLockedItems(['headband:gold', 'crown:gold', 'cap:red'], 1600)).toEqual(['headband:gold', 'cap:red']); // level 5 starts at 1600 xp
     expect(dropLockedItems(['headband:gold'], 1599)).toEqual([]);
@@ -109,6 +114,13 @@ describe('wire boundary', () => {
   it('gateLevelItems takes the XP of an absent stats document from knownXp', () => {
     const [p] = gateLevelItems([profile(['crown:gold']) as never], new Map([['p1', 0]]));
     expect((p!.body as { inventory: string[] }).inventory).not.toContain('crown:gold');
+  });
+  it.each([[10, 'cap:gold'], [15, 'wizard:gold'], [20, 'crown:gold']] as const)('2324 normalizing a level-%i collection preserves the old hat and its equipment', (level, id) => {
+    const p = profile([id]); p.body.skin = { id: 'bumps', parts: [id] };
+    const collection = normalizeCurrentCollection([p, stats({ xp: 100 * (level - 1) ** 2 })])!;
+    const saved = collection.find(d => d.key === docKey.profile('p1'))!.body as { inventory: string[]; skin: { parts: string[] } };
+    expect(saved.inventory).toContain(id);
+    expect(saved.skin.parts).toEqual([id]);
   });
   it('collections drop locked items', () => {
     const c = normalizeCurrentCollection([profile(['crown:gold']), stats({ xp: 0 })]);

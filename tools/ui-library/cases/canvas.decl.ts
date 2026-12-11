@@ -8,6 +8,7 @@ export const order = 19;
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
+  kase('canvas-loose-parts', 'rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'),
   kase('canvas-interpolation', 'previous', 'half-tick', 'current'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),

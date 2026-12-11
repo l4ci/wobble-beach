@@ -25,9 +25,13 @@ describe('profileHeader next milestone (#943)', () => {
     const html = profileHeader(p, 1240);   // level 4
     expect(html).toContain('class="xpline milestone"'); expect(html).toContain('Level 5');
   });
-  it('past level 20 it names the gold of the next tenth level', () => {
-    expect(profileHeader(p, 100 * 24 ** 2)).toContain('Level 30');   // level 25
+  it('past level 35 it names the gold of the next level ending in 5', () => {
+    expect(profileHeader(p, 100 * 34 ** 2)).toContain('Level 45');   // level 35
   });
+});
+
+it.each([[5, 15], [15, 25], [25, 35]] as const)('level %i profile names reward level %i', (level, next) => {
+  expect(profileHeader(p, 100 * (level - 1) ** 2)).toContain(`Level ${next}`);
 });
 
 describe('player overlay title (#520)', () => {

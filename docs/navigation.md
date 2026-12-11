@@ -28,6 +28,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile` | Profile editor |
 | `#/profile/stats` | Profile statistics |
 | `#/profile/achievements` | Achievements when enabled |
+| `#/quests` | Quests when enabled; a fresh load uses the active profile |
 | `#/profile/account` | Profile, Account tab when the account service is enabled |
 | `#/profile/invite` | Profile, Invite tab; opens Settings and writes `#/profile` while the tab is not offered (guest, Purist) |
 | `#/inventory` | Inventory when enabled and a profile exists |
@@ -51,7 +52,11 @@ drafts and match data are not serialized into routes.
 
 A distinct user destination pushes one history entry. Initial normalization,
 guard fallbacks, language choices and automatic room/session changes replace it.
-Duplicate `popstate`/`hashchange` events do not perform a second action. In-app Back
+Duplicate `popstate`/`hashchange` events do not perform a second action. Quests
+has its own history entry: browser Back and the phone back gesture return to its
+opener, and Forward opens it again. Reloading Quests shows the active profile
+without recreating a match. Opening Quests and returning to its home or pause
+opener keep a waiting room or background quick search, as Settings does. In-app Back
 uses a prior owned entry, or the screen's existing parent action for a direct
 entry. The profile's Back button returns from Stats or Achievements opened in
 the editor directly to that editor, skipping sibling tabs in history. Browser
@@ -61,13 +66,20 @@ in memory without saving settings and reuses the
 prepared setup when the mode is unchanged. An explicit click on a match-setup mode
 refreshes device and profile defaults every time. History returns use the existing short menu animation.
 
+Quests, Achievements, Profile, Replays, News and Settings use the centred home
+scene when opened in the menu, including direct addresses. Credits keeps the
+camera and scene of its opener. Play screens, leaderboard and career keep the
+court view; Settings over a paused match keeps that match behind it.
+
 Back/Forward or a hash edit that would leave a live match pauses through the
 existing game action and asks Leave or Stay. Stay retains the paused match. Leave
 uses the normal room departure/game exit before applying the latest requested
 destination. The coordinator restores owned history entries without pushing
 confirmation loops; external document exits remain ordinary browser navigation.
 Settings over a pause, result or bracket uses the existing return transaction and
-does not ask Leave/Stay. History never starts or resumes a match.
+does not ask Leave/Stay. The Quests screen opened over a paused match also keeps
+that match and its participants: Back returns to the pause list, while navigation
+away from the match still asks Leave/Stay. History never starts or resumes a match.
 
 Code rooms keep `?room=CODE` in both host and guest addresses until departure or
 failure, including through kickoff and rematch. A copied invitation contains only

@@ -1,12 +1,15 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { frontEyeCenter } from '../face';
 
+/** Light chain at the face side: a low swing keeps it off the eye. */
+const STRENGTH = 0.6;
 const RIM = '#d9a400', RIM_EDGE = '#7a5a00', GLINT = '#ffffff';
 
 /** Monocle at the eye-line anchor; one lens over the front eye, metal rim in the variant colour, small chain hanging down. Always sits on the facing side via `PartFrame.facing`. */
 export const monocle: SkinPart = {
   id: 'monocle',
-  anchor: 'eye-line', swatch: RIM,
+  anchor: 'eye-line', swatch: RIM, swing: STRENGTH,
   draw(ctx, f) {
     const rim = f.tint?.fill ?? RIM, edge = f.tint?.edge ?? RIM_EDGE;
     const center = f.frontEye ?? frontEyeCenter();
@@ -22,7 +25,10 @@ export const monocle: SkinPart = {
     ctx.strokeStyle = edge; ctx.lineWidth = 0.6; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-3, -3); ctx.lineTo(0, -3.5);
     ctx.strokeStyle = GLINT; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(radius * 0.7, radius * 0.7); ctx.quadraticCurveTo(radius + 3, 7.5 - center.y, radius + 1, 7.5 - center.y);
+    // The lens stays on the eye; the chain swings from its rim.
+    const top = radius * 0.7, bottom = 7.5 - center.y;
+    const p = swingPath(ctx, f, [top, top], [radius + 2, (top + bottom) / 2], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(radius * 0.7, radius * 0.7); p.quadraticCurveTo(radius + 3, 7.5 - center.y, radius + 1, 7.5 - center.y);
     ctx.strokeStyle = rim; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
   },

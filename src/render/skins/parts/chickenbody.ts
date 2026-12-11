@@ -1,6 +1,9 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 
+/** Swing strength of the wattle: a short flap of skin, so low. */
+const STRENGTH = 0.6;
 const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c', WATTLE_EDGE = '#7a1412';
 
 /**
@@ -8,7 +11,7 @@ const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c
  * comb red sits at the front of the neckline (`facing`, +x = front). The neckline stays below the face.
  */
 export const chickenbody: SkinPart = {
-  id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1);
@@ -32,9 +35,10 @@ export const chickenbody: SkinPart = {
     // neckline
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 6, 22, -1); ctx.stroke();
-    // wattle at the front of the neckline
-    ctx.beginPath(); ctx.moveTo(13, 2.5);
-    ctx.bezierCurveTo(18, 4, 18, 11, 15, 12); ctx.bezierCurveTo(12, 11, 11, 6, 13, 2.5); ctx.closePath();
+    // wattle at the front of the neckline; it flops from its root with the movement (#2302)
+    const p = swingPath(ctx, f, [13, 2.5], [15, 8], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(13, 2.5);
+    p.bezierCurveTo(18, 4, 18, 11, 15, 12); p.bezierCurveTo(12, 11, 11, 6, 13, 2.5); ctx.closePath();
     ctx.fillStyle = WATTLE; ctx.strokeStyle = WATTLE_EDGE; ctx.lineWidth = 1.2; ctx.fill(); ctx.stroke();
     ctx.restore();
   },

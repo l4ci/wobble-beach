@@ -1,6 +1,10 @@
 import { HAIR_BASE } from '../../../data/colors';
 import type { SkinPart } from '../types';
+import { swingPath } from '../swing';
 import { beginHat, fillStroke } from './hat';
+
+/** Swing strength of the locks: thick and heavy, so a bit stiffer than medium. */
+const STRENGTH = 0.8;
 
 /** Locks as thick strands: root (x, y), control point, end, width. Only at the back (−x): at the front a lock would cover the front eye. */
 const LOCKS = [
@@ -21,18 +25,20 @@ function on(a: number, c: number, b: number, t: number): number {
  */
 export const dreadlocks: SkinPart = {
   id: 'dreadlocks',
-  anchor: 'hair', swatch: HAIR_BASE.fill,
+  anchor: 'hair', swatch: HAIR_BASE.fill, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? HAIR_BASE.fill, edge = f.tint?.edge ?? HAIR_BASE.edge;
     beginHat(ctx, f, true, 1.6);
+    // All locks bend together below the cap; the ridges ride on them.
+    const p = swingPath(ctx, f, [-18, 10], [-20, 22], STRENGTH, f.facing as 1 | -1);
     for (const [x0, y0, cx, cy, x1, y1, w] of LOCKS) {
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1);
+      ctx.beginPath(); p.moveTo(x0, y0); p.quadraticCurveTo(cx, cy, x1, y1);
       ctx.lineWidth = w + 2.4; ctx.strokeStyle = edge; ctx.stroke();
       ctx.lineWidth = w; ctx.strokeStyle = fill; ctx.stroke();
       ctx.lineWidth = 1.1; ctx.strokeStyle = edge;                          // ridges across the strand
       for (const t of [0.45, 0.75]) {
         const x = on(x0, cx, x1, t), y = on(y0, cy, y1, t);
-        ctx.beginPath(); ctx.moveTo(x - w * 0.4, y - 0.6); ctx.lineTo(x + w * 0.4, y + 0.6); ctx.stroke();
+        p.rigid(x, y, () => { ctx.beginPath(); ctx.moveTo(x - w * 0.4, y - 0.6); ctx.lineTo(x + w * 0.4, y + 0.6); ctx.stroke(); });
       }
     }
     ctx.lineWidth = 1.6;

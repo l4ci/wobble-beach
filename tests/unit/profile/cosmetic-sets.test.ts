@@ -19,6 +19,20 @@ it('setPrice: the missing parts minus 20 %, floored on the sum, not per part', (
 });
 
 describe('setOffer', () => {
+  it.each([
+    ['chef', 'apron', 190, 152, 38, 130, 104],
+    ['tourist', 'stripedswimsuit', 260, 208, 52, 200, 160],
+    ['surfer', 'boardshorts', 210, 168, 42, 150, 120],
+    ['champion', 'volleyballjersey', 230, 184, 46, 170, 136],
+  ] as const)('reprices the %s set and its saving after its body moves to Pebble (#2316)', (id, body, fullPrice, price, saving, ownedFull, ownedPrice) => {
+    const set = cosmeticSetById(id)!;
+    const offer = setOffer([], set);
+    expect(offer).toMatchObject({ fullPrice, price });
+    expect(offer.fullPrice - offer.price).toBe(saving);
+    const ownedBody = setOffer([body], set);
+    expect(ownedBody).toMatchObject({ fullPrice: ownedFull, price: ownedPrice, owned: [body] });
+  });
+
 
   it('lists owned and missing parts; an owned part lowers the price', () => {
     const full = setOffer(['bumps'], santa, winter);

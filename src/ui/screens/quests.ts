@@ -27,7 +27,7 @@ export interface QuestsHandle extends ScreenHandle {
 }
 export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
 
-/** The same card/title/close-X topology as Stats. Opening this view keeps its existing menu or pause route. */
+/** The same card/title/close-X topology as Stats. Its own route returns to the menu or pause entry that opened it. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
   const el = insertCard(root, QUESTS_DEF.id, HTML);
   const participants = $('quest-participants');

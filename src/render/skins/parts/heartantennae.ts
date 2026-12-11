@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Springy stalks with light hearts: they bob a bit more than medium. */
+const STRENGTH = 1.1;
 const FILL = '#e8304f', EDGE = '#8c1530', BAND = '#ff7aa2', BAND_EDGE = '#a8234d', STALK = '#5a2340';
 
 /** Heart with the tip at the bottom, centre (x, y), half width s. */
@@ -17,7 +20,7 @@ function heart(ctx: CanvasRenderingContext2D, x: number, y: number, s: number): 
  */
 export const heartantennae: SkinPart = {
   id: 'heartantennae',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 2);
@@ -26,18 +29,24 @@ export const heartantennae: SkinPart = {
       [-9, 3, -17, -12, -14, -25],
       [9, 3, 12, -12, 20, -23],
     ];
+    // each stalk bends from its foot on the band; its heart rides on the tip
+    const [back, front] = [swingPath(ctx, f, [-10, 0], [-15, -13], STRENGTH, f.facing as 1 | -1),
+      swingPath(ctx, f, [9, 0], [14, -12], STRENGTH, f.facing as 1 | -1)];
     for (const [ink, width] of [[STALK, 2.6]] as const) {
       ctx.strokeStyle = ink; ctx.lineWidth = width; ctx.beginPath();
-      for (const [x0, y0, cx, cy, x1, y1] of stalks) { ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); }
+      stalks.forEach(([x0, y0, cx, cy, x1, y1], i) => {
+        const p = i === 0 ? back : front;
+        p.moveTo(x0, y0); p.quadraticCurveTo(cx, cy, x1, y1);
+      });
       ctx.stroke();
     }
     // hearts at the tips
     ctx.lineWidth = 1.5;
-    heart(ctx, -14, -29, 6.5); fillStroke(ctx, fill, edge);
-    heart(ctx, 20, -27, 6.5); fillStroke(ctx, fill, edge);
+    back.rigid(-14, -25, () => { heart(ctx, -14, -29, 6.5); fillStroke(ctx, fill, edge); });
+    front.rigid(20, -23, () => { heart(ctx, 20, -27, 6.5); fillStroke(ctx, fill, edge); });
     ctx.fillStyle = '#ffd3df';
-    ctx.beginPath(); ctx.ellipse(-16.5, -31, 1.6, 1.1, -0.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(17.5, -29, 1.6, 1.1, -0.5, 0, Math.PI * 2); ctx.fill();
+    back.rigid(-14, -25, () => { ctx.beginPath(); ctx.ellipse(-16.5, -31, 1.6, 1.1, -0.5, 0, Math.PI * 2); ctx.fill(); });
+    front.rigid(20, -23, () => { ctx.beginPath(); ctx.ellipse(17.5, -29, 1.6, 1.1, -0.5, 0, Math.PI * 2); ctx.fill(); });
     // band
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.roundRect(-23, 2, 46, 7, 3); fillStroke(ctx, BAND, BAND_EDGE);

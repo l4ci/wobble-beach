@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test';
+import { seedPage } from './boot-page';
+import { PRESETS } from './presets';
+import { expectBooted, waitForRealFrames } from './wait-for-state';
+import { finishAnimations } from './scenarios';
+
+const MENUS = [
+  { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
+  { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
+  { name: 'Profile', button: '#m-profile1', id: 'm-profile', path: '/profile', back: '#pf-back' },
+  { name: 'Replays', button: '#m-replays1', id: 'm-replays', path: '/replays', back: '#m-replays-back' },
+  { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
+  { name: 'Settings', button: '#settings-button', id: 'm-settings', path: '/settings', back: '#m-settings-back' },
+];
+const camera = (page: Page) => page.evaluate(() => structuredClone(window.__wbDebug!.core!.host.S.camera));
+async function settle(page: Page) {
+  await finishAnimations(page);
+  await page.evaluate(() => document.fonts.ready);
+  await waitForRealFrames(page, 2);
+  await page.evaluate(() => window.__tick(30));
+}
+async function boot(page: Page, lazy = false) {
+  await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' }, () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons };
+    Object.assign(window, { cameraPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await page.goto(`/dist/index.html?wbdebug=1${lazy ? '&wblazy=1' : ''}`);
+  await expectBooted(page);
+  await settle(page);
+}
+async function padTap(page: Page, button: number) {
+  await page.evaluate(button => {
+    const pad = (window as unknown as { cameraPad: { buttons: { pressed: boolean; value: number }[] } }).cameraPad;
+    pad.buttons[button] = { pressed: true, value: 1 }; window.__tick(2);
+    pad.buttons[button] = { pressed: false, value: 0 }; window.__tick(2);
+  }, button);
+}
+for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} ${lazy ? 'lazy ' : ''}keeps the home camera through keyboard/pad entry, reload and sibling navigation @desktop @mobile`, async ({ page }) => {
+  await boot(page, lazy);
+  const home = (await camera(page)).cur;
+  await page.locator(menu.button).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).to, 'opening target').toEqual(home);
+  await settle(page);
+  expect((await camera(page)).cur, 'open').toEqual(home);
+  const path = menu.path || new URL(page.url()).hash.slice(1);
+  await page.click(menu.back);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
+  await settle(page);
+  expect((await camera(page)).cur, 'in-app Back').toEqual(home);
+  await page.locator(menu.button).focus(); await padTap(page, 0);
+  await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).to, 'pad entry').toEqual(home);
+  await padTap(page, 1);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
+  await settle(page);
+  expect((await camera(page)).cur, 'pad Back').toEqual(home);
+  await page.click(menu.button);
+  await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
+  await page.reload();
+  await expectBooted(page, `#${menu.id}`); await settle(page);
+  await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).cur, 'address after reload').toEqual(home);
+  // Start at a court screen, then enter by address: there is no home zoom to inherit.
+  await page.evaluate(() => { location.hash = '/play'; });
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.evaluate(path => { location.hash = path; }, path);
+  await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
+  await settle(page);
+  expect((await camera(page)).cur, 'entry from court').toEqual(home);
+  await page.evaluate(() => { location.hash = '/profile/achievements'; });
+  await expect(page.locator('#m-stats')).toHaveJSProperty('hidden', false);
+  await settle(page);
+  expect((await camera(page)).cur, 'sibling screen').toEqual(home);
+  await page.evaluate(() => { location.hash = ''; });
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await settle(page);
+  expect((await camera(page)).cur, 'return home').toEqual(home);
+});
+
+test('Credits inherits home or court; pause Settings keeps the match background @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  const home = (await camera(page)).cur;
+  await page.click('#settings-button'); await page.click('#settings-credits');
+  await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+  await settle(page);
+  expect((await camera(page)).cur).toEqual(home);
+  await page.evaluate(() => { location.hash = '/play'; });
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  const court = (await camera(page)).cur;
+  await page.evaluate(() => { location.hash = '/credits'; });
+  await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+  await settle(page);
+  expect((await camera(page)).cur).toEqual(court);
+  await page.evaluate(() => { location.hash = '/play/bot'; });
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await page.click('#m-play'); await page.evaluate(() => window.__tick(200));
+  await page.click('#menubtn'); await page.click('#p-settings');
+  const paused = (await camera(page)).cur;
+  expect(paused).toEqual(court);
+  const world = () => page.evaluate(() => window.__wbDebug!.online.world());
+  const before = await world();
+  await settle(page);
+  expect((await camera(page)).cur).toEqual(paused);
+  expect(await world()).toEqual(before);
+  await expect(page.locator('#settings-credits')).toBeHidden();
+});
