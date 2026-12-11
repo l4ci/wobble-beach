@@ -6,9 +6,13 @@ import { describe, expect, it } from 'vitest';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { buy, buyStatus } from '../../../src/profile/shop';
+import { equip } from '../../../src/profile/inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-codec';
 import type { Profile } from '../../../src/config/types';
+
+const movedBodies = ['overalls', 'swimring', 'stripedswimsuit', 'lifevest', 'apron', 'boardshorts', 'volleyballjersey'];
+const movedIds = COSMETICS.filter(r => movedBodies.includes(r.id)).flatMap(recordItemIds);
 
 const catalog = [...ITEMS, ...BALL_ITEMS, ...COLOR_ITEMS];
 const newerThan = (release: string | undefined, base: string): boolean => {
@@ -20,6 +24,20 @@ const newerThan = (release: string | undefined, base: string): boolean => {
 const tier = (id: string): unknown => Reflect.get(catalog.find(i => i.id === id)!, 'rarity');
 
 describe('rarity economy', () => {
+  it('offers eight Pebble body families and at least six in every other shop category (#2316)', () => {
+    const categories = ['head', 'hair', 'eyes', 'glasses', 'mouth', 'neck', 'body', 'ball', 'color'];
+    const category = (r: typeof COSMETICS[number]) => r.kind !== 'part' ? r.kind
+      : r.slot === 'head-top' || r.slot === 'headShape' ? 'head' : r.slot === 'eye-line' ? 'glasses' : r.slot;
+    for (const cat of categories) {
+      const families = COSMETICS.filter(r => category(r) === cat && r.rarity === 'pebble');
+      expect(families.length, cat).toBeGreaterThanOrEqual(cat === 'body' ? 8 : 6);
+    }
+    expect(movedIds).toHaveLength(22);
+    for (const id of movedIds) {
+      expect(catalog.find(i => i.id === id), id).toMatchObject({ rarity: 'pebble', price: 60 });
+    }
+  });
+
   it('prices entry eyes at 20 and premium eyes in Shell, within the shown rarity band', () => {
     expect(catalog.find(i => i.id === 'roundeyes:blau')!.price).toBe(20);
     expect(tier('roundeyes:lila')).toBe('shell');
@@ -94,7 +112,7 @@ describe('rarity economy', () => {
   });
 
   it('preserves a save owning repriced items without charging or refunding gold on load or rejected repeat purchases', () => {
-    const owned = ['cap', 'cap:lila', 'spacesuit', 'ball:white', 'color:Pink', 'color:Lila'];
+    const owned = ['cap', 'cap:lila', 'spacesuit', 'ball:white', 'color:Pink', 'color:Lila', ...movedIds];
     const p: Profile = { id: 'p1', name: 'Saved', color: 'Pink', device: 'auto', country: 'DE',
       skin: { id: 'bumps', parts: ['cap:lila', 'spacesuit'] }, ball: 'ball:white', ballEquipmentVersion: 2,
       inventory: [...FREE_ITEMS, ...owned] };
@@ -103,6 +121,7 @@ describe('rarity economy', () => {
     const restored = decodeProfiles(saved.profiles, p.id, () => 'unused').profiles[0]!;
     const restoredStats = JSON.parse(saved.stats) as typeof stats;
     expect(restored).toEqual(p);
+    for (const id of movedIds) expect(equip(restored, id).parts).toContain(id);
     for (const id of owned) {
       expect(buyStatus(restored, restoredStats, id)).toEqual({ kind: 'owned' });
       expect(() => buy(restored, restoredStats, id)).toThrow(/already owned/);
