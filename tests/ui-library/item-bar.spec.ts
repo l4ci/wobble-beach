@@ -52,7 +52,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
         expect.soft(showcase.dom, `${state}: element order`).toEqual(strip ? ['strip', 'name line', 'primary'] : ['name line', 'primary']);
         expect.soft(wardrobe.dom, `${state}: the wardrobe has the showcase's element order`).toEqual(showcase.dom);
         expect.soft(wardrobe.visual, `${state}: the wardrobe has the showcase's visual order`).toEqual(showcase.visual);
-        for (const part of ['name', 'pill', 'price', 'primary'] as const) expect.soft(wardrobe[part], `${state}: ${part} font and colours`).toEqual(shop[part]);
+        for (const part of ['name', 'pill', 'price', 'primary'] as const) expect.soft(wardrobe[part], `${state}: ${part} font and colours`).toEqual(showcase[part]);
       }
     });
   }
