@@ -38,6 +38,8 @@ const hideHelpSurfaces = [
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
   test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
+    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
@@ -929,6 +931,8 @@ for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
 for (const locale of LANGS) {
   test(`leaderboard rules tip fits the phone row and names the rules (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
+    // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
+    await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
     const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(row).toBeVisible();

@@ -86,7 +86,7 @@ export interface OnlineView {
     readonly alternatives: boolean;
     readonly background: boolean;
     readonly acceptLeft: number | null;
-    /** The rules of this attempt (`config/match-policy.ts`); `searchSince` is the `now()` a rated search began at. */
+    /** The rules of this attempt (`config/match-policy.ts`); `searchSince` is the `now()` a Quick or Ranked search began at. */
     readonly policy: MatchPolicy;
     readonly searchSince: number;
   };

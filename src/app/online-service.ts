@@ -296,9 +296,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
   }
 
-  /** Ranked search: the status screen shows the elapsed time, so it is asked to redraw once a second until a pair is seated. */
-  let rankedTicker: ReturnType<typeof setInterval> | undefined;
-  const stopRankedTicker = (): void => { if (rankedTicker !== undefined) { clearInterval(rankedTicker); rankedTicker = undefined; } };
+  /** Quick and Ranked search: redraw the status clock once a second while waiting. A quick host may be seated before an opponent arrives. */
+  let searchTicker: ReturnType<typeof setInterval> | undefined;
+  const stopSearchTicker = (): void => { if (searchTicker !== undefined) { clearInterval(searchTicker); searchTicker = undefined; } };
 
   /** The last search, room or join the player started: what Retry on the search screen runs again. */
   let lastStart: (() => void) | null = null;
@@ -306,7 +306,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function reset(): void {
     // A new attempt is the new "last online attempt": an earlier unreachable server no longer counts. Offline stays the browser's.
     if (o.reach === 'unreachable') match.setReach('ok');
-    stopRankedTicker();
+    stopSearchTicker();
     events.cancel();
     quick.clearWatchdog();
     attempts.supersede();   // the new attempt starts with no link, handshake, pin or link flag
@@ -329,7 +329,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     // Telemetry keeps the original error (or admission expiry), before Ranked/lonely presentation mapping.
     reportFailure(g, eventExpired ? new EventConnectError('event-expired') : e);
-    stopRankedTicker();
+    if (verdict.kind !== 'retry') stopSearchTicker();
     if (verdict.unreachable) match.setReach('unreachable');
     if (verdict.kind === 'retry') {
       const next = attempts.supersede();
@@ -419,7 +419,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox?.clear();
     });
     match.conn.apply({ type: 'rematchAsked', asked: false });
-    stopRankedTicker();
+    stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
@@ -560,12 +560,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
     quick.countTry();
     match.conn.apply({ type: 'searching' });
+    searchTicker ??= setInterval(() => d.changed(), 1000);
     withCertificate(g, (iceServers, certificate) => {
       const signaling = openSignal();
       const search = {
         build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
         onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
-          stopRankedTicker();
+          if (c.policy.rated || role === 'guest') stopSearchTicker();
           match.conn.apply({ type: 'seated', role, code });
           announceMatch();
         }),
@@ -629,7 +630,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       lastStart = () => api.quick(playlist);
       reset();
       const g = attempts.current();
-      match.conn.apply({ type: 'quick' }); quick.startSearch(c.policy.alternatives);   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
+      match.conn.apply({ type: 'quick', since: d.now() }); quick.startSearch(c.policy.alternatives);   // the alternatives timer survives a failed try (the attempt is superseded); reset() clears it
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         match.preview({ rules: event ? eventRuleInputs(event, 'online') : QUICK_RULES, cosmetics: [own(), own()], playlist: event });
@@ -643,7 +644,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const g = attempts.current();
       match.conn.apply({ type: 'quick', policy: RANKED, since: d.now() }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.apply({ type: 'searching' });
-      rankedTicker = setInterval(() => d.changed(), 1000);
+      searchTicker = setInterval(() => d.changed(), 1000);
       void bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
         if (!g.isCurrent()) return;
         if (!reply?.ok) { fail(g, new RankedFailed()); return; }
@@ -652,6 +653,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     playBotWhileWaiting() {
+      if (c.phase === 'failed' && (c.error === 'no-direct' || c.error === 'nobody')) {
+        // Failure already released the transport. Keep its card if the local start's wait is cancelled.
+        d.startBot(); return;
+      }
       if (!c.quick || !c.policy.alternatives || !quick.searching || c.phase !== 'waiting' || c.background) return;
       match.conn.apply({ type: 'background', on: true });
       d.startBot(selected(attempts.current()) ?? undefined);

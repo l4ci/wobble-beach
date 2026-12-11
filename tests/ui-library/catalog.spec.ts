@@ -939,10 +939,19 @@ test('start wait: while a live start waits for its ticket the layer takes every 
   const seen = await page.evaluate(() => {
     let n = 0;
     addEventListener('keydown', () => { n++; });
-    for (const key of ['Escape', 'Enter', ' ']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    for (const key of ['ArrowDown', 'Tab', 'Escape']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     return n;
   });
-  expect(seen, 'Escape, Enter and Space reach no handler').toBe(0);
+  expect(seen, 'navigation and Escape reach no underlying handler').toBe(0);
+});
+
+test('start wait: Cancel appears focused and returns to the initiating control (#2314)', async ({ page }) => {
+  await openVerifiedFrame(page, 'feedback-start-wait', 'cancel-ready');
+  await expect(page.locator('#start-wait-cancel')).toBeFocused();
+  await page.locator('#start-wait-cancel').click();
+  await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#fb-wait-start')).toBeFocused();
+  await openVerifiedFrame(page, 'feedback-start-wait', 'cancelled');
 });
 
 test('canvas interpolation shows previous, half-tick and current through the canonical renderer', async ({ page }, info) => {

@@ -224,6 +224,8 @@ export const enScreens = {
   'screens.leaderboard.loading': 'Loading the leaderboard…',
   'screens.leaderboard.error': 'Could not load the leaderboard.',
   'screens.leaderboard.retry': 'Retry',
+  'screens.leaderboard.meGuest': 'Sign in and play Ranked to get on the board.',
+  'screens.leaderboard.signIn': 'Sign in',
   'screens.leaderboard.empty': 'No one is on the leaderboard yet.',
   'screens.leaderboard.meHidden': 'You are hidden. Your rating: {rating}',
   'screens.leaderboard.meNoEntry': 'You are not on the board yet. Your rating: {rating}',

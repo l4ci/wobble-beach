@@ -108,16 +108,29 @@ export function boardReply(ranked: readonly Listed[], callerId: string, own: Own
 }
 
 /**
+ * The reply without an account (#2322): the public rows of every board, built by the same rules as for a caller who is not listed,
+ * so a hidden, unpublished or inactive account stays out. No own position (`guest`) and no row is `you`. The regional boards are
+ * those of `country` (the guest's local profile), each only above its threshold; null or `XX` gives Global only.
+ */
+export function guestReply(ranked: readonly Listed[], country: string | null, asOf: number, config: LeaderboardConfig): LeaderboardReply {
+  const own: Own = { rating: null, hidden: false, listed: null, lastRankedAt: null, country };
+  // No account id is empty, so no row is the caller's.
+  const reply = boardReply(ranked, '', own, asOf, config), guest = { state: 'guest' } as const;
+  return { ...reply, me: guest, regional: reply.regional.map(b => ({ ...b, me: guest })) };
+}
+
+/**
  * The board as the route serves it. One ranking (`store.listed()`, sorted) serves every caller for `ttlMs` from the time it was
  * taken; concurrent reads share one ranking in flight, and a failed ranking is not kept. Time is the caller's `proof.now()`, the
  * clock every account read already uses. `ttlMs` 0 ranks on every read. `asOf` is the time the ranking was taken, and activity is
  * measured at it (#1699).
  */
 export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_CACHE_MS, config: LeaderboardConfig = DEFAULT_LEADERBOARD_CONFIG) {
-  let cached: { at: number; ranked: Promise<Listed[]> } | null = null;
+  /** `guests`: the guest reply per country of this ranking, so a guest read costs a map lookup inside the window (#2322). */
+  let cached: { at: number; ranked: Promise<Listed[]>; guests: Map<string, Promise<LeaderboardReply>> } | null = null;
   const ranking = (now: number) => {
     if (cached && now >= cached.at && now - cached.at < ttlMs) return cached;
-    const entry = { at: now, ranked: store.listed().then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)) };
+    const entry = { at: now, ranked: store.listed().then(all => all.filter(l => isActive(l.lastRankedAt, now, config.activeDays)).sort(boardOrder)), guests: new Map<string, Promise<LeaderboardReply>>() };
     entry.ranked.catch(() => { if (cached === entry) cached = null; });
     return (cached = entry);
   };
@@ -127,6 +140,13 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       const own = await store.own(proof, device);
       const { at, ranked } = ranking(proof.now());
       return boardReply(await ranked, proof.accountId, own, at, config);
+    },
+    /** The read without an account at `now`. `country` must be a board country or null: the route checks it, which bounds the cache. */
+    readGuest(now: number, country: string | null): Promise<LeaderboardReply> {
+      const entry = ranking(now), key = country ?? '';
+      let reply = entry.guests.get(key);
+      if (!reply) entry.guests.set(key, reply = entry.ranked.then(ranked => guestReply(ranked, country, entry.at, config)));
+      return reply;
     },
   };
 }

@@ -1,7 +1,14 @@
   /* Leaderboard (#1334): rank · flag · name · rating; long names wrap to two lines at a 12px floor, then ellipsis. */
-  /* Scope tabs (#1699): Global, continent, country; only while the server sends a regional board. */
+  /* A stable layout (#2313): the card takes its full height from the first frame and the list area (#lb-body) fills what the
+     tabs and the rows below leave, so loading, the board and the error with Retry share one size and nothing moves when data
+     arrives. `height` stops at the card's own max-height. */
+  #menu:has(#m-leaderboard:not([hidden])) .cardwrap{height:var(--app-height,100dvh)}
+  #m-leaderboard:not([hidden]){display:flex;flex-direction:column}
+  #lb-body{flex:1 0 auto}
+  /* Scope tabs (#1699): Global, continent, country. Global stands alone before the reply and without a regional board (#2313). */
   #lb-scopes{margin:0 0 8px}
   #lb-scopes[hidden]{display:none}
+  #lb-signin{margin:0 0 8px}
   .lb-status,.lb-me{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
   .lb-me{font-weight:700}
   #lb-retry{margin:4px 0 8px}

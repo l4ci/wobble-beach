@@ -735,3 +735,76 @@ it('polls only replay menu actions and stops advancing if a menu action closes t
   expect(liveInput).not.toHaveBeenCalled();
   expect(app.session.match).toEqual(before);
 });
+
+it('2301 squashes a confirmed wall contact outside the simulation', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  const s = app.session; s.match.phase = 'play';
+  Object.assign(s.match.ball, { x: s.ballR + 1, y: 120, vx: -18, vy: 0 });
+  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks;
+  const frame = createFrame({ app, scenery: sceneryFixture(), rng: seededRng(2), ctx: {} as CanvasRenderingContext2D,
+    visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  frame.step();
+  const motion = (frame.buildScene() as Scene & { ballDeformation?: { normalScale: number } }).ballDeformation;
+  expect(motion?.normalScale).toBeLessThan(1);
+  expect(s.match.ball).not.toHaveProperty('normalScale');
+});
+
+function impactFrameFixture() {
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+  let reduced = false;
+  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks;
+  const frame = createFrame({ app, scenery: sceneryFixture(), rng: seededRng(2), ctx: {} as CanvasRenderingContext2D,
+    reducedMotion: () => reduced, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  return { app, s, frame, reduce: () => { reduced = true; } };
+}
+it('2301 resets impact on match identity and source timeline discontinuities', () => {
+  const { s, frame } = impactFrameFixture();
+  s.match.phase = 'play'; Object.assign(s.match.ball, { x: s.ballR + 1, y: 120, vx: -18, vy: 0 });
+  frame.step(); expect(frame.buildScene().ballDeformation!.normalScale).toBeLessThan(1);
+  s.match.phase = 'paused'; s.matchIdentity++;
+  frame.step(); expect(frame.buildScene().ballDeformation!.normalScale).toBe(1);
+  s.match.phase = 'play'; Object.assign(s.match.ball, { x: s.ballR + 1, y: 120, vx: -18, vy: 0 });
+  frame.step(); expect(frame.buildScene().ballDeformation!.normalScale).toBeLessThan(1);
+  s.match.phase = 'paused'; s.match.frame -= 5;
+  frame.step(); expect(frame.buildScene().ballDeformation!.normalScale).toBe(1);
+});
+it.each(['point', 'setend', 'over'] as const)('2301 observes silent ground and wall bounces during %s', phase => {
+  const { s, frame } = impactFrameFixture();
+  s.match.phase = phase; s.match.timer = 100; s.match.autoRestart = 100;
+  Object.assign(s.match.ball, { x: s.ballR + 1, y: 500 - s.ballR - 1, vx: -18, vy: 8 });
+  frame.step(); expect(frame.buildScene().ballDeformation!.normalScale).toBeLessThan(1);
+  expect(s.match.ball.vx).toBeGreaterThan(0); expect(s.match.ball.vy).toBeLessThan(0);
+});
+it('2303 disables shake immediately with reduced motion and retains area-preserving ball squash', async () => {
+  const session = await import('../../../src/game/session');
+  vi.spyOn(session, 'tickGame').mockImplementation((app, deps) => {
+    app.session.match.frame++; app.session.match.ball.vx = 24;
+    deps.sinks.onBallContact?.({ kind: 'hit', idx: 0, smash: true, x: 200, y: 200 });
+  });
+  const { s, frame, reduce } = impactFrameFixture(); s.match.phase = 'play';
+  frame.step(); expect(frame.buildScene().impactShake!.x).toBe(3);
+  const before = checksumMatch(s.match); reduce();
+  expect(frame.buildScene().impactShake).toEqual({ x: 0, y: 0 });
+  expect(frame.buildScene().ballDeformation!.normalScale).toBe(.8); expect(checksumMatch(s.match)).toBe(before);
+});
+it('2301 and 2303 observe online confirmed contacts without creating speculative contacts on rollback', async () => {
+  const session = await import('../../../src/game/session');
+  let confirmedContact = true, corrections = 0;
+  vi.spyOn(session, 'tickGame').mockImplementation((app, deps) => {
+    app.session.match.frame++;
+    if (confirmedContact) deps.sinks.onBallContact?.({ kind: 'hit', idx: 0, smash: true, x: 200, y: 200 });
+  });
+  const { s, frame } = impactFrameFixture(); s.mode = 'online'; s.online.phase = 'playing'; s.match.phase = 'play'; s.match.ball.vx = 24;
+  const preview = structuredClone(s.match);
+  s.online.runner = { preview, netStats: () => ({ corrections }) } as typeof s.online.runner;
+  frame.step(); expect(frame.buildScene().impactShake!.x).toBe(3);
+  confirmedContact = false; corrections++; preview.frame -= 30; preview.ball.vx = 100;
+  frame.step();
+  expect(Math.abs(frame.buildScene().impactShake!.x)).toBeLessThan(3);
+  expect(frame.buildScene().ballDeformation!.normalScale).toBeGreaterThan(.8);
+});

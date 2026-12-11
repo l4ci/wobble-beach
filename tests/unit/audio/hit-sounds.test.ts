@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 /** Records the burst/knock/thump calls behind each game sound; the audio context is a stub. */
 type Burst = { t0: number; dur: number; freq: number; q: number; vol: number };
 type Knock = { type: string; f0: number; f1: number; dur: number; vol: number };
-const rec = vi.hoisted(() => ({ bursts: [] as unknown[], knocks: [] as unknown[], thumps: [] as number[], beeps: 0 }));
+const rec = vi.hoisted(() => ({ bursts: [] as unknown[], knocks: [] as unknown[], thumps: [] as { pitch: number; gain?: number; variant?: number }[], beeps: 0 }));
 vi.mock('../../../src/audio/context', () => ({
   audio: { muted: false, volume: 10 },
   audioCtx: () => ({ currentTime: 1 }),
@@ -15,29 +15,43 @@ vi.mock('../../../src/audio/context', () => ({
 vi.mock('../../../src/audio/sfx', () => ({
   refWhistle: () => {},
   jingle: () => {},
-  thump: (p: number) => { rec.thumps.push(p); },
+  thump: (pitch: number, voice?: { gain: number; variant: number }) => { rec.thumps.push({ pitch, ...voice }); },
 }));
 
 import { gameSounds } from '../../../src/audio/game-sounds';
 
 const bursts = (): Burst[] => rec.bursts as Burst[];
 const knocks = (): Knock[] => rec.knocks as Knock[];
-afterEach(() => { rec.bursts = []; rec.knocks = []; rec.thumps = []; rec.beeps = 0; });
+afterEach(() => { rec.bursts = []; rec.knocks = []; rec.thumps = []; rec.beeps = 0; vi.restoreAllMocks(); });
 
 describe('hitSound', () => {
-  it('normal hit: today\'s thump plus a 0.09 s noise burst at level 0.10', () => {
-    gameSounds.hitSound(0, false); gameSounds.hitSound(1, false);
-    expect(rec.thumps).toEqual([240, 200]);
-    expect(bursts()).toEqual([
-      { t0: 1, dur: 0.09, freq: 900, q: 0.6, vol: 0.10 },
-      { t0: 1, dur: 0.09, freq: 900, q: 0.6, vol: 0.10 },
-    ]);
+  // The cast lets this behavioral test run against the old two-argument API too.
+  const hit = gameSounds.hitSound as (side: 0 | 1, smash: boolean, speed: number) => void;
+  it('maps soft to fast hits across 12 dB with an audible floor and two semitones', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    hit(0, false, 0); hit(0, false, 24);
+    const [soft, fast] = rec.thumps;
+    console.info('hit-speed-metrics', JSON.stringify({ gainDb: 20 * Math.log10((fast!.gain ?? 1) / (soft!.gain ?? 1)), pitchSemitones: 12 * Math.log2(fast!.pitch / soft!.pitch) }));
+    expect(soft!.gain ?? 1).toBeGreaterThan(0);
+    expect(20 * Math.log10((fast!.gain ?? 1) / (soft!.gain ?? 1))).toBeCloseTo(12, 8);
+    expect(12 * Math.log2(fast!.pitch / soft!.pitch)).toBeCloseTo(2, 8);
+    expect(bursts()[1]!.vol / bursts()[0]!.vol).toBeCloseTo(10 ** (12 / 20), 8);
   });
-  it('smash: unchanged lower thump, burst at 0.22, clearly stronger than a normal hit', () => {
-    gameSounds.hitSound(0, true); gameSounds.hitSound(1, true);
-    expect(rec.thumps).toEqual([200, 170]);
-    expect(bursts().map(b => b.vol)).toEqual([0.22, 0.22]);
-    expect(0.22).toBeGreaterThan(0.10 * 2);
+  it('uses three different recipes and never repeats one across sides or smash changes', () => {
+    let r = 0;
+    vi.spyOn(Math, 'random').mockImplementation(() => ((r++ * 7) % 17) / 17);
+    for (let i = 0; i < 80; i++) hit((i % 2) as 0 | 1, i % 3 === 0, 14);
+    const variants = rec.thumps.map(v => v.variant);
+    console.info('hit-variant-metrics', JSON.stringify({ variants: new Set(variants).size, repeats: variants.slice(1).filter((v, i) => v === variants[i]).length }));
+    expect(new Set(variants).size).toBe(3);
+    for (let i = 1; i < variants.length; i++) expect(variants[i]).not.toBe(variants[i - 1]);
+  });
+  it('smash keeps its lower pitch and stronger slap at the same speed', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    hit(0, false, 16); hit(0, true, 16);
+    expect(rec.thumps[1]!.pitch).toBeLessThan(rec.thumps[0]!.pitch);
+    expect(rec.thumps[1]!.gain ?? 1).toBeGreaterThan(rec.thumps[0]!.gain ?? 1);
+    expect(bursts()[1]!.vol).toBeGreaterThan(bursts()[0]!.vol * 2);
   });
 });
 

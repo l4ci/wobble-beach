@@ -30,3 +30,7 @@
 .ws-wait{z-index:9000;pointer-events:auto;cursor:progress;animation:ws-wait-in .2s ease-out .35s both}
 @keyframes ws-wait-in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ws-wait{animation-duration:.01s}}
+
+.ws-wait-content{position:relative}
+#start-wait-cancel{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:20px;cursor:pointer}
+#start-wait-cancel:focus{outline:3px solid #fff;outline-offset:3px}

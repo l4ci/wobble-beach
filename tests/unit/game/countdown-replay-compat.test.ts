@@ -30,8 +30,8 @@ describe('recordings across the countdown change (#1889)', () => {
     const log = decodeReplay(stored);
     const rules = { ...log.rules }; delete (rules as Record<string, unknown>).simVersion;
     const doc = encodeReplay({ ...log, rules }, { ...stored });
-    expect(doc.rules).toHaveProperty('simVersion', 6);
-    for (const simVersion of [0, 3, 7, '5', null, 4.5]) {
+    expect(doc.rules).toHaveProperty('simVersion', 7);
+    for (const simVersion of [0, 3, 8, '5', null, 4.5]) {
       expect(validateReplayDoc({ ...doc, rules: { ...doc.rules, simVersion } }), String(simVersion)).toBe(false);
     }
   });
