@@ -55,7 +55,8 @@ guard fallbacks, language choices and automatic room/session changes replace it.
 Duplicate `popstate`/`hashchange` events do not perform a second action. Quests
 has its own history entry: browser Back and the phone back gesture return to its
 opener, and Forward opens it again. Reloading Quests shows the active profile
-without recreating a match. In-app Back
+without recreating a match. Opening Quests and returning to its home or pause
+opener keep a waiting room or background quick search, as Settings does. In-app Back
 uses a prior owned entry, or the screen's existing parent action for a direct
 entry. The profile's Back button returns from Stats or Achievements opened in
 the editor directly to that editor, skipping sibling tabs in history. Browser

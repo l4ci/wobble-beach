@@ -119,3 +119,32 @@ it('measures the real home stage while a card hides Home, then restores visibili
   expect(home.hidden).toBe(true);
   expect(brandHost.hidden).toBe(true);
 });
+
+it('reads a hidden home once per layout, so menu frames wake no hidden observer (main-menu render)', () => {
+  // The main menu, dialogs and dropdowns observe `hidden`: each write queues a record and a main-menu render().
+  const writes: string[] = [];
+  const host = (name: string) => {
+    let hidden = true;
+    return { get hidden() { return hidden; }, set hidden(v: boolean) { writes.push(`${name}=${v}`); hidden = v; } };
+  };
+  const home = host('home'), brandHost = host('brand');
+  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
+  const parts: Record<string, unknown> = {
+    '#m-step1': home, '#m-brand': brandHost, '#menu': empty,
+    '#m-brand .menu-brand': { getBoundingClientRect: () => ({ left: 0, top: 30, right: 800, bottom: brandHost.hidden ? 30 : 170 }) },
+    '#m-step1 .home-quick': { getBoundingClientRect: () => ({ left: 0, top: home.hidden ? 0 : 500, right: 800, bottom: home.hidden ? 0 : 540 }) },
+    // A layout whose nav has no box even when shown (a narrow phone row): the placement is never "complete".
+    '#m-step1 .home-nav': empty,
+  };
+  vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? empty });
+  const layout = createMenuSceneLayout(() => canvas, () => {});
+  layout.ball('m-quests-screen', 100);
+  const probe = writes.length;
+  expect(probe, 'one read unhides and restores both hosts').toBe(4);
+  for (let frame = 0; frame < 5; frame++) { layout.ball('m-quests-screen', 100); layout.home(); }
+  expect(writes.length, 'later frames write nothing').toBe(probe);
+  layout.invalidate();
+  layout.ball('m-quests-screen', 100);
+  expect(writes.length, 'a new layout reads once more').toBe(probe + 4);
+  expect([home.hidden, brandHost.hidden]).toEqual([true, true]);
+});

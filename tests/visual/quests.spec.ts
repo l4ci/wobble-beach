@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { expectBooted } from './wait-for-state';
+import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
+import { openPlay } from './menu-entry';
+import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
 
@@ -396,4 +398,47 @@ test('pad B closes quests and restores the opener @desktop', async ({ page }) =>
   });
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-quests')).toBeFocused();
+});
+
+/** A quick search left running behind a bot match (Quests opened over its pause list), then the home screen: the pill shows the search is alive (#2307 AC-3). */
+async function backgroundSearchHome(page: Page) {
+  await seedPage(page, { preset: PRESETS.player });
+  await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
+  await page.routeWebSocket(/.*/, () => {});   // a held signalling socket: the search stays waiting
+  await page.clock.install();
+  await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
+  await openPlay(page);
+  await page.click('#oc-quick');
+  await page.clock.runFor(QUICK_ALTERNATIVES_MS + 500);
+  await page.click('#os-bot');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await page.click('#menubtn');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  // Quests over the pause list: its step back is no departure either.
+  await page.click('#p-quests');
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#online-quick-bar'), 'pause: search still running').toBeVisible();
+  await page.click('#p-main');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#online-quick-bar')).toBeVisible();
+}
+
+test('leaving quests keeps a background quick search @desktop', async ({ page }) => {
+  await backgroundSearchHome(page);
+  const leaves: [string, () => Promise<unknown>][] = [
+    ['Close', () => page.click('#quest-close')],
+    ['Escape', async () => { await page.mouse.move(0, 0); await page.keyboard.press('Escape'); }],
+    ['browser Back', () => page.goBack()],
+  ];
+  for (const [how, leave] of leaves) {
+    await page.click('#m-quests');
+    await expect(page.locator('#m-quests-screen')).toBeVisible();
+    await expect(page.locator('#online-quick-bar'), `${how}: open`).toBeVisible();
+    await leave();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#online-quick-bar'), `${how}: search still running`).toBeVisible();
+  }
 });

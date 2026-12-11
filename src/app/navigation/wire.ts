@@ -203,7 +203,7 @@ function applyDestination(h: NavigationContext, url: URL, intakeSource: Navigati
   }
   const path = url.hash.replace(/^#/, '');
   // Leaving a pre-match room closes its connection; Settings retains the room origin.
-  if (leavesRoomOnNavigation(conn, !!S.online.runner, path, sameRoom)) {
+  if (leavesRoomOnNavigation(conn, !!S.online.runner, path, sameRoom, h.router.visible())) {
     dest.offeredRoom = null; h.uiCtx.actions.online.leave();
   }
   if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {
