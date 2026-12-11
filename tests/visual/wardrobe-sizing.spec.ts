@@ -150,7 +150,10 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
 /** Tile box and preview size in every category but Sets (sets keep their own card size). `height` is the tallest tile box,
  * `heights` the number of distinct box heights in the category: one when the price line, dots and name lines have reserved room. */
 async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }>> {
+  // The chips render after the click resolves; under load an early read finds none and every check below passes empty.
+  await expect(page.locator('#inv-cats [data-chip]').first()).toBeVisible();
   const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!).filter(id => id !== 'sets'));
+  expect(chips.length, `wardrobe categories at ${label}`).toBeGreaterThan(1);
   const sizes: Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }> = {};
   for (const chip of chips) {
     await page.click(`[data-chip="${chip}"]`);
