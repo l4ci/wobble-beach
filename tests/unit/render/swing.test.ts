@@ -3,7 +3,8 @@ import { BLOB_SPEED, BLOB_JUMP } from '../../../src/config/constants';
 import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { scarf } from '../../../src/render/skins/parts/scarf';
-import { bend, holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, SWING_FULL, type SwingState } from '../../../src/render/skins/swing';
+import { bend } from '../../../src/render/skins/swing';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, SWING_FULL, type SwingState } from '../../../src/render/skins/swing-spring';
 import type { PartFrame } from '../../../src/render/skins/types';
 import { recordingCanvas } from '../fx/recording-canvas';
 

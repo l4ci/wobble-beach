@@ -33,7 +33,7 @@ import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
-import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt } from '../render/skins/swing';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt } from '../render/skins/swing-spring';
 import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';

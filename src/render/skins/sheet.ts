@@ -14,7 +14,7 @@ import { EYE_STYLES } from './eyes';
 import { patternOf } from '../patterns';
 import { drawPatternInk } from '../patterns/draw';
 import type { PatternSpec } from '../patterns/types';
-import { SWING_FULL } from './swing';
+import { SWING_FULL } from './swing-spring';
 import type { Anchor, PartFrame } from './types';
 
 /** Blob deformation states (inputs to `blobGeometry`): rest, stretch, squash, tilt, shrink, mix. */

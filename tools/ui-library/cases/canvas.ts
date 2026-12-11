@@ -663,13 +663,13 @@ const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'settle
 export const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
   description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; settled is a run followed by 30 still ticks.',
-  sources: [{ file: 'src/render/skins/swing.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
   owners: ['blob'], capabilities: 'Frozen production blobs and fixed-tick swing samples; no simulation or transport.',
   expectations: LOOSE_STATES.map(state => ({ state, selector: `canvas[data-loose="${state}"][data-drawn="true"]` })),
   async mount() {
     const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin, DEFAULT_SKIN_REF }, { newSwing, stepSwing, swingAt }, { BLOB_SPEED, BLOB_JUMP }] = await Promise.all([
       import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'),
-      import('../../../src/render/skins/registry'), import('../../../src/render/skins/swing'), import('../../../src/config/constants'),
+      import('../../../src/render/skins/registry'), import('../../../src/render/skins/swing-spring'), import('../../../src/config/constants'),
     ]);
     const steps: Record<typeof LOOSE_STATES[number], [number, number, number][]> = {
       rest: [], 'run-forward': [[12, BLOB_SPEED, 0]], 'run-back': [[12, -BLOB_SPEED, 0]],
