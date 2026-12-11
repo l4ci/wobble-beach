@@ -30,6 +30,7 @@ canvas-hud composition
 canvas-hud-live composition
 canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
+canvas-loose-parts single-sheet-atom
 canvas-monocle single-sheet-atom
 canvas-octopus single-sheet-atom
 canvas-patterns single-sheet-atom

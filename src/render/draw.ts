@@ -41,6 +41,8 @@ export interface Scene extends HudScene {
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
   trailIntensity: number;
   ballDeformation?: BallDeformation;
+  /** Blended loose-piece angles per side (#2302), stepped by the host on the match tick. */
+  swing?: readonly [{ a: number; b: number }, { a: number; b: number }];
   /** Canvas court offset in CSS pixels; HUD and HTML overlays stay fixed. */
   impactShake?: { x: number; y: number };
   /** Emoji reaction bubble per side, drawn above the blob. */
@@ -72,7 +74,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
   const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
-    colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
+    colorEffects: scene.colorEffects, size: rules.blobK, palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i], swing: scene.swing?.[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Touch indicator below each figure (follows the blob)
   if (isMatchRunning(match.phase)) {

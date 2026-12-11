@@ -17,6 +17,11 @@ describe('contact sheet viewport', () => {
     expect(tiles.filter(t => t.idx === 1)).toHaveLength(1);
     expect(new Set(tiles.map(t => `${t.item}/${t.state}/${t.idx}/${t.shape}`)).size).toBe(10);
   });
+  it('adds full-deflection swing tiles for both facings only to parts with a loose piece (#2302)', () => {
+    const tiles = sheetTiles(itemsOfPart('scarf').slice(0, 1), ['bumps']);
+    expect(tiles.filter(t => t.swing).map(t => [t.label, t.idx])).toEqual([['swing ▶', 0], ['swing ◀', 1]]);
+    expect(sheetTiles(itemsOfPart('cap').slice(0, 1), ['bumps']).some(t => t.swing)).toBe(false);
+  });
   it.each(Object.keys(SLOT_FRAMES) as Anchor[])('shows the whole slot frame of %s in every state', (anchor) => {
     const v = tileView(anchor), fr = SLOT_FRAMES[anchor], h = v.size / 2;
     for (const s of SHEET_STATES) for (const idx of [0, 1] as const) {

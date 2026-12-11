@@ -33,6 +33,7 @@ import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt } from '../render/skins/swing';
 import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
@@ -125,6 +126,8 @@ export function createFrame(d: FrameDeps) {
   const impact = createImpactMotion();
   let impactSource: MatchState | null = null, impactIdentity = -1, impactFrame = -1;
   let impactReplayHud: Scene['hud'] | null = null;
+  /** Loose-piece springs per side (#2302): render-only, stepped once per tick from the drawn blob movement. */
+  const swings = [newSwing(), newSwing()] as const;
   const confirmedSource = (): MatchState => S.replayPlayer?.doc ? S.replayPlayer.match : match;
   function syncImpactSource(): void {
     const source = confirmedSource(), replayHud = S.replayPlayer?.hud ?? null;
@@ -135,6 +138,7 @@ export function createFrame(d: FrameDeps) {
     const source = confirmedSource();
     const cfg = S.replayPlayer?.doc ? configFromRules(S.replayPlayer.doc.rules, S.replayPlayer.doc.names) : G.matchConfig(app);
     impact.contact(e, source, cfg.netTop, cfg.blobK);
+    if (e.kind === 'hit') kickSwing(swings[e.idx], source.ball.vx);
   };
   const hitSound: EffectSinks['hitSound'] = (idx, smash) => {
     const ball = confirmedSource().ball;
@@ -266,7 +270,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, swing: [swingAt(swings[0], alpha), swingAt(swings[1], alpha)], ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
@@ -284,7 +288,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
+      view, hudView, match: shownMatch, trailIntensity, swing: [swingAt(swings[0], alpha), swingAt(swings[1], alpha)], ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
@@ -310,7 +314,8 @@ export function createFrame(d: FrameDeps) {
       hudInterp.capture(priorHud); priorScore = priorHud.scoreFx; priorZoom = priorHud.zoomFx;
       if (priorScore) scoreInterp.capture(priorScore);
       if (priorZoom) zoomInterp.capture(priorZoom);
-      interp.beginTick(shownSource(), corrections());
+      const shownBefore = shownSource(), frameBefore = shownBefore.frame;
+      interp.beginTick(shownBefore, corrections());
       const source = confirmedSource();
       syncImpactSource();
       const priorBall = { frame: source.frame, vx: source.ball.vx, vy: source.ball.vy, phase: source.phase };
@@ -325,7 +330,10 @@ export function createFrame(d: FrameDeps) {
       impact.advance(confirmedSource()); impactFrame = confirmedSource().frame;
       const shownAfterTick = shownSource(), runner = S.online.runner;
       interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
-      const shown = shownSource();
+      const shown = shownSource(), steps = interp.blobSteps(shown);
+      if (steps) swings.forEach((s, i) => stepSwing(s, steps[i].x, steps[i].y, i === 0 ? 1 : -1));
+      else if (shown === shownBefore && shown.frame === frameBefore) swings.forEach(holdSwing);   // paused: keep the pose
+      else swings.forEach(resetSwing);   // seek, new match, teleport or a dropped correction must not fling the pieces
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();
       if (S.replayPlayer) d.renderReplayViewer?.();

@@ -14,6 +14,7 @@ import { EYE_STYLES } from './eyes';
 import { patternOf } from '../patterns';
 import { drawPatternInk } from '../patterns/draw';
 import type { PatternSpec } from '../patterns/types';
+import { SWING_FULL } from './swing';
 import type { Anchor, PartFrame } from './types';
 
 /** Blob deformation states (inputs to `blobGeometry`): rest, stretch, squash, tilt, shrink, mix. */
@@ -59,7 +60,7 @@ export function tileView(anchor: Anchor, fr: Box = SLOT_FRAMES[anchor]): TileVie
 type Geom = ReturnType<typeof blobGeometry>;
 
 function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1,
-  kind: FaceKind = 'neutral', gaze = idx === 0 ? 0 : Math.PI, glasses = false, size = TILE): void {
+  kind: FaceKind = 'neutral', gaze = idx === 0 ? 0 : Math.PI, glasses = false, size = TILE, swing = false): void {
   const palette = PALETTES.Orange, part = item ? partForItem(item.id) : undefined;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
@@ -67,6 +68,8 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor, fitFrameFor(item.part, item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor)), k = size / v.size;
   ctx.translate(x + size / 2, y + size / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   const frames = anchorFrames(g, 0, 0, idx, palette, gaze, kind);
+  // Full deflection while running forward: the loose piece trails to the back of either facing (#2302).
+  if (part && swing) frames[part.anchor].swing = { a: frames[part.anchor].facing * SWING_FULL.a, b: frames[part.anchor].facing * SWING_FULL.b };
   const headShape = part?.headShape ?? HEAD_SHAPES[shapeId];
   const body = { g, shape: headShape, x: 0, y: 0 };
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
@@ -110,7 +113,9 @@ export interface HeadShapeObservation { item: string; state: string; facing: 1 |
 export interface SheetMetric { item: string; state: string; facing: 1 | -1; shape: string;
   value: number; numerator: number; denominator: number }
 export interface SheetMetrics { mirror: SheetMetric | null; color: SheetMetric | null; faceRest: SheetMetric | null; faceExtreme: SheetMetric | null; bodyContact: SheetMetric | null }
-export interface SheetTile { item: string; state: number; idx: 0 | 1; shape: string; label: string }
+export interface SheetTile { item: string; state: number; idx: 0 | 1; shape: string; label: string;
+  /** Loose piece at full deflection (#2302); only parts with `swing` get these tiles. */
+  swing?: boolean }
 export interface SheetResult {
   canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null>;
   metrics?: SheetMetrics; tiles?: SheetTile[]; warnings?: string[];
@@ -133,6 +138,7 @@ export function sheetTiles(items: Item[], shapes = Object.keys(HEAD_SHAPES)): Sh
     { item: base, state: 0, idx: 1, shape: baseShape, label: 'opposite' },
     ...shapes.filter(shape => shape !== baseShape).map((shape): SheetTile => ({ item: base, state: 0, idx: 0, shape, label: shape })),
     ...items.slice(1).map((it): SheetTile => ({ item: it.id, state: 0, idx: 0, shape: baseShape, label: it.id })),
+    ...(partForItem(base)?.swing ? ([0, 1] as const).map((idx): SheetTile => ({ item: base, state: 0, idx, shape: baseShape, label: `swing ${idx === 0 ? '▶' : '◀'}`, swing: true })) : []),
   ];
 }
 
@@ -282,7 +288,7 @@ function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult
   for (const [n, t] of tiles.entries()) {
     const x = PAD + n % cols * (size + PAD), y = HEAD_H + Math.floor(n / cols) * rowH;
     const state = SHEET_STATES[t.state], g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
-    tile(ctx, x, y, ITEMS.find(it => it.id === t.item), t.shape, g, t.idx, 'neutral', t.idx === 0 ? 0 : Math.PI, false, size);
+    tile(ctx, x, y, ITEMS.find(it => it.id === t.item), t.shape, g, t.idx, 'neutral', t.idx === 0 ? 0 : Math.PI, false, size, t.swing);
     ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.fillText(t.label, x, y + size + 2, size);
   }
   ctx.font = '10px sans-serif';

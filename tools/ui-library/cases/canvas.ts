@@ -658,7 +658,46 @@ export const canvasBallImpact: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
+/** Loose-part swing (#2302); each state steps the swing with [ticks, dx, dy] runs, dx multiplied by the blob's facing. */
+const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'] as const;
+export const canvasLooseParts: LibraryCase = {
+  ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
+  description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; settled is a run followed by 30 still ticks.',
+  sources: [{ file: 'src/render/skins/swing.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  owners: ['blob'], capabilities: 'Frozen production blobs and fixed-tick swing samples; no simulation or transport.',
+  expectations: LOOSE_STATES.map(state => ({ state, selector: `canvas[data-loose="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin, DEFAULT_SKIN_REF }, { newSwing, stepSwing, swingAt }, { BLOB_SPEED, BLOB_JUMP }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'),
+      import('../../../src/render/skins/registry'), import('../../../src/render/skins/swing'), import('../../../src/config/constants'),
+    ]);
+    const steps: Record<typeof LOOSE_STATES[number], [number, number, number][]> = {
+      rest: [], 'run-forward': [[12, BLOB_SPEED, 0]], 'run-back': [[12, -BLOB_SPEED, 0]],
+      rise: [[4, 0, BLOB_JUMP]], fall: [[12, 0, 8]], settled: [[12, BLOB_SPEED, 0], [30, 0, 0]],
+    };
+    const grid = sheet('Loose parts · scarf swing, facing right / left');
+    const skin = resolveSkin({ ...DEFAULT_SKIN_REF, parts: [...DEFAULT_SKIN_REF.parts, 'scarf'] });
+    const palette = PALETTES.Orange;
+    for (const state of LOOSE_STATES) {
+      const { canvas, paint } = figure(grid, 'loose', state, 320, 220);
+      for (const idx of [0, 1] as const) {
+        const facing = idx === 0 ? 1 : -1;
+        const s = newSwing();
+        for (const [ticks, dx, dy] of steps[state]) for (let t = 0; t < ticks; t++) stepSwing(s, facing * dx, dy, facing);
+        const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
+        paint.setTransform(1.4, 0, 0, 1.4, idx === 0 ? 90 : 230, 200);
+        drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+          look: { x: facing * 150, y: -70 },
+          ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+          skin, ...(state === 'rest' ? {} : { swing: swingAt(s, 1) }) });
+      }
+      paint.setTransform(1, 0, 0, 1, 0, 0);
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;
