@@ -53,21 +53,26 @@ const REGIONAL: LeaderboardReply['regional'] = [
 ];
 const regional = (boards: LeaderboardReply['regional']) => set('ready', { ...reply(mine(2), withMe(mine(2))), regional: boards });
 const TABS = '#lb-scopes:not([hidden])[role=tablist]';
+/** The board without an account (#2322): the public rows, no own row, and the regional boards of the local profile's country. */
+const GUEST: LeaderboardReply = { ...reply({ state: 'guest' }), regional: REGIONAL.map(b => ({ ...b, top: b.top.map(r => ({ ...r, you: false })), me: { state: 'guest' } })) };
 const SWITCH = '#lb-hiddenrow:not([hidden]) #lb-hidden button[role=switch]';
 const ready = (me: LeaderboardMe) => set('ready', reply(me, withMe(me)));
 const expectations: StateExpectation[] = [
   { state: 'off', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-hiddenrow:not([hidden])', act: set('off', null) },
   { state: 'off', selector: '#lb-body', absent: '#lb-rulesrow:not([hidden])' },
-  { state: 'signin', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-hiddenrow:not([hidden])', act: set('signin', null) },
+  { state: 'off', selector: '#lb-body', absent: '#lb-scopes:not([hidden])' },
+  // Loading and error keep the tab row and the list area of the board (#2313).
   { state: 'loading', selector: '#lb-body[aria-busy="true"] .lb-status', text: key('screens.leaderboard.loading'), absent: '.lb-list', act: set('loading', null) },
+  { state: 'loading', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal') },
   { state: 'error', selector: '#lb-body .lb-status', text: key('screens.leaderboard.error'), act: set('error', null) },
+  { state: 'error', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal') },
   { state: 'error', selector: '#lb-retry', text: key('screens.leaderboard.retry') },
   { state: 'empty', selector: '#lb-body .lb-status', text: key('screens.leaderboard.empty'), absent: '.lb-row', act: set('ready', reply({ state: 'unrated' }, [])) },
   { state: 'empty', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated') },
   { state: 'ready', selector: '.lb-list .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '.lb-gap', act: ready(mine(2)) },
   { state: 'ready', selector: '.lb-row:nth-child(4) .lb-prov[title]', text: '?' },
   { state: 'ready', selector: SWITCH, attribute: ['aria-checked', 'false'] },
-  { state: 'ready', selector: '#lb-body', absent: '#lb-scopes:not([hidden])' },
+  { state: 'ready', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-continent' },
   { state: 'ready', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
   { state: 'rules-help', selector: '#lb-rules-help .helppanel:not([hidden])', text: () => `${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`, act: () => click('#lb-rules-help .helpbtn') },
   { state: 'outside', selector: '.lb-list .lb-gap + .lb-row.you .lb-rank', text: '140', act: ready(mine(140)) },
@@ -94,12 +99,16 @@ const expectations: StateExpectation[] = [
   { state: 'scope-country', selector: '.lb-list .lb-row:nth-child(2) .lb-name', text: 'Lena', absent: '.lb-row:nth-child(3)' },
   { state: 'scope-fallback', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-country', act: regional(REGIONAL.slice(0, 1)) },
   { state: 'scope-fallback', selector: '.lb-list .lb-row.you .lb-rank', text: '2', absent: '#lb-retry' },
+  { state: 'guest', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meGuest'), absent: '.lb-row.you', act: set('ready', GUEST) },
+  { state: 'guest', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), absent: '#lb-hiddenrow:not([hidden])' },
+  { state: 'guest', selector: `${TABS} #lb-scope-country`, text: key('country.DE') },
+  { state: 'guest', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
 ];
 
 export const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
-    description: `Sign-in hint (also without an account API), loading, error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. The rules tip (who is listed, when regional boards appear) in its own row. With regional boards (#1699) the scope tabs Global, continent and country; the country board selected; and Global again when the selected board is gone from the next reply. ${NOTE}`,
+    description: `Sign-in hint (only without an account server), loading (Global tab and list area already in place), error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. The rules tip (who is listed, when regional boards appear) in its own row. With regional boards (#1699) the scope tabs Global, continent and country; the country board selected; and Global again when the selected board is gone from the next reply. A player without an account (#2322) sees the public board with the regional boards of the local profile's country and, in place of the own line, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
     sources, obligations, capabilities: 'Real leaderboard factory, flags, toggle switch and close X; the profile and board entry live in the fixture.',
      expectations,
     mount: fixture => mount(fixture, false, { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),

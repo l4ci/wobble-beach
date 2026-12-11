@@ -32,7 +32,8 @@ export function memoryAccount(answer: (req: SentRequest) => AccountReply | Promi
   const api: AccountRequests = {
     usable,
     send(route, opts = {}) {
-      return usable() ? record(route, opts) : Promise.resolve({ kind: 'signed-out' });
+      // Like the real adapter, a public request needs no session or device secret.
+      return usable() || opts.auth === 'public' ? record(route, opts) : Promise.resolve({ kind: 'signed-out' });
     },
   };
   /** An adapter bound to the caller's own session and device secret, like `accountRequestsFor`. */

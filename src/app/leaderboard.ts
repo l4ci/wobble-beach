@@ -6,6 +6,8 @@ import type { AccountRequests } from './account-request';
 export interface LeaderboardDeps {
   /** Sends the leaderboard read with the account's session and device secret; null when no account API is configured (`off`). */
   api: AccountRequests | null;
+  /** The local profile's flag (`XX` without one): a guest reads the regional boards of this country (#2322). */
+  country(): string;
   changed(): void;
   /** Page visibility: read on every reload, and `onVisibilityChange` calls back on each change. */
   pageHidden(): boolean;
@@ -25,8 +27,9 @@ export interface LeaderboardService extends LeaderboardUi {
 export const LEADERBOARD_RELOAD_MS = 30_000;
 
 /**
- * The public leaderboard for the signed-in account: a guest gets `signin` without a request; a 401 also reads as
- * `signin`. A reply that arrives after an identity change (`connect`) is dropped. A refresh keeps the last reply
+ * The public leaderboard. The signed-in account reads it with its own position; a guest (no session or no device secret) reads
+ * the public board without credentials, with the regional boards of the local profile's country (#2322), and so does an account
+ * whose session the server refused (401). A reply that arrives after an identity change (`connect`) is dropped. A refresh keeps the last reply
  * visible while it is in flight. A background refresh skips while a read is in flight, never shows `loading`, and on
  * failure keeps the last board as it was (#1414).
  *
@@ -36,7 +39,7 @@ export const LEADERBOARD_RELOAD_MS = 30_000;
  */
 export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   let generation = 0;
-  let status: LeaderboardView['status'] = 'signin';
+  let status: LeaderboardView['status'] = 'loading';
   let reply: LeaderboardReply | null = null;
   /** The generation of the read in flight; a newer generation (identity change, sign-out, foreground refresh) supersedes it. */
   let reading: number | null = null;
@@ -65,10 +68,11 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
     reload(); startReload();
   });
 
-  /** The board, `signin` for a 401, or null for any other failure (status, network, deadline, invalid reply). */
-  async function read(api: AccountRequests): Promise<LeaderboardReply | 'signin' | null> {
-    const r = await api.send(ROUTES.leaderboard);
-    if (r.kind === 'unauthorized') return 'signin';
+  /** The board, or null for any failure (status, network, deadline, invalid reply). A guest or a refused session reads the public board. */
+  async function read(api: AccountRequests): Promise<LeaderboardReply | null> {
+    const own = api.usable() ? await api.send(ROUTES.leaderboard) : null;
+    const r = own === null || own.kind === 'unauthorized'
+      ? await api.send(ROUTES.leaderboard, { auth: 'public', query: `?country=${encodeURIComponent(deps.country())}` }) : own;
     return r.kind === 'ok' && ROUTES.leaderboard.res(r.body) ? r.body : null;
   }
 
@@ -78,23 +82,21 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
       const api = deps.api, background = opts?.background === true;
       if (api === null || (background && reading === generation)) return;
       const gen = ++generation;
-      if (!api.usable()) { set('signin', null); return; }
       if (!background) set('loading', reply);
       reading = gen;
       try {
         const r = await read(api);
         if (gen !== generation) return;
-        if (r === 'signin') set('signin', null);
-        else if (r !== null) set('ready', r);
+        if (r !== null) set('ready', r);
         else if (!background || reply === null) set('error', reply);
       } finally {
         if (reading === gen) reading = null;
       }
     },
-    connect(session) {
+    connect() {
       generation++;
       selected = 'global';
-      set(session ? 'loading' : 'signin', null);
+      set('loading', null);
     },
     open(state) {
       screen = state;

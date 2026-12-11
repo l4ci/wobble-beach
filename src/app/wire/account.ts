@@ -125,6 +125,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   h.core.boardHook.run = () => { void board.sync(); };
   const leaderboard = createLeaderboard({
     api: http.origin === null ? null : api,
+    country: () => S.profile?.country ?? 'XX',
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       h.profileScreens.profileScreen.renderHead();
