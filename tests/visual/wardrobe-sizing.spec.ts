@@ -2,6 +2,8 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
+import { deScreens } from '../../src/i18n/lang/de/screens';
+import { esScreens } from '../../src/i18n/lang/es/screens';
 import { waitForStable } from './wait-for-state';
 
 // A real touch context covers the 44px target requirement, including tablet portrait.
@@ -85,7 +87,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
         gridHeight: rect.height, overflow: grid.scrollWidth > grid.clientWidth + 1 };
     });
     if (width === 390 || width === 1280) await page.screenshot({ path: info.outputPath(`colours-${width}.png`) });
-    // Eyes: a short category that still grows with the free area; the hat category is long enough to stay at the 64px minimum (#1273).
+    // Eyes: a short category; its previews take the drawer's one cell size like every other category (#2295).
     await page.click('[data-chip="eyes"]');
     // Native ResizeObserver work is allowed to settle after a category or viewport change: wait until what is read next holds still.
     await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid canvas, #inv-grid .inv-tile, #inv-grid .inv-dot, #inv-cats .chip, #inv-back, .ov-head')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height, e instanceof HTMLCanvasElement ? e.width : 0]; }), `the items category at ${width}x${height}`);
@@ -144,3 +146,106 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     }
   }
 });
+
+/** Tile box and preview size in every category but Sets (sets keep their own card size). `height` is the tallest tile box,
+ * `heights` the number of distinct box heights in the category: one when the price line, dots and name lines have reserved room. */
+async function tileSizes(page: Page, label: string): Promise<Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }>> {
+  // The chips render after the click resolves; under load an early read finds none and every check below passes empty.
+  await expect(page.locator('#inv-cats [data-chip]').first()).toBeVisible();
+  const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip!).filter(id => id !== 'sets'));
+  expect(chips.length, `wardrobe categories at ${label}`).toBeGreaterThan(1);
+  const sizes: Record<string, { tile: number; height: number; heights: number; thumb: number; columns: number }> = {};
+  for (const chip of chips) {
+    await page.click(`[data-chip="${chip}"]`);
+    await waitForStable(page, () => [...document.querySelectorAll<HTMLElement>('#inv-grid .inv-tile, #inv-grid canvas, #inv-grid img, #inv-grid .inv-color')].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }), `${chip} at ${label}`);
+    sizes[chip] = await page.locator('#inv-grid').evaluate(grid => {
+      const tiles = [...grid.querySelectorAll('.inv-tile:not(.inv-set)')];
+      const tile = tiles[0].getBoundingClientRect();
+      const thumb = tiles[0].querySelector('canvas, .inv-main > img, .inv-x, .inv-color')!.getBoundingClientRect();
+      const heights = tiles.map(e => Math.round(e.getBoundingClientRect().height));
+      return { tile: Math.round(tile.width), height: Math.max(...heights), heights: new Set(heights).size, thumb: Math.round(thumb.width),
+        columns: new Set(tiles.map(e => Math.round(e.getBoundingClientRect().left))).size };
+    });
+  }
+  return sizes;
+}
+
+// #2295: one tile size in every category on large desktops; the item count changes only rows and scroll length.
+// It runs in desktop and webkit on purpose: the tile height follows text wrapping, hyphenation and the name clamp,
+// and those differ between Chromium and WebKit (Safari).
+test('wardrobe tiles keep one size across categories on large desktops @desktop', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
+  const consoleErrors = collectConsoleErrors(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [width, height, lower] of [[3840, 2160, 1300], [2560, 1440, 900], [1920, 1080, 700]]) {
+    await page.setViewportSize({ width, height });
+    await openMenu(page, consoleErrors);
+    await page.click('#m-inv1');
+    await page.evaluate(() => document.fonts.ready);
+    const full = await tileSizes(page, `${width}x${height}`);
+    console.log(`${width}x${height} ${JSON.stringify(full)}`);
+    const one = Object.values(full)[0];
+    for (const [chip, size] of Object.entries(full)) {
+      expect({ tile: size.tile, thumb: size.thumb, height: size.height, heights: size.heights }, `${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
+        .toEqual({ tile: one.tile, thumb: one.thumb, height: one.height, heights: 1 });
+      // A short category (eyes) does not stretch its tiles over the row: the row keeps the shared column count.
+      expect(size.columns, `${chip} at ${width}x${height} stretches`).toBeGreaterThan(1);
+    }
+    await page.setViewportSize({ width, height: lower });
+    await page.click('[data-chip="color"]');
+    const low = await tileSizes(page, `${width}x${lower}`);
+    for (const [chip, size] of Object.entries(low)) {
+      expect(size.tile, `${chip} at ${width}x${lower}: ${JSON.stringify(low)}`).toBe(Object.values(low)[0].tile);
+      expect(size.thumb, `${chip} at ${width}x${lower} keeps the height-independent size`).toBe(full[chip].thumb);
+      expect(size.height, `${chip} at ${width}x${lower} keeps the tile height`).toBe(full[chip].height);
+    }
+  }
+});
+
+/** The inventory player in `lang`, also owning the two longest names of the #2295 review: the German suit (soft hyphens)
+ * and the Spanish costume (four words). The costume is seasonal; owning it puts it in the wardrobe out of season. */
+function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
+  const base = PRESETS.playerInventory;
+  const [profile] = JSON.parse(base['bv.profiles']) as { inventory: string[] }[];
+  return { ...base, 'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }),
+    'bv.profiles': JSON.stringify([{ ...profile, inventory: [...profile.inventory, 'lifeguardswimsuit', 'eastereggcostume'] }]) };
+}
+
+const LONG_NAMES = { de: deScreens, es: esScreens } as const;
+
+// #2295, maintainer decision 2026-12-11: a roomy tile name takes at most two lines and a longer one ends in an ellipsis,
+// so every tile keeps one height in every language. The full name stays the tile's accessible name and shows in the item panel.
+for (const lang of ['de', 'es'] as const) {
+  test(`wardrobe tiles keep one height in ${lang} on large desktops @desktop`, async ({ page }) => {
+    await seedPage(page, { preset: inventoryIn(lang), clear: true });
+    const consoleErrors = collectConsoleErrors(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await openMenu(page, consoleErrors);
+      await page.click('#m-inv1');
+      await page.evaluate(() => document.fonts.ready);
+      const full = await tileSizes(page, `${lang} ${width}x${height}`);
+      console.log(`${lang} ${width}x${height} ${JSON.stringify(full)}`);
+      const one = Object.values(full)[0];
+      for (const [chip, size] of Object.entries(full)) {
+        expect({ tile: size.tile, height: size.height, heights: size.heights }, `${lang} ${chip} at ${width}x${height}: ${JSON.stringify(full)}`)
+          .toEqual({ tile: one.tile, height: one.height, heights: 1 });
+      }
+      await page.click('[data-chip="body"]');
+      for (const part of ['lifeguardswimsuit', 'eastereggcostume']) {
+        const name = LONG_NAMES[lang][`screens.item.${part}` as keyof typeof LONG_NAMES[typeof lang]] as string;
+        const tile = page.locator(`#inv-grid .inv-main[data-part="${part}"]`);
+        const lines = await tile.locator('.cosmetic-name b').evaluate(b => Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)));
+        expect(lines, `${lang} ${part} name lines at ${width}x${height}`).toBeLessThanOrEqual(2);
+        // Soft hyphens may or may not reach the accessible name; the words must.
+        const spoken = new RegExp(name.split('\u00ad').map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\u00ad?'));
+        await expect(tile, `${lang} ${part} accessible name`).toHaveAccessibleName(spoken);
+        await tile.click();
+        const panel = page.locator('#inv-foot .cosmetic-name b');
+        await expect(panel).toHaveText(name);
+        expect(await panel.evaluate(b => b.scrollHeight <= b.clientHeight + 1), `${lang} ${part} full name in the item panel`).toBe(true);
+      }
+    }
+  });
+}
