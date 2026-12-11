@@ -1,2 +1,2 @@
-/** Version of newly played and recorded matches. Older recordings select their historic countdown and bot rules. */
-export const SIM_VERSION = 6; // #2158: reliable bot serves and balanced easy-lobber precision
+/** Version of newly played and recorded matches. Older recordings select their historic countdown, bot and net rules. */
+export const SIM_VERSION = 7; // #2323: the ball cannot be squeezed through the net post

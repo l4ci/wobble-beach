@@ -1,0 +1,213 @@
+{
+  "source": "https://wobble-beach.gg/#replay=3a6cfb70-aa26-4f83-8ec5-25074c4298e9",
+  "ticks": 2517,
+  "rngState": -137976080,
+  "rules": {
+    "mode": "bot",
+    "ballR": 44.800000000000004,
+    "level": 2,
+    "turbo": true,
+    "custom": {
+      "on": true,
+      "net": 1,
+      "ball": 1.6,
+      "blob": 1.35,
+      "jump": 1,
+      "sets": 1,
+      "time": 0,
+      "deuce": false,
+      "speed": 1.5,
+      "bounce": 1,
+      "golden": false,
+      "points": 5,
+      "catchup": false,
+      "gravity": 1,
+      "speedup": false,
+      "touches": 99
+    },
+    "setsMode": 1,
+    "maxTouches": 99,
+    "simVersion": 6,
+    "personality": [
+      "classic",
+      "lobber"
+    ]
+  },
+  "state": {
+    "phase": "play",
+    "frame": 93042,
+    "timer": 0,
+    "countdownN": 0,
+    "score": [
+      0,
+      0
+    ],
+    "sets": [
+      0,
+      0
+    ],
+    "setScores": [],
+    "touches": [
+      2,
+      0
+    ],
+    "server": 0,
+    "hitStop": 0,
+    "blobs": [
+      {
+        "x": 312.9300000000001,
+        "y": 500,
+        "vx": 5.46,
+        "vy": 0,
+        "onGround": true,
+        "color": "#ff7a1a",
+        "light": "#ffb066",
+        "name": "P1",
+        "cd": 7,
+        "wobV": 0.1206051777228099,
+        "swayV": -0.8815738708330998,
+        "cos": {
+          "wob": -0.005817906107210169,
+          "wobT": 155.500800000001,
+          "sway": -13.207682645535323,
+          "shrinkT": 0,
+          "landT": 92855,
+          "atWall": false
+        }
+      },
+      {
+        "x": 608.7360000000001,
+        "y": 500,
+        "vx": 0,
+        "vy": 0,
+        "onGround": true,
+        "color": "#2f8cff",
+        "light": "#8ac2ff",
+        "name": "P2",
+        "cd": 0,
+        "wobV": 0.0030592392904104236,
+        "swayV": 0.005272686932658873,
+        "cos": {
+          "wob": -0.004301958469888605,
+          "wobT": 212.4595199999973,
+          "sway": -0.03177632145124441,
+          "shrinkT": 0,
+          "landT": 92973,
+          "atWall": false
+        }
+      }
+    ],
+    "ball": {
+      "x": 389.2436197409961,
+      "y": 417.10790037014834,
+      "vx": 13.263386965737414,
+      "vy": -6.252229833976241,
+      "ang": 8.618318219253442,
+      "lastHitBy": 0,
+      "grounded": false
+    },
+    "bots": [
+      {
+        "target": 180,
+        "noise": 6.957489323336631,
+        "hitCd": 0,
+        "plan": "flat",
+        "idleT": 0,
+        "wig": 0,
+        "waiting": false
+      },
+      {
+        "target": 611.9225105084479,
+        "noise": -0.7282581769861282,
+        "hitCd": 0,
+        "plan": "lob",
+        "idleT": 5,
+        "wig": -8.077489491552114,
+        "waiting": true
+      }
+    ],
+    "stats": {
+      "longest": 0,
+      "rally": 27,
+      "smashes": [
+        4,
+        10
+      ],
+      "faults": [
+        0,
+        0
+      ],
+      "touches": [
+        16,
+        11
+      ]
+    },
+    "maxDeficit": [
+      0,
+      0
+    ],
+    "playSeconds": 37.51666666666582,
+    "autoRestart": 0,
+    "trail": [
+      {
+        "x": 342.22937045898374,
+        "y": 439.5514429526248
+      },
+      {
+        "x": 362.58428275137936,
+        "y": 435.39352409907076
+      },
+      {
+        "x": 366.83191721989164,
+        "y": 430.77521291886995
+      },
+      {
+        "x": 369.9172486869482,
+        "y": 423.5757577881818
+      },
+      {
+        "x": 372.7775540022381,
+        "y": 417.2649329572521
+      },
+      {
+        "x": 375.91933983033175,
+        "y": 412.4847886468342
+      },
+      {
+        "x": 381.11936166398465,
+        "y": 416.5906282512488
+      },
+      {
+        "x": 387.6666765809374,
+        "y": 414.11759838009186
+      },
+      {
+        "x": 392.253203939238,
+        "y": 412.39587858027403
+      },
+      {
+        "x": 397.1607630440744,
+        "y": 411.3478014499735
+      }
+    ],
+    "clock": 0
+  },
+  "inputs": [
+    {
+      "left": false,
+      "right": true,
+      "axis": 0,
+      "jump": false,
+      "jumpPressed": false,
+      "dragX": null
+    },
+    {
+      "left": false,
+      "right": false,
+      "axis": 0,
+      "jump": false,
+      "jumpPressed": false,
+      "dragX": null
+    }
+  ]
+}
