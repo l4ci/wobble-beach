@@ -8,7 +8,7 @@ export interface ScreenMeta {
   readonly directBack?: true;
   /** Card over the start screen: the logo stays visible behind the scrim (#454). */
   readonly brand?: true;
-  /** Keeps the camera zoom (main menu, its overlays, wardrobe). */
+  /** Selects the home camera in menus; wardrobe and shop keep their own target. */
   readonly zoom?: true;
   /** Settings gear visible, and an origin that Settings returns to. */
   readonly toolbar?: true;

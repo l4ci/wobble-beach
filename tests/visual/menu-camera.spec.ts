@@ -48,8 +48,8 @@ for (const menu of MENUS) test(`${menu.name} keeps the home camera through keybo
   expect((await camera(page)).cur, 'open').toEqual(home);
   const path = menu.path || new URL(page.url()).hash.slice(1);
   await page.click(menu.back);
-  expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'in-app Back').toEqual(home);
   await page.locator(menu.button).focus(); await padTap(page, 0);
@@ -57,6 +57,7 @@ for (const menu of MENUS) test(`${menu.name} keeps the home camera through keybo
   expect((await camera(page)).to, 'pad entry').toEqual(home);
   await padTap(page, 1);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'pad Back').toEqual(home);
   await page.click(menu.button);
