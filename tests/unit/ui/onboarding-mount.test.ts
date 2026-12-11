@@ -345,6 +345,15 @@ describe('onboarding mount', () => {
         expect(d.get('ob-login-status').textContent).toContain(t(`account.status.${status}.hint`));
         expect(labelledBy).toHaveBeenLastCalledWith('aria-labelledby', 'ob-login-heading');
       });
+      it.each(['code-locked', 'code-expired'] as const)('ends the wait of the address after %s, so a new mail goes out at once (#2312)', async status => {
+        const { d, account } = sentLogin({ code: status });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '000000');
+        await vi.waitFor(() => expect(d.get('ob-login-form').hidden).toBe(false));
+        expect(d.get('ob-login-send').disabled).toBe(false);
+        submit(d);
+        expect(account.actions.requestLink).toHaveBeenCalledTimes(2);
+      });
       it('names a rate limit and an unavailable service', async () => {
         for (const status of ['rate-limited', 'unavailable'] as const) {
           const { d } = sentLogin({ code: status });

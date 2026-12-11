@@ -164,7 +164,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   const waitLeft = (email: string): number => wait && wait.email === addressKey(email) ? Math.max(0, Math.ceil((wait.until - Date.now()) / 1000)) : 0;
   function paintSend(): void {
     // An ended wait goes with its note and its timer, whichever clock read ends it.
-    if (wait && wait.until <= Date.now()) { if (wait.note) $('ob-login-status').textContent = ''; wait = null; clearTimeout(tick); tick = undefined; }
+    if (wait && wait.until <= Date.now()) endWait();
     const send = $<HTMLButtonElement>('ob-login-send'), resend = $<HTMLButtonElement>('ob-resend');
     const typed = waitLeft($<HTMLInputElement>('ob-email').value ?? ''), left = waitLeft(sentTo);
     send.disabled = sending || (typed > 0 && !wait!.sent);
@@ -172,6 +172,10 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     resend.disabled = sending || left > 0;
     resend.textContent = sending ? t('account.sending') : left > 0 ? t('screens.onboard.resendIn', { seconds: left }) : t('account.resend');
     if (wait?.note) $('ob-login-status').textContent = t('screens.onboard.waitSeconds', { seconds: Math.ceil((wait.until - Date.now()) / 1000) });
+  }
+  function endWait(): void {
+    if (wait?.note) $('ob-login-status').textContent = '';
+    wait = null; clearTimeout(tick); tick = undefined;
   }
   function startWait(email: string, ms: number, sent: boolean, note: boolean): void {
     clearTimeout(tick);
@@ -269,8 +273,8 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (account?.view.session && status === 'idle') { await finishSignIn(); return; }
     if (status === 'wrong-code') { say('wrong-code'); code.retry(); return; }
     if (status === 'code-locked' || status === 'code-expired') {
-      // The code is dead: back to the e-mail form, which asks for a new mail.
-      showForm(); say(status); return;
+      // The code is dead: back to the e-mail form, which asks for a new mail; its mail is spent, so the address waits no more.
+      endWait(); showForm(); say(status); return;
     }
     say(status === 'rate-limited' || status === 'unavailable' ? status : 'error');
   }
