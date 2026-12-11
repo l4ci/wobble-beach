@@ -23,9 +23,9 @@ function ports(account?: OnboardingPorts['account']) {
   return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title, saveSettings };
 }
 
-/** Both language selects take their options through `add`, which the generic double lacks. */
+/** The shared language select takes options through `add`, which the generic double lacks. */
 function withLanguageSelect(d: ReturnType<typeof fakeDom>) {
-  for (const id of ['ob-start-lang', 'ob-lang']) Object.assign(d.get(id), { add: vi.fn(), options: [] });
+  for (const id of ['ob-lang']) Object.assign(d.get(id), { add: vi.fn(), options: [] });
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -42,6 +42,22 @@ describe('onboarding mount', () => {
     screen.render();
     expect(screen.previewColor).toBe('Orange');
   });
+  it('shares one accessible globe language control outside the four view bodies (#2318)', () => {
+    vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+    const d = fakeDom(), p = ports();
+    withLanguageSelect(d);
+    let markup = '';
+    const insert = d.root.insertAdjacentHTML.bind(d.root);
+    d.root.insertAdjacentHTML = (position, html) => { markup += html; insert(position, html); };
+    mountOnboarding(d.root, p.ctx).render();
+    expect(markup).toContain('class="ob-language"');
+    expect(markup.indexOf('class="ob-language"')).toBeLessThan(markup.indexOf('id="ob-start"'));
+    expect(markup).toContain('data-i18n-aria-label="screens.settings.language"');
+    expect(markup).toContain('<ellipse cx="16" cy="16" rx="4.800" ry="11.500"/>');
+    expect(markup.match(/id="ob-(?:start-)?lang"/g)).toHaveLength(1);
+    expect(markup).not.toContain('for="ob-lang"');
+  });
+
   it('creates the profile from the trimmed draft name and returns to the main menu', () => {
     vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
     const d = fakeDom(), p = ports();
@@ -309,6 +325,37 @@ describe('onboarding mount', () => {
         return { ...m, account, view, saves };
       }
       const enter = (d: ReturnType<typeof fakeDom>, value: string) => { d.get('ob-code').value = value; d.get('ob-code-form').fire('submit', { preventDefault() {} }); };
+      it('translates mail and error copy in place without clearing typed fields (#2318)', async () => {
+        await loadLang('en'); setLang('de');
+        const { d, screen } = sentLogin({ code: 'wrong-code' });
+        await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+        enter(d, '123456');
+        await vi.waitFor(() => expect(d.get('ob-login-status').textContent).toContain(t('account.status.wrong-code')));
+        try {
+          setLang('en'); screen.render();
+          expect(d.get('ob-mail-text').textContent).toBe(t('screens.onboard.mailText', { email: 'me@example.com' }));
+          expect(d.get('ob-login-status').textContent).toContain(t('account.status.wrong-code'));
+          expect(d.get('ob-code').value).toBe('123456');
+          expect(d.get('ob-email').value).toBe('me@example.com');
+        } finally { setLang('de'); }
+      });
+      it('does not restore an old login error after a resend wait ends (#2318)', async () => {
+        vi.useFakeTimers();
+        try {
+          const { d, view, account, screen } = sentLogin({ code: 'wrong-code' });
+          await vi.waitFor(() => expect(d.get('ob-mail').hidden).toBe(false));
+          enter(d, '123456');
+          await vi.waitFor(() => expect(d.get('ob-login-status').textContent).toContain(t('account.status.wrong-code')));
+          await vi.advanceTimersByTimeAsync(60000);
+          account.actions.requestLink = vi.fn(async () => { view.status = 'rate-limited'; });
+          d.get('ob-resend').fire('click');
+          await vi.waitFor(() => expect(d.get('ob-login-status').textContent).toContain(t('screens.onboard.waitSeconds', { seconds: 60 })));
+          await vi.advanceTimersByTimeAsync(60000);
+          expect(d.get('ob-login-status').textContent).toBe('');
+          screen.render();
+          expect(d.get('ob-login-status').textContent).toBe('');
+        } finally { vi.useRealTimers(); }
+      });
       it('shows the code field next to the mail text', async () => {
         const { d } = sentLogin();
         const labelledBy = vi.spyOn(d.get('m-onboard'), 'setAttribute');
