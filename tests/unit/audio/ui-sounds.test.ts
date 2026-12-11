@@ -70,6 +70,30 @@ describe('UI sounds (#2299)', () => {
     expect(ac.sources.filter(s => s.kind === 'osc').map(s => s.frequency.events[0]!.value)).toEqual([988, 1319]);   // the purchase only
   });
 
+  it('a Back press plays one sound: the close of the later history step replaces the held tap', async () => {
+    vi.useFakeTimers();
+    const { context, ui } = await load();
+    context.unlockAudio();
+    const ac = FakeAudioContext.made[0]!;
+    const played = () => ac.sources.filter(s => s.kind === 'osc').map(s => s.frequency.events[0]!.value);
+    ui.uiSound('tap'); ui.holdUiSounds();        // click task: the Back button taps, then history.go is called
+    vi.advanceTimersByTime(5);
+    expect(played()).toEqual([]);                 // the tap waits for the step
+    ui.uiSound('close'); ui.releaseUiSounds();   // popstate task: the panel closes
+    vi.runAllTimers();
+    expect(played()).toEqual([660]);              // the close only
+  });
+
+  it('a held sound still plays when no history step arrives', async () => {
+    vi.useFakeTimers();
+    const { context, ui } = await load();
+    context.unlockAudio();
+    const ac = FakeAudioContext.made[0]!;
+    ui.uiSound('tap'); ui.holdUiSounds();
+    vi.advanceTimersByTime(400);
+    expect(ac.sources.filter(s => s.kind === 'osc')).toHaveLength(1);
+  });
+
   it('stays silent before the first gesture, while muted and at UI volume zero', async () => {
     vi.useFakeTimers();
     const { context, ui } = await load();

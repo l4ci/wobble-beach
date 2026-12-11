@@ -26,6 +26,10 @@ export const UI_RECIPES: Record<UiSound, (ac: AudioContext, t0: number, out: Aud
 };
 
 let pending: UiSound | null = null;
+/** A screen Back walks history: the panel closes in the popstate task, after the tap of the Back button. */
+let holdTimer: ReturnType<typeof setTimeout> | null = null;
+/** How long a held sound waits for its history step before it plays anyway. */
+const HOLD_MAX_MS = 250;
 
 /** Plays one UI sound at once on the UI bus, without merging; the UI library's sound page uses it. */
 export function playUiSound(kind: UiSound): void {
@@ -34,16 +38,31 @@ export function playUiSound(kind: UiSound): void {
 }
 
 function flush(): void {
+  if (holdTimer !== null) return;
   const kind = pending; pending = null;
   if (kind) playUiSound(kind);
 }
 
 /**
  * Asks for a UI sound. Silent before the first gesture (the context could not play it yet, and a sound kept for later would
- * sound stale), while muted and at UI volume zero. Requests of one task are merged and play once, after it.
+ * sound stale), while muted and at UI volume zero. Requests of one task are merged and play once, after it; a hold
+ * stretches that merge over a history step, so a Back press plays its close, not a tap and then a close.
  */
 export function uiSound(kind: UiSound): void {
   if (audio.muted || audio.uiVolume === 0 || !gestureSeen()) return;
   if (pending === null) setTimeout(flush, 0);
   if (pending === null || PRIORITY[kind] > PRIORITY[pending]) pending = kind;
+}
+
+/** A history step is on its way (screen Back): queued sounds wait for it, at most `HOLD_MAX_MS`, and merge with its sounds. */
+export function holdUiSounds(): void {
+  if (holdTimer !== null) clearTimeout(holdTimer);
+  holdTimer = setTimeout(releaseUiSounds, HOLD_MAX_MS);
+}
+
+/** The history step landed: the merged sound plays after this task. */
+export function releaseUiSounds(): void {
+  if (holdTimer === null) return;
+  clearTimeout(holdTimer); holdTimer = null;
+  setTimeout(flush, 0);
 }

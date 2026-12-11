@@ -70,6 +70,8 @@ export function createMusicPlayer(deps: MusicDeps) {
   /** Tracks whose load failed: not fetched again until the wish changes, so an offline menu makes no request per frame. */
   const failed = new Set<string>();
   const ready = new Map<string, Loaded>();
+  /** The fetched file (about 3 MB) stays; the decoded samples (about 74 MB at 48 kHz stereo) live only while wanted. */
+  const encoded = new Map<string, ArrayBuffer>();
   /** Where each track stopped, so the menus pick up the music where they left it. */
   const resumeAt = new Map<string, number>();
   /** UI-library preview: the next start begins this many seconds before the loop point. */
@@ -79,9 +81,11 @@ export function createMusicPlayer(deps: MusicDeps) {
 
   function load(track: MusicTrack, ac: AudioContext): void {
     if (loads.has(track.id) || failed.has(track.id)) return;
-    const job = deps.fetchBytes(track.url)
-      .then(bytes => ac.decodeAudioData(bytes))
+    const kept = encoded.get(track.id);
+    const job = (kept ? Promise.resolve(kept) : deps.fetchBytes(track.url).then(bytes => { encoded.set(track.id, bytes); return bytes; }))
+      .then(bytes => ac.decodeAudioData(bytes.slice(0)))   // decoding detaches its input: decode a copy
       .then(buffer => {
+        if (wanted?.id !== track.id) { loads.delete(track.id); return null; }   // the wish changed while decoding
         const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
         const loaded = { buffer, points: prepareLoop(channels, buffer.sampleRate) };
         ready.set(track.id, loaded);
@@ -130,7 +134,9 @@ export function createMusicPlayer(deps: MusicDeps) {
     /** What the game wants to hear; cheap to call every frame with the same track. */
     want(track: MusicTrack | null): void {
       if (track?.id === wanted?.id) { if (track && !playing) sync(); return; }
+      const left = wanted;
       wanted = track; failed.clear(); sync();
+      if (left) { ready.delete(left.id); loads.delete(left.id); }   // a match holds no decoded track (#2348 review)
     },
     /** The tab is hidden: the music pauses and continues where it stopped when the tab shows again. */
     setHidden(h: boolean): void { if (h === hidden) return; hidden = h; sync(); },

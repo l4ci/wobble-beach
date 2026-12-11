@@ -109,9 +109,25 @@ describe('menu music player (#2315)', () => {
     const first = sources()[0]!;
     expect(first.stopAt).toBeCloseTo(2 + music.MUSIC_FADE_OUT_S);
     expect(player.playingTrack()).toBeNull();
-    player.want(music.MENU_TRACK);
+    player.want(music.MENU_TRACK); await settle();
     const second = sources()[1]!;
     expect(second.offset).toBeCloseTo(0.1 + 2 + music.MUSIC_FADE_OUT_S);
+  });
+
+  it('a match holds no decoded track; the menus decode it again from the kept file, without a second fetch', async () => {
+    let decodes = 0;
+    const decode = FakeAudioContext.decode;
+    FakeAudioContext.decode = bytes => { decodes++; return decode(bytes); };
+    const { context, music, player } = await load();
+    context.unlockAudio();
+    player.want(music.MENU_TRACK); await settle();
+    expect(player.loopOf('beach')).not.toBeNull();
+    player.want(null); await settle();
+    expect(player.loopOf('beach')).toBeNull();   // about 74 MB of samples freed while the match runs
+    player.want(music.MENU_TRACK); await settle();
+    expect(decodes).toBe(2);
+    expect(fetches).toEqual([music.MENU_TRACK.url]);
+    expect(player.playingTrack()).toBe('beach');
   });
 
   it('pauses while the tab is hidden and goes on when it shows again', async () => {
