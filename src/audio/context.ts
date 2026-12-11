@@ -43,8 +43,9 @@ function newAudioContext(): AudioContext {
 
 export const gestureSeen = (): boolean => gesture;
 /**
- * Called from inside a gesture (#2304): creates or resumes the context and starts a silent one-sample sound, which older
- * iOS needs to unlock. Also while muted, so unmuting later needs no second gesture. True when the context already runs.
+ * Called from inside a gesture (#2304): creates or resumes the context. Also while muted, so unmuting later needs no
+ * second gesture. Starts no sound: `resume()` inside the gesture unlocks current browsers, iOS Safari included, and a silent
+ * sound per gesture event would be a source on every press. True when the context already runs.
  */
 export function unlockAudio(): boolean {
   const first = !gesture;
@@ -53,9 +54,6 @@ export function unlockAudio(): boolean {
     actx = actx || newAudioContext();
     if (actx.state === 'running') return true;
     void actx.resume().catch(() => {});
-    const blip = actx.createBufferSource();
-    blip.buffer = actx.createBuffer(1, 1, actx.sampleRate);
-    blip.connect(actx.destination); blip.start(0);
     return false;
   } catch (e) { return false; } finally { if (first) for (const fn of listeners) fn(); }
 }

@@ -44,14 +44,14 @@ describe('audio unlock on the first gesture (#2304)', () => {
     expect(FakeContext.made[0]!.state).toBe('running');
   });
 
-  it('a pointer press outside the canvas (an HTML menu button) resumes it and starts a silent sound', async () => {
+  it('a pointer press outside the canvas (an HTML menu button) resumes it without starting a sound', async () => {
     const { installAudioUnlock } = await load();
     const doc = page();
     installAudioUnlock(doc);
     doc.dispatchEvent(new Event('pointerdown'));
     const ac = FakeContext.made[0];
     expect(ac?.resume).toHaveBeenCalled();
-    expect(ac?.played).toHaveLength(1);   // iOS unlocks only on a sound started inside the gesture
+    expect(ac?.played).toHaveLength(0);   // a press that is no game sound starts no source (counted by the browser specs)
   });
 
   it('unlocks while muted too, so unmuting later needs no second gesture', async () => {
