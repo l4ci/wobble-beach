@@ -6,6 +6,8 @@
 
 Wardrobe counts permanent non-starter cosmetics only. Seasonal/event items affect neither ownership progress nor maximum threshold; all tiers are reachable without seasonal purchases.
 
+The list groups achievements by gold to claim, progress toward another tier, completed with nothing to claim, no progress, then hidden and undiscovered. Progress rows closest to the next tier come first, measured within the current tier interval; ties and other groups keep catalogue order. From pause, achievements reached this session come first. The order stays fixed through claims and refreshes until the list opens again; online, the first reward reply finalizes the opening order.
+
 | Achievement | Hidden | Tier | Threshold | Title |
 | --- | --- | --- | --- | --- |
 | Games | no | 1 | 10 | Warmed Up |

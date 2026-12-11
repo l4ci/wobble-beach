@@ -152,6 +152,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     'Achievements',
     `${A.ACH.length} tiered achievements, each tier with threshold/title. Hidden achievements appear upon unlocking.`,
     'Wardrobe counts permanent non-starter cosmetics only. Seasonal/event items affect neither ownership progress nor maximum threshold; all tiers are reachable without seasonal purchases.',
+    'The list groups achievements by gold to claim, progress toward another tier, completed with nothing to claim, no progress, then hidden and undiscovered. Progress rows closest to the next tier come first, measured within the current tier interval; ties and other groups keep catalogue order. From pause, achievements reached this session come first. The order stays fixed through claims and refreshes until the list opens again; online, the first reward reply finalizes the opening order.',
     table(['Achievement', 'Hidden', 'Tier', 'Threshold', 'Title'], achRows),
   );
 

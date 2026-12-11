@@ -1,7 +1,7 @@
 import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { ACH, ownedCounts } from '../../data/achievements';
+import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { shownEconomy } from '../../profile/economy';
@@ -56,7 +56,7 @@ export interface StatsPorts {
   home: Pick<HomeReturn, 'title'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
-  /** Achievements reached this page session; absent means the fixed order. */
+  /** Achievements reached this page session; only used when opened from pause. */
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   /** Stored stats plus the running game; read only when opened from the pause list. */
   statsPreview?: UiContext['statsPreview'];
@@ -69,6 +69,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
+  let achievementOrder: readonly AchievementDef[] | null = null, orderReady = false;
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
   const rewardTiers = (): AchievementRewardTiers | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
   // A reply lands, possibly read for the menu: repaint the open screen.
@@ -103,9 +104,13 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
-    // Only the pause origin moves recent unlocks up; menu and profile keep the catalogue order.
-    const ordered = statsFrom === 'pause' && ctx.recentUnlocks ? recentFirst(ACH, ctx.recentUnlocks.ids(profile.id), st, owned) : ACH;
-    const shown = filterAchievements(ordered, achFilter, st, owned);
+    // Freeze the opening order through claims and refreshes. The first known server reply finalizes an online opening.
+    if (!achievementOrder || (!orderReady && tiers !== null)) {
+      const recent = statsFrom === 'pause' ? ctx.recentUnlocks?.ids(profile.id) ?? [] : [];
+      achievementOrder = recentFirst(ACH, recent, st, owned, tiers === null ? null : tiers?.tiers);
+      orderReady = tiers !== null;
+    }
+    const shown = filterAchievements(achievementOrder, achFilter, st, owned);
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
     const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.economy?.mode?.(s.profile!.id) === 'offline' };
     $('pf-ach').innerHTML = shown.map(ac => {
@@ -127,7 +132,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (changed) handle.onTabChange?.(tab);
   }
   function show(from: StatsFrom, next: StatsTab): void {
-    statsFrom = from; achFilter = 'all';
+    statsFrom = from; achFilter = 'all'; achievementOrder = null; orderReady = false;
     // Every opening shows waiting rows until a fresh reply lands.
     if (s.profile) ctx.achievementRewards?.load(s.profile.id, 'reset');
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
