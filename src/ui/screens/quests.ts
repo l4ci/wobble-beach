@@ -5,7 +5,7 @@ import type { ScreenHandle } from './types';
 import { closeButton, closeLabel } from '../components/close-button';
 import { insertCard } from './types';
 import { mountQuestList } from '../components/quests';
-import { toast } from '../components/toast';
+import { refreshToasts, toast } from '../components/toast';
 import { questIconName } from '../components/quest-icons';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
@@ -35,7 +35,6 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   let origin: HTMLElement | null = null;
   let from: QuestsFrom = 'menu';
   let selectedId: string | null = null;
-  const noticeTexts = new Set<string>();
   const list = mountQuestList($('quest-content'), ctx, {
     profileId: () => selectedId,
     get pause() { return from === 'pause'; },
@@ -68,8 +67,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   function render(): void {
     if (!ctx.query.features.quests) {
       close();
-      const notice = document.getElementById('toast');
-      if (notice && [...noticeTexts].some(message => notice.textContent?.includes(message))) notice.classList.remove('show');
+      refreshToasts();
       return;
     }
     if (!active || el.hidden) return;
@@ -102,7 +100,6 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     if (ctx.query.features.quests) {
       // A finished quest says its gold waits for the claim; the claim confirms the gold paid (#1408).
       const message = t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n: event.gold });
-      noticeTexts.add(message);
       // The icon of the quest itself (#1715); several quests finished together show the first one's.
       const [first] = event.typeIds;
       // A tap on "claim N gold" claims it where the toast shows, the result board included (#2162); the paid toast only closes.

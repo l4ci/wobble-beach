@@ -1,7 +1,6 @@
-import { writeFileSync } from 'node:fs';
+// Chromium checks native select geometry and translation; the game onboarding and touch-area specs also cover WebKit.
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
-import { openCase } from './open-case';
 
 for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
   for (const state of ['start', 'default', 'login', 'mail-sent']) {
@@ -38,18 +37,3 @@ for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
     });
   }
 }
-
-// Reports the acceptance size against the old in-card selector too, so the exact same command measures base and branch.
-test('measure language target on a small phone (#2318)', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await openCase(page, 'onboarding', { frame: true, query: 'state=default&verify=off' });
-  await page.locator('#ob-new').click();
-  await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
-  const measured = await page.locator('#ob-lang').evaluate(el => {
-    const r = el.getBoundingClientRect();
-    const card = document.getElementById('cardwrap')!.getBoundingClientRect();
-    return { width: r.width, height: r.height, cardGap: card.top - r.bottom };
-  });
-  console.log('LANGUAGE-TARGET ' + JSON.stringify(measured));
-  if (process.env.WB_MEASURE_LANG) writeFileSync(process.env.WB_MEASURE_LANG, JSON.stringify(measured));
-});

@@ -235,6 +235,8 @@ export function holdToastTimers(): () => void { return (queue ??= mountQueue()).
 /** Hide notifications and preserve their queue and reading time until this presentation ends. */
 export function holdToastPresentation(): () => void { return (queue ??= mountQueue()).holdTimers(true); }
 export function toast(msg: ToastMsg): void { (queue ??= mountQueue()).push(msg); }
+/** Recheck feature-dependent eligibility without mounting a queue or hiding unrelated notices. */
+export function refreshToasts(): void { queue?.refresh(); }
 /**
  * A toast about the screen just shown (#2160): it closes after its reading time, or at the first change that hides
  * `screen` (another screen, a match start), so it never waits over a later screen and its title.

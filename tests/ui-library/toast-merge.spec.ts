@@ -1,3 +1,4 @@
+// Chromium checks retained native focus and merged actions; popup geometry and icon specs also cover WebKit.
 import { expect, test } from '@playwright/test';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
@@ -30,4 +31,18 @@ test('merging preserves the focused popup and claims every constituent reward', 
   await page.keyboard.press('Enter');
   await expect(popup).toHaveCount(0); await expect(origin).toBeFocused();
   expect(await page.evaluate(() => Reflect.get(window, '__mergedClaims'))).toEqual(['wins', 'points']);
+});
+
+test('Purist drops quest credit promptly while unrelated held notices stay visible', async ({ page }) => {
+  await openCase(page, 'quests-home', { frame: true, query: 'verify=off' });
+  await page.evaluate(async () => {
+    document.dispatchEvent(new Event('quest-fixture-credit'));
+    const path = '/src/ui/components/toast.ts';
+    const { toast, holdToastTimers } = await import(/* @vite-ignore */ path);
+    toast('Unrelated notice');
+    holdToastTimers();
+  });
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await page.evaluate(() => document.dispatchEvent(new Event('quest-fixture-purist')));
+  await expect(page.locator('#toast .tt')).toHaveText(['Unrelated notice'], { timeout: 1000 });
 });
