@@ -1,11 +1,14 @@
 import { applyBodyTransform } from '../body-transform';
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 
 const FILL = '#26232c', EDGE = '#6a6577', INNER = '#141218';
+/** Swing strength of the knot ends: short cloth tails, a little below medium. */
+const STRENGTH = 0.8;
 
-/** Ninja suit: dark wrap jacket with a crossed collar and belt sash; the knot sits at the back via `facing`, the face stays clear. */
+/** Ninja suit: dark wrap jacket with a crossed collar and belt sash; the knot sits at the back via `facing`, its two ends swing with the movement (#2302), the face stays clear. */
 export const ninjasuit: SkinPart = {
-  id: 'ninjasuit', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'ninjasuit', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); applyBodyTransform(ctx, f);
@@ -24,8 +27,10 @@ export const ninjasuit: SkinPart = {
     ctx.beginPath(); ctx.rect(-42, 18, 84, 6); ctx.fill(); ctx.stroke();
     // Knot with ends at the back
     ctx.scale(f.facing, 1);
-    ctx.beginPath(); ctx.moveTo(-24, 24); ctx.lineTo(-29, 34); ctx.lineTo(-25, 35); ctx.lineTo(-21, 25);
-    ctx.moveTo(-20, 24); ctx.lineTo(-18, 35); ctx.lineTo(-14, 34); ctx.lineTo(-17, 24); ctx.fill(); ctx.stroke();
+    const outer = swingPath(ctx, f, [-22.5, 24.5], [-26, 30], STRENGTH, f.facing as 1 | -1);
+    const inner = swingPath(ctx, f, [-18.5, 24], [-16.5, 30], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); outer.moveTo(-24, 24); outer.lineTo(-29, 34); outer.lineTo(-25, 35); outer.lineTo(-21, 25);
+    inner.moveTo(-20, 24); inner.lineTo(-18, 35); inner.lineTo(-14, 34); inner.lineTo(-17, 24); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.rect(-24, 17, 7, 8); ctx.fill(); ctx.stroke();
     ctx.restore();
   },
