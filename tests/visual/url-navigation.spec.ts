@@ -129,12 +129,16 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await expect(page.locator('#m-notfound')).toHaveJSProperty('hidden', false);
     await expect(page).toHaveURL(new RegExp(`#${route}$`));
   }
-  // Old shop addresses open the canonical wardrobe route (#2296).
+  // Ordinary wardrobe links keep Colors; legacy shop links choose the showcase start (#2296).
+  await page.goto('/dist/de/#/inventory');
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'color');
   await page.goto('/dist/de/#/shop');
   await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/inventory$/);
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'featured');
   await page.reload();
   await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'color');
   for (const route of ['/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

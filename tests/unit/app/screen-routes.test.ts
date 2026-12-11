@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { createScreenRoutes } from '../../../src/app/navigation/screen-routes';
+import { wardrobeStartTab } from '../../../src/ui/screens/inventory-model';
+import type { SeasonId } from '../../../src/data/seasons';
+import type { WardrobeOpenOptions } from '../../../src/ui/contracts/inventory';
 import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
 
 describe('match route prerequisites', () => {
@@ -84,7 +87,7 @@ describe('screen rendering through the registered screen handles', () => {
   });
 });
 
-function routeFixture(profile: unknown = { id: 'p1' }) {
+function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: readonly SeasonId[]; upTo?: string } = {}) {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
@@ -103,15 +106,17 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const quests = { leave: vi.fn() };
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true;
+  const openInventory = vi.fn(() => { visible = 'm-inventory'; });
+  const openWardrobe = vi.fn((_options?: WardrobeOpenOptions) => { visible = 'm-inventory'; });
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    openInventory: () => { visible = 'm-inventory'; }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { app, routes, notice, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -303,4 +308,25 @@ it('canonicalizes an old shop address to the wardrobe (#2296)', () => {
   f.routes.apply(at('/shop'), 'initial');
   expect(f.visibleScreen()).toBe('m-inventory');
   expect(f.routes.route()).toBe('/inventory');
+});
+
+
+describe('wardrobe route start tabs', () => {
+  it.each([
+    { seasons: ['winter'] as const, upTo: undefined, tab: 'featured' },
+    { seasons: ['winter', 'halloween'] as const, upTo: '0.0.0', tab: 'seasonal:winter' },
+    { seasons: [] as const, upTo: '0.0.0', tab: 'sets' },
+  ])('opens the legacy shop link on $tab', ({ seasons, upTo, tab }) => {
+    const f = routeFixture({ id: 'p1' }, { seasons, upTo });
+    f.routes.apply(at('/shop'), 'initial');
+    expect(f.openWardrobe).toHaveBeenCalledExactlyOnceWith({ tab });
+    expect(f.openInventory).not.toHaveBeenCalled();
+    expect(f.routes.route()).toBe('/inventory');
+  });
+  it('keeps the ordinary inventory route on its default Colors category', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/inventory'), 'initial');
+    expect(f.openInventory).toHaveBeenCalledExactlyOnceWith();
+    expect(f.openWardrobe).not.toHaveBeenCalled();
+  });
 });

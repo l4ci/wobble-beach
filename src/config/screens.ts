@@ -4,7 +4,7 @@ export interface ScreenMeta {
   readonly path?: string;
   /** Button that Esc clicks in this view. */
   readonly backButton?: string;
-  /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click (Shop: `route()` knows no address). */
+  /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click. */
   readonly directBack?: true;
   /** Card over the start screen: the logo stays visible behind the scrim (#454). */
   readonly brand?: true;

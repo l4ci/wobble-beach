@@ -13,6 +13,8 @@ import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
 import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
+import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
+import type { ShopTabId } from '../../profile/shop';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 
@@ -38,6 +40,8 @@ interface RouteDeps {
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   openInventory(): void;
+  openWardrobe(options: WardrobeOpenOptions): void;
+  wardrobeStartTab(): ShopTabId;
   openReplays(): void;
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
@@ -138,7 +142,11 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     // Old shop addresses canonicalize to /inventory through route(), like /account above.
     if (path === '/inventory' || path === '/shop') {
-      if (visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); } else unavailable();
+      if (visibleFeatures(s).inventory) {
+        d.menu.showContainer();
+        if (path === '/shop') d.openWardrobe({ tab: d.wardrobeStartTab() });
+        else d.openInventory();
+      } else unavailable();
       return;
     }
     if (path === '/replays' || path === '/replays/view') {

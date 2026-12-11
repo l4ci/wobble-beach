@@ -1,5 +1,6 @@
 import { createUrlNavigation } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
+import { wardrobeStartTab } from '../../ui/screens/inventory-model';
 import { roomCodeForAddress, updateRoomAddress } from '../room-url';
 import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
@@ -96,7 +97,9 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
-    openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
+    openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
+    wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
+    openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
