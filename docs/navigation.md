@@ -31,7 +31,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile/account` | Profile, Account tab when the account service is enabled |
 | `#/profile/invite` | Profile, Invite tab; opens Settings and writes `#/profile` while the tab is not offered (guest, Purist) |
 | `#/inventory` | Wardrobe when enabled and a profile exists |
-| `#/shop` | Old alias of `#/inventory`; the address is rewritten to it |
+| `#/shop` | Old alias of `#/inventory`, starting on New, the first active season or Sets; the address is rewritten to `#/inventory` |
 | `#/credits` | Credits |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |

@@ -16,13 +16,13 @@ Loading older saves preserves valid explicit selections and adds them to invento
 
 ## Wardrobe
 
-Wardrobe is the place to browse, try on, buy and wear cosmetics. The home gold chip opens New, or the first active season or Sets when there is no New release. The Wardrobe button keeps opening Colors. Purist mode hides these entries. Old `#/shop` links open Wardrobe.
+Wardrobe is the place to browse, try on, buy and wear cosmetics. The home gold chip opens New, or the first active season or Sets when there is no New release. The Wardrobe button keeps opening Colors. Purist mode hides these entries. Old `#/shop` links use the same New, season and Sets start as the gold chip.
 
 The single scrolling tab row lists New, one tab per active season, Sets, then the nine item categories. New shows permanent items from the highest sold release; each item's `release` lives in `src/data/cosmetic-records.ts`. Owned items stay visible. A season tab shows only its season's items and a countdown that updates every second. If a season ends while its tab is open, the wardrobe drops that tab and its trial selection. Category tabs show seasonal items only when owned, including after the season ends.
 
 Every tab uses the wardrobe's canonical tiles and selected-item bar. A part has one tile with its colour variants; selecting an unowned item tries it on, Buy purchases and wears it, and Wear equips an owned selection. Trying on and Cancel do not save equipment. The same canonical `buyStatus` and `buy` rules enforce prices, gold and season availability.
 
-Sets lists every set under its category heading. Complete sets can be worn; incomplete sets can be bought for the price of their missing parts with the existing set discount. Out-of-season sets stay visible but cannot be bought until their seasonal parts are on sale. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
+Sets groups permanent sets and visible seasonal sets under their category headings. A seasonal set appears during its season or when at least one of its parts is owned. Outside its season, a retained seasonal set shows no price or Buy action; complete owned sets can still be worn. Available incomplete sets can be bought for the price of their missing parts with the existing set discount. Struck-through prices and savings appear only when the saving is above zero. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
 
 See the [wardrobe showcase cases](ui-library.md) at desktop and phone widths.
 
