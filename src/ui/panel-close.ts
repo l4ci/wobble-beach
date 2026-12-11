@@ -2,6 +2,7 @@
  * The panel's own close (#1116). A screen change hides the card at once; for 200 ms the same card and panel stay on screen and play the out
  * animation (`.cardwrap.is-closing` in base.css). The panel is inert meanwhile, so the screen behind takes input at once.
  */
+import { uiSound } from '../audio/ui-sounds';
 
 /** The close ends after this long if its `animationend` never comes (animations off). Longer than the panel token `--motion-panel` (200 ms). */
 export const PANEL_CLOSE_FALLBACK_MS = 600;
@@ -62,6 +63,9 @@ export function withPanelClose(change: () => void): void {
   const dimKind = (panel?.dataset.dim as 'brand' | 'plain' | undefined) ?? (menu?.querySelector('#m-brand:not([hidden])') ? 'brand' : 'plain');
   const level = menu && (card || endClose) ? dimLevel(menu, dimKind) : 1;
   change();
+  const opens = !card && !!openCard(panel), closes = !!card && !openCard(panel);
+  // Every routed panel opens and closes here, so each one sounds without its own code (#2299); card to card is a press, not a close.
+  if (opens) uiSound('open'); else if (closes && menu && !menu.classList.contains('hidden')) uiSound('close');
   // A change that leaves a card open keeps a running carry-over: a link from card to card must not restart the dim that is still fading in.
   if (!openCard(panel)) endDimCarry?.();
   if (!panel || !menu) return;

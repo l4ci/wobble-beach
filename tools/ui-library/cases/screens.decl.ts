@@ -143,6 +143,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-credits', 'credits screen', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
+  at(`${U}credits.ts`, 'control:a', 'music credit text link (#2315)', ['default'], ['credits']),
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
   at(`${U}defs.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),

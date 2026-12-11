@@ -7,6 +7,7 @@ import type { AchievementIconId } from '../../data/achievements';
 import type { COSMETIC_ICON_IDS } from '../../config/icon-ids';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
+import { uiSound } from '../../audio/ui-sounds';
 
 const drawings = { ...achievements, ...cosmetics, ...marks, ...quests };
 /** The icon of a thing the player can get (#1715): an achievement, a quest, or the category of a bought item or set. */
@@ -105,6 +106,7 @@ function mountQueue(): ToastPresenter {
     if (root.classList.contains('achtoast') !== achievement) root.classList.toggle('achtoast', achievement);
   };
   const controller = createToastQueue((id, msg) => {
+    if (toastIcon(msg) === 'mark:warning') uiSound('error');   // an error or a refusal the player reads now (#2299)
     const structured = typeof msg !== 'string', title = structured ? msg.title : msg, sub = structured ? msg.sub : '', note = structured ? msg.note ?? '' : '';
     const button = document.createElement('button'); button.type = 'button';
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;

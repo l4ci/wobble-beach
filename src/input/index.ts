@@ -1,5 +1,6 @@
 import { usesSource, usesTilt, withPads } from './devices';
 import { createGamepad } from './gamepad';
+import { unlockOnPadPress } from '../audio/unlock';
 import { attachKeyboard } from './keyboard';
 import { attachPointer, look } from './pointer';
 import { sampleSources } from './sample';
@@ -18,7 +19,9 @@ export function attachInput(rawHost: InputHost): InputApi {
   const inputs: [PlayerInput, PlayerInput] = [newPlayerInput(), newPlayerInput()];
   const sources = newSourceInputs();
   const reactions: ReactionIntents = [newReactionIntent(), newReactionIntent()];
-  const pad = createGamepad({ host: rawHost, inputs, sources, reactions }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
+  // Each poll also offers a pad press as the first gesture (#2304): a pad has no DOM event the page-wide unlock could hear.
+  const pads = (): ArrayLike<Gamepad | null> => { const list = navigator.getGamepads?.() ?? []; unlockOnPadPress(list); return list; };
+  const pad = createGamepad({ host: rawHost, inputs, sources, reactions }, pads, a => rawHost.gamepadActive?.(a));
   let tilt: TiltAdapter;
   // Legacy hosts retain the pad overlay; selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };

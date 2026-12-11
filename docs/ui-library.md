@@ -137,11 +137,13 @@ Limits: the boot-error notice and the touch sticks are fixed full-viewport layer
 
 `tools/ui-library/sounds.html` is the sound library. Open it from the same dev server as the catalog: `pnpm ui:library`, then `http://127.0.0.1:57961/tools/ui-library/sounds.html`. For another device, publish that port the way you publish the catalog (for example `tailscale serve`); the page needs no service route.
 
-The page calls the game's own audio code (`gameSounds`, `sfx`) and the game's volume curve (`setVolume`, `volumeGain`), so it holds no synthesis value. Each sound has a stable code and a line on when the game plays it. Rally sequences chain these sounds; `point` and `end` steps follow the chosen point-sound style.
+The page calls the game's own audio code (`gameSounds`, `sfx`, the menu sounds `uiSounds`) and the game's volume curve (`setVolume`, `volumeGain`; menu sound and music volumes beside it), so it holds no synthesis value. Each sound has a stable code and a line on when the game plays it. Rally sequences chain these sounds; `point` and `end` steps follow the chosen point-sound style.
+
+The Menu music section plays the menu track through the game's own player (`src/audio/music.ts`). Play starts it with its fade-in; Jump to the loop point plays the last 8 seconds before the loop, so the loop can be checked by ear; Stop fades it out. The status line shows the loop points the player found.
 
 The hit examples include `hit.soft.s0` and `hit.fast.s0` for the speed mapping, and `seq.hit-variants` for six equal-speed contacts with non-repeating recipes and pitch/volume jitter. Canvas cases `canvas-ball-impact` and `canvas-smash-shake` show the canonical contact deformation, recovery and reduced-motion behavior.
 
-Entries live in `tools/ui-library/sound-catalog.ts`. `tests/unit/ui-library/sound-catalog.test.ts` (part of `pnpm check`) fails when `game-sounds.ts` or `sfx.ts` exports a sound that no entry lists, and when an entry lists an export that is gone. A new building block that is not a sound of its own goes into `INTERNAL` with a reason. `tests/ui-library/sounds.spec.ts` plays every entry in a browser (`pnpm test:ui-library`).
+Entries live in `tools/ui-library/sound-catalog.ts`. `tests/unit/ui-library/sound-catalog.test.ts` (part of `pnpm check`) fails when `game-sounds.ts`, `sfx.ts` or `ui-sounds.ts` (`UI_RECIPES`) has a sound that no entry lists, and when an entry lists an export that is gone. A new building block that is not a sound of its own goes into `INTERNAL` with a reason. `tests/ui-library/sounds.spec.ts` plays every entry in a browser (`pnpm test:ui-library`).
 
 ## Main-screen icon tooltips
 

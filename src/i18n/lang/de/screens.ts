@@ -178,6 +178,8 @@ export const deScreens = {
   'screens.settings.bindings.retry': 'Erneut versuchen',
   'screens.settings.sound': 'Ton',
   'screens.settings.volume': 'Effekt-Lautstärke',
+  'screens.settings.musicVolume': 'Musik-Lautstärke',
+  'screens.settings.uiVolume': 'Menü-Klänge',
   'screens.settings.pointSound': 'Punkt-Ton',
   'screens.settings.pointSound.whistle': 'Pfiff',
   'screens.settings.pointSound.bell': 'Glocke',
@@ -627,6 +629,8 @@ export const deScreens = {
   'screens.credits.linkBlobby': 'Website von Blobby Volley 2, blobbyvolley.de (öffnet in neuem Tab)',
   'screens.credits.devTitle': 'Entwicklung',
   'screens.credits.dev': `Entwickelt von <a href="https://volkerotto.net" target="_blank" rel="noopener">Volker</a> mithilfe von <a href="https://github.com/l4ci/rota" target="_blank" rel="noopener">rota</a> und AI.`,
+  'screens.credits.musicTitle': 'Musik',
+  'screens.credits.music': 'Musik von {author} auf {source}',
 
   // ----- Game end -----
   'screens.go.plan': 'Zum Spielplan',

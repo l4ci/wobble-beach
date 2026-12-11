@@ -73,7 +73,7 @@ describe('attract match behind onboarding', () => {
   it('never saves the bots mode as the player setting', () => {
     const { app, deps } = fixture();
     startAttract(app, deps);
-    expect(collectSettings(app, { muted: false, volume: 1 }).mode).toBe('bot');
+    expect(collectSettings(app, { muted: false, volume: 1, uiVolume: 10, musicVolume: 10 }).mode).toBe('bot');
   });
 
   it('stops back to the idle home scene with the saved mode', () => {

@@ -1,0 +1,49 @@
+import { audio, audioCtx, busOut, gestureSeen, knock, tone } from './context';
+
+/** Menu feedback sounds (#2299). Rewards, level-ups and match sounds are not UI sounds. */
+export type UiSound = 'tap' | 'tab' | 'open' | 'close' | 'equip' | 'purchase' | 'error';
+export const UI_SOUNDS: readonly UiSound[] = ['tap', 'tab', 'open', 'close', 'equip', 'purchase', 'error'];
+
+/**
+ * One action plays one sound: a buy button press is also a button press, so within one task the strongest request wins.
+ * Open and close outrank a tab and a tap, the outcome of an action (equip, purchase, error) outranks the panel it changes.
+ */
+const PRIORITY: Record<UiSound, number> = { tap: 0, tab: 1, open: 2, close: 2, equip: 3, purchase: 4, error: 5 };
+
+/**
+ * Recipes. Every UI sound stays well under a ball hit (peak 0.04 against the hit's 0.13 at serve speed) and short:
+ * taps under 150 ms, confirmations under 250 ms. Open and close are one rising and one falling sweep over the same
+ * notes, timed to the panel's 200 ms opening and 150 ms closing.
+ */
+export const UI_RECIPES: Record<UiSound, (ac: AudioContext, t0: number, out: AudioNode) => void> = {
+  tap(ac, t0, out) { knock(ac, t0, 'sine', 950, 620, 0.05, 0.04, out); },
+  tab(ac, t0, out) { knock(ac, t0, 'triangle', 1250, 1050, 0.06, 0.035, out); },
+  open(ac, t0, out) { tone(ac, t0, 'sine', 440, 660, 0.16, 0.035, undefined, out); },
+  close(ac, t0, out) { tone(ac, t0, 'sine', 660, 440, 0.12, 0.03, undefined, out); },
+  equip(ac, t0, out) { tone(ac, t0, 'triangle', 660, 660, 0.07, 0.035, undefined, out); tone(ac, t0 + 0.06, 'triangle', 990, 990, 0.09, 0.035, undefined, out); },
+  purchase(ac, t0, out) { tone(ac, t0, 'triangle', 988, 988, 0.06, 0.035, undefined, out); tone(ac, t0 + 0.06, 'triangle', 1319, 1319, 0.15, 0.04, undefined, out); },
+  error(ac, t0, out) { tone(ac, t0, 'triangle', 233, 208, 0.09, 0.04, 1200, out); tone(ac, t0 + 0.11, 'triangle', 208, 185, 0.1, 0.04, 1200, out); },
+};
+
+let pending: UiSound | null = null;
+
+/** Plays one UI sound at once on the UI bus, without merging; the UI library's sound page uses it. */
+export function playUiSound(kind: UiSound): void {
+  const ac = audioCtx(); if (!ac) return;
+  UI_RECIPES[kind](ac, ac.currentTime, busOut(ac, 'ui'));
+}
+
+function flush(): void {
+  const kind = pending; pending = null;
+  if (kind) playUiSound(kind);
+}
+
+/**
+ * Asks for a UI sound. Silent before the first gesture (the context could not play it yet, and a sound kept for later would
+ * sound stale), while muted and at UI volume zero. Requests of one task are merged and play once, after it.
+ */
+export function uiSound(kind: UiSound): void {
+  if (audio.muted || audio.uiVolume === 0 || !gestureSeen()) return;
+  if (pending === null) setTimeout(flush, 0);
+  if (pending === null || PRIORITY[kind] > PRIORITY[pending]) pending = kind;
+}

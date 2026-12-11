@@ -22,7 +22,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, volume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, showOwnedInShop: false, lang: null,
+    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, showOwnedInShop: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
@@ -39,6 +39,8 @@ export function defaultSettings(): Settings {
   };
 }
 
+/** A volume step 0..MAX_VOLUME; anything else (an old save without it, junk) is full. */
+const decodeVolume = (v: unknown): number => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_VOLUME ? v as number : MAX_VOLUME;
 const isColor = (v: unknown): v is ColorName => typeof v === 'string' && Object.prototype.hasOwnProperty.call(COLORS, v);
 
 function parse(raw: string | null): unknown {
@@ -91,7 +93,9 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.playerColor === 'random' || isColor(st.playerColor)) out.playerColor = st.playerColor;
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.pointSound = POINT_SOUND_STYLES.includes(st.pointSound) ? st.pointSound : 'whistle';
-  out.volume = Number.isInteger(st.volume) && st.volume >= 0 && st.volume <= MAX_VOLUME ? st.volume : MAX_VOLUME;   // old saves have none: full, as before
+  out.volume = decodeVolume(st.volume);   // old saves have none: full, as before
+  out.uiVolume = decodeVolume(st.uiVolume);   // #2299, #2315: saves before them have none: full
+  out.musicVolume = decodeVolume(st.musicVolume);
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
   out.touchFixed = st.touchFixed !== false;

@@ -10,6 +10,7 @@ async function boot(page: Page, groundEffects = false) {
     if (groundEffects) {
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.muted = false;
+      settings.musicVolume = 0;   // the sound counts below are ground sounds; the menu music (#2315) would start a source of its own
       settings.fx = { ...settings.fx, sea: true, particles: true, gimmicks: false, sun: false, clouds: false };
       localStorage.setItem('bv.settings', JSON.stringify(settings));
     }

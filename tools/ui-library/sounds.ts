@@ -1,6 +1,7 @@
 import { MAX_VOLUME } from '../../src/config/constants';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
-import { audio, setVolume, volumeGain } from '../../src/audio/context';
+import { audio, setMusicVolume, setUiVolume, setVolume, unlockAudio, volumeGain } from '../../src/audio/context';
+import { MENU_TRACK, createMusicPlayer, fetchTrack } from '../../src/audio/music';
 import { SOUNDS, SEQUENCES, sequenceSteps, type SoundEntry } from './sound-catalog';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -32,7 +33,7 @@ const playButton = (label: string, onClick: () => void): HTMLButtonElement => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = `Play`; b.setAttribute('aria-label', `Play ${label}`); b.addEventListener('click', onClick); return b;
 };
 
-const GROUPS: Record<SoundEntry['group'], string> = { ball: 'Ball, wall, net', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', scenery: 'Scenery' };
+const GROUPS: Record<SoundEntry['group'], string> = { ball: 'Ball, wall, net', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', ui: 'Menu sounds', scenery: 'Scenery' };
 for (const [group, title] of Object.entries(GROUPS)) {
   const h = document.createElement('h2'), ul = document.createElement('ul');
   h.textContent = title; ul.dataset.group = group;
@@ -51,3 +52,27 @@ const showVolume = (): void => { $('volume-readout').textContent = `${audio.volu
 volume.value = String(audio.volume); showVolume();
 volume.addEventListener('input', () => { setVolume(Number(volume.value)); showVolume(); });
 volume.addEventListener('change', () => playEntry(byCode.get(`point.${style}`)!));   // like the settings screen: letting go previews at the new level
+
+for (const [id, set] of [['ui-volume', setUiVolume], ['music-volume', setMusicVolume]] as const) {
+  const slider = $<HTMLInputElement>(id);
+  slider.value = String(id === 'ui-volume' ? audio.uiVolume : audio.musicVolume);
+  slider.addEventListener('input', () => set(Number(slider.value)));
+}
+
+// Menu music (#2315): the game's own player; the buttons are the first gesture that lets it start.
+const music = createMusicPlayer({ fetchBytes: fetchTrack });
+const status = $('music-status');
+let watch = 0;
+/** Shows the player's state until it plays: loading, then the loop points it found. */
+function showMusic(): void {
+  window.clearInterval(watch);
+  const tick = (): void => {
+    const loop = music.loopOf(MENU_TRACK.id);
+    status.textContent = music.playingTrack() && loop ? `Playing ${MENU_TRACK.id}, loop ${loop.loopStart.toFixed(2)} s to ${loop.loopEnd.toFixed(2)} s` : music.playingTrack() ? 'Playing' : 'Loading';
+    if (music.playingTrack() && loop) window.clearInterval(watch);
+  };
+  tick(); watch = window.setInterval(tick, 100);
+}
+$('music-play').addEventListener('click', () => { unlockAudio(); music.want(MENU_TRACK); showMusic(); });
+$('music-loop').addEventListener('click', () => { unlockAudio(); music.want(MENU_TRACK); music.jumpBeforeLoop(8); showMusic(); });
+$('music-stop').addEventListener('click', () => { window.clearInterval(watch); music.want(null); status.textContent = 'Stopped'; });

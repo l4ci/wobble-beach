@@ -49,6 +49,7 @@ import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
 import type { Host } from './host';
 import type { Persistence } from './persistence';
 import type { Quests } from './quests';
+import { uiSound } from '../audio/ui-sounds';
 
 // legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
 const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
@@ -184,6 +185,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Equips Random for the ball or colour (also rerolls while it is already worn). Draws only owned items; `ball`/`color` keep the concrete pick. */
   function equipRandom(kind: 'ball' | 'color'): void {
     const p = S.profile; if (!p) return;
+    uiSound('equip');
     if (kind === 'ball') { p.ballRandom = true; p.ball = rerollPick(p, 'ball', pickSource); clearItemPreview(); saveProfile(); }
     else writeColor(rerollPick(p, 'color', pickSource), true);
   }
@@ -236,7 +238,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function equipItem(id: string): void {
     if (!S.profile) return;
     const color = colorOfItem(id);
-    if (color) { if (S.profile.inventory.includes(id)) setProfileColor(color); return; }
+    if (color) { if (S.profile.inventory.includes(id)) { setProfileColor(color); uiSound('equip'); } return; }
+    uiSound('equip');   // every wardrobe equip passes here and through equipSet (#2299)
     if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); delete S.profile.ballRandom; clearItemPreview(); }
     else equipSkin(app, S.profile, equip(S.profile, id));
     saveProfile();
@@ -245,6 +248,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function equipSet(id: string): void {
     if (!S.profile) return;
     const loadout = equipSetParts(S.profile, id);
+    uiSound('equip');
     equipSkin(app, S.profile, loadout.skin);
     if (loadout.ball) { S.profile.ball = equipBall(S.profile, loadout.ball); delete S.profile.ballRandom; }
     if (loadout.color) writeColor(loadout.color, false);
@@ -350,6 +354,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (out.kind === 'refused') { notBooked(sub, t(refusalTitle(out.status.kind))); return false; }
     if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
     bought?.();
+    uiSound('purchase');   // refusals above sound through their warning toast (#2299)
     toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
     return true;
   }

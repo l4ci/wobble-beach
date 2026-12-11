@@ -1,25 +1,65 @@
 import { MAX_VOLUME } from '../config/constants';
-export const audio = { muted: false, volume: MAX_VOLUME };
+/** Mute and the three volumes (settings `AUDIO_FIELDS`). Mute silences all three buses. */
+export const audio = { muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME };
 let actx: AudioContext | null = null;
-let master: GainNode | null = null;
+/** True once the player has pressed something: browsers let audio start only after a gesture (#2304). */
+let gesture = false;
 /** Quadratic taper: equal steps sound about equally spaced; MAX_VOLUME is unity gain, the old loudness. */
 export const volumeGain = (v: number): number => (v / MAX_VOLUME) ** 2;
+
+/** Output buses: match and scene effects, menu sounds (#2299), menu music (#2315). Each has its own volume. */
+export type Bus = 'fx' | 'ui' | 'music';
+/** Music sits below the effects at equal slider positions: the track is mastered loud, the effects are short peaks. */
+const MUSIC_LEVEL = 0.35;
+const busVolume = (bus: Bus): number => bus === 'fx' ? volumeGain(audio.volume) : bus === 'ui' ? volumeGain(audio.uiVolume) : volumeGain(audio.musicVolume) * MUSIC_LEVEL;
+const buses = new Map<Bus, GainNode>();
+/** Single output of every sound of `bus`; its volume setting only moves this gain. */
+export function busOut(ac: AudioContext, bus: Bus): AudioNode {
+  let g = buses.get(bus);
+  if (!g || g.context !== ac) { g = ac.createGain(); g.connect(ac.destination); buses.set(bus, g); }
+  g.gain.value = busVolume(bus);
+  return g;
+}
 /** Single output of every effect; the volume setting only moves this gain. */
-export function audioOut(ac: AudioContext): AudioNode {
-  if (!master || master.context !== ac) { master = ac.createGain(); master.connect(ac.destination); }
-  master.gain.value = volumeGain(audio.volume);
-  return master;
+export const audioOut = (ac: AudioContext): AudioNode => busOut(ac, 'fx');
+
+const listeners: (() => void)[] = [];
+/** Called after mute or a volume changes, and after the first gesture: the music starts, stops or follows. */
+export function onAudioChange(fn: () => void): void { listeners.push(fn); }
+function changed(): void {
+  for (const [bus, g] of buses) g.gain.value = busVolume(bus);   // at once, also for tails that still play
+  for (const fn of listeners) fn();
 }
-/** Applies a new volume at once, also to tails that still play. */
-export function setVolume(v: number): void {
-  audio.volume = v;
-  if (master) master.gain.value = volumeGain(v);
-}
+export function setVolume(v: number): void { audio.volume = v; changed(); }
+export function setUiVolume(v: number): void { audio.uiVolume = v; changed(); }
+export function setMusicVolume(v: number): void { audio.musicVolume = v; changed(); }
+export function setMuted(m: boolean): void { audio.muted = m; changed(); }
+
 // legacy: Safari < 14.1 only ships webkitAudioContext
 function newAudioContext(): AudioContext {
   const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   return new Ctor();
 }
+
+export const gestureSeen = (): boolean => gesture;
+/**
+ * Called from inside a gesture (#2304): creates or resumes the context and starts a silent one-sample sound, which older
+ * iOS needs to unlock. Also while muted, so unmuting later needs no second gesture. True when the context already runs.
+ */
+export function unlockAudio(): boolean {
+  const first = !gesture;
+  gesture = true;
+  try {
+    actx = actx || newAudioContext();
+    if (actx.state === 'running') return true;
+    void actx.resume().catch(() => {});
+    const blip = actx.createBufferSource();
+    blip.buffer = actx.createBuffer(1, 1, actx.sampleRate);
+    blip.connect(actx.destination); blip.start(0);
+    return false;
+  } catch (e) { return false; } finally { if (first) for (const fn of listeners) fn(); }
+}
+
 export function beep(freq: number, dur = 0.06, type: OscillatorType = 'square', vol = 0.08): void {
   if (audio.muted) return;
   try {
@@ -46,18 +86,18 @@ export function noiseBurst(ac: AudioContext, t0: number, dur: number, freq: numb
   const g = ac.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(f).connect(g).connect(audioOut(ac)); src.start(t0); src.stop(t0 + dur);
 }
-// Helper: one tone with a frequency sweep
-export function tone(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, lp?: number): void {
+// Helper: one tone with a frequency sweep; `out` defaults to the effects bus
+export function tone(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, lp?: number, out: AudioNode = audioOut(ac)): void {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f).connect(g); } else o.connect(g);
-  g.connect(audioOut(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
+  g.connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
 }
-/** Percussive tone: 5 ms attack, pitch slides f0 to f1 over 70 % of the length. */
-export function knock(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number): void {
+/** Percussive tone: 5 ms attack, pitch slides f0 to f1 over 70 % of the length; `out` defaults to the effects bus. */
+export function knock(ac: AudioContext, t0: number, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, out: AudioNode = audioOut(ac)): void {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
   o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur * 0.7);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(audioOut(ac)); o.start(t0); o.stop(t0 + dur + 0.02);
+  o.connect(g).connect(out); o.start(t0); o.stop(t0 + dur + 0.02);
 }

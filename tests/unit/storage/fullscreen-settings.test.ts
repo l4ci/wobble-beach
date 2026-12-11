@@ -11,8 +11,8 @@ it('remembers that fullscreen was offered through codec and live settings saves'
   const restored = decodeSettings(encodeSettings(settings), defaultSettings());
   expect(restored).toHaveProperty('fullscreenOffered', true);
   const app = createAppState({ createFxState, rng: seededRng(7) });
-  applySettings(app, restored, { muted: false, volume: 10 });
-  expect(collectSettings(app, { muted: false, volume: 10 })).toHaveProperty('fullscreenOffered', true);
+  applySettings(app, restored, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
+  expect(collectSettings(app, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 })).toHaveProperty('fullscreenOffered', true);
 });
 
 it('keeps old settings bytes and rejects malformed fullscreen offer markers', () => {

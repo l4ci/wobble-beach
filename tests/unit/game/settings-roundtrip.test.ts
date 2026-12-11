@@ -24,7 +24,7 @@ const CHANGED: Settings = {
   newsRead: ["hello-world"],
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
-  muted: true, volume: 4, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, showOwnedInShop: true, purist: true, lang: 'en',
+  muted: true, volume: 4, uiVolume: 3, musicVolume: 6, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, showOwnedInShop: true, purist: true, lang: 'en',
   fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
   mode: 'tournament',
   playCounts: { bot: 2, online: 4, '2p': 1, tournament: 3, bots: 0, event: 5, career: 0 },
@@ -44,27 +44,27 @@ describe('settings: one source, round-trip collect → encode → decode → app
 
   it('collectSettings returns exactly the fields of defaultSettings (targetScore is derived, not a field)', () => {
     const app = newApp();
-    expect(Object.keys(collectSettings(app, { muted: false, volume: 10 })).sort()).toEqual(Object.keys(defaultSettings()).sort());
+    expect(Object.keys(collectSettings(app, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 })).sort()).toEqual(Object.keys(defaultSettings()).sort());
     expect('targetScore' in defaultSettings()).toBe(false);
   });
 
   it('a fresh session matches the defaults (except the random names)', () => {
     const app = newApp();
-    const audio: MuteFlag = { muted: false, volume: 10 };
+    const audio: MuteFlag = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
     expect({ ...collectSettings(app, audio), playerNames: ['', ''] }).toEqual(defaultSettings());
   });
 
   it('every field survives the trip through the MemoryRepository', async () => {
-    const src = newApp(); const srcAudio: MuteFlag = { muted: false, volume: 10 };
+    const src = newApp(); const srcAudio: MuteFlag = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
     applySettings(src, CHANGED, srcAudio);
     expect(srcAudio.muted).toBe(true);
     expect(src.session.tour.format).toBe('double');
 
     const repo = new MemoryRepository(() => 'id');
     await repo.saveSettings(collectSettings(src, srcAudio), []);
-    const loaded = await repo.loadSettings(collectSettings(newApp(), { muted: false, volume: 10 }));
+    const loaded = await repo.loadSettings(collectSettings(newApp(), { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 }));
 
-    const dst = newApp(); const dstAudio: MuteFlag = { muted: false, volume: 10 };
+    const dst = newApp(); const dstAudio: MuteFlag = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
     applySettings(dst, loaded!, dstAudio);
     expect(collectSettings(dst, dstAudio)).toEqual(CHANGED);
     expect(dst.session.ballBySide).toEqual(['ball:logo', 'ball:logo']); // device settings cannot override equipment
@@ -72,7 +72,7 @@ describe('settings: one source, round-trip collect → encode → decode → app
 
   it('apply mutates devs/fx/playerNames in place (screens hold the objects)', () => {
     const app = newApp(); const { devs, fx, playerNames } = app.session;
-    applySettings(app, CHANGED, { muted: false, volume: 10 });
+    applySettings(app, CHANGED, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
     expect(app.session.devs).toBe(devs); expect(app.session.fx).toBe(fx); expect(app.session.playerNames).toBe(playerNames);
     expect(devs).toEqual(['wasd', 'mouse']);
   });
@@ -80,7 +80,7 @@ describe('settings: one source, round-trip collect → encode → decode → app
   it('replaces the input map so removed identities cannot survive settings apply', () => {
     const app = newApp();
     app.session.inputPreferences.choices['profile:deleted'] = ['wasd'];
-    applySettings(app, CHANGED, { muted: false, volume: 10 });
+    applySettings(app, CHANGED, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
     expect(app.session.inputPreferences.choices).toEqual({ guest: ['arrows'] });
     app.session.inputPreferences.choices.guest = ['mouse'];
     expect(CHANGED.inputPreferences.choices.guest).toEqual(['arrows']);
@@ -88,11 +88,11 @@ describe('settings: one source, round-trip collect → encode → decode → app
 
   it('copies the bindings table: editing the session never changes the applied settings (#838)', () => {
     const app = newApp();
-    applySettings(app, CHANGED, { muted: false, volume: 10 });
+    applySettings(app, CHANGED, { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
     expect(app.session.bindings).toEqual(CHANGED.bindings);
     app.session.bindings.wasd.jump = 'KeyK';
     expect(CHANGED.bindings.wasd.jump).toBe('KeyJ');
-    applySettings(app, defaultSettings(), { muted: false, volume: 10 });
+    applySettings(app, defaultSettings(), { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 });
     app.session.bindings.pad.jump = 5;   // a frozen default table would throw here
     expect(app.session.bindings.pad.jump).toBe(5);
   });
@@ -110,7 +110,7 @@ describe('targetScore is derived from turbo', () => {
 });
 
 it.each([0, 1, 2])('event difficulty %i never replaces the ordinary difficulty in an unrelated settings save', async level => {
-  const app = newApp(), audio = { muted: false, volume: 10 };
+  const app = newApp(), audio = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
   app.session.level = (level + 1) % 3;
   const ordinaryLevel = app.session.level;
   selectWeeklyEvent(app.session, weeklyEventAt(1767571200000), level);

@@ -19,9 +19,16 @@
   <label for="volume">Effects volume</label>
   <input id="volume" type="range" min="0" max="10" step="1">
   <output id="volume-readout" for="volume"></output>
+  <label for="ui-volume">Menu sound volume</label>
+  <input id="ui-volume" type="range" min="0" max="10" step="1">
+  <label for="music-volume">Music volume</label>
+  <input id="music-volume" type="range" min="0" max="10" step="1">
   <label for="point-style">Point and set-end style</label><select id="point-style"></select>
   <span id="last-played" role="status"></span>
 </div>
+<h2>Menu music</h2>
+<p>The menu track (#2315) with the game's own player: fade-in, loop and fade-out. To check the loop by ear, press Play, then Jump to the loop point: the last 8 seconds play and the music goes on from its start.</p>
+<div id="music"><button id="music-play" type="button">Play</button> <button id="music-loop" type="button">Jump to the loop point</button> <button id="music-stop" type="button">Stop</button> <span id="music-status" role="status"></span></div>
 <h2>Rally sequences</h2><ul id="sequences"></ul>
 <div id="groups"></div>
 <script type="module" src="./sounds.ts"></script>
