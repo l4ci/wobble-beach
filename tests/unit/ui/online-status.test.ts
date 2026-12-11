@@ -181,7 +181,7 @@ describe('statusModel', () => {
     ['unreachable', 'Server nicht erreichbar'],
   ])('shows %s as "%s"', (error, text) => {
     const m = statusModel(view({ phase: 'failed', error }), true);
-    expect([m.title, m.canReload, m.canRetry]).toEqual([text, error === 'version', error === 'unreachable']);
+    expect([m.title, m.canReload, m.canRetry]).toEqual([text, error === 'version', error === 'unreachable' || error === 'no-direct']);
   });
 });
 
@@ -345,7 +345,7 @@ describe('the alternatives of a quick-match search (issue 205)', () => {
     expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
     const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }), true);
     expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
-    expect(late.detail).toBe('Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.');
+    expect(late.detail).toBe('0:00 · Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.');
   });
   it('offers nothing before the server named the room', () => {
     const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }), true);
@@ -486,5 +486,36 @@ describe('the own rating on the Ranked search (#1426)', () => {
     s.reads[1].answer({ state: 'unrated' });
     await flush();
     expect(s.line().textContent).toBe('Noch keine Wertung');
+  });
+});
+
+
+describe('quick search clock (#2310)', () => {
+  it('uses the ranked m:ss clock from this search, also with alternatives', () => {
+    for (const alternatives of [false, true]) {
+      const v = view({ phase: 'waiting', quick: true, alternatives, searchSince: 5000 });
+      expect(statusModel(v, true, 5999).detail).toMatch(/^0:00/);
+      expect(statusModel(v, true, 6000).detail).toMatch(/^0:01/);
+      expect(statusModel(v, true, 70000).detail).toMatch(/^1:05/);
+    }
+  });
+});
+
+
+describe('failure recovery (#2311)', () => {
+  const failures: OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'signin', 'ranked', 'unreachable'];
+  it.each(failures)('%s offers an action besides closing', error => {
+    const m = statusModel(view({ phase: 'failed', error }), true);
+    expect(m.title.length).toBeGreaterThan(0);
+    expect(m.canRetry || m.canReload || m.canSignIn || m.canQuickInstead || m.canBot).toBe(true);
+  });
+  it('offers retry and a bot when no direct connection works', () => {
+    expect(statusModel(view({ phase: 'failed', error: 'no-direct' }), true)).toMatchObject({ canRetry: true, canBot: true });
+  });
+  it.each(['not-found', 'full', 'closed', 'room-expired'] as const)('%s offers quick match', error => {
+    expect(statusModel(view({ phase: 'failed', error }), true).canQuickInstead).toBe(true);
+  });
+  it('offers a bot when nobody is around', () => {
+    expect(statusModel(view({ phase: 'failed', error: 'nobody' }), true).canBot).toBe(true);
   });
 });

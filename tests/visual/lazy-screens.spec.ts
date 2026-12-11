@@ -55,11 +55,14 @@ test('a screen that fails to load says so, and a tap on the notice tries again @
 // The game view (#2088): match-only code in its own chunk, fetched with the first match when the idle prefetch has not run.
 // `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;
-async function startBotMatch(page: Page) {
+async function startBotMatch(page: Page, keyboard = false) {
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
-  await page.click('#m-play');
+  if (keyboard) {
+    await page.locator('#m-play').focus();
+    await page.keyboard.press('Enter');
+  } else await page.click('#m-play');
 }
 
 test('the first match waits for the game view behind the start wait, then starts @desktop', async ({ page }) => {
@@ -131,4 +134,40 @@ test('news and career screens load on their first open; a post fetches its own t
   await expectBooted(page, '#m-notfound');
   await page.goto('/dist/index.html?wblazy=1#/career');
   await expectBooted(page, '#m-career');
+});
+
+for (const way of ['Cancel', 'Escape', 'pad B', 'pad A'] as const) test(`the match-start wait cancels through ${way} and ignores the late game view @desktop`, async ({ page }) => {
+  await page.addInitScript(() => {
+    const pad = { index: 0, id: 'Wait test pad', mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    Object.assign(window, { waitPad: pad });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  });
+  await boot(page);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let requested = false;
+  await page.route(GAME_VIEW, async route => { requested = true; await held; await route.continue(); });
+  await startBotMatch(page, true);
+  await expect.poll(() => requested).toBe(true);
+  const cancel = page.locator('#start-wait-cancel');
+  await expect(cancel).toBeVisible();
+  await expect(cancel).toBeFocused();
+  if (way === 'Cancel') await cancel.click();
+  else if (way === 'Escape') await page.keyboard.press('Escape');
+  else {
+    await page.evaluate(async button => {
+      const pad = (window as unknown as { waitPad: { buttons: { pressed: boolean; value: number }[] } }).waitPad;
+      pad.buttons[button] = { pressed: true, value: 1 };
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      pad.buttons[button] = { pressed: false, value: 0 };
+    }, way === 'pad B' ? 1 : 0);
+  }
+  await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-play')).toBeFocused();
+  const arrived = page.waitForResponse(GAME_VIEW);
+  release(); await (await arrived).finished();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
 });

@@ -89,3 +89,21 @@ test('running text wraps pretty and short headings balance', async ({ page }) =>
   expect(titles.length).toBeGreaterThan(0);
   expect(new Set(titles)).toEqual(new Set(['balance']));
 });
+
+
+test('the elapsed quick-search clock stays visible when the translated search label is clipped (#2310)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openVerifiedFrame(page, 'online-quick-bar-home', 'searching', 'noon', { locale: 'en' });
+  const clock = page.locator('#oq-elapsed');
+  await expect(clock).toHaveText('1:05');
+  const fit = await clock.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, width: r.width, clipped: el.scrollWidth > el.clientWidth };
+  });
+  expect(fit.left).toBeGreaterThanOrEqual(0);
+  expect(fit.right).toBeLessThanOrEqual(320);
+  expect(fit.width).toBeGreaterThan(0);
+  expect(fit.clipped).toBe(false);
+  expect(await clock.evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
+  expect(await page.locator('#oq-text').evaluate(el => el.scrollWidth > el.clientWidth), 'the timer fits even while the label needs an ellipsis').toBe(true);
+});

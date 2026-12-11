@@ -78,6 +78,7 @@
   #online-quick-bar:has(#oq-play:not([hidden])) .oq-dot{background:var(--ok-fill);animation:none}
   @keyframes oq-pulse{50%{opacity:.25}}
   @media (prefers-reduced-motion:reduce){#online-quick-bar .oq-dot{animation:none}}
+  #online-quick-bar #oq-elapsed{flex:none;font-variant-numeric:tabular-nums}
   #online-quick-bar #oq-text{flex:0 1 auto;font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:4px}
   #online-quick-bar button{position:relative;flex:none;box-sizing:border-box;height:var(--ctl-h);margin:0;border:0;border-radius:999px;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,background .12s}
   #online-quick-bar button[hidden]{display:none}

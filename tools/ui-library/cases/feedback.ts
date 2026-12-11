@@ -93,7 +93,7 @@ export const feedback: LibraryCase[] = [
   },
   {
     ...decl('feedback-start-wait'), presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 360, title: 'Start wait · a match start waits for its ticket or the game view', group: 'Feedback',
-    description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540), or a start waits for the game-view code (#2088: the first match of a visit, before the idle prefetch arrived), a layer takes every click and key; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages. A failed game-view load takes the layer down and shows the load-failed toast of the lazy screens (app/load-failed.ts).',
+    description: 'Real mountStartWait(): while a live start waits for its server ticket (at most LOCAL_TICKET_DEADLINE_MS, #1540), or a start waits for the game-view code (#2088: the first match of a visit, before the idle prefetch arrived), a layer takes input, Escape cancels immediately and a focused Cancel control appears after one second; the dimmed spinner fades in after a moment, so a quick answer shows nothing. No new text: the spinner lines are loading.messages. A failed game-view load takes the layer down and shows the load-failed toast of the lazy screens (app/load-failed.ts).',
     sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
     owners: ['global'],
     capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
@@ -101,6 +101,8 @@ export const feedback: LibraryCase[] = [
     expectations: [
       { state: 'waiting', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden]) .ws-msg span' },
       { state: 'input-blocked', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden])', also: '#fb-wait-start' },
+      { state: 'cancel-ready', selector: '#start-wait-cancel:not([hidden])', focused: true, act: () => until('#start-wait-cancel:not([hidden])') },
+      { state: 'cancelled', selector: '#fb-wait-start', focused: true, absent: '#start-wait:not([hidden])', act: async () => { await until('#start-wait-cancel:not([hidden])'); click('#start-wait-cancel'); } },
     ],
     async mount({ card, emit }) {
       const { mountStartWait } = await import('../../../src/ui/components/start-wait');
@@ -110,7 +112,10 @@ export const feedback: LibraryCase[] = [
       scene.innerHTML = '<button id="fb-wait-start" class="primary" data-i18n="menu.setup.kickoff"></button>';
       root.append(scene);
       scene.querySelector('button')!.addEventListener('click', () => emit({ name: 'start.click' }));
-      mountStartWait(scene).show();
+      const start = scene.querySelector<HTMLButtonElement>('#fb-wait-start')!;
+      start.focus();
+      const wait = mountStartWait(scene, () => { wait.hide(); emit({ name: 'start.cancel' }); });
+      wait.show();
     },
   },
   {

@@ -73,7 +73,7 @@ export interface StatusModel {
   canShare: boolean;
   /** Room opened by code: the room link is shown right away (and can be shared). */
   showLink: boolean;
-  /** The same: a bot match can fill the wait. */
+  /** A bot match can fill the wait, or replace a failed connection. */
   canBot: boolean;
   /** Empty event queue: Standard matchmaking requires a fresh explicit choice. */
   canStandard: boolean;
@@ -81,24 +81,27 @@ export interface StatusModel {
   busy: boolean;
   /** The ball spins in the board: a search or a room without its code yet, and the handshake (#1623). */
   spinning: boolean;
-  /** Ranked search, 30 s without an opponent: the player may choose Quick match (never switched to by itself). */
+  /** Quick match after a failed attempt, or from 30 s of Ranked search (an explicit choice). */
   canQuickInstead: boolean;
   /** Ranked needs an account: the way to sign in. */
   canSignIn: boolean;
-  /** The server could not be reached: Retry runs the same search, room or join again. */
+  /** Retry runs the same search, room or join again after a failed attempt. */
   canRetry: boolean;
 }
 
 /** From this long unpaired the Ranked search offers Quick match (a choice of the player, never automatic). */
 export const RANKED_QUICK_OFFER_MS = 30_000;
 
-/** `now` is the monotonic clock of `OnlineDeps.now` (the model stays pure); without it a Ranked search shows 0:00. */
+/** `now` is the monotonic clock of `OnlineDeps.now` (the model stays pure); without it a search shows 0:00. */
 export function statusModel(v: OnlineView, showLevel: boolean, now?: number): StatusModel {
   const model = ordinaryStatusModel(v, showLevel);
-  if (v.conn.policy.rated && v.conn.phase === 'waiting') {
+  if (v.conn.quick && v.conn.phase === 'waiting') {
     const elapsed = Math.max(0, (now ?? v.conn.searchSince) - v.conn.searchSince);
-    model.title = t('online.status.rankedSearching'); model.detail = formatSeconds(elapsed / 1000);
-    model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
+    model.detail = [formatSeconds(elapsed / 1000), model.detail].filter(Boolean).join(' · ');
+    if (v.conn.policy.rated) {
+      model.title = t('online.status.rankedSearching');
+      model.canQuickInstead = elapsed >= RANKED_QUICK_OFFER_MS;
+    }
   }
   model.canStandard = !!v.playlist && !!model.canBot;
   if (v.playlist && model.title) {
@@ -116,7 +119,12 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
-      return { ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin', canRetry: error === 'unreachable' };
+      return {
+        ...base, title: onlineErrorText(error), canReload: error === 'version', canSignIn: error === 'signin',
+        canRetry: ['unreachable', 'no-direct', 'queue-full', 'other', 'ranked'].includes(error),
+        canQuickInstead: ['not-found', 'full', 'closed', 'room-expired', 'nobody', 'event-expired', 'event-unavailable', 'signin'].includes(error),
+        canBot: error === 'no-direct' || error === 'nobody',
+      };
     }
     case 'waiting':
       if (conn.quick) {
@@ -285,6 +293,11 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-quick-instead').hidden = !m.canQuickInstead;
     $('os-signin').hidden = !m.canSignIn || !ctx.account;
     $('os-retry').hidden = !m.canRetry;
+    // One next step leads each failure; secondary ways out remain available.
+    const primaryActions = m.kind === 'failed'
+      ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.account ? 'os-signin' : m.canRetry ? 'os-retry' : 'os-quick-instead']
+      : ['os-start', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
+    for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
     // The foot (dashed rule) stands only under a visible action.
     $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);
