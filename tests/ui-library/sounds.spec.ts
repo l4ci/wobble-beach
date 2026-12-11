@@ -21,7 +21,7 @@ test('rally sequences play in order and follow the chosen style', async ({ page 
   await page.locator('#point-style').selectOption('bell');
   await page.locator('li[data-code="seq.set-end"] button').click();
   await expect(page.locator('#last-played')).toHaveText('Played end.bell', { timeout: 5000 });
-  await expect(page.locator('#sequences li')).toHaveCount(6);
+  await expect(page.locator('#sequences li')).toHaveCount(7);
 });
 
 test('the volume control uses the game curve', async ({ page }) => {

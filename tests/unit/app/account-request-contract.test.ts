@@ -52,7 +52,7 @@ type Rig = ReturnType<typeof rig>;
 const api = (r: Rig) => createAccountRequests({ origin: ORIGIN, fetch: r.fetch, build: BUILD_ID, identity: () => r.who.session, deviceToken: () => r.who.device });
 const make = {
   leaderboard: (r: Rig) => createLeaderboard({
-    api: api(r), changed: () => {},
+    api: api(r), changed: () => {}, country: () => 'XX',
     pageHidden: () => false, onVisibilityChange: () => {},
     setInterval: () => undefined as unknown as ReturnType<typeof setInterval>, clearInterval: () => {},
   }),
@@ -119,12 +119,26 @@ describe('requests of today (#1435)', () => {
   it('nothing is sent without a session or without a device secret', async () => {
     for (const who of [{ session: null, device: 'dev-1' }, { session: SESSION, device: null }]) {
       const r = rig(undefined, who);
-      const lb = make.leaderboard(r); lb.connect(who.session); await lb.refresh();
-      expect(lb.view().status).toBe('signin');
       expect(await make.tickets(r).status('T1')).toEqual({ ok: false, status: 0, error: 'signed-out', reason: null, retryAfterMs: null });
       expect(make.tickets(r).usable()).toBe(false);
       expect(r.sent).toEqual([]);
     }
+  });
+
+  it('#2322 leaderboard without a session or a device secret: GET /leaderboard with no credentials at all', async () => {
+    for (const who of [{ session: null, device: 'dev-1' }, { session: SESSION, device: null }]) {
+      const r = rig([{ status: 200, body: { ...BOARD, me: { state: 'guest' } } }], who);
+      const lb = make.leaderboard(r); lb.connect(who.session); await lb.refresh();
+      expect(lb.view().status).toBe('ready');
+      expect(r.sent.map(shape)).toEqual([{ url: `${ORIGIN}/leaderboard?country=XX`, method: 'GET', credentials: 'omit', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [] }]);
+    }
+  });
+
+  it('#2322 leaderboard: a refused session (401) reads again without credentials', async () => {
+    const r = rig([{ status: 401, body: {} }, { status: 200, body: { ...BOARD, me: { state: 'guest' } } }]);
+    const lb = make.leaderboard(r); lb.connect(SESSION); await lb.refresh();
+    expect(lb.view().status).toBe('ready');
+    expect(r.sent.map(s => [s.url, s.init.credentials])).toEqual([[`${ORIGIN}/leaderboard`, 'same-origin'], [`${ORIGIN}/leaderboard?country=XX`, 'omit']]);
   });
 });
 
@@ -133,7 +147,7 @@ describe('replies of today (#1435)', () => {
     ['200', { status: 200, body: BOARD }, 'ready'],
     ['200 not JSON', { status: 200, body: NOT_JSON }, 'error'],
     ['200 invalid', { status: 200, body: { top: 'x' } }, 'error'],
-    ['401', { status: 401, body: {} }, 'signin'],
+    ['401 (and 401 again without credentials)', { status: 401, body: {} }, 'error'],
     ['410', { status: 410, body: {} }, 'error'],
     ['429', { status: 429, body: {}, headers: { 'Retry-After': '3' } }, 'error'],
     ['500', { status: 500, body: {} }, 'error'],

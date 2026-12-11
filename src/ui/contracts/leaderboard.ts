@@ -2,8 +2,11 @@ import type { LeaderboardReply } from '@wobble/shared/protocol';
 
 /** The public leaderboard as the leaderboard screen and the profile header show it. */
 export interface LeaderboardView {
-  /** `off`: no account API configured; `signin`: guest or the session was refused; `loading`: a read is in flight; `error`: the last read failed. */
-  readonly status: 'off' | 'signin' | 'loading' | 'ready' | 'error';
+  /**
+   * `off`: no account API configured; `loading`: a read is in flight; `error`: the last read failed. A guest's board is `ready`
+   * with the own state `guest` (#2322).
+   */
+  readonly status: 'off' | 'loading' | 'ready' | 'error';
   readonly reply: LeaderboardReply | null;
 }
 /** The board the screen shows (#1699): Global, or one of the regional boards the reply carries. */

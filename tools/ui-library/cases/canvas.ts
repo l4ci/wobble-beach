@@ -40,7 +40,7 @@ const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shad
  * A settled production match on #c: drawFrame() with drawHUD() (score 8:6, best of 3, sets 1:1), the in-match toolbar and the
  * accessible score mirror. Shared by canvas-hud and the overlays that keep clear of the score (online-quick-bar, #1719).
  */
-export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number }> {
+export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number; scene: Scene }> {
   const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
     { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
     { mountAppControls }, { settingsFixture }] = await Promise.all([
@@ -78,7 +78,7 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
   // A native ResizeObserver delivers separately from fake clocks and may adjust toolbar bounds.
   const observer = new ResizeObserver(render); observer.observe(document.body);
   requestAnimationFrame(render);
-  return { toolbar, sets: scene.rules.sets };
+  return { toolbar, sets: scene.rules.sets, scene };
 }
 
 const hudBase: LibraryCase[] = [{
@@ -605,7 +605,60 @@ export const canvasInterpolation: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
+export const canvasSmashShake: LibraryCase = {
+  ...decl('canvas-smash-shake'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · smash shake', group: 'Canvas',
+  description: 'Fixed-tick production court shake: normal hit, smash, reduced motion and recovered. The background stays covered and the HUD stays fixed.',
+  sources: [{ file: 'src/render/draw.ts', symbol: 'drawFrame' }, { file: 'src/fx/impact-motion.ts', symbol: 'createImpactMotion' }],
+  owners: ['gameplay'], capabilities: 'Canonical production scene with deterministic fixed-tick impact samples.',
+  expectations: ['normal', 'smash', 'reduced-motion', 'recovered'].map(state => ({ state, selector: `canvas[data-shake="${state}"][data-drawn="true"]` })),
+  async mount(fixture) {
+    const { scene } = await mountMatchBackdrop(fixture);
+    const [{ drawFrame }, { createImpactMotion }] = await Promise.all([import('../../../src/render/draw'), import('../../../src/fx/impact-motion')]);
+    const grid = sheet('Smash · court shake / fixed HUD');
+    for (const state of ['normal', 'smash', 'reduced-motion', 'recovered']) {
+      const { canvas, paint } = figure(grid, 'shake', state, 320, 240);
+      const m = scene.match, motion = createImpactMotion(); motion.reset(m);
+      m.ball.vx = 24;
+      motion.contact({ kind: 'hit', idx: 0, smash: state !== 'normal', x: m.ball.x, y: m.ball.y }, m, 200, 1);
+      if (state === 'recovered') { m.frame += 10; motion.advance(m); }
+      const offset = state === 'reduced-motion' ? { x: 0, y: 0 } : motion.shake();
+      canvas.dataset.offsetX = String(offset.x); canvas.dataset.offsetY = String(offset.y);
+      drawFrame(paint, { ...scene, view: fullView(.4), hudView: fullView(.4), impactShake: offset });
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvasBallImpact: LibraryCase = {
+  ...decl('canvas-ball-impact'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · ball contact', group: 'Canvas',
+  description: 'Production ball renderer with area-preserving fixed-tick impact deformation, spin, skin overlay and shadow.',
+  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/fx/impact-motion.ts', symbol: 'createImpactMotion' }],
+  owners: ['ball'], capabilities: 'Fixed contact specimens using the actual effects holder and renderer.',
+  expectations: ['round', 'player', 'ground', 'wall', 'net', 'recovered'].map(state => ({ state, selector: `canvas[data-impact="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBall }, { BALL_STYLES }, { createImpactMotion }, { newMatchState }] = await Promise.all([
+      import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/fx/impact-motion'), import('../../../src/sim/match'),
+    ]);
+    const grid = sheet('Ball · contact direction / recovery');
+    for (const state of ['round', 'player', 'ground', 'wall', 'net', 'recovered']) {
+      const { canvas, paint } = figure(grid, 'impact', state, 144, 144);
+      const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
+      Object.assign(m.ball, { x: 72, y: 72, vx: 20, vy: 0, ang: .7 });
+      const motion = createImpactMotion(); motion.reset(m);
+      if (state !== 'round') {
+        const e = state === 'player' ? { kind: 'hit' as const, idx: 0 as const, smash: false, x: 72, y: 72 }
+          : state === 'wall' ? { kind: 'wall' as const } : state === 'net' ? { kind: 'net' as const }
+          : { kind: 'point' as const, winner: 0 as const, reason: 'ground' as const, greedy: false, x: 72, y: 72 };
+        motion.contact(e, m, 110, 1);
+        if (state === 'recovered') { m.frame += 12; motion.advance(m); }
+      }
+      drawBall(paint, m.ball, 28, { sx: 1, sy: 1 }, BALL_STYLES['ball:present'], 110, motion.ball());
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

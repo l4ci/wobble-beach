@@ -64,8 +64,14 @@ export function buildInput(h: InputInputs): InputGroup {
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,
-    // a gamepad press clicks the focused button directly, past the wait layer: ignored while a live start waits (#1540), as keys are
-    menuAction: action => { if (!session.starting()) menu.menuAction(action); },
+    // While waiting, only Back and confirmation of the revealed Cancel control can act.
+    menuAction: action => {
+      if (session.starting()) {
+        if (action === 'back' || (action === 'confirm' && document.activeElement?.id === 'start-wait-cancel')) session.cancelStart();
+        return;
+      }
+      menu.menuAction(action);
+    },
     pauseGame: session.pauseGame,
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     autoPause: inputActions.autoPause,

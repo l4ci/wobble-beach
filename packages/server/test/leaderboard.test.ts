@@ -10,6 +10,7 @@ import { accountHarness } from './account-saves-contract';
 import { authDeps, login } from './match-http';
 import { leaderboardContract } from './leaderboard-contract';
 import { boardOrder, boardReply, type Listed, type Own } from '../src/leaderboard';
+import { LEADERBOARD_GUEST_PER_MINUTE } from '../src/routes/leaderboard';
 
 leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId, rating, games, at = f.proof.now()) => {
   (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, at);
@@ -59,10 +60,86 @@ describe('1333 GET /leaderboard', () => {
     for (const a of accounts) for (const secret of [`${a.name}@example.com`, a.id, a.profileId]) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
 
-    const guest = await app.inject({ method: 'GET', url: ROUTES.leaderboard.path });
-    expect(guest.statusCode).toBe(401);
-    expect(guest.json()).toEqual({ error: expect.any(String) });
-    expect(guest.headers['cache-control']).toBe('no-store');
+    // A bearer without a session is not a guest: it stays the signed-in read and its 401 (#2322 AC-7).
+    const refused = await app.inject({ method: 'GET', url: ROUTES.leaderboard.path, headers: { authorization: accounts[0]!.headers.authorization! } });
+    expect(refused.statusCode).toBe(401);
+    expect(refused.json()).toEqual({ error: expect.any(String) });
+    expect(refused.headers['cache-control']).toBe('no-store');
+  });
+});
+
+describe('2322 GET /leaderboard without an account', () => {
+  const closers: (() => Promise<void>)[] = [];
+  afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+  /** An app with ann (NL, 1500), ben (DE, 1400, hidden) and cid (DE, 1300); a continent board opens from two accounts, a country board from one. */
+  async function guestBoard() {
+    let now = 1_000_000;
+    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const app = await buildApp({ store, ...auth.deps, leaderboard: { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 1 } } as AppDeps);
+    closers.push(() => app.close());
+    const seeded = store.ratings as typeof store.ratings & MemoryRatings;
+    const ids: string[] = [];
+    for (const [i, [name, country]] of ([['ann', 'NL'], ['ben', 'DE'], ['cid', 'DE']] as const).entries()) {
+      const a = await login(app, store, auth.token, name);
+      const id = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
+      ids.push(id);
+      seeded.seed(id, { rating: 1500 - 100 * i, games: 12 }, now);
+      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country, chosen: false } })).statusCode).toBe(200);
+      if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: a.headers, payload: { hidden: true } })).statusCode).toBe(200);
+    }
+    const read = (query = '') => app.inject({ method: 'GET', url: ROUTES.leaderboard.path + query });
+    return { app, store, seeded, ids, read, advance: (ms: number) => { now += ms; }, now: () => now };
+  }
+
+  it('AC-3 AC-4 answers the public rows only: no own position, no "you", no ids, hidden players left out', async () => {
+    const b = await guestBoard();
+    const res = await b.read();
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json<LeaderboardReply>();
+    expect(isLeaderboardReply(body)).toBe(true);
+    expect(body.me).toEqual({ state: 'guest' });
+    expect(body.top.map(r => [r.rank, r.name, r.you])).toEqual([[1, 'Board ann', false], [2, 'Board cid', false]]);
+    expect(Object.keys(body.top[0]!)).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you']);
+    expect(body.regional).toEqual([]);
+    for (const secret of [...b.ids, 'prof-ann', 'prof-cid', 'Board ben']) expect(res.body, secret).not.toContain(secret);
+    expect(res.body).not.toMatch(/@/);
+  });
+
+  it('AC-6 gives the regional boards of the country the guest names; an unknown country gets Global only', async () => {
+    const b = await guestBoard();
+    const de = (await b.read('?country=DE')).json<LeaderboardReply>();
+    expect(de.regional.map(r => [r.scope, r.region, r.top.map(x => x.name), r.me])).toEqual([
+      ['continent', 'EU', ['Board ann', 'Board cid'], { state: 'guest' }],
+      ['country', 'DE', ['Board cid'], { state: 'guest' }],
+    ]);
+    for (const query of ['?country=XX', '?country=ZZ', '?country=de', '?country[]=DE']) {
+      const res = await b.read(query);
+      expect(res.statusCode, query).toBe(200);
+      expect(res.json<LeaderboardReply>().regional, query).toEqual([]);
+    }
+  });
+
+  it('AC-5 serves guests from the 30 s ranking: a settled rating shows only once the window has passed', async () => {
+    const b = await guestBoard();
+    const before = (await b.read('?country=DE')).json<LeaderboardReply>();
+    b.seeded.seed(b.ids[2]!, { rating: 1600, games: 13 }, b.now());
+    b.advance(29_999);
+    expect((await b.read('?country=DE')).json<LeaderboardReply>()).toEqual(before);
+    b.advance(1);
+    expect((await b.read('?country=DE')).json<LeaderboardReply>().top.map(r => r.name)).toEqual(['Board cid', 'Board ann']);
+  });
+
+  it(`AC-5 limits guest reads to ${LEADERBOARD_GUEST_PER_MINUTE} a minute per address; signed-in reads keep no limit`, async () => {
+    const b = await guestBoard();
+    for (let i = 0; i < LEADERBOARD_GUEST_PER_MINUTE; i++) expect((await b.read()).statusCode).toBe(200);
+    const over = await b.read();
+    expect(over.statusCode).toBe(429);
+    expect(over.json()).toEqual({ error: 'rate-limited' });
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    const other = await b.app.inject({ method: 'GET', url: ROUTES.leaderboard.path, remoteAddress: '10.9.8.7' });
+    expect(other.statusCode).toBe(200);
   });
 });
 

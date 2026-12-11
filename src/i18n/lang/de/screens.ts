@@ -222,6 +222,8 @@ export const deScreens = {
   'screens.leaderboard.loading': 'Bestenliste wird geladen …',
   'screens.leaderboard.error': 'Die Bestenliste ließ sich nicht laden.',
   'screens.leaderboard.retry': 'Nochmal versuchen',
+  'screens.leaderboard.meGuest': 'Melde dich an und spiel Ranked, um auf die Liste zu kommen.',
+  'screens.leaderboard.signIn': 'Anmelden',
   'screens.leaderboard.empty': 'Noch steht niemand in der Bestenliste.',
   'screens.leaderboard.meHidden': 'Du bist versteckt. Deine Wertung: {rating}',
   'screens.leaderboard.meNoEntry': 'Du stehst noch nicht in der Bestenliste. Deine Wertung: {rating}',

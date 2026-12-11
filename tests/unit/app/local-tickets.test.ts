@@ -782,6 +782,22 @@ describe('a live start waits for its ticket (#1540)', () => {
     expect(c.s.match.phase).toBe('menu');
   });
 
+  it('Cancel preserves the starting screen and releases a late ticket instead of saving it for another start (#2314)', async () => {
+    const d = deferred(), r = rig({ live: true, issue: d.issue }); r.setProfile('p0');
+    const phase = r.s.match.phase;
+    r.facade.startMatch();
+    r.facade.cancelStart();
+    expect(r.facade.starting()).toBe(false);
+    expect(r.s.match.phase).toBe(phase);
+    d.answers[0]!({ ok: true, status: 201, body: ticketFor(r.app, { id: 'cancelled-ticket' }) }); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    r.facade.startMatch();
+    expect(r.s.matchIdentity, 'the cancelled ticket cannot start the next match either').toBe(0);
+    expect(r.facade.starting()).toBe(true);
+    expect(r.requests).toHaveLength(2);
+    r.facade.cancelStart();
+  });
+
   it('a bots start while the rematch ticket is on its way does not wait', async () => {
     const d = deferred(), r = rig({ live: true, issue: d.issue }); r.setProfile('p0');
     r.facade.startMatch();

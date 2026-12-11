@@ -13,7 +13,7 @@ const top = [row(1, 'Ada'), row(2, 'Bo', { you: true }), row(3, 'Cy', { provisio
 type Reply = { status: number; body?: unknown } | 'throw';
 
 /** An in-memory account adapter that answers `GET /leaderboard` with the given replies in order (the last one repeats); `api: false` is no account API. */
-function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[] } = {}) {
+function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[]; country?: string } = {}) {
   const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
   const visibility: Array<() => void> = [];
   const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30, regional: [] } }];
@@ -23,7 +23,7 @@ function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; re
   }, () => !!st.session && !!st.device);
   let changes = 0;
   const svc = createLeaderboard({
-    api: opts.api === false ? null : api, changed: () => { changes++; },
+    api: opts.api === false ? null : api, changed: () => { changes++; }, country: () => opts.country ?? 'DE',
     pageHidden: () => st.pageHidden, onVisibilityChange: fn => { visibility.push(fn); },
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => { clearInterval(id); },
   });
@@ -32,6 +32,7 @@ function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; re
   return { svc, st, requests, changes: () => changes, setPageHidden };
 }
 const ok = (body: LeaderboardReply): Reply[] => [{ status: 200, body }];
+const guestBoard: LeaderboardReply = { top: [row(1, 'Ada'), row(2, 'Bo')], me: { state: 'guest' }, asOf: 1000, activeDays: 30, regional: [] };
 
 describe('leaderboard service (#1334)', () => {
   it('is off without an account API and requests nothing', async () => {
@@ -40,17 +41,22 @@ describe('leaderboard service (#1334)', () => {
     expect(r.requests).toEqual([]);
     expect(r.svc.view()).toEqual({ status: 'off', reply: null });
   });
-  it('a guest shows signin and requests nothing', async () => {
-    const r = rig({ signedIn: false });
+  it('#2322 a guest reads the public board without credentials, with the country of the local profile', async () => {
+    const r = rig({ signedIn: false, replies: ok(guestBoard) });
     await r.svc.refresh();
-    expect(r.requests).toEqual([]);
-    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+    expect(r.requests).toEqual([{ method: 'GET', path: '/leaderboard?country=DE', body: null, auth: 'public' }]);
+    expect(r.svc.view()).toEqual({ status: 'ready', reply: guestBoard });
   });
-  it('without a device token it shows signin and requests nothing', async () => {
-    const r = rig({ device: null });
+  it('#2322 a guest without a flag reads with XX (Global only)', async () => {
+    const r = rig({ signedIn: false, country: 'XX', replies: ok(guestBoard) });
     await r.svc.refresh();
-    expect(r.requests).toEqual([]);
-    expect(r.svc.view().status).toBe('signin');
+    expect(r.requests.map(q => q.path)).toEqual(['/leaderboard?country=XX']);
+  });
+  it('#2322 without a device token it reads the public board', async () => {
+    const r = rig({ device: null, replies: ok(guestBoard) });
+    await r.svc.refresh();
+    expect(r.requests.map(q => q.auth)).toEqual(['public']);
+    expect(r.svc.view().status).toBe('ready');
   });
   it('reads GET /leaderboard', async () => {
     const r = rig();
@@ -98,10 +104,11 @@ describe('leaderboard service (#1334)', () => {
     await r.svc.refresh();
     expect(r.svc.view()).toMatchObject({ status: 'ready', reply: { top: [] } });
   });
-  it('401 shows signin', async () => {
-    const r = rig({ replies: [{ status: 401 }] });
+  it('#2322 a refused session (401) reads the public board instead', async () => {
+    const r = rig({ replies: [{ status: 401 }, { status: 200, body: guestBoard }] });
     await r.svc.refresh();
-    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+    expect(r.requests.map(q => q.auth ?? 'account')).toEqual(['account', 'public']);
+    expect(r.svc.view()).toEqual({ status: 'ready', reply: guestBoard });
   });
   it('410 shows error', async () => {
     const r = rig({ replies: [{ status: 410 }] });
@@ -159,7 +166,7 @@ describe('leaderboard service (#1334)', () => {
     const p = r.svc.refresh();
     r.st.session = null; r.svc.connect(null);
     await p;
-    expect(r.svc.view()).toEqual({ status: 'signin', reply: null });
+    expect(r.svc.view()).toEqual({ status: 'loading', reply: null });
   });
   it('connect resets the last reply', async () => {
     const r = rig();
@@ -200,7 +207,8 @@ describe('leaderboard background reload (#1414)', () => {
     await first;
     r.st.session = session;
     await r.svc.refresh({ background: true });
-    expect(r.requests).toHaveLength(2);
+    // The signed-out read in between is the public one (#2322).
+    expect(r.requests.map(q => q.auth ?? 'account')).toEqual(['account', 'public', 'account']);
     expect(r.svc.view().status).toBe('ready');
   });
   it('a background reload does not start while a read is in flight', async () => {

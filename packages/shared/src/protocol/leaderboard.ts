@@ -28,14 +28,15 @@ export interface LeaderboardRow {
  * The caller's own position. `listed` can rank beyond the top 100; the other states carry no rank. Every rated state says
  * whether the rating is provisional, as the server decides it (#1438): the client keeps no threshold of its own.
  * `inactive` (#1699): no ranked duel inside the activity window. It outranks `hidden` and `no-entry` and says whether
- * "hide me" is on.
+ * "hide me" is on. `guest` (#2322): the read without an account, which has no own position.
  */
 export type LeaderboardMe =
   | { state: 'listed'; row: LeaderboardRow }
   | { state: 'hidden'; rating: number; games: number; provisional: boolean }
   | { state: 'no-entry'; rating: number; games: number; provisional: boolean }
   | { state: 'inactive'; rating: number; games: number; provisional: boolean; hidden: boolean }
-  | { state: 'unrated' };
+  | { state: 'unrated' }
+  | { state: 'guest' };
 
 /**
  * A regional board (#1699): the caller's own continent or country, built by the global rules (active, not hidden, published)
@@ -74,6 +75,7 @@ export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'stat
   'no-entry': obj<Extract<LeaderboardMe, { state: 'no-entry' }>>({ state: lit('no-entry'), ...standing }),
   inactive: obj<Extract<LeaderboardMe, { state: 'inactive' }>>({ state: lit('inactive'), ...standing, hidden: bool }),
   unrated: obj<{ state: 'unrated' }>({ state: lit('unrated') }),
+  guest: obj<{ state: 'guest' }>({ state: lit('guest') }),
 });
 const isRegion: Check<string> = (v): v is string => (BOARD_CONTINENTS as readonly unknown[]).includes(v) || (isBoardCountry(v) && v !== 'XX');
 const isLeaderboardRegion: Check<LeaderboardRegion> = (v): v is LeaderboardRegion =>

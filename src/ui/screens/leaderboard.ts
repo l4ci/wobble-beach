@@ -1,6 +1,7 @@
 import type { LeaderboardFrom } from '../context';
 import { formatRating } from '../../config/display-format';
 import type { BoardUi } from '../contracts/board';
+import type { AccountUi } from '../contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
 import { tabRow, type TabSpec } from '../components/tab-row';
@@ -19,7 +20,7 @@ import { t } from '../../i18n';
 import { LEADERBOARD_DEF } from './defs';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
-  <div id="lb-scopes" hidden></div>
+  <div id="lb-scopes"></div>
   <div id="lb-body"></div>
   <div class="row tipped" id="lb-rulesrow" hidden><span class="rl" id="l-lb-rules" data-i18n="screens.leaderboard.rules"></span><span id="lb-rules-help"></span></div>
   <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
@@ -37,7 +38,10 @@ export function leaderboardRow(row: LeaderboardRow): string {
     + `<span class="lb-name">${esc(row.name)}</span><span class="lb-rating">${formatRating(row.rating)}${prov}</span></li>`;
 }
 
-/** The own line under the list for an account that is not listed; empty when the own row is part of the list. */
+/**
+ * The own line under the list for an account that is not listed; empty when the own row is part of the list. A guest (#2322)
+ * gets the invitation to sign in and play Ranked, with the Sign in button.
+ */
 export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
   const line = (text: string, provisional = false) => `<p class="lb-me">${esc(text)}${provisional ? provMark() : ''}</p>`;
   switch (me.state) {
@@ -46,6 +50,7 @@ export function leaderboardMe(me: LeaderboardMe, activeDays: number): string {
     case 'no-entry': return line(t('screens.leaderboard.meNoEntry', { rating: formatRating(me.rating) }), me.provisional);
     case 'unrated': return line(t('screens.leaderboard.meUnrated'));
     case 'inactive': return line(t('screens.leaderboard.meInactive', { days: activeDays }));
+    case 'guest': return line(t('screens.leaderboard.meGuest')) + `<button class="btn" id="lb-signin" type="button">${esc(t('screens.leaderboard.signIn'))}</button>`;
   }
 }
 
@@ -54,18 +59,24 @@ export function leaderboardHelp(activeDays: number): string {
   return `${t('screens.leaderboard.activeHint', { days: activeDays })} ${t('screens.leaderboard.regionHint')}`;
 }
 
-/** The scope tabs for a reply (#1699): none without a regional board, else Global and each regional board the reply carries. */
+/**
+ * The scope tabs for a reply (#1699): Global and each regional board the reply carries. Global stands alone before a reply and
+ * without a regional board, so the row holds its place while the board loads (#2313).
+ */
 export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] {
-  if (!reply || reply.regional.length === 0) return [];
   const tab = (id: LeaderboardScope, label: string): TabSpec => ({ id, label, controls: 'lb-body', elId: `lb-scope-${id}` });
-  return [tab('global', t('screens.leaderboard.scopeGlobal')), ...reply.regional.map(b =>
+  return [tab('global', t('screens.leaderboard.scopeGlobal')), ...(reply?.regional ?? []).map(b =>
     tab(b.scope, b.scope === 'continent' ? t(`screens.leaderboard.continent.${b.region as BoardContinent}`) : countryName(b.region)))];
 }
 
-/** The per-state body of the leaderboard screen: status line (signin, loading, error with Retry, empty), list and own line. */
+/**
+ * The per-state body of the leaderboard screen: status line (no account server, loading, error with Retry, empty), list and own
+ * line. Every state draws into the same list area, which keeps its size (#2313).
+ */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const status = (text: string) => `<p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>`;
-  if (view.status === 'off' || view.status === 'signin') return status(t('screens.leaderboard.signin'));
+  // Without an account server there is no board at all, signed in or not (#2322 AC-8).
+  if (view.status === 'off') return status(t('screens.leaderboard.signin'));
   const head = view.status === 'loading' ? status(t('screens.leaderboard.loading'))
     : view.status === 'error' ? status(t('screens.leaderboard.error')) + `<button class="btn" id="lb-retry" type="button">${esc(t('screens.leaderboard.retry'))}</button>`
     : '';
@@ -83,9 +94,11 @@ export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
   leaderboard?: LeaderboardUi;
   board?: BoardUi;
+  /** The guest's Sign in button opens the sign-in (#2322). */
+  account?: Pick<AccountUi, 'open'>;
 }
 export type LeaderboardHandle = ScreenHandle & {
-  /** Opens the screen and remembers `from` for Back; without the account service it shows the sign-in hint (`off`). */
+  /** Opens the screen and remembers `from` for Back; without the account server it shows the sign-in hint (`off`). */
   show(from?: LeaderboardFrom): void;
   /** The opener of the open screen. */
   from(): LeaderboardFrom;
@@ -110,25 +123,28 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     renderScopes(view, scope);
     const body = $('lb-body'), html = leaderboardBody(view, scope);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector('#lb-retry')?.addEventListener('click', refresh); }
+    if (shown !== html) {
+      shown = html; body.innerHTML = html;
+      body.querySelector('#lb-retry')?.addEventListener('click', refresh);
+      body.querySelector('#lb-signin')?.addEventListener('click', () => { ctx.account?.open(); });
+    }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
-    const signedIn = view.status !== 'off' && view.status !== 'signin';
-    $('lb-rulesrow').hidden = !signedIn || !view.reply;
+    $('lb-rulesrow').hidden = view.status === 'off' || !view.reply;
     if (view.reply) rules.textContent = leaderboardHelp(view.reply.activeDays);
     renderHide(view);
   }
-  /** The scope tabs (#1699): only while the reply carries a regional board; the service keeps the selection. */
+  /** The scope tabs (#1699), from the first frame on (#2313); none without an account server. The service keeps the selection. */
   function renderScopes(view: LeaderboardView, scope: LeaderboardScope): void {
-    const row = $('lb-scopes'), tabs = view.status === 'off' || view.status === 'signin' ? [] : leaderboardScopeTabs(view.reply);
+    const row = $('lb-scopes'), tabs = view.status === 'off' ? [] : leaderboardScopeTabs(view.reply);
     row.hidden = tabs.length === 0;
     if (tabs.length === 0) return;
     row.setAttribute('aria-label', t('screens.leaderboard.scopes'));
     tabRow(row, tabs, scope, id => { ctx.leaderboard?.select(id as LeaderboardScope); render(); });
   }
-  /** "Hide me": only for a signed-in account whose board entry is in place. */
+  /** "Hide me": only for a signed-in account whose board entry is in place, never on the guest board (#2322). */
   function renderHide(view: LeaderboardView): void {
     const board = ctx.board, entry = board?.view();
-    const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.status !== 'signin';
+    const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.reply?.me.state !== 'guest';
     $('lb-hiddenrow').hidden = !on;
     if (!on) { shownHide = null; return; }
     // A rebuilt switch drops its focus, and a background reload re-renders (#1414 AC-4): rebuild only on a change.

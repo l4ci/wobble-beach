@@ -386,3 +386,5 @@ shop-overlapping-seasons composition
 offline-home composition
 offline-match composition
 offline-result composition
+canvas-ball-impact single-sheet-atom
+canvas-smash-shake single-sheet-atom
