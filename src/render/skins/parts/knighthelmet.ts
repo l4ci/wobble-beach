@@ -1,6 +1,9 @@
+import { swingPath } from '../swing';
 import type { SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 
+/** Upright feather plume: the quills are stiff at the base, so a bit less than medium (#2302). */
+const STRENGTH = 0.8;
 const FILL = '#9aa5b1', EDGE = '#46505c', PLUME = '#c8323c', PLUME_EDGE = '#6e1520';
 
 /**
@@ -10,16 +13,18 @@ const FILL = '#9aa5b1', EDGE = '#46505c', PLUME = '#c8323c', PLUME_EDGE = '#6e15
  */
 export const knighthelmet: SkinPart = {
   id: 'knighthelmet',
-  anchor: 'head-top', swatch: FILL,
+  anchor: 'head-top', swatch: FILL, swing: STRENGTH,
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     beginHat(ctx, f, true, 1.8);
     // plume on the crown, blown back
     for (const a of [-0.75, -0.4, -0.05]) {
       ctx.save(); ctx.translate(-2, -22); ctx.rotate(a);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-7, -5, -5, -16, 0, -19); ctx.bezierCurveTo(5, -16, 7, -5, 0, 0); ctx.closePath();
+      // each feather bends along its own axis above the quill (a rotation keeps the frame's x sign)
+      const p = swingPath(ctx, f, [0, -3], [0, -11], STRENGTH, f.facing as 1 | -1);
+      ctx.beginPath(); p.moveTo(0, 0); p.bezierCurveTo(-7, -5, -5, -16, 0, -19); p.bezierCurveTo(5, -16, 7, -5, 0, 0); ctx.closePath();
       fillStroke(ctx, PLUME, PLUME_EDGE);
-      ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, -16); ctx.stroke();
+      ctx.beginPath(); p.moveTo(0, -2); p.lineTo(0, -16); ctx.stroke();
       ctx.restore();
     }
     // bell: brow edge above the eyes at the front, cheek and neck guard along the head shape at the back

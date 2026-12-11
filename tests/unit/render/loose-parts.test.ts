@@ -10,22 +10,32 @@ const LOOSE = [
   'necktie', 'whistle', 'camera', 'goldmedal', 'stethoscope', 'shellnecklace', 'lei', 'goldchain',
   'bobblebeanie', 'elfhat', 'santahat', 'witchhat', 'nemes', 'treestar', 'heartantennae', 'propellercap',
   'beeantennae', 'bunnyears', 'octopushat', 'robinhoodhat', 'wizard', 'monocle', 'mummywrap', 'headband',
+  'aviatorcap', 'gradcap', 'knighthelmet',
+  'longhair', 'santabeard', 'fumanchu',
+  'boardshorts', 'bucketspadebelt', 'checkedcoat', 'chickenbody',
+  'mummybody', 'samuraiarmor', 'tongue',
 ] as const;
 
-/** Candidates left rigid (reasons in the PR): lionmane is a closed disc behind the head with no hanging piece; bowtie has no hanging end and only tilts;
- * partyhat has its pompom sitting on the cone tip, with no cord or tassel; batwings are stiff and symmetric on bones;
- * earmuffs press on the head. */
-const RIGID = ['lionmane', 'bowtie', 'partyhat', 'batwings', 'earmuffs'] as const;
+/** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */
+const RIGID = [
+  'lionmane', 'bowtie', 'partyhat', 'batwings', 'earmuffs',
+  'deerstalker', 'kabuto', 'soldierhelmet', 'strawsunhat', 'catears', 'pandahood', 'giraffehorns', 'combover',
+  'apron', 'stripedapron', 'blacksuit', 'lifeguardswimsuit', 'lifevest', 'divingmask', 'skigoggles', 'eyepatch', 'visor', 'pandabody', 'fangs', 'icecreamcone',
+] as const;
 
 const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0) / pts.length;
 const draw = drawPart, frame = partFrame;
 
+describe('every part', () => {
+  it('draws its rest pose as before the swing (calls stored from origin/main d69bd2f2d)', () => {
+    expect(Object.keys(REST).sort()).toEqual(Object.keys(PARTS).sort());
+    for (const id of Object.keys(PARTS)) expect(restHash(id), id).toBe(REST[id as keyof typeof REST]);
+  });
+});
+
 describe.each(LOOSE)('loose part %s', (id) => {
   it('has a swing strength', () => {
     expect(PARTS[id].swing ?? 0).toBeGreaterThan(0);
-  });
-  it('draws its rest pose as before the swing (calls stored from origin/main d69bd2f2d)', () => {
-    expect(restHash(id)).toBe(REST[id]);
   });
   it('draws exactly its rest calls without swing and at zero swing', () => {
     for (const idx of [0, 1] as const) expect(draw(id, frame(id, idx, { a: 0, b: 0 })).log).toEqual(draw(id, frame(id, idx)).log);
@@ -43,7 +53,6 @@ describe.each(LOOSE)('loose part %s', (id) => {
 
 describe.each(RIGID)('rigid candidate %s', (id) => {
   it('stays fixed', () => {
-    expect(restHash(id)).toBe(REST[id]);
     expect(PARTS[id].swing).toBeUndefined();
     expect(draw(id, frame(id, 0, { a: 0.4, b: 0.52 })).log).toEqual(draw(id, frame(id, 0)).log);
   });

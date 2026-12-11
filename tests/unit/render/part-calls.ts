@@ -22,6 +22,8 @@ export function drawPart(id: string, f: PartFrame) {
     rotate: (t) => { m = mul(m, [Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0]); },
     transform: (a, b, c, d, e, g) => { m = mul(m, [a, b, c, d, e, g]); },
     moveTo: at, lineTo: at, arc: at, ellipse: at,
+    rect: (x, y, w, h) => { at(x, y); at(x + w, y + h); }, fillRect: (x, y, w, h) => { at(x, y); at(x + w, y + h); },
+    strokeRect: (x, y, w, h) => { at(x, y); at(x + w, y + h); }, roundRect: (x, y, w, h) => { at(x, y); at(x + w, y + h); },
     quadraticCurveTo: (a, b, c, d) => { at(a, b); at(c, d); },
     bezierCurveTo: (a, b, c, d, e, g) => { at(a, b); at(c, d); at(e, g); },
   };
