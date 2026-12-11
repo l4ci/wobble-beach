@@ -23,6 +23,7 @@ import { boardEntryRoutes } from './routes/board-entry';
 import { referralRoutes } from './routes/referral';
 import { ratingRoutes } from './routes/rating';
 import { leaderboardRoutes } from './routes/leaderboard';
+import { publicProfileRoutes } from './routes/public-profile';
 import { matchesRoutes } from './routes/matches';
 import { shopRoutes, type ShopLimits } from './routes/shop';
 import { economyRoutes } from './routes/economy';
@@ -182,7 +183,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   boardEntryRoutes(app, deps, deviceOf);
   referralRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
-  leaderboardRoutes(app, deps, deviceOf);
+  const board = leaderboardRoutes(app, deps, deviceOf);
+  publicProfileRoutes(app, deps, board);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);

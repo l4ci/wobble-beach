@@ -1,11 +1,13 @@
 import { BOARD_CONTINENTS, BOARD_NAME_MAX, isBoardCountry } from './board';
-import { bool, int, list, lit, obj, str, tagged, type Check } from './check';
+import { bool, int, list, lit, obj, opt, str, tagged, type Check } from './check';
+import { isPublicId } from './profile';
 
 /** Rows `GET /leaderboard` lists at most (#1333). */
 export const LEADERBOARD_TOP = 100;
 
 /**
- * One public row of `GET /leaderboard` (#1333, wire contract on #1333 of 2026-11-22). No e-mail, account id or profile id.
+ * One public row of `GET /leaderboard` (#1333, wire contract on #1333 of 2026-11-22). No e-mail, account id or profile id; the
+ * random public id (#2325) is the only id.
  * `rank` is 1-based competition ranking: equal ratings share a rank (1, 2, 2, 4).
  */
 export interface LeaderboardRow {
@@ -22,6 +24,8 @@ export interface LeaderboardRow {
   provisional: boolean;
   /** True only on the caller's own row. */
   you: boolean;
+  /** The account's public profile id (#2325): the name links to `#/p/<publicId>`. Optional so a row without it still renders. */
+  publicId?: string;
 }
 
 /**
@@ -66,7 +70,7 @@ export interface LeaderboardReply {
 
 // The client puts `rank` and `rating` into innerHTML on the strength of this guard (#1334): every number is a finite integer.
 export const isLeaderboardRow: Check<LeaderboardRow> = obj<LeaderboardRow>({
-  rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool,
+  rank: int(1), name: str(1, BOARD_NAME_MAX), country: isBoardCountry, rating: int(), games: int(1), provisional: bool, you: bool, publicId: opt(isPublicId),
 });
 const standing = { rating: int(), games: int(1), provisional: bool };
 export const isLeaderboardMe: Check<LeaderboardMe> = tagged<LeaderboardMe, 'state'>('state', {
