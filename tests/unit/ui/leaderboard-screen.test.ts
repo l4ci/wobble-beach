@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leaderboardBody, leaderboardHelp, leaderboardScopeTabs } from '../../../src/ui/screens/leaderboard';
+import { leaderboardBody, leaderboardHelp, leaderboardRow, leaderboardScopeTabs } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow } from '@wobble/shared/protocol';
 import { t } from '../../../src/i18n';
@@ -186,5 +186,21 @@ describe('regional boards and scope tabs (#1699 S2)', () => {
 
   it('the help tip names the regional boards', () => {
     expect(leaderboardHelp(30)).toContain(t('screens.leaderboard.regionHint'));
+  });
+});
+
+describe('leaderboard name links to the public profile (#2325)', () => {
+  const ID = 'AbCdEfGhIjKlMnOpQrSt-_';
+  it('links the name to #/p/<publicId> when the row carries a valid public id, with the name escaped', () => {
+    const html = leaderboardRow(row(1, 'Ada <b>', { publicId: ID }));
+    expect(html).toContain(`<a class="lb-name" href="#/p/${ID}">Ada &lt;b&gt;</a>`);
+    expect(html).not.toContain('<span class="lb-name"');
+  });
+  it('keeps the plain name without a public id or with a malformed one', () => {
+    for (const r of [row(1, 'Ada'), row(1, 'Ada', { publicId: 'short' }), row(1, 'Ada', { publicId: `${ID.slice(1)}"` })]) {
+      const html = leaderboardRow(r);
+      expect(html).toContain('<span class="lb-name">Ada</span>');
+      expect(html).not.toContain('<a ');
+    }
   });
 });

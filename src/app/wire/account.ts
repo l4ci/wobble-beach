@@ -10,6 +10,8 @@ import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
+import { readPublicProfile } from '../public-profile';
+import type { PublicProfilesUi } from '../../ui/contracts/public-profile';
 import { RATING_DEADLINE_MS, createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
 import { accountRequestsFor, createAccountRequests } from '../account-request';
@@ -45,6 +47,8 @@ export interface AccountGroup {
   adminService: ReturnType<typeof createAdminService>;
   board: ReturnType<typeof createBoardEntry>;
   leaderboard: LeaderboardService;
+  /** Public player profiles (#2325), read without an account. */
+  publicProfiles: PublicProfilesUi;
   /** The own rating for the Ranked search (`GET /account/rating`). */
   rating: RatingCache;
   account: { ready: boolean };
@@ -123,6 +127,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };
+  const publicProfiles: PublicProfilesUi = { read: id => readPublicProfile(http.origin === null ? null : api, id) };
   const leaderboard = createLeaderboard({
     api: http.origin === null ? null : api,
     country: () => S.profile?.country ?? 'XX',
@@ -215,7 +220,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
   });
   identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */

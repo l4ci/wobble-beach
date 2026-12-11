@@ -3,7 +3,7 @@ import { formatRating } from '../../config/display-format';
 import type { BoardUi } from '../contracts/board';
 import type { AccountUi } from '../contracts/account';
 import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
+import { isPublicId, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared/protocol';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import type { BoardContinent } from '@wobble/shared/protocol';
 import { countryName } from '../../data/countries';
@@ -30,12 +30,17 @@ export { LEADERBOARD_DEF } from './defs';
 
 const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
 
-/** One list row: rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted. */
+/**
+ * One list row: rank, flag, name (two lines, then ellipsis) and rating; the own row is highlighted. A row with a valid public id
+ * links its name to the public profile (#2325); the link looks like the plain name.
+ */
 export function leaderboardRow(row: LeaderboardRow): string {
   const prov = row.provisional ? provMark() : '';
+  const name = row.publicId !== undefined && isPublicId(row.publicId)
+    ? `<a class="lb-name" href="#/p/${row.publicId}">${esc(row.name)}</a>` : `<span class="lb-name">${esc(row.name)}</span>`;
   return `<li class="lb-row${row.you ? ' you' : ''}"${row.you ? ' aria-current="true"' : ''}>`
     + `<span class="lb-rank">${row.rank}</span><span class="lb-flag">${flagOf(row.country)}</span>`
-    + `<span class="lb-name">${esc(row.name)}</span><span class="lb-rating">${formatRating(row.rating)}${prov}</span></li>`;
+    + `${name}<span class="lb-rating">${formatRating(row.rating)}${prov}</span></li>`;
 }
 
 /**
