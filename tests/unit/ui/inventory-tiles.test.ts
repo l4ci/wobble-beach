@@ -1,3 +1,4 @@
+import { setOffer } from '../../../src/profile/cosmetic-sets';
 import type { InventoryPorts } from '../../../src/ui/screens/inventory';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { featuredShop } from '../../../src/profile/shop';
@@ -617,19 +618,89 @@ it.each([
   expect(buySet).not.toHaveBeenCalled();
 });
 
-it('Sets keeps an out-of-season incomplete set visible and refuses its purchase (#2296)', () => {
+it('Sets hides an entirely unowned seasonal set outside its season (#2296 relay2)', () => {
+  const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, { sets: { list: [santa], buySet: vi.fn(), equipSet() {} } });
+  m.screen.show({ tab: 'sets' });
+  expect(m.grid.innerHTML).not.toContain('data-set="santa"');
+});
+
+it('Sets keeps a part-owned seasonal card outside its season without price or Buy (#2296 relay2)', () => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
   const buySet = vi.fn(() => true);
-  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, {
+  const m = mount({ color: 'Orange', inventory: ['bumps', 'santabeard'] }, null, { mode: 'live', gold: 10000 }, {
     sets: { list: [santa], buySet, equipSet() {} },
   });
   m.screen.show({ tab: 'sets' });
-  expect(m.grid.innerHTML).toContain('data-buy-set="santa"');
+  expect(m.grid.innerHTML).toContain('data-set="santa"');
+  expect(m.grid.innerHTML).toContain('<div class="inv-main">');
+  expect(m.grid.innerHTML).not.toContain('<button ');
+  expect(m.grid.innerHTML).not.toContain('tabindex="0"');
+  expect(m.grid.innerHTML).not.toContain('data-buy-set');
+  expect(m.grid.innerHTML).not.toContain(`aria-label="${t('screens.shop.buy')}`);
+  expect(m.grid.innerHTML).not.toContain('inv-set-prices');
+  expect(m.grid.innerHTML).not.toContain('Gold');
   m.tapSet('santa');
-  expect(m.bar().disabled).toBe(true);
+  expect(m.bar().label).toBeNull();
   m.buy();
   expect(buySet).not.toHaveBeenCalled();
 });
+
+it('Sets keeps a complete seasonal set wearable outside its season, without a price (#2296 relay2)', () => {
+  const elf = COSMETIC_SETS.find(set => set.id === 'elf')!;
+  const equipSet = vi.fn();
+  const m = mount({ color: 'Orange', inventory: ['bumps', ...elf.items] }, null, undefined, { sets: { list: [elf], equipSet } });
+  m.screen.show({ tab: 'sets' });
+  expect(m.grid.innerHTML).toContain('data-wear-set="elf"');
+  expect(m.grid.innerHTML).not.toContain('inv-set-prices');
+  m.tapSet('elf', true);
+  expect(equipSet).toHaveBeenCalledWith('elf');
+});
+
+function mountSetSavingCase(positive: boolean) {
+  const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
+  // The zero-saving fixture still resolves a canonical item and its canonical zero price.
+  const set = positive ? chef : { ...chef, items: ['bumps'] };
+  const offer = setOffer([], set);
+  expect(offer.fullPrice - offer.price > 0).toBe(positive);
+  const m = mount({ color: 'Orange', inventory: [] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [set], buySet: vi.fn(), equipSet() {} } });
+  m.screen.show({ tab: 'sets' });
+  return { ...m, offer };
+}
+
+it.each([true, false])('set card shows a struck price only for positive saving: %s (#2296 relay2)', positive => {
+  const m = mountSetSavingCase(positive);
+  expect(m.grid.innerHTML).toContain('data-buy-set="chef"');
+  expect((m.grid.innerHTML.match(/<s>/g) ?? []).length).toBe(positive ? 1 : 0);
+});
+
+it.each([true, false])('set bar shows full price and saving only for positive saving: %s (#2296 relay2)', positive => {
+  const m = mountSetSavingCase(positive);
+  m.tapSet('chef');
+  const html = m.get('inv-foot').innerHTML;
+  expect({ full: (html.match(/class="item-foot-full"/g) ?? []).length, saving: (html.match(/class="item-foot-save"/g) ?? []).length })
+    .toEqual({ full: positive ? 1 : 0, saving: positive ? 1 : 0 });
+});
+
+
+it.each([true, false])('set card speaks the full-price comparison only for positive saving: %s (#2296 relay2)', positive => {
+  const m = mountSetSavingCase(positive);
+  const comparison = t('screens.shop.setPrice', {
+    price: t('screens.common.gold', { n: m.offer.price }), full: t('screens.common.gold', { n: m.offer.fullPrice }),
+  });
+  expect(m.grid.innerHTML.includes(comparison)).toBe(positive);
+});
+
+it('an unowned seasonal set offers its price and Buy during its season (#2296 relay2)', () => {
+  const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'] }, sets: { list: [santa], buySet: vi.fn(), equipSet() {} },
+  });
+  m.screen.show({ tab: 'sets' });
+  expect(m.grid.innerHTML).toContain('data-buy-set="santa"');
+  expect(m.grid.innerHTML).toContain('inv-set-prices');
+});
+
 
 it('reopening the wardrobe clears the host trial for both an explicit tab and the usual start (#2296)', () => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] });

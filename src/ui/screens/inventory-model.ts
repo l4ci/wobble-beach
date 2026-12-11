@@ -8,7 +8,7 @@ import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../pr
 import { footAction } from '../item-foot-model';
 import { buyStatus, featuredShop, FEATURED_TAB, seasonTab, seasonalShop, shopTabSeason, isShopTab, SETS_TAB, type ShopTabId, type BuyStatus } from '../../profile/shop';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
-import { setOffer, setSections, type SetSection } from '../../profile/cosmetic-sets';
+import { setOffer, setSeason, setSections, type SetSection } from '../../profile/cosmetic-sets';
 import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryTab, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
 
 const RANDOM_PART = 'random';
@@ -113,9 +113,12 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
 }
 
-/** Every set in list order, with canonical missing-part prices and sale availability. */
+/** Permanent sets, active seasonal sets and sets with any owned member, in catalogue order. */
 export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = []): WardrobeSet[] {
-  return sets.map(set => setOffer(p.inventory, set, seasons)).map(o => {
+  return sets.map(set => setOffer(p.inventory, set, seasons)).filter(o => {
+    const season = setSeason(o.set);
+    return !season || seasons.includes(season) || o.owned.length > 0;
+  }).map(o => {
     const parts = o.set.items.map(id => {
       return { id, owned: o.owned.includes(id), worn: wearsSaved(p, id) };
     });

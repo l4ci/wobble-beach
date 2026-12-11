@@ -153,13 +153,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
    * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
-    const spoken = [...setPartsSpoken(w.parts),
-      ...w.complete ? [t('screens.inv.setComplete')] : [t('screens.shop.setPrice', { price: t('screens.common.gold', { n: w.price }), full: t('screens.common.gold', { n: w.fullPrice }) })], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
+    const saving = w.fullPrice - w.price;
+    const price = t('screens.common.gold', { n: w.price }), full = t('screens.common.gold', { n: w.fullPrice });
+    const note = w.complete ? t('screens.inv.setComplete') : w.offered ? saving > 0 ? t('screens.shop.setPrice', { price, full }) : price : null;
+    const spoken = [...setPartsSpoken(w.parts), ...note ? [note] : [], ...w.worn ? [t('screens.inv.equipped')] : []].join(', ');
     const items = w.parts.map(p => p.id), rarityItem = setRarityItem(items);
-    return `<div class="inv-tile inv-set${selectedSet === w.id ? ' picked' : ''}${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` +
-      `<button type="button" class="inv-main${w.complete ? ' inv-set-wear' : ''}" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc((w.complete ? t('screens.inv.wearSet') : t('screens.shop.buy')) + ': ' + name)}">` +
-      `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>` +
-      `${!w.complete ? `<span class="inv-set-prices"><span>${esc(t('screens.common.gold', { n: w.price }))}</span> <s>${esc(t('screens.common.gold', { n: w.fullPrice }))}</s></span>` : ''}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button>` +
+    const prices = !w.complete && w.offered ? `<span class="inv-set-prices"><span>${esc(price)}</span>${saving > 0 ? ` <s>${esc(full)}</s>` : ''}</span>` : '';
+    const body = `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>${prices}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}`;
+    const main = w.complete || w.offered
+      ? `<button type="button" class="inv-main${w.complete ? ' inv-set-wear' : ''}" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc((w.complete ? t('screens.inv.wearSet') : t('screens.shop.buy')) + ': ' + name)}">${body}</button>`
+      : `<div class="inv-main">${body}</div>`;
+    return `<div class="inv-tile inv-set${selectedSet === w.id ? ' picked' : ''}${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` + main +
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
@@ -188,7 +192,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     button?.focus({ preventScroll: true });
   }
   function selectedSetBar(sets: readonly WardrobeSet[]): ItemBarView | null {
-    const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete);
+    const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
     if (!p || !chosen || !definition) { selectedSet = null; return null; }
     const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
@@ -196,10 +200,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const status = setBuyStatus(p, { ...own, gold }, definition, ctx.query.itemSeasons?.() ?? []);
     const button = liveButton(shopButton(status), ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
     const money = (n: number) => t('screens.common.gold', { n });
+    const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
     return { strip, stripLabel: t('screens.shop.setItems'),
       line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: money(chosen.price), priceShort: status.kind === 'short',
-        fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(chosen.fullPrice - chosen.price) }) },
+        ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } } };
   }
   const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });

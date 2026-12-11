@@ -104,7 +104,7 @@
   .inv-tile.picked{border-color:var(--o-fill)}
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative;transition:transform .08s}
-  .inv-main:is(:active,.pressed){transform:translateY(2px)}
+  button.inv-main:is(:active,.pressed){transform:translateY(2px)}
   .inv-main:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
@@ -119,6 +119,7 @@
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
   .inv-set{text-align:center}
+  .inv-set > div.inv-main{cursor:default}
   .inv-set .inv-main > span[id]{min-width:0;max-width:100%}
   .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
   /* Variant dots on the tile are a hint only; the colours are picked in the footer. */

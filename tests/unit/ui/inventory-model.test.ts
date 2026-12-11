@@ -124,9 +124,11 @@ describe('wardrobeSets (#1282)', () => {
 describe('wardrobeSetSections (#1734)', () => {
   const p = { color: 'Blau' as const, ball: 'ball:logo' as const, skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'knighthelmet', 'knightarmor', 'santahat', 'santabeard', 'santaoutfit', 'chefhat', 'apron', 'earmuffs', 'skigoggles', 'skisuit'] };
   const shape = (seasons: Parameters<typeof wardrobeSetSections>[2]) => wardrobeSetSections(p, COSMETIC_SETS, seasons).map(s => [s.category, s.entries.map(w => w.id)]);
-  it('groups every set by category, Holidays in its fixed place out of season', () => {
-    expect(shape([]).map(section => section[0])).toEqual(['beach', 'jobs', 'heroes', 'animals', 'spooky', 'sport', 'style', 'holidays']);
-    expect(shape([]).flatMap(section => section[1])).toHaveLength(COSMETIC_SETS.length);
+  it('groups visible sets by category, omitting empty seasonal categories', () => {
+    expect(shape([]).map(section => section[0])).toEqual(['beach', 'jobs', 'heroes', 'animals', 'sport', 'style', 'holidays']);
+    expect(shape([]).flatMap(section => section[1])).toContain('santa');
+    expect(shape([]).flatMap(section => section[1])).toContain('ski');
+    expect(shape([]).flatMap(section => section[1])).not.toContain('gingerbread');
   });
   it('puts Holidays first while its season is active, as the shop does', () => {
     expect(shape(['winter'])[0][0]).toBe('holidays');
@@ -187,7 +189,7 @@ describe('wardrobe season tabs and merged sets (#2296 T2)', () => {
     const sets = wardrobeSets(profile(), COSMETIC_SETS);
     expect(sets.find(s => s.id === 'chef')).toMatchObject({ complete: false, worn: false, offered: true });
     expect(sets.find(s => s.id === 'chef')).toHaveProperty('price');
-    expect(sets.find(s => s.id === 'santa')).toMatchObject({ complete: false, offered: false });
+    expect(sets.find(s => s.id === 'santa')).toBeUndefined();
   });
 });
 
@@ -195,4 +197,15 @@ it('formats a season countdown as days plus clock, with a zero floor (#2296)', (
   expect(wardrobeModel.countdownText(3 * 86400_000 + 4 * 3600_000 + 12 * 60_000 + 9_000)).toBe('3d 04:12:09');
   expect(wardrobeModel.countdownText(59 * 60_000 + 1_000)).toBe('00:59:01');
   expect(wardrobeModel.countdownText(-5)).toBe('00:00:00');
+});
+
+
+it('seasonal set visibility follows season availability or ownership of any member (#2296 relay2)', () => {
+  const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
+  const p = profile();
+  expect(wardrobeSets(p, [santa], ['winter'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
+  expect(wardrobeSets(p, [santa], [])).toEqual([]);
+  expect(wardrobeSets({ ...p, inventory: [...p.inventory, 'santabeard'] }, [santa], [])).toMatchObject([
+    { id: 'santa', complete: false, offered: false, parts: expect.arrayContaining([expect.objectContaining({ id: 'santabeard', owned: true })]) },
+  ]);
 });
