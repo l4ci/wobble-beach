@@ -33,7 +33,8 @@ import { requestParticipantMarks } from '../render/participant-marks';
 import { requestReactionBubbles } from '../render/reaction-bubble';
 import type { HudSize } from '../render/hud-layout';
 import { createInterpolator } from '../render/interpolate';
-import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt } from '../render/skins/swing-spring';
+import { isMatchPresent } from '../sim/phase-class';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, swingTick } from '../render/skins/swing-spring';
 import { createDecorInterpolator, createTickBlend } from '../render/interpolate-decor';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
@@ -252,6 +253,10 @@ export function createFrame(d: FrameDeps) {
     }
     return stillCourt;
   }
+  /** Swing angles for the scene: only a present match bends loose pieces; menus, the wardrobe and the bracket draw them at rest. */
+  function shownSwing(phase: string, alpha: number): Scene['swing'] {
+    return isMatchPresent(phase) ? [swingAt(swings[0], alpha), swingAt(swings[1], alpha)] : undefined;
+  }
   function buildScene(alpha = 1): Scene {
     syncImpactSource();
     let shownMatch = interp.view(shownSource(), alpha);
@@ -270,7 +275,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, hudView, match: shownMatch, trailIntensity, swing: [swingAt(swings[0], alpha), swingAt(swings[1], alpha)], ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
+        view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins,
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
@@ -288,7 +293,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile)] }
       : undefined;
     return {
-      view, hudView, match: shownMatch, trailIntensity, swing: [swingAt(swings[0], alpha), swingAt(swings[1], alpha)], ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
+      view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
@@ -331,9 +336,9 @@ export function createFrame(d: FrameDeps) {
       const shownAfterTick = shownSource(), runner = S.online.runner;
       interp.endTick(shownAfterTick, corrections(), S.mode === 'online' && runner?.preview === shownAfterTick ? runner.previousPositions : null);
       const shown = shownSource(), steps = interp.blobSteps(shown);
-      if (steps) swings.forEach((s, i) => stepSwing(s, steps[i].x, steps[i].y, i === 0 ? 1 : -1));
-      else if (shown === shownBefore && shown.frame === frameBefore) swings.forEach(holdSwing);   // paused: keep the pose
-      else swings.forEach(resetSwing);   // seek, new match, teleport or a dropped correction must not fling the pieces
+      const swing = swingTick({ moved: !!steps, sameSource: shown === shownBefore, sameFrame: shown.frame === frameBefore, phase: shown.phase });
+      if (swing === 'step' && steps) swings.forEach((s, i) => stepSwing(s, steps[i].x, steps[i].y, i === 0 ? 1 : -1));
+      else swings.forEach(swing === 'hold' ? holdSwing : resetSwing);
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       d.reactionUi?.update();
       if (S.replayPlayer) d.renderReplayViewer?.();

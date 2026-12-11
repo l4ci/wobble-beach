@@ -1,3 +1,4 @@
+import { isMatchPresent } from '../../sim/phase-class';
 /**
  * Render-side spring of one character's loose pieces (#2302), stepped once per match tick by the host
  * (`app/frame.ts`). The part-side helpers live in `swing.ts`, so the lazily loaded part chunks and the
@@ -42,4 +43,18 @@ export function kickSwing(s: SwingState, ballVx: number): void { s.va -= Math.si
 /** Angles to draw between the previous and the current tick. */
 export function swingAt(s: SwingState, alpha: number): { a: number; b: number } {
   return { a: s.prevA + (s.a - s.prevA) * alpha, b: s.prevB + (s.b - s.prevB) * alpha };
+}
+
+/** What the springs do on one frame tick (#2302). */
+export type SwingTick = 'step' | 'hold' | 'reset';
+
+/**
+ * The choice per frame tick. Outside a match (menu, bracket) the pieces rest, so a figure never keeps a bent pose from
+ * a match it left. A continuous move of the drawn blobs steps the springs. A tick that shows the same match object at
+ * the same frame is a pause and holds the pose; any other break (new match, seek, teleport, dropped correction) resets.
+ */
+export function swingTick(t: { moved: boolean; sameSource: boolean; sameFrame: boolean; phase: string }): SwingTick {
+  if (!isMatchPresent(t.phase)) return 'reset';
+  if (t.moved) return 'step';
+  return t.sameSource && t.sameFrame ? 'hold' : 'reset';
 }

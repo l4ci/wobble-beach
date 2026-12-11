@@ -4,7 +4,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { scarf } from '../../../src/render/skins/parts/scarf';
 import { bend } from '../../../src/render/skins/swing';
-import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, SWING_FULL, type SwingState } from '../../../src/render/skins/swing-spring';
+import { holdSwing, kickSwing, newSwing, resetSwing, stepSwing, swingAt, swingTick, SWING_FULL, type SwingState } from '../../../src/render/skins/swing-spring';
 import type { PartFrame } from '../../../src/render/skins/types';
 import { recordingCanvas } from '../fx/recording-canvas';
 
@@ -118,5 +118,23 @@ describe('scarf', () => {
     expect(others(swung)).toEqual(others(rest));
     expect(swung.filter(c => c[0] === 'lineTo')).toHaveLength(rest.filter(c => c[0] === 'lineTo').length + 2);
     expect(scarf.swing).toBeGreaterThan(0);
+  });
+});
+
+describe('swingTick', () => {
+  const tick = (moved: boolean, sameSource: boolean, sameFrame: boolean, phase: string) => swingTick({ moved, sameSource, sameFrame, phase });
+  it.each([
+    ['a continuous match tick steps', true, true, false, 'play', 'step'],
+    ['a continuous tick on the result screen steps', true, true, false, 'over', 'step'],
+    ['a new match resets', false, false, false, 'countdown', 'reset'],
+    ['a replay seek resets', false, true, false, 'play', 'reset'],
+    ['a teleport resets', false, true, false, 'serve', 'reset'],
+    ['a dropped online correction resets', false, false, false, 'play', 'reset'],
+    ['a pause holds the pose', false, true, true, 'paused', 'hold'],
+    ['leaving the match resets', false, true, true, 'menu', 'reset'],
+    ['the tournament bracket resets', false, true, true, 'tourney', 'reset'],
+    ['movement outside a match resets', true, true, false, 'menu', 'reset'],
+  ] as const)('%s', (_name, moved, sameSource, sameFrame, phase, want) => {
+    expect(tick(moved, sameSource, sameFrame, phase)).toBe(want);
   });
 });
