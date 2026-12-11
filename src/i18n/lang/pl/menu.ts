@@ -62,7 +62,6 @@ export const plMenu = {
   'menu.main.inventoryLockedTitle': "Ekwipunek: najpierw utwórz profil",
   'menu.main.inventoryLockedToast': "Ekwipunek: najpierw utwórz profil.",
   'menu.main.replays': "Powtórki",
-  'menu.main.shop': "Sklep",
   'menu.main.achievements': "Osiągnięcia",
 
   // mode select

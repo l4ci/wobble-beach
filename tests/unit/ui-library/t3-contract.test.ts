@@ -52,7 +52,7 @@ describe('Menu, profile and registry owners are mapped source -> family -> state
   const owners = [
     'src/ui/screens/main-menu.ts', 'src/ui/screens/mode-select.ts', 'src/ui/screens/match-setup.ts', 'src/ui/screens/tournament-setup.ts',
     'src/ui/screens/onboarding.ts', 'src/ui/screens/profile.ts', 'src/ui/screens/stats.ts', 'src/ui/components/confirm.ts', 'src/ui/screens/settings.ts', 'src/ui/screens/credits.ts',
-    'src/ui/screens/inventory.ts', 'src/ui/screens/shop.ts', 'src/ui/components/input-selection.ts', 'src/ui/components/slot.ts',
+    'src/ui/screens/inventory.ts', 'src/ui/components/input-selection.ts', 'src/ui/components/slot.ts',
     'src/ui/components/logo.ts', 'src/data/colors.ts', 'src/data/items.ts', 'src/data/countries.ts', 'src/data/achievements.ts',
     'src/config/balls.ts', 'src/profile/input-selection.ts',
   ];

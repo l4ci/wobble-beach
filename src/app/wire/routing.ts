@@ -60,7 +60,7 @@ interface RoutingInputs {
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
-  profileScreens: Pick<ProfileScreens, 'shop' | 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'statsScreen' | 'profileScreen' | 'settingsScreen'>;
+  profileScreens: Pick<ProfileScreens, 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'statsScreen' | 'profileScreen' | 'settingsScreen'>;
 }
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
@@ -105,7 +105,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     router, render: id => homeScreens[id]().render(),
     setTitle: text => { $('m-title').textContent = text; }, replay: id => replay($(id), true),
   });
-  const screenNav = createScreenNav({ home, shop: { open: () => h.profileScreens.shop.open() }, inventory: { show: options => h.profileScreens.inventory.show(options) }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
+  const screenNav = createScreenNav({ home, inventory: { show: options => h.profileScreens.inventory.show(options) }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),

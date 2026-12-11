@@ -109,7 +109,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    openInventory: () => { visible = 'm-inventory'; }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, notice, focusPauseStats, openLeaderboard, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
@@ -159,7 +159,7 @@ describe('stats screen routes', () => {
     expect(f.visibleScreen()).toBe('m-notfound');
     expect(f.notice).not.toHaveBeenCalled();
   });
-  it.each(['/inventory', '/admin'])('keeps the unavailable toast for the known but gated route %s', (path) => {
+  it.each(['/inventory', '/shop', '/admin'])('keeps the unavailable toast for the known but gated route %s', (path) => {
     const f = routeFixture();
     f.app.session.purist = true;
     f.routes.apply(at(path), 'initial');
@@ -295,4 +295,12 @@ describe('account tab routes', () => {
     expect(open).toHaveBeenCalledTimes(2);
     expect(replayScreen).not.toHaveBeenCalled();   // the entry owns the animation
   });
+});
+
+
+it('canonicalizes an old shop address to the wardrobe (#2296)', () => {
+  const f = routeFixture();
+  f.routes.apply(at('/shop'), 'initial');
+  expect(f.visibleScreen()).toBe('m-inventory');
+  expect(f.routes.route()).toBe('/inventory');
 });

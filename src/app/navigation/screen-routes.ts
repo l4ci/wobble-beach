@@ -136,7 +136,8 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.stats.show(previous === 'm-pause' ? 'pause' : 'menu', tab);
       return;
     }
-    if (path === '/inventory') {
+    // Old shop addresses canonicalize to /inventory through route(), like /account above.
+    if (path === '/inventory' || path === '/shop') {
       if (visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); } else unavailable();
       return;
     }

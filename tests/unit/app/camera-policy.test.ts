@@ -23,7 +23,7 @@ describe('screen → camera (seam: Router.onShow)', () => {
     expect(st.cur.zoom).toBeGreaterThan(1);   // the wardrobe keeps the zoom
   });
 
-  it.each(['m-shop', 'm-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
+  it.each(['m-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
     cameraForScreen(st, id);

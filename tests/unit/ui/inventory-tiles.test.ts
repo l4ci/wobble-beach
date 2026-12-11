@@ -630,3 +630,16 @@ it('Sets keeps an out-of-season incomplete set visible and refuses its purchase 
   m.buy();
   expect(buySet).not.toHaveBeenCalled();
 });
+
+it('reopening the wardrobe clears the host trial for both an explicit tab and the usual start (#2296)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] });
+  m.screen.show({ tab: 'head-top' });
+  m.tap('cap');
+  expect(m.preview).toHaveBeenLastCalledWith('cap');
+  m.screen.show({ tab: 'featured' });
+  expect(m.clearPreview).toHaveBeenCalledTimes(1);
+  m.screen.show({ tab: 'head-top' });
+  m.tap('cap');
+  m.screen.show();
+  expect(m.clearPreview).toHaveBeenCalledTimes(2);
+});

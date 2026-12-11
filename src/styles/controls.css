@@ -240,7 +240,7 @@
    Selected, semantic, colour-picker and unavailable controls keep their own fills;
    expanded help retains the dark fill supplied by its production mouseenter handler. */
 @media (hover:hover){
-  :is(.btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.shopitem,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip):not(:disabled,[aria-disabled=true],.on,.off,.primary,.danger,.dz,.pclose,.inv-sw,.owned,.complete,.locked,.helpbtn[aria-expanded=true],.tabrow [aria-selected=true],.sw .chip,.balls .chip,.chips.locked .chip,.inv-tile:is(.on,.picked) .inv-main):is(:hover,.hover),
+  :is(.btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip):not(:disabled,[aria-disabled=true],.on,.off,.primary,.danger,.dz,.pclose,.inv-sw,.owned,.complete,.locked,.helpbtn[aria-expanded=true],.tabrow [aria-selected=true],.sw .chip,.balls .chip,.chips.locked .chip,.inv-tile:is(.on,.picked) .inv-main):is(:hover,.hover),
   #settings-button:not(:disabled):is(:hover,.hover){background-color:#fff4dc}
 }
 

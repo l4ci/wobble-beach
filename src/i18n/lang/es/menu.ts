@@ -55,7 +55,6 @@ export const esMenu = {
   'menu.main.inventoryLockedTitle': 'Inventario: crea primero un perfil',
   'menu.main.inventoryLockedToast': 'Inventario: crea primero un perfil.',
   'menu.main.replays': 'Repeticiones',
-  'menu.main.shop': 'Tienda',
   'menu.main.achievements': 'Logros',
   'menu.mode.title': '¿Cómo quieres jugar?',
   'menu.mode.groupSolo': 'Solo',

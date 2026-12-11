@@ -55,7 +55,6 @@ export const itMenu = {
   'menu.main.inventoryLockedTitle': 'Inventario: prima crea un profilo',
   'menu.main.inventoryLockedToast': 'Inventario: prima crea un profilo.',
   'menu.main.replays': 'Replay',
-  'menu.main.shop': 'Negozio',
   'menu.main.achievements': 'Obiettivi',
   'menu.mode.title': 'Come vuoi giocare?',
   'menu.mode.groupSolo': 'Da solo',

@@ -21,6 +21,6 @@ describe('brandAfterShow: logo behind cards opened from the main menu (#454)', (
     for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(false, id)).toEqual(hidden);
   });
   it('all other views hide it, even from the main menu', () => {
-    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-shop', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
+    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
   });
 });

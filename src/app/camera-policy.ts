@@ -1,7 +1,7 @@
 import { screensWhere, type ScreenId } from '../config/screens';
 import { resetCamera, type CameraState } from '../game/camera';
 
-/** Views that keep the camera zoom: the main menu with its overlays (shop, quests, achievements, replays, news, settings) and the wardrobe. */
+/** Views that keep the camera zoom: the main menu with its overlays (quests, achievements, replays, news, settings) and the wardrobe. */
 const ZOOM_SCREENS: ReadonlySet<ScreenId> = new Set(screensWhere('zoom'));
 
 /** A view becomes visible: only these keep the zoom; everything else (play, match) sees zoom 1 at once. */

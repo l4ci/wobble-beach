@@ -55,7 +55,6 @@ export const trMenu = {
   "menu.main.inventoryLockedTitle": "Envanter: önce profil oluştur",
   "menu.main.inventoryLockedToast": "Envanter: önce profil oluştur.",
   "menu.main.replays": "Replay",
-  "menu.main.shop": "Mağaza",
   "menu.main.achievements": "Başarılar",
   "menu.mode.title": "Nasıl oynuyorsun?",
   "menu.mode.groupSolo": "Tek başına",

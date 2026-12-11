@@ -43,7 +43,6 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
 const ICON = (fill: string, body: string): string => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${fill}${body}</svg>`;
 const NAV_ICONS = {
   wardrobe: ICON('<path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/>', '<path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/>'),
-  shop: ICON('<path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/>', '<path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/>'),
   play: ICON('<path class="ic-fill" style="fill:var(--ink)" d="m8 5 12 7-12 7z"/>', '<path d="m8 5 12 7-12 7z"/>'),
   quests: ICON('', '<path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>'),
   achievements: ICON('<path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/>', '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/>'),
@@ -81,7 +80,6 @@ const HTML = `<div id="m-brand" hidden>
     <nav class="home-nav fly d2" data-i18n-aria-label="menu.main.nav">
       <div class="home-nav-side">
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
-      <button id="m-shop1" type="button" hidden>${NAV_ICONS.shop}<span class="nav-label" data-fit data-i18n="menu.main.shop"></span></button>
       </div>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
@@ -120,7 +118,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'showProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
@@ -272,7 +270,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (b.dataset.quick === 'online') { ctx.screens.modeSelect.returnFocus?.('oc-quick'); openPlay(); ctx.screens.modeSelect.render(); return; }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
-  $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
@@ -350,8 +347,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
-    // The shop needs a profile to buy for (#1061); Purist hides it like the other entries. A hidden entry leaves no gap: the bar shrinks around Spielen.
-    $('m-shop1').hidden = !ctx.session.profile || !f.shop;
     for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;

@@ -58,7 +58,6 @@ export const daMenu = {
   'menu.main.inventoryLockedTitle': "Inventar: opret først en profil",
   'menu.main.inventoryLockedToast': "Inventar: opret først en profil.",
   'menu.main.replays': "Replays",
-  'menu.main.shop': "Shop",
   'menu.main.achievements': "Præstationer",
   // mode choice
   'menu.mode.title': "Hvordan vil du spille?",

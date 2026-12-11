@@ -46,7 +46,6 @@ const SCREEN_META = {
   'm-pause': { backButton: 'p-close', directBack: true },
   'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
-  'm-shop': { backButton: 'shop-back', directBack: true, zoom: true, rerender: true },
   'gameover': {},
   'online-end': {},
   'online-pause': {},

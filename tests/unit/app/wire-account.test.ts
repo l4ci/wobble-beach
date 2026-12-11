@@ -35,7 +35,7 @@ it('constructs an independent account group, retaining a consumed grant without 
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-    shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const inputs = { core, visits, menuScreens, profileScreens };
   const group = buildAccount(inputs);
@@ -71,7 +71,7 @@ it('binds the later views before identity activation and resumes a deferred admi
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-    shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   });
   await group.identity.confirm(); await group.identity.settled();
   expect(registered).toHaveBeenCalledOnce();
@@ -108,7 +108,7 @@ it('passes the current UI language to each login email request', async () => {
       leaderboardScreen: { el: { hidden: true }, render() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-      shop: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+      inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
     },
   });
   try {
@@ -119,4 +119,30 @@ it('passes the current UI language to each login email request', async () => {
     await group.identity.requestLink('player@example.com');
     expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({ email: 'player@example.com', lang: 'en' });
   } finally { setLang('de'); }
+});
+
+it('repaints the visible wardrobe when the economy connection changes (#2296)', () => {
+  vi.useFakeTimers();
+  vi.stubEnv('VITE_API_ORIGIN', '/api');
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('history', { state: null, replaceState() {} });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  const listeners = new Map<string, () => void>();
+  vi.stubGlobal('window', { addEventListener: (event: string, handler: () => void) => listeners.set(event, handler) });
+  const inventory = { el: { hidden: false }, render: vi.fn() };
+  const profileScreens = {
+    profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, adminScreen: { render() {} },
+    leaderboardScreen: { el: { hidden: true }, render() {} }, replays: { el: { hidden: true }, render() {} },
+    saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+    inventory,
+    statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+  };
+  const wiredCore = { ...core, profiles: { refreshProfileButton: vi.fn() } } as unknown as AppCore;
+  buildAccount({ core: wiredCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { render() {} } }, profileScreens });
+  expect(listeners.has('offline')).toBe(true);
+  listeners.get('offline')!();
+  expect(inventory.render).toHaveBeenCalledOnce();
+  inventory.el.hidden = true;
+  listeners.get('offline')!();
+  expect(inventory.render).toHaveBeenCalledOnce();
 });

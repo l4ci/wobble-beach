@@ -42,13 +42,13 @@ function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiC
     });
     Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
   }
-  const showQuests = vi.fn(), openShop = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
+  const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const modeSelect = { render: vi.fn(), returnFocus: vi.fn() };
   const ctx = { admin: undefined, router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
-    query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, shop: true, progression: true } },
-    quests, actions: { showQuests, openShop, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+    query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
+    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, ctx, handle, showQuests, openShop, openWardrobe, modeSelect, quickWrites: () => quickWrites };
+  return { d, ctx, handle, showQuests, openWardrobe, modeSelect, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -61,7 +61,7 @@ describe('1126 Lobby home', () => {
   it('puts the five bottom-bar entries in order with Spielen in the centre', () => {
     const html = mount().d.html();
     const nav = section(html, '<nav class="home-nav');
-    const order = ['m-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
+    const order = ['m-inv1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
     expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -91,7 +91,7 @@ describe('1126 Lobby home', () => {
   it('opens the wardrobe New tab from the gold balance', () => {
     const m = mount(); m.d.get('m-gold').fire('click');
     expect(m.openWardrobe).toHaveBeenCalledWith({ tab: 'featured' });
-    expect(m.openShop).not.toHaveBeenCalled();
+    expect(m.d.html()).not.toContain('id="m-shop1"');
     expect(m.d.html()).toMatch(/<button[^>]*id="m-gold"/);
   });
   it('names the gold button with the balance and the wardrobe it opens (#2296)', () => {

@@ -67,7 +67,7 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     },
     {
       screen: 'm-inventory',
-      route: (previous, path) => previous === 'm-inventory' && path !== '/inventory',
+      route: (previous, path) => previous === 'm-inventory' && path !== '/inventory' && path !== '/shop',
       show: () => false,
       leave: () => d.inventory.close(),
     },

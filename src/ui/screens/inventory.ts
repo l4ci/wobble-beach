@@ -317,6 +317,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(options?: WardrobeOpenOptions): void {
+    dropPreview();
     cat = tabOf(options?.tab) ?? visibleCategories()[0]; selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
     revealActiveChip($('inv-cats'));

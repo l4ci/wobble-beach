@@ -19,7 +19,6 @@ import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
-import type { ShopHandle } from './screens/shop';
 import type { CareerPorts } from './screens/career-model';
 import type { OnlineStatusHandle } from './screens/online-status';
 import type { TwoPlayerEnv } from './device-lock';
@@ -46,7 +45,7 @@ import type { EconomyPorts } from './contracts/economy';
  * (target points from `turbo`: config/rules `targetScore`) are never stored alongside, but computed when needed.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
-  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'showOwnedInShop' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
+  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Stats per profile id (live). */
@@ -138,7 +137,6 @@ export interface UiActions {
   /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
   openLeaderboard(from: LeaderboardFrom): void;
   openReplays(): void;
-  openShop(): void;
   /** Opens the inventory; in purist mode back to the main menu. */
   openInventory(): void;
   openWardrobe(options?: WardrobeOpenOptions): void;
@@ -207,7 +205,6 @@ export interface ScreenRegistry {
   readonly matchSetup: ScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
-  readonly shop: ShopHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
   readonly onlineStatus: OnlineStatusHandle;
@@ -217,10 +214,10 @@ export interface ScreenRegistry {
 /** Device facts a picker or option list reads (capabilities plus the live environment). */
 export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'>;
 
-/** Cosmetic sets (#1282): the shop buys a set, the wardrobe wears one; app/profile-service.ts saves and announces. */
+/** Cosmetic sets (#1282): the wardrobe buys and wears sets; app/profile-service.ts saves and announces. */
 export interface CosmeticSetUi {
   list: readonly CosmeticSet[];
-  /** Buys every missing part for the set price; false (with the shop's toast) when the set is not buyable. */
+  /** Buys every missing part for the set price; false (with the purchase toast) when the set is not buyable. */
   buySet(id: string): boolean | Promise<boolean>;
   /** Equips every owned part of the set; other slots go back to their default (#1974). */
   equipSet(id: string): void;
@@ -256,7 +253,7 @@ export interface UiContext {
   /** Read-only server tiers for the claim view and the menu badge, one owner for both (#1950, app/achievement-rewards.ts). */
   achievementRewards?: AchievementRewardsUi;
 
-  /** Without it the shop and the wardrobe have no Sets tab. */
+  /** Canonical set list and purchase/wear actions. */
   sets?: CosmeticSetUi;
   quests?: QuestUi;
   weeklyEvent?: WeeklyEventPorts;

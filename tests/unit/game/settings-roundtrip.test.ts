@@ -24,7 +24,7 @@ const CHANGED: Settings = {
   newsRead: ["hello-world"],
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
-  muted: true, volume: 4, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, showOwnedInShop: true, purist: true, lang: 'en',
+  muted: true, volume: 4, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
   fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
   mode: 'tournament',
   playCounts: { bot: 2, online: 4, '2p': 1, tournament: 3, bots: 0, event: 5, career: 0 },

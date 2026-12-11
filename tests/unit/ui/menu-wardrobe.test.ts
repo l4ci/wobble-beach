@@ -37,7 +37,7 @@ describe('471 Wardrobe entry in the bottom bar (#1126)', () => {
     expect(html).not.toContain('id="m-wardrobe"');
     expect(html.indexOf('id="m-inv1"')).toBeGreaterThan(html.indexOf('<nav class="home-nav'));
     expect(html.indexOf('id="m-inv1"')).toBeLessThan(html.indexOf('id="m-playbig"'));
-    expect(html.slice(html.indexOf('id="m-inv1"'), html.indexOf('id="m-shop1"'))).toContain('data-i18n="menu.main.wardrobe"');
+    expect(html.slice(html.indexOf('id="m-inv1"'), html.indexOf('id="m-playbig"'))).toContain('data-i18n="menu.main.wardrobe"');
   });
   it('is locked without a profile and opens the inventory with one', () => {
     const d = dom(), c = context(null); mountMainMenu(d.root, c.ctx);
