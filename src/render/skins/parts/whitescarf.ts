@@ -1,10 +1,11 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
+import { edgesAt, facingEdges } from '../wrap-band';
 
 const FILL = '#f7f4ec', EDGE = '#8e8a80', SHADE = '#d9d4c8';
 
 /**
- * Long white aviator scarf: wide wrap around the neck with a knot at the front, one fringed end hangs down at the front,
+ * Long white aviator scarf: wide wrap around the neck from the body outline on both sides (#2320), knot at the front, one fringed end hangs down at the front,
  * the long end flutters horizontally to the back (via `PartFrame.facing`, +x = front).
  */
 export const whitescarf: SkinPart = {
@@ -24,8 +25,9 @@ export const whitescarf: SkinPart = {
     ctx.stroke();
     // Wide wrap around the neck, fold line in the middle
     ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(-25, -3); ctx.quadraticCurveTo(0, 5, 25, -3); ctx.lineTo(25, 6);
-    ctx.quadraticCurveTo(0, 15, -25, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const top = facingEdges(edgesAt(f, -3, 24.6), f.facing), bottom = facingEdges(edgesAt(f, 6, 27.2), f.facing);
+    ctx.beginPath(); ctx.moveTo(top.left, -3); ctx.quadraticCurveTo(0, 5, top.right, -3); ctx.lineTo(bottom.right, 6);
+    ctx.quadraticCurveTo(0, 15, bottom.left, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = SHADE; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-22, 2); ctx.quadraticCurveTo(0, 10, 22, 2); ctx.stroke();
     // Fringed end hanging at the front, knot above it

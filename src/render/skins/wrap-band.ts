@@ -1,4 +1,15 @@
+import type { BodyEdges } from './body-contour';
 import type { PartFrame } from './types';
+
+/** Silhouette anchors at a local height, or ±`halfWidth` in a scalar frame without edges (fit measurement). */
+export function edgesAt(f: PartFrame, y: number, halfWidth: number): BodyEdges {
+  return f.bodyEdgesAt?.(y) ?? { left: -halfWidth, right: halfWidth };
+}
+
+/** The same anchors in a context already mirrored by `scale(facing, 1)`. */
+export function facingEdges(e: BodyEdges, facing: number): BodyEdges {
+  return facing < 0 ? { left: -e.right, right: -e.left } : e;
+}
 
 /** Trace both silhouette anchors through a band. The outline covers the subpixel
  * chord error of half-pixel samples; buckles and other details keep their size.

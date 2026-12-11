@@ -1,18 +1,21 @@
+import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
+import { edgesAt } from '../wrap-band';
 
-/** Scarf at the neck: wrapped band across the neck, with a tail at the back hanging down on the far side. */
+/** Scarf at the neck: wrapped band across the neck from the body outline on both sides (#2320), with a tail at the back hanging down on the far side. */
 export const scarf: SkinPart = {
   id: 'scarf',
   anchor: 'neck', swatch: '#d9475f',
   draw(ctx, f) {
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+    ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;
     ctx.strokeStyle = f.tint?.edge ?? '#8f2a3a';
     const fill = f.tint?.fill ?? '#d9475f';
     ctx.fillStyle = fill;
     // Wrapped band
-    ctx.beginPath(); ctx.moveTo(-24, -2); ctx.quadraticCurveTo(0, 5, 24, -2); ctx.lineTo(24, 4);
-    ctx.quadraticCurveTo(0, 11, -24, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    const top = edgesAt(f, -2, 24.9), bottom = edgesAt(f, 4, 26.5);
+    ctx.beginPath(); ctx.moveTo(top.left, -2); ctx.quadraticCurveTo(0, 5, top.right, -2); ctx.lineTo(bottom.right, 4);
+    ctx.quadraticCurveTo(0, 11, bottom.left, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
     // Hanging tail at the back (−facing)
     ctx.save(); ctx.scale(-f.facing, 1);
     ctx.beginPath(); ctx.moveTo(14, 5); ctx.lineTo(23, 4); ctx.lineTo(25, 13); ctx.lineTo(16, 14); ctx.closePath();

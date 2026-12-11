@@ -3,7 +3,7 @@ import type { Palette } from '../../data/colors';
 import type { BlobCosmetic } from '../../sim/types';
 import type { FaceKind } from './face';
 import type { Anchor, PartFrame } from './types';
-import { bodyEdgeAnchors } from './body-contour';
+import { bodyEdgeAnchors, raisedEdgeAnchors } from './body-contour';
 
 export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
 
@@ -28,12 +28,14 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
   });
   // Render-only body axes: hair, hats, neck, body and cheek spacing follow squash/stretch.
   const bodyScale = { x: g.sx * g.shr, y: g.sy * g.shr };
+  // One lazy solver per frame; the neck reads the same silhouette 10 rest px higher.
+  const bodyEdgesAt = bodyEdgeAnchors(g, rot);
   return {
     hair: { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },   // same position as head-top, own frame
     'head-top': { ...at(g.ux, g.uy - BLOB_R_UP), bodyScale: { ...bodyScale } },
     'eye-line': { ...at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2), bodyScale: { ...bodyScale } },
     mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // below the eye line, same facing side
-    neck: { ...at(g.mx, -52), bodyScale: { ...bodyScale } },
-    body: { ...at(g.mx, -42), bodyScale: { ...bodyScale }, bodyEdgesAt: bodyEdgeAnchors(g, rot) },
+    neck: { ...at(g.mx, -52), bodyScale: { ...bodyScale }, bodyEdgesAt: raisedEdgeAnchors(bodyEdgesAt, rot, 10) },
+    body: { ...at(g.mx, -42), bodyScale: { ...bodyScale }, bodyEdgesAt },
   };
 }
