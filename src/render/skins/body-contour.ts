@@ -92,3 +92,12 @@ export function bodyEdgeAnchors(g: BlobGeom, rot: number): (localY: number) => B
   let solver: BodyEdgeSolver | undefined;
   return y => (solver ??= new BodyEdgeSolver(g, rot)).at(y);
 }
+
+/** The same silhouette read from a frame whose origin sits `rise` rest px above the body frame's origin on the
+ * unrotated vertical (the neck frame: 10). Both frames share `rot` and the body axes, so a horizontal line in one
+ * is a horizontal line in the other: shift the height by rise·cos and the edges by rise·sin.
+ */
+export function raisedEdgeAnchors(at: (localY: number) => BodyEdges, rot: number, rise: number): (localY: number) => BodyEdges {
+  const dx = rise * Math.sin(rot), dy = rise * Math.cos(rot);
+  return y => { const e = at(y - dy); return { left: e.left + dx, right: e.right + dx }; };
+}

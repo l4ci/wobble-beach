@@ -1,16 +1,18 @@
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
+import { edgesAt } from '../wrap-band';
 
 const SHELL = '#f4ead2', SHELL_EDGE = '#9c8660', CORD = '#6b4423', SCALLOP = '#f2a47e', SCALLOP_EDGE = '#a4553a';
 
-/** Puka shells along the cord: x, y, rotation. */
-const PUKAS: ReadonlyArray<readonly [number, number, number]> = [
-  [-18, 1.3, -0.5], [-13, 3.5, -0.35], [-8, 5, -0.2], [8, 5, 0.2], [13, 3.5, 0.35], [18, 1.3, 0.5],
+/** Puka shells along the cord: curve parameter t, rotation. */
+const PUKAS: ReadonlyArray<readonly [number, number]> = [
+  [0.09, -0.5], [0.205, -0.35], [0.32, -0.2], [0.68, 0.2], [0.795, 0.35], [0.91, 0.5],
 ];
+const CORD_Y = -1, CORD_SAG = 13;
 
 /**
- * Shell necklace (#1728): thin brown cord in a flat arc at the neck, strung light puka shells and a larger scallop shell
- * in the middle. Symmetric, no `facing`.
+ * Shell necklace (#1728): thin brown cord in a flat arc from the body outline on both sides (#2320), strung light puka
+ * shells and a larger scallop shell at the lowest point. Symmetric, no `facing`.
  */
 export const shellnecklace: SkinPart = {
   id: 'shellnecklace',
@@ -19,13 +21,18 @@ export const shellnecklace: SkinPart = {
     ctx.save(); applyBodyTransform(ctx, f);
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // Cord
+    const e = edgesAt(f, CORD_Y, 25), x0 = e.left + 0.3, x1 = e.right - 0.3;
+    const at = (t: number) => ({ x: (1 - t) ** 2 * x0 + t * t * x1, y: (1 - t) ** 2 * CORD_Y + 2 * t * (1 - t) * CORD_SAG + t * t * CORD_Y });
     ctx.strokeStyle = CORD; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-22, -1); ctx.quadraticCurveTo(0, 13, 22, -1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, CORD_Y); ctx.quadraticCurveTo(0, CORD_SAG, x1, CORD_Y); ctx.stroke();
     // Puka shells
     ctx.fillStyle = SHELL; ctx.strokeStyle = SHELL_EDGE; ctx.lineWidth = 0.9;
-    for (const [x, y, r] of PUKAS) {
-      ctx.beginPath(); ctx.ellipse(x, y, 2.6, 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (const [t, r] of PUKAS) {
+      const p = at(t);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.6, 2, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
+    // The scallop hangs at the cord's lowest point, which follows uneven outline sides.
+    ctx.translate(at(0.5).x, 0);
     // Scallop shell in the middle: fan with ribs and a small hinge
     ctx.fillStyle = SCALLOP; ctx.strokeStyle = SCALLOP_EDGE; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-2, 5.5); ctx.lineTo(2, 5.5); ctx.lineTo(1.5, 7); ctx.lineTo(-1.5, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
