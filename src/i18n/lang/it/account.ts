@@ -35,6 +35,8 @@ export const itAccount = {
   'account.status.save-choice-pending.hint': 'Completa la scelta del salvataggio, poi esci dall’account.',
   'account.status.error': 'Non ha funzionato',
   'account.status.error.hint': 'Riprova o richiedi un nuovo link.',
+  "account.status.email": "Controlla il tuo indirizzo email",
+  "account.status.email.hint": "Inserisci un indirizzo come player@example.com.",
   'account.status.invalid-link': 'Link di accesso scaduto',
   'account.status.invalid-link.hint': 'Il link è scaduto o è già stato usato. Richiedine uno nuovo.',
   'account.status.wrong-browser': 'Apri il link nel browser giusto',

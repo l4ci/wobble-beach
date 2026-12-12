@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 13;
 export const caseDecls = [
-  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-status', 'idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),
   kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
   kase('account-session', 'anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form'),
@@ -53,7 +53,7 @@ export const obligations: readonly Obligation[] = [
   at(M, 'control:button#admin-period-30', 'period selection', ['period-30'], ['admin-tracking']),
   at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied', 'rate-limited'], ['admin-status']),
   at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied', 'rate-limited'], ['admin-accounts']),
-  ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+  ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
   ...same(XA, 'AccountView.status', ['save-choice-pending'], 'logout refusal', 'account-sign-out-refused'),
   ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
   at(XA, 'state:AccountSaveCandidate.source.local', 'save source', ['selection'], ['save-conflict']),

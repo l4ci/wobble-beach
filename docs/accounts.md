@@ -16,6 +16,8 @@ The Account tab shows, top to bottom:
 4. On an open conflict, the notice with **Choose save**; the choice runs in the popup (see "One save per account").
 5. Account deletion behind a link, in the stages request, sent (button **Hide**), final and deleted; on an error it shows the reason with a retry and **Hide**.
 
+The e-mail form and server use the same `normalizedEmail` rule from `@wobble/shared`: a bare ASCII address with a dotted domain. Invalid input (for example `player@localhost` or `a..b@example.com`) shows an e-mail-specific message before any request. A server `400 { error: 'email' }` shows the same message. The field keeps its address while sending and after a rejection; only a successful send clears it.
+
 **Close** (and Escape) works on both tabs, in this order: a target stored after a link opens; without a profile, the welcome follows; if the profile was opened from settings or a match is running, it returns there; else it goes to the profile's caller (mode select, tournament or main menu). So it does not always go to the main menu.
 
 Guests with progress (level 2 or higher, or after a finished match) see a small speech bubble above the profile pill on the first suitable main-menu visit. It suggests keeping progress with an account and opens the Account tab. In portrait it may cover the tagline, never the button rows or the dock. It shows at most once per calendar day and once per page load; the last showing is stored in the local settings. It goes after six seconds, on an interaction or on leaving the main menu. Tab focus keeps it open for Enter or Space. Signed-in players and purist mode see no bubble. It is announced politely and takes no keyboard focus.

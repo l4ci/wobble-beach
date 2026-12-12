@@ -119,7 +119,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         auth: { session: kind === 'logout' || deleting ? 'required' : 'none', device: (kind === 'refresh' && !token) || deleting ? 'if-held' : 'none' },
         ...(kind === 'confirm' ? { headers: { 'X-Wobble-Confirm': '1' } } : {}),
         ...(kind === 'login' ? { body: { email, lang: d.language?.() } } : kind === 'confirm' ? { body: { token: confirmingToken } } : kind === 'delete' ? { body: { token: deletingToken, confirm: true } } : kind === 'delete-link' ? { body: { lang: d.language?.() } } : {}),
-        errorBody: kind === 'confirm',
+        errorBody: kind === 'confirm' || kind === 'login',
       });
       const res = { status: statusOf(reply), ok: reply.kind === 'ok' };
       const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? bodyOf(reply) : null;
@@ -144,6 +144,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited';
         if (reply.kind === 'failed' || reply.kind === 'unauthorized') retryAfterMs = reply.retryAfterMs ?? undefined;
       }
+      else if (kind === 'login' && res.status === 400 && (bodyOf(reply) as { error?: unknown } | null)?.error === 'email') status = 'email';
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
       else if (!res.ok) throw new Error('request failed');
       else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }

@@ -37,6 +37,8 @@ export const daAccount = {
   'account.status.save-choice-pending.hint': "Afslut valget af gemt spil, og log derefter ud.",
   'account.status.error': "Det virkede ikke",
   'account.status.error.hint': "Prøv igen, eller bestil et nyt link.",
+  "account.status.email": "Tjek din e-mailadresse",
+  "account.status.email.hint": "Indtast en adresse som player@example.com.",
   'account.status.invalid-link': "Login-linket er udløbet",
   'account.status.invalid-link.hint': "Linket er udløbet eller allerede brugt. Bestil et nyt link.",
   'account.status.wrong-browser': "Åbn linket i den rigtige browser",

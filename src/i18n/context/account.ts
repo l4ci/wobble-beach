@@ -39,6 +39,8 @@ export const ctxAccount = {
   'account.status.save-choice-pending.hint': 'Warning hint: finish the save-game choice, then sign out. ' + HINT,
   'account.status.error': 'Generic error headline for a failed account action. ' + STATUS,
   'account.status.error.hint': 'Generic error hint: retry or request a new link. ' + HINT,
+  'account.status.email': 'Invalid email address headline, shown before sending and after a server email rejection. ' + STATUS,
+  'account.status.email.hint': 'Ask the player to correct the address; show a plain example address. ' + HINT,
   'account.status.invalid-link': 'Error headline: the sign-in link from the mail no longer works. ' + STATUS,
   'account.status.invalid-link.hint': 'Error hint: link expired or already used; request a new one. ' + HINT,
   'account.status.wrong-browser': 'Error headline: the link was opened in a different browser than the one that requested it. ' + STATUS,

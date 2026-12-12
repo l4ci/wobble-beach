@@ -34,6 +34,8 @@ export const plAccount = {
   "account.status.save-choice-pending.hint": "Dokończ wybór zapisu, a potem wyloguj się ponownie.",
   "account.status.error": "Nie udało się",
   "account.status.error.hint": "Spróbuj ponownie lub poproś o nowy link.",
+  "account.status.email": "Sprawdź swój adres e-mail",
+  "account.status.email.hint": "Wpisz adres, na przykład player@example.com.",
   "account.status.invalid-link": "Link logowania wygasł",
   "account.status.invalid-link.hint": "Link wygasł lub został już użyty. Poproś o nowy.",
   "account.status.wrong-browser": "Otwórz link we właściwej przeglądarce",

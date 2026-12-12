@@ -1,3 +1,6 @@
+import { EMAIL_SAMPLES } from '../../support/email-samples';
+import { createAccountService } from '../../../src/app/account-service';
+import { memoryAccount, replyOf } from '../app/memory-account';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountDeleteModel, kontoModel, mountAccountTab } from '../../../src/ui/screens/account';
 import { toast } from '../../../src/ui/components/toast';
@@ -64,6 +67,7 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['guest', guest, undefined, { form: 'send', text: 'account.status.guest', identity: 'Du spielst als Gast.' }],
     ['signed-out', { ...guest, status: 'signed-out' }, undefined, { form: 'send', text: 'account.status.signed-out' }],
     ['sent', { ...guest, status: 'sent' }, undefined, { form: 'resend', text: 'account.status.sent' }],
+    ['email', { ...guest, status: 'email' }, undefined, { form: 'send', text: 'account.status.email' }],
     ['error', { ...guest, status: 'error' }, undefined, { form: 'send', text: 'account.status.error' }],
     ['wrong-code keeps the mail form as resend', { ...guest, status: 'wrong-code' }, undefined, { form: 'resend', text: 'account.status.wrong-code' }],
     ['code-locked asks for a new mail', { ...guest, status: 'code-locked' }, undefined, { form: 'send', text: 'account.status.code-locked' }],
@@ -204,13 +208,34 @@ describe('"Konto" tab render', () => {
     expect(d.nodes.has('account-back')).toBe(false);
     expect(backStep('m-profile', false)).toEqual({ click: 'pf-back' });
   });
-  it('validates email before requesting a link and clears submitted email from the card', () => {
-    const d = dom(); const c = context(); mountAccountTab(d.root, c.ctx);
-    const email = d.get('account-email'); email.value = 'bad'; email.valid = false;
-    d.get('account-form').fire('submit'); expect(c.actions.requestLink).not.toHaveBeenCalled();
-    email.value = 'a@example.com'; email.valid = true;
-    d.get('account-form').fire('submit'); expect(c.actions.requestLink).toHaveBeenCalledWith('a@example.com');
-    expect(email.value).toBe('');
+  it.each(EMAIL_SAMPLES)('uses the server address rule for %s and keeps rejected input', (raw, expected) => {
+    const d = dom(), c = context();
+    const tab = mountAccountTab(d.root, c.ctx); tab.render();
+    const email = d.get('account-email'); email.value = raw;
+    d.get('account-form').fire('submit');
+    if (expected === null) {
+      expect(c.actions.requestLink).not.toHaveBeenCalled();
+      expect(d.get('account-status').innerHTML).toContain(t('account.status.email'));
+      expect(email.value).toBe(raw);
+    } else expect(c.actions.requestLink).toHaveBeenCalledWith(raw);
+  });
+  it('keeps the input after a server email rejection, then clears it only after a successful retry', async () => {
+    const d = dom(), c = context();
+    const replies = [replyOf(400, { error: 'email' }), replyOf(202, { status: 'sent' })];
+    const mem = memoryAccount(() => replies.shift()!);
+    const service = createAccountService({ requests: mem.for, changed: () => tab.render() });
+    c.ctx.account = { ...c.ctx.account!, view: service.view, actions: service };
+    const tab = mountAccountTab(d.root, c.ctx); tab.render();
+    const email = d.get('account-email'); email.value = 'player@example.com';
+    d.get('account-form').fire('submit');
+    expect(email.value).toBe('player@example.com');
+    await vi.waitFor(() => expect(service.view.status).toBe('email'));
+    expect(d.get('account-status').innerHTML).toContain(t('account.status.email'));
+    expect(email.value).toBe('player@example.com');
+    d.get('account-form').fire('submit');
+    await vi.waitFor(() => expect(email.value).toBe(''));
+    expect(service.view.status).toBe('sent');
+    expect(mem.requests).toHaveLength(2);
   });
   it('locks mutations during requests', () => {
     const d = dom(); const c = context({ ...guest, busy: true, pendingConfirmation: true });

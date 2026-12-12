@@ -37,6 +37,8 @@ export const frAccount = {
   "account.status.save-choice-pending.hint": "Termine le choix de sauvegarde, puis déconnecte-toi.",
   "account.status.error": "Ça n’a pas fonctionné",
   "account.status.error.hint": "Réessaie ou demande un nouveau lien.",
+  "account.status.email": "Vérifie ton adresse e-mail",
+  "account.status.email.hint": "Saisis une adresse comme player@example.com.",
   "account.status.invalid-link": "Lien de connexion expiré",
   "account.status.invalid-link.hint": "Ce lien a expiré ou a déjà servi. Demande un nouveau lien.",
   "account.status.wrong-browser": "Ouvre le bon navigateur",

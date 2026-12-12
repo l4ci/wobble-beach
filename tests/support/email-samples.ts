@@ -1,0 +1,20 @@
+/** Fixed expectations for the existing account route rule, shared by form and route tests. */
+export const EMAIL_SAMPLES: readonly [string, string | null][] = [
+  ['player@example.com', 'player@example.com'],
+  ['Player@EXAMPLE.COM', 'player@example.com'],
+  ["a!#$%&'*+/=?^_`{|}~-b@example.com", "a!#$%&'*+/=?^_`{|}~-b@example.com"],
+  ['a.b+beach@sub.example.com', 'a.b+beach@sub.example.com'],
+  ['a@123.4', 'a@123.4'],
+  ['a'.repeat(64) + '@example.com', 'a'.repeat(64) + '@example.com'],
+  ['a@' + 'b'.repeat(63) + '.com', 'a@' + 'b'.repeat(63) + '.com'],
+  ['a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(61), 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(61)],
+  ['', null], ['player@localhost', null], ['a..b@example.com', null],
+  ['.a@example.com', null], ['a.@example.com', null], ['a@@example.com', null],
+  ['a@-example.com', null], ['a@example-.com', null], ['a@example..com', null],
+  ['a@example.com.', null], ['a@exa_mple.com', null], ['a b@example.com', null],
+  ['a@example.com\r\nBcc: other@example.com', null], ['a\u0000@example.com', null], ['a\u007f@example.com', null],
+  ['Player <a@example.com>', null], ['"a"@example.com', null], ['ä@example.com', null],
+  ['a@exämple.com', null], ['a'.repeat(65) + '@example.com', null],
+  ['a@' + 'b'.repeat(64) + '.com', null],
+  ['a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(62), null],
+];
