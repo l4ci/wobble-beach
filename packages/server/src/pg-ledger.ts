@@ -125,7 +125,7 @@ export const defaultLedgerError = (e: unknown): void => { console.error(`ledger 
  * row lock, so two closings of one ticket cannot both book. Lock order (`LOCK_ORDER` in pg-locks): the caller holds
  * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
  * order, before the savepoint, so two tickets of one profile book one after the other and a rolled-back booking keeps them (#2359). A seat already booked for this ticket is skipped; the unique
- * key (ticket, account, profile, source) is the last fence. The booking runs under a savepoint: a fault is reported and rolled back, the ticket
+ * key (ticket, account, profile, source) is the last fence. Any fault while taking the balance locks fails the transaction. The booking then runs under a savepoint: a fault is reported and rolled back, the ticket
  * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
  * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445, #1480): each
  * held seat books one `held` row and its balance row stays as it is; the other seat books as usual (`bookingsOf`).
