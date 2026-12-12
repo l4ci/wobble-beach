@@ -1410,6 +1410,7 @@ describe('1406 achievement claim through the profile service', () => {
     expect(S.stats[p.id]).toMatchObject({ gold: 170, goldEarned: 170, achClaims: { wins: 2 } });
     expect(await repo.loadStats(p.id)).toMatchObject({ gold: 170, achClaims: { wins: 2 } });
     expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ gain: 'achievement:medal', title: t('screens.ach.claimedTitle', { gold: 70 }) }));
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ merge: expect.objectContaining({ kind: `gold-credit:${p.id}`, amount: 70 }) }));
     expect(profileActions.claimAchievement('wins')).toBe(0);
     expect(S.stats[p.id].gold).toBe(170);
   });
@@ -1419,6 +1420,7 @@ describe('1406 achievement claim through the profile service', () => {
     expect(profileActions.claimAchievement('wins')).toBe(20);
     await afterToasts();
     expect(achToasts('goldearned')).toHaveLength(1);
+    expect(achToasts('goldearned')[0]).toMatchObject({ merge: { kind: `achievement-unlock:${p.id}` } });
     const rewardWord = t('screens.ach.rewardReady', { gold: 1 }).split(':')[0]!;
     expect(achToasts('goldearned')[0]!.sub).not.toContain(rewardWord);
     expect(achToasts('goldearned')[0]!.note).toBeUndefined();

@@ -7,7 +7,7 @@ export const order = 12;
 export const caseDecls = [
   kase('stats-stats', 'stats', 'tabs-visible'),
   kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'),
-  kase('stats-achievements', 'achievements', 'tab-switch'),
+  kase('stats-achievements', 'achievements', 'tab-switch', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
   kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'),
   kase('stats-achievement-no-gold', 'no-gold', 'mixed-gold', 'unpaid-gold', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'),
   kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'unpaid', 'claimed', 'claim-focus', 'pause-no-claim'),

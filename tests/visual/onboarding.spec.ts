@@ -55,6 +55,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#ob-lang')).toBeHidden();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Final name');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Final name');
@@ -109,6 +110,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(profilesBefore);
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#ob-lang')).toBeHidden();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.color)).toBe('Gelb');
   await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
 });
@@ -194,6 +196,18 @@ test('Escape and pad B go back from the profile and login views and do nothing o
   await expect(page.locator('#m-onboard')).toBeVisible();
   await padB();
   await startShown();
+  // Pad up from the start action reaches the shared language dropdown above the card (#2318).
+  await page.locator('#ob-new').focus();
+  await page.evaluate(async () => {
+    const pad = (window as unknown as { onboardPad: { buttons: { pressed: boolean; value: number }[] } }).onboardPad;
+    const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    pad.buttons[12] = { pressed: true, value: 1 }; await frames();
+    pad.buttons[12] = { pressed: false, value: 0 }; await frames();
+  });
+  await expect(page.locator('#ob-lang')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#ob-lang')).toBeFocused();
 
   await page.click('#ob-new');
   await expect(page.locator('#ob-profile')).toBeVisible();
@@ -237,7 +251,7 @@ test('start explains the game, translates the brand and carries language into th
   await expect(page.locator('#m-onboard')).toHaveAccessibleName('Wobble Beach');
   const card = (await page.locator('#cardwrap').boundingBox())!;
   expect(Math.abs(card.x + card.width / 2 - page.viewportSize()!.width / 2), 'start card is centred (#2166)').toBeLessThanOrEqual(1);
-  for (const selector of ['#ob-start-lang', '#ob-new', '#ob-login']) {
+  for (const selector of ['#ob-lang', '#ob-new', '#ob-login']) {
     await page.locator(selector).scrollIntoViewIfNeeded();
     const box = (await page.locator(selector).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -247,21 +261,22 @@ test('start explains the game, translates the brand and carries language into th
   }
   const tagline = page.locator('#m-main-tagline');
   await expect(tagline).toHaveText('nur für erfahrene LAN-Gamer');
-  await page.locator('#ob-start-lang').selectOption('en');
+  await page.locator('#ob-lang').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#ob-start-lang')).toHaveValue('en');
+  await expect(page.locator('#ob-lang')).toHaveValue('en');
   await expect(page.locator('#ob-explanation')).toContainText('Beach volleyball');
   await expect(page.locator('#ob-new')).toHaveText('Play now');
   await expect(page.locator('#ob-login')).toHaveText('Already have an account - login');
   await expect(tagline).toHaveText('only for experienced LAN gamers');
-  await expect(page.locator('label[for="ob-start-lang"]')).toHaveText('Language');
+  await expect(page.locator('#ob-lang')).toHaveAccessibleName('Language');
+  await expect(page.locator('label[for="ob-lang"]')).toHaveCount(0);
   await page.click('#ob-new');
   await expect(page.locator('#ob-lang')).toHaveValue('en');
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await page.locator('#ob-lang').selectOption('de');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.click('#ob-back');
-  await expect(page.locator('#ob-start-lang')).toHaveValue('de');
+  await expect(page.locator('#ob-lang')).toHaveValue('de');
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await page.click('#ob-login');
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
@@ -270,6 +285,7 @@ test('start explains the game, translates the brand and carries language into th
   await page.fill('#ob-name', 'Brand position');
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#ob-lang')).toBeHidden();
   await finishAnimations(page);   // the brand flies in after the profile is made
   // The home brand appears only after onboarding (#2166); it must stay whole and on screen.
   const home = await brandInk(page), viewport = page.viewportSize()!;
@@ -293,10 +309,10 @@ for (const { width, height, tag } of [
     await expect(page.locator('#ob-new')).toBeVisible();
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
     for (const lang of ['en', 'de']) {
-      await page.locator('#ob-start-lang').selectOption(lang);
+      await page.locator('#ob-lang').selectOption(lang);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       expect(await page.locator('#cardwrap').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-      for (const selector of ['#ob-start-lang', '#ob-new', '#ob-login']) {
+      for (const selector of ['#ob-lang', '#ob-new', '#ob-login']) {
         const control = page.locator(selector);
         await control.scrollIntoViewIfNeeded();
         const box = (await control.boundingBox())!;
@@ -357,6 +373,7 @@ for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null
       await expect(page.locator('#ob-country option').first()).toHaveAttribute('value', 'XX');   // "no country" first, then by name
       await page.click('#ob-go'); await dismissFullscreenOffer(page);
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#ob-lang')).toBeHidden();
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
       const badge = page.locator('#m-news-badge');
       if (await badge.isVisible()) await expect(badge).toHaveText('1');

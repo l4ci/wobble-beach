@@ -29,7 +29,8 @@ test('tournament bracket displays popups before the tournament ends @desktop @mo
   await expect(page.locator('#tour')).toBeVisible();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await notify(page, 1);
-  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .tt')).toContainText('×2');
   await expect(page.locator('#toast')).toBeVisible();
   await page.evaluate(() => window.__tick(241));
   await expect(page.locator('#toast .toast-item')).toHaveCount(0);
@@ -81,9 +82,10 @@ test('court defers queued popups during a rally and restarts the lifetime after 
   await notify(page, 1); await page.evaluate(() => window.__tick(600));
   await expect(page.locator('#toast')).toBeHidden();
   await page.locator('#menubtn').click(); await page.evaluate(() => window.__tick(1));
-  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .tt')).toContainText('×2');
   await expect(page.locator('#toast')).toBeVisible();
-  await page.evaluate(() => window.__tick(230)); await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await page.evaluate(() => window.__tick(230)); await expect(page.locator('#toast .toast-item')).toHaveCount(1);
   await page.evaluate(() => window.__tick(12)); await expect(page.locator('#toast .toast-item')).toHaveCount(0);
 });
 

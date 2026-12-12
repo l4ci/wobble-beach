@@ -18,7 +18,9 @@ export type ToastIconId = GainIconId | NoticeIconId;
 /** `show` is evaluated when a slot opens, and again when the UI context changes (Purist). */
 /** `note` is an optional third line, so a long `sub` never pushes it out of the fixed toast width (#1406 reward line). */
 /** `open`: a tap also does what the toast offers: opens the place it is about (the invite tab, #1703) or claims a finished quest's gold (#2162); it closes the toast either way. */
-interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; open?: () => void }
+/** Stable semantic event kind, independent of icon or translated copy; numeric gains supply their existing title formatter. */
+interface ToastMerge { kind: string; amount?: number; title?: (amount: number) => string }
+interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; open?: () => void; merge?: ToastMerge }
 /** A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715). */
 export interface GainToast extends ToastCopy { gain: GainIconId }
 /** A toast that reports no gain: an error, a warning or a plain notice. */
@@ -35,40 +37,93 @@ export function takeNext(queue: ToastMsg[]): ToastMsg | undefined {
   return undefined;
 }
 
-/** Browser-independent slot ownership; timers belong to ui/, never the simulation. */
+/** Untagged notices merge only when their original copy and icon agree. Reward callers declare their event kind. */
+const toastKind = (msg: ToastMsg): string => typeof msg === 'string' ? JSON.stringify(['text', msg])
+  : msg.merge ? JSON.stringify(['event', msg.merge.kind]) : JSON.stringify(['notice', toastIcon(msg), msg.title]);
+/** Pure presentation of one same-kind group. Originals remain intact for individual visibility, actions and close handles. */
+export function mergeToastMessages(messages: readonly ToastMsg[]): ToastMsg | undefined {
+  const first = messages[0];
+  if (messages.length < 2) return first;
+  if (typeof first === 'string') return `${first} ×${messages.length}`;
+  const copies = messages.filter((msg): msg is GainToast | NoticeToast => typeof msg !== 'string');
+  const sum = first.merge?.title && copies.every(msg => msg.merge?.amount !== undefined)
+    ? copies.reduce((total, msg) => total + msg.merge!.amount!, 0) : undefined;
+  const join = (values: (string | undefined)[]) => [...new Set(values.filter(Boolean))].join(' · ');
+  return {
+    ...first,
+    title: sum !== undefined ? first.merge!.title!(sum) : `${first.title} ×${messages.length}`,
+    sub: join(copies.map(msg => sum === undefined && msg.title !== first.title ? join([msg.title, msg.sub]) : msg.sub)),
+    note: join(copies.map(msg => msg.note)) || undefined,
+    merge: sum === undefined ? first.merge : { ...first.merge!, amount: sum },
+    show: () => messages.some(eligible),
+    open: copies.some(msg => msg.open) ? () => { for (const msg of copies) if (eligible(msg)) msg.open?.(); } : undefined,
+  };
+}
+
+/** Browser-independent slot ownership; show also updates an existing id without replacing its focused button. */
 export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide: (id: number) => void) {
-  const pending: ToastMsg[] = [];
-  const active = new Map<number, { msg: ToastMsg; timer?: ReturnType<typeof setTimeout> }>();
+  interface Member { msg: ToastMsg }
+  interface Entry { kind: string; members: Member[]; restarted: boolean; timer?: ReturnType<typeof setTimeout> }
+  const pending: Entry[] = [], active = new Map<number, Entry>();
   let serial = 0, paused = false, limit = TOAST_LIMIT;
   function arm(id: number): void {
-    const entry = active.get(id)!;
-    entry.timer = setTimeout(() => dismiss(id), TOAST_DURATION_MS);
+    active.get(id)!.timer = setTimeout(() => dismiss(id), TOAST_DURATION_MS);
   }
   function remove(id: number): void {
     const entry = active.get(id); if (!entry) return;
     clearTimeout(entry.timer); active.delete(id); hide(id);
   }
+  function paint(id: number, entry: Entry): void { show(id, mergeToastMessages(entry.members.map(member => member.msg))!); }
   function fill(): void {
     while (!paused && active.size < limit) {
-      const msg = takeNext(pending); if (msg === undefined) break;
-      const id = ++serial; active.set(id, { msg }); show(id, msg); arm(id);
+      const entry = pending.shift(); if (!entry) break;
+      entry.members = entry.members.filter(member => eligible(member.msg));
+      if (!entry.members.length) continue;
+      const id = ++serial; active.set(id, entry); paint(id, entry); arm(id);
     }
   }
   function dismiss(id: number): void { remove(id); fill(); }
   function refresh(): void {
-    for (const [id, entry] of active) if (!eligible(entry.msg)) remove(id);
+    for (const [id, entry] of active) {
+      const live = entry.members.filter(member => eligible(member.msg));
+      if (!live.length) remove(id);
+      else if (live.length !== entry.members.length) { entry.members = live; paint(id, entry); }
+    }
     fill();
   }
   return {
-    /** Queues `msg`; the returned close hides it when shown, or drops it while it waits. */
+    /** Each close handle still owns only its original event, even after it merges. */
     push(msg: ToastMsg): () => void {
-      pending.push(msg); refresh();
-      // Preserve visible messages; a burst retains only the newest waiting notices.
+      const member = { msg }, kind = toastKind(msg);
+      const visible = [...active].find(([, entry]) => entry.kind === kind);
+      const entry = visible?.[1] ?? pending.find(entry => entry.kind === kind);
+      if (entry) {
+        entry.members.push(member);
+        if (visible && eligible(msg)) {
+          const [id] = visible;
+          entry.members = entry.members.filter(member => eligible(member.msg));
+          paint(id, entry);
+          if (!entry.restarted) {
+            entry.restarted = true;
+            if (!paused) { clearTimeout(entry.timer); arm(id); }
+          }
+        }
+      } else pending.push({ kind, members: [member], restarted: false });
+      refresh();
+      // Preserve visible messages; a burst retains only the newest waiting groups.
       pending.splice(0, Math.max(0, pending.length - TOAST_PENDING_LIMIT));
       return () => {
-        const waiting = pending.indexOf(msg);
-        if (waiting >= 0) { pending.splice(waiting, 1); return; }
-        for (const [id, entry] of active) if (entry.msg === msg) { dismiss(id); return; }
+        const waiting = pending.find(entry => entry.members.includes(member));
+        if (waiting) {
+          waiting.members.splice(waiting.members.indexOf(member), 1);
+          if (!waiting.members.length) pending.splice(pending.indexOf(waiting), 1);
+          return;
+        }
+        for (const [id, entry] of active) if (entry.members.includes(member)) {
+          entry.members.splice(entry.members.indexOf(member), 1);
+          if (!entry.members.length) remove(id); else paint(id, entry);
+          refresh(); return;
+        }
       };
     },
     dismiss, refresh,
@@ -89,7 +144,7 @@ export function createToastQueue(show: (id: number, msg: ToastMsg) => void, hide
 type ToastPresenter = ReturnType<typeof createToastQueue> & { holdTimers(presentation?: boolean): () => void };
 let queue: ToastPresenter | undefined;
 function mountQueue(): ToastPresenter {
-  const root = $('toast'), nodes = new Map<number, HTMLButtonElement>();
+  const root = $('toast'), nodes = new Map<number, HTMLButtonElement>(), displayed = new Map<number, ToastMsg>();
   let timerHolds = 0, presentationHolds = 0;
   const contextIds = ['menu', 'tour', 'gameover', 'online-end', 'save-conflict'], resultIds = ['gameover', 'online-end'];
   const shown = (id: string): boolean => {
@@ -106,24 +161,29 @@ function mountQueue(): ToastPresenter {
   };
   const controller = createToastQueue((id, msg) => {
     const structured = typeof msg !== 'string', title = structured ? msg.title : msg, sub = structured ? msg.sub : '', note = structured ? msg.note ?? '' : '';
-    const button = document.createElement('button'); button.type = 'button';
+    const fresh = !nodes.has(id);
+    const button = nodes.get(id) ?? document.createElement('button'); button.type = 'button';
+    displayed.set(id, msg);
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;
     button.title = [title, sub, note].filter(Boolean).join(' · ');
     button.setAttribute('aria-label', `${button.title}. ${t('screens.common.close')}`);
     button.innerHTML = `<span class="ic" aria-hidden="true">${icon(toastIcon(msg), drawings)}</span><span class="toast-copy"><span class="tt">${esc(title)}</span>${sub ? `<span class="ts">${esc(sub)}</span>` : ''}${note ? `<span class="ts tn">${esc(note)}</span>` : ''}</span><span class="toast-close" aria-hidden="true">×</span>`;
     // Native activation belongs to this button, not the menu primary action or the next round.
-    button.addEventListener('keydown', event => {
-      if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
-    });
-    button.addEventListener('focus', event => {
-      const previous = event.relatedTarget;
-      if (previous instanceof HTMLElement && previous !== document.body && !root.contains(previous)) returnFocus = previous;
-    });
-    button.addEventListener('click', () => { controller.dismiss(id); if (structured) msg.open?.(); });
-    nodes.set(id, button); root.append(button); update();
+    if (fresh) {
+      button.addEventListener('keydown', event => {
+        if (['Enter', 'NumpadEnter', 'Space'].includes(event.code)) event.stopPropagation();
+      });
+      button.addEventListener('focus', event => {
+        const previous = event.relatedTarget;
+        if (previous instanceof HTMLElement && previous !== document.body && !root.contains(previous)) returnFocus = previous;
+      });
+      button.addEventListener('click', () => { const current = displayed.get(id); controller.dismiss(id); if (current && typeof current !== 'string') current.open?.(); });
+      nodes.set(id, button); root.append(button);
+    }
+    update();
   }, id => {
     const button = nodes.get(id), focused = document.activeElement === button;
-    button?.remove(); nodes.delete(id); update();
+    button?.remove(); nodes.delete(id); displayed.delete(id); update();
     // Wait for the queue to fill the released slot. Timer, tap and suppression share this path.
     if (focused) queueMicrotask(() => {
       if (document.activeElement !== document.body) return;
@@ -175,6 +235,8 @@ export function holdToastTimers(): () => void { return (queue ??= mountQueue()).
 /** Hide notifications and preserve their queue and reading time until this presentation ends. */
 export function holdToastPresentation(): () => void { return (queue ??= mountQueue()).holdTimers(true); }
 export function toast(msg: ToastMsg): void { (queue ??= mountQueue()).push(msg); }
+/** Recheck feature-dependent eligibility without mounting a queue or hiding unrelated notices. */
+export function refreshToasts(): void { queue?.refresh(); }
 /**
  * A toast about the screen just shown (#2160): it closes after its reading time, or at the first change that hides
  * `screen` (another screen, a match start), so it never waits over a later screen and its title.
