@@ -7,6 +7,7 @@ import { DeletionPendingError } from '../src/deletion-store';
 import { input, limits, ok, ticket } from './ledger-contract';
 import { profileBody } from './quest-fixtures';
 import { contractSuite } from './contract-guard';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 
 /**
  * The referral payout (#1703) on memory (referral.test.ts) and PostgreSQL (referral.int.test.ts), #1820: a pending deletion
@@ -53,11 +54,11 @@ export function referralPayoutContract(name: string, make: () => Promise<PayoutR
         await link(invitee, guest, ['p1']);
         return { inviter, invitee };
       };
-      /** Settles one bot ticket of the invitee at `at`, with the store's clock a day later. */
-      const play = async (proof: AccountProof, at: number): Promise<void> => {
+      /** Settles one bot ticket of the invitee at `at` (a career match against `career` when given), with the store's clock a day later. */
+      const play = async (proof: AccountProof, at: number, career?: string): Promise<void> => {
         const dev = devices.get(proof.accountId)!, id = `t${++tickets}`;
         setClock(at + DAY);
-        await store.matches.issue(proof, dev, { ...ticket(id, 'bot', 'p1'), issuedAt: at - 1000, expiresAt: at + 1e7 }, limits);
+        expect(await store.matches.issue(proof, dev, { ...ticket(id, 'bot', 'p1'), issuedAt: at - 1000, expiresAt: at + 1e7, ...(career ? { career } : {}) }, limits)).toMatchObject({ kind: 'ok' });
         await store.matches.commit(proof, dev, id, input(1, ok(id), { now: at }));
       };
       /** Halts the real deletion path after its fence: the account's deletion stays pending. */
@@ -92,6 +93,15 @@ export function referralPayoutContract(name: string, make: () => Promise<PayoutR
       const at = T0 + GAMES * 1000;
       expect(await r.referralRows(inviter.accountId)).toMatchObject([{ gold: GOLD, bookedAt: at }]);
       expect(await r.referralRows(invitee.accountId)).toMatchObject([{ gold: GOLD, bookedAt: at }]);
+    });
+
+    it('2239 the counted match pays the referral last in its closing: after its match, streak and career rows, in both stores', async () => {
+      const r = await setup(), { invitee } = await r.bound();
+      for (let i = 1; i < GAMES; i++) await r.play(invitee, T0 + i * 1000);
+      await r.play(invitee, T0 + GAMES * 1000, CAREER_OPPONENTS[0]!.id);
+      const sources = (await r.store.ledger.entries(invitee.accountId)).map(e => e.source);
+      // The counted match's own booking (its match row and the streak bonus of the third win), its career gold, then the reward.
+      expect(sources.slice(sources.lastIndexOf('match'))).toEqual(['match', 'streak', 'career', 'referral']);
     });
 
     it('books nothing when the inviter deletion is pending at the counted match', async () => {
