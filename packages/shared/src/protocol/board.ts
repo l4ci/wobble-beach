@@ -63,9 +63,12 @@ export const isBoardVisibility: Check<BoardVisibility> = (v): v is BoardVisibili
  * `look` (#2325 T2): the look as stored, without the items the profile does not own; null without one. Optional on the wire, so
  * a reply from a server before it still reads.
  * `visibility` (#2325 T3) is the owner's choice; `hidden` mirrors it (`private`) for clients from before T3 and goes in a later release.
+ * Optional on the wire, so a reply from a server before T3 still reads: `visibilityOf` falls back to `hidden`.
  */
-export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null }
-export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, visibility: isBoardVisibility, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
+export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility?: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null }
+export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, visibility: opt(isBoardVisibility), countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
+/** The entry's visibility; a reply from a server before #2325 T3 has only `hidden`. */
+export const visibilityOf = (e: Pick<BoardEntry, 'hidden' | 'visibility'>): BoardVisibility => e.visibility ?? (e.hidden ? 'private' : 'public');
 /** The 409 body of `PUT /account/board-entry` for a country change inside the lock: nothing of the write is kept (#1699). */
 export interface BoardCountryLocked { error: 'country-locked'; countryChangeAt: number }
 export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryLocked>({ error: lit('country-locked'), countryChangeAt: int(0) });

@@ -1,4 +1,4 @@
-import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type BoardVisibility, type ProfileLook } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type BoardVisibility, type ProfileLook, visibilityOf } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
@@ -136,7 +136,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
   return {
     view: () => {
       if (!active()) return { status: 'off', visibility: 'public', boardProfileId: null, saving: false, countryChangeAt: null };
-      return { status, visibility: confirmed?.visibility ?? 'public', boardProfileId: target()?.profile.id ?? null, saving: saving > 0, countryChangeAt: confirmed?.countryChangeAt ?? null };
+      return { status, visibility: confirmed ? visibilityOf(confirmed) : 'public', boardProfileId: target()?.profile.id ?? null, saving: saving > 0, countryChangeAt: confirmed?.countryChangeAt ?? null };
     },
     sync() {
       if (running) { again = true; return running; }

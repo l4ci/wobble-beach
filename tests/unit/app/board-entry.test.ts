@@ -9,7 +9,7 @@ const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: '
 const LOOK = { skin: 'bumps', parts: [] as string[], color: 'Orange', ball: 'ball:logo' };
 const profile = (id: string, name: string, country = 'DE'): Profile => ({ id, name, country, skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'ball:logo' } as unknown as Profile);
 type Look = typeof LOOK;
-type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility: 'public' | 'private'; countryChangeAt: number | null; look?: Look | null };
+type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility?: 'public' | 'private'; countryChangeAt: number | null; look?: Look | null };
 
 /** A fake account API: one stored entry, the visibility owned by the server, requests recorded. */
 /** `lock`: the server refuses every country change with 409 country-locked and this date (#1699). `trim`: what the server keeps of a published look (ownership, #2325 T2). */
@@ -140,6 +140,11 @@ describe('board entry service', () => {
     expect(r.puts()[0].body).not.toHaveProperty('hidden');
     expect(r.puts()[0].body).not.toHaveProperty('visibility');
     expect(r.svc.view().visibility).toBe('private');
+  });
+  it.each([[true, 'private'], [false, 'public']] as const)('reads a reply without visibility from a server before #2325 T3 (hidden %s) as %s', async (hidden, visibility) => {
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden, countryChangeAt: null, look: LOOK } });
+    await r.svc.sync();
+    expect(r.svc.view()).toMatchObject({ status: 'ready', visibility });
   });
   it('setVisibility writes the visibility route and updates the view; a failure keeps the old value and rejects', async () => {
     const r = rig();
