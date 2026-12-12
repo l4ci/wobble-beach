@@ -3,7 +3,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
 import { economyLive } from '../economy-cutover';
-import { fenceCollection, profileIdsOf, profileViews, viewsOf, type ProfileView } from '../economy-fence';
+import { namedProfileIds } from '../account-save-view';
+import { fenceCollection, profileViews, viewsOf, type ProfileView } from '../economy-fence';
 import { authenticate } from '../http/auth';
 import { QuotaError } from '../store';
 const revision=(value:unknown):value is number=>Number.isSafeInteger(value)&&Number(value)>=0;
@@ -25,7 +26,7 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
  /** While the economy is live (#1347 T2): the server's view of the profiles in `collections`; null when not live, without reading them. */
  async function liveViews(proof:AccountProof,collections:()=>Promise<unknown[]>):Promise<ViewOf|null> {
   if(!(await economyLive(deps)))return null;
-  return viewsOf(await profileViews(deps.store,proof.accountId,(await collections()).flatMap(profileIdsOf)));
+  return viewsOf(await profileViews(deps.store,proof.accountId,(await collections()).flatMap(namedProfileIds)));
  }
  /** The store's fence: every collection a write path keeps, the stored one of a select `account` included, fenced and checked again. */
  // `keepHigherCareer`: the save choice of a kept local save keeps its higher career step (#1725); no other path does.

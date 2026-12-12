@@ -1,6 +1,7 @@
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection, type ProtectedProfileField } from '@wobble/shared';
 import { clampCareerStep, defaultSkinRef, FREE_ITEMS, LEGACY_MILESTONE_LEVELS, levelFor, milestoneItemsUpTo } from '@wobble/shared/match';
 import { claimOf } from './achievement-claims';
+import { profileIdOf } from './account-save-view';
 import { AccountSaveError } from './account-save-store';
 import { EMPTY_BALANCE } from './ledger';
 import type { MatchStore } from './match-store';
@@ -22,11 +23,8 @@ const ABSENT_MEANS: Partial<Record<ProtectedProfileField, (v: ProfileView[Protec
   goldEarned: v => v === 0, rewardStreak: v => v === 0, rewardLevel: v => v === 1, achClaims: v => v !== undefined && Object.keys(v).length === 0, careerStep: v => v === 0, firstWinGold: v => v !== true,
 };
 const STATS_FIELDS = PROTECTED_PROFILE_FIELDS.filter(k => k !== 'inventory');
-const DOC_KEY = /^(profile|stats):(.+)$/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The profile id of a `profile:<id>` or `stats:<id>` key; null for any other document. */
-export const profileIdOf = (key: unknown): string | null => typeof key === 'string' ? DOC_KEY.exec(key)?.[2] ?? null : null;
 
 /**
  * The collection with the server's view in every protected field: `inventory` of each `profile:<id>` (with the milestone items
@@ -84,10 +82,6 @@ function fencedInventory(sent: unknown, view: ProfileView): string[] {
   const granted = Array.isArray(sent) ? sent.filter((id): id is string => typeof id === 'string' && earned.has(id)) : [];
   return [...new Set([...view.inventory, ...granted])];
 }
-
-/** Profile ids of a request body or stored collection, for `profileViews`; anything that is no document is skipped. */
-export const profileIdsOf = (collection: unknown): string[] =>
-  Array.isArray(collection) ? collection.flatMap(d => { const id = isRecord(d) ? profileIdOf(d.key) : null; return id === null ? [] : [id]; }) : [];
 
 /**
  * The server's view of each profile: gold, XP and owned items from the economy read (`profileEconomy`, the numbers

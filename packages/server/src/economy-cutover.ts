@@ -1,5 +1,6 @@
 import type { MatchConfig } from './config';
 import type { AccountCollection } from '@wobble/shared';
+import { liveProfiles } from './account-save-view';
 import { baselineOf, type AchievementBaseline } from './achievement-progress';
 import { describeError } from './error-log';
 import type { MemoryCutoverBook } from './ledger';
@@ -36,10 +37,6 @@ export interface EconomyCutoverStore {
   /** The profile's opening in the open epoch; null without one (a profile first seen later, or no open epoch). */
   opening(accountId: string, profileId: string): Promise<Opening | null>;
 }
-
-/** The profiles a save holds: every `profile:<id>` document that is not a tombstone (`holdsProfile`). */
-export const liveProfiles = (collection: AccountCollection): string[] =>
-  collection.flatMap(d => (d.key.startsWith('profile:') && d.body !== null ? [d.key.slice('profile:'.length)] : []));
 
 /**
  * One profile's opening from the stored save, read as the client reads it (`baselineOf`: the stats through the client's codec,
