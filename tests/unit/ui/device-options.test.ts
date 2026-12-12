@@ -5,7 +5,8 @@ import { INPUT_ORDER, type InputCapabilities } from '../../../src/profile/input-
 import type { Device } from '../../../src/config/types';
 
 const environment = (caps: InputCapabilities, gamepads = 1) => ({
-  ...caps, deviceEnv: () => ({ gamepads, coarseOnly: !caps.hasFine, shortSide: 800 }),
+  ...caps, hasGamepadApi: caps.hasGamepadApi ?? true,
+  deviceEnv: () => ({ gamepads, coarseOnly: !caps.hasFine, shortSide: 800 }),
 });
 const choices = (caps: InputCapabilities, selected: Device, gamepads = 1) => {
   const ctx = environment(caps, gamepads);
