@@ -97,6 +97,9 @@ describe('legal pages', () => {
       expect(board).toMatch(/„Privat“[\s\S]*wie eine unbekannte Adresse/);
       expect(online).toContain('öffentliche ID');
       expect(replays).toContain('öffentliche ID');
+      // Private does not stop the sending (maintainer decision on #2365, option 2).
+      expect(online).toMatch(/„Privat“[\s\S]*trotzdem mitgeschickt/);
+      expect(replays).toMatch(/private Profile[\s\S]*„Öffentlich“, führen auch ältere Wiederholungen zu deinem Profil[\s\S]*nicht nachträglich entfernen/);
       expect(deleted).toMatch(/öffentlichen? ID[\s\S]*Aussehen[\s\S]*nicht gefunden/);
       expect(board).not.toContain('dein Aussehen im Spiel zeigt die Rangliste nicht');
     } else {
@@ -105,6 +108,8 @@ describe('legal pages', () => {
       expect(board).toMatch(/“Private”[\s\S]*like an unknown address/);
       expect(online).toContain('public ID');
       expect(replays).toContain('public ID');
+      expect(online).toMatch(/“Private”: the public ID is sent all the same/);
+      expect(replays).toMatch(/private profiles[\s\S]*“Public”, older replays lead to your profile too[\s\S]*cannot be removed afterwards/);
       expect(deleted).toMatch(/public ID[\s\S]*look[\s\S]*not found/);
       expect(board).not.toContain('or your look in the game');
     }

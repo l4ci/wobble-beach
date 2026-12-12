@@ -108,7 +108,7 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Ma
 
 Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
 
-Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, Stufe und Aussehen deines Profils. Bist du angemeldet und spielst du mit dem Profil deines Ranglisteneintrags, schickt es auch die öffentliche ID deines Profils mit (Abschnitt 7). Damit verlinkt die Wiederholung deines Gegners deinen Namen auf dein öffentliches Profil.
+Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, Stufe und Aussehen deines Profils. Bist du angemeldet und spielst du mit dem Profil deines Ranglisteneintrags, schickt es auch die öffentliche ID deines Profils mit (Abschnitt 7). Damit verlinkt die Wiederholung deines Gegners deinen Namen auf dein öffentliches Profil. Das gilt auch, wenn dein Profil auf „Privat“ steht: Die öffentliche ID wird trotzdem mitgeschickt.
 
 Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
 
@@ -136,7 +136,7 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem Link kann sie ansehen. Der Link hängt an keinem Konto. Sie enthält die Profilnamen und das Aussehen der beteiligten Spieler. Der Server speichert sie 30 Tage, danach wird sie gelöscht.
 
-Neu aufgenommene Wiederholungen enthalten außerdem die öffentliche ID jedes Spielers, der angemeldet mit dem Profil seines Ranglisteneintrags spielt (Abschnitt 7). Sein Name verlinkt dann auf sein öffentliches Profil. Ist das Profil privat oder das Konto gelöscht, zeigt der Link „nicht gefunden“. Eine Wiederholung enthält keine E-Mail-Adresse, keine Konto-ID und keine Profil-ID.
+Neu aufgenommene Wiederholungen enthalten außerdem die öffentliche ID jedes Spielers, der angemeldet mit dem Profil seines Ranglisteneintrags spielt (Abschnitt 7). Sein Name verlinkt dann auf sein öffentliches Profil. Ist das Profil privat oder das Konto gelöscht, zeigt der Link „nicht gefunden“. Das gilt auch für private Profile: Die Wiederholung speichert die öffentliche ID, ihr Link zeigt aber „nicht gefunden“. Stellst du dein Profil später auf „Öffentlich“, führen auch ältere Wiederholungen zu deinem Profil. Aus Wiederholungen anderer Spieler lässt sich die ID nicht nachträglich entfernen. Eine Wiederholung enthält keine E-Mail-Adresse, keine Konto-ID und keine Profil-ID.
 
 Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in deinem Konto. Sie werden mit dem Konto gelöscht.
 
