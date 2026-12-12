@@ -47,6 +47,8 @@ export function createGamepad(
   let owner: [number | null, number | null] = [null, null];   // pad index per side
   let active = false;
   const menuHeld = new Map<number, MenuHeld>();
+  /** Buttons held per pad at the last poll, for `host.padPress`. */
+  const buttonsHeld = new Map<number, boolean[]>();
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
   let capture: Capture | null = null;
@@ -73,6 +75,17 @@ export function createGamepad(
       if (ix === BTN_BACK) c.onCancel(); else c.onButton(ix);
       return;
     }
+  }
+  /** True when any button of any live pad went down since the last poll. A pad first seen with a button down counts: browsers reveal a pad on a press. */
+  function freshPress(live: Map<number, Gamepad>): boolean {
+    let fresh = false;
+    for (const ix of buttonsHeld.keys()) if (!live.has(ix)) buttonsHeld.delete(ix);
+    for (const p of live.values()) {
+      const now = Array.prototype.map.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed) as boolean[], before = buttonsHeld.get(p.index);
+      if (now.some((down, i) => down && !before?.[i])) fresh = true;
+      buttonsHeld.set(p.index, now);
+    }
+    return fresh;
   }
   function dropMenu(i: number, cancel: boolean): void {
     if (!padHeld[i]) return;
@@ -118,6 +131,7 @@ export function createGamepad(
   function poll(): void {
     const live = livePads();
     const menuOpen = host.menuOpen(), action = readMenu(live, menuOpen);
+    if (freshPress(live)) host.padPress?.();
     const gone = order.filter(ix => !live.has(ix));
     order = order.filter(ix => live.has(ix));
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);
