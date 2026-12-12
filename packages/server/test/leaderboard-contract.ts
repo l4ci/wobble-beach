@@ -59,12 +59,12 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const listed = await rated(f, 'listed', 1100, 4);
       const noEntry = await rated(f, 'noentry', 1300, 2, null);
       const hidden = await rated(f, 'hidden', 1200, 12);
-      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
+      await f.store.boardEntries.setVisibility(hidden.proof, hidden.device, 'private');
       // An entry without a rating, and a hide-me row without a published entry: neither is listed.
       const unrated = await account(f, 'unrated');
       await f.store.boardEntries.publish(unrated.proof, unrated.device, write(unrated, 'unrated'));
       const hiddenOnly = await rated(f, 'hiddenonly', 1400, 3, null);
-      await f.store.boardEntries.setHidden(hiddenOnly.proof, hiddenOnly.device, true);
+      await f.store.boardEntries.setVisibility(hiddenOnly.proof, hiddenOnly.device, 'private');
 
       const board = await read(f, me);
       expect(isLeaderboardReply(board)).toBe(true);
@@ -77,7 +77,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect((await read(f, unrated)).me).toEqual({ state: 'unrated' });
       // AC-3: hiding keeps the rating; turning hide-me off lists the account again with it.
       expect(await f.store.ratings.read(hidden.proof, hidden.device)).toEqual({ rating: 1200, games: 12 });
-      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, false);
+      await f.store.boardEntries.setVisibility(hidden.proof, hidden.device, 'public');
       expect(names(await read(f, me))).toEqual(['hidden', 'listed']);
       leaksNothing(board, [me, listed, noEntry, hidden, unrated, hiddenOnly]);
     });
@@ -120,7 +120,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const f = await make(), me = harnessSeat(f);
       for (let i = 0; i < LEADERBOARD_TOP + 1; i++) await rated(f, `p${i}`, 2000 - i, 15);
       const hidden = await rated(f, 'hiddenhigh', 5000, 15);
-      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
+      await f.store.boardEntries.setVisibility(hidden.proof, hidden.device, 'private');
       await rated(f, 'entryless', 4000, 15, null);
       await seed(f, me.proof.accountId, 1000, 15);
       await f.store.boardEntries.publish(me.proof, me.device, write(me, 'Me'));
@@ -195,7 +195,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
     it('1699 AC-11 inactive outranks hidden and no-entry, and says whether the account is hidden', async () => {
       const f = await make(), old = f.proof.now() - 31 * DAY;
       const hidden = await rated(f, 'hidden', 1200, 3);
-      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
+      await f.store.boardEntries.setVisibility(hidden.proof, hidden.device, 'private');
       await seed(f, hidden.proof.accountId, 1200, 3, old);
       const entryless = await rated(f, 'entryless', 1100, 12, null);
       await seed(f, entryless.proof.accountId, 1100, 12, old);
@@ -224,7 +224,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       await rated(f, 'at1', 1250, 12, 'at1', 'AT');
       await rated(f, 'fr1', 1100, 12, 'fr1', 'FR');
       const hid = await rated(f, 'hid', 1400, 12, 'hid', 'DE');
-      await f.store.boardEntries.setHidden(hid.proof, hid.device, true);
+      await f.store.boardEntries.setVisibility(hid.proof, hid.device, 'private');
       const idle = await rated(f, 'idle', 1500, 12, 'idle', 'DE');
       await seed(f, idle.proof.accountId, 1500, 12, f.proof.now() - 31 * DAY);
 
@@ -299,7 +299,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const view = async () => (await board.read(me.proof, me.device)).top.map(r => [r.rank, r.name, r.rating]);
       expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
       await seed(f, climber.proof.accountId, 1300, 4);
-      await f.store.boardEntries.setHidden(hider.proof, hider.device, true);
+      await f.store.boardEntries.setVisibility(hider.proof, hider.device, 'private');
       await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
       f.advance(LEADERBOARD_CACHE_MS - 1);
       expect(await view()).toEqual([[1, 'gone', 1200], [2, 'hider', 1100], [3, 'climber', 1000]]);
@@ -315,7 +315,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'ben', country: 'DE', rating: 1200, games: 12, provisional: false, you: true, publicId: PID } });
       expect(ben.top.map(r => [r.name, r.you])).toEqual([['ann', false], ['ben', true], ['cid', false]]);
       // An own change shows at once to its owner, placed among the others as cached; nobody else's read moves.
-      await f.store.boardEntries.setHidden(b.proof, b.device, true);
+      await f.store.boardEntries.setVisibility(b.proof, b.device, 'private');
       const hidden = await board.read(b.proof, b.device);
       expect(hidden.me).toEqual({ state: 'hidden', rating: 1200, games: 12, provisional: false });
       expect(hidden.top.map(r => [r.rank, r.name])).toEqual([[1, 'ann'], [2, 'cid']]);

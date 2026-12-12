@@ -1,7 +1,7 @@
 import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
 import { isIceReply } from './ice';
-import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
+import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
@@ -60,11 +60,13 @@ export const ROUTES = {
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
   accountReplayDelete: { method: 'DELETE', path: '/account/replays/:id' },
-  /** The signed-in account's own public board entry (profile id, name, flag, chosen, hidden). No e-mail, no account id. */
+  /** The signed-in account's own public board entry (profile id, name, flag, chosen, visibility). No e-mail, no account id. */
   boardEntryRead: { method: 'GET', path: '/account/board-entry', res: isBoardEntry },
-  /** Publishes profile id, name, flag and `chosen`; never touches `hidden`. 400 `invalid-board-entry` for a refused body. */
+  /** Publishes profile id, name, flag and `chosen`; never touches the visibility. 400 `invalid-board-entry` for a refused body. */
   boardEntryWrite: { method: 'PUT', path: '/account/board-entry', req: isBoardEntryWrite, res: isBoardEntry },
-  /** Sets only the server-owned `hidden` flag ("Hide me"); the same value on every device of the account. */
+  /** Sets only the server-owned visibility (#2325 T3, Public or Private); the same value on every device of the account. */
+  boardEntryVisibility: { method: 'PUT', path: '/account/board-entry/visibility', req: isBoardVisibilityWrite, res: isBoardEntry },
+  /** The visibility as clients from before #2325 T3 set it (`hidden: true` is private); goes in a later release. */
   boardEntryHidden: { method: 'PUT', path: '/account/board-entry/hidden', req: isBoardHiddenWrite, res: isBoardEntry },
   /** The signed-in account's Elo rating from verified ranked results (#1331): `{ rating, games, provisional }`, or `{ rating: null }` before its first rated game. */
   accountRating: { method: 'GET', path: '/account/rating', res: isAccountRating },

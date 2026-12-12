@@ -19,7 +19,7 @@ describe('2325 GET /profiles/:publicId', () => {
   const BOUGHT = ['spiky', 'antlers', 'color:Lila', 'ball:swirl'];
 
   /**
-   * ann (NL, 1500, 12 games), ben (DE, 1400, hidden) and cid (DE, unrated): their public ids come from the guest board and the store.
+   * ann (NL, 1500, 12 games), ben (DE, 1400, private) and cid (DE, unrated): their public ids come from the guest board and the store.
    * ann and cid publish `WORN`; ben publishes no look, as a client from before #2325 T2.
    */
   async function profiles() {
@@ -44,7 +44,7 @@ describe('2325 GET /profiles/:publicId', () => {
       }
       const look = name === 'ben' ? {} : { look: WORN };
       expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country, chosen: false, ...look } })).statusCode).toBe(200);
-      if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: a.headers, payload: { hidden: true } })).statusCode).toBe(200);
+      if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryVisibility.path, headers: a.headers, payload: { visibility: 'private' } })).statusCode).toBe(200);
     }
     const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;
     const publicIdOf = (name: string): string => entries.publicIdOf(ids[name]!)!;
@@ -88,7 +88,7 @@ describe('2325 GET /profiles/:publicId', () => {
 
   it('reads no look for an entry its client published without one (a client from before T2)', async () => {
     const p = await profiles();
-    expect((await p.app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: p.headers.ben!, payload: { hidden: false } })).statusCode).toBe(200);
+    expect((await p.app.inject({ method: 'PUT', url: ROUTES.boardEntryVisibility.path, headers: p.headers.ben!, payload: { visibility: 'public' } })).statusCode).toBe(200);
     const ben = await p.get(p.publicIdOf('ben'));
     expect(ben.statusCode).toBe(200);
     expect(ben.json<PublicProfile>().look).toBeNull();
@@ -106,13 +106,13 @@ describe('2325 GET /profiles/:publicId', () => {
     expect((await p.get(p.publicIdOf('cid'))).json<PublicProfile>().stats).toEqual(NO_STATS);
   });
 
-  it('answers a hidden profile exactly like an unknown id: same status, body and headers, one store read each', async () => {
+  it('#2325 T3 option (a): answers a private profile exactly like an unknown id: same status, body and headers, one store read each', async () => {
     const p = await profiles();
-    const hiddenId = p.publicIdOf('ben');
-    expect(isPublicId(hiddenId)).toBe(true);
+    const privateId = p.publicIdOf('ben');
+    expect(isPublicId(privateId)).toBe(true);
     const unknownId = 'A'.repeat(22);
     const before = p.storeReads();
-    const hidden = await p.get(hiddenId), unknown = await p.get(unknownId);
+    const hidden = await p.get(privateId), unknown = await p.get(unknownId);
     expect(p.storeReads() - before).toBe(2);
     for (const res of [hidden, unknown]) {
       expect(res.statusCode).toBe(404);

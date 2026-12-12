@@ -39,7 +39,8 @@ const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 // The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
 const boardSources = [...profileSources, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }];
 const boardObligations = [...profileObligations, 'The server round trips, the revert toast after a failed write and the publish rules are covered by tests/unit/app/board-entry.test.ts.'];
-const SWITCH = '#pf-board-hiddenrow #pf-board-hidden button[role=switch]';
+const VIS = '#pf-board-visrow #pf-board-vis[role=group][aria-labelledby="l-board-vis"]';
+const pressed = (n: 1 | 2) => `${VIS} .chip:nth-child(${n})[aria-pressed="true"]`;
 const boardCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
   ({ ...profileMeta, ...decl(id), title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, expectations, mount });
 const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
@@ -50,25 +51,26 @@ const chooseBoardProfile = (id: string): void => {
   sel.value = id; sel.dispatchEvent(new Event('change'));
 };
 const boardCases: LibraryCase[] = [
-  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the "Hide me" switch is off with its help popup.', [
-    { state: 'board-visible', selector: SWITCH, attribute: ['aria-checked', 'false'] },
-    { state: 'board-visible', selector: '#l-board-hidden', text: () => t('screens.profile.boardHidden'), absent: `${SWITCH}:disabled` },
+  boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the visibility choice (#2325 T3) is on Public with its help popup.', [
+    { state: 'board-visible', selector: `${pressed(1)}.on`, text: () => t('screens.profile.visibilityPublic'), absent: `${VIS}.locked` },
+    { state: 'board-visible', selector: `${VIS} .chip:nth-child(2)[aria-pressed="false"]`, text: () => t('screens.profile.visibilityPrivate') },
+    { state: 'board-visible', selector: '#l-board-vis', text: () => t('screens.profile.visibility') },
     { state: 'board-visible', selector: '#pf-board-help .helpbtn', attribute: ['aria-expanded', 'false'], absent: '#pf-board-hintrow' },
     { state: 'board-picker', selector: '#pf-board-profilerow #pf-board-profile option[value="p-ada"]:checked', absent: '#pf-board-profile option:nth-child(3)' },
     { state: 'board-picker', selector: '#pf-board-profile option[value="p-bo"]', text: 'Bo' },
-    { state: 'board-help', selector: '#pf-board-help .helppanel:not([hidden])', text: () => t('screens.profile.boardHiddenHint'), act: () => click('#pf-board-help .helpbtn') },
+    { state: 'board-help', selector: '#pf-board-help .helppanel:not([hidden])', text: () => t('screens.profile.visibilityHint'), act: () => click('#pf-board-help .helpbtn') },
   ], boardMount({ status: 'ready' })),
-  boardCase('profile-board-hidden', 'hidden', 'The server says the account is hidden: the switch is on.', [
-    { state: 'board-hidden', selector: SWITCH, attribute: ['aria-checked', 'true'], absent: `${SWITCH}:disabled` },
-  ], boardMount({ status: 'ready', hidden: true })),
-  boardCase('profile-board-loading', 'loading', 'The first read is pending: the switch and the picker are disabled.', [
-    { state: 'board-loading', selector: `${SWITCH}:disabled` }, { state: 'board-loading', selector: '#pf-board-profile:disabled' },
+  boardCase('profile-board-hidden', 'private', 'The server says the profile is Private (#2325 T3, the former "Hide me"): the Private chip is selected.', [
+    { state: 'board-hidden', selector: `${pressed(2)}.on`, text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },
+  ], boardMount({ status: 'ready', visibility: 'private' })),
+  boardCase('profile-board-loading', 'loading', 'The first read is pending: the visibility chips are locked and the picker is disabled.', [
+    { state: 'board-loading', selector: `${VIS}.locked` }, { state: 'board-loading', selector: '#pf-board-profile:disabled' },
   ], boardMount({ status: 'loading' })),
   boardCase('profile-board-error', 'error', 'The last request failed: the controls stay disabled until the next sync succeeds.', [
-    { state: 'board-error', selector: `${SWITCH}:disabled` },
+    { state: 'board-error', selector: `${VIS}.locked` },
   ], boardMount({ status: 'error' })),
   boardCase('profile-board-signed-out', 'signed out', 'A guest, or an account whose collection is not in place yet: no leaderboard group at all.', [
-    { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-hiddenrow:not([hidden])' },
+    { state: 'board-signed-out', selector: '#pf-pane-settings #pf-name', absent: '#pf-board-visrow:not([hidden])' },
     { state: 'board-signed-out', selector: '#pf-board-headrow[hidden]' },
   ], boardMount({ status: 'off' })),
   // #1699: after the first ranked duel the board country changes at most once in 30 days; the fixture's lock ends on a fixed date.

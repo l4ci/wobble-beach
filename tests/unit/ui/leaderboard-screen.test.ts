@@ -142,9 +142,9 @@ describe('inactive own line and the 30-day rule (#1699 AC-9, AC-11)', () => {
     expect(html).toMatch(/Spiel[e]? ein gewertetes Duell/);
     expect(html).not.toContain('lb-row you');
   });
-  it('the rules tip names the activity rule with the window of the reply and the regional boards, not the hide hint', () => {
+  it('the rules tip names the activity rule with the window of the reply and the regional boards, not the visibility hint', () => {
     expect(leaderboardHelp(14)).toBe(`${t('screens.leaderboard.activeHint', { days: 14 })} ${t('screens.leaderboard.regionHint')}`);
-    expect(leaderboardHelp(14)).not.toContain(t('screens.profile.boardHiddenHint'));
+    expect(leaderboardHelp(14)).not.toContain(t('screens.profile.visibilityHint'));
   });
 });
 

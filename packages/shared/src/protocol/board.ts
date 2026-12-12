@@ -51,17 +51,28 @@ export const BOARD_COUNTRY_CHANGE_DAYS = 30;
 export const BOARD_COUNTRY_CHANGE_MS = BOARD_COUNTRY_CHANGE_DAYS * 86_400_000;
 
 /**
+ * Who sees the account's profile (#2325 T3): `public` shows it to anyone and lists the account on the leaderboard; `private`
+ * answers visitors like an unknown id and keeps the account off the leaderboard (its rating stays). `friends` is reserved (#2326).
+ */
+export const BOARD_VISIBILITIES = ['public', 'private'] as const;
+export type BoardVisibility = typeof BOARD_VISIBILITIES[number];
+export const isBoardVisibility: Check<BoardVisibility> = (v): v is BoardVisibility => (BOARD_VISIBILITIES as readonly unknown[]).includes(v);
+/**
  * The account's own entry as the server holds it. profileId, name and country are all null until a first publish (a row may exist with only `hidden`). Never carries an e-mail or account id.
  * `countryChangeAt`: while a country change is locked, the time (epoch ms) from which the next one is accepted; null while a change is possible now (#1699).
  * `look` (#2325 T2): the look as stored, without the items the profile does not own; null without one. Optional on the wire, so
  * a reply from a server before it still reads.
+ * `visibility` (#2325 T3) is the owner's choice; `hidden` mirrors it (`private`) for clients from before T3 and goes in a later release.
  */
-export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null; look?: ProfileLook | null }
-export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
+export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null }
+export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, visibility: isBoardVisibility, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
 /** The 409 body of `PUT /account/board-entry` for a country change inside the lock: nothing of the write is kept (#1699). */
 export interface BoardCountryLocked { error: 'country-locked'; countryChangeAt: number }
 export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryLocked>({ error: lit('country-locked'), countryChangeAt: int(0) });
 
-/** Body of `PUT /account/board-entry/hidden`. */
+/** Body of `PUT /account/board-entry/visibility`. */
+export interface BoardVisibilityWrite { visibility: BoardVisibility }
+export const isBoardVisibilityWrite: Check<BoardVisibilityWrite> = obj<BoardVisibilityWrite>({ visibility: isBoardVisibility });
+/** Body of `PUT /account/board-entry/hidden`, the visibility of clients from before #2325 T3 (`true` is private); goes in a later release. */
 export interface BoardHiddenWrite { hidden: boolean }
 export const isBoardHiddenWrite: Check<BoardHiddenWrite> = obj<BoardHiddenWrite>({ hidden: bool });

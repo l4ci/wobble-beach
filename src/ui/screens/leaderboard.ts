@@ -10,7 +10,7 @@ import { countryName } from '../../data/countries';
 import type { ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
 import { flagOf } from '../components/slot';
-import { toggleSwitch } from '../components/toggle-switch';
+import { visibilityChoice } from '../components/visibility-choice';
 import { mountHelpTip } from '../components/help-tip';
 import { toast } from '../components/toast';
 import { insertCard, type ScreenHandle } from './types';
@@ -23,7 +23,7 @@ const HTML = `<div id="m-leaderboard" class="cv" hidden>
   <div id="lb-scopes"></div>
   <div id="lb-body"></div>
   <div class="row tipped" id="lb-rulesrow" hidden><span class="rl" id="l-lb-rules" data-i18n="screens.leaderboard.rules"></span><span id="lb-rules-help"></span></div>
-  <div class="row tipped" id="lb-hiddenrow" hidden><span class="rl" id="l-lb-hidden" data-i18n="screens.profile.boardHidden"></span><span id="lb-hidden-help"></span><span class="swhost" id="lb-hidden"></span></div>
+  <div class="row tipped" id="lb-visrow" hidden><span class="rl" id="l-lb-vis" data-i18n="screens.profile.visibility"></span><span id="lb-vis-help"></span><span class="chips" id="lb-vis" role="group" aria-labelledby="l-lb-vis"></span></div>
   ${closeButton('lb-back', 'screens.common.close')}
 </div>`;
 export { LEADERBOARD_DEF } from './defs';
@@ -112,14 +112,14 @@ export type LeaderboardHandle = ScreenHandle & {
 /** `back` receives the opener, so Back returns where the player came from. */
 export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back: (from: LeaderboardFrom) => void): LeaderboardHandle {
   const el = insertCard(root, LEADERBOARD_DEF.id, HTML);
-  mountHelpTip($('lb-hidden-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  mountHelpTip($('lb-vis-help'), { label: 'screens.profile.visibility', text: 'screens.profile.visibilityHint' });
   // The rules tip sits in its own row, so a player without a board entry (no Hide-me row) reads it too (#1699 AC-9).
   const rules = mountHelpTip($('lb-rules-help'), { label: 'screens.leaderboard.rules', text: 'screens.leaderboard.activeHint' });
   // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
   rules.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
   const refresh = (): void => { void ctx.leaderboard?.refresh(); };
-  let shown: string | null = null, shownHide: string | null = null;
+  let shown: string | null = null, shownVisibility: string | null = null;
   function render(): void {
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('screens.title.leaderboard');
@@ -136,7 +136,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     body.setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-rulesrow').hidden = view.status === 'off' || !view.reply;
     if (view.reply) rules.textContent = leaderboardHelp(view.reply.activeDays);
-    renderHide(view);
+    renderVisibility(view);
   }
   /** The scope tabs (#1699), from the first frame on (#2313); none without an account server. The service keeps the selection. */
   function renderScopes(view: LeaderboardView, scope: LeaderboardScope): void {
@@ -146,20 +146,20 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     row.setAttribute('aria-label', t('screens.leaderboard.scopes'));
     tabRow(row, tabs, scope, id => { ctx.leaderboard?.select(id as LeaderboardScope); render(); });
   }
-  /** "Hide me": only for a signed-in account whose board entry is in place, never on the guest board (#2322). */
-  function renderHide(view: LeaderboardView): void {
+  /** Public or Private (#2325 T3): only for a signed-in account whose board entry is in place, never on the guest board (#2322). */
+  function renderVisibility(view: LeaderboardView): void {
     const board = ctx.board, entry = board?.view();
     const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.reply?.me.state !== 'guest';
-    $('lb-hiddenrow').hidden = !on;
-    if (!on) { shownHide = null; return; }
-    // A rebuilt switch drops its focus, and a background reload re-renders (#1414 AC-4): rebuild only on a change.
-    const key = `${entry.hidden}|${entry.saving}`;
-    if (shownHide === key) return;
-    shownHide = key;
-    toggleSwitch($('lb-hidden'), entry.hidden, v => {
+    $('lb-visrow').hidden = !on;
+    if (!on) { shownVisibility = null; return; }
+    // Rebuilt chips drop their focus, and a background reload re-renders (#1414 AC-4): rebuild only on a change.
+    const key = `${entry.visibility}|${entry.saving}`;
+    if (shownVisibility === key) return;
+    shownVisibility = key;
+    visibilityChoice($('lb-vis'), entry.visibility, v => {
       // A failed save leaves the entry as it was, so the key does not change: force the rebuild to show the saved state.
-      void board.setHidden(v).then(refresh, () => { toast(t('screens.profile.boardError')); shownHide = null; render(); });
-    }, { labelledBy: 'l-lb-hidden', disabled: entry.saving });
+      void board.setVisibility(v).then(() => { render(); refresh(); }, () => { toast(t('screens.profile.boardError')); shownVisibility = null; render(); });
+    }, entry.saving);
   }
   /**
    * The service reloads the board while the screen is open (#1438). Any way out hides the card, not only Back, so the service reads

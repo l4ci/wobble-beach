@@ -312,6 +312,7 @@ tournament-finished composition
 tournament-rules-popup composition
 tournament-running composition
 tournament-setup composition
+visibility-choice per-state-atom
 wardrobe-categories composition
 wardrobe-colors composition
 wardrobe-dismiss composition
