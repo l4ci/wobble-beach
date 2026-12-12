@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AdminStats } from '@wobble/shared';
 import type { RoomMetricEvent, RoomMetricsStore, RoomMetricsHistory } from './room-metrics-store';
+import { createBatchWriter, withinMs } from './batch-writer';
 
 type RoomStats = NonNullable<AdminStats['rooms']>;
 
@@ -13,7 +14,6 @@ export function createRoomMetrics(store: RoomMetricsStore, now: () => number, op
   const queueLimit = options.queueLimit ?? 256, waitMs = options.waitMs ?? 1000;
   let watermark = startedAt, accepting = true, failed = false;
   let gap: { from: number; to: number } | null = null;
-  let writing: Promise<boolean> | null = null;
   let reading: { asOf: number; work: Promise<RoomMetricsHistory> } | null = null;
   function incomplete(from: number, to: number): void {
     gap = { from: Math.min(gap?.from ?? from, from), to: Math.max(gap?.to ?? to, to) };
@@ -24,24 +24,15 @@ export function createRoomMetrics(store: RoomMetricsStore, now: () => number, op
     if (queue.length >= queueLimit) { incomplete(at, at + 1); return; }
     queue.push({ id: randomUUID(), at, kind });
   }
-  function flush(closed = false): Promise<boolean> {
-    if (writing) return writing;
-    const events = queue.slice(), at = now();
-    writing = Promise.resolve().then(async () => {
-      try {
-        await store.persist({ runId, startedAt, watermark: at, closed, events, gap: gap ? { ...gap } : null });
-        queue.splice(0, events.length); watermark = at; failed = false; return true;
-      } catch {
-        incomplete(watermark, now()); failed = true; return false;
-      } finally { writing = null; }
-    });
-    return writing;
-  }
-  async function bounded<T>(work: Promise<T>): Promise<T | null> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([work, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), waitMs); })]); }
-    finally { if (timer) clearTimeout(timer); }
-  }
+  // Each write carries the watermark taken at the flush call; the gap is read when the write starts.
+  const writeBatch = createBatchWriter<{ events: RoomMetricEvent[]; at: number; closed: boolean }, [boolean]>({
+    take: closed => { const events = queue.slice(), at = now(); return { events, at, closed }; },
+    persist: ({ events, at, closed }) => store.persist({ runId, startedAt, watermark: at, closed, events, gap: gap ? { ...gap } : null }),
+    commit: ({ events, at }) => { queue.splice(0, events.length); watermark = at; failed = false; },
+    fail: () => { incomplete(watermark, now()); failed = true; },
+  });
+  const flush = (closed = false): Promise<boolean> => writeBatch(closed);
+  const bounded = <T>(work: Promise<T>): Promise<T | null> => withinMs(work, waitMs);
   const idleMs = options.idleEveryMs ?? 30_000;
   // The timer only checks; with nothing queued and a young watermark it writes nothing. close() and snapshot() always flush.
   function tick(): void {
