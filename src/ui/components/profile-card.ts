@@ -1,8 +1,10 @@
 import type { PublicProfile } from '@wobble/shared/protocol';
 import { formatRating } from '../../config/display-format';
+import { fmtTime } from '../../data/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { flagOf } from './slot';
+import { statTile } from './stat-groups';
 
 /**
  * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (T3: the screen does not
@@ -18,6 +20,22 @@ export type ProfileCardModel =
 const provMark = (): string => `<abbr class="lb-prov" title="${esc(t('screens.leaderboard.provisional'))}">?</abbr>`;
 const name = (text: string, country?: string): string => `<h2 class="pcard-name">${esc(text)}${country === undefined ? '' : ` ${flagOf(country)}`}</h2>`;
 const status = (text: string): string => `<p class="pcard-status" role="status" aria-live="polite">${esc(text)}</p>`;
+
+/** Win rate in whole percent, as the statistics screen writes it; a dash before the first match. */
+const winRate = (s: PublicProfile['stats']): string => (s.matches ? `${Math.round(100 * s.wins / s.matches)} %` : '\u2013');
+
+/** The six tiles of layout A (#2325 T2), every value one the server counts: matches, win rate, best streak, online wins, smashes, play time. */
+function tiles(s: PublicProfile['stats']): string {
+  const tile = (stat: string, icon: Parameters<typeof statTile>[2], value: string | number, label: string): string => statTile('stat', stat, icon, String(value), label);
+  return `<div class="statgrid pcard-stats">${[
+    tile('games', 'games', s.matches, t('screens.stat.games')),
+    tile('winRate', 'rate', winRate(s), t('screens.stat.winRate')),
+    tile('streak', 'streak', s.bestStreak, t('screens.stat.streak')),
+    tile('onlineWins', 'net', s.onlineWins, t('ach.onlinewins.name')),
+    tile('smashes', 'smash', s.smashes, t('screens.stat.smashes')),
+    tile('time', 'clock', fmtTime(s.seconds), t('screens.stat.time')),
+  ].join('')}</div>`;
+}
 
 function body(model: ProfileCardModel): string {
   switch (model.state) {
@@ -38,11 +56,14 @@ function body(model: ProfileCardModel): string {
 }
 
 /**
- * The public profile card, layout A (#2325): the wobble slot on the left (a neutral placeholder until T2 draws the player),
- * name with flag, level and rank pills and the rating on the right. Every state keeps the slot, so the card does not jump
- * when the read arrives.
+ * The public profile card, layout A (#2325): the wobble slot on the left, name with flag, level and rank pills and the rating
+ * on the right, the six statistics tiles below. Every state keeps the slot, so the card does not jump when the read arrives.
+ * A public profile with a look gets a canvas in the slot (`canvas.pcard-look`, drawn by the screen with `drawProfileWobble`);
+ * without one (a client from before T2 published the entry) the slot stays the neutral placeholder.
  */
 export function profileCard(model: ProfileCardModel): string {
+  const look = model.state === 'public' && model.profile.look !== null;
   return `<section class="pcard" data-state="${model.state}"${model.state === 'loading' ? ' aria-busy="true"' : ''}>`
-    + `<div class="pcard-wobble" aria-hidden="true"></div><div class="pcard-meta">${body(model)}</div></section>`;
+    + `<div class="pcard-wobble${look ? ' drawn' : ''}" aria-hidden="true">${look ? '<canvas class="pcard-look"></canvas>' : ''}</div>`
+    + `<div class="pcard-meta">${body(model)}</div>${model.state === 'public' ? tiles(model.profile.stats) : ''}</section>`;
 }

@@ -3,7 +3,7 @@ import { fmtTime } from '../../data/achievements';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 import { esc } from '../dom';
-import { STAT_GROUP_ICON, STAT_ICON, statIcon, type StatGroupId, type StatId } from './stat-icons';
+import { STAT_GROUP_ICON, STAT_ICON, statIcon, type StatGroupId, type StatIconId, type StatId } from './stat-icons';
 
 /** One tile: the stat, and whether it is the wide headline value of its group. */
 interface Tile { id: StatId; wide?: 'headline' | 'plain' }
@@ -45,13 +45,20 @@ function valueOf(id: StatId, st: ProfileStats): string | number {
   }
 }
 
+/**
+ * One statistics tile: the icon chip, the value (shrinking with its length) and the label. `stat` is its `data-stat` name;
+ * `cls` the tile classes (`stat`, plus `w`/`hl` in the groups). Shared by the stat groups and the public profile card (#2325).
+ */
+export function statTile(cls: string, stat: string, iconId: StatIconId, value: string, label: string): string {
+  return `<div class="${cls}" data-stat="${stat}"><span class="si">${statIcon(iconId)}</span><div class="sv"><b style="--n:${value.length}">${esc(value)}</b><span class="sl">${softHyphen(label)}</span></div></div>`;
+}
+
 /** The statistics as four subject groups (heading, icon, colour via `data-g`), every value with its own icon. */
 export function statGroupsHtml(st: ProfileStats, opts: { gold: boolean }): string {
   return GROUPS.map(g => {
     const tiles = g.tiles.filter(x => x.id !== 'gold' || opts.gold).map(x => {
       const cls = `stat${x.wide ? ' w' : ''}${x.wide === 'headline' ? ' hl' : ''}`;
-      const value = String(valueOf(x.id, st));
-      return `<div class="${cls}" data-stat="${x.id}"><span class="si">${statIcon(STAT_ICON[x.id])}</span><div class="sv"><b style="--n:${value.length}">${esc(value)}</b><span class="sl">${softHyphen(t(LABEL[x.id]))}</span></div></div>`;
+      return statTile(cls, x.id, STAT_ICON[x.id], String(valueOf(x.id, st)), t(LABEL[x.id]));
     }).join('');
     return `<section class="sg" data-g="${g.id}" aria-labelledby="sgh-${g.id}"><h3 class="sg-h" id="sgh-${g.id}"><span class="sg-ic">${statIcon(STAT_GROUP_ICON[g.id])}</span>${t(g.title)}</h3><div class="statgrid">${tiles}</div></section>`;
   }).join('');

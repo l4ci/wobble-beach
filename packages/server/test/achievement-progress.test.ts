@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { ACH_TIERS, CANONICAL_VERSION, newProfileStats } from '@wobble/shared/match';
 import {
-  COUNTED, advanceProgress, baselineClaimed, baselineOf, breaksStreak, progressSeats, reachedTier,
+  COUNTED, advanceProgress, baselineClaimed, baselineOf, breaksStreak, progressSeats, publicStatsOf, reachedTier,
   type AchievementBaseline, type AchievementProgress, type ProgressRow, type TicketGap,
 } from '../src/achievement-progress';
 import type { StoredTicket } from '../src/match-store';
@@ -194,5 +194,30 @@ describe('1481 achievement progress: the streak and tickets that never settle', 
     expect(breaksStreak(two, t, [gap('old', 90, 'open'), gap('later', 130, 'open'), gap('t9', 120, 'open')])).toBe(false);
     expect(breaksStreak(null, t, [gap('before', 50, 'open')])).toBe(false);
     expect(tier(row(advanceProgress(two, t, 0, won(), null, false)), 'streak')).toBe(1);
+  });
+});
+
+describe('2325 the public statistics of a profile', () => {
+  const stats = (o: Partial<ReturnType<typeof newProfileStats>>) => ({ ...newProfileStats(), ...o });
+  const counted = (o: Partial<ReturnType<typeof newProfileStats>>): AchievementProgress => ({ counters: stats(o), through: { at: 1, id: 't' } });
+  const baseline = (o: Partial<ReturnType<typeof newProfileStats>>): AchievementBaseline => ({ stats: stats(o), inventory: [], claims: {}, at: 0 });
+
+  it('is all zeros for a profile with neither baseline nor counters', () => {
+    expect(publicStatsOf({ baseline: null, progress: null })).toEqual({ matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 });
+  });
+
+  it('adds the counters to the baseline and takes the longer of the two best streaks, as the achievements do', () => {
+    const row: ProgressRow = {
+      baseline: baseline({ games: 40, wins: 25, bestStreak: 6, onlineWins: 9, smashes: 120, seconds: 7200 }),
+      progress: counted({ games: 5, wins: 4, bestStreak: 4, onlineWins: 2, smashes: 11, seconds: 600 }),
+    };
+    expect(publicStatsOf(row)).toEqual({ matches: 45, wins: 29, bestStreak: 6, onlineWins: 11, smashes: 131, seconds: 7800 });
+    expect(publicStatsOf({ baseline: null, progress: counted({ games: 3, bestStreak: 3 }) })).toMatchObject({ matches: 3, bestStreak: 3 });
+    expect(COUNTED.streak).toBe('max');
+  });
+
+  it('gives whole, non-negative numbers for odd stored values', () => {
+    const row: ProgressRow = { baseline: baseline({ seconds: 12.7, games: -3 }), progress: null };
+    expect(publicStatsOf(row)).toMatchObject({ seconds: 12, matches: 0 });
   });
 });

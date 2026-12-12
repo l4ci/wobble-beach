@@ -7,6 +7,7 @@ import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { PLAYER_DEF } from './defs';
+import { drawProfileWobble } from '../../render/skins/item-image';
 
 const HTML = `<div id="m-player" class="cv" hidden>
   <div id="pl-body"></div>
@@ -28,7 +29,8 @@ export type PlayerHandle = ScreenHandle & {
 };
 
 /**
- * Public player profile (#2325, T1): the profile card of one public id, read without an account. The X goes back through
+ * Public player profile (#2325): the profile card of one public id, read without an account, with the player's wobble drawn
+ * into the card. The X goes back through
  * history (the leaderboard it was opened from); without an entry to step onto it returns home.
  */
 export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
@@ -47,6 +49,9 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     const hadFocus = el.contains(document.activeElement);
     shown = html; body.innerHTML = html;
     body.querySelector('.pcard-retry')?.addEventListener('click', () => { void load(); });
+    // The wobble draws once its parts are loaded (`data-ready` then); a card replaced meanwhile only loses a detached canvas.
+    const canvas = body.querySelector<HTMLCanvasElement>('canvas.pcard-look');
+    if (canvas && model.state === 'public' && model.profile.look) drawProfileWobble(canvas, model.profile.look).then(() => { canvas.dataset.ready = ''; }, () => {});
     if (hadFocus && !el.contains(document.activeElement)) (body.querySelector<HTMLElement>('.pcard-retry') ?? $('pl-back')).focus();
   }
   async function load(): Promise<void> {
