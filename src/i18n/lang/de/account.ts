@@ -34,6 +34,8 @@ export const deAccount = {
   "account.status.save-choice-pending.hint": "Schließe die Spielstandauswahl ab und melde dich danach ab.",
   "account.status.error": "Das hat nicht geklappt",
   "account.status.error.hint": "Versuche es erneut oder fordere einen neuen Link an.",
+  "account.status.email": "Prüfe deine E-Mail-Adresse",
+  "account.status.email.hint": "Gib eine Adresse wie player@example.com ein.",
   "account.status.invalid-link": "Anmeldelink abgelaufen",
   "account.status.invalid-link.hint": "Der Link ist abgelaufen oder wurde bereits verwendet. Fordere einen neuen Link an.",
   "account.status.wrong-browser": "Link im richtigen Browser öffnen",

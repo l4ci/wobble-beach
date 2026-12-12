@@ -37,6 +37,8 @@ export const trAccount = {
   "account.status.save-choice-pending.hint": "Kayıt seçimini tamamla, sonra çıkış yap.",
   "account.status.error": "Olmadı",
   "account.status.error.hint": "Tekrar dene ya da yeni bir bağlantı iste.",
+  "account.status.email": "E-posta adresini kontrol et",
+  "account.status.email.hint": "player@example.com gibi bir adres gir.",
   "account.status.invalid-link": "Giriş bağlantısının süresi doldu",
   "account.status.invalid-link.hint": "Bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir bağlantı iste.",
   "account.status.wrong-browser": "Bağlantıyı doğru tarayıcıda aç",
