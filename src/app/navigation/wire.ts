@@ -1,6 +1,7 @@
 import { createUrlNavigation } from './url-navigation';
 import { holdUiSounds, releaseUiSounds } from '../../audio/ui-sounds';
 import { createScreenRoutes } from './screen-routes';
+import { wardrobeStartTab } from '../../ui/screens/inventory-model';
 import { roomCodeForAddress, updateRoomAddress } from '../room-url';
 import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
@@ -99,7 +100,9 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     onlineStatus: h.onlineStatus,
     openQuests: from => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests')),
     focusQuests: from => $(from === 'pause' ? 'p-quests' : 'm-quests').focus(),
-    openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
+    openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
+    wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
+    openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),

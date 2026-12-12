@@ -47,7 +47,7 @@ describe('1346 gold chip with the server economy', () => {
     for (const m of [mount(), mount({ shown: () => null })]) {
       expect(m.d.get('m-gold-n').textContent).toBe('42');
       expect(m.d.get('m-gold-pending').hidden).toBe(true);
-      expect(m.d.get('m-gold').attrs.get('aria-label')).toBe(`${t('screens.common.gold', { n: 42 })}, ${t('menu.main.shop')}`);
+      expect(m.d.get('m-gold').attrs.get('aria-label')).toBe(`${t('screens.common.gold', { n: 42 })}, ${t('menu.main.wardrobe')}`);
     }
   });
   it('live: the server balance and no note while nothing waits', () => {

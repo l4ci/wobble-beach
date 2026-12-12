@@ -74,7 +74,7 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    // The gold balance is a button that opens the shop (#1232), so it is the next stop after the profile row.
+    // The gold balance is a button that opens the wardrobe showcase (#2296), so it is the next stop after the profile row.
     await expect(frame.locator('#m-gold')).toBeFocused();
     await frame.locator('#m-gold').press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(frame.locator('#m-news-icon')).toBeFocused();   // then the top-right rail; the Quests entry lives in the bottom bar (#1126)

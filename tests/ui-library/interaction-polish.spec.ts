@@ -95,7 +95,7 @@ test.describe('interaction polish', () => {
   });
 
   test('changing balances, awards and settings readouts use tabular figures', async ({ page }) => {
-    for (const [id, selector] of [['shop-featured-in-season', '.ov-head .gold-chip b'], ['game-over-awards', '.award .plus, .award .lvnum, .award .awline'], ['foundation-range-number', 'input[type=number]']] as const) {
+    for (const [id, selector] of [['wardrobe-seasonal', '.ov-head .gold-chip b'], ['game-over-awards', '.award .plus, .award .lvnum, .award .awline'], ['foundation-range-number', 'input[type=number]']] as const) {
       const frame = await open(page, id);
       const values = frame.locator(selector);
       expect(await values.count()).toBeGreaterThan(0);
@@ -161,24 +161,18 @@ test.describe('interaction polish', () => {
     await page.mouse.up();
   });
 
-  test('shop keeps keyboard focus on the chip, tile or colour it rebuilt (#1074 review, #1121)', async ({ page }) => {
-    const frame = await open(page, 'shop-featured-in-season');
-    await frame.locator('#shop-cats [data-chip="seasonal:winter"]').focus();
-    await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-cats [data-chip="seasonal:winter"]')).toHaveClass(/\bon\b/);
-    await expect(frame.locator('#shop-cats [data-chip="seasonal:winter"]')).toBeFocused();
-    await frame.locator('#shop-cats [data-chip="featured"]').focus();
-    await page.keyboard.press('Enter');
-    const tile = frame.locator('#shop-grid .shopitem[data-part="tophat"]');
-    await tile.focus();
-    await page.keyboard.press('Enter');
-    await expect(tile).toHaveClass(/\bon\b/);
+  test('wardrobe showcase keeps keyboard focus on rebuilt chips and selected tiles', async ({ page }) => {
+    const frame = await open(page, 'wardrobe-seasonal');
+    const chip = frame.locator('#inv-cats [data-chip="seasonal:winter"]');
+    await chip.focus(); await page.keyboard.press('Enter');
+    await expect(chip).toHaveAttribute('aria-selected', 'true');
+    await expect(chip).toBeFocused();
+    const tile = frame.locator('#inv-grid .inv-main[data-part="ball:present"]');
+    await tile.focus(); await page.keyboard.press('Enter');
+    await expect(frame.locator('#inv-foot')).toBeVisible();
+    await expect(frame.locator('#inv-buy')).toBeEnabled();
+    await expect(frame.locator('#inv-foot .item-foot-name')).toContainText('Geschenk');
     await expect(tile).toBeFocused();
-    const blue = frame.locator('#shop-foot .inv-sw[data-id="tophat:braun"]');
-    await blue.focus();
-    await page.keyboard.press('Enter');
-    await expect(frame.locator('#shop-buy')).toHaveAttribute('data-buy', 'tophat:braun');
-    await expect(frame.locator('#shop-foot .inv-sw[data-id="tophat:braun"]')).toBeFocused();
   });
 });
 

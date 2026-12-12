@@ -77,7 +77,7 @@ test('six existing mouse hover effects keep their appearance (#1895)', async ({ 
 });
 
 const pressDistances = {
-  button: 3, action: 3, chip: 3, tab: 0, dropdown: 3, help: 2, shop: 2, wardrobe: 2,
+  button: 3, action: 3, chip: 3, tab: 0, dropdown: 3, help: 2, 'wardrobe-showcase': 2, wardrobe: 2,
   'item-action': 2, profile: 4, 'home-icon': 3, gold: 3, gear: 3, pause: 3,
 };
 

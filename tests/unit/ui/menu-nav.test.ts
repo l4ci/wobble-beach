@@ -6,7 +6,7 @@ import type { ScreenId } from '../../../src/config/screens';
 describe('backStep: Esc = one level back (#162 AC-2)', () => {
   const clicks: [ScreenId, string][] = [
     ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-online', 'ol-back'], ['m-online-status', 'os-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
-    ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-shop', 'shop-back'], ['m-tour', 't-back'],
+    ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-tour', 't-back'],
   ];
   for (const [screen, btn] of clicks) it(`${screen} clicks ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
   it('pause: Esc clicks the board X, which resumes (#1204)', () => expect(backStep('m-pause', false)).toEqual({ click: 'p-close' }));

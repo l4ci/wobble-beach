@@ -64,56 +64,15 @@
   .ach-claim:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .ach-claim:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   /* End of achievement rows */
-  /* Shop (#1121): tiles select, the card's sticky footer buys. Three columns from 310px of card width (390px phones). */
-  .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
-  /* Up to 640px wide, three columns instead of four or five, so item names fit (#1238); two below 310px of grid width. */
-  @media (max-width:640px){
-    .shopgrid{grid-template-columns:repeat(auto-fill,minmax(max(98px,calc((100% - 17px) / 3)),1fr))}
-  }
-  .shopitem{position:relative;min-width:0;box-sizing:border-box;background:#f1f3f8;border:3px solid var(--ink);border-radius:14px;padding:8px 6px 10px;box-shadow:0 3px 0 var(--ink);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;font:inherit;color:var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}
-  .shopitem:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .shopitem.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 3px 0 var(--o-fill)}
-  .shopitem:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-  .shopitem b{max-width:100%;font-size:13px;line-height:1.2;overflow-wrap:anywhere;hyphens:manual}
-  .shopitem small{max-width:100%;color:#5a6280;font-size:12px;font-weight:600;line-height:1.2}
-  .shopitem canvas.ic,.shopitem img.ic{position:static;display:block;width:56px;height:56px;padding:0;border:0;touch-action:auto}
-  .shopitem .shop-swatch{display:block;width:48px;height:48px;padding:0;margin:4px;border-radius:50%;border:3px solid var(--ink);box-sizing:border-box}
-  .shopitem .shop-season{color:#1d5fa8}
-  .shop-dots{display:flex;align-items:center;justify-content:center;gap:4px;height:14px;max-width:100%}
-  .shop-dot{flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:2px solid var(--ink)}
-  .shop-more{font-size:11px;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums}
-  .shop-sec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
-  .shop-sec:first-child{margin-top:0}
-  /* #1734: the Sets view's jump row stays under the tabs while the sections scroll; text chips without icons. */
-  /* It sticks at the card's top edge, above the card padding, so no card scrolls through a gap over it. */
-  .shop-setcats{position:sticky;top:calc(-1 * var(--space-2));z-index:1;margin-top:calc(-1 * var(--space-2));padding-top:calc(4px + var(--space-2));background:var(--panel-shade)}
-  .shop-setcats .chip .ci:empty{display:none}
-  /* A card focused by arrows or the pad scrolls into view below the sticky row, not under it. */
-  #m-shop:has(> .shop-setcats:not([hidden])){scroll-padding-top:calc(var(--ctl-h) + var(--space-5))}
-  /* #2071: a fully bought tab or set section, icon over the own-everything line; wraps, never overflows at 568x320. */
-  .shop-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);margin:var(--space-5) 0;text-align:center;font-weight:800;font-size:1.1rem;color:var(--text-hint)}
-  .shop-empty p{margin:0;max-width:100%;overflow-wrap:break-word}
-  .shop-empty-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--panel-light);border:2px solid var(--panel-line);color:var(--ink)}
-  .shop-empty-ic svg{width:30px;height:30px}
-  /* Sets share the item grid's single-cell footprint and thumbnail. */
-  .shop-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-  .shopitem.shop-set.complete,.shopitem.owned{cursor:default}
-  .shopitem.shop-set.complete:is(:active,.pressed),.shopitem.owned:is(:active,.pressed){transform:none;box-shadow:0 3px 0 var(--ink)}
-  .shop-set > span[aria-hidden]{max-width:100%;min-width:0}
-  .shop-set-prices{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:2px 6px}
-  .shopitem .shop-set-full{color:var(--text-hint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-  .shopitem .shop-set-done,.shopitem .shop-owned{color:var(--ink)}
-  /* An owned part of the newest release stays on New (#1684): its picture dims like an owned set part. */
-  .shopitem.owned .ic{opacity:.55}
-  /* The name line of shop and wardrobe (#1237): name with rarity badge, then the price or "Owned". */
+  /* The selected-item name line (#1237): name with rarity badge, then the price or "Owned". */
   .item-foot-line{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;gap:2px}
   .item-foot-line .cosmetic-name{justify-content:flex-start}
   /* The bar never cuts a name (PR #1745 review): a long name wraps, a long single word breaks; the bar grows with it. */
   .item-foot-line .cosmetic-name b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
   .item-foot-price{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .item-foot-price:empty{display:none}
-  .shop-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-  .shop-price.short{color:var(--danger-text)}
+  .item-foot-price{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+  .item-foot-price.short{color:var(--danger-text)}
 
   /* ===== Wardrobe (#1122): sheet in the new look =====
      Sand, ink edge, ribbon and X like every board, but no dim and no centred card: the menu figure on the canvas stays visible.
@@ -137,9 +96,7 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
-  /* Beside the preview on a desktop (#2163) the tabs wrap into lines instead of scrolling: no tab is cut at the card edge.
-     Phones, also in landscape, keep the scrolling row: lines of tabs would take the item grid's height. */
-  @media (min-width:701px) and (min-height:501px){ .inv-cats{flex-wrap:wrap;overflow-x:visible;touch-action:auto} }
+  /* Showcase and category tabs share one scrolling row at every size (#2296). */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}
   @media (max-width:640px){ .inv-grid{grid-template-columns:repeat(auto-fill,minmax(max(90px,calc((100% - 17px) / 3)),1fr))} }
   .inv-tile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:14px;border:3px solid var(--ink);background:#f1f3f8;box-shadow:0 3px 0 var(--ink)}
@@ -147,7 +104,7 @@
   .inv-tile.picked{border-color:var(--o-fill)}
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative;transition:transform .08s}
-  .inv-main:is(:active,.pressed){transform:translateY(2px)}
+  button.inv-main:is(:active,.pressed){transform:translateY(2px)}
   .inv-main:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
@@ -162,6 +119,7 @@
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
   .inv-set{text-align:center}
+  .inv-set > div.inv-main{cursor:default}
   .inv-set .inv-main > span[id]{min-width:0;max-width:100%}
   .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
   /* Variant dots on the tile are a hint only; the colours are picked in the footer. */
@@ -188,7 +146,7 @@
   .item-bar-strip{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--item-bar-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
   .item-bar-strip::-webkit-scrollbar{display:none}
   .item-bar-strip[hidden]{display:none}
-  /* The shop's bar is its card's .actions row: keep the generic button look off the swatches. */
+  /* Keep the generic button look off the swatches. */
   .item-bar .item-bar-strip .inv-sw{min-height:0;max-width:none;padding:0;border-width:0;border-radius:0;box-shadow:none}
   .item-bar .item-bar-strip .inv-sw:is(:active,.pressed){transform:none}
   .item-bar-strip .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
@@ -236,21 +194,15 @@
   /* The wardrobe places the bar at the sheet's bottom edge, across its full width. */
   .inv-foot{grid-row:2;position:sticky;bottom:0;z-index:1;margin-inline:calc(-1 * var(--inv-pad));padding-inline:var(--inv-pad)}
 
-  /* Whole pixels at any grid height (#1762); the values come from app/card-snap.ts. */
-  #menu:has(#m-shop:not([hidden])) .cardwrap{left:var(--card-snap-x,0px);top:var(--card-snap-y,0px)}
 
   /* Overlay header (#1238): gold at the ribbon's left, "Rarity ?" at its right, clear of the close X. */
-  #m-shop > .ov-head{position:absolute;top:calc(var(--ctl-h) / -2);left:var(--space-4);right:calc(var(--ctl-h) + 16px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
   .ov-head > *{pointer-events:auto}
   .ov-head .gold-chip{pointer-events:none}
   .rarity-help{position:relative}
   .rarity-help .helppanel{left:auto;right:0;width:220px;max-width:calc(100vw - 32px);text-align:left}
-  /* Below 560px of card width the ribbon leaves no room on its sides: the row becomes the card's first line.
-     The wardrobe's side panel is 43% of a landscape screen, so it reaches 560px only from 1260px. */
-  @media (max-width:560px){ #m-shop > .ov-head{position:static;margin:0 0 8px} }
   /* The wardrobe's header stands above the figure, outside the sheet, on every screen (#1556): the top of the free area,
      under the safe-area inset. Portrait: the full width above the sheet. Side panel: the area beside the panel (43 %). */
-  /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap (the shop's chip stays click-through on its card). */
+  /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap. */
   #m-inventory > .ov-head > .gold-chip{pointer-events:auto}
   #m-inventory > .ov-head{position:fixed;top:calc(var(--safe-area-top) + 10px);left:calc(var(--safe-area-left) + 12px);right:calc(var(--safe-area-right) + 12px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
   @media (orientation:landscape){
@@ -355,16 +307,14 @@
   [data-rarity="shell"]{--rarity-edge:#b45f06;--rarity-pill:#ffd27a}
   [data-rarity="starfish"]{--rarity-edge:#0e7c72;--rarity-pill:#8fe0d6}
   [data-rarity="pearl"]{--rarity-edge:#7a45c2;--rarity-pill:#d3bdfb}
-  .shopitem[data-rarity],.inv-tile[data-rarity]{border:3px solid var(--rarity-edge);box-shadow:0 3px 0 var(--ink)}
-  .shopitem.on,.inv-tile.on,.inv-tile.picked{background:#e8f2ff;box-shadow:0 0 0 2px #fff,0 0 0 5px #2775d6,0 3px 0 var(--ink)}
-  .shopitem.on{border-color:var(--rarity-edge,var(--ink))}
+  .inv-tile[data-rarity]{border:3px solid var(--rarity-edge);box-shadow:0 3px 0 var(--ink)}
+  .inv-tile.on,.inv-tile.picked{background:#e8f2ff;box-shadow:0 0 0 2px #fff,0 0 0 5px #2775d6,0 3px 0 var(--ink)}
   .inv-tile[data-rarity].locked{border-style:dashed}
   .cosmetic-name{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;min-height:22px}
   .cosmetic-name b{min-width:0;font-weight:600}
   /* A card name wraps instead of ending in an ellipsis (#1894), and every card keeps room for two lines so the prices of a row share one line. */
-  .shopitem .cosmetic-name{font-size:13px;line-height:1.2;min-height:2.4em}
   /* A long word breaks by hyphenation in the document language (as the pause names); break-word stays the last resort. */
-  :is(.shopitem,.inv-main) .cosmetic-name b{hyphens:auto;-webkit-hyphens:auto}
+  .inv-main .cosmetic-name b{hyphens:auto;-webkit-hyphens:auto}
   /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556). */
   .inv-main .cosmetic-name{line-height:1.1;min-height:2.2em}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}
@@ -376,3 +326,9 @@
 
 /* Preserve clearance when the nested wardrobe scrollers align a control to the bottom. */
 #m-inventory button{scroll-margin-bottom:env(safe-area-inset-bottom)}
+
+  .inv-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .inv-setsec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
+  .inv-setsec:first-child{margin-top:0}
+  .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .inv-set-prices s{color:var(--text-hint)}

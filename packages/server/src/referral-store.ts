@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { REFERRAL_CODE_ALPHABET, REFERRAL_CODE_LENGTH, type AccountCollection, type BoardEntry } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
+import { liveProfiles } from './account-save-view';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
 import { postEntries, paidEntry, type LedgerEntry, type LedgerPost } from './ledger';
 
@@ -99,8 +100,7 @@ export interface MemoryReferralBook extends ReferralStore {
 export function inviterProfileOf(collection: AccountCollection | undefined, entries: readonly LedgerEntry[], board: BoardEntry | null): string | null {
   const last = [...entries].reverse().find(paidEntry);
   if (last) return last.profileId;
-  const doc = collection?.find(d => d.key.startsWith('profile:') && d.body !== null);
-  return doc ? doc.key.slice('profile:'.length) : board?.profileId ?? null;
+  return (collection && liveProfiles(collection)[0]) ?? board?.profileId ?? null;
 }
 
 /** The invitee's `match` rows that count: booked at or after the binding, in booking order. */

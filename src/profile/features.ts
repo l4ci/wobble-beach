@@ -6,7 +6,6 @@ export interface VisibleFeatures {
   /** Quest presentation only; assignment and payouts continue in Purist. */
   quests: boolean;
   skins: boolean;
-  shop: boolean;
   inventory: boolean;
   achievements: boolean;
   replays: boolean;
@@ -27,7 +26,7 @@ export interface VisibleFeatures {
 /** Purist mode only hides; values keep counting (decision 2026-11-01). The sim does not know about it. */
 export function visibleFeatures(s: Pick<Settings, 'purist'>): VisibleFeatures {
   const on = !s.purist;
-  return { quests: on, skins: on, shop: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on, reactions: on, gimmicks: on, career: on };
+  return { quests: on, skins: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on, reactions: on, gimmicks: on, career: on };
 }
 /** The effect flags the scene runs with: the stored flags, with gimmicks forced off in Purist. The stored choice stays, so leaving Purist restores it. */
 export function shownFx(fx: FxFlags, f: Pick<VisibleFeatures, 'gimmicks'>): FxFlags {

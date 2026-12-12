@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { liveAccount } from './pg-read-fence';
+import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
 import { lockBalances, pgPostEntries } from './pg-quest-ledger';
 import { epochOpenIn } from './pg-ledger';
@@ -51,7 +52,7 @@ async function inviterProfileIn(client: Client, accountId: string): Promise<stri
     `SELECT COALESCE(
        (SELECT profile_id FROM ledger_entries WHERE account_id=$1 AND ${PAID_ROW_SQL} ORDER BY id DESC LIMIT 1),
        (SELECT substr(d->>'key', 9) FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) WITH ORDINALITY AS x(d, n)
-         WHERE c.account_id=$1 AND d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null' ORDER BY n LIMIT 1),
+         WHERE c.account_id=$1 AND ${LIVE_PROFILE_DOC_SQL('d')} ORDER BY n LIMIT 1),
        (SELECT profile_id FROM board_entries WHERE account_id=$1)) AS profile_id`, [accountId]);
   return r.rows[0]?.profile_id ?? null;
 }

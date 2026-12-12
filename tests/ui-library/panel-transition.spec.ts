@@ -3,7 +3,7 @@ import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // The one open and close transition for panels (#1116), read in the library frame (chromium only: Web Animations and computed styles).
 // tests/visual/panel-transition.spec.ts covers the same panel inside the real game (tap while opening, a card opened during a close,
-// scroll, canvas and empty-title cards) and runs in webkit as well, because the shop thumbnails and the history-driven Back differ there.
+// scroll and empty-title cards) and runs in WebKit as well, where history-driven Back can differ.
 async function open(page: Page): Promise<FrameLocator> {
   return navigateCase(page, 'panel-transition', { query: '&verify=off&viewport=1280x800' });
 }

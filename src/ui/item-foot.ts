@@ -19,7 +19,7 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean; le
 
 /**
  * A buyable button while the server decides (#1346 slice 4): no connection, or a purchase in flight. Any other button (owned, too
- * dear, equip) is returned as it is, so the local look never changes. Shop footer and wardrobe preview share it.
+ * dear, equip) is returned as it is, so the local look never changes. Wardrobe item and set purchases share it.
  */
 export function liveButton<V extends { label: string; disabled: boolean }>(button: V, mode: 'local' | 'live' | 'offline', busy: boolean): V {
   if (button.disabled || mode === 'local') return button;
@@ -61,7 +61,7 @@ export type ItemFootLine = Pick<ItemFootView, 'nameHtml' | 'priceText' | 'priceS
 /** Name line shared by both screens; `ids` lets the wardrobe keep its element ids. */
 export function itemFootLineHtml(v: ItemFootLine, ids: { name?: string; price?: string } = {}): string {
   const id = (key: string | undefined) => key ? ` id="${key}"` : '';
-  return `<span class="item-foot-name"${id(ids.name)}>${v.nameHtml}</span><span class="shop-price${v.priceShort ? ' short' : ''} item-foot-price"${id(ids.price)}>${esc(v.priceText)}</span>` +
+  return `<span class="item-foot-name"${id(ids.name)}>${v.nameHtml}</span><span class="item-foot-price${v.priceShort ? ' short' : ''}"${id(ids.price)}>${esc(v.priceText)}</span>` +
     (v.fullText ? `<s class="item-foot-full">${esc(v.fullText)}</s>` : '') + (v.saveText ? `<span class="item-foot-save">${esc(v.saveText)}</span>` : '');
 }
 

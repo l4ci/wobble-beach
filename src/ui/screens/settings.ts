@@ -45,7 +45,6 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-general" role="tabpanel" aria-labelledby="settings-tab-general">
         <div class="row"><span class="rl" id="l-lang" data-i18n="screens.settings.language"></span><span class="ddhost" id="c-lang"></span></div>
         <div class="row tipped"><span class="rl" id="l-purist" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="swhost" id="c-purist"></span></div>
-        <div class="row tipped"><span class="rl" id="l-show-owned" data-i18n="screens.settings.showOwned"></span><span id="h-show-owned"></span><span class="swhost" id="c-show-owned"></span></div>
         <div class="label" data-i18n="screens.settings.about"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.version"></span><span id="settings-version"></span></div>
         <div class="row" id="r-credits"><button id="settings-credits" type="button" class="btn" data-i18n="menu.main.credits"></button></div>
@@ -150,7 +149,6 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   const uiVolume = mountRangeNumber($('settings-ui-volume-row'), { sliderId: 'settings-ui-volume', labelId: 'l-ui-volume', min: 0, max: MAX_VOLUME,
     fallback: MAX_VOLUME, onInput(value) { setUiVolume(value); a.saveSettings(); }, onChange() { uiSound('tap'); } });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
-  mountHelpTip($('h-show-owned'), { label: 'screens.settings.showOwnedQuestion', text: 'screens.settings.showOwnedHelp' });
   // Mounted on the Input tab's first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
   let editor: SettingsBindingsHandle | null = null;
   const editBindings = (m: SettingsBindingsModule): SettingsBindingsHandle => editor ??= m.mountSettingsBindings($('settings-bindings'), ctx, () => !el.hidden && tab === 'input', () => renderSettingsKeepingPlace());
@@ -255,7 +253,6 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
-    toggleSwitch($('c-show-owned'), s.showOwnedInShop, v => { s.showOwnedInShop = v; a.saveSettings(); }, { labelledBy: 'l-show-owned' });   // the shop reads it on its next render (#1967)
     toggleSwitch($('c-sound'), !audio.muted, v => setMuted(!v), { labelledBy: 'l-sound' });   // on = not muted; mutes music and UI sounds too
     volume.render(audio.volume, t('screens.settings.volume'));
     musicVolume.render(audio.musicVolume, t('screens.settings.musicVolume'));

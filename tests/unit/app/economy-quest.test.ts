@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // #1346 slice 4: the quest claim of a live profile goes to the server; the client only stores the receipt, never the gold.
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async orig => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 

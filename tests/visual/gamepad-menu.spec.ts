@@ -322,21 +322,23 @@ test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the
 
 for (const [date, seasons] of [
   ['2026-07-01', []], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
-] as const) test(`shop season tabs: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
+] as const) test(`wardrobe tabs: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
   await boot(page);
-  await page.locator('#m-shop1').evaluate((el: HTMLElement) => el.click());
-  await expect(page.locator('#m-shop')).toBeVisible();
-  const expected = ['featured', ...seasons.map(id => `seasonal:${id}`), 'sets'];
-  await expect(page.locator('#shop-cats [data-chip]')).toHaveCount(expected.length);
-  await expect(page.locator('#shop-cats .on')).toHaveAttribute('data-chip', 'featured');
-  await page.locator('#shop-cats [data-chip="featured"]').focus();
+  await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  const expected = ['featured', ...seasons.map(id => `seasonal:${id}`), 'sets', 'color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+  await expect(page.locator('#inv-cats [data-chip]')).toHaveCount(expected.length);
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'featured');
+  await page.locator('#inv-cats [data-chip="featured"]').focus();
   for (const id of expected.slice(1)) {
     await tap(page, 15);   // D-pad right moves to the neighbouring tab.
-    await expect(page.locator(`#shop-cats [data-chip="${id}"]`)).toBeFocused();
+    await expect(page.locator(`#inv-cats [data-chip="${id}"]`)).toBeFocused();
     await tap(page, 0);    // A selects it, through the real menu input route.
-    await expect(page.locator('#shop-cats .on')).toHaveAttribute('data-chip', id);
-    await expect(page.locator('.shopitem .shop-countdown')).toHaveCount(0);
-    await expect(page.locator('#shop-grid > .shop-countdown')).toHaveCount(id.startsWith('seasonal:') ? 1 : 0);
+    await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', id);
+    await expect(page.locator('.inv-tile .inv-countdown')).toHaveCount(0);
+    const countdown = page.locator('#inv-grid > .inv-countdown');
+    await expect(countdown).toHaveCount(id.startsWith('seasonal:') ? 1 : 0);
+    if (id.startsWith('seasonal:')) await expect(countdown).toHaveAttribute('data-season', id.slice('seasonal:'.length));
   }
 });

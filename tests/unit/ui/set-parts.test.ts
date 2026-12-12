@@ -3,7 +3,7 @@ import { t } from '../../../src/i18n';
 import { itemLabel } from '../../../src/ui/item-label';
 import { paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, type SetPart } from '../../../src/ui/cosmetic-tiles';
 
-// #1765: shop and wardrobe share their composed preview, rarity and spoken ownership list.
+// #1765: wardrobe set cards share their composed preview, rarity and spoken ownership list.
 const parts: SetPart[] = [{ id: 'santahat', owned: true }, { id: 'santabeard', owned: false }];
 describe('set previews', () => {
   it('previews all members together on one canvas, independent of ownership', () => {

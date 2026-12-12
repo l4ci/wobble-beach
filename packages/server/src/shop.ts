@@ -3,7 +3,7 @@ import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { catalogueItem, quote, quoteSet, seasonsAt, setOfItem, setParts, splitSetPrice } from './catalogue';
 import { postEntries, priorUnder, type LedgerBalance, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
-import { holdsProfile } from './match-store';
+import { holdsProfile } from './account-save-view';
 
 /**
  * Shop purchases on the server (#1341 slice 2, #1344): a command (profile, item, quote version, request id) priced from the

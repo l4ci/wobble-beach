@@ -74,12 +74,12 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 
 // Close X (#1112): every card screen shows its own Back button as the X at the panel corner.
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
-  ['stats', 'stats-stats'], ['settings', 'settings-default'], ['shop', 'shop-featured-in-season'], ['replays', 'replays-list'], ['credits', 'credits'],
+  ['stats', 'stats-stats'], ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
   ['leaderboard', 'leaderboard'], ['player', 'player'],
 ];
 const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
-  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', leaderboard: 'm-leaderboard', player: 'm-player',
+  stats: 'm-stats', settings: 'm-settings', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', leaderboard: 'm-leaderboard', player: 'm-player',
 };
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
@@ -324,7 +324,7 @@ test.describe('home bottom bar touch geometry', () => {
       expect(facts.viewport).toEqual([width, height]);
       expect(facts.bottomInset).toBe(inset);
       expect(facts.bar.bottom).toBe(height - (width > 900 ? 24 : 0));
-      expect(facts.buttons).toHaveLength(5);
+      expect(facts.buttons).toHaveLength(4);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
         expect(b.width, `${b.id} tap width`).toBeGreaterThanOrEqual(44);
@@ -337,9 +337,9 @@ test.describe('home bottom bar touch geometry', () => {
         expect(b.label.left).toBeGreaterThanOrEqual(b.left);
         expect(b.label.right).toBeLessThanOrEqual(b.right);
       }
-      for (const id of ['m-inv1', 'm-shop1', 'm-quests', 'm-ach1', 'm-playbig']) await page.locator(`#${id}`).tap();
+      for (const id of ['m-inv1', 'm-quests', 'm-ach1', 'm-playbig']) await page.locator(`#${id}`).tap();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
-        'inventory.open', 'shop.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
+        'inventory.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
       expect(facts.bar.height, 'bar including the measured safe area').toBe(barHeight);

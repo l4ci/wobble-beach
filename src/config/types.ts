@@ -54,10 +54,8 @@ export interface Settings {
   touchAutoHide: boolean;
   /** Device-wide tilt sensitivity (1–10); 5 keeps the previous curve. */
   tiltSensitivity: number;
-  /** Purist mode (#81): hides skins, shop, inventory, achievements and progress locally; values keep counting. */
+  /** Purist mode (#81): hides skins, inventory, achievements and progress locally; values keep counting. */
   purist: boolean;
-  /** Shop (#1967): show owned cards (complete sets, fully bought parts); off hides them. Device-local like the other settings. */
-  showOwnedInShop: boolean;
   /** Last main-menu account reminder, milliseconds since epoch; 0 = never shown. */
   accountNudgeLastShown: number;
   /** The one-time page-fullscreen offer was shown on this device; absent until then, never synced. */

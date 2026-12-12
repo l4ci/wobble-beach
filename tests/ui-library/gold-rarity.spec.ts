@@ -7,12 +7,11 @@ async function open(page: Page, id: string, viewport = '1280x800'): Promise<Fram
 }
 
 const OVERLAYS = [
-  // The shop's header sits on its card; the wardrobe's stands above the figure, in the free area beside or above the sheet (#1556).
-  { id: 'shop-featured-in-season', card: '#m-shop', grid: '#shop-grid', tile: '.shopitem', free: false },
+  // The header stands above the figure in the free area beside or above the sheet.
   { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: true },
 ] as const;
 
-test('main menu, shop and wardrobe draw the gold amount with the same coin icon', async ({ page }) => {
+test('main menu and wardrobe draw the gold amount with the same coin icon', async ({ page }) => {
   const icons: string[] = [];
   let frame = await open(page, 'home-history-empty');
   icons.push(await frame.locator('#m-gold .gold-icon').evaluate(el => el.outerHTML));
@@ -63,10 +62,10 @@ for (const o of OVERLAYS) {
     await expect(card, 'the coloured border stays').toBeVisible();
     await expect(frame.locator(`${o.grid} .rarity-pill`), 'no badge on any card').toHaveCount(0);
     const rarity = (await card.getAttribute('data-rarity')) as keyof typeof tier;
-    const button = o.tile === '.shopitem' ? card : card.locator('.inv-main');
+    const button = card.locator('.inv-main');
     await expect(button).toHaveAccessibleName(new RegExp(`, ${tier[rarity]}\\b`));
     await button.click();
-    const footBadge = frame.locator(`${o.card} :is(#shop-foot, .inv-foot) .rarity-pill`);
+    const footBadge = frame.locator(`${o.card} :is(#inv-foot, .inv-foot) .rarity-pill`);
     await expect(footBadge, 'the footer name keeps its badge').toBeVisible();
     await expect(footBadge).toHaveAccessibleName(tier[rarity]);
     await frame.locator(`${o.card} .rarity-help .helpbtn`).click();

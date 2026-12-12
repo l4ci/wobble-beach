@@ -554,7 +554,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   }
   s.profile.ball = 'ball:earth';
   expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES['ball:earth'] } });
-  for (screen of ['m-step2', 'm-shop', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
+  for (screen of ['m-step2', 'm-career', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   screen = 'm-step1'; s.match.phase = 'play';
   expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   s.match.phase = 'menu';
