@@ -2,6 +2,7 @@ import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
 import { defaultLedgerError, pairKey } from './pg-ledger';
+import { lockProgressRow } from './pg-locks';
 import { isLockConflict } from './store-faults';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
@@ -20,10 +21,11 @@ const rowOf = (r: Row | undefined): ProgressRow => ({
   } : null,
 });
 
-/** The progress row of (account, profile), locked when `lock`; none reads as both halves empty. */
+/** The progress row of (account, profile), locked when `lock` (step `progress`, `lockProgressRow`); none reads as both halves empty. */
 export async function readProgress(client: Client, accountId: string, profileId: string, lock = false): Promise<ProgressRow> {
-  const r = await client.query<Row>(`SELECT * FROM achievement_progress WHERE account_id=$1 AND profile_id=$2${lock ? ' FOR UPDATE' : ''}`, [accountId, profileId]);
-  return rowOf(r.rows[0]);
+  const r = lock ? await lockProgressRow<Row>(client, accountId, profileId)
+    : (await client.query<Row>('SELECT * FROM achievement_progress WHERE account_id=$1 AND profile_id=$2', [accountId, profileId])).rows[0];
+  return rowOf(r);
 }
 
 /** The items the ledger booked as purchases of (account, profile). */

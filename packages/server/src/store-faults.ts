@@ -1,12 +1,19 @@
+import { LockOrderError } from './pg-locks';
+
 /**
  * What a thrown store error is (#2106), apart from any one store module: the match sweep (`sweepFault` in match-store.ts) and
  * the PostgreSQL bookings read these. The codes are the PostgreSQL driver's (SQLSTATE, Node socket codes); an error without
  * one of them is neither.
  */
 
-/** Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the whole settlement is retried. */
+/**
+ * Lock conflicts (deadlock, serialization failure, lock not available, statement timeout while waiting for a row): transient, the
+ * whole settlement is retried. A `LockOrderError` (outside production, pg-locks) counts too: it fails the whole transaction like
+ * the deadlock it risks, instead of being swallowed by a booking's savepoint.
+ */
 const LOCK_CONFLICT = new Set(['40P01', '40001', '55P03', '57014']);
-export const isLockConflict = (e: unknown): boolean => typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string);
+export const isLockConflict = (e: unknown): boolean =>
+  e instanceof LockOrderError || (typeof e === 'object' && e !== null && LOCK_CONFLICT.has((e as { code?: unknown }).code as string));
 
 /**
  * Faults of the database connection or the server, not of one ticket (#1339): SQLSTATE class 08 (connection exception) and 53

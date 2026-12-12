@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { NO_ENDINGS, NO_PAIR, countedFor, countedPair, pairFor, pairOf, type Ending, type EndingCountStore, type EndingCounts, type PairRow } from './ending-counts';
 import type { StoredTicket } from './match-store';
+import { enterStep, rowKey } from './pg-locks';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 interface Kinds { endings: number; diverged: number; interrupted: number; unconfirmed: number; one_receipt: number; departure: number; ranked_results: number }
@@ -14,13 +15,14 @@ const pairRow = (r: Kinds & { account_lo: string; account_hi: string; suspect_lo
 
 /**
  * Counts one closing `e` of the two-seat online ticket `t` this transaction closes (#1339): both seats' account rows, then the
- * pair's row; the pair's row with this closing. Lock order (step 4 of `lockTicket` in pg-match-store): the caller holds every
+ * pair's row; the pair's row with this closing. Lock order (step `ending-counts` in pg-locks; its upserts take the row locks, so it names the step itself): the caller holds every
  * seat's account row and the ticket; each upsert locks its row, the accounts in id order, then the pair (keyed lower id first),
  * all before the rating rows (`rateSettled`). Nothing is swallowed: any error fails the settlement, so the ticket stays open and
  * its retry counts it once. A ticket closes once, so it is never counted twice.
  */
 export async function countEnding(client: Client, t: StoredTicket, e: Ending, at: number): Promise<PairRow> {
   const ids = pairOf(t.accountId!, t.opponentAccountId!);
+  enterStep(client, 'ending-counts', [...ids, rowKey(...ids)]);
   for (const a of ids) {
     const c = countedFor(NO_ENDINGS, e, a);
     await client.query(`INSERT INTO account_endings AS x(account_id, ${ACCOUNT.join(', ')}, updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (account_id) DO UPDATE SET ${add(ACCOUNT)}`,
