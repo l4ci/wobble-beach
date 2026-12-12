@@ -13,6 +13,9 @@ async function boot(page: Page): Promise<void> {
     const pad = { index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     Object.assign(window, { menuPad: pad, __nodes: 0 });
     Object.defineProperty(navigator, 'getGamepads', { value: () => pad.connected ? [pad] : [] });
+    // The counts below are effect previews only: menu sounds (#2299) and the menu music (#2315) are turned down to zero.
+    const settings = JSON.parse(localStorage.getItem('bv.settings')!);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...settings, uiVolume: 0, musicVolume: 0 }));
     // Counts the sound sources the app starts, to see whether a preview played.
     for (const name of ['createOscillator', 'createBufferSource'] as const) {
       const orig = AudioContext.prototype[name] as () => AudioNode;

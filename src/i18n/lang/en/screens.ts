@@ -180,6 +180,8 @@ export const enScreens = {
   'screens.settings.bindings.retry': 'Retry',
   'screens.settings.sound': 'Sound',
   'screens.settings.volume': 'Effects volume',
+  'screens.settings.musicVolume': 'Music volume',
+  'screens.settings.uiVolume': 'Menu sound volume',
   'screens.settings.pointSound': 'Point sound',
   'screens.settings.pointSound.whistle': 'Whistle',
   'screens.settings.pointSound.bell': 'Bell',
@@ -636,6 +638,8 @@ export const enScreens = {
   'screens.credits.linkBlobby': 'Blobby Volley 2 website, blobbyvolley.de (opens in a new tab)',
   'screens.credits.devTitle': 'Development',
   'screens.credits.dev': `Built by <a href="https://volkerotto.net" target="_blank" rel="noopener">Volker</a> with the help of <a href="https://github.com/l4ci/rota" target="_blank" rel="noopener">rota</a> and AI.`,
+  'screens.credits.musicTitle': 'Music',
+  'screens.credits.music': 'Music by {author} from {source}',
 
   // ----- game over -----
   'screens.go.plan': 'To the bracket',

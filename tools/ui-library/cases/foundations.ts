@@ -67,6 +67,9 @@ export const foundations: LibraryCase[] = [
     obligations: [LATER.accounts, 'Share and copy affordances and their clipboard outcomes are shown by the replay share cases; clipboard writes stay denied.'],
     expectations: [
       { state: 'external-anchor', selector: '#m-credits a[href]', role: 'link' },
+      // Music credit (#2315): both names link where Pixabay's attribution points.
+      { state: 'external-anchor', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/users/velariomusic-54515099/"]', role: 'link', text: () => 'Marco Conti' },
+      { state: 'external-anchor', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/music/"]', role: 'link', text: () => 'Pixabay' },
       { state: 'keyboard-focus', selector: '#m-credits a[href]:not([tabindex="-1"])', role: 'link' },
     ],
     async mount(fixture) { specimen(fixture.card, 'Links'); await creditsCrop(fixture); },

@@ -180,6 +180,8 @@ export const plScreens = {
   'screens.settings.bindings.retry': 'Ponów',
   'screens.settings.sound': "Dźwięk",
   'screens.settings.volume': "Głośność efektów",
+  'screens.settings.musicVolume': 'Głośność muzyki',
+  'screens.settings.uiVolume': 'Głośność menu',
   'screens.settings.pointSound': "Dźwięk punktu",
   'screens.settings.pointSound.whistle': "Gwizdek",
   'screens.settings.pointSound.bell': "Dzwonek",
@@ -636,6 +638,8 @@ export const plScreens = {
   'screens.credits.linkBlobby': "Strona Blobby Volley 2, blobbyvolley.de (otwiera nową kartę)",
   'screens.credits.devTitle': "Tworzenie gry",
   'screens.credits.dev': "Autorem gry jest <a href=\"https://volkerotto.net\" target=\"_blank\" rel=\"noopener\">Volker</a>, który korzystał z pomocy <a href=\"https://github.com/l4ci/rota\" target=\"_blank\" rel=\"noopener\">rota</a> i AI.",
+  'screens.credits.musicTitle': 'Muzyka',
+  'screens.credits.music': 'Muzyka: {author}, źródło: {source}',
 
   // ----- game over -----
   'screens.go.plan': "Do drabinki",

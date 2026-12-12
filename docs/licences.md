@@ -2,7 +2,7 @@
 
 ## Original code and assets
 
-Original code/assets use MIT (`LICENSE`). Audio is synthesized at runtime (`src/audio/`); no audio files are bundled.
+Original code/assets use MIT (`LICENSE`). Sound effects are synthesized at runtime (`src/audio/`); the one bundled audio file is the menu music below.
 
 ## Country flags
 
@@ -13,6 +13,10 @@ MIT, Copyright (c) 2013 Panayiotis Lipiridis; full notice: `src/ui/components/FL
 ## Third-party material (non-MIT)
 
 Luckiest Guy uses Apache License 2.0; Fredoka uses SIL Open Font License 1.1. Both are self-hosted with licence texts since PR #907 (`index.html` preloads); see [font files and provenance](../src/styles/fonts/README.md). Copies in `tests/visual/fonts/` use the same licences.
+
+## Menu music
+
+`src/audio/music/beach.mp3` is "Beach" by Marco Conti (velariomusic) from Pixabay, track 587540, under the [Pixabay Content License](https://pixabay.com/service/license-summary/). It is not MIT. The repo holds only the re-encoded file the game plays, never the original download, and nothing offers it as a download. The Credits screen names the author and Pixabay (#2315). Source, encoding and rules: [`src/audio/music/README.md`](../src/audio/music/README.md).
 
 ## `legacy/`
 

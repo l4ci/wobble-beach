@@ -409,6 +409,8 @@ export const ctxScreens = {
   'screens.settings.bindings.retry': 'Button that tries to save the bindings again after a failed save. Short phrase. Max ~40 characters.',
   'screens.settings.sound': 'Label of the Sound tab in settings and of its on/off switch row. Max ~16 characters.',
   'screens.settings.volume': 'Slider label for the volume of sound effects. Max ~24 characters.',
+  'screens.settings.musicVolume': 'Slider label for the volume of the background music in the menus. Max ~24 characters.',
+  'screens.settings.uiVolume': 'Slider label for the volume of the short sounds of menu buttons, panels, purchases and errors. Max ~24 characters.',
   'screens.settings.pointSound': 'Label of the selector for the sound played when a point is scored. "Point" is a score point. Max ~20 characters.',
   'screens.settings.pointSound.whistle': 'Option of the point-sound selector: referee whistle sound. Max ~12 characters.',
   'screens.settings.pointSound.bell': 'Option of the point-sound selector: bell sound. Max ~12 characters.',
@@ -675,6 +677,8 @@ export const ctxScreens = {
   'screens.credits.linkBlobby': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Blobby Volley 2" in the credits; the icon opens blobbyvolley.de in a new tab. Keep the site name and the new-tab hint, max ~70 characters.',
   'screens.credits.devTitle': 'Heading of the credits section about the developer. One word, max ~16 characters.',
   'screens.credits.dev': 'Credits line with HTML links: made by Volker with the tool rota and AI. Keep the tags, the names "Volker" and "rota" untranslated. Max ~100 characters.',
+  'screens.credits.musicTitle': 'Heading of the credits section that names the music. One word, max ~16 characters.',
+  'screens.credits.music': 'Credits line naming the menu music track. {author} is replaced by the linked name "Marco Conti", {source} by the linked site name "Pixabay"; keep both placeholders, never translate the names. Max ~60 characters.',
 
   // ----- game end -----
   'screens.go.plan': 'Button on the game-over screen that returns to the tournament schedule (fixture list). Max ~18 characters.',
