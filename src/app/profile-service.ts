@@ -298,7 +298,7 @@ export function createProfileService(d: ProfileServiceDeps) {
       if (out.kind === 'none') return 0;
       // A live claim stops at the first tier the server did not book and says why; the tiers before it stay paid.
       if (out.stopped?.kind === 'offline') needsConnection(ac.name); else if (out.stopped) notBooked(ac.name);
-      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements, merge: { kind: `gold-credit:${p.id}`, amount: out.gold, title: gold => t('screens.ach.claimedTitle', { gold }) } });
+      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements, sound: 'gold', merge: { kind: `gold-credit:${p.id}`, amount: out.gold, title: gold => t('screens.ach.claimedTitle', { gold }) } });
       announceUnlocks(p.id, out.unlocks);
       refreshProfileButton();
       return out.gold;
