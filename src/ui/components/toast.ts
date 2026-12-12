@@ -8,6 +8,7 @@ import type { COSMETIC_ICON_IDS } from '../../config/icon-ids';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 import { uiSound } from '../../audio/ui-sounds';
+import { rewardSound, type RewardSound } from '../../audio/reward-sounds';
 
 const drawings = { ...achievements, ...cosmetics, ...marks, ...quests };
 /** The icon of a thing the player can get (#1715): an achievement, a quest, or the category of a bought item or set. */
@@ -22,8 +23,11 @@ export type ToastIconId = GainIconId | NoticeIconId;
 /** Stable semantic event kind, independent of icon or translated copy; numeric gains supply their existing title formatter. */
 interface ToastMerge { kind: string; amount?: number; title?: (amount: number) => string }
 interface ToastCopy { title: string; sub: string; note?: string; show?: () => boolean; open?: () => void; merge?: ToastMerge }
-/** A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715). */
-export interface GainToast extends ToastCopy { gain: GainIconId }
+/**
+ * A toast about a thing the player just got (gold, an unlock, an item): always the icon of that thing, never a notice mark (#1715).
+ * `sound`: the reward sound it plays when it appears (#2300); a gain without one is silent.
+ */
+export interface GainToast extends ToastCopy { gain: GainIconId; sound?: RewardSound }
 /** A toast that reports no gain: an error, a warning or a plain notice. */
 export interface NoticeToast extends ToastCopy { notice: NoticeIconId }
 export type ToastMsg = string | GainToast | NoticeToast;
@@ -165,6 +169,8 @@ function mountQueue(): ToastPresenter {
     const fresh = !nodes.has(id);
     // An error or a refusal the player reads now (#2299). Once per toast: a merged update (#2349) repaints the same id.
     if (fresh && toastIcon(msg) === 'mark:warning') uiSound('error');
+    // A reward sound follows the same rule (#2300 AC-5): merged gold adds to the title, not to the noise.
+    if (fresh && structured && 'gain' in msg && msg.sound) rewardSound(msg.sound);
     const button = nodes.get(id) ?? document.createElement('button'); button.type = 'button';
     displayed.set(id, msg);
     button.className = `toast-item${structured ? ' achtoast' : ''}`; button.dataset.title = title;
