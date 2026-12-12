@@ -12,5 +12,5 @@
 
 /* Shared hover/press feedback is immediate when motion is reduced (#1896). */
 @media (prefers-reduced-motion:reduce){
-  .btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.shopitem,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip{transition:none}
+  .btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip{transition:none}
 }

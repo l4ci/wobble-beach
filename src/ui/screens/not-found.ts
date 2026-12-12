@@ -22,7 +22,7 @@ export const NOT_FOUND_DEF: ScreenDef = { id: 'm-notfound', group: 'menu', prima
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface NotFoundPorts { home: Pick<HomeReturn, 'to'> }
 
-/** In-game "page not found": an unknown `#/…` route lands here; the button goes home like Shop's back button. */
+/** In-game "page not found": an unknown `#/…` route lands here; the button returns directly to the home screen. */
 export function mountNotFound(root: HTMLElement, ctx: NotFoundPorts): ScreenHandle {
   const el = insertCard(root, NOT_FOUND_DEF.id, HTML);
   function title(): void { if (!el.hidden) $('m-title').textContent = '404'; }

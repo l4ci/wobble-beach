@@ -42,13 +42,13 @@ function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiC
     });
     Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
   }
-  const showQuests = vi.fn(), openShop = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
+  const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const modeSelect = { render: vi.fn(), returnFocus: vi.fn() };
   const ctx = { admin: undefined, router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
-    query: { features: { inventory: true, replays: true, achievements: true, quests: true, shop: true, progression: true } },
-    quests, actions: { showQuests, openShop, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+    query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
+    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
-  return { d, ctx, handle, showQuests, openShop, modeSelect, quickWrites: () => quickWrites };
+  return { d, ctx, handle, showQuests, openWardrobe, modeSelect, quickWrites: () => quickWrites };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -61,7 +61,7 @@ describe('1126 Lobby home', () => {
   it('puts the five bottom-bar entries in order with Spielen in the centre', () => {
     const html = mount().d.html();
     const nav = section(html, '<nav class="home-nav');
-    const order = ['m-inv1', 'm-shop1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
+    const order = ['m-inv1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
     expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -88,14 +88,15 @@ describe('1126 Lobby home', () => {
     expect(top).toContain('id="m-news-icon"'); expect(top).toContain('id="m-replays1"'); expect(top).toContain('id="m-gold"');
     expect(m.d.get('m-gold-n').textContent).toBe('245');
   });
-  it('opens the shop from the gold balance', () => {
+  it('opens the wardrobe New tab from the gold balance', () => {
     const m = mount(); m.d.get('m-gold').fire('click');
-    expect(m.openShop).toHaveBeenCalledOnce();
+    expect(m.openWardrobe).toHaveBeenCalledWith({ tab: 'featured' });
+    expect(m.d.html()).not.toContain('id="m-shop1"');
     expect(m.d.html()).toMatch(/<button[^>]*id="m-gold"/);
   });
-  it('names the gold button with the balance and the shop it opens (#1232)', () => {
+  it('names the gold button with the balance and the wardrobe it opens (#2296)', () => {
     const m = mount();
-    expect(m.d.get('m-gold').attrs.get('aria-label')).toMatch(/^245 Gold, Shop$/);
+    expect(m.d.get('m-gold').attrs.get('aria-label')).toMatch(/^245 Gold, Umkleide$/);
   });
   it('shows the version above the logo, copied from the page-level label (#1232)', () => {
     const d = dom(); d.get('version').textContent = 'v9.9.9';

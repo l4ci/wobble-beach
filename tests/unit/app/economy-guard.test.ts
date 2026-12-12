@@ -10,7 +10,6 @@ import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 // The award guard of #1346 T4: while the server's economy is live for a profile, the client settles stats but never sets gold, XP or items.
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 

@@ -46,13 +46,6 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
       if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
     } },
-    // #1967: the shop's owned-items switch sits under Purist on General, off by default, with its own help.
-    { state: 'show-owned', selector: '#m-settings #s-general #c-show-owned button[role=switch][aria-checked=false]', role: 'switch', act: () => (document.getElementById('settings-tab-general') as HTMLButtonElement).click() },
-    { state: 'show-owned', selector: '#m-settings #s-general #l-show-owned', text: () => t('screens.settings.showOwned') },
-    { state: 'show-owned-help', selector: '#m-settings #h-show-owned .helppanel:not([hidden])', role: 'tooltip', act: () => {
-      (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
-      if (document.querySelector('#h-show-owned .helpbtn[aria-expanded=false]')) (document.querySelector('#h-show-owned .helpbtn') as HTMLButtonElement).click();
-    } },
     // The binding editor (#838) closes the Input tab, after the touch rows; a row waits for a key in the real owner.
     { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-tj ~ #r-ta ~ #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
       // The whole editor stays in the state frame: set tabs, rows, the status panel and Reset.

@@ -20,7 +20,7 @@ describe('selectSteps', () => {
   });
 
   it('runs the visual job for render, ui and fx code and for the visual specs', () => {
-    for (const path of ['src/render/skins/x.ts', 'src/ui/screens/shop.ts', 'src/fx/gimmicks.ts', 'tests/visual/smoke.spec.ts']) {
+    for (const path of ['src/render/skins/x.ts', 'src/ui/screens/inventory.ts', 'src/fx/gimmicks.ts', 'tests/visual/smoke.spec.ts']) {
       expect(selectSteps([path]).steps).toContain('visual');
     }
   });

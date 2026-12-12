@@ -4,7 +4,7 @@ import { openVerifiedFrame } from './verified-frame';
 
 // Supported browsers (#1657, #1659): the menu card needs :has() (base.css `#menu:has(.cv:not([hidden])) .cardwrap`), so
 // the game runs in Chromium 105+, Safari 15.4+ and Firefox 121+. Of these, Chromium 105-116 and Safari 15.4-15.6 have no
-// subgrid. The lobby rule grid and the selected-item bar with colours (shop and wardrobe) use subgrid, with a fallback under
+// subgrid. The lobby rule grid and the selected-item bar with colours (showcase and category tabs) use subgrid, with a fallback under
 // `@supports not (grid-template-columns:subgrid)`. Playwright ships only current engines, so these specs rewrite the page's
 // CSSOM to act as such a browser: every `grid-template-*: subgrid` declaration is dropped as invalid and the fallback
 // block applies. Without :has() the menu card stays hidden, which the last spec pins.
@@ -72,10 +72,10 @@ for (const locale of ['de', 'en', 'fr']) for (const viewport of ['1280x800', '32
   });
 }
 
-// #1683: every bar with the colour strip (wardrobe and shop share it) lays out its caption, strip and buttons on the subgrid.
+// #1683: every bar with the colour strip (showcase and category tabs share it) lays out its caption, strip and buttons on the subgrid.
 for (const [id, state, root, strip] of [
   ['wardrobe-foot-line', 'owned-386x534', '.inv-foot', '#inv-vbar'], ['wardrobe-foot-line', 'owned-382x678', '.inv-foot', '#inv-vbar'],
-  ['item-bar', 'shop-part-colours-buyable', '#shop-foot', '#shop-colors'], ['item-bar', 'shop-part-colours-seasonal', '#shop-foot', '#shop-colors'],
+  ['item-bar', 'showcase-part-colours-buyable', '#inv-foot', '#inv-vbar'], ['item-bar', 'showcase-part-colours-seasonal', '#inv-foot', '#inv-vbar'],
 ] as const) {
   test(`${id}: without subgrid the footer with colours keeps its layout (${state})`, async ({ page }) => {
     if (id === 'item-bar') await page.setViewportSize({ width: 386, height: 534 });

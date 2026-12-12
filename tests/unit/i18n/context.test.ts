@@ -26,7 +26,7 @@ describe('translation context', () => {
     const generated = itemContexts(source, [{ kind: 'part', id: 'fixturehat', slot: 'head-top' }]) satisfies Record<'screens.item.fixturehat', string>;
     expect(Object.keys(generated)).toEqual(['screens.item.fixturehat']);
     expect(generated['screens.item.fixturehat']).toContain('head-top slot');
-    expect(generated['screens.item.fixturehat']).toContain('wardrobe grid caption and shop card');
+    expect(generated['screens.item.fixturehat']).toContain('wardrobe category and showcase tile captions');
     expect(() => itemContexts(source, [])).toThrow('Item name without a catalogue slot: screens.item.fixturehat');
   });
   it('keeps special item and set translation guidance', () => {

@@ -22,7 +22,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, showOwnedInShop: false, lang: null,
+    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
@@ -100,7 +100,6 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
   out.touchFixed = st.touchFixed !== false;
   out.touchAutoHide = st.touchAutoHide === true;
-  out.showOwnedInShop = st.showOwnedInShop === true;
   out.tiltSensitivity = Number.isInteger(st.tiltSensitivity) && st.tiltSensitivity >= 1 && st.tiltSensitivity <= 10 ? st.tiltSensitivity : DEFAULT_TILT_SENSITIVITY;
   // In-game zoom-out (#1559): a factor of Default below 1; Default, old saves and junk are absent.
   const zoom = typeof st.viewZoom === 'number' && Number.isFinite(st.viewZoom) ? Math.max(VIEW_ZOOM_MIN, st.viewZoom) : 1;

@@ -3,7 +3,7 @@ import { t } from '../../../src/i18n';
 import { priceOf } from '../../../src/data/rarity';
 import { itemBarHtml, itemFootView, type ItemBarView } from '../../../src/ui/item-foot';
 
-// The one selected-item bar of shop and wardrobe (#1683).
+// The one selected-item bar across wardrobe category and showcase tabs (#1683, #2296).
 const IDS = { strip: 'bar-strip', name: 'bar-name', price: 'bar-price', buy: 'bar-buy', cancel: 'bar-no' } as const;
 const line = { nameHtml: '<span class="cosmetic-name"><b>Cap</b></span>', priceText: '60 gold', priceShort: false };
 const view = (over: Partial<ItemBarView> = {}): ItemBarView => ({ strip: null, line, button: { label: 'Buy', disabled: false, data: {} }, ...over });

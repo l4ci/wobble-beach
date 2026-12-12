@@ -7,3 +7,9 @@
 }
 /* The zoom percentage changes in place: tabular digits keep its width steady (#2020). */
 #settings-zoom-value{font-variant-numeric:tabular-nums}
+
+/* On short touch landscapes, note-free General keeps a compact footer that clears the legal links' 6px hit extenders.
+   Locales with a legal translation note retain the normal footer padding and their existing scroll space. */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  #m-settings:has(> #s-general:not([hidden])):not(:has(.legal-links-note)){padding-bottom:var(--space-2)}
+}

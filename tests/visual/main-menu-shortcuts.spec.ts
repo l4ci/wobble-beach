@@ -43,11 +43,11 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const link = page.locator('#m-inv1');
       await expect(link).toBeVisible();
       await expect(page.locator('#m-step1 nav.home-nav #m-inv1')).toHaveCount(1);
-      const [l, p, s] = await Promise.all(['#m-inv1', '#m-playbig', '#m-shop1'].map(q => page.locator(q).boundingBox()));
+      const [l, p, s] = await Promise.all(['#m-inv1', '#m-playbig', '#m-quests'].map(q => page.locator(q).boundingBox()));
       expect(l!.x + l!.width).toBeLessThanOrEqual(p!.x);   // left of the raised Spielen button
       expect(l!.height).toBeGreaterThanOrEqual(44);
       expect(l!.height).toBeLessThan(p!.height);
-      expect(l!.x + l!.width).toBeLessThanOrEqual(s!.x + 1);   // Umkleide, then Shop
+      expect(p!.x + p!.width).toBeLessThanOrEqual(s!.x + 1);   // Quests sits to the right of Play
       await expect(page.locator('#m-step1 .dock, #m-step1 .stack, #m-wardrobe')).toHaveCount(0);
       await link.click();
       await shown(page, '#inv-back');
@@ -86,27 +86,23 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 }
 
 test('bottom bar follows profile and Purist through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
-  const shop = page.locator('#m-shop1');
-  await expect(shop).toBeVisible();
-  // Tab order is DOM order: Umkleide, Shop, Spielen, (Quests), Erfolge. Replays moved to the top rail, before them.
-  const chain = ['#m-shop1', '#m-playbig', ...(await page.locator('#m-quests').isVisible() ? ['#m-quests'] : []), '#m-ach1'];
+  await expect(page.locator('#m-shop1')).toHaveCount(0);
+  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Replays moved to the top rail, before them.
+  const chain = ['#m-playbig', ...(await page.locator('#m-quests').isVisible() ? ['#m-quests'] : []), '#m-ach1'];
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   for (const next of chain) {
     await page.keyboard.press(tab);
     await expect(page.locator(next)).toBeFocused();
   }
-  // Arrows move spatially along the bar: Umkleide -> Shop -> Spielen.
+  // Arrows move spatially along the bar: Umkleide -> Spielen.
   await page.locator('#m-inv1').focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(shop).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#m-playbig')).toBeFocused();
 
   await page.click('#settings-button');
   await page.locator('#c-purist .swt').click();
   await page.click('#m-settings-back');
-  await expect(shop).toBeHidden();
   await expect(page.locator('#m-inv1')).toBeHidden();
   await expect(page.locator('#m-replays1')).toBeHidden();
   await expect(page.locator('#m-ach1')).toBeHidden();
@@ -115,7 +111,6 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await page.locator('#c-purist .swt').click();
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
-  await expect(shop).toBeVisible();
   await expect(page.locator('#m-inv1')).toBeVisible();
   await expect(page.locator('#m-replays1')).toBeVisible();
 
@@ -145,10 +140,8 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await expect(cap.locator('..')).toHaveClass(/on/);
   await page.click('#inv-back');
   await shown(page, '#m-step1');
-  await expect(shop).toBeVisible();
   await page.reload();
   await expectBooted(page);
-  await expect(shop).toBeVisible();
   await page.click('#m-inv1');
   await page.click('[data-chip="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);

@@ -116,3 +116,10 @@ describe('screen leave table', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 });
+
+
+it('the shop address alias keeps an open wardrobe in place (#2296)', () => {
+  const f = fixture();
+  f.leave.route('m-inventory', '/shop');
+  expect(f.calls).toEqual([]);
+});

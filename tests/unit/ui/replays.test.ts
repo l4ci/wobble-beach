@@ -40,22 +40,14 @@ describe('local replay list (#377)', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
     expect(visibleFeatures({ purist: true })).toHaveProperty('replays', false);
   });
-  it('places a working replays icon in the top rail, and the shop in the bottom bar between the wardrobe and Spielen', () => {
+  it('places a working replays icon in the top rail, with the wardrobe beside Spielen', () => {
     const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
     const at = (id: string) => d.markup().indexOf(`id="${id}"`);
     expect(at('m-replays1')).toBeGreaterThanOrEqual(0);
     expect(at('m-replays1')).toBeLessThan(d.markup().indexOf('<nav class="home-nav'));
-    expect(at('m-shop1')).toBeGreaterThan(at('m-inv1'));
-    expect(at('m-shop1')).toBeLessThan(at('m-playbig'));
+    expect(at('m-inv1')).toBeLessThan(at('m-playbig'));
+    expect(d.markup()).not.toContain('id="m-shop1"');
     d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
-  });
-  it('shows the shop entry for a profile and hides it for a guest and in Purist (#1061)', () => {
-    const d = dom(), c = context(false), screen = mountMainMenu(d.root, c.ctx);
-    screen.render(); expect(d.get('m-shop1').hidden).toBe(true);   // guest
-    c.ctx.session = { ...c.ctx.session, profile: { id: 'p1', name: 'Ada' } } as unknown as UiContext['session'];
-    screen.render(); expect(d.get('m-shop1').hidden).toBe(false);
-    c.ctx.query = { ...c.ctx.query, features: visibleFeatures({ purist: true }) };
-    screen.render(); expect(d.get('m-shop1').hidden).toBe(true);
   });
   it('updates replay visibility when purist mode changes', () => {
     const d = dom(), c = context(true), screen = mountMainMenu(d.root, c.ctx);

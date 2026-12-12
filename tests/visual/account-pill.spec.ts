@@ -37,8 +37,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
       const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
-      // A profile shows the shop entry next to Umkleide in the bottom bar (#1061); Replays sits in the top-right rail (#1126).
-      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1 + #m-shop1')).toHaveCount(1);
+      // Wardrobe is the only left-hand dock entry; Replays sits in the top-right rail.
+      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:only-child')).toHaveCount(1);
       await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
       await expect(page.locator('#m-step1 .home-rail > #m-news-icon + #m-replays1')).toBeVisible();
       await expect(button).toBeVisible();

@@ -84,46 +84,18 @@ for (const viewport of ['1280x800', '844x390']) {
   });
 }
 
-// The floating tooltip is not inside the scrolling card any more, so it follows its row on scroll and closes once the row has left the card.
-// Up to 560px the shop's header row (#1238) is the card's first line and scrolls with it; wider, it sits on the ribbon (next test).
-test('shop: the open rarity help follows the card scroll and closes when its row leaves the card', async ({ page }) => {
-  const frame = await open(page, 'shop-rarity-help', '500x900');
-  const facts = await frame.locator('#m-shop').evaluate(async cv => {
-    const panel = cv.querySelector<HTMLElement>('#shop-rarity-help .helppanel')!, btn = cv.querySelector<HTMLButtonElement>('#shop-rarity-help .helpbtn')!;
-    const frame = async (top: number) => { cv.scrollTop = top; await new Promise(requestAnimationFrame); return panel.getBoundingClientRect().top; };
-    await frame(0);
-    if (panel.hidden) btn.click();   // the case scrolls to the selected tile after opening it
-    const top0 = await frame(0), top1 = await frame(20), openAfterSmall = !panel.hidden;
-    await frame(cv.scrollHeight);
-    const rowGone = btn.getBoundingClientRect().bottom <= cv.getBoundingClientRect().top;
-    return { moved: top0 - top1, openAfterSmall, rowGone, openAtEnd: !panel.hidden };
+// The wardrobe header stays outside its scrolling item grid at every viewport.
+for (const viewport of ['500x900', '844x390']) test(`wardrobe rarity help stays attached while the grid scrolls at ${viewport}`, async ({ page }) => {
+  const frame = await open(page, 'wardrobe-rarity-help', viewport);
+  const facts = await frame.locator('#inv-grid').evaluate(async grid => {
+    const panel = document.querySelector<HTMLElement>('#inv-rarity-help .helppanel')!;
+    const button = document.querySelector<HTMLElement>('#inv-rarity-help .helpbtn')!;
+    const before = button.getBoundingClientRect().top;
+    grid.scrollTop = grid.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    return { scrolled: grid.scrollTop > 0, open: !panel.hidden, before, after: button.getBoundingClientRect().top };
   });
-  expect(facts.openAfterSmall).toBe(true);
-  expect(Math.round(facts.moved), 'the tooltip moves with its row').toBe(20);
-  expect(facts.rowGone, 'the card scrolls far enough to hide the help row').toBe(true);
-  expect(facts.openAtEnd, 'closed once the row left the card').toBe(false);
-});
-
-// Wider than 560px the header row sits on the ribbon, outside the scrolling card (#1238): scrolling the grid neither moves nor closes the open help.
-test('shop: the open rarity help on the ribbon stays open and attached while the grid scrolls', async ({ page }) => {
-  const frame = await open(page, 'shop-rarity-help', '844x390');
-  const facts = await frame.locator('#m-shop').evaluate(async cv => {
-    const panel = cv.querySelector<HTMLElement>('#shop-rarity-help .helppanel')!, btn = cv.querySelector<HTMLButtonElement>('#shop-rarity-help .helpbtn')!;
-    const at = async (top: number) => {
-      cv.scrollTop = top; await new Promise(requestAnimationFrame);
-      return { open: !panel.hidden, gap: Math.round(panel.getBoundingClientRect().top - btn.getBoundingClientRect().bottom), btn: btn.getBoundingClientRect().top };
-    };
-    await at(0);
-    if (panel.hidden) btn.click();   // the case scrolls to the selected tile after opening it
-    const start = await at(0), small = await at(20), end = await at(cv.scrollHeight);
-    return { start, small, end, scrolled: cv.scrollTop > 20, outside: btn.getBoundingClientRect().bottom <= cv.getBoundingClientRect().top };
-  });
-  expect(facts.outside, 'the help row sits above the scrolling card').toBe(true);
-  expect(facts.scrolled, 'the grid scrolls').toBe(true);
-  for (const k of ['start', 'small', 'end'] as const) {
-    expect(facts[k].open, `open at ${k}`).toBe(true);
-    expect(facts[k].btn, `the trigger does not move at ${k}`).toBe(facts.start.btn);
-    expect(facts[k].gap, `the panel stays under its trigger at ${k}`).toBeGreaterThanOrEqual(0);
-    expect(facts[k].gap, `the panel stays under its trigger at ${k}`).toBeLessThanOrEqual(12);
-  }
+  expect(facts.scrolled).toBe(true);
+  expect(facts.open).toBe(true);
+  expect(facts.after).toBe(facts.before);
 });

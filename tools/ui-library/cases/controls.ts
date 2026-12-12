@@ -240,9 +240,9 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    ...decl('chip-row'), group: 'Controls', presentation: 'atom', owners: ['m-shop'], cellHeight: 120,
+    ...decl('chip-row'), group: 'Controls', presentation: 'atom', owners: ['m-inventory'], cellHeight: 120,
     title: 'Chip row · icons / second active / scrolling / keyboard / 320px',
-    description: 'Real chipRowHtml() and bindChipRow() with the production .chip and .chip-row CSS: a one-line tablist of icon chips that scrolls sideways. In the shop it carries the categories; the wardrobe reuses it. Click or use the arrow keys, Home and End.',
+    description: 'Real chipRowHtml() and bindChipRow() with the production .chip and .chip-row CSS: a one-line tablist of icon chips that scrolls sideways. The wardrobe uses it for showcase and category tabs. Click or use the arrow keys, Home and End.',
     sources: [{ file: 'src/ui/components/chip-row.ts', symbol: 'chipRowHtml / bindChipRow', selector: '.chip-row .chip' }],
 
     capabilities: 'Native button keyboard and pointer; role="tablist"/"tab", roving tabindex, arrow keys with wrap, Home and End. The edge fade comes from the menu scroll-fade, which an atom frame does not install.',

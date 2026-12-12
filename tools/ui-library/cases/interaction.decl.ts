@@ -9,7 +9,7 @@ export const INTERACTION_CONTROLS = [
   ['tab', 'tab-row', '[role="tab"][aria-selected="false"]'],
   ['dropdown', 'dropdown', '[data-state="closed"] .dd-btn'],
   ['help', 'help-tip', '.helpbtn'],
-  ['shop', 'shop-featured-in-season', '.shopitem:not(.on):not(.owned)'],
+  ['wardrobe-showcase', 'wardrobe-new', '.inv-tile.locked .inv-main'],
   ['wardrobe', 'wardrobe-owned', '.inv-tile:not(.on):not(.picked) .inv-main'],
   ['item-action', 'wardrobe-variant-bar', '.item-bar-row button:not(.primary):not(.danger)'],
   ['profile', 'home-profile', '.pfpill'],

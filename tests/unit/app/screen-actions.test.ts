@@ -3,26 +3,24 @@ import type { GameMode } from '../../../src/config/rules';
 import { createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
 import { SCREEN_IDS } from '../../../src/config/screens';
 
-describe('createScreenNav (purist mode locks shop and inventory)', () => {
-  const mk = (shop: boolean, inventory: boolean) => {
+describe('createScreenNav (purist mode locks wardrobe)', () => {
+  const mk = (inventory: boolean) => {
     const log: string[] = [];
     const nav = createScreenNav({
       home: { to: id => log.push(`home:${id}`) },
-      shop: { open: () => log.push('shop') }, inventory: { show: () => log.push('inv') },
-      features: () => ({ shop, inventory }),
+      inventory: { show: () => log.push('inv') },
+      features: () => ({ inventory }),
     });
     return { nav, log };
   };
-  it('opens shop and inventory when unlocked', () => {
-    const { nav, log } = mk(true, true);
-    nav.openShop(); nav.openInventory();
-    expect(log).toEqual(['shop', 'inv']);
+  it('opens inventory when unlocked', () => {
+    const { nav, log } = mk(true);
+    nav.openInventory();
+    expect(log).toEqual(['inv']);
   });
   it('leads to the main menu when the feature is locked', () => {
-    const { nav, log } = mk(false, false);
-    nav.openShop();
-    expect(log).toEqual(['home:m-step1']);
-    log.length = 0; nav.openInventory();
+    const { nav, log } = mk(false);
+    nav.openInventory();
     expect(log).toEqual(['home:m-step1']);
   });
 });
@@ -148,4 +146,14 @@ describe('wiring helpers', () => {
     h('needed'); h('granted'); expect(f).not.toHaveBeenCalled();
     h('denied'); expect(f).toHaveBeenCalledOnce();
   });
+});
+
+
+it('opens the wardrobe on New while keeping the usual inventory start unchanged', () => {
+  const show = vi.fn();
+  const nav = createScreenNav({ home: { to() {} }, inventory: { show }, features: () => ({ inventory: true }) });
+  nav.openWardrobe({ tab: 'featured' });
+  expect(show).toHaveBeenLastCalledWith({ tab: 'featured' });
+  nav.openInventory();
+  expect(show).toHaveBeenLastCalledWith();
 });
