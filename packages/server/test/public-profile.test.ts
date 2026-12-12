@@ -1,10 +1,9 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES, isPublicId, isPublicProfile, routePath, type LeaderboardReply, type PublicProfile } from '@wobble/shared';
 import { ECONOMY_VERSION, levelFor, newProfileStats } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
 import { memoryLedgerStore, type LedgerEntry } from '../src/ledger';
-import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { authDeps, login } from './match-http';
@@ -25,7 +24,8 @@ describe('2325 GET /profiles/:publicId', () => {
   async function profiles() {
     let now = 1_000_000;
     const ledger = memoryLedgerStore();
-    const store = memoryStore(Date.now, ledger), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld(Date.now, ledger);
+    const auth = authDeps(authStore, () => now);
     let storeReads = 0;
     const read = store.publicProfiles.read.bind(store.publicProfiles);
     store.publicProfiles.read = id => { storeReads++; return read(id); };

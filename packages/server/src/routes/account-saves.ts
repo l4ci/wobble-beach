@@ -11,7 +11,6 @@ const revision=(value:unknown):value is number=>Number.isSafeInteger(value)&&Num
 type ViewOf=(profileId:string)=>ProfileView;
 export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
  const limits=deps.accountLimits??DEFAULT_ACCOUNT_SAVE_LIMITS;
- if(deps.auth?.store.isSessionLive)deps.store.accounts.bindSessionCheck?.(deps.auth.store.isSessionLive.bind(deps.auth.store));
  const options={bodyLimit:ACCOUNT_BODY_BYTES,config:{rateLimit:false,surface:'saves' as const}};
  const run=async(req:FastifyRequest,action:(proof:AccountProof,device:string)=>Promise<unknown>):Promise<unknown>=>{
   const {proof,device}=await authenticate(app,req,deps,deviceOf);

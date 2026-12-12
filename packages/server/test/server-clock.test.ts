@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash } from 'node:crypto';
 import type { ServerMsg } from '@wobble/shared';
 import type { FastifyRequest } from 'fastify';
@@ -5,7 +6,6 @@ import type { WebSocket } from 'ws';
 import { describe, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { memoryVisitStore, type MemoryVisitStore } from '../src/visit-store';
 import { authenticate, deviceLookup } from '../src/http/auth';
@@ -17,7 +17,7 @@ const T0 = Date.UTC(2040, 0, 1), SKEW_MS = 5 * 60_000, IDLE_MS = 1000;
 describe('1506 one injected server clock', () => {
   it('reaches session proofs, sync, admin, signalling and visits', async () => {
     let time = T0;
-    const store = memoryStore(), auth = memoryAuthStore(), visits = memoryVisitStore();
+    const { store, auth } = memoryWorld(), visits = memoryVisitStore();
     const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', now: () => time,
       auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_IP: '100', AUTH_SESSION_PER_SESSION: '100' }) },
       signal: { idleMs: IDLE_MS }, visits: { store: visits, flushEveryMs: 60_000, rollUpEveryMs: 1_000_000_000, waitMs: 50 } };
@@ -82,7 +82,8 @@ describe('1506 one injected server clock', () => {
     expect(new Set(swept)).toEqual(new Set([T0]));
   });
   it('refuses a clock under auth: it would be dropped for the app clock', async () => {
-    const deps: AppDeps = { store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: memoryAuthStore(), policy: loadAuthPolicy({}), now: (() => T0) as never } };
+    const { store, auth } = memoryWorld();
+    const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: (() => T0) as never } };
     const outcome = await buildApp(deps).then(async app => { await app.close(); return 'built'; }, (e: Error) => e.message);
     expect(outcome).toMatch(/AppDeps\.now/);
   });

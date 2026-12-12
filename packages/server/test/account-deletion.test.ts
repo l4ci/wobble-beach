@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -5,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
 import { prepareCloud } from '../src/cloud-startup';
@@ -15,7 +15,7 @@ const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;
- const links:{email:string;link:string;purpose?:string;lang?:string}[]=[];const store=memoryStore();const auth=memoryAuthStore();
+ const links:{email:string;link:string;purpose?:string;lang?:string}[]=[];const { store, auth } = memoryWorld();
  const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose,_code,lang){links.push({email,link,purpose,lang});}}}};
  const app=await buildApp(deps);
  let requested=''; // this browser's login-request cookie

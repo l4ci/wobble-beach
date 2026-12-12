@@ -39,8 +39,6 @@ export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
  /** Activations per UTC day of the admin series up to `now`; days without one and unknown creation dates are absent. */
  accountsPerDay(now:number):Promise<Array<{day:string;accounts:number}>>;
- isSessionLive?(hash:string,accountId:string,now:number):boolean;
- memoryDeletion?:MemoryDeletionAuth;
  issue(grant:LoginGrant,now:number):Promise<void>;
  accountByEmail(email:string):Promise<Account|null>;
  redeem(hash:string,session:SessionInput,replacedHash?:string):Promise<AccountSignIn|null>;
@@ -56,8 +54,18 @@ export interface AuthStore {
  setRole(accountId:string,isAdmin:boolean):Promise<boolean>;
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
-/** `deviceCount`: the linked devices of an account, as the memory doc store counts them (`memoryStore().admin.linkedDevices`). */
+/** Construction-only capabilities shared with the memory document store, never part of `AuthStore`. */
+export interface MemoryAuthState {
+ auth:AuthStore;
+ isSessionLive(hash:string,accountId:string,now:number):boolean;
+ deletion:MemoryDeletionAuth;
+}
+/** An auth-only store. Paired auth/document callers use `memoryWorld()` instead. */
 export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,drawTag?:TagDraw):AuthStore {
+ return memoryAuthState(deviceCount,drawTag).auth;
+}
+/** `deviceCount` reads the linked-device count from the document store of the same memory world. */
+export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:TagDraw):MemoryAuthState {
  const numbers=memoryAccountNumbers(drawTag);
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
@@ -93,8 +101,7 @@ export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,dra
    try{await work(entry[0]);purge(proof.accountId);}finally{pending=undefined;release();}
   },
  };
- return {
-  memoryDeletion,isSessionLive:live,
+ const auth:AuthStore={
   async ensureTag(id){if(pending)await pending;return !fenced.has(id)&&accountOf(id)?numbers.ensure(id):null;},
   async accountsPage(cursor){
    if(pending)await pending;
@@ -171,4 +178,5 @@ export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,dra
    deletionGrants.set(hash,{accountId:proof.accountId,sessionHash:proof.sessionHash,epoch:epochs.get(proof.accountId)??0,expiresAt});return entry[0];
   },
  };
+ return {auth,isSessionLive:live,deletion:memoryDeletion};
 }

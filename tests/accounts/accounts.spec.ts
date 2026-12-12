@@ -1,3 +1,4 @@
+import { memoryWorld } from '../../packages/server/src/memory-world';
 import { test, expect, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
@@ -6,7 +7,6 @@ import { resolve, extname, sep, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildApp } from '../../packages/server/src/app';
 import { memoryStore } from '../../packages/server/src/memory-store';
-import { memoryAuthStore } from '../../packages/server/src/auth-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
@@ -34,13 +34,14 @@ test.beforeEach(async () => {
   const journalPath = join(journalDirectory, 'journal.jsonl');
   await initializeDeletionJournal(journalPath);
   const deletion = { deletion: { journalPath } };
-  guestStore = memoryStore();
+  const { store, auth } = memoryWorld();
+  guestStore = store;
   api = await buildApp({
     ...deletion,
     store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => randomBytes(32).toString('base64url'),
     now: () => Date.now() + authOffset,
-    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
+    auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
   server = createServer(async (req, res) => {
