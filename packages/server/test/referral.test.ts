@@ -36,10 +36,11 @@ async function rig(economy: MemoryStoreOptions & { economyLive: boolean } = { re
     await store.accounts.select(proof, dev, { local, accountRevision: read.account?.revision ?? 0, deviceRevision: read.device.revision, choice: 'local' }, limits);
   };
   let tickets = 0;
-  /** Books one settled bot ticket of `profileId`, closed at `at` (default now). */
+  /** Books one settled bot ticket of `profileId`, closed at `at` (default now), then runs the closing's `referral` step for its seats. */
   const play = (proof: AccountProof, profileId = 'p1', opts: { at?: number; ending?: MatchEnding; held?: HeldSeats; second?: [string, string]; id?: string } = {}): string => {
     const id = opts.id ?? `t${++tickets}`, at = opts.at ?? now;
     ledger.book(ticket(id, proof.accountId, profileId, at - 1000, opts.second ?? null), result(id, opts.ending), at, null, opts.held ?? null);
+    for (const seat of new Set([proof.accountId, opts.second?.[0] ?? proof.accountId])) store.referrals.payoutNow(seat, at);
     return id;
   };
   const referralRows = async (accountId: string) => (await store.ledger.entries(accountId)).filter(e => e.source === 'referral');

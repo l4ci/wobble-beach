@@ -94,13 +94,15 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     ledger.post(accountId,profileId,(entries,balance)=>postEntries(undefined,entries,balance,
       careerEntriesOf(accountId,profileId,earned,entries.filter(e=>e.source==='career'&&e.profileId===profileId).map(e=>e.ticketId),at)));
   }};
-  const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career},brackets,fenced);
+  const matches=memoryMatchStore(guard,accountId=>collections.get(accountId)?.collection,{ledger,ratings,endings,quests,progress,career,
+    // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
+    referral:(ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);}},brackets,fenced);
   const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
   const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
   const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at));
-  // Invite friends (#1703): the binding runs in `select`, the payout right after each ledger booking, never inside it.
+  // Invite friends (#1703): the binding runs in `select`, the payout as the closing's last effect (`referral`, #2239).
   const referrals=memoryReferralBook({
     deviceState:id=>!rows.has(id)?'unknown':memberships.has(id)?'linked':'guest',
     entriesOf:id=>ledger.post(id,'',entries=>({result:entries})),
@@ -110,8 +112,6 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
     fenced,
   },opts.referral);
-  // At the settlement's booking time, as PostgreSQL's after-commit step pays (#1820), not at the store clock.
-  ledger.onBooked((ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);});
   /** Removes a device from every per-device map; `revoke` also fences its token and drops its membership (account deletion). */
   function dropDevice(hash:string,id:string,revoke:boolean):void {
     if(revoke){revokedHashes.add(hash);revokedDevices.add(id);memberships.delete(id);}
