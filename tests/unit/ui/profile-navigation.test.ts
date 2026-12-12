@@ -177,9 +177,9 @@ describe('stats screen in purist mode', () => {
     expect(s.get('pf-stats').innerHTML).not.toContain('data-stat="gold"');
     expect(s.get('m-title').textContent).toBe('Statistik');
   });
-  it('shows the gold stat and switches the title with the chip outside purist mode', () => {
+  it('shows the gold stat and switches the title with the chip outside purist mode (the tab row is the pause list\'s, #2325 T4)', () => {
     const s = setup();
-    s.stats.show('menu', 'ach');
+    s.stats.show('pause', 'ach');
     expect(s.get('m-title').textContent).toBe('Erfolge');
     expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
     expect(s.get('pf-stats').innerHTML).toContain('data-stat="gold"');

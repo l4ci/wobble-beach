@@ -96,7 +96,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  await page.click('#m-profile1');
+  await clickHomeEntry(page, '#m-profile1');
   await page.click('#me-stats');
   await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
   await page.reload();

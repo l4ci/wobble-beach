@@ -886,7 +886,7 @@ for (const id of ['wardrobe-preview-purchase', 'wardrobe-categories']) {
 }
 
 // #1377: every card title fits the ribbon on one line in every language. The ribbon is 44px high, so a second line is cut.
-const TITLE_KEYS = ['admin.title', 'menu.news.title', 'quests.title'] as const;
+const TITLE_KEYS = ['admin.title', 'menu.news.title', 'quests.title', 'screens.ownProfile.title', 'screens.publicProfile.title'] as const;
 for (const [locale, dict] of Object.entries({ de, en, es, it: itLang, pl, fr, tr, da })) {
   for (const viewport of ['390x844', '1280x800']) {
     test(`card titles fit the ribbon on one line (${locale}, ${viewport})`, async ({ page }) => {

@@ -37,6 +37,7 @@ const CARDS: Card[] = [
   { id: 'm-settings', open: byHash('#/settings'), x: 'm-settings-back', outside: true },
   { id: 'm-profile', open: byHash('#/profile'), x: 'pf-back', outside: true },
   { id: 'm-stats', open: byHash('#/profile/stats'), x: 'st-back', outside: true },
+  { id: 'm-me', open: byHash('#/me'), x: 'me-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
   { id: 'm-replays', open: byHash('#/replays'), x: 'm-replays-back', outside: true },

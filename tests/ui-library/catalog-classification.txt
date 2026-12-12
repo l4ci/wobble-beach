@@ -164,6 +164,7 @@ online-status-phases composition
 online-status-ranked composition
 online-status-views composition
 online-turn-unavailable composition
+own-profile composition
 panel-fade composition
 panel-long composition
 panel-no-title composition

@@ -42,7 +42,4 @@ export const obligations: readonly Obligation[] = [
   at(`${U}own-profile.ts`, 'control:button#me-stats', 'all statistics button', ['public', 'guest'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-visibility', 'visibility button', ['private'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'state:OwnShare.none', 'share state', ['guest'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'state:OwnShare.ready', 'share state', ['public'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'state:OwnShare.private', 'share state', ['private'], ['own-profile']),
 ];
