@@ -5,6 +5,7 @@ import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
+import { isPublicProfile } from './profile';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
@@ -105,6 +106,8 @@ export const ROUTES = {
   tournamentBracket: { method: 'POST', path: '/account/tournaments/brackets', req: isTournamentBracketRequest, res: isTournamentBracket },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
+  /** A public profile by its public id (#2325), without signing in; 404 `not-found` for an unknown or hidden one. */
+  publicProfile: { method: 'GET', path: '/profiles/:publicId', res: isPublicProfile },
   ice: { method: 'GET', path: '/ice', res: isIceReply },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
@@ -121,12 +124,14 @@ export const routePath = (path: string, params: Record<string, string> = {}): st
 
 /** The invitation route's fixed part; its `:code` segment makes it a prefix, not an exact path. */
 const INVITATIONS = ROUTES.referralInvitation.path.slice(0, -':code'.length);
+/** The public profile route's fixed part (#2325); its `:publicId` segment makes it a prefix. */
+const PROFILES = ROUTES.publicProfile.path.slice(0, -':publicId'.length);
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
   ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
-/** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard and referral routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS);
+/** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */

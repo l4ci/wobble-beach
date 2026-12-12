@@ -63,14 +63,28 @@ export function mutateWithUnlocks<T>(context: AchievementMutation, mutate: (st: 
 }
 
 /**
- * The catalogue with recently reached achievements first (given order, newest first); the rest keep catalogue order.
- * A still-locked hidden achievement never moves up, so its slot gives nothing away.
+ * Actionable rewards first, then progress toward the next tier, completed, untouched and undiscovered.
+ * Progress is the fraction of the current tier interval, matching the row's progress bar. Ties keep catalogue order.
+ * Undefined reward tiers use local rewards; null waits for server confirmation.
  */
-export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly string[], st: ProfileStats, owned: OwnedCounts = NO_OWNED): AchievementDef[] {
+export function orderAchievements(defs: readonly AchievementDef[], st: ProfileStats, owned: OwnedCounts = NO_OWNED, rewardTiers?: Readonly<Record<string, number>> | null): AchievementDef[] {
+  return defs.map((a, index) => {
+    const tier = achTier(a, st, owned), value = a.val(st, owned);
+    const hidden = a.hidden && tier === 0, complete = tier >= a.thresholds.length;
+    const rewardTier = rewardTiers === undefined ? undefined : rewardTiers === null ? null : rewardTiers[a.id] ?? 0;
+    const group = hidden ? 4 : achOpenGold(a, st, owned, rewardTier) > 0 ? 0 : complete ? 2 : tier > 0 || value > 0 ? 1 : 3;
+    const previous = tier > 0 ? a.thresholds[tier - 1]! : 0;
+    const progress = group === 1 ? (value - previous) / (a.thresholds[tier]! - previous) : 0;
+    return { a, index, group, progress };
+  }).sort((a, b) => a.group - b.group || b.progress - a.progress || a.index - b.index).map(row => row.a);
+}
+
+/** Recently reached achievements first (newest first), followed by the grouped list. Undiscovered rows stay last. */
+export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly string[], st: ProfileStats, owned: OwnedCounts = NO_OWNED, rewardTiers?: Readonly<Record<string, number>> | null): AchievementDef[] {
   const movable = (a: AchievementDef): boolean => !a.hidden || achTier(a, st, owned) > 0;
   const byId = new Map(defs.map(a => [a.id, a]));
   const first = [...new Set(recentIds)].map(id => byId.get(id)).filter((a): a is AchievementDef => !!a && movable(a));
-  return [...first, ...defs.filter(a => !first.includes(a))];
+  return [...first, ...orderAchievements(defs, st, owned, rewardTiers).filter(a => !first.includes(a))];
 }
 
 /** Filter of the achievements tab: the three row states (done, in progress, locked) plus All. */

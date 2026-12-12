@@ -306,7 +306,13 @@
   .ob-brand h1{margin:0;font:inherit;letter-spacing:inherit}
   .ob-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit;text-align:center}
   .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
-  .ob-language{justify-content:center}
+  /* The shared selector stays above every onboarding view, in the screen focus scope. */
+  #menu:has(#m-onboard:not([hidden])){--panel-top:calc(68px + env(safe-area-inset-top))}
+  #menu:has(#m-onboard:not([hidden])) .cardwrap{animation:panel-fade var(--motion-panel) ease backwards}
+  .ob-language{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:4;display:flex;align-items:center;gap:6px}
+  .ob-language > span{display:flex;width:28px;height:28px}
+  .ob-language svg{width:100%;height:100%}
+  #ob-lang{min-height:44px;max-width:calc(100vw - 64px)}
   .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
   /* Touch targets (#2163): the onboarding buttons have no hit extender (touch-hit.css), so under a coarse pointer they are 44 px
      high themselves (their --ctl-h). Colour dots and chips reach 44 px through their extenders. */
@@ -321,16 +327,15 @@
   /* The dice box plus its 4 px shadow ledge (.chip) spans the input's height, so it is centred at rest; pressed it moves 3 px
      like every button and its 1 px ledge still ends on the input's bottom edge. */
   #ob-rnd{height:calc(var(--ctl-h) - 4px);margin-bottom:4px}
-  /* Short landscape (#2163): Country and Language share a line, rows sit closer and the footer pads less, so the whole profile
-     form, Language included, shows above the buttons instead of under the footer's fade. */
+  /* Short landscape (#2163): rows sit closer and the footer pads less, so the profile form clears the sticky footer. */
   @media (orientation:landscape) and (max-height:500px){
-    #ob-profile:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-content:start}
-    #ob-profile > *{grid-column:1 / -1}
-    #ob-profile > .ob-title{margin-top:4px}
+    #ob-profile:not([hidden]){display:grid;align-content:start}
+    #m-onboard:has(#ob-profile:not([hidden]),#ob-loginview:not([hidden])){padding-top:0}
+    #ob-profile > .ob-title{margin-top:0}
     #ob-profile > .row{margin-block:4px}
-    #ob-profile > .row:has(> :is(#ob-country,#ob-lang)){grid-column:auto;flex-wrap:nowrap}
-    #ob-profile > .row:has(> :is(#ob-country,#ob-lang)) .rl{min-width:0}
-    #ob-profile > .row > :is(#ob-country,#ob-lang){flex:1 1 auto;min-width:0}
+    #ob-profile > .row:has(> #ob-country){flex-wrap:nowrap}
+    #ob-profile > .row:has(> #ob-country) .rl{min-width:0}
+    #ob-profile > .row > #ob-country{flex:1 1 auto;min-width:0}
     #ob-profile > .actions{--ob-foot-pad:8px;padding-top:6px;padding-bottom:var(--ob-foot-pad)}
   }
   .ob-login-explanation{color:var(--text-hint);margin:0 0 8px}

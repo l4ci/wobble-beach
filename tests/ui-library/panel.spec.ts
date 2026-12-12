@@ -76,10 +76,10 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
   ['stats', 'stats-stats'], ['settings', 'settings-default'], ['shop', 'shop-featured-in-season'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
-  ['leaderboard', 'leaderboard'],
+  ['leaderboard', 'leaderboard'], ['player', 'player'],
 ];
 const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
-  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', leaderboard: 'm-leaderboard',
+  stats: 'm-stats', settings: 'm-settings', shop: 'm-shop', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', leaderboard: 'm-leaderboard', player: 'm-player',
 };
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {

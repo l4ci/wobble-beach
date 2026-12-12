@@ -483,7 +483,7 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
   // The card logo is the only one: no home brand, version or tagline behind the start card (#2166).
   await expect(frame.locator('#ob-start .ob-brand .logo')).toBeVisible();
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', true);
-  await frame.locator('#ob-start-lang').selectOption('en');
+  await frame.locator('#ob-lang').selectOption('en');
   await expect(frame.locator('#ob-explanation')).toContainText('Beach volleyball');
   await expect(frame.locator('#ob-new')).toHaveText('Play now');
   await frame.locator('#ob-new').click();
@@ -754,7 +754,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
     // Pinned literals: the onboarding body is 16px with a 1.55 line (24.8px). The News post has its own 15.5px body since #1127.
     const news = { size: '16px', line: '24.8px' };
     for (const lang of ['de', 'en']) {
-      await page.locator('#ob-start-lang').selectOption(lang);
+      await page.locator('#ob-lang').selectOption(lang);
       for (const view of ['profile', 'login', 'mail'] as const) {
         if (view === 'profile') await page.click('#ob-new');
         if (view === 'login') await page.click('#ob-login');

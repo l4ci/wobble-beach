@@ -280,7 +280,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
     const show = () => visibleFeatures(S).achievements;
     // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
-    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show }), 600);
+    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
   }
 
   /** A command the server did not book, as the player reads it. Gold stays as it was. */
@@ -298,7 +298,7 @@ export function createProfileService(d: ProfileServiceDeps) {
       if (out.kind === 'none') return 0;
       // A live claim stops at the first tier the server did not book and says why; the tiers before it stay paid.
       if (out.stopped?.kind === 'offline') needsConnection(ac.name); else if (out.stopped) notBooked(ac.name);
-      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements });
+      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements, merge: { kind: `gold-credit:${p.id}`, amount: out.gold, title: gold => t('screens.ach.claimedTitle', { gold }) } });
       announceUnlocks(p.id, out.unlocks);
       refreshProfileButton();
       return out.gold;
@@ -355,7 +355,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
     bought?.();
     uiSound('purchase');   // refusals above sound through their warning toast (#2299)
-    toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory });
+    toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory, merge: { kind: `purchase:${p.id}` } });
     return true;
   }
   /** Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. A bought colour is worn. */

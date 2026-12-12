@@ -2,9 +2,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fakeDom } from './fake-dom';
 import { mountQuests, type QuestsPorts } from '../../../src/ui/screens/quests';
 import type { QuestEvent, QuestUi } from '../../../src/ui/contracts/quests';
-import { toast } from '../../../src/ui/components/toast';
+import { refreshToasts, toast } from '../../../src/ui/components/toast';
 
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn(), refreshToasts: vi.fn() }));
 
 function fixture() {
   const dom = fakeDom();
@@ -23,16 +23,17 @@ function fixture() {
   const profile = { id: 'p1', name: 'Ada' };
   let sides = true;
   const title = vi.fn();
+  const features = { quests: true };
   const ctx = {
     session: { profile, profiles: [profile] },
-    query: { features: { quests: true }, profileAt: () => sides ? profile : null },
+    query: { features, profileAt: () => sides ? profile : null },
     router: { show: () => { el.hidden = false; } }, home: { title },
     quests: { view, subscribe, claim },
   } as unknown as QuestsPorts;
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, claim, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
+  return { disableQuests: () => { features.quests = false; }, noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, claim, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -85,4 +86,29 @@ it('a tap on a finished-quest toast claims its gold; the paid toast only closes 
   ready!.open?.();
   expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]);
   expect(credit!.open).toBeUndefined();
+});
+
+// Metadata follows event semantics, rather than a quest's icon or translated gold amount.
+it('groups quest gains by event kind and profile with their raw gold amounts (#2305)', () => {
+  const f = fixture(); vi.mocked(toast).mockClear();
+  f.emit({ kind: 'ready', profileId: 'p1', gold: 15, instanceIds: ['d-1'], typeIds: ['D09'] });
+  f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-2'], typeIds: ['D02'] });
+  const messages = vi.mocked(toast).mock.calls.map(([msg]) => msg);
+  expect(messages).toMatchObject([{ merge: { kind: 'quest-ready:p1', amount: 15 } }, { merge: { kind: 'gold-credit:p1', amount: 5 } }]);
+});
+
+it('leaves other visible notices to the toast queue when quests are disabled (#2305)', () => {
+  vi.mocked(refreshToasts).mockClear();
+  const f = fixture(); vi.mocked(toast).mockClear();
+  f.emit({ kind: 'credit', profileId: 'p1', gold: 5, instanceIds: ['d-1'], typeIds: ['D02'] });
+  const message = vi.mocked(toast).mock.calls[0]![0];
+  const title = typeof message === 'string' ? message : message.title;
+  const stack = f.dom.get('toast');
+  stack.textContent = `${title} · Connection lost`;
+  stack.classList.add('show');
+  f.disableQuests();
+  f.handle.render();
+  expect(stack.classList.contains('show')).toBe(true);
+  expect(refreshToasts).toHaveBeenCalledOnce();
+  expect(typeof message === 'string' ? true : message.show?.()).toBe(false);
 });
