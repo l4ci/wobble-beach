@@ -201,9 +201,9 @@ for (const viewport of ['320x568', '1280x800']) {
   }
 }
 
-test('quest matrix verifies both periods, all progress phases and mobile/desktop', async ({ page }) => {
+test('quest matrix verifies both periods and all progress phases', async ({ page }) => {
   for (const { id, phase, size } of QUEST_MATRIX) {
-    const frame = await openQuest(page, id, `&view=whole&viewport=${size === 'mobile' ? '390x844' : '1280x800'}`);
+    const frame = await openQuest(page, id, '&view=whole&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${phase}"]`), id).toHaveAttribute('data-status', 'pass');
     await expect(frame.getByRole('tablist')).toHaveClass('tabrow');
     await expect(frame.getByRole('tabpanel').getByRole('list')).toHaveCount(1);
@@ -214,7 +214,7 @@ test('quest matrix verifies both periods, all progress phases and mobile/desktop
     await expect(progress).toHaveAttribute('aria-label', /.+/);
     await expect(page.locator('#diagnostics')).toHaveText('');
     if (phase === 'open' && id.includes('daily')) {
-      await frame.locator(size === 'mobile' ? '#m-quests-screen' : '.quest-panel').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
+      await frame.locator('#m-quests-screen').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
     }
   }
   for (const phase of QUEST_EXTRA_STATES) {
@@ -514,15 +514,6 @@ for (const locale of ['de', 'en']) {
       await expect(rows.first()).toHaveAttribute('data-quest-status', 'credited');
     });
   }
-  test(`saving proposals use real pending rows ${locale}`, async ({ page }) => {
-    const frame = await openQuest(page, 'quests-saving-marks', `&locale=${locale}&view=whole&viewport=1280x800`);
-    for (const mark of ['clock', 'hourglass', 'dots']) {
-      await expect(page.locator(`#expectations [data-state="${mark}"]`)).toHaveAttribute('data-status', 'pass');
-      await expect(frame.locator(`[data-quest-row="${mark}"] .quest-saving`)).toBeVisible();
-    }
-    await expect(frame.locator('.quest-check')).toHaveCount(0);
-    await frame.locator('.quest-lines').screenshot({ path: test.info().outputPath(`saving-marks-${locale}.png`) });
-  });
 }
 
 test('home check waits for the last saved receipt and changes without reload', async ({ page }) => {

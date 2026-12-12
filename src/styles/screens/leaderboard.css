@@ -30,8 +30,8 @@
   a.lb-name:focus-visible,#menu.kb a.lb-name:focus{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
   /* The provisional "?" mark; also the rating row of the ranked end screen (components/rating-change.css, #1424). */
   .lb-prov{margin-left:3px;text-decoration:none;cursor:help;color:var(--text-hint);font-size:.85em}
-  #lb-rulesrow,#lb-hiddenrow{margin-top:10px}
-  #lb-rulesrow[hidden],#lb-hiddenrow[hidden]{display:none}
+  #lb-rulesrow,#lb-visrow{margin-top:10px}
+  #lb-rulesrow[hidden],#lb-visrow[hidden]{display:none}
   /* Header rank (#1388): a text button into the leaderboard, with the focus ring of the card controls. */
   .pf-rank{align-self:flex-start;text-align:left;appearance:none;background:none;border:0;padding:2px 4px;margin:-2px -4px;border-radius:6px;font:inherit;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   @media (hover:hover){.pf-rank:hover{text-decoration-thickness:2px}}

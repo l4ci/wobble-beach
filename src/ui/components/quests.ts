@@ -1,7 +1,7 @@
 import type { QuestInstance, QuestState } from '../../config/quests';
 import type { SessionQuery, SessionView } from '../context';
 import type { QuestUi } from '../contracts/quests';
-import { onLangChange, t } from '../../i18n';
+import { t } from '../../i18n';
 import { questGoalKey } from '../text-keys';
 import { esc } from '../dom';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
@@ -22,9 +22,9 @@ export interface QuestPorts {
   /** Clock for the reset countdown; the catalog pins it, the game uses the real one. */
   now?: () => number;
 }
-interface PanelOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean }
+interface ListOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean }
 type Period = 'daily' | 'weekly';
-let panelSequence = 0;
+let listSequence = 0;
 
 const now = (ctx: QuestPorts): number => ctx.now?.() ?? Date.now();
 /** The countdown text is not part of the painted markup, so a minute tick never rebuilds the list. */
@@ -70,11 +70,6 @@ function eventEnds(q: QuestInstance, phase: string, clock?: QuestRowClock): stri
   return end !== null && ['open', 'in-progress', 'claimable'].includes(phase) && clock && end < clock.reset ? `<p class="quest-event-ends" data-quest-ends="${end}"></p>` : '';
 }
 const endedText = (): string => esc(t('quests.ended'));
-function row(q: QuestInstance, pending: readonly string[], offline = false, clock?: QuestRowClock): string {
-  const phase = questPhase(q, pending, clock?.now);
-  const label = goal(q);
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row"><div class="quest-goal"><strong>${esc(label)}</strong>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : esc(t('quests.gold', { n: q.gold }))}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div><div class="quest-progress-label"><span>${q.progress} / ${q.target}</span>${phase === 'credited' ? `<span class="quest-credit">✓ ${esc(t('quests.credited', { n: q.gold }))}</span>` : phase === 'complete-pending' ? `<span class="quest-pending">${esc(t('quests.pending'))}</span>` : ''}</div><div class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}${eventEnds(q, phase, clock)}</li>`;
-}
 /** One line: icon, name, progress as numbers and a thin bar, gold, then the help button. Icon, coin and check are decoration; status and amount are text for screen readers. */
 export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false, clock?: QuestRowClock): string {
   const phase = questPhase(q, pending, clock?.now);
@@ -83,7 +78,7 @@ export function questLineRow(q: QuestInstance, pending: readonly string[], savin
   const gold = t('quests.gold', { n: q.gold });
   return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : `${QUEST_COIN}<span class="quest-amount" aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span>`}</b>`}<span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}${eventEnds(q, phase, clock)}</li>`;
 }
-function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string, line: boolean): string {
+function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, scope: string): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
   const view = ctx.quests?.view(id);
   if (!view || view.status === 'loading') return `<p role="status" data-quest-state="loading">${esc(t('quests.loading'))}</p>`;
@@ -96,7 +91,7 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.economy?.mode?.(id) === 'offline';
   const clock: QuestRowClock = { now: now(ctx), reset: calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly'] };
-  return `${error}<div data-quest-tabs data-fit="--ctl-font" aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list${line ? ' quest-lines' : ''}" data-quest-period="${period}">${state[period].quests.map(q => (line ? questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock) : row(q, view.pendingReceiptIds, offline, clock))).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  return `${error}<div data-quest-tabs data-fit="--ctl-font" aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list quest-lines" data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock)).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
 // tabRow mounts its own buttons after the template, so compare the source markup rather than innerHTML.
 const markup = new WeakMap<HTMLElement, string>();
@@ -148,30 +143,14 @@ function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null)
     });
   });
 }
-/** Canonical inline card; catalog and main menu consume exactly this factory. Reads never activate quests. */
-export function mountQuestPanel(root: HTMLElement, ctx: QuestPorts, options: PanelOptions): { render(): void } {
-  root.classList.add('quest-panel');
-  const list = mountList(root, ctx, options, true);
-  ctx.quests?.subscribe(list.render);
-  onLangChange(list.render);
-  list.render();
-  return list;
-}
-
 /** Quest content inside the same screen card as Stats; shared atoms inherit the card's typography. */
-export function mountQuestList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions) {
-  return mountList(root, ctx, options, false);
-}
-
-function mountList(root: HTMLElement, ctx: QuestPorts, options: PanelOptions, heading: boolean) {
+export function mountQuestList(root: HTMLElement, ctx: QuestPorts, options: ListOptions) {
   let period = options.period ?? 'daily';
-  const scope = root.id || `quest-panel-${++panelSequence}`; root.id = scope;
+  const scope = root.id || `quest-list-${++listSequence}`; root.id = scope;
   function render(): void {
     root.hidden = !ctx.query.features.quests;
     if (root.hidden) return;
-    const profile = ctx.session.profiles.find(p => p.id === options.profileId());
-    const title = heading ? `<h2>${esc(t('quests.title'))}${profile ? ` <span>· ${esc(profile.name)}</span>` : ''}</h2>` : '';
-    paint(root, `${title}${contents(ctx, options.profileId(), period, options.pause ?? false, scope, !heading)}`, period, value => { period = value; render(); });
+    paint(root, contents(ctx, options.profileId(), period, options.pause ?? false, scope), period, value => { period = value; render(); });
     tickCountdown(root, ctx);
     tickEnds(root, ctx);
   }

@@ -28,7 +28,7 @@ export interface ScreenOptions {
   admin?: boolean;
   /** The leaderboard port of the profile settings (#1342); a profile is added so the picker has two. Actions mutate this view and emit `board.*` events. */
   /** `countryChangeAt`: the board country is locked until then (#1699); choosing a profile of another country rejects with it. */
-  board?: { hidden?: boolean; status?: BoardView['status']; countryChangeAt?: number };
+  board?: { visibility?: BoardView['visibility']; status?: BoardView['status']; countryChangeAt?: number };
   /** The public leaderboard port (#1334): `view()` returns this object, so a case may mutate it and re-render; `refresh()` and the read of `open()` emit `leaderboard.refresh`; the fixture runs no reload. */
   leaderboard?: LeaderboardView;
   /** The board selected on the leaderboard screen (#1699); Global when the view carries no such board. */
@@ -170,10 +170,10 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.board && profile) {
     session.profiles.push({ ...demoProfile(), id: 'p-bo', name: 'Bo', color: 'Blau', country: 'AT' });
-    const view = { status: options.board.status ?? 'ready', hidden: !!options.board.hidden, boardProfileId: profile.id as string | null, saving: false, countryChangeAt: options.board.countryChangeAt ?? null } satisfies BoardView as Mutable<BoardView>;
+    const view = { status: options.board.status ?? 'ready', visibility: options.board.visibility ?? 'public', boardProfileId: profile.id as string | null, saving: false, countryChangeAt: options.board.countryChangeAt ?? null } satisfies BoardView as Mutable<BoardView>;
     ctx.board = {
       view: () => ({ ...view }),
-      setHidden: async hidden => { emit('board.setHidden', hidden); view.hidden = hidden; },
+      setVisibility: async visibility => { emit('board.setVisibility', visibility); view.visibility = visibility; },
       choose: async id => {
         emit('board.choose', id);
         const country = (pid: string | null) => session.profiles.find(p => p.id === pid)?.country;

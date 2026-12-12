@@ -31,22 +31,22 @@ async function openCase(page: Page, id: string, extra = '') {
 }
 
 const hideHelpSurfaces = [
-  { id: 'profile-board', row: '#pf-board-hiddenrow', below: '#m-profile > .actions', text: () => t('screens.profile.boardHiddenHint') },
+  { id: 'profile-board', row: '#pf-board-visrow', below: '#m-profile > .actions', text: () => t('screens.profile.visibilityHint') },
   // The 30-day rule has its own tip in #lb-rulesrow (#1699), so a player without an entry reads it too.
-  { id: 'leaderboard-hidden', row: '#lb-hiddenrow', below: '#lb-back', text: () => t('screens.profile.boardHiddenHint') },
+  { id: 'leaderboard-hidden', row: '#lb-visrow', below: '#lb-back', text: () => t('screens.profile.visibilityHint') },
 ];
 for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
-  test(`leaderboard hide help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
+  test(`profile visibility help: ${surface.id} translates and floats (${locale})`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
     // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
-    await expect(help).toHaveAccessibleName(t('screens.profile.boardHidden'));
+    await expect(help).toHaveAccessibleName(t('screens.profile.visibility'));
     await expect(frame.locator('#pf-board-hintrow')).toHaveCount(0);
     await expect(panel).toBeHidden();
-    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label, help control and switch fit the phone row').toBe(true);
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth), 'the label, help control and visibility chips fit the phone row').toBe(true);
     const before = { row: await row.boundingBox(), below: await frame.locator(surface.below).boundingBox() };
     await help.hover();
     await expect(panel).toBeVisible();
@@ -70,13 +70,13 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
     await expect(panel).toBeVisible();
     await row.locator('.rl').click();
     await expect(panel).toBeHidden();
-    await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', surface.id === 'profile-board' ? 'false' : 'true');
+    await expect(row.locator('.chip[aria-pressed="true"]')).toHaveText(t(surface.id === 'profile-board' ? 'screens.profile.visibilityPublic' : 'screens.profile.visibilityPrivate'));
   });
 }
 
-test.describe('leaderboard hide help on touch', () => {
+test.describe('profile visibility help on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-  for (const surface of hideHelpSurfaces) test(`leaderboard hide help: ${surface.id} opens and closes by tap`, async ({ page }) => {
+  for (const surface of hideHelpSurfaces) test(`profile visibility help: ${surface.id} opens and closes by tap`, async ({ page }) => {
     await navigateCase(page, surface.id, { frame: true, query: '&verify=off' });
     const row = page.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await help.tap();
@@ -429,17 +429,21 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('profile: leaderboard group shows the picker and the hide switch, emits board events, and is absent signed out', async ({ page }) => {
+test('profile: leaderboard group shows the picker and the visibility choice, emits board events, and is absent signed out', async ({ page }) => {
+  await loadLang('de'); setLang('de');   // the case runs in German; an earlier test of this worker may have left another language
   let frame = await openCase(page, 'profile-board');   // verification on: board-visible and board-picker are checked against the DOM
   await expect(frame.locator('#pf-board-profile option')).toHaveCount(2);
-  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'false');
-  await frame.locator('#pf-board-hidden button[role=switch]').click();
-  await expect(frame.locator('#pf-board-hidden button[role=switch]')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#events')).toContainText('board.setHidden');
+  const chip = (name: string) => frame.locator('#pf-board-vis').getByRole('button', { name });
+  await expect(chip(t('screens.profile.visibilityPublic'))).toHaveAttribute('aria-pressed', 'true');
+  await chip(t('screens.profile.visibilityPublic')).click();
+  await expect(page.locator('#events')).not.toContainText('board.setVisibility');
+  await chip(t('screens.profile.visibilityPrivate')).click();
+  await expect(page.locator('#events')).toContainText('board.setVisibility');
+  await expect(page.locator('#events')).toContainText('private');
   await frame.locator('#pf-board-profile').selectOption('p-bo');
   await expect(page.locator('#events')).toContainText('board.choose');
   frame = await openCase(page, 'profile-board-signed-out');
-  await expect(frame.locator('#pf-board-hiddenrow')).toBeHidden();
+  await expect(frame.locator('#pf-board-visrow')).toBeHidden();
 });
 
 test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {

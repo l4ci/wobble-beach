@@ -1,25 +1,30 @@
 import { randomBytes } from 'node:crypto';
 import type { MemoryAccountGuard } from './memory-account-guard';
-import type { BoardEntry, BoardEntryWrite } from '@wobble/shared';
+import type { BoardEntry, BoardEntryWrite, BoardVisibility } from '@wobble/shared';
 import { BOARD_COUNTRY_CHANGE_MS, boardName } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 
-/** The account's public board entry (#1342). `hidden` is written only by `setHidden`, never by `publish`. */
+/**
+ * The account's public board entry (#1342). The visibility (#2325 T3) is written only by `setVisibility`, never by `publish`. It is
+ * stored as the `hidden` column (`private`): two values need no second column until `friends` (#2326) brings a third.
+ */
 export interface BoardEntryStore {
-  /** No row reads as an all-null entry with chosen=false, hidden=false. */
+  /** No row reads as an all-null, public entry with chosen=false. */
   read(proof:AccountProof, device:string):Promise<BoardEntry>;
   /**
    * Upserts profile id, name (stored form), country, chosen and the look (none when the write has none, #2325 T2: the route
-   * keeps only owned items first); leaves `hidden` as it is. A country change inside the lock
+   * keeps only owned items first); leaves the visibility as it is. A country change inside the lock
    * (#1699) throws `CountryLockedError` and keeps nothing of the write.
    */
   publish(proof:AccountProof, device:string, write:BoardEntryWrite):Promise<BoardEntry>;
-  /** Upserts only `hidden` (a row may exist before the first publish). */
-  setHidden(proof:AccountProof, device:string, hidden:boolean):Promise<BoardEntry>;
+  /** Upserts only the visibility (a row may exist before the first publish). */
+  setVisibility(proof:AccountProof, device:string, visibility:BoardVisibility):Promise<BoardEntry>;
   /** Called inside the account-deletion transaction/fence. */
   deleteAllForAccount(accountId:string):Promise<void>;
 }
-export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null,look:null});
+/** The entry's visibility fields from the stored `hidden` flag: `hidden` stays on the wire for clients from before #2325 T3. */
+export const visibilityFields=(hidden:boolean):Pick<BoardEntry,'hidden'|'visibility'>=>({hidden,visibility:hidden?'private':'public'});
+export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,...visibilityFields(false),countryChangeAt:null,look:null});
 /** A publish that changes the country inside the lock (#1699); the route answers 409 `country-locked` with the date. */
 export class CountryLockedError extends Error {
   readonly code='country-locked';
@@ -69,14 +74,14 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
       return guard(proof, device, async () => {
         const prior=rows.get(proof.accountId),now=proof.now();
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?.hidden??false),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
         touch(proof.accountId,now);return reply(proof);
       });
     },
-    async setHidden(proof,device,hidden){
+    async setVisibility(proof,device,visibility){
       return guard(proof, device, () => {
-        rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),hidden});
+        rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),...visibilityFields(visibility==='private')});
         touch(proof.accountId,proof.now());return reply(proof);
       });
     },

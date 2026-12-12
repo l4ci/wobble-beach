@@ -28,8 +28,8 @@ export const QUEST_COIN = icon('quest:coin', registry, { inheritStyle: true });
 /** Check mark of a credited quest; the status is also text for screen readers. */
 export const QUEST_CHECK = icon('quest:check', registry, { inheritStyle: true });
 
-/** Saving proposals share the check's slot. The clock is the current default until the library pick. */
-export type QuestSavingMark = 'clock' | 'hourglass' | 'dots';
+/** The current saving mark shares the credited check's slot. */
+export type QuestSavingMark = 'clock';
 export function questSavingMark(mark: QuestSavingMark = 'clock'): string {
   return icon(`quest:saving-${mark}`, registry, { inheritStyle: true });
 }
