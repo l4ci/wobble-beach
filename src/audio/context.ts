@@ -4,7 +4,8 @@ import { MAX_VOLUME } from '../config/constants';
  * test suites (`WB_DEBUG_HOOK=1`) start silent, so a spec page does not fetch and decode the 3 MB menu track (about 74 MB
  * of samples) after its first click (#2348); a music spec turns it on. Here, not in `storage/`: the server compiles that.
  */
-export const defaultMusicVolume = (testBuild: boolean = __WB_DEBUG_HOOK__): number => testBuild ? 0 : MAX_VOLUME;
+// `typeof`: Node tools (the UI-library checker) load this module without the Vite define; a build replaces the name.
+export const defaultMusicVolume = (testBuild: boolean = typeof __WB_DEBUG_HOOK__ !== 'undefined' && __WB_DEBUG_HOOK__): number => testBuild ? 0 : MAX_VOLUME;
 /** Mute and the three volumes (settings `AUDIO_FIELDS`). Mute silences all three buses. */
 export const audio = { muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: defaultMusicVolume() };
 let actx: AudioContext | null = null;
