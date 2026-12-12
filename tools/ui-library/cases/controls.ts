@@ -26,6 +26,39 @@ function resetBack(): HTMLElement {
 }
 export const controls: LibraryCase[] = [
   {
+    ...chipMeta, ...decl('device-options'), atomLayout: 'single-sheet', title: 'Device chips · saved but unavailable',
+    description: 'Production profile, match and tournament builders with a saved keyboard on a touch-only device; the profile keeps its live touch fallback. The last row shows all available inputs.',
+    sources: [...chipsSource,
+      { file: 'src/ui/components/device-options.ts', symbol: 'profileDeviceOptions / deviceOptions', selector: '.chip' },
+      { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips / deviceSelectionChips', selector: '.chip' },
+      { file: 'src/ui/tournament-devices.ts', symbol: 'tourDeviceOptions', selector: '.chip' }],
+    capabilities: 'Fixture: touch-only without Gamepad API; saved WASD. The available row has every capability and one connected pad.',
+    expectations: [
+      ...['profile', 'match', 'tournament'].map(screen => ({ state: `unavailable-${screen}`, selector: `#device-${screen} button:disabled`, text: 'WASD' })),
+      { state: 'available', selector: '#device-available button:nth-child(6):not(:disabled)', text: () => t('screens.device.tilt') },
+    ],
+    async mount({ card, emit }) {
+      const [{ chips }, { profileDeviceOptions, deviceOptions }, { tourDeviceOptions }, { inputSelectionChips, deviceSelectionChips }] = await Promise.all([
+        import('../../../src/ui/components/chips'), import('../../../src/ui/components/device-options'),
+        import('../../../src/ui/tournament-devices'), import('../../../src/ui/components/input-selection'),
+      ]);
+      const root = specimen(card, 'Device chips');
+      const host = (screen: string): HTMLElement => {
+        const label = document.createElement('p'); label.textContent = screen; root.append(label);
+        const row = document.createElement('div'); row.className = 'chips'; row.id = `device-${screen}`; root.append(row); return row;
+      };
+      const ctx = { hasFine: false, hasCoarse: true, hasTilt: false, hasGamepadApi: false,
+        deviceEnv: () => ({ gamepads: 0, coarseOnly: true, shortSide: 400 }),
+        actions: { requestTilt: async () => false }, query: { tiltDenied: false },
+      };
+      inputSelectionChips(host('profile'), ctx, ['wasd'], value => emit({ name: 'profile.inputs', value }));
+      deviceSelectionChips(host('match'), ctx, deviceOptions({ ...ctx, session: { mode: 'bot', devs: ['wasd', 'arrows'] } }, 0), 'wasd', value => emit({ name: 'match.device', value }), () => true);
+      deviceSelectionChips(host('tournament'), ctx, tourDeviceOptions(ctx, 'wasd'), 'wasd', value => emit({ name: 'tournament.device', value }), () => true);
+      chips(host('available'), profileDeviceOptions({ hasFine: true, hasCoarse: true, hasTilt: true,
+        deviceEnv: () => ({ gamepads: 1, coarseOnly: false, shortSide: 800 }) }), 'wasd', value => emit({ name: 'available.device', value }));
+    },
+  },
+  {
     ...chipMeta, ...decl('chips-basic'), title: 'Chips · selected / disabled / keyboard',
     description: 'Real chips() normal, selected and native-disabled options. Enter/Space use the button’s native click. The fixture rerenders the selected value.',
 
