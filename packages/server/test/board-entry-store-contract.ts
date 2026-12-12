@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 const write={profileId:'p1',name:'  Nina  ',country:'DE',chosen:false};
-const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null,look:null};
-const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false,countryChangeAt:null,look:null};
+const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,visibility:'public',countryChangeAt:null,look:null};
+const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false,visibility:'public',countryChangeAt:null,look:null};
 const DAY=86_400_000,LOCK=30*DAY;
 type Harness=Awaited<ReturnType<typeof accountHarness>>;
 /** Writes a ranked duel of the account at `at` (memory: the rating store; PostgreSQL: the row): `rate` a rated one, `hold` a held one (#1699). */
@@ -24,25 +24,25 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,ra
    expect(await b.read(f.proof,f.device)).toEqual(stored);
    expect(await b.publish(f.proof,f.device,{...write,name:'Nora',chosen:true})).toEqual({...stored,name:'Nora',chosen:true});
   });
-  it('setHidden then a publish from a second device of the same account leaves hidden=true',async()=>{
+  it('setVisibility private then a publish from a second device of the same account stays private',async()=>{
    const f=await make();const b=f.store.boardEntries;const second=await f.store.createDevice('second');
-   await b.publish(f.proof,f.device,write);expect(await b.setHidden(f.proof,f.device,true)).toEqual({...stored,hidden:true});
-   expect(await b.publish(f.proof,second,{...write,name:'Nora'})).toEqual({...stored,name:'Nora',hidden:true});
-   expect(await b.read(f.proof,second)).toEqual({...stored,name:'Nora',hidden:true});
+   await b.publish(f.proof,f.device,write);expect(await b.setVisibility(f.proof,f.device, 'private')).toEqual({...stored,hidden:true,visibility:'private'});
+   expect(await b.publish(f.proof,second,{...write,name:'Nora'})).toEqual({...stored,name:'Nora',hidden:true,visibility:'private'});
+   expect(await b.read(f.proof,second)).toEqual({...stored,name:'Nora',hidden:true,visibility:'private'});
   });
-  it('setHidden before any publish keeps hidden=true through the first publish',async()=>{
+  it('setVisibility private before any publish stays private through the first publish',async()=>{
    const f=await make();const b=f.store.boardEntries;
-   expect(await b.setHidden(f.proof,f.device,true)).toEqual({...empty,hidden:true});
-   expect(await b.read(f.proof,f.device)).toEqual({...empty,hidden:true});
-   expect(await b.publish(f.proof,f.device,write)).toEqual({...stored,hidden:true});
-   expect(await b.setHidden(f.proof,f.device,false)).toEqual(stored);
+   expect(await b.setVisibility(f.proof,f.device, 'private')).toEqual({...empty,hidden:true,visibility:'private'});
+   expect(await b.read(f.proof,f.device)).toEqual({...empty,hidden:true,visibility:'private'});
+   expect(await b.publish(f.proof,f.device,write)).toEqual({...stored,hidden:true,visibility:'private'});
+   expect(await b.setVisibility(f.proof,f.device, 'public')).toEqual(stored);
   });
-  it('shows the same hidden to every session of one account and isolates other accounts',async()=>{
+  it('shows the same visibility to every session of one account and isolates other accounts',async()=>{
    const f=await make();const b=f.store.boardEntries;const foreign=await f.other();const other=await f.store.createDevice('other-device');
    await f.auth.issue({hash:'grant-two',email:'one@example.com',accountId:f.proof.accountId,expiresAt:1000000,requestHash:'r'},100);
    const again=(await f.auth.redeem('grant-two',{hash:'session-two',csrfHash:'csrf',now:100,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
    const secondSession={...f.proof,sessionHash:'session-two'};expect(again.accountId).toBe(f.proof.accountId);
-   await b.setHidden(f.proof,f.device,true);
+   await b.setVisibility(f.proof,f.device, 'private');
    expect((await b.read(secondSession,f.device)).hidden).toBe(true);
    await b.publish(foreign,other,{...write,name:'Other'});
    expect(await b.read(foreign,other)).toEqual({...stored,name:'Other'});
@@ -65,14 +65,14 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,ra
    const first=f.proof.now();
    expect(await b.publish(f.proof,f.device,{...write,country:'FR'})).toEqual({...stored,country:'FR',countryChangeAt:first+LOCK});
    expect(await b.publish(f.proof,f.device,{...write,name:'Nora',country:'FR',chosen:true})).toEqual({...stored,name:'Nora',country:'FR',chosen:true,countryChangeAt:first+LOCK});
-   expect(await b.setHidden(f.proof,f.device,true)).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,countryChangeAt:first+LOCK});
+   expect(await b.setVisibility(f.proof,f.device, 'private')).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,visibility:'private',countryChangeAt:first+LOCK});
    f.advance(LOCK-1);const day29=await resume(f,'day29');
    // The refusal is whole: neither the name nor the country of the refused write is kept.
    await expect(b.publish(day29,f.device,{...write,name:'Nell',country:'NL'})).rejects.toMatchObject({code:'country-locked',countryChangeAt:first+LOCK});
-   expect(await b.read(day29,f.device)).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,countryChangeAt:first+LOCK});
+   expect(await b.read(day29,f.device)).toEqual({...stored,name:'Nora',country:'FR',chosen:true,hidden:true,visibility:'private',countryChangeAt:first+LOCK});
    f.advance(1);const day30=await resume(f,'day30');
    expect(await b.read(day30,f.device)).toMatchObject({country:'FR',countryChangeAt:null});
-   expect(await b.publish(day30,f.device,{...write,country:'NL'})).toEqual({...stored,country:'NL',hidden:true,countryChangeAt:first+2*LOCK});
+   expect(await b.publish(day30,f.device,{...write,country:'NL'})).toEqual({...stored,country:'NL',hidden:true,visibility:'private',countryChangeAt:first+2*LOCK});
   });
   it('1699 AC-12 a held duel counts as ranked and a change to or from XX is a change like any other',async()=>{
    const f=await make();const b=f.store.boardEntries;
@@ -92,9 +92,9 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,ra
    await f.store.accounts.select(f.proof,f.device,{local:[],accountRevision:0,deviceRevision:0,choice:'local'},{maxDocs:100,maxBytes:100000});
    const foreign=await f.other();
    await expect(b.publish(foreign,f.device,write)).rejects.toMatchObject({code:'account-linked'});
-   await expect(b.setHidden(foreign,f.device,true)).rejects.toMatchObject({code:'account-linked'});
+   await expect(b.setVisibility(foreign,f.device, 'private')).rejects.toMatchObject({code:'account-linked'});
    await f.auth.revoke(f.proof.sessionHash);
-   for(const call of [()=>b.read(f.proof,f.device),()=>b.publish(f.proof,f.device,write),()=>b.setHidden(f.proof,f.device,true)])await expect(call()).rejects.toMatchObject({code:'unauthorized'});
+   for(const call of [()=>b.read(f.proof,f.device),()=>b.publish(f.proof,f.device,write),()=>b.setVisibility(f.proof,f.device, 'private')])await expect(call()).rejects.toMatchObject({code:'unauthorized'});
    const expired=await make();expired.advance(200000);await expect(expired.store.boardEntries.read(expired.proof,expired.device)).rejects.toMatchObject({code:'unauthorized'});
   });
  });

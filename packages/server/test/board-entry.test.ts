@@ -33,14 +33,16 @@ async function fixture(){
  const put=(body:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry',headers:h,payload:body as object});
  const get=(h:Record<string,string>=headers)=>app.inject({url:'/account/board-entry',headers:h});
  const hide=(hidden:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry/hidden',headers:h,payload:{hidden}});
- return {app,store,auth,a,headers,headers2,headersB,put,get,hide,advance:(n:number)=>{now+=n;},remove:async()=>{
+ const show=(visibility:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry/visibility',headers:h,payload:{visibility}});
+ return {app,store,auth,a,headers,headers2,headersB,put,get,hide,show,advance:(n:number)=>{now+=n;},remove:async()=>{
   await app.inject({method:'POST',url:'/account/delete-link',headers,payload:{}});
   const token=links.at(-1)!.split('=')[1]!.split('&')[0]!;
   return app.inject({method:'POST',url:'/account/delete',headers,payload:{token,confirm:true}});
  }};
 }
 const entry={profileId:'p1',name:'Nina',country:'DE',chosen:false};
-const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null,look:null};
+const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,visibility:'public',countryChangeAt:null,look:null};
+const pub={hidden:false,visibility:'public'},priv={hidden:true,visibility:'private'};
 const keysDeep=(v:unknown):string[]=>v&&typeof v==='object'?Object.entries(v).flatMap(([k,x])=>[k,...keysDeep(x)]):[];
 describe('1342 board entry routes',()=>{
  it('reads an empty entry, then publishes and reads it back, without e-mail or account id anywhere',async()=>{
@@ -49,7 +51,7 @@ describe('1342 board entry routes',()=>{
   const put=await f.put({...entry,email:'board@example.com',accountId:f.a.accountId});
   expect(put.statusCode).toBe(200);expect(put.headers['cache-control']).toBe('no-store');
   const read=await f.get();expect(read.statusCode).toBe(200);
-  expect(read.json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:false});expect(put.json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:false});
+  expect(read.json()).toEqual({...entry,look:null,countryChangeAt:null,...pub});expect(put.json()).toEqual({...entry,look:null,countryChangeAt:null,...pub});
   for(const body of [put.body,read.body]){expect(keysDeep(JSON.parse(body))).not.toContain('email');expect(keysDeep(JSON.parse(body))).not.toContain('accountId');expect(body).not.toContain(f.a.accountId);expect(body).not.toContain('board@example.com');}
  });
  it('keeps globally distinct own tags through equal board names and renames without adding tag to board replies',async()=>{
@@ -94,7 +96,7 @@ describe('1342 board entry routes',()=>{
  it.each(bad)('refuses %s with 400 and keeps the stored entry',async(_label,body)=>{
   const f=await fixture();await f.put(entry);
   const res=await f.put(body);expect(res.statusCode).toBe(400);expect(res.json()).toEqual({error:'invalid-board-entry'});
-  expect((await f.get()).json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:false});
+  expect((await f.get()).json()).toEqual({...entry,look:null,countryChangeAt:null,...pub});
  });
  it('accepts 18 emoji units and refuses 19, stores a name trimmed and ignores extra keys',async()=>{
   const f=await fixture();
@@ -107,17 +109,38 @@ describe('1342 board entry routes',()=>{
 
  it('PUT /account/board-entry/hidden sets only hidden, for every device of the account',async()=>{
   const f=await fixture();
-  const first=await f.hide(true);expect(first.statusCode).toBe(200);expect(first.json()).toEqual({...empty,hidden:true});
-  expect((await f.put(entry,f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:true});
-  expect((await f.get(f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:true});
+  const first=await f.hide(true);expect(first.statusCode).toBe(200);expect(first.json()).toEqual({...empty,...priv});
+  expect((await f.put(entry,f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
+  expect((await f.get(f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
   expect((await f.get(f.headersB)).json()).toEqual(empty);
-  expect((await f.hide(false,f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,hidden:false});
+  expect((await f.hide(false,f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...pub});
+ });
+ it('#2325 T3 PUT /account/board-entry/visibility sets Public or Private for every device of the account',async()=>{
+  const f=await fixture();
+  const first=await f.show('private');expect(first.statusCode).toBe(200);expect(first.headers['cache-control']).toBe('no-store');expect(first.json()).toEqual({...empty,...priv});
+  expect((await f.put(entry,f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
+  expect((await f.get(f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
+  expect((await f.get(f.headersB)).json()).toEqual(empty);
+  expect((await f.show('public',f.headers2)).json()).toEqual({...entry,look:null,countryChangeAt:null,...pub});
+ });
+ it('#2325 T3 refuses a visibility other than public or private (friends is reserved) and requires session, device and CSRF',async()=>{
+  const f=await fixture();await f.show('private');
+  for(const v of ['friends','Public','',true,null,undefined]){const r=await f.show(v);expect(r.statusCode,String(v)).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
+  expect((await f.show('public',{...f.headers,'x-csrf-token':''})).statusCode).toBe(403);
+  expect((await f.show('public',{...f.headers,authorization:'Bearer invalid'})).statusCode).toBe(401);
+  expect((await f.get()).json().visibility).toBe('private');
+ });
+ it('#2325 T3 an old client that still sends hidden sets the visibility and reads hidden back (kept for one release)',async()=>{
+  const f=await fixture();await f.put(entry);
+  expect((await f.hide(true)).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
+  expect((await f.get()).json()).toEqual({...entry,look:null,countryChangeAt:null,...priv});
+  await f.show('public');expect((await f.get()).json().hidden).toBe(false);
  });
  it('a publish body carrying hidden never changes hidden',async()=>{
   const f=await fixture();await f.hide(true);
-  expect((await f.put({...entry,countryChangeAt:null,hidden:false})).json().hidden).toBe(true);
+  expect((await f.put({...entry,countryChangeAt:null,...pub})).json().hidden).toBe(true);
   expect((await f.get()).json().hidden).toBe(true);
-  await f.hide(false);expect((await f.put({...entry,countryChangeAt:null,hidden:true})).json().hidden).toBe(false);
+  await f.hide(false);expect((await f.put({...entry,countryChangeAt:null,...priv})).json().hidden).toBe(false);
  });
  it('refuses a malformed hidden body and requires session, device and CSRF',async()=>{
   const f=await fixture();await f.hide(true);
@@ -132,12 +155,12 @@ describe('1342 board entry routes',()=>{
   expect((await f.put(entry)).statusCode).toBe(200);
   (f.store.ratings as typeof f.store.ratings&MemoryRatings).seed(f.a.accountId,{rating:1000,games:1},1000);
   const moved=await f.put({...entry,country:'FR'});
-  expect(moved.statusCode).toBe(200);expect(moved.json()).toEqual({...entry,look:null,country:'FR',hidden:false,countryChangeAt:1000+30*DAY});
+  expect(moved.statusCode).toBe(200);expect(moved.json()).toEqual({...entry,look:null,country:'FR',...pub,countryChangeAt:1000+30*DAY});
   f.advance(DAY);
   const refused=await f.put({...entry,name:'Nora',country:'NL'});
   expect(refused.statusCode).toBe(409);expect(refused.headers['cache-control']).toBe('no-store');
   expect(refused.json()).toEqual({error:'country-locked',countryChangeAt:1000+30*DAY});
-  expect((await f.get()).json()).toEqual({...entry,look:null,country:'FR',hidden:false,countryChangeAt:1000+30*DAY});
+  expect((await f.get()).json()).toEqual({...entry,look:null,country:'FR',...pub,countryChangeAt:1000+30*DAY});
   // A rename inside the window is no country change.
   expect((await f.put({...entry,name:'Nora',country:'FR'})).statusCode).toBe(200);
  });

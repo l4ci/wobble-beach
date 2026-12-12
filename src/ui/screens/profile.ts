@@ -11,7 +11,7 @@ import { itemLabel } from '../item-label';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips, renderChipLabel, type ChipOption } from '../components/chips';
-import { toggleSwitch } from '../components/toggle-switch';
+import { visibilityChoice } from '../components/visibility-choice';
 import { mountHelpTip } from '../components/help-tip';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
@@ -41,7 +41,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <p class="pf-note" id="pf-country-lock" hidden></p>
         <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
         <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
-        <div class="row tipped" id="pf-board-hiddenrow" hidden><span class="rl" id="l-board-hidden" data-i18n="screens.profile.boardHidden"></span><span id="pf-board-help"></span><span class="swhost" id="pf-board-hidden"></span></div>
+        <div class="row tipped" id="pf-board-visrow" hidden><span class="rl" id="l-board-vis" data-i18n="screens.profile.visibility"></span><span id="pf-board-help"></span><span class="chips" id="pf-board-vis" role="group" aria-labelledby="l-board-vis"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="sect" data-sec="invite" id="pf-invite" hidden></div>
@@ -182,7 +182,7 @@ export interface ProfilePorts extends AccountPorts {
 /** `close` runs for the Close button and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
 export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
-  mountHelpTip($('pf-board-help'), { label: 'screens.profile.boardHidden', text: 'screens.profile.boardHiddenHint' });
+  mountHelpTip($('pf-board-help'), { label: 'screens.profile.visibility', text: 'screens.profile.visibilityHint' });
   const s = ctx.session, a = ctx.actions;
   const accountTab = mountAccountTab($('pf-account'), ctx, () => {
     const id = ctx.board?.view().boardProfileId;
@@ -248,15 +248,15 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function renderBoard(): void {
     const board = ctx.board, view = board?.view();
     const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
-    for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-hiddenrow']) $(id).hidden = !on;
+    for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-visrow']) $(id).hidden = !on;
     renderCountryLock(on ? lockedUntil(view!) : null);
     if (!board || !view || !on) return;
     const sel = $<HTMLSelectElement>('pf-board-profile');
     sel.innerHTML = ''; for (const p of s.profiles) sel.add(new Option(p.name, p.id, false, p.id === (view.boardProfileId ?? s.profile?.id)));
     sel.disabled = view.status !== 'ready' || view.saving;
-    toggleSwitch($('pf-board-hidden'), view.hidden, v => {
-      void board.setHidden(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
-    }, { labelledBy: 'l-board-hidden', disabled: view.status !== 'ready' || view.saving });
+    visibilityChoice($('pf-board-vis'), view.visibility, v => {
+      void board.setVisibility(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
+    }, view.status !== 'ready' || view.saving);
   }
   /** The end of the board country lock (#1699) while it runs, else null. */
   const lockedUntil = (view: { countryChangeAt: number | null }): number | null => view.countryChangeAt !== null && view.countryChangeAt > Date.now() ? view.countryChangeAt : null;

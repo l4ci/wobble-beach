@@ -11,9 +11,9 @@
   /* Country lock of the board profile (#1699): a hint under the country select, which is disabled while it shows. */
   #pf-country-lock{margin:-2px 0 10px;font-size:13px;line-height:1.35;color:var(--text-hint)}
   #pf-country-lock[hidden]{display:none}
-  /* Leave room for the help control and switch when the translated label wraps on a phone. */
-  #lb-hiddenrow{flex-wrap:nowrap}
-  #pf-board-hiddenrow > .rl,#lb-hiddenrow > .rl{flex:0 1 auto;min-width:0}
+  /* Visibility (#2325 T3): label and help, then the two chips as one unit; on a phone the chips move to a line of their own. */
+  #pf-pane-settings > #pf-board-visrow{flex-wrap:wrap}
+  #pf-pane-settings > #pf-board-visrow > .chips,#lb-visrow > .chips{flex:0 0 auto;flex-wrap:nowrap}
   .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* stays put while scrolling, as the title did before (#55) */
   .pfhead .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
   .pfhead .name{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

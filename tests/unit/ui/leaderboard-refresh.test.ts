@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
-import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
+import { visibilityChoice } from '../../../src/ui/components/visibility-choice';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
-vi.mock('../../../src/ui/components/toggle-switch', () => ({ toggleSwitch: vi.fn() }));
+vi.mock('../../../src/ui/components/visibility-choice', () => ({ visibilityChoice: vi.fn() }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 beforeEach(() => { vi.useFakeTimers(); });
@@ -55,11 +55,11 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     expect(state()).toBe('closed');
   });
   it('#2322 a guest gets the rules tip, never the Hide-me row', () => {
-    const s = screen({ view: () => ({ status: 'ready', hidden: false, saving: false }) } as unknown as LeaderboardPorts['board'],
+    const s = screen({ view: () => ({ status: 'ready', visibility: 'public', saving: false }) } as unknown as LeaderboardPorts['board'],
       { status: 'ready', reply: { top: [], me: { state: 'guest' }, asOf: 1, activeDays: 30, regional: [] } });
     s.handle.show();
     expect(s.get('lb-rulesrow').hidden).toBe(false);
-    expect(s.get('lb-hiddenrow').hidden).toBe(true);
+    expect(s.get('lb-visrow').hidden).toBe(true);
   });
   it('#2313 the scope tabs hold their row while the board loads', () => {
     const s = screen(undefined, { status: 'loading', reply: null });
@@ -70,7 +70,7 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     const s = screen();
     s.handle.show();
     expect(s.get('lb-rulesrow').hidden).toBe(false);
-    expect(s.get('lb-hiddenrow').hidden).toBe(true);
+    expect(s.get('lb-visrow').hidden).toBe(true);
   });
   it('Back closes the reload through the service before it leaves (AC-3)', () => {
     const s = screen();
@@ -79,23 +79,23 @@ describe('leaderboard screen and its reload (#1414, #1438)', () => {
     expect(s.svcClose).toHaveBeenCalledTimes(1);
     expect(s.left).toHaveBeenCalledTimes(1);
   });
-  it('a failed Hide-me save rebuilds the switch, so it shows the saved state again', async () => {
-    let onChange: ((v: boolean) => void) | undefined;
-    vi.mocked(toggleSwitch).mockImplementation((_el, _checked, fn) => { onChange = fn; return {} as HTMLButtonElement; });
-    const board = { view: () => ({ status: 'ready', hidden: false, saving: false }), setHidden: vi.fn(() => Promise.reject(new Error('500'))) } as unknown as LeaderboardPorts['board'];
+  it('a failed visibility save rebuilds the chips, so they show the saved state again', async () => {
+    let onPick: ((v: 'public' | 'private') => void) | undefined;
+    vi.mocked(visibilityChoice).mockImplementation((_el, _value, fn) => { onPick = fn; });
+    const board = { view: () => ({ status: 'ready', visibility: 'public', saving: false }), setVisibility: vi.fn(() => Promise.reject(new Error('500'))) } as unknown as LeaderboardPorts['board'];
     const s = screen(board);
     s.handle.show('direct');
-    const built = vi.mocked(toggleSwitch).mock.calls.length;
-    onChange?.(true);
-    await vi.waitFor(() => expect(vi.mocked(toggleSwitch).mock.calls.length).toBeGreaterThan(built));
-    expect(vi.mocked(toggleSwitch).mock.lastCall?.[1]).toBe(false);
+    const built = vi.mocked(visibilityChoice).mock.calls.length;
+    onPick?.('private');
+    await vi.waitFor(() => expect(vi.mocked(visibilityChoice).mock.calls.length).toBeGreaterThan(built));
+    expect(vi.mocked(visibilityChoice).mock.lastCall?.[1]).toBe('public');
   });
-  it('a re-render with the same board entry keeps the Hide-me switch node, so its focus stays (AC-4)', () => {
-    const board = { view: () => ({ status: 'ready', hidden: false, saving: false }), setHidden: vi.fn() } as unknown as LeaderboardPorts['board'];
+  it('a re-render with the same board entry keeps the visibility chips, so their focus stays (AC-4)', () => {
+    const board = { view: () => ({ status: 'ready', visibility: 'public', saving: false }), setVisibility: vi.fn() } as unknown as LeaderboardPorts['board'];
     const s = screen(board);
     s.handle.show('direct');
-    const built = vi.mocked(toggleSwitch).mock.calls.length;
+    const built = vi.mocked(visibilityChoice).mock.calls.length;
     s.handle.render(); s.handle.render();
-    expect(vi.mocked(toggleSwitch).mock.calls.length).toBe(built);
+    expect(vi.mocked(visibilityChoice).mock.calls.length).toBe(built);
   });
 });

@@ -1,4 +1,4 @@
-import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type ProfileLook } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type BoardVisibility, type ProfileLook } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
@@ -19,7 +19,7 @@ export interface BoardEntryDeps {
 export interface BoardEntryService {
   view(): BoardView;
   sync(): Promise<void>;
-  setHidden(hidden: boolean): Promise<void>;
+  setVisibility(visibility: BoardVisibility): Promise<void>;
   choose(profileId: string): Promise<void>;
   /** Resets everything on an identity change. */
   connect(session: AccountSession | null): void;
@@ -34,8 +34,8 @@ class BoardCountryLockedError extends Error implements BoardCountryLockedRejecti
 
 /**
  * The account's public leaderboard entry: reads it once per session, publishes the board profile (the chosen one,
- * else the active one) when it differs from what the server confirmed, and owns the "Hide me" write.
- * `hidden` comes from server replies only; a publish never carries it.
+ * else the active one) when it differs from what the server confirmed, and owns the visibility write (#2325 T3).
+ * The visibility comes from server replies only; a publish never carries it.
  */
 export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
   let connected: string | null = null;
@@ -118,7 +118,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     finally { running = null; }
   }
 
-  async function write(route: typeof ROUTES.boardEntryWrite | typeof ROUTES.boardEntryHidden, body: unknown): Promise<void> {
+  async function write(route: typeof ROUTES.boardEntryWrite | typeof ROUTES.boardEntryVisibility, body: unknown): Promise<void> {
     if (!active()) throw new Error('board entry off');
     const gen = generation;
     saving++; deps.changed();
@@ -135,20 +135,20 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
 
   return {
     view: () => {
-      if (!active()) return { status: 'off', hidden: false, boardProfileId: null, saving: false, countryChangeAt: null };
-      return { status, hidden: confirmed?.hidden ?? false, boardProfileId: target()?.profile.id ?? null, saving: saving > 0, countryChangeAt: confirmed?.countryChangeAt ?? null };
+      if (!active()) return { status: 'off', visibility: 'public', boardProfileId: null, saving: false, countryChangeAt: null };
+      return { status, visibility: confirmed?.visibility ?? 'public', boardProfileId: target()?.profile.id ?? null, saving: saving > 0, countryChangeAt: confirmed?.countryChangeAt ?? null };
     },
     sync() {
       if (running) { again = true; return running; }
       running = serial(loop);
       return running;
     },
-    setHidden: hidden => serial(() => write(ROUTES.boardEntryHidden, { hidden })),
+    setVisibility: visibility => serial(() => write(ROUTES.boardEntryVisibility, { visibility })),
     async choose(profileId) {
       const profile = deps.profiles().find(p => p.id === profileId);
       if (!profile) return;
       await serial(async () => {
-        if (!confirmed) await pass();   // the first read must precede a write so `hidden` is known
+        if (!confirmed) await pass();   // the first read must precede a write so the visibility is known
         await write(ROUTES.boardEntryWrite, bodyOf(profile, true));
       });
     },
