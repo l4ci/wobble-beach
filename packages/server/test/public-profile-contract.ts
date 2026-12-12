@@ -83,7 +83,6 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
 
     it('reads null for an account whose deletion is pending', async () => {
       const f = await make();
-      if (f.auth.memoryDeletion) f.store.deletions.bindAuth?.(f.auth.memoryDeletion);
       const a = await account(f, 'ann');
       await publish(f, a, 'Ann');
       const id = await idOf(f, a);

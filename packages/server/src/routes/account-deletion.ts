@@ -9,7 +9,6 @@ import { describeError } from '../error-log';
 import { requestedMailLang } from '../mailer';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; onUncertain?:()=>void }
 export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClosed:()=>void):void {
- if(deps.auth?.store.memoryDeletion)deps.store.deletions.bindAuth?.(deps.auth.store.memoryDeletion);
  const proofOf=async(req:FastifyRequest):Promise<AccountProof>=>{
   const session=await app.accountGuard.requireSession(req);
   return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:app.now};

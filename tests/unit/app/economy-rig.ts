@@ -1,8 +1,7 @@
+import { memoryWorld } from '../../../packages/server/src/memory-world';
 import { afterEach } from 'vitest';
 import { ROUTES, routePath, type MatchTicket } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../../../packages/server/src/app';
-import { memoryStore } from '../../../packages/server/src/memory-store';
-import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
 import { DECLARED, authDeps, fixtureOf, login, matchMs, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
 import { heldAccount } from '../../../packages/server/test/economy-rig';
@@ -55,7 +54,8 @@ export const economyApi = (f: typeof fetch, a: Held | null, over: { timeoutMs?: 
 
 export async function economyRig(opts: { economyLive: boolean; matches?: boolean; startAt?: number; openLater?: boolean }) {
   let now = opts.startAt ?? 10_000_000;
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, {}, opts), auth = authDeps(memoryAuthStore(), () => now);
+  const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => now, ledger, {}, opts);
+  const auth = authDeps(authStore, () => now);
   // Live is the env AND an open epoch (#1347 T1): the boot opens it before any account exists, so every profile reads fresh.
   // `openLater`: the caller opens it (`store.cutover.open`) once its saves are stored, as the production switch did (#1549).
   if (opts.economyLive && !opts.openLater) await store.cutover.open(now);

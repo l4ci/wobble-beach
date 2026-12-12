@@ -63,8 +63,6 @@ export function readFenceContract(name: string, make: () => Promise<FenceRig>): 
 
     it('a pending deletion leaves the account out of admin stats, per-day series, the account page and the leaderboard', async () => {
       const f = await make();
-      f.store.accounts.bindSessionCheck?.(f.auth.isSessionLive!.bind(f.auth));
-      if (f.auth.memoryDeletion) f.store.deletions.bindAuth?.(f.auth.memoryDeletion);
       const gone = await seat(f, 'gone'), stays = await seat(f, 'stays');
       const day = utcDay(CREATED);
       expect(await reads(f, stays)).toEqual({

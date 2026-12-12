@@ -80,6 +80,16 @@ Reading a failure: `OVER BUDGET: <stage> <row> by <n> gzip bytes` names the stag
 
 The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Rate changes paint immediately without resetting tick accumulation/interpolation. Ticks (60 Hz times speed), other frame work and `afterFrame` continue. The frozen test clock bypasses paint caps, drawing every tick with alpha 1. Pixel references stay unchanged. Real-device battery life has not been measured.
 
+## Memory server fixtures
+
+Use `memoryWorld()` from `packages/server/src/memory-world.ts` for paired in-memory auth and document stores:
+
+```ts
+const { store, auth } = memoryWorld(() => now);
+```
+
+The pair shares live-session checks, deletion fencing and linked-device counts at construction. Direct store tests need no route registration. The first four arguments match `memoryStore` (clock, ledger, referral options, economy config); an optional fifth argument supplies the account-number draw. Standalone `memoryStore` and `memoryAuthStore` remain available for guest-only and auth-only tests.
+
 ## Room and signalling soak test
 
 `pnpm -F @wobble/server soak` starts a local server on a free loopback port, never a deployed server. Real WebSocket clients exercise clean/abrupt disconnects, seat-token reconnects, Quick Match, abandoned rooms and an unresponsive ping peer. A fake server clock (`signal: { now, idleMs, pingMs }`) compresses expiry and 60 s seat reservations into seconds. It runs outside `pnpm check` and the default gate. Environment: `SOAK_SECONDS` (120), `SOAK_SLOTS` (100 concurrent slots; far more exhaust local ports), `SOAK_HEAP_MB` (64).

@@ -1,4 +1,4 @@
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { accountHarness } from './account-saves-contract';
 import { saveVersionContract } from './save-version-contract';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,4 +47,4 @@ describe('save protocol capability boundary', () => {
  });
 });
 
-saveVersionContract('memory',async()=>accountHarness(memoryStore(),memoryAuthStore()));
+saveVersionContract('memory',async() => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });

@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 import { DECLARED, TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
 
@@ -16,7 +15,8 @@ const MATCH_MS = Math.ceil(decodeFrames(fixtureOf('tournament-match').frames).le
 
 async function setup(enabled = true, limits: { registrationsPerMinute?: number; bracketsPerMinute?: number } = {}) {
   let now = 10_000_000;
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled, newSeed: () => fixtureOf('tournament-match').seed, sweepMs: 0, tournaments: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

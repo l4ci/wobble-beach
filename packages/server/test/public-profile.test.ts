@@ -1,9 +1,8 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES, isPublicId, isPublicProfile, routePath, type LeaderboardReply, type PublicProfile } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { authDeps, login } from './match-http';
@@ -16,7 +15,8 @@ describe('2325 GET /profiles/:publicId', () => {
   /** ann (NL, 1500, 12 games), ben (DE, 1400, hidden) and cid (DE, unrated): their public ids come from the guest board and the store. */
   async function profiles() {
     let now = 1_000_000;
-    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore, () => now);
     let storeReads = 0;
     const read = store.publicProfiles.read.bind(store.publicProfiles);
     store.publicProfiles.read = id => { storeReads++; return read(id); };

@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { expect, it } from 'vitest';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -22,7 +23,7 @@ it('224 memory accounts count activation, boundaries and current records only',a
 
 // The deletion fence of these reads is the read-fence contract's (read-fence-contract.ts, #1665).
 it('224 memory storage separates docs, tombstones and archives',async()=>{
- let at=NOW;const store=memoryStore(()=>at);const auth=memoryAuthStore();
+ let at=NOW;const { store, auth } = memoryWorld(()=>at);
  await verifyStorage(store,auth,n=>{at=n;});
  expect((await store.admin.stats(NOW)).storage.databaseBytes).toBeNull();
 });
@@ -33,8 +34,7 @@ it('995 memory pages known and unknown timestamps consistently without reserved 
 });
 
 it('1631 memory stores share the linked device count where they are built, with no admin route registered',async()=>{
- const store=memoryStore(()=>NOW);const auth=memoryAuthStore(id=>store.admin.linkedDevices(id));
- store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
+ const { store, auth } = memoryWorld(()=>NOW);
  await auth.issue({hash:'owner',email:'owner@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
  const owner=(await auth.redeem('owner',{hash:'owner-session',csrfHash:'csrf',now:NOW,idleMs:60_000,absoluteMs:60_000,requestHash:'r'}))!;
  const proof={accountId:owner.accountId,sessionHash:'owner-session',now:()=>NOW};
@@ -50,7 +50,7 @@ it('1631 memory stores share the linked device count where they are built, with 
 import { accountHarness } from './account-saves-contract';
 import { seedBotMatches, sortedBotDays } from './admin-store-contract';
 it('2159 memory counts verified bot matches per UTC day, bot personality and level', async () => {
-  const store = memoryStore(), f = await accountHarness(store, memoryAuthStore());
+  const { store, auth } = memoryWorld(), f = await accountHarness(store, auth);
   const expected = await seedBotMatches(f);
   expect(sortedBotDays(await store.admin.botMatchesPerDay(NOW))).toEqual(expected);
 });

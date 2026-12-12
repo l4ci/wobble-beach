@@ -1,9 +1,8 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { memoryVisitStore, type VisitStore } from '../src/visit-store';
 import { loadAuthPolicy } from '../src/auth-config';
 
@@ -12,7 +11,7 @@ const apps: FastifyInstance[]=[];
 afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));});
 async function fixture(visits?: VisitStore, sessionLimit = '100') {
   let time=Date.UTC(2026,10,3);let ready=true;
-  const store=memoryStore(), auth=memoryAuthStore();
+  const { store, auth } = memoryWorld();
   const policy=loadAuthPolicy({AUTH_SESSION_PER_IP:'100',AUTH_SESSION_PER_SESSION:sessionLimit});
   const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,now:()=>time,auth:{store:auth,policy}});
   apps.push(app);

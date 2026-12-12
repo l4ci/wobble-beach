@@ -8,8 +8,6 @@ export const DEFAULT_ACCOUNT_SAVE_LIMITS: AccountSaveLimits = { maxDocs: 500, ma
 export const ACCOUNT_BODY_BYTES = 3*1024*1024;
 export class AccountSaveError extends Error { constructor(readonly code: AccountSaveErrorCode) { super(code); } }
 export interface AccountSaveStore {
-  /** Memory adapter binds a synchronous predicate so its critical section never yields between authentication and commit. */
-  bindSessionCheck?(check: (hash: string, accountId: string, now: number) => boolean): void;
   /** Checks the live session, deletion fence and device ownership without loading saves. Unlinked devices are allowed. */
   authorize(proof: AccountProof, deviceId: string): Promise<void>;
   read(proof: AccountProof, deviceId: string): Promise<AccountSaveCandidates>;

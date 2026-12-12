@@ -1,9 +1,8 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACH_TIERS } from '@wobble/shared/match';
 import { ROUTES, routePath } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_CLAIM_LIMITS } from '../src/routes/achievements';
 import { DEFAULT_TOURNAMENT_LIMITS } from '../src/routes/tournaments';
 import { authDeps, login, type Account } from './match-http';
@@ -32,7 +31,8 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 /** Every family at one command a minute. */
 async function setup() {
   let now = Date.UTC(2026, 10, 16, 10);
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const app = await buildApp({
     store, ...auth.deps,
     matches: {

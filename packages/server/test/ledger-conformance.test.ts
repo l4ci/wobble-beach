@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { VerifiedResult } from '@wobble/shared';
@@ -5,8 +6,6 @@ import { CANONICAL_VERSION, idleSides, newProfileStats, resimulate, settleSide, 
 import { ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { bookingsOf, type LedgerBalance } from '../src/ledger';
 import type { StoredTicket } from '../src/match-store';
 import { TICKETS, authDeps, joinBody, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
@@ -89,7 +88,8 @@ describe('1480 one held seat: it books its held row, the other seat books exactl
 describe('shadow ledger conformance through the match route', () => {
   async function setup() {
     let now = 10_000_000, seed = 1;
-    const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld(() => now);
+    const auth = authDeps(authStore, () => now);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
     const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const account = async (name: string, profileId: string) => {

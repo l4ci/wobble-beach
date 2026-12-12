@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
 const origin='https://wobble-beach.gg';
@@ -10,7 +9,7 @@ const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const closers:(()=>Promise<void>)[]=[];
 afterEach(async()=>{for(const close of closers.splice(0))await close();});
 async function fixture(limits?:Partial<Limits>){
- let now=1000;let token='';const store=memoryStore(()=>now);const auth=memoryAuthStore();
+ let now=1000;let token='';const { store, auth } = memoryWorld(()=>now);
  const app=await buildApp({store,...(limits?{limits:{...DEFAULT_LIMITS,...limits}}:{}),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){token=link.split('=')[1]!.split('&')[0]!;}}}});
  closers.push(()=>app.close());
  const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'replay@example.com'}});

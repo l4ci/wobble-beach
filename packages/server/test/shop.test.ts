@@ -1,12 +1,11 @@
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { memoryLedgerStore } from '../src/ledger';
 import { accountHarness } from './account-saves-contract';
 import { shopContract } from './shop-contract';
 
 // The shop purchase contract (#1344) on the memory store.
 shopContract('memory', async () => {
-  const ledger = memoryLedgerStore(), store = memoryStore(Date.now, ledger), f = await accountHarness(store, memoryAuthStore());
+  const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(Date.now, ledger), f = await accountHarness(store, auth);
   let n = 0;
   // Funding books a level-gold entry, as a settled ticket would.
   const fund = async (accountId: string, profileId: string, gold: number) => {

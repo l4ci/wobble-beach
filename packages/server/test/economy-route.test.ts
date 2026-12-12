@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_READS_PER_MINUTE, loadMatchConfig } from '../src/config';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { memoryLedgerStore, type LedgerEntry } from '../src/ledger';
 import { authDeps } from './match-http';
 import { economyRouteContract, economyUrl } from './economy-route-contract';
@@ -15,7 +14,8 @@ const NOW = Date.UTC(2026, 6, 1, 12);
 let n = 0;
 
 economyRouteContract('memory', async ({ economyLive, epoch = economyLive }) => {
-  const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger, {}, { economyLive }), auth = authDeps(memoryAuthStore(), () => NOW);
+  const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive });
+  const auth = authDeps(authStore, () => NOW);
   if (epoch) await store.cutover.open(NOW);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
   closers.push(() => app.close());
@@ -35,7 +35,8 @@ economyRouteContract('memory', async ({ economyLive, epoch = economyLive }) => {
 
 describe('1346 economy read: budget and bounded read (review)', () => {
   async function live() {
-    const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger, {}, { economyLive: true }), auth = authDeps(memoryAuthStore(), () => NOW);
+    const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive: true });
+    const auth = authDeps(authStore, () => NOW);
     await store.cutover.open(NOW);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
@@ -69,7 +70,8 @@ describe('1346 ECONOMY_LIVE', () => {
   });
 
   it('serves no route without MATCH_VERIFY', async () => {
-    const store = memoryStore(() => NOW, memoryLedgerStore(), {}, { economyLive: true }), auth = authDeps(memoryAuthStore(), () => NOW);
+    const { store, auth: authStore } = memoryWorld(() => NOW, memoryLedgerStore(), {}, { economyLive: true });
+    const auth = authDeps(authStore, () => NOW);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: false } } as AppDeps);
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, 'econ-off', [], NOW);
@@ -79,7 +81,8 @@ describe('1346 ECONOMY_LIVE', () => {
 
 describe('1485 achievement reward view', () => {
   it('exposes server reached tiers, including baseline-only tiers, without paying anything', async () => {
-    const ledger = memoryLedgerStore(), store = memoryStore(() => NOW, ledger, {}, { economyLive: true }), auth = authDeps(memoryAuthStore(), () => NOW);
+    const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive: true });
+    const auth = authDeps(authStore, () => NOW);
     await store.cutover.open(NOW);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
@@ -101,7 +104,8 @@ describe('1485 achievement reward view', () => {
     expect((await app.inject({ method: 'GET', url: '/account/achievements/p1' })).statusCode).toBe(401);
   });
   it('does not expose shadow progress while the economy is off', async () => {
-    const store = memoryStore(() => NOW, memoryLedgerStore()), auth = authDeps(memoryAuthStore(), () => NOW);
+    const { store, auth: authStore } = memoryWorld(() => NOW, memoryLedgerStore());
+    const auth = authDeps(authStore, () => NOW);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `ach-dark-${++n}`, ['p1'], NOW);

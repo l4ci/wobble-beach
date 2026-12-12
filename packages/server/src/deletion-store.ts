@@ -11,7 +11,6 @@ export interface MemoryDeletionAuth {
   fenced(accountId:string):boolean;
 }
 export interface AccountDeletionStore {
-  bindAuth?(auth:MemoryDeletionAuth):void;
   delete(proof:AccountProof,grantHash:string,journal:DeletionJournal,hooks?:DeletionHooks):Promise<void>;
   reconcile(journal:DeletionJournal):Promise<void>;
 }
