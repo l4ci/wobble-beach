@@ -1,6 +1,12 @@
 import { MAX_VOLUME } from '../config/constants';
+/**
+ * Music volume before a save is read, and of a save without one (it is the `defaults` of `loadSettings`). Builds for the
+ * test suites (`WB_DEBUG_HOOK=1`) start silent, so a spec page does not fetch and decode the 3 MB menu track (about 74 MB
+ * of samples) after its first click (#2348); a music spec turns it on. Here, not in `storage/`: the server compiles that.
+ */
+export const defaultMusicVolume = (testBuild: boolean = __WB_DEBUG_HOOK__): number => testBuild ? 0 : MAX_VOLUME;
 /** Mute and the three volumes (settings `AUDIO_FIELDS`). Mute silences all three buses. */
-export const audio = { muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME };
+export const audio = { muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: defaultMusicVolume() };
 let actx: AudioContext | null = null;
 /** True once the player has pressed something: browsers let audio start only after a gesture (#2304). */
 let gesture = false;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSettings, defaultMusicVolume, defaultSettings, encodeSettings } from '../../../src/storage/settings-codec';
+import { decodeSettings, defaultSettings, encodeSettings } from '../../../src/storage/settings-codec';
+import { audio, defaultMusicVolume } from '../../../src/audio/context';
 import { MAX_VOLUME } from '../../../src/config/constants';
 
 const D = defaultSettings();
@@ -32,6 +33,8 @@ describe('music volume default of a build (#2348)', () => {
     expect(defaultMusicVolume(false)).toBe(MAX_VOLUME);
     expect(defaultMusicVolume(true)).toBe(0);
     expect(defaultMusicVolume()).toBe(MAX_VOLUME);   // unit tests run like production: no WB_DEBUG_HOOK
+    expect(audio.musicVolume).toBe(MAX_VOLUME);
+    expect(D.musicVolume).toBe(MAX_VOLUME);   // storage holds no build flag: the server compiles it
   });
   it('a save without a valid music volume takes the default of its build', () => {
     const testDefaults = { ...D, musicVolume: defaultMusicVolume(true) };

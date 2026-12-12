@@ -16,19 +16,13 @@ import { FALLBACK_PLAYER_NAME } from './profile-codec';
 const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
 
 /** The single source of defaults and of the field list: Session init, collect/apply and encode derive from it. */
-/**
- * Music volume of a save without one. Builds for the test suites (`WB_DEBUG_HOOK=1`) start silent, so a spec page does not
- * fetch and decode the 3 MB menu track (about 74 MB of samples) after its first click (#2348); a music spec turns it on.
- */
-export const defaultMusicVolume = (testBuild: boolean = __WB_DEBUG_HOOK__): number => testBuild ? 0 : MAX_VOLUME;
-
 export function defaultSettings(): Settings {
   return {
     inputPreferences: emptyInputPreferences(),
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: defaultMusicVolume(), pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, showOwnedInShop: false, lang: null,
+    muted: false, volume: MAX_VOLUME, uiVolume: MAX_VOLUME, musicVolume: MAX_VOLUME, pointSound: 'whistle', vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, showOwnedInShop: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
