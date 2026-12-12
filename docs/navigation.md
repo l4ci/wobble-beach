@@ -69,6 +69,14 @@ in memory without saving settings and reuses the
 prepared setup when the mode is unchanged. An explicit click on a match-setup mode
 refreshes device and profile defaults every time. History returns use the existing short menu animation.
 
+Every screen that can go back has one Back control: the round close X
+(`closeButton()` in `src/ui/components/close-button.ts`). On a card or board it
+sits on the panel's top-right corner. The play screen has no panel, so the X takes
+the screen's top-right corner and the gear sits directly left of it. In the replay
+viewer it sits on the playback bar's corner and hides with the bar. Escape and pad B
+activate the visible screen's X, so Back plays its sound once. The onboarding start
+view has no Back.
+
 Quests, Achievements, Profile, Replays, News and Settings use the centred home
 scene when opened in the menu, including direct addresses. Credits keeps the
 camera and scene of its opener. Play screens, leaderboard and career keep the
