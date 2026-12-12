@@ -97,6 +97,35 @@ for (const how of ['button', 'Escape'] as const) {
   });
 }
 
+// #2325 T4: only the pause list keeps both chips; X leaves both tabs for the pause list in one step, not via the sibling tab.
+test('Stats over a paused match: X skips the sibling tab and returns to the pause list @desktop @mobile', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await boot(page);
+  await startBotMatch(page);
+  await page.click('#menubtn'); await finishAnimations(page);
+  const pause = page.url();
+  await page.click('#p-stats');
+  await expect(page.locator('#m-stats')).toBeVisible();
+  await page.click('#st-tab-ach');
+  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  await page.click('#st-tab-stats');
+  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  await expect(page.locator('#st-tabs')).toBeVisible();   // still over the pause list
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  const length = await page.evaluate(() => history.length);
+  await page.click('#st-back');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-stats')).toBeHidden();
+  expect(page.url()).toBe(pause);
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
+  expect(errors).toEqual([]);
+});
+
 test('Stats over a paused match count the running game without saving it @desktop', async ({ page }) => {
   await boot(page);
   await startBotMatch(page);
