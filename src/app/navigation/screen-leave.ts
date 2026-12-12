@@ -43,9 +43,10 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
   // Route order is the order route intake has always run them: Settings last, because closing it may return a transaction.
   const rows: LeaveRow[] = [
     {
+      // A player name in the viewer opens that public profile over the paused replay (#2373): it stays until the way leads elsewhere.
       screen: 'm-replay-viewer',
-      route: (previous, path) => previous === 'm-replay-viewer' && path !== '/replays/view',
-      show: next => next !== 'm-replay-viewer' && d.replay.open(),
+      route: (previous, path) => (previous === 'm-replay-viewer' || (previous === 'm-player' && d.replay.open())) && path !== '/replays/view' && !path.startsWith('/p/'),
+      show: next => next !== 'm-replay-viewer' && next !== 'm-player' && d.replay.open(),
       leave: () => d.replay.close(),
     },
     {
