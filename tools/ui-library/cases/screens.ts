@@ -633,6 +633,10 @@ const creditsCase: LibraryCase = {
     { state: 'default', selector: '#m-credits a[href]', role: 'link' },
     { state: 'default', selector: '#m-credits a.link-icon[href="https://dos.zone/arcade-volleyball-1987/"]', role: 'link', attribute: ['target', '_blank'] },
     { state: 'default', selector: '#m-credits a.link-icon[href="https://blobbyvolley.de/"]', role: 'link', attribute: ['rel', 'noopener noreferrer'] },
+    // Music credit (#2315): "Music by Marco Conti from Pixabay", both names linked as Pixabay's attribution asks.
+    { state: 'default', selector: '#m-credits #m-credits-music', text: () => t('screens.credits.music').replace('{author}', 'Marco Conti').replace('{source}', 'Pixabay') },
+    { state: 'default', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/users/velariomusic-54515099/"]', role: 'link', attribute: ['target', '_blank'] },
+    { state: 'default', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/music/"]', role: 'link', attribute: ['target', '_blank'] },
     { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-brand:not([hidden])[inert] .logo', attribute: ['aria-label', 'Wobble Beach'] },
     { state: 'default', selector: '#m-brand .logo[role="img"]' },

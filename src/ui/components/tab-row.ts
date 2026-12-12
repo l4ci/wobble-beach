@@ -1,6 +1,8 @@
+import { uiSound } from '../../audio/ui-sounds';
+
 export interface TabSpec { id: string; label: string; controls?: string; elId?: string }
 
-interface TabState { tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[] }
+interface TabState { tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[]; active: string }
 const states = new WeakMap<HTMLElement, TabState>();
 
 const signature = (tabs: readonly TabSpec[]): string => tabs.map(x => [x.id, x.label, x.controls ?? '', x.elId ?? ''].join('\u0001')).join('\u0002');
@@ -16,7 +18,7 @@ export function tabRow(el: HTMLElement, tabs: readonly TabSpec[], active: string
   let state = states.get(el);
   if (state && state.sig === sig) { state.tabs = tabs; state.onSelect = onSelect; }
   else {
-    state = { tabs, onSelect, sig, buttons: [] };
+    state = { tabs, onSelect, sig, buttons: [], active };
     states.set(el, state);
     el.className = 'tabrow';
     el.setAttribute('role', 'tablist');
@@ -42,6 +44,7 @@ export function tabRow(el: HTMLElement, tabs: readonly TabSpec[], active: string
 }
 
 function paint(state: TabState, active: string): void {
+  state.active = active;
   state.buttons.forEach((b, i) => {
     const on = state.tabs[i].id === active;
     b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
@@ -49,6 +52,8 @@ function paint(state: TabState, active: string): void {
 }
 
 function select(state: TabState, id: string, focus = false): void {
+  // A tab change sounds by click and by arrow key alike (#2299); pressing the open tab again is only a press.
+  if (id !== state.active) uiSound('tab');
   paint(state, id);
   if (focus) state.buttons[state.tabs.findIndex(x => x.id === id)]?.focus();
   state.onSelect(id);

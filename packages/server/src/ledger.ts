@@ -35,6 +35,11 @@ export const UNPAID_SOURCES: readonly LedgerSource[] = ['held', 'preopen'];
 export const SERVER_ONLY_SOURCES: readonly LedgerSource[] = ['referral', 'career'];
 /** Imported first-win receipts carry no reward; they are metadata, like unpaid rows, for economy/referral reads. */
 export const paidEntry = (e: Pick<LedgerEntry, 'source' | 'gold'>): boolean => !UNPAID_SOURCES.includes(e.source) && !(e.source === 'first-win' && e.gold === 0);
+/** `paidEntry` as an SQL condition on a `ledger_entries` row's `source` and `gold` (#2220); the sources are the typed literals above. */
+export const paidRowSql = (unpaid: readonly LedgerSource[]): string =>
+  `source NOT IN (${unpaid.map(s => `'${s}'`).join(',')}) AND NOT (source='first-win' AND gold=0)`;
+/** The one SQL filter of paid rows: every PostgreSQL read of paid rows uses it, so it follows `UNPAID_SOURCES` like the memory store. */
+export const PAID_ROW_SQL = paidRowSql(UNPAID_SOURCES);
 
 export interface LedgerEntry {
   /** The settled ticket, or a reward receipt (including the constant first-win receipt); null for a purchase. */

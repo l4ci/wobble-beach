@@ -265,7 +265,7 @@ describe('settings tabs (#1101)', () => {
     ['general', ['c-lang', 'c-purist']],
     ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib', 'r-tf', 'r-ta']],
     ['display', ['c-fx', 'c-gimmicks', 'c-fps']],
-    ['sound', ['c-sound', 'settings-volume-row', 'c-point-sound']],
+    ['sound', ['c-sound', 'settings-volume-row', 'settings-music-volume-row', 'settings-ui-volume-row', 'c-point-sound']],
   ])('%s panel holds its controls', (panel, rows) => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
     for (const row of rows) expect(panelOf(d, row), row).toBe(panel);

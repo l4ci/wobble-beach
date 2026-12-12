@@ -40,12 +40,13 @@ function fixture(retainLiveGuard = false, pauseHash?: string, href?: string) {
   const leave = vi.fn(() => { if (!retainLiveGuard) live = false; route = '#/home'; });
   const language = vi.fn(setLang);
   const beforeIntake = vi.fn(() => true);
-  const nav = createUrlNavigation({ ...b, apply, route: () => route, language, beforeIntake,
+  const traverse = vi.fn();
+  const nav = createUrlNavigation({ ...b, apply, route: () => route, language, beforeIntake, traverse,
     requiresLeave: (url: URL) => live && url.hash !== '#/match' && url.hash !== '#/settings',
     pause, leave, confirmLeave: (resolve: (leave: boolean) => void) => decisions.push(resolve), identity: () => live ? 42 : null,
   });
   nav.start();
-  return { ...b, nav, apply, pause, leave, language, beforeIntake, decisions,
+  return { ...b, nav, apply, pause, leave, language, beforeIntake, decisions, traverse,
     visit(hash: string) { route = hash; nav.changed(); },
     match() { live = true; route = '#/match'; nav.changed(); },
   };
@@ -188,6 +189,7 @@ describe('route parsing and history transactions', () => {
     expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
     expect(fallback).not.toHaveBeenCalled();
     expect(f.stack).toHaveLength(count);
+    expect(f.traverse).toHaveBeenCalledOnce();   // the Back tap waits for the step's close sound (#2299)
     f.nav.back(fallback); f.flush(f.nav);
     expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
   });
@@ -212,6 +214,7 @@ describe('route parsing and history transactions', () => {
   it('uses direct Back fallback once and preserves unrelated state and session identity', () => {
     const f = fixture(); const fallback = vi.fn(); f.nav.back(fallback);
     expect(fallback).toHaveBeenCalledTimes(1);
+    expect(f.traverse).not.toHaveBeenCalled();   // no history step: nothing to wait for
     expect(f.history.state).toMatchObject({ preserved: 'yes', wbNav: { v: 1, index: 0 } });
     f.match(); expect(f.history.state).toMatchObject({ wbNav: { identity: 42 } });
   });
