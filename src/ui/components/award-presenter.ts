@@ -122,7 +122,8 @@ function listenForSkip(): void {
   listening = true;
   // Capture: the skip sees the press before any handler, also one that stops it. A gamepad press comes from the input layer.
   document.addEventListener('pointerdown', skipAwardAnimations, true);
-  document.addEventListener('keydown', skipAwardAnimations, true);
+  // A held key repeats: only a new press skips, so a key held since the rally does not skip the bar as the board appears.
+  document.addEventListener('keydown', e => { if (!e.repeat) skipAwardAnimations(); }, true);
 }
 
 type AwardTuple = readonly [GameAwardView | null, GameAwardView | null];
@@ -152,7 +153,9 @@ export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, pr
       }));
       if (sound) {
         cue = container.animate([], { duration: sound.ms });
-        cue.finished.then(() => rewardSound(sound.reward), () => {});
+        // A board that hid before its cue (the opponent left, a new round) stays silent. A skipping press sounds the cue
+        // in the microtask after the skip listener, before the press's own handlers can hide the board.
+        cue.finished.then(() => { if (container.getClientRects().length) rewardSound(sound.reward); }, () => {});
       }
     }
     const cards = awardCards(current);

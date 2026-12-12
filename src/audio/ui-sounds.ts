@@ -49,13 +49,24 @@ function flush(): void {
  * stretches that merge over a history step, so a Back press plays its close, not a tap and then a close.
  */
 export function uiSound(kind: UiSound): void {
-  if (audio.muted || audio.uiVolume === 0 || !gestureSeen()) return;
+  if (audio.muted || audio.uiVolume === 0 || !gestureSeen() || (quiet !== null && kind !== 'error')) return;
   if (pending === null) setTimeout(flush, 0);
   if (pending === null || PRIORITY[kind] > PRIORITY[pending]) pending = kind;
 }
 
-/** A reward sound (#2300) is the outcome of the press that caused it: it replaces that task's tap, never an error. */
-export function dropUiSound(): void { if (pending !== 'error') pending = null; }
+/** True for a short while after a reward sound was asked for: the press that caused it plays no UI sound of its own. */
+let quiet: ReturnType<typeof setTimeout> | null = null;
+/**
+ * How long a reward keeps the UI sounds quiet. A press's sounds come in more than one task (the skip on `pointerdown`,
+ * the tap on `click`), so dropping the queued sound alone would let the later tap play after the reward.
+ */
+const QUIET_MS = 300;
+/** A reward sound (#2300) is the outcome of the press that caused it: one press, one sound. Never silences an error. */
+export function quietUiSounds(): void {
+  if (pending !== 'error') pending = null;
+  if (quiet !== null) clearTimeout(quiet);
+  quiet = setTimeout(() => { quiet = null; }, QUIET_MS);
+}
 
 /** A history step is on its way (screen Back): queued sounds wait for it, at most `HOLD_MAX_MS`, and merge with its sounds. */
 export function holdUiSounds(): void {

@@ -118,4 +118,23 @@ describe('reward sounds (#2300)', () => {
     vi.runAllTimers();
     expect(notes(ac)).toEqual(notes(await record('gold')));
   });
+
+  // Review of #2358: a skip on `pointerdown` asks for the reward, the button's tap comes on `click`, a later task.
+  it('a reward keeps the later tasks of the same press quiet; an error still plays, and a later press taps again', async () => {
+    vi.useFakeTimers();
+    const { context, reward, ui } = await load();
+    context.unlockAudio();
+    const ac = FakeAudioContext.made[0]!;
+    reward.rewardSound('gold'); vi.advanceTimersByTime(0);
+    const gold = notes(ac);
+    vi.advanceTimersByTime(40);
+    ui.uiSound('tap'); vi.advanceTimersByTime(0);      // the click of the skipping press
+    expect(notes(ac)).toEqual(gold);
+    ui.uiSound('error'); vi.advanceTimersByTime(0);
+    expect(notes(ac).length).toBeGreaterThan(gold.length);
+    const withError = notes(ac).length;
+    vi.advanceTimersByTime(400);
+    ui.uiSound('tap'); vi.advanceTimersByTime(0);      // a new press
+    expect(notes(ac).length).toBeGreaterThan(withError);
+  });
 });

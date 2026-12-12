@@ -1,5 +1,5 @@
 import { audio, audioCtx, busOut, gestureSeen, tone } from './context';
-import { dropUiSound } from './ui-sounds';
+import { quietUiSounds } from './ui-sounds';
 
 /** Reward sounds (#2300), from the smallest to the biggest reward: length and weight rise in this order. */
 export type RewardSound = 'gold' | 'quest' | 'levelUp' | 'item' | 'tournament';
@@ -68,11 +68,11 @@ function flush(woken = false): void {
  * Asks for a reward sound on the UI volume and mute (#2299): silent before the first gesture, while muted and at UI volume zero.
  * Rewards of one task play as one, the biggest. A reward that lands while another plays waits for its end; everything that
  * lands meanwhile merges into that one waiting sound, so a burst never overlaps into noise. A reward is the outcome of the
- * press that caused it, so it replaces that press's UI tap.
+ * press that caused it, so it replaces that press's UI sounds, also those of its later tasks (the `click` after a skipping `pointerdown`).
  */
 export function rewardSound(kind: RewardSound): void {
   if (audio.muted || audio.uiVolume === 0 || !gestureSeen()) return;
-  dropUiSound();
+  quietUiSounds();
   if (pending === null || RANK(kind) > RANK(pending)) pending = kind;
   if (timer === null) timer = setTimeout(flush, 0);
 }
