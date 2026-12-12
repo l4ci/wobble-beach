@@ -531,6 +531,13 @@ export const SWEEP_MAX_FAILURES = 10;
 const SWEEP_TRACKED = 1000;
 
 /**
+ * The order the sweep takes due tickets in (#2222): the earliest due time first, equal due times by ticket id in code-unit order.
+ * PostgreSQL's `settleDue` selects with `ORDER BY t.due_at, t.id COLLATE "C"`, the same order (ids are ASCII), so a `max` cut
+ * picks the same tickets in both stores.
+ */
+const sweepOrder = (a: StoredTicket, b: StoredTicket): number => (a.dueAt! - b.dueAt!) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
  * The sweep's failure count per ticket (#1339, review of #1387). Every error of the ticket's settlement adds one, except a lock
  * conflict (a later run settles it) and a connection fault (it fails the whole run); a settlement clears it. At `max` failures
  * before a settlement the ticket is given up: one `sweep-gave-up` line, and the sweep
@@ -572,7 +579,7 @@ export const underLock = <T extends { now: number; clock?: () => number }>(input
 export function memoryMatchStore(
   guard: MemoryAccountGuard,
   collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
-  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker } = {},
+  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker; referral?: (accountIds: readonly string[], at: number) => void } = {},
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
   /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
   fenced: (accountId: string) => boolean = () => false,
@@ -607,6 +614,8 @@ export function memoryMatchStore(
         case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
         case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
         case 'career': if (t.accountId !== null && t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
+        // After the settlement, never part of it: a fault leaves the closing as it is (PostgreSQL's after-commit step).
+        case 'referral': try { effects.referral?.(effect.accounts, at); } catch (e) { console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`); } break;
       }
     }
   };
@@ -725,13 +734,13 @@ export function memoryMatchStore(
       });
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
-      let n = 0, looked = 0;
+      let n = 0;
       const givenUp = new Set(failures.givenUp());
-      for (const t of tickets.values()) {
-        if (looked >= max) break;
-        if (t.status !== 'open' || t.dueAt === null || t.dueAt > now || givenUp.has(t.id)) continue;
-        if ([t.accountId, t.opponentAccountId].some(id => id !== null && fenced(id))) continue;
-        looked++;
+      const due = [...tickets.values()]
+        .filter(t => t.status === 'open' && t.dueAt !== null && t.dueAt <= now && !givenUp.has(t.id)
+          && ![t.accountId, t.opponentAccountId].some(id => id !== null && fenced(id)))
+        .sort(sweepOrder).slice(0, max);
+      for (const t of due) {
         const at = clock?.() ?? now, patch = refreshStep(t, at, serverVersion, endings);
         try { if (patch) write(t, patch, at, endings); } catch (e) { failures.skipped(t.id, e); continue; }
         if (patch?.status) { failures.settled(t.id); n++; }

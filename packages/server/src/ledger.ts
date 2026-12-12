@@ -243,21 +243,14 @@ export interface MemoryCutoverBook {
   opening(accountId: string, profileId: string): Opening | null;
 }
 
-/**
- * Memory only: called after a `book` wrote rows, with the accounts it wrote them for and the booking time: the step after the
- * settlement (the invite reward's payout, #1703), as the PostgreSQL store runs it after the settlement's transaction commits.
- */
-export type BookedListener = (accountIds: readonly string[], at: number) => void;
-
 /** In-memory twin of `pgLedgerStore`; `book` is the memory match store's write, `post` the memory shop's and the claims'. */
-export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; onBooked(listener: BookedListener): void; bindFirstWinReceipt(reader: (accountId: string, profileId: string) => boolean): void } {
+export function memoryLedgerStore(onError: (error: unknown) => void = e => console.error(`ledger booking failed: ${e instanceof Error ? e.name : 'unknown'}`)): LedgerStore & LedgerBooker & { post: LedgerPost; cutover: MemoryCutoverBook; bindFirstWinReceipt(reader: (accountId: string, profileId: string) => boolean): void } {
   // Each entry keeps the id PostgreSQL's bigserial would give it, so an epoch's boundary means the same on both stores.
   const balances = new Map<string, LedgerBalance>(), rows: { id: number; e: LedgerEntry }[] = [];
   const epochs: CutoverEpoch[] = [], openings = new Map<string, Opening>();
   let trustedFirstWin = (_accountId: string, _profileId: string): boolean => false;
   const firstWinPaid = (a: string, p: string): boolean => trustedFirstWin(a, p) || rows.some(r => r.e.accountId === a && r.e.profileId === p && r.e.source === 'first-win');
   let lastId = 0;
-  const listeners: BookedListener[] = [];
   const append = (list: readonly LedgerEntry[]): void => { for (const e of list) rows.push({ id: ++lastId, e: { ...e } }); };
   const all = (): LedgerEntry[] => rows.map(r => r.e);
   const open = (): CutoverEpoch | null => epochs.find(e => e.closedAt === null) ?? null;
@@ -284,18 +277,13 @@ export function memoryLedgerStore(onError: (error: unknown) => void = e => conso
     bindFirstWinReceipt(reader) { trustedFirstWin = reader; },
     async firstWinPaid(a, p) { return firstWinPaid(a, p); },
     openedAt: () => open()?.openedAt ?? null,
-    onBooked(listener) { listeners.push(listener); },
     book(t, result, at, idle, held = null, preopen = issuedBeforeOpening(t.issuedAt, open()?.openedAt ?? null)) {
-      let accounts: string[];
       try {
         // Computed in full before anything is written, so a fault leaves no half booking.
         const booked = bookingsOf(t, result, (a, p) => balances.get(key(a, p)) ?? null, at, idle, held, preopen, firstWinPaid)
           .filter(b => !rows.some(r => r.e.ticketId === t.id && r.e.accountId === b.accountId && r.e.profileId === b.profileId));
         for (const b of booked) { append(b.entries); if (b.balance) balances.set(key(b.accountId, b.profileId), { ...b.balance }); }
-        accounts = [...new Set(booked.map(b => b.accountId))];
-      } catch (e) { onError(e); return; }
-      // After the booking, never part of it: a listener's fault leaves the booked rows as they are.
-      for (const listener of listeners) try { listener(accounts, at); } catch (e) { onError(e); }
+      } catch (e) { onError(e); }
     },
     post(accountId, profileId, run) {
       const out = run(all().filter(e => e.accountId === accountId).map(e => ({ ...e })), balances.has(key(accountId, profileId)) ? { ...balances.get(key(accountId, profileId))! } : null);

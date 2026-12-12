@@ -59,6 +59,7 @@ describe('ticket closing: effects', () => {
     expect(effects(ranked, patch)).toEqual([
       { kind: 'rate', result }, { kind: 'write-ticket' },
       ...['book', 'progress', 'quests'].map(kind => ({ kind, result, held: null, ...(kind === 'book' ? { preopen: false } : {}) })),
+      { kind: 'referral', accounts: ['a', 'b'] },
     ]);
   });
 
@@ -68,6 +69,7 @@ describe('ticket closing: effects', () => {
     expect(effects(ranked, patch, pair)).toEqual([
       { kind: 'hold' }, { kind: 'write-ticket' }, { kind: 'log', why: 'suspect-pair' },
       ...['book', 'progress', 'quests'].map(kind => ({ kind, result: patch.result, held: [true, false], ...(kind === 'book' ? { preopen: false } : {}) })),
+      { kind: 'referral', accounts: ['a', 'b'] },
     ]);
     expect({ patch, pair }).toEqual(before);
   });
@@ -77,6 +79,7 @@ describe('ticket closing: effects', () => {
     expect(effects({ ...ranked, ranked: false }, patch)).toEqual([
       { kind: 'write-ticket' }, { kind: 'log', why: 'unranked' },
       ...['book', 'progress', 'quests'].map(kind => ({ kind, result: patch.result, held: null, ...(kind === 'book' ? { preopen: false } : {}) })),
+      { kind: 'referral', accounts: ['a', 'b'] },
     ]);
   });
 
@@ -99,6 +102,9 @@ describe('ticket closing: career gold (#1725)', () => {
       const k = kinds(career, { seat: 0, status: 'settled', result: { winner } as TicketPatch['result'] });
       expect(k).toContain('career');
       expect(k.indexOf('career')).toBeGreaterThan(k.indexOf('write-ticket'));
+      // #2239: the invite reward check comes last, after the career gold, for the booked seats only.
+      expect(k.at(-1)).toBe('referral');
+      expect(ticketClosing(career, { seat: 0, status: 'settled', result: { winner } as TicketPatch['result'] }, DEFAULT_ENDINGS).effects(null).at(-1)).toEqual({ kind: 'referral', accounts: ['a'] });
     }
   });
   it('no career effect for a void (a deploy with a new version), a rejected log, an open step or a ticket without an opponent', () => {
