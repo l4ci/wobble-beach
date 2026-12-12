@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
+import type {} from '../../tools/ui-library/cases/chrome';
 
 async function localBoard(page: Page) {
   const frame = await openCase(page, 'game-over-buttons', { query: 'verify=off' });
