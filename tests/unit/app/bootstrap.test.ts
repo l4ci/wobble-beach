@@ -124,7 +124,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     const decoded = new Promise<void>(resolve => { release = resolve; });
     const image = { src: '', decode: () => decoded };
     vi.stubGlobal('Image', class { constructor() { return image; } });
-    const incoming: Profile = { id: 'flagged', name: 'Flagged', color: 'Orange', country: 'FR', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    const incoming: Profile = { id: 'flagged', name: 'Flagged', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'FR', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
     await repo.saveProfiles([incoming], incoming.id);
     const old = S.profiles;
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
@@ -143,7 +143,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     const decoded = new Promise<void>(resolve => { release = resolve; });
     const image = { src: '', decode: () => decoded };
     vi.stubGlobal('Image', class { constructor() { return image; } });
-    await repo.saveProfiles([{ id: 'moved', name: 'Moved', color: 'Orange', country: 'GB', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] }], 'moved');
+    await repo.saveProfiles([{ id: 'moved', name: 'Moved', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'GB', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] }], 'moved');
     const old = S.profiles;
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
     const hydrating = handler('incoming');
@@ -160,7 +160,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     const decoded = new Promise<void>(resolve => { release = resolve; });
     const image = { src: '', decode: () => decoded };
     vi.stubGlobal('Image', class { constructor() { return image; } });
-    const profile: Profile = { id: 'stored', name: 'Stored', color: 'Orange', country: activeId === 'stored' ? 'IT' : 'NL', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    const profile: Profile = { id: 'stored', name: 'Stored', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: activeId === 'stored' ? 'IT' : 'NL', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
     await repo.saveProfiles([profile], activeId);
     // The repository normalizes a missing stored active id; exercise bootstrap's own policy explicitly.
     vi.spyOn(repo, 'loadProfiles').mockResolvedValue({ profiles: [profile], activeId });
@@ -176,7 +176,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(w.menu.openMenu).toHaveBeenCalledOnce();
   });
   it('keeps the boot fallback for unreadable profile stats and rejects unreadable hydration (#2229)', async () => {
-    const profile: Profile = { id: 'broken', name: 'Broken', color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    const profile: Profile = { id: 'broken', name: 'Broken', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
     await repo.saveProfiles([profile], profile.id);
     vi.spyOn(repo, 'loadStats').mockRejectedValue(new Error('unreadable stats'));
     const oldStats = S.stats, w = wired();
