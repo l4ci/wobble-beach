@@ -204,7 +204,7 @@ test('header flow: visible content follows the complete title at every height @d
           // Shortest edge-to-edge distance of two boxes; negative when they overlap.
           const apart = (a: DOMRect, b: DOMRect) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
           return { gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
-            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth, event,
+            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, backRight: back.right, width: innerWidth, event,
             clearance: { titleBack: apart(title, back), titleSettings: apart(title, settings), backSettings: apart(back, settings) } };
         }, screen);
         gaps.push(geometry.gap);
@@ -219,7 +219,11 @@ test('header flow: visible content follows the complete title at every height @d
             expect(geometry.clearance.titleSettings, `${at} ribbon to settings`).toBeGreaterThanOrEqual(4);
             expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
           } else expect(geometry.titleTop, at).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
-          expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
+          // The play screen's Back X holds the top-right corner and the gear sits left of it (#2309); elsewhere the gear holds the corner.
+          if (!screen.mode) {
+            expect(geometry.width - geometry.backRight, `${at} X in the corner`).toBeLessThanOrEqual(24);
+            expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
+          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
           if (!screen.mode) {
             expect(geometry.event!.actualFirstChild).toBe(true);
             expect(geometry.event!.inScrollSurface).toBe(true);
