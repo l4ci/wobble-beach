@@ -63,4 +63,14 @@ describe('play menu groups (#1439)', () => {
     expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard', 'bot', 'bots', '2p', 'tournament']);
     expect(root.querySelectorAll('button').some(b => Number(b.getAttribute('tabindex')) > 0)).toBe(false);
   });
+
+  // #2309: one Back control on every menu screen. The play screen uses the card screens' close X, with the same id and label key.
+  it('Back is the shared close X, a direct child of the screen, labelled "Back"', () => {
+    const root = rootOf(playScreen());
+    const back = root.querySelector('#m-sub-back')!;
+    expect(root.children[0], 'first child: before the heading in Tab order').toBe(back);
+    expect([back.tagName, back.className, back.getAttribute('type')]).toEqual(['BUTTON', 'pclose', 'button']);
+    const text = back.children[0];
+    expect([text?.className, text?.getAttribute('data-i18n')]).toEqual(['x-label', 'menu.back']);
+  });
 });

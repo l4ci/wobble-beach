@@ -94,7 +94,7 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
     const facts = await page.locator('#m-sub').evaluate(root => {
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
-      const back = root.querySelector('.back')!.getBoundingClientRect();
+      const back = root.querySelector('#m-sub-back')!.getBoundingClientRect();
       return { count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
         smallTarget: [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
         groups: [...cards.children].map(c => c.id || c.className),

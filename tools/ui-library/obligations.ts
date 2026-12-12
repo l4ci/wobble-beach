@@ -73,8 +73,8 @@ export const obligations: readonly Obligation[] = [
   exclusion(`${U}match-setup.ts#control:button#m-resume`, 'Always `hidden` in the markup and no source ever unhides it; paused resume is the primary #m-play button.'),
   at(`${C}login-code.ts`, 'control:input.lc-input', 'sign-in code field', ['mail-sent', 'code-field', 'code-wrong', 'code-busy'], ['onboarding', 'account-code']),
   at(`${C}login-code.ts`, 'control:button~account.code.send', 'sign-in code button', ['mail-sent', 'code-field', 'code-busy'], ['onboarding', 'account-code']),
-  // The close X is one shared template; each card screen's case shows it (#1112).
-  at(`${C}close-button.ts`, 'control:button.pclose', 'close X', ['default', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause', 'close-x', 'close-to-pause', 'close', 'room-code'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin', 'setup-bot', 'setup-paused', 'pause-actions', 'online-lobby', 'online-status-phases']),
+  // The close X is one shared template; each card screen's case shows it (#1112). It is the one Back control of every menu screen; `back-control` shows it alone with its interaction states (#2309).
+  at(`${C}close-button.ts`, 'control:button.pclose', 'close X', ['default', 'hover', 'pressed', 'focus-keyboard', 'focus-pad', 'paused-participants', 'tilt-permission', 'from-menu', 'from-pause', 'close-x', 'close-to-pause', 'close', 'room-code'], ['credits', 'settings-default', 'settings-paused-participants', 'settings-tilt-permission', 'stats-origin', 'setup-bot', 'setup-paused', 'pause-actions', 'online-lobby', 'online-status-phases', 'back-control']),
   exclusion('src/ui/components/logo.ts#registry:SPIN.kick', 'Logo spin physics constant (kick impulse); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.max', 'Logo spin physics constant (angular speed cap); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),

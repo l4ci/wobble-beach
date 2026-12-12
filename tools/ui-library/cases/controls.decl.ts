@@ -14,7 +14,8 @@ export const caseDecls = [
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'),
-  kase('help-tip-upward', 'upward')
+  kase('help-tip-upward', 'upward'),
+  kase('back-control', 'default', 'hover', 'pressed', 'focus-keyboard', 'focus-pad')
 ];
 export const decl = caseDeclaration(caseDecls);
 
