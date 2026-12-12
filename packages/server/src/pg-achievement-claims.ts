@@ -4,12 +4,12 @@ import { claimEntry, claimOf, claimReceipt, decideClaim, type AchievementClaimSt
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile } from './account-save-view';
 import { priorUnder } from './ledger';
-import { priorEntryIn } from './pg-ledger';
-import { lockBalances, pgPostEntries, storedDocs } from './pg-quest-ledger';
+import { lockBalances, pgPostEntries, priorEntryIn } from './pg-ledger';
+import { storedDocs } from './pg-quest-ledger';
 import { freezeBaseline, purchased, readProgress } from './pg-achievement-progress';
 
 /**
- * Claims on PostgreSQL (#1409), one transaction per request. Lock order, numbered as in `lockTicket` of pg-match-store
+ * Claims on PostgreSQL (#1409), one transaction per request. Lock order, numbered as in `LOCK_ORDER` of pg-locks
  * (accounts, ticket, ending counts, ratings, balance step 6, quest state step 8): (1) the own account row,
  * `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every claim of the account, so the request-id and receipt reads
  * cannot race), no seats, no ticket, no ending counts, no ratings, (6) the profile's balance row, created if missing and locked

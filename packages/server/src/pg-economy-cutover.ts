@@ -5,6 +5,7 @@ import { openingOf, type CutoverEpoch, type EconomyCutoverStore, type Opening } 
 import { freezeBaseline } from './pg-achievement-progress';
 import { closeQuestsAtOpening } from './pg-quest-ledger';
 import { withTransaction } from './pg-transaction';
+import { lockBalanceTable } from './pg-locks';
 import { snapshotClaims } from './quest-ledger';
 import { storedCollection } from './stored-save';
 
@@ -34,7 +35,7 @@ async function underCutoverLock<T>(pool: pg.Pool, run: (client: pg.PoolClient, l
  * The cutover on PostgreSQL (#1347 T1, migration 037). `open` is one transaction:
  *   1. an advisory lock, so a second replica waits and then finds the epoch;
  *   2. `ledger_balances` IN EXCLUSIVE MODE. Every path that writes ledger rows (settlement, shop, claims, podium) takes its
- *      balance rows first (lock order step 6, pg-match-store.ts), so this waits for each one in flight to commit and keeps new
+ *      balance rows first (lock order step 6, pg-locks.ts), so this waits for each one in flight to commit and keeps new
  *      ones out until COMMIT. The highest entry id read after it is an exact boundary, and a settlement that waited reads the
  *      epoch afterwards (`writePatch`), so a ticket issued before `opened_at` books `preopen`. Plain reads (the economy read)
  *      do not wait;
@@ -58,7 +59,7 @@ export function pgEconomyCutover(pool: pg.Pool): EconomyCutoverStore {
       return underCutoverLock(pool, async (client, last) => {
         // One epoch only (Q7): an existing epoch, open or closed, is never followed by a second one here.
         if (last) return { epoch: last.epoch, opened: 0 };
-        await client.query('LOCK TABLE ledger_balances IN EXCLUSIVE MODE');
+        await lockBalanceTable(client, 'EXCLUSIVE');
         const boundary = (await client.query<{ b: string }>('SELECT COALESCE(MAX(id), 0) AS b FROM ledger_entries')).rows[0]!.b;
         await client.query('INSERT INTO economy_epochs(epoch, opened_at, boundary_id) VALUES(1, $1, $2)', [at, boundary]);
         // A profile without an opening has the fresh economy: no balance row, as before its first booking.

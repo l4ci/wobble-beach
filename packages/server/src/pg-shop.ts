@@ -2,9 +2,9 @@ import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { withAccountTransaction } from './pg-account-transaction';
 import { priorUnder } from './ledger';
-import { entryOf, priorEntryIn, type EntryRow } from './pg-ledger';
+import { entryOf, pgPostEntries, priorEntryIn, type EntryRow } from './pg-ledger';
 import { holdsProfile } from './pg-match-store';
-import { pgPostEntries } from './pg-quest-ledger';
+import { lockBalanceRow } from './pg-locks';
 import { decide, decideSet, purchaseEntry, purchaseOf, setPurchaseEntries, setPurchaseOf, type ShopStore } from './shop';
 
 interface BalanceRow { gold: string }
@@ -13,7 +13,7 @@ interface BalanceRow { gold: string }
  * Purchases on PostgreSQL (#1344), one transaction per request. Lock order (docs/accounts.md, the ledger's single order for
  * every path that books): (1) the own account row, `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every
  * purchase of the account, so the request-id and ownership reads cannot race), (2) no seats, (3) no ticket, (4) no ending counts, (5) no
- * ratings, (6) the profile's balance row `FOR UPDATE`, which a concurrent ticket booking of the same profile also takes. The unique indexes of
+ * ratings, (6) the profile's balance row `FOR UPDATE` (`lockBalanceRow`), which a concurrent ticket booking of the same profile also takes. The unique indexes of
  * migration 025 on (account, request id) and on a profile's purchased item are the last fence.
  */
 export function pgShopStore(pool: pg.Pool): ShopStore {
@@ -28,7 +28,7 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         const prior = priorUnder(anchor, 'purchase', e => (setRows ? null : purchaseOf(e)));
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
         // Locked before ownership is read: a booking of the same profile settles first or after, never between.
-        const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
+        const balance = await lockBalanceRow<BalanceRow>(client, me, input.profileId);
         // Bought on the server, or held by the profile's opening in the open epoch (#1530). The opening writes under an exclusive
         // lock on ledger_balances, so the balance lock above orders this read after it.
         const owned = (await client.query(
@@ -57,7 +57,7 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
         const anchor = rows[0]?.requestId === input.requestId ? rows[0] : null;
         const prior = priorUnder(anchor, 'purchase', () => setPurchaseOf(rows));
         const holds = prior ? true : await holdsProfile(client, me, input.profileId);
-        const balance = (await client.query<BalanceRow>('SELECT gold FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [me, input.profileId])).rows[0];
+        const balance = await lockBalanceRow<BalanceRow>(client, me, input.profileId);
         // Bought on the server, or held by the profile's opening in the open epoch (#1530), read under the balance lock as in `purchase`.
         const owned = (await client.query<{ item_id: string }>(
           `SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase'
