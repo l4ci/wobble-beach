@@ -81,7 +81,9 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     if (!profile) return;
     if (!el.hidden) { const title = $('m-title'), text = t('screens.ownProfile.title'); if (title.textContent !== text) title.textContent = text; }
     const stats = ctx.session.stats[profile.id];
-    const board = ctx.board?.view(), onBoard = !!board && board.status !== 'off' && board.boardProfileId === profile.id;
+    // Rank, rating and the line about this device's numbers belong to the signed-in account's board profile only.
+    const signedIn = !!ctx.account?.view.session, board = ctx.board?.view();
+    const onBoard = signedIn && !!board && board.status !== 'off' && board.boardProfileId === profile.id;
     const me = onBoard ? ctx.leaderboard?.view().reply?.me ?? null : null;
     const html = profileCard(ownCardModel(profile, stats, shownEconomy(ctx.economy?.shown(profile.id), stats).xp, me, ctx.query.features.progression));
     // Identical markup keeps its nodes and its drawn wobble (a board refresh re-renders the screen).
@@ -91,7 +93,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
       if (canvas) drawProfileWobble(canvas, profileLook(profile)).then(() => { canvas.dataset.ready = ''; }, () => {});
     }
     const s = share();
-    $('me-note').hidden = !onBoard || !ctx.account?.view.session;
+    $('me-note').hidden = !onBoard;
     const btn = $<HTMLButtonElement>('me-share');
     btn.hidden = s.state === 'none';
     btn.disabled = s.state !== 'ready';

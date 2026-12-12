@@ -17,5 +17,6 @@
    the private notice with its way to the Public/Private choice below. */
 .me-note,.me-private{margin:0 0 12px;color:var(--ink);font-size:14px;line-height:1.4}
 .me-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.me-actions .btn:disabled{opacity:.45;cursor:default}
 .me-private{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .me-note[hidden],.me-private[hidden],.me-actions .btn[hidden]{display:none}

@@ -209,7 +209,7 @@ const OWN_ME: LeaderboardMe = { state: 'listed', row: row(3, 'Robin', 'DE', 1540
 async function mountOwnCase(fixture: FixtureContext): Promise<void> {
   const [{ mountOwnProfile }, model] = await Promise.all([
     import('../../../src/ui/screens/own-profile'),
-    screenModel(fixture, { account: 'signed-in', board: {}, leaderboard: { status: 'ready', reply: reply(OWN_ME) } }),
+    screenModel(fixture, { profile: true, account: 'signed-in', board: {}, leaderboard: { status: 'ready', reply: reply(OWN_ME) } }),
   ]);
   const state = { guest: false, purist: false, render: () => {}, model };
   const ctx = model.ctx;
@@ -246,7 +246,7 @@ const ownCase: LibraryCase = {
     { state: 'private', selector: '#me-share:not([hidden]):disabled[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.board!.setVisibility('private'); }) },
     { state: 'private', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.privateNote') },
     { state: 'private', selector: '#me-private #me-visibility', role: 'button', text: key('screens.ownProfile.visibility') },
-    { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden])', act: ownState(async o => { await o.model.ctx.board!.setVisibility('public'); o.guest = true; }) },
+    { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden]), #m-me .pcard-rating', act: ownState(async o => { await o.model.ctx.board!.setVisibility('public'); o.guest = true; }) },
     { state: 'guest', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
     { state: 'no-matches', selector: '#m-me .pcard-stats [data-stat="games"] b', text: '0', act: ownState(o => { o.guest = false; const id = o.model.ctx.session.profile!.id; o.model.ctx.session.stats[id] = { ...o.model.ctx.session.stats[id], games: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 }; }) },
     { state: 'no-matches', selector: '#m-me .pcard-stats [data-stat="winRate"] b', text: '\u2013' },
