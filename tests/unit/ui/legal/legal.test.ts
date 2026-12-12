@@ -97,7 +97,7 @@ describe('legal pages', () => {
       expect(board).toMatch(/„Privat“[\s\S]*wie eine unbekannte Adresse/);
       expect(online).toContain('öffentliche ID');
       expect(replays).toContain('öffentliche ID');
-      expect(deleted).toMatch(/öffentliche ID[\s\S]*Aussehen[\s\S]*nicht gefunden/);
+      expect(deleted).toMatch(/öffentlichen? ID[\s\S]*Aussehen[\s\S]*nicht gefunden/);
       expect(board).not.toContain('dein Aussehen im Spiel zeigt die Rangliste nicht');
     } else {
       expect(board).toMatch(/public profile/);
