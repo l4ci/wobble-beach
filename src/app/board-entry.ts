@@ -1,7 +1,8 @@
-import { ROUTES, boardName, isBoardCountryLocked, isPublicId, type BoardEntry, type BoardEntryWrite, type BoardVisibility, type ProfileLook, visibilityOf } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, isPublicId, type BoardEntry, type BoardEntryWrite, type BoardVisibility, visibilityOf } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
+import { profileLook } from '../profile/model';
 import type { AccountRequests } from './account-request';
 
 export interface BoardEntryDeps {
@@ -67,8 +68,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     return a ? { profile: a, chosen: false } : null;
   }
   /** What the profile wears; the server drops what the account does not own. */
-  const lookOf = (p: Profile): ProfileLook => ({ skin: p.skin.id, parts: [...p.skin.parts], color: p.color, ball: p.ball });
-  const bodyOf = (profile: Profile, chosen: boolean): BoardEntryWrite => ({ profileId: profile.id, name: profile.name, country: profile.country, chosen, look: lookOf(profile) });
+  const bodyOf = (profile: Profile, chosen: boolean): BoardEntryWrite => ({ profileId: profile.id, name: profile.name, country: profile.country, chosen, look: profileLook(profile) });
   const lookKey = (b: BoardEntryWrite): string => JSON.stringify(b.look ?? null);
   const sameAsConfirmed = (b: BoardEntryWrite): boolean => !!confirmed && confirmed.profileId === b.profileId && confirmed.name === (boardName(b.name) ?? b.name) && confirmed.country === b.country && confirmed.chosen === b.chosen
     && (JSON.stringify(confirmed.look ?? null) === lookKey(b) || publishedLook === lookKey(b));

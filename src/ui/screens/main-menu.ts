@@ -118,7 +118,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'showProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
@@ -276,7 +276,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
-  $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
+  $('m-profile1').addEventListener('click', () => ctx.actions.showOwnProfile());
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   /** The unread badge on the news icon. */
   function renderNews(): void {

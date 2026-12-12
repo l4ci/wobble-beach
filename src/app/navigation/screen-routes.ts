@@ -54,6 +54,8 @@ interface RouteDeps {
   leaderboardFrom(): LeaderboardFrom;
   /** Public player profile (#2325): the public id on show (null when closed) and the opener. */
   player: { current(): string | null; open(publicId: string): void };
+  /** The own profile card (#2325 T4). */
+  ownProfile: { open(): void };
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   notice(text: string): void;
@@ -139,15 +141,20 @@ export function createScreenRoutes(d: RouteDeps) {
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);
       else if (previous === 'm-leaderboard') d.profile.reopen(tab);   // back from the leaderboard: the profile as it was
-      else d.profile.show('step1', tab);
+      else d.profile.show(previous === 'm-me' ? 'card' : 'step1', tab);
       return;
     }
+    if (path === '/me') { d.menu.showContainer(); d.ownProfile.open(); return; }
     if (path === '/profile/stats' || path === '/profile/achievements') {
       if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
-      if (previous === 'm-stats') d.stats.setTab(tab);
-      else d.stats.show(previous === 'm-pause' ? 'pause' : 'menu', tab);
+      // Only the pause list keeps both tabs (#2325 T4). Statistics from the own card close back to it: only with the card's entry
+      // before them, as navigation's parent fallback cannot click the X again. A direct address shows its pane alone and closes home.
+      const card = previous === 'm-me' || (previous === 'm-stats' && d.stats.from() === 'card');
+      const from = previous === 'm-pause' || (previous === 'm-stats' && d.stats.from() === 'pause') ? 'pause' : card && tab === 'stats' ? 'card' : 'menu';
+      if (previous === 'm-stats' && d.stats.from() === from) d.stats.setTab(tab);
+      else d.stats.show(from, tab);
       return;
     }
     if (path === '/quests') {

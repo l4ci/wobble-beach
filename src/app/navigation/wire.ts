@@ -50,7 +50,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: DestinationState } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'adminScreen' | 'leaderboardScreen' | 'lazy' | 'news' | 'onboarding' | 'openReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'session'> &
@@ -110,6 +110,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     entryIdentity: () => history.state?.wbNav?.identity,
     news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
     player: { current: () => h.playerScreen.current(), open: id => { h.playerScreen.open(id); } },
+    ownProfile: { open: () => { h.ownProfileScreen.open(); } },
   });
 }
 

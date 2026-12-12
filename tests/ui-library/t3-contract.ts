@@ -33,7 +33,7 @@ export const T3_CASES: readonly string[] = [
   'feedback-danger-link', 'credits', 'not-found',
   'home-news', 'news', 'news-newest', 'news-steps', 'news-long', 'news-short',
   // #2325: the public player profile in every state (public, private card, not found, loading, offline with Retry), and the leaderboard whose names link to it.
-  'player', 'leaderboard',
+  'player', 'own-profile', 'leaderboard',
   // PR484: back button is a top .back.btn outside .actions
   'wardrobe-owned', 'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-footer-states', 'wardrobe-colors',
   // #1684: single items are bought in the wardrobe; every category shows locked tiles with prices.

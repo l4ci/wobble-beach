@@ -31,6 +31,7 @@ import type { mountInventory } from '../../ui/screens/inventory';
 import type { mountAdmin } from '../../ui/screens/admin';
 import type { mountLeaderboard } from '../../ui/screens/leaderboard';
 import type { mountPlayer } from '../../ui/screens/player';
+import type { mountOwnProfile } from '../../ui/screens/own-profile';
 import type { mountReplays } from '../../ui/screens/replays';
 import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
@@ -54,7 +55,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -126,6 +127,7 @@ export interface ProfileScreens {
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   playerScreen: ReturnType<typeof mountPlayer>;
+  ownProfileScreen: ReturnType<typeof mountOwnProfile>;
   openReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
   lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
@@ -193,8 +195,11 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const saveConflict = mountSaveConflict(document.body, uiCtx, { onLater: conflict => h.account.saveConflictGate.later(conflict), guestImportNote: () => accountCloud?.guestImportNote() === true });
   // A screen mounted after boot gets its fixed texts in the language of the moment, as `buildMenu` does for the others.
   const lazy = createLazyScreens({ visible: () => h.routing.router.visible(), failed: loadFailed, mounted: screen => { applyI18n(screen.el, true); } });
+  // The own profile card (#2325 T4): fetched on first open like the player profile, it draws the wobble the same way.
+  const ownProfileScreen = lazy.screen(OWN_PROFILE_DEF, () => import('../../ui/screens/own-profile').then(m => () => m.mountOwnProfile(cardwrap, uiCtx)), {}).handle;
   const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => () => m.mountStats(cardwrap, uiCtx, from => {
-    uiCtx.home.back(from);
+    // From the own card, navigation steps back onto the card's entry (closeParent); this runs only without one: a direct entry goes home.
+    uiCtx.home.back(from === 'card' ? 'menu' : from);
     if (from === 'pause') $('p-stats').focus();
   })), { tab: () => 'stats', from: () => 'menu', setTab: () => {}, leave: () => {} }).handle;
   const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
@@ -237,7 +242,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, openReplay, lazy };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, ownProfileScreen, openReplay, lazy };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

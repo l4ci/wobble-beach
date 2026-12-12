@@ -27,7 +27,7 @@ test('konto: own account tag copies the full name and stays hidden for an older 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
-  await page.locator('#m-profile1').click();
+  await page.locator('#m-profile1').click(); await page.locator('#me-edit').click();
   await page.locator('#pf-tab-account').click();
   await expect(page.locator('#account-tag-value')).toHaveText('Volker#4821');
   await page.locator('#account-tag-copy').focus();

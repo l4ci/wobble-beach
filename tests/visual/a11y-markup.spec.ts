@@ -47,7 +47,7 @@ test('menu screens: zoom allowed, main landmark, h1 title, dialog card, hidden p
 
 test('profile card: dialog name, name input and dice button are named (#836 #839) @desktop', async ({ page }) => {
   await home(page);
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile')).toHaveAccessibleName(/\S/);
   await expect(page.locator('#pf-name')).toHaveAccessibleName('Name');

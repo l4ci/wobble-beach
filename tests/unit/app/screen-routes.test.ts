@@ -91,7 +91,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
-  let profileTab = 'settings', statsTab = 'stats';
+  let profileTab = 'settings', statsTab = 'stats', statsFrom = 'menu';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
   const profileHandle = {
     show: vi.fn((_from: string, tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
@@ -99,8 +99,8 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
     setTab: vi.fn((tab: string) => { profileTab = tab; }), tab: () => profileTab, leave: vi.fn(),
   };
   const statsHandle = {
-    show: vi.fn((_from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; }),
-    setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(), from: () => 'menu',
+    show: vi.fn((from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; statsFrom = from; }),
+    setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(), from: () => statsFrom,
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const quests = { leave: vi.fn() };
@@ -112,15 +112,16 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const openWardrobe = vi.fn((_options?: WardrobeOpenOptions) => { visible = 'm-inventory'; });
   let playerId: string | null = null, leaderboardFrom = 'direct';
   const player = { current: () => (visible === 'm-player' ? playerId : null), open: vi.fn((id: string) => { visible = 'm-player'; playerId = id; }) };
+  const ownProfile = { open: vi.fn(() => { visible = 'm-me'; }) };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, leaderboardFrom: () => leaderboardFrom,
+    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -134,11 +135,27 @@ it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route
 });
 
 describe('stats screen routes', () => {
-  it.each([['/profile/stats', 'stats'], ['/profile/achievements', 'ach']])('opens %s on m-stats', (path, tab) => {
+  // #2325 T4: a direct address shows its pane alone and closes home; only the own card opens the statistics as their opener.
+  it.each([['/profile/stats', 'menu', 'stats'], ['/profile/achievements', 'menu', 'ach']])('opens %s on m-stats', (path, from, tab) => {
     const f = routeFixture();
     f.routes.apply(at(path), 'initial');
     expect(f.visibleScreen(), `expected visible screen 'm-stats', got '${f.visibleScreen()}'`).toBe('m-stats');
-    expect(f.stats.show).toHaveBeenCalledWith('menu', tab);
+    expect(f.stats.show).toHaveBeenCalledWith(from, tab);
+  });
+  it('leaves the own card opener for the home one when the address turns to the achievements', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/me'), 'initial');
+    f.routes.apply(at('/profile/stats'), 'history');
+    expect(f.stats.show).toHaveBeenLastCalledWith('card', 'stats');
+    f.routes.apply(at('/profile/achievements'), 'history');
+    expect(f.stats.show).toHaveBeenLastCalledWith('menu', 'ach');
+    expect(f.stats.setTab).not.toHaveBeenCalled();
+  });
+  it('switches the pane in place between two direct addresses', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile/stats'), 'initial');
+    f.routes.apply(at('/profile/achievements'), 'history');
+    expect(f.stats.setTab).toHaveBeenLastCalledWith('ach');
   });
   it('reports the chip path while m-stats is visible', () => {
     const f = routeFixture();
@@ -227,7 +244,7 @@ describe('stats screen routes', () => {
     f.routes.apply(at(''), 'history');
     expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
-  it('opens stats from the profile with the menu as opener; the profile has no stats entry', () => {
+  it('opens stats from the profile by address without the own card opener; the profile has no stats entry', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');
     f.routes.apply(at('/profile/stats'), 'history');
@@ -235,6 +252,30 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/profile'), 'history');
     expect(f.profile.reopen).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-profile');
+  });
+});
+
+describe('own profile card route (#2325 T4)', () => {
+  it('opens #/me on the own card and reports it while the card is on show', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/me'), 'initial');
+    expect(f.ownProfile.open).toHaveBeenCalledOnce();
+    expect(f.visibleScreen()).toBe('m-me');
+    expect(f.routes.route()).toBe('/me');
+  });
+  it('a step back from the profile tabs or the statistics returns to the card and closes them', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/me'), 'initial');
+    f.routes.apply(at('/profile'), 'history');
+    expect(f.profile.show).toHaveBeenLastCalledWith('card', 'settings');
+    f.routes.apply(at('/me'), 'history');
+    expect(f.profile.leave).toHaveBeenCalledOnce();
+    f.routes.apply(at('/profile/stats'), 'history');
+    expect(f.stats.show).toHaveBeenLastCalledWith('card', 'stats');
+    f.routes.apply(at('/me'), 'history');
+    expect(f.stats.leave).toHaveBeenCalledOnce();
+    expect(f.ownProfile.open).toHaveBeenCalledTimes(3);
+    expect(f.visibleScreen()).toBe('m-me');
   });
 });
 

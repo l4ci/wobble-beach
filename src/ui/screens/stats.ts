@@ -34,7 +34,13 @@ export { STATS_DEF } from './defs';
 export type StatsTab = 'stats' | 'ach';
 /** Options of the achievements filter with their labels, All first (the default on every opening). */
 const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.filterDone'], ['progress', 'screens.ach.filterProgress'], ['locked', 'screens.ach.filterLocked']] as const satisfies readonly (readonly [AchFilter, string])[];
-export type StatsFrom = 'menu' | 'pause';
+/**
+ * Who opened the screen (#2325 T4): `menu` is the home Achievements entry and shows Achievements only; `card` is "All my statistics"
+ * on the own profile card and shows the statistics only; `pause` keeps both tabs over the running match.
+ */
+export type StatsFrom = 'menu' | 'pause' | 'card';
+/** The pane an opening from `from` may show: the one it was opened for, both from the pause list. */
+export const statsTabFor = (from: StatsFrom, tab: StatsTab): StatsTab => (from === 'card' ? 'stats' : tab);
 
 export interface StatsHandle extends ScreenHandle {
   show(from: StatsFrom, tab: StatsTab): void;
@@ -79,8 +85,9 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   function renderTitle(): void {
     if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
   }
-  /** The Erfolge tab exists only with achievements (not in purist mode). */
+  /** The tab row only over the pause list (#2325 T4); the Erfolge tab exists only with achievements (not in purist mode). */
   function renderTabs(): void {
+    $('st-tabs').hidden = statsFrom !== 'pause';
     const tabs = [
       { id: 'stats', label: t('screens.profile.tabStats'), controls: 'st-pane-stats', elId: 'st-tab-stats' },
       ...(ctx.query.features.achievements ? [{ id: 'ach', label: t('screens.profile.tabAch'), controls: 'st-pane-ach', elId: 'st-tab-ach' }] : []),
@@ -122,6 +129,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     renderTitle();
   }
   function setTab(next: StatsTab): void {
+    next = statsTabFor(statsFrom, next);
     if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Purist mode: no achievements tab
     const changed = tab !== next;
     tab = next;

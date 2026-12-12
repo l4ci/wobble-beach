@@ -41,6 +41,8 @@ const SCREEN_META = {
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
   'm-zoom': { backButton: 'zoom-cancel', directBack: true, rerender: true },
+  // The own profile card (#2325 T4), opened by the home profile pill; Edit and All my statistics step on from it.
+  'm-me': { path: '/me', backButton: 'me-back', brand: true, zoom: true, rerender: true },
   'm-profile': { backButton: 'pf-back', brand: true, zoom: true, rerender: true },
   'm-quests-screen': { path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
   'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },

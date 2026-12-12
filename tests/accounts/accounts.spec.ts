@@ -176,6 +176,17 @@ async function resolveConflict(page: Page, keep: 'local' | 'other'): Promise<voi
   await expect(popup).toBeHidden({ timeout: 20_000 });
   await expect(page.locator('#m-profile1')).toBeVisible({ timeout: 20_000 });
 }
+/** Closes the profile tabs to the home screen: opened from the own card (#2325 T4), their X stops on the card first. */
+async function closeProfile(page: Page): Promise<void> {
+  await page.locator('#pf-back').click();
+  await expect(page.locator('#m-profile')).toBeHidden();
+  if (await page.locator('#m-me').isVisible()) await page.locator('#me-back').click();
+}
+/** Opens the profile tabs through the own card the pill opens; a card restored from history is used as it is. */
+async function editProfile(page: Page, timeout?: number): Promise<void> {
+  if (!(await page.locator('#m-me').isVisible())) await page.locator('#m-profile1').click({ timeout });
+  await page.locator('#me-edit').click({ timeout });
+}
 async function account(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
   // After a load or reload the app restores the open card from history a few ms after the load event. Judge the state again on each attempt instead of once, so a card that appears between the check and the click is taken as it is.
@@ -183,7 +194,7 @@ async function account(page: Page): Promise<void> {
     // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
     await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
     if (await page.locator('#pf-account').isVisible()) return;
-    if (!(await page.locator('#pf-tab-account').isVisible())) await page.locator('#m-profile1').click({ timeout: 2000 });
+    if (!(await page.locator('#pf-tab-account').isVisible())) await editProfile(page, 2000);
     await page.locator('#pf-tab-account').click({ timeout: 2000 });
     await expect(page.locator('#pf-account')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
@@ -231,7 +242,7 @@ test('223 email link signs in only the requesting browser and preserves the gues
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
     // The account took the guest save and linked this device; the old device cloud no longer accepts reads or uploads.
     await expect(guestStore.since(deviceId, 0, 500)).rejects.toThrow('account-linked');
-    await first.locator('#pf-back').click();
+    await closeProfile(first);
     await openProfileTab(first);
     await first.locator('#pf-name').fill('Still local');
     // The account holds the save now; the guest copy in bv.identities stays as it was.
@@ -304,7 +315,7 @@ for (const signedIn of [false, true]) {
         await expect(page.locator('#account-send')).toBeVisible();
         await expect(page.locator('#account-identity')).toHaveText(signedIn ? identity! : 'You are playing as a guest.');
         // A cookie refresh on reopening the screen must not erase the link error.
-        await page.locator('#pf-back').click();
+        await closeProfile(page);
         await account(page);
         await expect(page.locator('#account-status')).toContainText(message);
         expect((await context.request.get(origin + '/api/account')).status()).toBe(signedIn ? 200 : 401);
@@ -346,18 +357,18 @@ async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
 async function openProfileTab(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
-  if (!(await page.locator('#pf-tab-settings').isVisible())) await page.locator('#m-profile1').click();
+  if (!(await page.locator('#pf-tab-settings').isVisible())) await editProfile(page);
   await page.locator('#pf-tab-settings').click();
 }
 async function renameFromAccount(page: Page, name: string): Promise<void> {
   await page.locator('#pf-tab-settings').click();
   await page.locator('#pf-name').fill(name);
-  await page.locator('#pf-back').click();
+  await closeProfile(page);
 }
 async function renameFromMenu(page: Page, name: string): Promise<void> {
   await openProfileTab(page);
   await page.locator('#pf-name').fill(name);
-  await page.locator('#pf-back').click();
+  await closeProfile(page);
 }
 
 /** Whether the page's account save still has an upload pending. */
@@ -436,7 +447,7 @@ test('223 two browsers both edit: the second one chooses in the popup, and the c
     await resolveConflict(second, 'local');
     await expect(second.locator('#m-profile1')).toContainText('Offline B');
     await expect(first.locator('#account-identity')).toContainText('Signed in');
-    await first.locator('#pf-back').click();
+    await closeProfile(first);
     await syncUntil(first, async () => { await expect(first.locator('#m-profile1')).toContainText('Offline B', { timeout: 2000 }); });
   } finally { await a.close(); await b.close(); }
 });
@@ -622,7 +633,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     expect(profileDoc.body).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 2 });
     expect(profileDoc.body.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'ball:white']);
     // The sign-in left the account card open; close it to reach the menu.
-    await first.locator('#pf-back').click();
+    await closeProfile(first);
     await first.locator('#m-inv1').click();
     await first.locator('[data-chip="ball"]').click();
     await expect(first.locator('#inv-gold')).toHaveText('350');
