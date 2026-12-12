@@ -7,7 +7,7 @@ const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
   '../../../src/i18n/lang/*/index.ts', { eager: true },
 );
 /** #1815: the bot personality is never shown, so its setup row, chips and lines have no text.
- * #1835: the shop has one tab per season (screens.shop.seasonName.*), so the combined Seasonal label has no reader. */
+ * #1835: the wardrobe showcase has one tab per season (screens.shop.seasonName.*), so the combined Seasonal label has no reader. */
 const RETIRED = /^(menu\.setup\.personality(\.|$)|screens\.shop\.seasonal$)/;
 
 describe('retired text keys', () => {

@@ -23,7 +23,7 @@ describe('touch controls: settings texts (#344)', () => {
   });
 });
 
-describe('shop, wardrobe and game-over texts follow the language', () => {
+describe('wardrobe purchase and game-over texts follow the language', () => {
   it('names the sunglasses category Brille/Glasses', () => {
     expect(t('screens.inv.cat.eyes')).toBe('Augen');
     expect(t('screens.inv.cat.eye-line')).toBe('Brille');
@@ -46,7 +46,7 @@ describe('shop, wardrobe and game-over texts follow the language', () => {
       setLang(lang);
       for (const i of ITEMS) {
         const [part, variant] = i.id.split(':');
-        if (part === 'bumps') continue;   // free head shape: named screens.part.bumps in the wardrobe, never in the shop
+        if (part === 'bumps') continue;   // free head shape uses screens.part.bumps rather than screens.item.bumps
         expect(t(`screens.item.${part}` as TextKey), `${lang} ${part}`).not.toBe(`screens.item.${part}`);
         if (variant) expect(t(`screens.variant.${variant}` as TextKey), `${lang} ${variant}`).not.toBe(`screens.variant.${variant}`);
       }

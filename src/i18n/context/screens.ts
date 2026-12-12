@@ -4,14 +4,14 @@ import { deScreens } from '../lang/de/screens';
 
 // Slot defaults come from the canonical catalogue; item notes only add translation-specific details.
 const SLOT_CONTEXT = {
-  headShape: 'Name of a head shape cosmetic (headShape slot) in the wardrobe grid caption and shop card. Noun phrase or adjective, max ~16 characters.',
-  hair: 'Name of a hairstyle cosmetic (hair slot) in the wardrobe grid caption and shop card. Noun phrase, max ~20 characters.',
-  'head-top': 'Name of a hat/headgear cosmetic (head-top slot) in the wardrobe grid caption and shop card. Noun phrase, max ~22 characters.',
-  eyes: 'Name of an eyes/eye-wear cosmetic (eyes slot) in the wardrobe grid caption and shop card. Noun phrase naming a cartoon eye style, max ~22 characters.',
-  'eye-line': 'Name of a glasses cosmetic (eye-line slot) in the wardrobe grid caption and shop card. Noun phrase, max ~28 characters.',
-  mouth: 'Name of a mouth/moustache cosmetic (mouth slot) in the wardrobe grid caption and shop card. Noun phrase, max ~22 characters.',
-  neck: 'Name of a neck-wear cosmetic (neck slot: chain, scarf, necklace) in the wardrobe grid caption and shop card. Noun phrase, max ~24 characters.',
-  body: 'Name of a body-wear cosmetic (body slot: cape, suit, belt, vest) in the wardrobe grid caption and shop card. Noun phrase, max ~26 characters.',
+  headShape: 'Name of a head shape cosmetic (headShape slot) in the wardrobe category and showcase tile captions. Noun phrase or adjective, max ~16 characters.',
+  hair: 'Name of a hairstyle cosmetic (hair slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~20 characters.',
+  'head-top': 'Name of a hat/headgear cosmetic (head-top slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~22 characters.',
+  eyes: 'Name of an eyes/eye-wear cosmetic (eyes slot) in the wardrobe category and showcase tile captions. Noun phrase naming a cartoon eye style, max ~22 characters.',
+  'eye-line': 'Name of a glasses cosmetic (eye-line slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~28 characters.',
+  mouth: 'Name of a mouth/moustache cosmetic (mouth slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~22 characters.',
+  neck: 'Name of a neck-wear cosmetic (neck slot: chain, scarf, necklace) in the wardrobe category and showcase tile captions. Noun phrase, max ~24 characters.',
+  body: 'Name of a body-wear cosmetic (body slot: cape, suit, belt, vest) in the wardrobe category and showcase tile captions. Noun phrase, max ~26 characters.',
 } satisfies Record<Extract<(typeof COSMETICS)[number], { kind: 'part' }>['slot'], string>;
 
 const ITEM_NOTES: Partial<Record<Extract<keyof typeof deScreens, `screens.item.${string}`>, string>> = {
@@ -127,7 +127,7 @@ const ITEM_NOTES: Partial<Record<Extract<keyof typeof deScreens, `screens.item.$
   'screens.item.sharkhood': 'Shark hood: a grey costume hood shaped like a shark head, with a snout over the forehead and a row of white teeth above the face; the face stays free.',
   'screens.item.sharkbody': 'Shark costume: grey body suit with a white belly, gill slits and a back fin that sticks out behind (body slot); goes with the shark hood.',
   'screens.item.sandcastlehat': 'Sandcastle hat: a small sandcastle of sand (walls with battlements, towers, an arched door) worn on the head, with a little red pennant flag on top; goes with the bucket and spade belt.',
-  'screens.item.bucketspadebelt': 'Name of a body-wear cosmetic (body slot) in the wardrobe grid caption and shop card. Noun phrase, max ~26 characters. Bucket and spade belt: a waist strap with a red toy beach bucket hanging at one side and a small toy spade tucked in at the other (body slot); goes with the sandcastle hat.',
+  'screens.item.bucketspadebelt': 'Name of a body-wear cosmetic (body slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~26 characters. Bucket and spade belt: a waist strap with a red toy beach bucket hanging at one side and a small toy spade tucked in at the other (body slot); goes with the sandcastle hat.',
   'screens.item.frogbody': 'Frog costume: green body suit with a pale belly and darker spots; goes with the frog hood. (body slot)',
   'screens.item.pandabody': 'Panda costume: white furry body suit with black shoulders and arms; goes with the panda hood. (body slot)',
   'screens.item.catbody': 'Cat costume: black furry body suit with a lighter chest patch; goes with the cat ears. (body slot)',

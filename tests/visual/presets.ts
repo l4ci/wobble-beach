@@ -115,7 +115,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['wizard'] },
     inventory: ['bumps', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'],
   }),
-  /** 130 gold, sunglasses owned: shop with affordable, too expensive and owned items. */
+  /** 130 gold, sunglasses owned: wardrobe with affordable, too expensive and owned items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130 } }),
   /** Ball style 13 (donut) fixed: the match draws one of the 8 new styles. */
   playerDonut: withProfile('bot', { ...profile, ball: 13 }, 13),

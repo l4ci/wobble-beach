@@ -47,7 +47,7 @@ describe('first-load build manifest', () => {
     const lazy = {
       ...bundle,
       'stats.js': { type: 'chunk' as const, isDynamicEntry: true, moduleIds: ['/r/src/ui/screens/stats.ts'], imports: ['shared.js', 'row.js'], viteMetadata: { importedCss: new Set(['stats.css']) } },
-      'shop-screen.js': { type: 'chunk' as const, isDynamicEntry: true, facadeModuleId: '/r/src/ui/screens/shop.ts', moduleIds: ['/r/src/ui/screens/shop-model.ts', '/r/src/ui/screens/shop.ts'], imports: ['row.js'] },
+      'inventory-screen.js': { type: 'chunk' as const, isDynamicEntry: true, facadeModuleId: '/r/src/ui/screens/inventory.ts', moduleIds: ['/r/src/ui/screens/inventory-model.ts', '/r/src/ui/screens/inventory.ts'], imports: ['row.js'] },
       'row.js': { type: 'chunk' as const, imports: [] },
       'pl.js': { type: 'chunk' as const, isDynamicEntry: true, moduleIds: ['/r/src/i18n/lang/pl/index.ts'], imports: ['shared.js'] },
       'match.js': { type: 'chunk' as const, isDynamicEntry: true, moduleIds: ['/r/src/game/view.ts'], imports: [] },
@@ -61,7 +61,7 @@ describe('first-load build manifest', () => {
     const { stages, unstaged } = lazyStages(lazy, new Set(['entry.js', 'boot.js', 'shared.js', 'shop.js']), stageOf);
     expect(stages.screen).toEqual([
       { name: 'stats', files: ['row.js', 'stats.css', 'stats.js'] },
-      { name: 'shop', files: ['row.js', 'shop-screen.js'] },
+      { name: 'inventory', files: ['inventory-screen.js', 'row.js'] },
     ]);
     expect(stages.language).toEqual([{ name: 'pl', files: ['pl.js'] }]);
     expect(stages['game-view']).toEqual([]);

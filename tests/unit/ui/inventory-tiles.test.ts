@@ -434,7 +434,7 @@ describe('variant bar (#671)', () => {
   });
 });
 
-// #1346 slice 4: the wardrobe preview Buy shows the same states as the shop footer.
+// #1346 slice 4: the wardrobe preview Buy reflects the shared server purchase states.
 describe('preview Buy on a profile the server owns', () => {
   const state = { color: 'Orange', inventory: ['bumps'] };
   const buyAfterTap = (live?: Parameters<typeof mount>[2]) => {

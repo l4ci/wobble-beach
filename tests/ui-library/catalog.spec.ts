@@ -669,7 +669,7 @@ for (const lang of ['de', 'en']) {
         await expect(tile).toHaveAttribute('aria-pressed', 'true');
         await expect(frame.locator('#inv-foot')).toBeHidden();
       } else {
-        // Unowned seasonal items are sold in the shop only (#1236).
+        // Unowned seasonal items appear only on their wardrobe season tab (#2296).
         await expect(frame.locator('#inv-grid .inv-main[data-part="ball:logo"]')).toBeVisible();
         await expect(tile).toHaveCount(0);
         await expect(frame.locator('#inv-foot')).toBeHidden();

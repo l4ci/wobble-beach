@@ -126,7 +126,7 @@ for (const size of SIZES) {
   });
 }
 
-// #1683 (replaces the one-height rule of #1556): one footer height, the same in shop and wardrobe; since the PR #1745 review the
+// #1683 (replaces the one-height rule of #1556): one footer height across wardrobe category and showcase tabs; since the PR #1745 review the
 // caption (name, rarity, price) stands above the buttons for every content type, so the bar has one height with and without colours.
 const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock'] as const;
 const footHeight = async (page: Page, selector: string) => Math.round((await box(page, selector)).h);

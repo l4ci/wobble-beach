@@ -130,7 +130,7 @@ describe('wardrobeSetSections (#1734)', () => {
     expect(shape([]).flatMap(section => section[1])).toContain('ski');
     expect(shape([]).flatMap(section => section[1])).not.toContain('gingerbread');
   });
-  it('puts Holidays first while its season is active, as the shop does', () => {
+  it('puts Holidays first while its season is active', () => {
     expect(shape(['winter'])[0][0]).toBe('holidays');
     expect(shape(['winter'])[0][1]).toContain('santa');
   });
