@@ -134,3 +134,47 @@ test('pad restores hidden replay controls through its focused show button @deskt
   await expect(page.locator('#m-replay-viewer .control-bar')).toBeVisible();
   await expect(page.locator('#replay-hide')).toBeFocused();
 });
+
+test('closing a profile opened from a replay name returns to the paused replay (X, Esc, pad B, Back) @desktop', async ({ page }, info) => {
+  // #2373: following a name link left the viewer through the screen-leave table, which disposed the player.
+  await page.addInitScript(preset => {
+    for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    Reflect.set(window, 'replayPadButtons', buttons);
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [{ index: 0, mapping: 'standard', connected: true, axes: [0, 0], buttons }] });
+  }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
+  await openReplayFixture(page, { publicIds: ['AbCdEfGhIjKlMnOpQrSt-_', null] });
+  const viewer = page.locator('#m-replay-viewer'), profile = page.locator('#m-player'), toggle = page.locator('#replay-toggle');
+  const tick = async () => Number(await page.locator('#replay-timeline').getAttribute('aria-valuenow'));
+  const tap = async (button: number) => page.evaluate(button => {
+    const buttons = Reflect.get(window, 'replayPadButtons') as { pressed: boolean; value: number }[];
+    buttons[button].pressed = true; buttons[button].value = 1; window.__tick(2);
+    buttons[button].pressed = false; buttons[button].value = 0; window.__tick(2);
+  }, button);
+  const closers: [string, () => Promise<unknown>][] = [
+    ['X', () => page.locator('#pl-back').click()],
+    ['Esc', () => page.keyboard.press('Escape')],
+    ['pad B', () => tap(1)],
+    ['Back', () => page.goBack()],
+  ];
+  await expect(toggle).toHaveText('Pause');
+  for (const [name, close] of closers) {
+    // Play on: the link pauses, and the replay must not run on unseen behind the profile.
+    if (await toggle.textContent() !== 'Pause') await toggle.click();
+    await page.evaluate(() => window.__tick(20));
+    const name0 = page.locator('#replay-players a').first();
+    await name0.click();
+    const at = await tick();
+    await expect(profile, name).toBeVisible();
+    await expect(page).toHaveURL(/#\/p\/AbCdEfGhIjKlMnOpQrSt-_$/);
+    await page.evaluate(() => window.__tick(60));
+    await close();
+    await expect(viewer, name).toBeVisible();
+    await expect(page.locator('#m-replays'), name).toBeHidden();
+    await expect(page.locator('.toast-item', { hasText: 'Diese Sitzung ist nicht mehr verfügbar' }), name).toHaveCount(0);
+    await expect(toggle, name).toHaveText('Abspielen');
+    expect(await tick(), name).toBe(at);
+  }
+});
