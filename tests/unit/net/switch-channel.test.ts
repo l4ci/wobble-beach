@@ -9,14 +9,14 @@ describe('switchChannel', () => {
     const sw = switchChannel(one);
     const got: NetMsg[] = [];
     const off = sw.onMessage(m => got.push(m));
-    sw.send({ t: 'resume' });
+    sw.send({ t: 'settled', match: 1 });
     one.deliver({ t: 'ping', n: 1 });
     sw.swap(two);
-    sw.send({ t: 'leave' });
+    sw.send({ t: 'leave', match: 1 });
     one.deliver({ t: 'ping', n: 2 });
     two.deliver({ t: 'ping', n: 3 });
-    expect(one.sent).toEqual([{ t: 'resume' }]);
-    expect(two.sent).toEqual([{ t: 'leave' }]);
+    expect(one.sent).toEqual([{ t: 'settled', match: 1 }]);
+    expect(two.sent).toEqual([{ t: 'leave', match: 1 }]);
     expect(got).toEqual([{ t: 'ping', n: 1 }, { t: 'ping', n: 3 }]);
     off();
     two.deliver({ t: 'ping', n: 4 });

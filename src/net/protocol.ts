@@ -76,23 +76,18 @@ export type NetMsg =
   | { t: 'accept' }
   /** Host to guest, last handshake message: the match begins, inputs are delayed by `delay` frames. */
   | { t: 'start'; delay: number; maxPredictionTicks: number }
-  /** Legacy transport messages; current matches accept only the bound, ordered PauseWire controls. */
-  | { t: 'pause'; reason: PauseReason }
-  | { t: 'resume' }
-  /**
-   * This side gives up without statistics. Unbound legacy messages are ignored.
-   */
-  | { t: 'leave'; match?: number; lapsed?: boolean }
-  /**
-   * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
-   * The other side sends missing frames; PauseWire reconciles control state separately.
-   */
+  /** This side gives up without statistics. The receiver picks its own end message: the peer cannot steer it. */
+  | { t: 'leave'; match: number }
   /**
    * This side settled `over`: it has the checkpoint of the deciding tick from the other side, and the channel is ordered, so
    * the other side already holds this side's. A link loss after that needs no relink. An old peer drops the unknown message.
    */
   | { t: 'settled'; match: number }
-  | { t: 'sync'; match?: number; next: number; remoteNext?: number; verified?: number; pause?: PauseReason | null };
+  /**
+   * First message on a new link after a loss: `next` = the next tick this side runs, `remoteNext` = the first peer tick it lacks,
+   * `verified` = its `verifiedThrough`. The other side sends missing frames; PauseWire reconciles control state separately.
+   */
+  | { t: 'sync'; match: number; next: number; remoteNext: number; verified: number };
 
 const ELAPSED_MAX = 3_600_000;
 const count = (max = Number.MAX_SAFE_INTEGER) => int(0, max);
@@ -140,11 +135,9 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   netPong: variant({ n: count(), match: opt(count()) }),
   accept: variant({}),
   start: variant({ delay: unchecked(), maxPredictionTicks: unchecked() }),
-  pause: variant({ reason }),
-  resume: variant({}),
-  leave: variant({ match: opt(match), lapsed: opt(bool) }),
+  leave: variant({ match }),
   settled: variant({ match }),
-  sync: variant({ match: opt(match), next: count(), remoteNext: opt(count()), verified: opt(int(-1)), pause: opt(nullable(reason)) }),
+  sync: variant({ match, next: count(), remoteNext: count(), verified: int(-1) }),
 });
 
 /** A decoded peer message as a `NetMsg`, or null when it is not one of the variants or a field is out of shape or range. Never throws. */

@@ -246,13 +246,13 @@ function receive(app: AppState, msg: NetMsg): void {
       break;
     case 'leave':
       if (msg.match !== o.seed) break;
-      finishDeparture(app, msg.lapsed === true ? 'disconnected' : 'left', 'quit');
+      finishDeparture(app, 'left', 'quit');
       break;
     case 'sync': {
       if (msg.match !== o.seed || !o.lockstep) break;
       // Frames the peer verified it has run, it does not need again, whatever its `remoteNext` says.
-      const checkpointsFrom = (msg.verified ?? -1) + 1;
-      o.syncPending = { from: Math.max(msg.remoteNext ?? msg.next - o.delay, checkpointsFrom - o.delay, 0), checkpointsFrom };
+      const checkpointsFrom = msg.verified + 1;
+      o.syncPending = { from: Math.max(msg.remoteNext, checkpointsFrom - o.delay, 0), checkpointsFrom };
       serveSync(app);
       break;
     }
