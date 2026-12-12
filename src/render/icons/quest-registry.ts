@@ -17,8 +17,6 @@ export const QUEST_ICONS: Readonly<Record<QuestIconName, string>> = {
 
 const savingPaths = {
     clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4v4l2.5 1.5"/>',
-    hourglass: '<path d="M4 2h8M4 14h8M5 2v3l6 6v3M11 2v3l-6 6v3"/>',
-    dots: '<circle cx="3" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="13" cy="8" r="1"/>',
   } as const;
 export const registry = defineRegistry([
   ...(Object.keys(QUEST_ICONS) as QuestIconName[]).map(name => [

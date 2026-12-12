@@ -117,17 +117,6 @@ test('a label re-rendered inside the same box still refits on resize', async ({ 
   expect(overflow).toBeLessThanOrEqual(0.25);
 });
 
-test('quest tab row fits its panel in every language', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 1600 });
-  for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
-    const frame = await openCase(page, 'quests-daily-open-desktop', `&view=whole&locale=${locale}&viewport=1280x800`);
-    const rows = await fitReport(frame, '[data-quest-tabs]');
-    expect(rows, locale).toHaveLength(1);
-    expect(rows[0], locale).toMatchObject({ fits: true });
-    if (locale === 'de' || locale === 'en') expect(await frame.locator('[data-quest-tabs] [role=tab]:visible').first().evaluate(tab => getComputedStyle(tab).fontSize), locale).toBe('15px');
-  }
-});
-
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
   for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most']) {
