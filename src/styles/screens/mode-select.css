@@ -70,6 +70,8 @@
     padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
+  /* Back (#2309): the cards' close X at the top-right corner, as on the cards (maintainer's look); the gear moves left of it (app-controls.css). */
+  #m-sub > .pclose{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
   @media (max-width:700px){
     #m-sub:not([hidden]){padding-top:max(9vh,calc(94px + env(safe-area-inset-top)))}
   }

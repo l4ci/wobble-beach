@@ -13,6 +13,7 @@ import { applyI18n } from '../i18n-dom';
 import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
 import { insertScreen, type ScreenHandle } from './types';
+import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
@@ -31,8 +32,9 @@ const careerEntryHtml = `<button type="button" class="mode-career" id="mode-care
 const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
   `<div class="mode-group" id="${id}" role="group" aria-labelledby="${heading}"><h2 class="mode-group-title" id="${heading}" data-i18n="${title}"></h2>${body}</div>`;
 
-const HTML = `<div id="m-sub" hidden>
-    <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
+/** The play screen is a full screen, not a card: an `.xhost` that wears the cards' close X as its Back (#2309). */
+const HTML = `<div id="m-sub" class="xhost" hidden>
+    ${closeButton('m-sub-back', 'menu.back')}
     <div class="mode-heading">
       <div class="screentitle head" data-i18n="menu.mode.title"></div>
     </div>

@@ -774,8 +774,8 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
           const headings = [...document.querySelectorAll('h1')].filter(visible).map(e => ({ id: e.id, text: e.textContent, size: getComputedStyle(e).fontSize, color: getComputedStyle(e).color }));
           // The legal row under the buttons is no body copy: it keeps the 14px link style of the start view (#2317).
           const text = [...el.querySelectorAll<HTMLElement>('*')].filter(e => visible(e) && !e.matches('.rl, option') && !e.closest('button, .chip, .btn, .legal-links') && [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
-          // Control text follows --ctl-font (15px); it only has to stay at or above the 13px floor (#1114).
-          const control = [...el.querySelectorAll<HTMLElement>('button, .chip, .btn')].filter(visible).map(e => ({ text: e.textContent, size: getComputedStyle(e).fontSize }));
+          // Control text follows --ctl-font (15px); it only has to stay at or above the 13px floor (#1114). The close X shows no text: its label only names it (#2309).
+          const control = [...el.querySelectorAll<HTMLElement>(':is(button, .chip, .btn):not(.pclose)')].filter(visible).map(e => ({ text: e.textContent, size: getComputedStyle(e).fontSize }));
           return { headings, control, text: text.map(e => ({ tag: e.tagName, text: e.textContent, size: getComputedStyle(e).fontSize })),
             body: [...el.querySelectorAll('p:not(.legal-links), small')].filter(visible).map(e => ({ size: getComputedStyle(e).fontSize, line: getComputedStyle(e).lineHeight })) };
         });

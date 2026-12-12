@@ -123,7 +123,7 @@ test('welcome language and continue control fit a narrow viewport @mobile', asyn
   for (const lang of ['en', 'de']) {
     await page.locator('#ob-lang').selectOption(lang);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    for (const selector of ['#ob-lang', '#ob-country', '#ob-go']) {
+    for (const selector of ['#ob-lang', '#ob-back', '#ob-country', '#ob-go']) {
       const element = page.locator(selector);
       await element.scrollIntoViewIfNeeded();
       const box = (await element.boundingBox())!;
@@ -132,7 +132,8 @@ test('welcome language and continue control fit a narrow viewport @mobile', asyn
       expect(box.x + box.width).toBeLessThanOrEqual(320);
       expect(box.y + box.height).toBeLessThanOrEqual(568);
     }
-    expect(await page.locator('#cardwrap').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // The scrolling card has no sideways overflow; #cardwrap itself does not count, the close X overhangs its corner by design (#1112, #2309).
+    expect(await page.locator('#m-onboard').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });
 

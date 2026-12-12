@@ -5,7 +5,10 @@ import type { ReplayViewerUi } from '../../../src/ui/contracts/replay';
 import { backStep } from '../../../src/ui/menu-nav';
 import { replayFixture } from '../../support/replay-fixture';
 
+/** The screen markup as inserted, for structure checks the id-only fake DOM cannot answer. */
+let markup = '';
 function setup() {
+  markup = '';
   type Listener = (e: Record<string, unknown>) => void;
   const nodes = new Map<string, ReturnType<typeof node>>();
   const global = new Map<string, Listener>();
@@ -20,7 +23,7 @@ function setup() {
       setPointerCapture() {}, getBoundingClientRect: () => ({ left: 100, width: 500 }),
       replaceChildren() { this.children = []; }, append(n: Child) { this.children.push(n); },
       querySelectorAll: () => [], querySelector: (selector: string) => selector === '.control-bar' ? get('bar') : null,
-      insertAdjacentHTML(_where: string, html: string) { for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
+      insertAdjacentHTML(_where: string, html: string) { markup += html; for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
     };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
@@ -75,6 +78,11 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
   d.get('replay-close').fire('click'); expect(d.playback.close).toHaveBeenCalledOnce(); expect(d.openReplays).toHaveBeenCalledOnce();
   expect(backStep('m-replay-viewer', false)).toEqual({ click: 'replay-close' });
   expect(replayTime(3723)).toBe('1:02');
+});
+it('wears the shared close X as Back at the control bar corner, out of the transport row (#2309)', () => {
+  setup();
+  expect(markup).toMatch(/<div class="control-bar xhost">\s*<button id="replay-close" class="pclose" type="button"><span class="x-label" data-i18n="screens.common.back"><\/span><\/button>/);
+  expect(markup.match(/<div class="control-bar-buttons">[\s\S]*?<\/div>/)?.[0]).not.toContain('replay-close');
 });
 
 it('hides and restores only the controls, preserving playing and paused positions', () => {

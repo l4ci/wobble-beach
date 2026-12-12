@@ -23,6 +23,7 @@ import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 import { diceIcon } from '../components/participant-mark';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
 import { icon } from '../components/icon';
+import { closeButton } from '../components/close-button';
 import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
@@ -37,14 +38,16 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         </div>
       </div>
       <div id="ob-profile" class="ob-body" hidden>
+        ${closeButton('ob-back', 'screens.onboard.back')}
         <h1 id="ob-profile-heading" class="label ob-title" data-i18n="screens.onboard.welcome"></h1>
         <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
-        <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button>${legalLinksHost('ob-profile-legal')}</div>
+        <div class="actions"><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button>${legalLinksHost('ob-profile-legal')}</div>
       </div>
       <div id="ob-loginview" class="ob-body" hidden>
+        ${closeButton('ob-login-back', 'screens.onboard.back')}
         <form id="ob-login-form">
           <h1 id="ob-login-heading" class="label ob-title" data-i18n="screens.onboard.loginTitle"></h1>
           <p class="ob-login-explanation" data-i18n="screens.onboard.loginText"></p>
@@ -57,7 +60,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
           ${loginCodeHtml('ob-code')}
         </div>
         <p id="ob-login-status" class="kstatus" role="status" aria-live="polite"></p>
-        <div class="actions"><button id="ob-login-back" data-i18n="screens.onboard.back"></button><button id="ob-mail-change" type="button" data-i18n="screens.onboard.changeEmail" hidden></button><button id="ob-resend" type="button" hidden></button>${legalLinksHost('ob-login-legal')}</div>
+        <div class="actions"><button id="ob-mail-change" type="button" data-i18n="screens.onboard.changeEmail" hidden></button><button id="ob-resend" type="button" hidden></button>${legalLinksHost('ob-login-legal')}</div>
       </div>
     </div>`;
 

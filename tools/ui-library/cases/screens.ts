@@ -208,6 +208,10 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   model.ctx.router.register(modes.def, modes.el);
   model.ctx.router.show('m-sub');
   modes.render();
+  // As in the game: no match to return to, so the menu button hides and the shared gear sits left of the Back X (#2309).
+  document.getElementById('menubtn')!.classList.add('hidden');
+  const { mountAppControls } = await import('../../../src/ui/components/app-controls');
+  mountAppControls(document.body, model.ctx).update({ visible: true });
   if (event === 'long-name') {
     // The widest countdown differs by language (de "23 Std." is wider than "6 Tage"): measure each form in the real banner and keep the widest.
     await document.fonts.ready;

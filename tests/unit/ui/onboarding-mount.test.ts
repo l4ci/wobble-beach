@@ -134,6 +134,18 @@ describe('onboarding mount', () => {
     const email = (d: ReturnType<typeof fakeDom>, value: string, valid = true) => Object.assign(d.get('ob-email'), { value, checkValidity: () => valid });
     const submit = (d: ReturnType<typeof fakeDom>) => { const preventDefault = vi.fn(); d.get('ob-login-form').fire('submit', { preventDefault }); return preventDefault; };
 
+    it('wears the shared close X as Back at the card corner of the profile and login views, out of the footer (#2309)', () => {
+      vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
+      const d = fakeDom(), p = ports();
+      withLanguageSelect(d);
+      const insert = vi.spyOn(d.root, 'insertAdjacentHTML');
+      mountOnboarding(d.root, p.ctx);
+      const html = insert.mock.calls.map(c => c[1]).join('');
+      for (const [view, id] of [['ob-profile', 'ob-back'], ['ob-loginview', 'ob-login-back']]) {
+        expect(html, `${id}: the first child of #${view}`).toMatch(new RegExp(`<div id="${view}" class="ob-body" hidden>\\s*<button id="${id}" class="pclose" type="button"><span class="x-label" data-i18n="screens.onboard.back"></span></button>`));
+      }
+      for (const footer of html.match(/<div class="actions">.*?<\/div>/g) ?? []) expect(footer).not.toMatch(/ob-back|ob-login-back/);
+    });
     it('offers both choices and opens the profile form from "Play now"', () => {
       const { d, flags } = mounted();
       d.get('ob-new').fire('click');

@@ -100,7 +100,8 @@ test('hide controls preserves playback, hidden keys, touch and mouse restore, an
   await page.keyboard.press('Space'); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('h'); await expect(bar).toBeVisible();
   expect(await tick()).toBe(end - 300); await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('h');
+  // Esc still closes the viewer while the bar, and with it the Back X, is hidden (#2309).
+  await page.keyboard.press('h'); await expect(bar).toBeHidden();
   await page.keyboard.press('Escape'); await expect(page.locator('#m-replays')).toBeVisible();
   await page.locator('[data-replay-open]').click();
   await page.evaluate(async () => { for (let n = 0; n < 30; n++) { window.__tick(1); await Promise.resolve(); } });
