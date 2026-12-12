@@ -113,9 +113,14 @@ test('the X stays at the corner while the card body scrolls', async ({ page }) =
   expect(moved).toBe(false);
 });
 
-test('onboarding has no X; the wardrobe sheet has the X and keeps its own frame', async ({ page }) => {
+test('onboarding shows the X on its inner views only; the wardrobe sheet has the X and keeps its own frame', async ({ page }) => {
   const onboarding = await open(page, 'onboarding', '1280x800');
-  await expect(onboarding.locator('.pclose')).toHaveCount(0);
+  // The start view has nothing to go back to; the profile and login views wear the one Back control (#2309).
+  await expect(onboarding.locator('#ob-start')).toBeVisible();
+  await expect(onboarding.locator('.pclose:visible')).toHaveCount(0);
+  await onboarding.locator('#ob-new').click();
+  await expect(onboarding.locator('.pclose:visible')).toHaveCount(1);
+  await expect(onboarding.locator('#ob-profile > #ob-back.pclose')).toBeVisible();
   const wardrobe = await open(page, 'wardrobe-owned', '1280x800');
   await expect(wardrobe.locator('.pclose')).toHaveCount(1);
   const card = wardrobe.locator('#cardwrap');

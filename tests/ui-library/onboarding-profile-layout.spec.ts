@@ -12,14 +12,15 @@ async function open(page: Page, size: { width: number; height: number }, state: 
   await page.addStyleTag({ content: NO_MOTION });
 }
 
-/** The visible link row against the card: its left edge, its gap below the lowest action button and its gap to the card's bottom. */
-async function legalPlace(page: Page): Promise<{ left: number; belowButtons: number; aboveBottom: number; count: number }> {
+/** The visible link row against the card: its left edge, its gap below the lowest button of its own footer (null when that
+ * footer has none: the login form's Back moved to the card's X, #2309) and its gap to the card's bottom. */
+async function legalPlace(page: Page): Promise<{ left: number; belowButtons: number | null; aboveBottom: number; count: number }> {
   return page.locator('#m-onboard').evaluate(card => {
     const visible = (el: Element): boolean => (el as HTMLElement).offsetParent !== null;
     const rows = [...card.querySelectorAll('.legal-links')].filter(visible);
-    const buttons = [...card.querySelectorAll('.actions button')].filter(visible).map(b => b.getBoundingClientRect().bottom);
+    const buttons = [...rows[0]!.closest('.actions')!.querySelectorAll('button')].filter(visible).map(b => b.getBoundingClientRect().bottom);
     const box = rows[0]!.getBoundingClientRect(), frame = card.getBoundingClientRect();
-    return { left: Math.round(box.left - frame.left), belowButtons: Math.round(box.top - Math.max(...buttons)), aboveBottom: Math.round(frame.bottom - box.bottom), count: rows.length };
+    return { left: Math.round(box.left - frame.left), belowButtons: buttons.length ? Math.round(box.top - Math.max(...buttons)) : null, aboveBottom: Math.round(frame.bottom - box.bottom), count: rows.length };
   });
 }
 
@@ -30,7 +31,9 @@ for (const size of [DESKTOP, PHONE]) {
     console.log(`LEGAL ${size.width}x${size.height} ${JSON.stringify(places)}`);
     for (const state of ['default', 'login']) {
       expect.soft(places[state]!.count, `${state}: one visible link row`).toBe(1);
-      expect.soft(places[state], `${state} vs start`).toEqual(places.start);
+      const { belowButtons, ...place } = places[state]!, { belowButtons: startBelow, ...startPlace } = places.start!;
+      expect.soft(place, `${state} vs start`).toEqual(startPlace);
+      if (belowButtons !== null) expect.soft(belowButtons, `${state}: gap under its footer buttons`).toBe(startBelow);
     }
   });
 
