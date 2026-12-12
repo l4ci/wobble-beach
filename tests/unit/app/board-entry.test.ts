@@ -5,12 +5,15 @@ import type { AccountSession } from '../../../src/ui/contracts/account';
 import { memoryAccount, replyOf, type SentRequest } from './memory-account';
 
 const session: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
-const profile = (id: string, name: string, country = 'DE'): Profile => ({ id, name, country } as Profile);
-type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null };
+/** What every fixture profile wears (#2325 T2): the free look. */
+const LOOK = { skin: 'bumps', parts: [] as string[], color: 'Orange', ball: 'ball:logo' };
+const profile = (id: string, name: string, country = 'DE'): Profile => ({ id, name, country, skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'ball:logo' } as unknown as Profile);
+type Look = typeof LOOK;
+type Entry = { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null; look?: Look | null };
 
 /** A fake account API: one stored entry, hidden owned by the server, requests recorded. */
-/** `lock`: the server refuses every country change with 409 country-locked and this date (#1699). */
-function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profile[]; stored?: Entry; refuse?: (body: Record<string, unknown>) => boolean; lock?: number } = {}) {
+/** `lock`: the server refuses every country change with 409 country-locked and this date (#1699). `trim`: what the server keeps of a published look (ownership, #2325 T2). */
+function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profile[]; stored?: Entry; refuse?: (body: Record<string, unknown>) => boolean; lock?: number; trim?: (look: Look) => Look } = {}) {
   const profiles = opts.profiles ?? [profile('p1', 'Ada'), profile('p2', 'Bo')];
   const st = { session: opts.signedIn === false ? null : session, scope: opts.scope === undefined ? 'a-1' : opts.scope, profiles, active: profiles[0] as Profile | null };
   const server: Entry = opts.stored ?? { profileId: null, name: null, country: null, chosen: false, hidden: false, countryChangeAt: null };
@@ -21,7 +24,8 @@ function rig(opts: { signedIn?: boolean; scope?: string | null; profiles?: Profi
     else if (method === 'PUT') {
       if (opts.refuse?.(body!)) return replyOf(400);
       if (opts.lock !== undefined && server.country !== null && body!.country !== server.country) return replyOf(409, { error: 'country-locked', countryChangeAt: opts.lock });
-      Object.assign(server, { profileId: body!.profileId, name: String(body!.name).trim(), country: body!.country, chosen: body!.chosen });
+      const look = (body!.look as Look | undefined) ?? null;
+      Object.assign(server, { profileId: body!.profileId, name: String(body!.name).trim(), country: body!.country, chosen: body!.chosen, look: look && (opts.trim ? opts.trim(look) : look) });
     }
     return replyOf(200, { ...server });
   }, () => !!st.session);
@@ -43,7 +47,7 @@ describe('board entry service', () => {
     await r.svc.sync();
     expect(r.requests.filter(q => q.method === 'GET')).toHaveLength(1);
     expect(r.puts()).toHaveLength(1);
-    expect(r.puts()[0].body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false });
+    expect(r.puts()[0].body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, look: LOOK });
     expect(r.svc.view()).toMatchObject({ status: 'ready', boardProfileId: 'p1' });
     expect(r.changes()).toBeGreaterThan(0);
   });
@@ -97,7 +101,7 @@ describe('board entry service', () => {
     expect(r.puts()).toHaveLength(2);
   });
   it('1699 a 409 country-locked keeps the confirmed entry, shows the date and is not resent', async () => {
-    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: LOOK };
     const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada', 'FR')], lock: 5_000 });
     await r.svc.sync(); await r.svc.sync();
     expect(r.puts()).toHaveLength(1);
@@ -105,7 +109,7 @@ describe('board entry service', () => {
     expect(r.svc.view()).toMatchObject({ status: 'ready', countryChangeAt: 5_000 });
   });
   it('1699 switching the active board profile to another country while locked announces the date once', async () => {
-    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: LOOK };
     const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
     await r.svc.sync();
     expect(r.locks).toEqual([]);
@@ -116,7 +120,7 @@ describe('board entry service', () => {
     expect(r.server).toEqual(stored);
   });
   it('1699 choosing a board profile of another country while locked sends one request and rejects with the date', async () => {
-    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+    const stored: Entry = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: LOOK };
     const r = rig({ stored: { ...stored }, profiles: [profile('p1', 'Ada'), profile('p2', 'Bo', 'FR')], lock: 5_000 });
     await r.svc.sync();
     await expect(r.svc.choose('p2')).rejects.toMatchObject({ countryChangeAt: 5_000 });
@@ -127,7 +131,7 @@ describe('board entry service', () => {
     expect(r.svc.view()).toMatchObject({ status: 'ready', saving: false, countryChangeAt: 5_000 });
   });
   it('device B reads hidden:true from the server and publishes never carry hidden', async () => {
-    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: true, countryChangeAt: null } });
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: true, countryChangeAt: null, look: LOOK } });
     await r.svc.sync();
     expect(r.svc.view().hidden).toBe(true);
     r.st.active!.name = 'Eve';
@@ -154,7 +158,7 @@ describe('board entry service', () => {
     const r = rig();
     await r.svc.sync();
     await r.svc.choose('p2');
-    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true });
+    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true, look: LOOK });
     expect(r.svc.view().boardProfileId).toBe('p2');
     const n = r.puts().length;
     r.st.active = r.st.profiles[1]; r.st.active = r.st.profiles[0];
@@ -174,7 +178,7 @@ describe('board entry service', () => {
     await r.svc.sync(); await r.svc.choose('p2');
     r.st.profiles = [r.st.profiles[0]];
     await r.svc.sync();
-    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false });
+    expect(r.puts().at(-1)!.body).toEqual({ profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, look: LOOK });
   });
   it('connect resets: a new identity reads again', async () => {
     const r = rig();
@@ -184,5 +188,35 @@ describe('board entry service', () => {
     r.svc.connect(session);
     await r.svc.sync();
     expect(r.requests.filter(q => q.method === 'GET')).toHaveLength(2);
+  });
+  it('2325 publishes the look the profile wears and again when it changes, not while the server holds it', async () => {
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: LOOK } });
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(0);
+    r.st.active!.skin = { id: 'spiky', parts: ['antlers'] };
+    r.st.active!.color = 'Lila';
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.puts()[0].body).toMatchObject({ look: { skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:logo' } });
+  });
+  it('2325 an entry stored without a look (published by an older client) gets the look once', async () => {
+    const r = rig({ stored: { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null } });
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.puts()[0].body).toMatchObject({ look: LOOK });
+  });
+  it('2325 a look the server trims (items it does not count as owned) is not sent again', async () => {
+    const r = rig({ trim: look => ({ ...look, parts: [] }) });
+    r.st.active!.skin = { id: 'bumps', parts: ['antlers'] };
+    await r.svc.sync(); await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(1);
+    expect(r.server.look).toEqual(LOOK);
+    r.st.active!.skin = { id: 'bumps', parts: ['apron'] };
+    await r.svc.sync();
+    expect(r.puts()).toHaveLength(2);
+    // A new session forgets what it sent: one publish, then quiet again.
+    r.svc.connect(r.st.session);
+    await r.svc.sync(); await r.svc.sync();
+    expect(r.puts()).toHaveLength(3);
   });
 });

@@ -1,4 +1,4 @@
-import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
 import { ACH_TIERS, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
 import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
@@ -101,6 +101,24 @@ export function reachedTier(row: ProgressRow, purchased: readonly string[], id: 
     value = join === 'sum' ? own + counted : join === 'max' ? Math.max(own, counted) : own;
   }
   return a.thresholds.filter(n => value >= n).length;
+}
+
+/** A stored count as a whole number of at least 0: the public reply carries integers only. */
+const whole = (v: number | undefined): number => (Number.isFinite(v) ? Math.max(0, Math.floor(v!)) : 0);
+
+/**
+ * The public statistics of one profile (#2325 T2): the six numbers of the profile card, joined like the achievements that read
+ * them (`COUNTED`): totals add baseline and counters, the best streak takes the larger. A profile without a row reads zeros.
+ */
+export function publicStatsOf(row: ProgressRow): PublicProfileStats {
+  const base = row.baseline?.stats ?? newProfileStats(), counted = row.progress ? statsOf(row.progress.counters) : newProfileStats();
+  const sum = (f: (st: Stats) => number | undefined): number => whole(f(base)) + whole(f(counted));
+  // A frozen baseline can hold more wins than matches; capped here, no client shows a win rate over 100 %.
+  const matches = sum(st => st.games);
+  return {
+    matches, wins: Math.min(sum(st => st.wins), matches), bestStreak: Math.max(whole(base.bestStreak), whole(counted.bestStreak)),
+    onlineWins: sum(st => st.onlineWins), smashes: sum(st => st.smashes), seconds: sum(st => st.seconds),
+  };
 }
 
 /** Whether the client claimed tier `tier` of `id` before the cutover: its gold is part of the opening balance, so it is claimed. */

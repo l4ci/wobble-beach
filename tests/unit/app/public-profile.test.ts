@@ -5,7 +5,10 @@ import { readPublicProfile } from '../../../src/app/public-profile';
 import { memoryAccount, replyOf as reply, type SentRequest } from './memory-account';
 
 const ID = 'AbCdEfGhIjKlMnOpQrStUv';
-const PROFILE: PublicProfile = { name: 'Ada', country: 'DE', level: 12, rating: 1688, provisional: false, rank: 2 };
+const PROFILE: PublicProfile = {
+  name: 'Ada', country: 'DE', level: 12, rating: 1688, provisional: false, rank: 2,
+  stats: { matches: 48, wins: 31, bestStreak: 7, onlineWins: 12, smashes: 156, seconds: 9000 }, look: { skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' },
+};
 
 function api(answer: (s: SentRequest) => AccountReply | Promise<AccountReply>) {
   const m = memoryAccount(answer, () => false);
@@ -26,6 +29,14 @@ describe('2325 readPublicProfile', () => {
       expect(await readPublicProfile(api(() => r).port, ID), JSON.stringify(r)).toEqual({ state: 'offline' });
     }
     expect(await readPublicProfile(null, ID)).toEqual({ state: 'offline' });
+  });
+  it('2325 T2 reads a profile without a look; a reply with odd numbers or markup in the look is offline', async () => {
+    expect(await readPublicProfile(api(() => reply(200, { ...PROFILE, look: null })).port, ID)).toEqual({ state: 'public', profile: { ...PROFILE, look: null } });
+    const odd = [
+      { ...PROFILE, stats: undefined }, { ...PROFILE, stats: { ...PROFILE.stats, matches: -1 } }, { ...PROFILE, stats: { ...PROFILE.stats, seconds: 1.5 } },
+      { ...PROFILE, look: undefined }, { ...PROFILE, look: { ...PROFILE.look, parts: ['<img src=x>'] } }, { ...PROFILE, look: { ...PROFILE.look, color: '"><b>' } },
+    ];
+    for (const body of odd) expect(await readPublicProfile(api(() => reply(200, body)).port, ID), JSON.stringify(body)).toEqual({ state: 'offline' });
   });
   it('never throws: a rejected send reads offline', async () => {
     const port: Pick<AccountRequests, 'send'> = { send: () => Promise.reject(new Error('network')) };
