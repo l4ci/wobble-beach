@@ -70,6 +70,8 @@
     padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
+  /* Back (#2309): the cards' close X, at the top-left corner as the gear sits at the top-right one. */
+  #m-sub > .pclose{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:auto}
   @media (max-width:700px){
     #m-sub:not([hidden]){padding-top:max(9vh,calc(94px + env(safe-area-inset-top)))}
   }

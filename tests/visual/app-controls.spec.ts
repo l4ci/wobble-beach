@@ -80,7 +80,7 @@ async function titleClear(page: Page, selector: string) {
       const range = document.createRange(); range.selectNodeContents(walker.currentNode);
       textRects.push(...range.getClientRects());
     }
-    return [...document.querySelectorAll('#app-controls button, .back, .pclose')].filter(button => {
+    return [...document.querySelectorAll('#app-controls button, .pclose')].filter(button => {
       const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
       return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
     }).map(button => button.id);

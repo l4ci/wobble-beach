@@ -2,6 +2,7 @@ import { decl } from './controls.decl';
 export { order } from './controls.decl';
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
+import { t } from '../../../src/i18n';
 import type { DropdownOption } from '../../../src/ui/components/dropdown';
 
 const chipsSource = [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }];
@@ -14,6 +15,15 @@ function closeTip(): void {
 const chipMeta = { group: 'Controls', presentation: 'atom', sources: chipsSource, owners: ['m-settings', 'm-step2', 'm-profile'], capabilities: 'Native browser keyboard/pointer; no simulated device facts.' } as const;
 const closeDropdowns = (): void => { document.querySelectorAll<HTMLButtonElement>('.dd-btn[aria-expanded="true"]').forEach(b => b.click()); };
 const openDropdown = (state: string): void => { document.querySelector<HTMLButtonElement>(`[data-state="${state}"] .dd-btn`)?.click(); };
+let backKeyboard: import('../../../src/ui/keyboard-nav').MenuKeyboard | null = null;
+/** Back control states start from rest: no helper class, no focus, no `kb` ring. */
+function resetBack(): HTMLElement {
+  const x = document.getElementById('back-x')!;
+  x.classList.remove('hover', 'pressed'); x.blur();
+  document.getElementById('menu')!.classList.remove('kb');
+  backKeyboard?.noteInput('other');
+  return x;
+}
 export const controls: LibraryCase[] = [
   {
     ...chipMeta, ...decl('chips-basic'), title: 'Chips · selected / disabled / keyboard',
@@ -109,6 +119,32 @@ export const controls: LibraryCase[] = [
       };
       add('off', false); add('on', true); add('focus-off', false, 'focus'); add('focus-on', true, 'focus'); add('pressed', false, 'pressed');
       add('disabled-off', false, '', true); add('disabled-on', true, '', true); add('locale-en', true, '', false, 'en');
+    },
+  },
+  {
+    ...decl('back-control'), group: 'Controls', presentation: 'atom', cellHeight: 120,
+    owners: ['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-settings', 'm-profile', 'm-stats', 'm-player', 'm-inventory', 'm-credits', 'm-news', 'm-quests-screen', 'm-replays', 'm-leaderboard', 'm-career', 'm-admin', 'm-notfound'],
+    title: 'Back control · default / hover / pressed / keyboard focus / pad focus (#2309)',
+    description: 'The one Back control of the menu screens: the close X from the production closeButton() factory and controls.css, on an `.xhost` frame as on the play screen (a card wears the same X at its panel corner). Hover and pressed use the stylesheet’s `.hover` and `.pressed` helper classes; keyboard and pad focus come from the production menu keyboard (an arrow key, a pad move), which sets the `kb` focus ring.',
+    sources: [{ file: 'src/ui/components/close-button.ts', symbol: 'closeButton', selector: '.pclose' }],
+    capabilities: 'Native button keyboard and pointer; the menu keyboard and pad move the focus. Escape and pad B click the screen’s Back control through menuBack, proven by each screen’s spec.',
+    expectations: [
+      { state: 'default', selector: '#back-x:not(.hover):not(.pressed)', role: 'button', text: () => t('menu.back'), act: () => { resetBack(); } },
+      { state: 'hover', selector: '#back-x.hover', act: () => { resetBack().classList.add('hover'); } },
+      { state: 'pressed', selector: '#back-x.hover.pressed', act: () => { resetBack().classList.add('hover', 'pressed'); } },
+      { state: 'focus-keyboard', selector: '#menu.kb #back-x', focused: true, act: () => { resetBack(); backKeyboard!.menuKey(new KeyboardEvent('keydown', { code: 'ArrowDown' })); } },
+      { state: 'focus-pad', selector: '#menu.kb #back-x', focused: true, act: () => { resetBack(); backKeyboard!.menuAction('down'); } },
+    ],
+    async mount() {
+      const [{ closeButton }, { createMenuKeyboard }] = await Promise.all([import('../../../src/ui/components/close-button'), import('../../../src/ui/keyboard-nav')]);
+      const menu = document.getElementById('menu')!;
+      const host = document.createElement('div'); host.id = 'back-host'; host.className = 'xhost';
+      // The X sits 16 px above and 12 px beyond its frame's corner: the frame leaves that room on the white sheet.
+      Object.assign(host.style, { position: 'relative', width: '96px', height: '48px', margin: '32px 32px 16px' });
+      host.innerHTML = closeButton('back-x', 'menu.back');
+      menu.append(host);
+      const router = { visible: () => host.id, primaryOf: () => null } as unknown as import('../../../src/ui/router').ScreenRouter;
+      backKeyboard = createMenuKeyboard(menu, router);
     },
   },
   {

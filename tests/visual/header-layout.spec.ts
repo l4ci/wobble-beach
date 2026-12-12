@@ -36,7 +36,7 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '#mg-local' },
+  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '#mg-local', back: '#m-sub-back' },
   { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '.olcard', last: '#ol-join', back: '#ol-back' },
   // Online status is a board card too (#1623): the ribbon heads it, the held Quick-Match search opens on the ball spinner.
   { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', first: '#os-spinner .ws-ball', last: '#os-title', back: '#os-back' },
@@ -70,7 +70,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
         const root = el.closest<HTMLElement>('#m-step2,#m-tour')!;
         const area = root;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
-        const back = root.querySelector('.back, .pclose')!.getBoundingClientRect();
+        const back = root.querySelector('.pclose')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
         const hit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
         return control.top >= Math.max(bounds.top, back.bottom, settings.bottom) && control.bottom <= Math.min(bounds.bottom, innerHeight)
@@ -192,7 +192,7 @@ test('header flow: visible content follows the complete title at every height @d
               toggleHit: hit === toggle || toggle.contains(hit),
             };
           }
-          const back = root.querySelector(s.back ?? '.back')!.getBoundingClientRect();
+          const back = root.querySelector(s.back)!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
           const walker = document.createTreeWalker(root.querySelector(s.title)!, NodeFilter.SHOW_TEXT);
           const ink: DOMRect[] = [];
