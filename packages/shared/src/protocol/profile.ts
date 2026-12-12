@@ -1,4 +1,4 @@
-import { BOARD_NAME_MAX, isBoardCountry } from './board';
+import { BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
 import { bool, int, nullable, obj, str, type Check } from './check';
 
 /**
@@ -10,10 +10,21 @@ export const PUBLIC_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const isPublicId: Check<string> = (v): v is string => typeof v === 'string' && PUBLIC_ID_PATTERN.test(v);
 
 /**
- * `GET /profiles/:publicId` (#2325 T1): the public profile of a listed or unlisted account, without signing in. Only what the
+ * The statistics of a public profile (#2325 T2): the server's own counts for the board profile, the frozen cutover baseline plus
+ * the verified tickets settled since (#1481). Totals add; `bestStreak` is the longer of the two; `wins` never exceeds `matches`.
+ * `seconds`: play time.
+ */
+export interface PublicProfileStats { matches: number; wins: number; bestStreak: number; onlineWins: number; smashes: number; seconds: number }
+const isPublicProfileStats: Check<PublicProfileStats> = obj<PublicProfileStats>({
+  matches: int(0), wins: int(0), bestStreak: int(0), onlineWins: int(0), smashes: int(0), seconds: int(0),
+});
+
+/**
+ * `GET /profiles/:publicId` (#2325): the public profile of a listed or unlisted account, without signing in. Only what the
  * server holds itself: the board entry's name and flag, the level of the entry's profile from the ledger's XP, the rating and the
- * rank on the global board (null while the account is not ranked there). No e-mail, account id, profile id or device data.
- * A hidden entry and an unknown id both answer 404 `{ error: 'not-found' }`.
+ * rank on the global board (null while the account is not ranked there), the statistics the server counts (T2) and the look the
+ * client published, without the items the profile does not own (null when none was published). No e-mail, account id,
+ * profile id or device data. A hidden entry and an unknown id both answer 404 `{ error: 'not-found' }`.
  */
 export interface PublicProfile {
   name: string;
@@ -26,9 +37,12 @@ export interface PublicProfile {
   provisional: boolean;
   /** Competition rank on the global board; null when the account is not listed there (inactive, unrated). */
   rank: number | null;
+  stats: PublicProfileStats;
+  look: ProfileLook | null;
 }
 
 // The client puts these numbers into markup on the strength of this guard, as with the leaderboard (#1334).
 export const isPublicProfile: Check<PublicProfile> = obj<PublicProfile>({
   name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), rating: nullable(int()), provisional: bool, rank: nullable(int(1)),
+  stats: isPublicProfileStats, look: nullable(isProfileLook),
 });

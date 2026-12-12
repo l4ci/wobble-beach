@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, startResimulation, type CanonicalOutcome } from '@wobble/shared/match';
-import type { MatchSubmission, MatchVerdict } from '@wobble/shared';
+import type { MatchSubmission, MatchVerdict, VerifiedResult } from '@wobble/shared';
 import { issuedRow, type CommitInput, type CommitResult, type MatchStore, type Outcome, type StoredTicket } from '../src/match-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { matchDigest } from '../src/match-digest';
@@ -8,6 +8,9 @@ import { VerifierBusyError, VerifierTimeoutError, type Verifier, type VerifyBudg
 import { DECLARED, fixtureOf, request, submissionOf } from './match-http';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 import { submitLog } from '../src/match-submit';
+import type { RatingChange, RatingStore } from '../src/rating';
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 const fx = fixtureOf('bot-hard-win');
 const submission = submissionOf(fx);
@@ -20,10 +23,12 @@ const row = (mode: StoredTicket['mode'] = 'bot'): StoredTicket => issuedRow('own
   version: CANONICAL_VERSION, issuedAt: 0, expiresAt: 2_000_000,
 }, null);
 
-function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; ticket?: StoredTicket; failRun?: number; failure?: Error; body?: MatchSubmission; at?: number } = {}) {
+function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; ticket?: StoredTicket; failRun?: number; failure?: Error; body?: MatchSubmission; at?: number; stored?: StoredTicket | null; rating?: RatingChange | null } = {}) {
   const calls: string[] = [], inputs: CommitInput[] = [], budgets: (VerifyBudget | undefined)[] = [];
   const steps: CommitResult[] = options.steps ?? [{ kind: 'digest' }, { kind: 'verify', ticket: options.ticket ?? row() }, { kind: 'verdict', verdict: { status: 'pending' } }];
-  const store: Pick<MatchStore, 'commit'> = { commit: vi.fn<MatchStore['commit']>(async (_proof, _device, _id, input) => {
+  const read = vi.fn<MatchStore['read']>(async () => options.stored === undefined ? row() : options.stored);
+  const change = vi.fn<RatingStore['change']>(async () => options.rating ?? null);
+  const store: Pick<MatchStore, 'commit' | 'read'> = { read, commit: vi.fn<MatchStore['commit']>(async (_proof, _device, _id, input) => {
     calls.push(input.digest === null ? 'receipt' : input.outcome === null ? 'digest-commit' : 'outcome');
     inputs.push(input);
     return steps[inputs.length - 1]!;
@@ -35,9 +40,10 @@ function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; tick
     return job({ check() {}, resimulate: vi.fn(async () => options.outcome ?? finished) });
   } };
   const digest = vi.fn(async () => Buffer.alloc(32, 1)) as typeof matchDigest;
-  const run = () => submitLog({ store, verifier, digest, endings: DEFAULT_ENDINGS, serverVersion: CANONICAL_VERSION },
+  const deps = { store, ratings: { change }, verifier, digest, endings: DEFAULT_ENDINGS, serverVersion: CANONICAL_VERSION };
+  const run = () => submitLog(deps,
     { proof, device: 'device', id: 'ticket', submission: options.body ?? submission, receipt: 'receipt', arrivedAt: options.at ?? 1_000_000 }, () => 1_000_001);
-  return { run, inputs, calls, budgets, digest };
+  return { run, inputs, calls, budgets, digest, read, change };
 }
 
 describe('submitLog', () => {
@@ -137,5 +143,64 @@ describe('submitLog', () => {
   it('propagates unexpected verifier failures', async () => {
     const failure = new Error('infrastructure');
     await expect(rig({ failRun: 1, failure }).run()).rejects.toBe(failure);
+  });
+});
+
+
+describe('submitLog: finished verdict', () => {
+  const result: VerifiedResult = {
+    ticketId: 'ticket', mode: 'online', version: CANONICAL_VERSION, winner: 0, score: [15, 3], sets: [1, 0],
+    setScores: [[15, 3]], smashes: [0, 0], ticks: 100, playSeconds: 10, checksum: 1,
+  };
+  const accepted: MatchVerdict = { status: 'accepted', result };
+
+  it.each([
+    { change: { kind: 'rated', before: 1000, after: 1020, games: 1 }, rating: { kind: 'rated', before: null, after: 1020, games: 1, provisional: true } },
+    { change: { kind: 'rated', before: 1020, after: 1038, games: 2 }, rating: { kind: 'rated', before: 1020, after: 1038, games: 2, provisional: true } },
+    { change: { kind: 'rated', before: 1100, after: 1108, games: 10 }, rating: { kind: 'rated', before: 1100, after: 1108, games: 10, provisional: false } },
+    { change: { kind: 'unrated' }, rating: { kind: 'unrated' } },
+  ] satisfies { change: RatingChange; rating: unknown }[])('returns the accepted verdict with the submitting seat’s stored rating: $rating', async c => {
+    const r = rig({ steps: [{ kind: 'verdict', verdict: accepted }], stored: { ...row('online'), ranked: true }, rating: c.change });
+    expect(await r.run()).toEqual({ kind: 'verdict', verdict: { ...accepted, rating: c.rating } });
+    expect(r.read).toHaveBeenCalledExactlyOnceWith(proof, 'device', 'ticket');
+    expect(r.change).toHaveBeenCalledExactlyOnceWith(proof, 'device', 'ticket');
+  });
+
+  it.each([null, { ...row(), ranked: false }, { ...row('online'), ranked: true }])('omits a rating for a missing ticket, unranked ticket or absent step: %j', async stored => {
+    const r = rig({ steps: [{ kind: 'verdict', verdict: accepted }], stored });
+    expect(await r.run()).toEqual({ kind: 'verdict', verdict: accepted });
+    expect(r.change).toHaveBeenCalledTimes(stored?.ranked ? 1 : 0);
+  });
+
+  it.each([0, 1] as const)('logs a rejected submission for seat %i before returning the verdict', async seat => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const verdict: MatchVerdict = { status: 'rejected', reason: 'checksum' };
+    const stored = { ...row('online'), accountId: seat === 0 ? proof.accountId : 'other', opponentAccountId: seat === 1 ? proof.accountId : 'other' };
+    const r = rig({ steps: [{ kind: 'verdict', verdict }], stored });
+    expect(await r.run()).toEqual({ kind: 'verdict', verdict });
+    expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ event: 'result-rejected', ticket: 'ticket', seat, reason: 'checksum' }));
+    expect(r.change).not.toHaveBeenCalled();
+  });
+
+  it('keeps a rejected verdict if the ticket disappeared and emits no seat log', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const verdict: MatchVerdict = { status: 'rejected', reason: 'no-finish' };
+    const r = rig({ steps: [{ kind: 'verdict', verdict }], stored: null });
+    expect(await r.run()).toEqual({ kind: 'verdict', verdict });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(['ticket', 'rating'] as const)('propagates a failed %s read instead of returning an incomplete verdict', async source => {
+    const r = rig({ steps: [{ kind: 'verdict', verdict: accepted }], stored: { ...row('online'), ranked: true } });
+    const failure = new VerifierTimeoutError();
+    (source === 'ticket' ? r.read : r.change).mockRejectedValue(failure);
+    await expect(r.run()).rejects.toBe(failure);
+  });
+
+  it('does not read the ticket or its rating for a pending verdict', async () => {
+    const r = rig();
+    expect(await r.run()).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
+    expect(r.read).not.toHaveBeenCalled();
+    expect(r.change).not.toHaveBeenCalled();
   });
 });

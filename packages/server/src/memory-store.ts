@@ -81,7 +81,8 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const ratings=memoryRatingStore(guard);
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
-  const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:()=>ratings.all(),balance:(a,p)=>ledger.balance(a,p),fenced});
+  // `progress` is declared below; the source reads it only when a profile is read.
+  const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:()=>ratings.all(),balance:(a,p)=>ledger.balance(a,p),progress:(a,p)=>progress.read(a,p),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress();
   ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
