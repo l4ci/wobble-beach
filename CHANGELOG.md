@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.30.0 — 2026-12-12
+
+Public profiles, sound and music, and one Back button on every screen.
+
+## New
+- Every account now has a public profile: your wobble in its current look, with name, country, level, rating, rank and numbers counted by the server. Names on the leaderboard and in new replays link to it.
+- You choose Public or Private in the profile settings. A private profile shows visitors only your name, and you are not listed on the leaderboard.
+- The profile button on the home screen opens your own profile card, with Edit profile, All my statistics and Share link.
+- Sound: buttons, rewards and menu music, each with its own volume. A press skips the XP bar.
+- The ball squashes on a hit, smashes shake the screen, and hits sound harder the faster they are.
+- Guests can see the leaderboard.
+- Waiting for an online match shows the elapsed time, a cancel button and ways to recover.
+
+## Improved
+- One Back control: the X at the top right, on every menu screen, the play screen, onboarding and the replay viewer.
+- New items, seasonal offers and sets moved into the wardrobe.
+- Wardrobe tiles have one size per category, scarves swing, and neck items reach the body outline.
+- Level rewards follow a new schedule, and Pebble has more body choices.
+- Onboarding offers the language choice and can resend the sign-in mail.
+- The privacy pages describe public profiles, replay links and deletion.
+
+## Fixed
+- The ball no longer gets squeezed through the net post.
+- Onboarding links, the dice and the Back keys work again.
+- The leaderboard keeps its layout while it loads.
+- Security, performance and server optimisations.
+
+202 commits, 974 files changed, +13625 −5165 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.29.0...v0.30.0
+
 ## v0.29.0 — 2026-12-10
 
 A bonus for your first win, reactions against bots and a smoother first visit.

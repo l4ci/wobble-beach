@@ -1,0 +1,31 @@
+{
+  "headline": "Version 0.30.0: öffentliche Profile, Sound und Musik, ein Zurück-Knopf",
+  "extract": "Jedes Konto bekommt ein öffentliches Profil, das Spiel hat Sound und Musik, und ein Zurück-Knopf gilt auf jedem Bildschirm.",
+  "body": [
+    "## Neu",
+    "",
+    "- Jedes Konto hat jetzt ein öffentliches Profil: dein Wobble im aktuellen Look, mit Name, Land, Level, Wertung, Rang und Zahlen, die der Server gezählt hat. Namen in der Bestenliste und in neuen Replays führen dorthin",
+    "- In den Profileinstellungen wählst du Öffentlich oder Privat. Ein privates Profil zeigt Besuchern nur deinen Namen, und du stehst nicht in der Bestenliste",
+    "- Der Profil-Knopf auf dem Startbildschirm öffnet deine eigene Profilkarte, mit Profil bearbeiten, Alle meine Statistiken und Link teilen",
+    "- Sound: Knöpfe, Belohnungen und Menümusik, jeweils mit eigener Lautstärke. Ein Druck überspringt den XP-Balken",
+    "- Der Ball wird beim Treffer kurz gestaucht, Schmetterbälle lassen das Bild wackeln, und schnelle Treffer klingen härter",
+    "- Gäste können die Bestenliste sehen",
+    "- Beim Warten auf ein Online-Spiel siehst du die vergangene Zeit, einen Abbrechen-Knopf und Auswege bei Problemen",
+    "",
+    "## Verbessert",
+    "",
+    "- Ein Zurück-Knopf: das X oben rechts, auf jedem Menübildschirm, dem Spielen-Bildschirm, beim Einstieg und im Replay-Player",
+    "- Neue Teile, saisonale Angebote und Sets sind in die Umkleide umgezogen",
+    "- Kacheln in der Umkleide haben pro Kategorie eine Größe, Schals schwingen, und Halsschmuck reicht bis an die Körperkante",
+    "- Level-Belohnungen folgen einem neuen Plan, und Pebble hat mehr Körper zur Auswahl",
+    "- Beim Einstieg wählst du die Sprache und kannst die Anmelde-Mail erneut senden",
+    "- Die Datenschutzseiten beschreiben öffentliche Profile, Links in Replays und das Löschen",
+    "",
+    "## Behoben",
+    "",
+    "- Der Ball wird nicht mehr durch den Netzpfosten gedrückt",
+    "- Links, Würfel und Zurück-Tasten beim Einstieg funktionieren wieder",
+    "- Die Bestenliste behält beim Laden ihr Layout",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
