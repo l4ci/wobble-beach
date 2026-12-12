@@ -39,6 +39,8 @@ export const esScreens = {
   'screens.menu.goldPending': '+{n} pendiente',
   'screens.menu.resultNotBooked': 'No se pudo registrar un resultado',
   'screens.menu.offlineNoReward': 'Sin conexión: esta partida no da recompensa',
+  "screens.menu.ticketVersionMismatch": "La versión cambió: recarga para ganar recompensas",
+  "screens.menu.ticketRefused": "Partida sin verificar: sin recompensa",
   "screens.menu.offlineLabel": "Sin conexión",
   "screens.menu.offlineExplanation": "Sin conexión: las partidas no dan recompensa",
   'screens.common.color': 'Color',

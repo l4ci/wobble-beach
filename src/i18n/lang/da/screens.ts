@@ -39,6 +39,8 @@ export const daScreens = {
   'screens.menu.goldPending': "+{n} afventer",
   'screens.menu.resultNotBooked': "Et resultat kunne ikke bogføres",
   'screens.menu.offlineNoReward': 'Offline: Denne kamp giver ingen belønning',
+  "screens.menu.ticketVersionMismatch": "Spilversion ændret: genindlæs for belønninger",
+  "screens.menu.ticketRefused": "Kampen er ikke bekræftet: ingen belønning",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: kampe giver ingen belønning",
   'screens.common.color': "Farve",

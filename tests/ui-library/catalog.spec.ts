@@ -942,3 +942,14 @@ test('canvas interpolation shows previous, half-tick and current through the can
   expect(new Set(paintings).size).toBe(3);
   await frame.locator('#canvas-specimens').screenshot({ path: info.outputPath('interpolation.png') });
 });
+
+for (const [state, message] of [
+  ['ticket-version-toast', 'Spielversion geändert: für Belohnungen neu laden'],
+  ['ticket-refused-toast', 'Match nicht bestätigt: keine Belohnung'],
+  ['ticket-offline-toast', 'Offline: Dieses Match bringt keine Belohnung'],
+] as const) {
+  test(`match start notice: ${state}`, async ({ page }) => {
+    await openVerifiedFrame(page, 'feedback-toast', state);
+    await expect(page.locator('#toast .toast-item .tt')).toHaveText(message);
+  });
+}
