@@ -86,7 +86,8 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   await db.query('INSERT INTO quest_state(account_id,profile_id,state,updated_at) VALUES($1,$2,$3,2)', [accountId, pa, { daily: { period: '2026-11-19', progress: { win3: 3 } } }]);
   await db.query('INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,counted_through_id,updated_at) VALUES($1,$2,$3,2,$4,2)', [accountId, pa, { wins: 1 }, own]);
   await db.query("INSERT INTO tournament_matches(ticket_id,account_id,receipt,registered_at) VALUES($1,$2,'receipt',2)", [own, accountId]);
-  await db.query("INSERT INTO board_entries(account_id,profile_id,name,country,chosen,hidden,updated_at) VALUES($1,$2,'Ada','DE',true,false,2)", [accountId, pa]);
+  // The public profile (#2325): the row's random public id (049) and the published look (050) go with it.
+  await db.query("INSERT INTO board_entries(account_id,profile_id,name,country,chosen,hidden,updated_at,look) VALUES($1,$2,'Ada','DE',true,false,2,$3)", [accountId, pa, { skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' }]);
   // The cutover's openings (037, #1347 T1): the account's and the bystander's, in an epoch the callers' isolated schema or database holds alone.
   await db.query('INSERT INTO economy_epochs(epoch,opened_at,boundary_id) VALUES(1,1,0) ON CONFLICT DO NOTHING');
   for (const [id, profile] of [[accountId, pa], [bystanderId, pb]] as const)

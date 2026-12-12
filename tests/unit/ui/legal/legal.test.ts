@@ -88,6 +88,28 @@ describe('legal pages', () => {
     }
   });
 
+  it.each(['de', 'en'] as const)('2365 describes the public profile, how to make it private and what deletion removes in %s', lang => {
+    const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
+    const board = section(7), online = section(6), replays = section(8), deleted = section(10);
+    if (lang === 'de') {
+      expect(board).toMatch(/öffentliches Profil/);
+      for (const shown of ['Stufe', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
+      expect(board).toMatch(/„Privat“[\s\S]*wie eine unbekannte Adresse/);
+      expect(online).toContain('öffentliche ID');
+      expect(replays).toContain('öffentliche ID');
+      expect(deleted).toMatch(/öffentliche ID[\s\S]*Aussehen[\s\S]*nicht gefunden/);
+      expect(board).not.toContain('dein Aussehen im Spiel zeigt die Rangliste nicht');
+    } else {
+      expect(board).toMatch(/public profile/);
+      for (const shown of ['level', 'rating', 'rank', 'matches', 'win rate', 'best streak', 'online wins', 'smashes', 'play time', 'look']) expect(board).toContain(shown);
+      expect(board).toMatch(/“Private”[\s\S]*like an unknown address/);
+      expect(online).toContain('public ID');
+      expect(replays).toContain('public ID');
+      expect(deleted).toMatch(/public ID[\s\S]*look[\s\S]*not found/);
+      expect(board).not.toContain('or your look in the game');
+    }
+  });
+
   it('name what the game stores in the privacy text', () => {
     for (const lang of ['de', 'en'] as const) {
       const text = LEGAL_PAGES[lang].privacy.source;

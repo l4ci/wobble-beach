@@ -256,6 +256,24 @@ describe('finished online replays (#380)', () => {
     expect(validateReplayDoc(JSON.parse(JSON.stringify(doc)))).toBe(true);
   });
 
+  it('2365 carries the handshake public ids into the replay doc, and nothing else of an account', () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    const hs = result(SHORT);
+    const peers = [peer(0, link, hs), peer(1, link, hs)];
+    play(link, peers, ended);
+    const log = logOf(peers[0]!);
+    const id = 'AbCdEfGhIjKlMnOpQrSt_-';
+    const plain = replayFromOnlineLog(log);
+    expect(plain).not.toBeNull();
+    expect(plain!.publicIds).toBeUndefined();
+    const linked = replayFromOnlineLog({ ...log, cosmetics: [{ ...log.cosmetics[0], publicId: id }, { ...log.cosmetics[1] }] });
+    expect(linked?.publicIds).toEqual([id, null]);
+    expect(validateReplayDoc(JSON.parse(JSON.stringify(linked)))).toBe(true);
+    // The doc's keys are the replay fields only: no account id, profile id or e-mail rides along.
+    expect(Object.keys(linked!).sort()).toEqual([...Object.keys(plain!), 'publicIds'].sort());
+    expect(JSON.stringify(linked)).not.toMatch(/account|profileId|email|@/i);
+  });
+
   it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {
     const convert = replayFromOnlineLog;
     const link = fakeLink({ seed: 5 });

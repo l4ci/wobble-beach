@@ -50,7 +50,7 @@ describe('2325 GET /profiles/:publicId', () => {
     const publicIdOf = (name: string): string => entries.publicIdOf(ids[name]!)!;
     const get = (publicId: string, remoteAddress?: string) =>
       app.inject({ method: 'GET', url: routePath(ROUTES.publicProfile.path, { publicId }), ...(remoteAddress ? { remoteAddress } : {}) });
-    return { app, store, ids, headers, seeded, publicIdOf, get, storeReads: () => storeReads, advance: (ms: number) => { now += ms; } };
+    return { app, store, ids, headers, seeded, publicIdOf, get, login: (name: string) => login(app, store, auth.token, name), storeReads: () => storeReads, advance: (ms: number) => { now += ms; } };
   }
 
   const NO_STATS = { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 };
@@ -164,5 +164,18 @@ describe('2325 GET /profiles/:publicId', () => {
     const id = p.publicIdOf('ann');
     await p.store.boardEntries.deleteAllForAccount(p.ids.ann!);
     expect((await p.get(id)).statusCode).toBe(404);
+  });
+
+  it('2365 tells the owner its own public id with the board entry, hidden too; an account without an entry gets none', async () => {
+    const p = await profiles();
+    for (const name of ['ann', 'ben']) {
+      const res = await p.app.inject({ method: 'GET', url: ROUTES.boardEntryRead.path, headers: p.headers[name] });
+      expect(res.statusCode).toBe(200);
+      expect(res.json<{ publicId?: string }>().publicId).toBe(p.publicIdOf(name));
+    }
+    const dan = await p.login('dan');
+    const res = await p.app.inject({ method: 'GET', url: ROUTES.boardEntryRead.path, headers: dan.headers });
+    expect(res.json<{ profileId: string | null }>().profileId).toBeNull();
+    expect(res.json()).not.toHaveProperty('publicId');
   });
 });

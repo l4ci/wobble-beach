@@ -56,8 +56,10 @@ export const BOARD_COUNTRY_CHANGE_MS = BOARD_COUNTRY_CHANGE_DAYS * 86_400_000;
  * `look` (#2325 T2): the look as stored, without the items the profile does not own; null without one. Optional on the wire, so
  * a reply from a server before it still reads.
  */
-export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null; look?: ProfileLook | null }
-export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
+export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null; look?: ProfileLook | null;
+  /** The entry's own public profile id (#2365), sent to its owner only; absent without an entry. Its form is `isPublicId` (in `./profile`, which imports this file). */
+  publicId?: string }
+export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)), publicId: opt(str(22, 22)) });
 /** The 409 body of `PUT /account/board-entry` for a country change inside the lock: nothing of the write is kept (#1699). */
 export interface BoardCountryLocked { error: 'country-locked'; countryChangeAt: number }
 export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryLocked>({ error: lit('country-locked'), countryChangeAt: int(0) });

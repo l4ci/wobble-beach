@@ -294,6 +294,20 @@ describe('display metadata (country, level)', () => {
     const r = await guest.started;
     expect(r.cosmetics.map(c => [c.country, c.level])).toEqual([['DE', 4], ['FR', 9]]);
   });
+  it('2365 carries each side\'s public id; a malformed one is dropped, the handshake still completes', async () => {
+    const { parseCosmetics } = await import('../../../src/net/handshake');
+    const hostId = 'HostHostHostHostHost_-', guestId = 'GuestGuestGuestGuest01';
+    expect(parseCosmetics(claim(HOST_COS, { publicId: hostId }))?.publicId).toBe(hostId);
+    for (const publicId of ['p@example.com', 'short', hostId + 'x', 7, null, ''])
+      expect(parseCosmetics(claim(HOST_COS, { publicId }))).not.toHaveProperty('publicId');
+    const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
+    let clock = 0;
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, daytime: 'dusk', seasons: ['winter'], cosmetics: { ...HOST_COS, publicId: hostId }, now: () => clock, tickMs: TICK });
+    const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: { ...GUEST_COS, publicId: guestId } });
+    const pump = async (n: number) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
+    await pump(40); host.start(); await pump(5);
+    expect((await guest.started).cosmetics.map(c => c.publicId)).toEqual([hostId, guestId]);
+  });
 });
 
 describe('link-join invite', () => {

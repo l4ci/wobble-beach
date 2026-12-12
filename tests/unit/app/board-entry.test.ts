@@ -51,6 +51,18 @@ describe('board entry service', () => {
     expect(r.svc.view()).toMatchObject({ status: 'ready', boardProfileId: 'p1' });
     expect(r.changes()).toBeGreaterThan(0);
   });
+  it('2365 knows the own public id of the board profile from the server reply, and forgets it on an identity change', async () => {
+    const id = 'AbCdEfGhIjKlMnOpQrSt_-';
+    const r = rig();
+    expect(r.svc.publicIdOf('p1')).toBeNull();
+    Object.assign(r.server, { publicId: id });
+    await r.svc.sync();
+    expect(r.svc.publicIdOf('p1')).toBe(id);
+    expect(r.svc.publicIdOf('p2')).toBeNull();
+    r.svc.connect(null);
+    expect(r.svc.publicIdOf('p1')).toBeNull();
+  });
+
   it('a guest requests nothing and shows off', async () => {
     const r = rig({ signedIn: false });
     await r.svc.sync();

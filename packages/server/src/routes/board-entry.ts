@@ -6,8 +6,11 @@ import { CountryLockedError } from '../board-entry-store';
 import { ownedItems, ownedLook } from '../profile-look';
 import { authenticate } from '../http/auth';
 
-/** The account's own public board entry (#1342). Replies are built field by field, so no e-mail or account id can leak. */
-const allow=(e:BoardEntry):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,countryChangeAt:e.countryChangeAt,look:e.look?{skin:e.look.skin,parts:[...e.look.parts],color:e.look.color,ball:e.look.ball}:null});
+/**
+ * The account's own public board entry (#1342). Replies are built field by field, so no e-mail or account id can leak. The
+ * entry's public id (#2365) goes only to its owner, so the owner's game can name it in replays.
+ */
+const allow=(e:BoardEntry,publicId:string|null):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,countryChangeAt:e.countryChangeAt,look:e.look?{skin:e.look.skin,parts:[...e.look.parts],color:e.look.color,ball:e.look.ball}:null,...(e.profileId!==null&&publicId!==null?{publicId}:{})});
 
 export function boardEntryRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
   const store=deps.store.boardEntries;
@@ -19,7 +22,7 @@ export function boardEntryRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:
     const {proof,device}=await authenticate(app,req,deps,deviceOf);
     const pending=action(proof,device);
     if(!pending)return reply.code(400).send({error:'invalid-board-entry'});
-    try{return allow(await pending);}
+    try{const entry=await pending;return allow(entry,entry.profileId===null?null:await deps.store.publicProfiles.publicIdOf(proof.accountId));}
     catch(e){
       // A country change inside the lock (#1699): nothing was written; the body names when the next change is accepted.
       if(e instanceof CountryLockedError)return reply.code(409).send({error:'country-locked',countryChangeAt:e.countryChangeAt} satisfies BoardCountryLocked);
