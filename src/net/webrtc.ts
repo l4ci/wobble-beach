@@ -3,9 +3,8 @@ import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import { eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
+import { eventAdmits, eventForWeek, isWeeklyEventDescriptor, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type ServerMsg, type SignalLang, type SignalPayload } from '@wobble/shared/protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
-import { eventAdmits } from './event-admission';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full' | 'room-expired' | 'ranked-pass' | 'ranked-failed';
 

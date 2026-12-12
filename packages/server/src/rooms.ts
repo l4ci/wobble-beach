@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { EVENT_ADMISSION_GRACE_MS, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
@@ -127,9 +127,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     if (playlist === undefined) return undefined;
     if (!isEventPlaylist(playlist)) return 'event-unavailable';
     const event = eventForWeek(playlist.weekId)!;
-    if (now() >= event.endsAt) return 'event-expired';
+    if (now() >= eventAdmissionEndsAt(event, 'searching')) return 'event-expired';
     return sameEventPlaylist(event, weeklyEventAt(now())) ? event : 'event-unavailable';
   }
+  /** The admission stage of a start request in `room`: a match already started is a rematch, an unpaired room still searches. */
+  const startStage = (room: Room): EventAdmissionStage => room.started ? 'rematch' : room.paired ? 'host-start' : 'searching';
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
   /** The one pairing step of join, quick and ranked: seats `member` in the free `role` (its seat token already set), pairs and delists a room that is now full, and tells the member already waiting, if any. */
   function enter(code: string, room: Room, role: SignalRole, member: Member, turnUser: string | undefined): { waiting: Member | null; ice?: IceServerEntry[] } {
@@ -164,7 +166,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       // A ranked room is entered through the ranked queue only; a code never gets a stranger in, only the holder of a lost seat back.
       if (room.ranked && !(room.reserved && now() < room.reserved.until && seat === room.seats[room.reserved.role])) return { error: 'not-found' };
       if (room.host && room.guest) return { error: 'full' };
-      const expired = room.playlist && now() >= room.playlist.endsAt;
+      const expired = room.playlist && now() >= eventAdmissionEndsAt(room.playlist, 'searching');
       const reconnect = room.paired && room.reserved && now() < room.reserved.until && seat === room.seats[room.reserved.role];
       if (expired && !reconnect) return { error: 'event-expired' };
       const role: SignalRole = room.host === null ? 'host' : 'guest';
@@ -229,8 +231,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const room = rooms.get(roomOf.get(member) ?? '');
       if (!room?.host || !room.guest) return undefined;
-      if (room.playlist && room.match !== true && now() >= room.playlist.endsAt
-        && (room.started || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return undefined;
+      if (room.playlist && room.match !== true && now() >= eventAdmissionEndsAt(room.playlist, room.started ? 'rematch' : 'paired')) return undefined;
       const role = room.host === member ? 'host' : room.guest === member ? 'guest' : undefined;
       if (!role) return undefined;
       if (!room.handshake && now() - (room.pairedAt ?? now()) < TURN_PAIR_MIN_MS) return undefined;
@@ -274,7 +275,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         // After signaling, peers can stay linked over RTC while waiting to start or rematch.
         // Keep their signaling room for a later reconnect even when no match currently runs.
         const linked = room.match === true || room.handshake;
-        const eventExpired = room.playlist && !room.paired && now() >= room.playlist.endsAt;
+        const eventExpired = room.playlist && !room.paired && now() >= eventAdmissionEndsAt(room.playlist, 'searching');
         if ((!alone && linked) || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
         const members = [room.host, room.guest].filter((m): m is Member => m !== null);
         if (eventExpired) eventExpiredMembers.push(...members);
@@ -291,8 +292,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     setMatch(member, running) {
       const room = rooms.get(roomOf.get(member) ?? '');
       if (!room || room.host !== member) return;
-      if (running && room.playlist && room.match !== true && now() >= room.playlist.endsAt
-        && (room.started || !room.paired || now() >= room.playlist.endsAt + EVENT_ADMISSION_GRACE_MS)) return 'event-expired';
+      if (running && room.playlist && room.match !== true && now() >= eventAdmissionEndsAt(room.playlist, startStage(room))) return 'event-expired';
       if (room.match !== running) room.lastActivity = now();
       room.match = running;
       if (running) room.started = true;
