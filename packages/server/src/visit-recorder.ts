@@ -1,5 +1,6 @@
 import { sanitizeVisitPath, VISIT_MAX_SEQ, type VisitMessage } from '@wobble/shared';
 import type { VisitEventRow, VisitStart, VisitStore } from './visit-store';
+import { createBatchWriter, withinMs } from './batch-writer';
 
 const MAX_VISIT_AGE_MS = 24 * 3_600_000, LIVE_LIMIT = 20_000;
 
@@ -12,7 +13,7 @@ export function createVisitRecorder(store: VisitStore, now: () => number, option
   const visits: VisitStart[] = [], events: VisitEventRow[] = [], seen = new Map<string, number>();
   // Per live visit: its start and the seq numbers already queued. Oldest entries leave first.
   const live = new Map<string, { startedAt: number; seqs: Set<number> }>();
-  let accepting = true, writing: Promise<boolean> | null = null, rolling: Promise<void> | null = null;
+  let accepting = true, rolling: Promise<void> | null = null;
   const size = () => visits.length + seen.size + events.length;
 
   /** Whether the message was queued. A visit older than 24 h, a bad path and a full queue answer false. */
@@ -35,20 +36,14 @@ export function createVisitRecorder(store: VisitStore, now: () => number, option
     else seen.set(m.visit, at);
     return true;
   }
-  function flush(): Promise<boolean> {
-    if (writing) return writing;
-    if (!size()) return Promise.resolve(true);
-    const batch = { visits: visits.slice(), seen: [...seen].map(([id, at]) => ({ id, at })), events: events.slice() };
-    writing = Promise.resolve().then(async () => {
-      try {
-        await store.persist(batch);
-        visits.splice(0, batch.visits.length); events.splice(0, batch.events.length);
-        for (const s of batch.seen) if (seen.get(s.id) === s.at) seen.delete(s.id);
-        return true;
-      } catch { return false; } finally { writing = null; }
-    });
-    return writing;
-  }
+  const flush = createBatchWriter({
+    take: () => size() ? { visits: visits.slice(), seen: [...seen].map(([id, at]) => ({ id, at })), events: events.slice() } : null,
+    persist: batch => store.persist(batch),
+    commit: batch => {
+      visits.splice(0, batch.visits.length); events.splice(0, batch.events.length);
+      for (const s of batch.seen) if (seen.get(s.id) === s.at) seen.delete(s.id);
+    },
+  });
   /** Totals and retention; a failure is dropped here and tried again on the next tick. */
   function rollUp(): Promise<void> {
     rolling ??= Promise.resolve().then(() => store.rollUp(now())).then(() => undefined, () => undefined).finally(() => { rolling = null; });
@@ -62,8 +57,7 @@ export function createVisitRecorder(store: VisitStore, now: () => number, option
     observe, flush, rollUp,
     async close(): Promise<void> {
       accepting = false; clearInterval(flushTimer); clearInterval(rollTimer);
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try { await Promise.race([(async () => { await flush(); await flush(); })(), new Promise<void>(resolve => { timer = setTimeout(resolve, waitMs); })]); } finally { if (timer) clearTimeout(timer); }
+      await withinMs((async () => { await flush(); await flush(); })(), waitMs);
     },
   };
 }
