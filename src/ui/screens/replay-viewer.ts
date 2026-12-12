@@ -6,6 +6,7 @@ import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { isPublicId } from '@wobble/shared/protocol';
 import { icon } from '../components/icon';
+import { closeButton } from '../components/close-button';
 import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 import { insertScreen, type ScreenHandle } from './types';
 import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
@@ -20,8 +21,8 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
     </div>`,
     buttons: `<button id="replay-backward" class="btn" data-i18n="screens.replayViewer.backward"></button>
       <button id="replay-toggle" class="btn primary"></button>
-      <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>
-      <button id="replay-close" class="btn" data-i18n="screens.common.back"></button>`,
+      <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>`,
+    close: closeButton('replay-close', 'screens.common.back'),
     footer: '<p id="replay-players" class="replay-players" hidden></p><p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
   })}
   <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>

@@ -283,6 +283,8 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
     // A tile has no id and is named by its mode; a control with its own id (the career card `#mode-career`, #1818) is found by it.
     const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
+    // The shared gear is a stop on the way too: at 844x390 Up from the banner lands on it, and Right goes on to the Back X beside it (#2309).
+    const via = [...all, 'settings-button'];
     const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
     const reached = new Set(['mode-bot']), queue = ['mode-bot'];
     while (queue.length) {
@@ -291,10 +293,10 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
         await page.locator(select(from)).focus();
         if (typeof move === 'string') await page.keyboard.press(move); else await tap(page, move);
         const to = await idOf();
-        if (all.includes(to) && !reached.has(to)) { reached.add(to); queue.push(to); }
+        if (via.includes(to) && !reached.has(to)) { reached.add(to); queue.push(to); }
       }
     }
-    expect([...reached].sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
+    expect([...reached].filter(id => all.includes(id)).sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
     // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
     expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'mode-bot', 'mode-bots', 'mode-career', 'mode-2p', 'mode-tournament']);
   });

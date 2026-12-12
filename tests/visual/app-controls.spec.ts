@@ -41,7 +41,8 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
     await expect(gear).toBeFocused();
   }
   await page.click('#m-playbig'); await finishAnimations(page);
-  expect(await gearBounds(page)).toEqual(home);
+  // The play screen's Back X holds the corner (#2309): the gear steps left by the X (32 px) and the toolbar gap (8 px).
+  expect(await gearBounds(page)).toEqual({ ...home, x: home.x - 40 });
   await page.click('[data-mode="bot"]'); await finishAnimations(page);
   const setup = await gearBounds(page);
   expect(setup).toEqual(home);
@@ -80,7 +81,7 @@ async function titleClear(page: Page, selector: string) {
       const range = document.createRange(); range.selectNodeContents(walker.currentNode);
       textRects.push(...range.getClientRects());
     }
-    return [...document.querySelectorAll('#app-controls button, .back, .pclose')].filter(button => {
+    return [...document.querySelectorAll('#app-controls button, .pclose')].filter(button => {
       const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
       return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
     }).map(button => button.id);

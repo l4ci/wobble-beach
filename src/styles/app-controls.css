@@ -1,5 +1,7 @@
 /* #294 makes body the visible-viewport containing block, including after rotation. */
 #app-controls{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:22;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+/* The play screen's Back X takes the top-right corner (#2309): the shared controls step left by the X (32 px) and the controls' own 8 px gap. */
+body:has(#m-sub:not([hidden])) #app-controls{right:calc(max(12px,env(safe-area-inset-right)) + 32px + 8px)}
 #app-controls > button{box-sizing:border-box;min-width:var(--ctl-h);min-height:var(--ctl-h);pointer-events:auto;cursor:pointer;animation:none;transition:none}
 #app-controls #menubtn{position:static;transform:none;transition:none;box-sizing:border-box;height:var(--ctl-h)}
 #app-controls #menubtn:not(.in-match){padding:0 .875rem}
