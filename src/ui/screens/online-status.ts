@@ -3,8 +3,8 @@ import { formatRating, formatSeconds } from '../../config/display-format';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { CardOrigin, HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { getLang, t } from '../../i18n';
-import { languageFromPath, langPath } from '../../i18n/registry';
+import { t } from '../../i18n';
+import { entryLink } from '../entry-link';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
 import { effSets, customOn, type RuleInputs } from '../../config/rules';
@@ -41,13 +41,7 @@ export function linkLabel(pairType: string | null): string | null {
 /** The address that opens the waiting room `code` for a friend. */
 export function roomLink(loc: Pick<Location, 'origin' | 'pathname'>, rawCode: string): string | null {
   const code = rawCode.toUpperCase();
-  if (!isCompleteCode(code)) return null;
-  // Preserve custom index.html mounts used by embedded hosts and built-app harnesses.
-  const previous = languageFromPath(loc.pathname), next = langPath(getLang());
-  const rootEntry = previous !== null && loc.pathname === `${langPath(previous)}index.html`;
-  const path = loc.pathname === '/' || rootEntry ? next
-    : previous && loc.pathname.endsWith(langPath(previous)) ? loc.pathname.slice(0, -langPath(previous).length) + next : loc.pathname;
-  return `${loc.origin}${path}?room=${code}`;
+  return isCompleteCode(code) ? `${entryLink(loc)}?room=${code}` : null;
 }
 
 /** The room code in an address like `?room=abcd`, upper-cased; null when it is missing or no complete code. */

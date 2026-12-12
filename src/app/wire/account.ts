@@ -75,6 +75,7 @@ interface AccountInputs {
   menuScreens: { mainMenu: { render(): void } };
   profileScreens: {
     profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void; renderInvite(): void; reopen(tab: 'invite'): void };
+    ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -120,10 +121,12 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // A sign-in drops an open offer: an account takes no invite code.
   identity.subscribe(who => { if (who) referralOffer.decline(); });
   if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); });
+  /** The own card (#2325 T4) shows the board's share state, rank and rating: repaint it while it is on show. */
+  const renderOwnCard = (): void => { if (!h.profileScreens.ownProfileScreen.el.hidden) h.profileScreens.ownProfileScreen.render(); };
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
-    changed: () => h.profileScreens.profileScreen.renderBoard(),
+    changed: () => { h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); },
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };
@@ -134,6 +137,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       h.profileScreens.profileScreen.renderHead();
+      renderOwnCard();
     },
     pageHidden: () => document.hidden, onVisibilityChange: fn => document.addEventListener('visibilitychange', fn),
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => clearInterval(id),

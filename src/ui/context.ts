@@ -126,10 +126,12 @@ export interface UiActions {
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
   showProfile(from: ProfileFrom): void;
+  /** The own profile card (#2325 T4), opened by the home profile pill. */
+  showOwnProfile(): void;
   /** Quests as a card view; Close returns to `from` and focuses `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
-  /** Stats/achievements as their own view; `from` decides where "Close" leads. */
-  showStats(from: 'menu' | 'pause', tab: 'stats' | 'ach'): void;
+  /** Stats/achievements as their own view; `from` decides where "Close" leads and which panes it offers (`StatsFrom`). */
+  showStats(from: 'menu' | 'pause' | 'card', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

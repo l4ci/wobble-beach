@@ -15,3 +15,4 @@ export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', pri
 export const CAREER_DEF: ScreenDef = { id: 'm-career', group: 'menu', primary: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>('#career-back') };
 export const PLAYER_DEF: ScreenDef = { id: 'm-player', group: 'menu', primary: 'pl-back' };
 export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };
+export const OWN_PROFILE_DEF: ScreenDef = { id: 'm-me', group: 'menu', primary: 'me-edit' };

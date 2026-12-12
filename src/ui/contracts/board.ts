@@ -21,4 +21,6 @@ export interface BoardUi {
   setVisibility(visibility: BoardVisibility): Promise<void>;
   /** Rejects on failure, with a `BoardCountryLockedRejection` when the chosen profile's country is locked (#1699). */
   choose(profileId: string): Promise<void>;
+  /** The account's public profile id (#2365) while `profileId` is the confirmed board profile, else null: the own card's share link (#2325 T4). */
+  publicIdOf(profileId: string): string | null;
 }

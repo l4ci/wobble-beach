@@ -54,6 +54,8 @@ interface RouteDeps {
   leaderboardFrom(): LeaderboardFrom;
   /** Public player profile (#2325): the public id on show (null when closed) and the opener. */
   player: { current(): string | null; open(publicId: string): void };
+  /** The own profile card (#2325 T4). */
+  ownProfile: { open(): void };
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   notice(text: string): void;
@@ -142,12 +144,15 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.profile.show('step1', tab);
       return;
     }
+    if (path === '/me') { d.menu.showContainer(); d.ownProfile.open(); return; }
     if (path === '/profile/stats' || path === '/profile/achievements') {
       if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
-      if (previous === 'm-stats') d.stats.setTab(tab);
-      else d.stats.show(previous === 'm-pause' ? 'pause' : 'menu', tab);
+      // Only the pause list keeps both tabs (#2325 T4): from the menu, statistics belong to the own card, achievements to the home entry.
+      const from = previous === 'm-pause' || (previous === 'm-stats' && d.stats.from() === 'pause') ? 'pause' : tab === 'stats' ? 'card' : 'menu';
+      if (previous === 'm-stats' && d.stats.from() === from) d.stats.setTab(tab);
+      else d.stats.show(from, tab);
       return;
     }
     if (path === '/quests') {
