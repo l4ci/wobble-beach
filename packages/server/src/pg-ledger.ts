@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
-import { bookingsOf, onOpening, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
+import { PAID_ROW_SQL, bookingsOf, onOpening, type LedgerBalance, type LedgerEntry, type LedgerSource, type LedgerStore } from './ledger';
 import type { HeldSeats } from './ending-counts';
 import type { StoredTicket } from './match-store';
 import { isLockConflict } from './store-faults';
@@ -145,7 +145,7 @@ export function pgLedgerStore(pool: pg.Pool): LedgerStore {
         `WITH ep AS (SELECT epoch, boundary_id FROM economy_epochs WHERE closed_at IS NULL),
               o AS (SELECT gold, xp, owned FROM economy_openings WHERE account_id=$1 AND profile_id=$2 AND epoch=(SELECT epoch FROM ep)),
               e AS (SELECT id, gold, xp, source, item_id FROM ledger_entries
-                     WHERE account_id=$1 AND profile_id=$2 AND source NOT IN ('held','preopen') AND NOT (source='first-win' AND gold=0) AND id > COALESCE((SELECT boundary_id FROM ep), 0))
+                     WHERE account_id=$1 AND profile_id=$2 AND ${PAID_ROW_SQL} AND id > COALESCE((SELECT boundary_id FROM ep), 0))
          SELECT (SELECT COALESCE(SUM(gold),0) FROM e) AS gold, (SELECT COALESCE(SUM(xp),0) FROM e) AS xp, (SELECT COUNT(*) FROM e) AS revision,
                 (SELECT COALESCE(ARRAY_AGG(item_id ORDER BY first), '{}') FROM (SELECT item_id, MIN(id) AS first FROM e WHERE source='purchase' AND item_id IS NOT NULL GROUP BY item_id) p) AS owned,
                 (SELECT gold FROM o) AS o_gold, (SELECT xp FROM o) AS o_xp, (SELECT owned FROM o) AS o_owned`,
