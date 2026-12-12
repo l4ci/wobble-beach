@@ -1,9 +1,8 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { AuthError, authenticate, bearer, deviceLookup } from '../src/http/auth';
 import { registerAccountGuard } from '../src/http/account-guard';
@@ -23,7 +22,7 @@ describe('bearer', () => {
 // The guard alone, without the accounts route or any other route: authenticate needs nothing else.
 describe('authenticate', () => {
   async function fixture() {
-    const store = memoryStore(), auth = memoryAuthStore(), now = Date.UTC(2026, 10, 3);
+    const { store, auth } = memoryWorld(), now = Date.UTC(2026, 10, 3);
     const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}) } };
     const app = Fastify();
     app.decorate('now', () => now); // buildApp's clock; the guard and authenticate read it
@@ -32,7 +31,6 @@ describe('authenticate', () => {
     const deviceId = await store.createDevice(hash('dev'));
     await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000,requestHash:'r' }, now);
     const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000, requestHash: 'r' }))!;
-    store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
     return { app, deps, auth, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
   }
   const refusal = async (p: Promise<unknown>) => (await p.then(() => null, e => e)) as AuthError;

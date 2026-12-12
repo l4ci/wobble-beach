@@ -16,7 +16,6 @@ it('1631 serves new accounts and devices per UTC day that reconcile with the 7 a
     owner = await f.signIn(`player${i}@example.com`);
   }
   // A linked device: part of the new devices, not of the new guest devices.
-  f.store.accounts.bindSessionCheck?.(f.auth.isSessionLive!.bind(f.auth));
   const linked = await f.store.createDevice('linked');
   await f.store.accounts.select({ accountId: owner.accountId, sessionHash: owner.sessionHash, now: () => NOW - 1 }, linked,
     { local: [], accountRevision: 0, deviceRevision: 0, choice: 'local' }, { maxDocs: 10, maxBytes: 1000 });
@@ -44,7 +43,6 @@ it('1631 serves new accounts and devices per UTC day that reconcile with the 7 a
 it('1631 lists the linked device count per account without any device identifier', async () => {
   const f = await adminFixture(NOW);
   const owner = await f.signIn('owner@example.com');
-  f.store.accounts.bindSessionCheck?.(f.auth.isSessionLive!.bind(f.auth));
   const proof = { accountId: owner.accountId, sessionHash: owner.sessionHash, now: () => NOW };
   let revision = 0;
   for (const name of ['one', 'two']) {

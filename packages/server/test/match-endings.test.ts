@@ -1,10 +1,9 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, decideAfk, startResimulation, type FramePair } from '@wobble/shared/match';
 import { decodeFrames, driveLog, IDLE } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryAuthStore } from '../src/auth-store';
-import { memoryStore } from '../src/memory-store';
 import { MATCH_TICKET_TTL_MS } from '@wobble/shared';
 import { matchDigest } from '../src/match-digest';
 import { DEFAULT_ENDINGS, decide } from '../src/match-endings';
@@ -61,7 +60,8 @@ const statusUrl = (id: string): string => `/account/matches/tickets/${id}`;
 
 async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, ticket: Record<string, unknown> = request(fx)) {
   let now = 10_000_000;
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, ...matches } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

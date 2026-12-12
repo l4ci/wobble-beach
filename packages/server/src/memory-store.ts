@@ -1,3 +1,4 @@
+import type { MemoryAuthState } from './auth-store';
 import type { MatchConfig } from './config';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { storedDoc, storedCollection } from './stored-save';
@@ -21,7 +22,7 @@ import { inWindow, seriesStart, utcDay, type AdminStore, type DeviceDay } from '
 import { normalizeCollection, type AccountCollection, type AccountSave } from '@wobble/shared';
 import { AccountSaveError, adoptAccountBases, fencedNoChange, nextAccountBases, type AccountBases, assertRevision, checkCollectionQuota } from './account-save-store';
 import { planPush } from './doc-push';
-import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
+import { DeletionPendingError } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
 import { memoryReferralBook, type MemoryReferralBook, type ReferralDeps } from './referral-store';
 import { ACCOUNT_OWNED, type AccountOwnedStore } from './account-owned';
@@ -38,7 +39,7 @@ export interface MemoryStoreOptions {
 }
 
 /** `ledger`: tests fund balances through `post`. `config`: the match config shared by all economy consumers; kept by reference. */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={},config:Pick<MatchConfig,'economyLive'>={economyLive:false}): MemoryDocStore {
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={},config:Pick<MatchConfig,'economyLive'>={economyLive:false},auth?:Pick<MemoryAuthState,'isSessionLive'|'deletion'>): MemoryDocStore {
   if('economyLive' in opts)throw new Error('memoryStore: pass the match config separately; economyLive is no longer an adapter option');
   const deviceLastActive=new Map<string,number>();
   const deviceCreatedAt=new Map<string,number>();
@@ -47,13 +48,13 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   let seq = 0;let deviceSerial=0;
   const revokedHashes=new Set<string>();const revokedDevices=new Set<string>();
   // The intents of deletions not yet purged, for `reconcile` to journal again; the fence is `fenced`, never this map.
-  const unpurged=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
-  /** The read-side deletion fence (#1665): the auth store's, bound through `bindAuth`; nothing is fenced before that. */
+  const unpurged=new Map<string,DeletionIntent>();const deletionAuth=auth?.deletion;
+  /** The read-side deletion fence (#1665), shared at construction by `memoryWorld()`. */
   const fenced=(accountId:string|undefined):boolean=>accountId!==undefined&&!!deletionAuth?.fenced(accountId);
   const memberships = new Map<string,string>();
   const revisions = new Map<string,number>();
   const collections = new Map<string,AccountSave>();const growthBases = new Map<string,AccountBases>();
-  let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
+  const sessionIsLive = auth?.isSessionLive ?? (() => false);
   const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
   const saved = (accountId:string):AccountSave|undefined => {const save=collections.get(accountId);return save?{...save,collection:storedCollection(save.collection)}:undefined;};
   // The order of test/store-authorization-contract.ts, as the PostgreSQL store checks it (#1509). A revoked device has
@@ -168,7 +169,6 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       },
     },
     deletions: {
-      bindAuth(auth){deletionAuth=auth;},
       async delete(proof,grantHash,journal,hooks={}){
         if(!deletionAuth)throw new AccountSaveError('unauthorized');let authorized=false;
         try{await deletionAuth.run(proof,grantHash,async()=>{
@@ -185,7 +185,6 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       },
     },
     accounts: {
-      bindSessionCheck(check) { sessionIsLive=check; },
       async authorize(proof,device) {
         return guard(proof,device,()=>{});
       },

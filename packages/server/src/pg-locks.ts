@@ -30,7 +30,9 @@ type Client = Pick<pg.PoolClient, 'query'>;
  * transactions that take no later step; advisory locks guard their own keys.
  *
  * A transaction may take rows of an earlier step again when it already holds them: the settlement's quest credit and career
- * booking take the seats' balance rows again after `progress`. `enterStep` checks this order at run time; see there.
+ * booking take the seats' balance rows again after `progress`. A ROLLBACK TO SAVEPOINT gives back the rows taken after the
+ * savepoint, so `bookSettled` takes the balance rows before its savepoint: a rolled-back booking still holds them (#2359).
+ * `enterStep` checks this order at run time; see there.
  */
 export const LOCK_ORDER = ['own-account', 'seat-accounts', 'bracket', 'referral', 'ticket', 'ending-counts', 'ratings', 'balances', 'progress', 'quest-state'] as const;
 export type LockStep = (typeof LOCK_ORDER)[number];

@@ -1,6 +1,5 @@
+import { memoryWorld } from '../src/memory-world';
 import { describe, expect, it } from 'vitest';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { NO_PAIR, SUSPECT_KINDS, countedFor, countedPair, heldPair, heldSeats, NO_ENDINGS, suspectAccount, type Ending, type EndingKind, type PairCounts } from '../src/ending-counts';
 import { isConnectionFault } from '../src/store-faults';
@@ -8,7 +7,7 @@ import { SWEEP_MAX_FAILURES, sweepFailures, sweepFault, type StoredTicket, type 
 import { accountHarness } from './account-saves-contract';
 import { ticketClosingContract } from './ticket-closing-contract';
 
-ticketClosingContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+ticketClosingContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });
 
 const ranked = { mode: 'online', accountId: 'a', opponentAccountId: 'b', ranked: true } as StoredTicket;
 const record = { rule: 3, tail: 10, seen: [1, 2], outlasted: null, diverged: null } satisfies TicketPatch['closing'];

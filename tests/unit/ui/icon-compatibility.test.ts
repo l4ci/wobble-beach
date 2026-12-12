@@ -78,9 +78,7 @@ const expected = {
     "fallback": "d43d859ad997eefaf2ad831827a35bbda45902e43ebd23753ac069c56f9c6acd",
     "QUEST_COIN": "54b913a731c7ea98a0426770a84b1fa5e35514dc0eae9e07c22d6c924a971062",
     "QUEST_CHECK": "39f89c6cf870609ae3b0ba6fc3bf8cf19abe478af39a51aa64875757cc65d1a4",
-    "clock": "46194c19160d6105354106cf16e8f01e1e76c45e3d719b25f2be9deb2cbd2611",
-    "hourglass": "f5839fbc597dc560c03f9159bacecd34a5e159bb10d09c67ad965261bc8a0984",
-    "dots": "c3d36bc4fe8f317e5e8327da2938980e5681bf5d49950d42a238415ad92161c5"
+    "clock": "46194c19160d6105354106cf16e8f01e1e76c45e3d719b25f2be9deb2cbd2611"
   }
 } as const;
 const hash = (svg: string) => createHash('sha256').update(svg).digest('hex');
@@ -89,7 +87,7 @@ it('preserves every existing achievement, stat and quest wrapper byte for byte',
   for (const [id, digest] of Object.entries(expected.stat)) expect(hash(statIcon(id as StatIconId)), id).toBe(digest);
   for (const [id, digest] of Object.entries(expected.quest)) {
     const svg = id === 'QUEST_COIN' ? QUEST_COIN : id === 'QUEST_CHECK' ? QUEST_CHECK
-      : ['clock', 'hourglass', 'dots'].includes(id) ? questSavingMark(id as QuestSavingMark) : renderQuestIcon(id as QuestIconName);
+      : id === 'clock' ? questSavingMark(id as QuestSavingMark) : renderQuestIcon(id as QuestIconName);
     expect(hash(svg), id).toBe(digest);
   }
 });

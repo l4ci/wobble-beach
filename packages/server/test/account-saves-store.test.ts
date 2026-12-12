@@ -1,4 +1,3 @@
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { accountHarness, accountSaveContract } from './account-saves-contract';
-accountSaveContract('memory',async()=>accountHarness(memoryStore(),memoryAuthStore()));
+accountSaveContract('memory',async() => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });

@@ -135,7 +135,6 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
         outcome.result.winner = survivorSide;
         if (submitBeforeDelete) await m.commit(survivor.proof, survivor.device, id, input(1, outcome, { now: 300 }));
         expect(await m.read(survivor.proof, survivor.device, id)).toMatchObject({ status: 'open' });
-        f.store.deletions.bindAuth?.(f.auth.memoryDeletion!);
         await f.auth.issueDeletion('delete-grant', deleted.proof, 1000000);
         const intents: DeletionIntent[] = [];
         const journal = { async read() { return [...intents]; }, async append(intent: DeletionIntent) { intents.push(intent); } };

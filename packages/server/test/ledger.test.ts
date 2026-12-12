@@ -1,10 +1,9 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
@@ -14,7 +13,7 @@ import { memoryLedgerStore, postEntries } from '../src/ledger';
 
 // The shadow ledger (#1343): every ticket the server settles as verified books its awards per (account, profile), with the
 // client's own settlement rules. Nothing serves it yet; these tests read the store directly.
-ledgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+ledgerContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });
 ledgerPostContract('memory', async () => {
   const ledger = memoryLedgerStore(), accountId = 'acc-1';
   return {
@@ -33,9 +32,9 @@ describe('memory ledger posting step', () => {
   });
 });
 careerContract('memory', async (economy, epoch = true) => {
-  const store = memoryStore(undefined, undefined, {}, economy);
+  const { store, auth } = memoryWorld(undefined, undefined, {}, economy);
   if (epoch) await store.cutover.open(50);
-  return accountHarness(store, memoryAuthStore());
+  return accountHarness(store, auth);
 });
 
 const closers: (() => Promise<void>)[] = [];
@@ -43,7 +42,8 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 
 async function setup() {
   let now = 10_000_000, seed = 1;
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

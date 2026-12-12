@@ -41,7 +41,6 @@ const journal = (): DeletionJournal => { const intents: DeletionIntent[] = []; r
 const link = (f: Harness, device = f.device, proof = f.proof) => f.store.accounts.select(proof, device, { local: collection(1), accountRevision: 0, deviceRevision: 0, choice: 'local' }, limits);
 /** Deletes the harness account; `halt` stops it after the fence commit, so the account stays pending. */
 async function remove(f: Harness, halt: boolean): Promise<void> {
-  f.store.deletions.bindAuth?.(f.auth.memoryDeletion!);
   const grant = 'delete-grant';
   expect(await f.auth.issueDeletion(grant, f.proof, f.proof.now() + 100000)).not.toBeNull();
   const done = f.store.deletions.delete(f.proof, grant, journal(), halt ? { beforePurge: async () => { throw new Error('halt after fence'); } } : {});

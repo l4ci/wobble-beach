@@ -271,10 +271,10 @@ describe('GET /signal', () => {
 });
 
 it('224 room creation metrics count only successful allocations, with current rooms separate', async () => {
-  const { memoryAuthStore } = await import('../src/auth-store');
+  const { memoryWorld } = await import('../src/memory-world');
   const { loadAuthPolicy } = await import('../src/auth-config');
   let time = Date.UTC(2026, 10, 3, 23, 59, 59);
-  const auth = memoryAuthStore();
+  const { store, auth } = memoryWorld();
   const hash = (s: string) => createHash('sha256').update(s).digest('hex');
   const session = { hash: hash('admin-session'), csrfHash: 'csrf', now: time, idleMs: 1000000, absoluteMs: 1000000, requestHash: 'r' };
   await auth.issue({ hash: 'link', email: 'admin@example.com', accountId: null, expiresAt: time + 1000,requestHash:'r' }, time);
@@ -282,7 +282,7 @@ it('224 room creation metrics count only successful allocations, with current ro
   await auth.setRole(account.accountId, true);
   await auth.issue({ hash: 'again', email: 'admin@example.com', accountId: account.accountId, expiresAt: time + 1000,requestHash:'r' }, time);
   await auth.redeem('again', session);
-  app = await buildApp({ store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', now: () => time, auth: { store: auth, policy: loadAuthPolicy({}) }, signal: { idleMs: 1000 } });
+  app = await buildApp({ store, hashSecret: hash, newSecret: () => 'unused', now: () => time, auth: { store: auth, policy: loadAuthPolicy({}) }, signal: { idleMs: 1000 } });
   await app.ready();
   const host = await connect(app), guest = await connect(app), quick = await connect(app), partner = await connect(app);
   host.send({ t: 'create' }); const room = await host.next() as { t: 'room'; code: string };

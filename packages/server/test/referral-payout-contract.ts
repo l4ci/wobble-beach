@@ -28,8 +28,6 @@ export function referralPayoutContract(name: string, make: () => Promise<PayoutR
   contractSuite(`1820 ${name} referral payout fence and booking time`, () => {
     async function setup() {
       const { store, auth, setClock } = await make();
-      store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
-      if (auth.memoryDeletion) store.deletions.bindAuth?.(auth.memoryDeletion);
       await store.cutover.open(T0 - 10_000);
       let serial = 0, tickets = 0;
       const devices = new Map<string, string>();
