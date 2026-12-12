@@ -1,10 +1,9 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resimulate, type QuestState } from '@wobble/shared/match';
 import type { MatchDeclared, VerifiedResult } from '@wobble/shared';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { questCreditOf, questDocsOf } from '../src/quest-ledger';
 import type { StoredTicket } from '../src/match-store';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
@@ -13,7 +12,7 @@ import { questLedgerContract } from './quest-ledger-contract';
 import { ZONE, profileBody, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) on the memory store; the PostgreSQL half is quest-ledger.int.test.ts.
-questLedgerContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+questLedgerContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
@@ -21,7 +20,8 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 describe('server quests: the verified result of a played log', () => {
   it('carries the ball touches of the game over, which the touches quest counts', async () => {
     let now = 10_000_000;
-    const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now), fx = fixtureOf('bot-hard-win');
+    const { store, auth: authStore } = memoryWorld(() => now);
+    const auth = authDeps(authStore, () => now), fx = fixtureOf('bot-hard-win');
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'quest-touches');

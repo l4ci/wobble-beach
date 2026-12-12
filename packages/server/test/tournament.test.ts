@@ -1,5 +1,4 @@
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { accountHarness } from './account-saves-contract';
 import { it, expect } from 'vitest';
 import { localSidesContract, tournamentContract } from './tournament-contract';
@@ -7,7 +6,7 @@ import { limits, ticket } from './ledger-contract';
 import { withDocs } from './achievement-claims-contract';
 
 // Local tickets with a profile on side 1 and the tournament podium (#1346 slice 3) on the memory store.
-const make = () => accountHarness(memoryStore(), memoryAuthStore());
+const make = () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); };
 localSidesContract('memory', make);
 tournamentContract('memory', make);
 

@@ -1,9 +1,8 @@
+import { memoryWorld } from '../../../packages/server/src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
 import { buildApp } from '../../../packages/server/src/app';
-import { memoryStore } from '../../../packages/server/src/memory-store';
-import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { memoryVisitStore } from '../../../packages/server/src/visit-store';
 import { loadAuthPolicy } from '../../../packages/server/src/auth-config';
 import { accountRequestsFor } from '../../../src/app/account-request';
@@ -29,7 +28,7 @@ const replay = (id: string) => encodeReplay({ seed: 1, rules: { mode: '2p', cust
 /** A signed-in admin with 20 account replays on a server with the default per-session budget, driven by the client's own modules. */
 async function signedInAdmin() {
   let now = Date.UTC(2026, 10, 3), token = '', cookie = '';
-  const store = memoryStore(() => now), auth = memoryAuthStore(id => store.admin.linkedDevices(id));
+  const { store, auth } = memoryWorld(() => now);
   const policy = loadAuthPolicy({});
   const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), cloudReady: () => true, visits: { store: memoryVisitStore() }, now: () => now,
     auth: { store: auth, policy, mailer: { async sendLogin(_email, link) { token = link.split('=')[1]!.split('&')[0]!; } } } });

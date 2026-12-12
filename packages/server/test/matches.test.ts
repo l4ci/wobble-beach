@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared';
 import { CAREER, type CareerOpponent } from '../../../src/data/career';
@@ -5,8 +6,6 @@ import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@
 import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { matchDigest } from '../src/match-digest';
 import { issuedRow, type CommitResult } from '../src/match-store';
 import type { RatingChange } from '../src/rating';
@@ -21,7 +20,8 @@ type Matches = NonNullable<AppDeps['matches']>;
 
 async function setup(matches: Partial<Matches> | null = {}) {
   let now = 10_000_000, seed = 1, resimCalls = 0, digestCalls = 0, stall = false;
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const resimulate: NonNullable<Matches['resimulate']> = (head, frames) => {
     resimCalls++;
     const real = startResimulation(head, frames);

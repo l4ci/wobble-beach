@@ -3,10 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { buildApp } from './app';
 import { loadLimits, loadPort, loadTurnConfig } from './config';
 import { parseTrustProxy } from './client-ip';
-import { memoryStore } from './memory-store';
+import { memoryWorld } from './memory-world';
 
 const app = await buildApp({
-  store: memoryStore(),
+  store: memoryWorld().store,
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),

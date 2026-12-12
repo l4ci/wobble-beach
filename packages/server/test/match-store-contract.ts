@@ -338,7 +338,6 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
 
     it('2106 the sweep leaves a due ticket with a seat inside a pending deletion open and settles the others', async () => {
       const f = await make(), m = f.store.matches;
-      if (f.auth.memoryDeletion) f.store.deletions.bindAuth?.(f.auth.memoryDeletion);
       const b = await f.other(), c = await secondOther(f);
       // Two due divergent tickets of the harness account: seat 1 of `pd1` is `b`, whose deletion halts after its fence; `pd2`'s is `c`.
       for (const [id, seat] of [['pd1', b], ['pd2', c]] as const) {

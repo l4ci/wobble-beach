@@ -1,9 +1,8 @@
+import { memoryWorld } from '../../../packages/server/src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { ROUTES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, routePath } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../../../packages/server/src/app';
-import { memoryStore } from '../../../packages/server/src/memory-store';
-import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
 import { DECLARED, authDeps, login, origin, type Account } from '../../../packages/server/test/match-http';
 import { createAppState } from '../../../src/game/state';
@@ -44,7 +43,8 @@ describe('a signed-in bot match on a server ticket', () => {
   it('plays on the ticket, uploads its log at game over and the server books one ledger row', async () => {
     let now = 10_000_000;
     const ledger = memoryLedgerStore();
-    const store = memoryStore(() => now, ledger), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld(() => now, ledger);
+    const auth = authDeps(authStore, () => now);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'solo');

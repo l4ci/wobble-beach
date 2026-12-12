@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -5,9 +6,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isReferralInvitationReply, isReferralsReply } from '@wobble/shared';
 import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
 import { memoryLedgerStore } from '../src/ledger';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
@@ -25,7 +24,7 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
   const dir = await mkdtemp(join(tmpdir(), 'wobble-referral-')); const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
   let now = Date.UTC(2026, 10, 3), tickets = 0; const links: string[] = [];
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { referral: { config } }, { economyLive: true }), auth = memoryAuthStore();
+  const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: { config } }, { economyLive: true });
   await store.cutover.open(now - 10_000);
   const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), deletion: { journalPath }, now: () => now,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });

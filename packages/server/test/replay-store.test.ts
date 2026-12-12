@@ -1,10 +1,10 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, expect, it, vi } from 'vitest';
 import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { purgeOnStart, startReplayPurge } from '../src/replay-store';
 import { accountHarness } from './account-saves-contract';
 import { replayStoreContract } from './replay-store-contract';
-replayStoreContract('memory',()=>accountHarness(memoryStore(),memoryAuthStore()));
+replayStoreContract('memory',() => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });
 afterEach(()=>vi.useRealTimers());
 it('runs purge hourly, reports failures, and stops the timer on close',async()=>{
  vi.useFakeTimers();const store=memoryStore().replays;const purge=vi.spyOn(store,'purgeExpired').mockRejectedValueOnce(new Error('database offline')).mockResolvedValue();const failed=vi.fn();

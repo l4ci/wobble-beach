@@ -10,7 +10,6 @@ export async function accountHarness(store:DocStore,auth:AuthStore) {
  await auth.issue({hash:'grant-one',email:'one@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);
  const a=(await auth.redeem('grant-one',{hash:'session-one',csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
  const proof:AccountProof={accountId:a.accountId,sessionHash:'session-one',now:()=>now};
- store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
  const device=await store.createDevice('device-one');
  const other=async()=>{
   await auth.issue({hash:'grant-other',email:'other@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);

@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES, isAccountRating, isMatchTicketStatus, routePath, type VerifiedResult } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { eloStep, type MemoryRatings, type RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
@@ -17,7 +16,7 @@ const breakRating = (fault: () => Error) => async (f: Awaited<ReturnType<typeof 
     rate(t, result, at);
   });
 };
-const make = () => accountHarness(memoryStore(), memoryAuthStore());
+const make = () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); };
 ratingContract('memory', make, breakRating(() => new RangeError('poisoned rating')), { make, cut: (f, accountId, fault) => breakRating(fault)(f, accountId) });
 
 describe('1331 Elo step (D5: start 1000, K 40 for the first 10 games, then 20)', () => {
@@ -55,7 +54,8 @@ describe('1331 GET /account/rating', () => {
   afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
   it('AC-3 answers the same rating on two devices of one account; unrated reads { rating: null }; no session is 401', async () => {
-    const store = memoryStore(), auth = authDeps(memoryAuthStore());
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore);
     const app = await buildApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const phone = await login(app, store, auth.token, 'rated'), laptop = await login(app, store, auth.token, 'rated');
@@ -97,7 +97,8 @@ describe('1424 the seat\'s rating step on a ranked ticket\'s status', () => {
   afterEach(async () => { vi.restoreAllMocks(); for (const close of closers.splice(0)) await close(); });
 
   it('AC-1/AC-3 each seat reads its own before/after; first game, provisional, held, unranked and pending each read as their own', async () => {
-    const store = memoryStore(), auth = authDeps(memoryAuthStore());
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore);
     const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const winner = await login(app, store, auth.token, 'winner'), loser = await login(app, store, auth.token, 'loser');
