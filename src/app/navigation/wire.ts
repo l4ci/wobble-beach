@@ -1,5 +1,7 @@
 import { createUrlNavigation } from './url-navigation';
+import { holdUiSounds, releaseUiSounds } from '../../audio/ui-sounds';
 import { createScreenRoutes } from './screen-routes';
+import { wardrobeStartTab } from '../../ui/screens/inventory-model';
 import { roomCodeForAddress, updateRoomAddress } from '../room-url';
 import { closeParent } from '../close-parent';
 import { bindReplayLinks } from '../replay-links';
@@ -79,7 +81,7 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
   h.navigationSlot.bind(createUrlNavigation({
     location, history, language: lang => h.setLanguage.applyFromUrl(lang),
     route: () => h.dest.pendingAdmin ? '/admin' : context.routes.route(), apply: (url, source) => applyDestination(context, url, source), beforeIntake: (url, source) => beforeIntake(context, url, source), identity: () => S.matchIdentity,
-    requiresLeave: context.routes.requiresLeave, pause: () => h.session.pauseGame('menu'),
+    requiresLeave: context.routes.requiresLeave, pause: () => h.session.pauseGame('menu'), traverse: holdUiSounds,
     confirmLeave: resolve => context.confirmLeave(leave => { if (!leave) h.dest.pendingSharedReplay = null; resolve(leave); }),
     leave: () => { h.dest.pendingDestination = null; h.dest.offeredRoom = null; h.uiCtx.actions.online.leave(); h.session.toMainMenu(); },
   }));
@@ -98,7 +100,9 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     onlineStatus: h.onlineStatus,
     openQuests: from => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests')),
     focusQuests: from => $(from === 'pause' ? 'p-quests' : 'm-quests').focus(),
-    openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
+    openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
+    wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
+    openReplays: h.screenNav.openReplays,
     openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
@@ -233,7 +237,7 @@ export function bindNavigationEvents(h: NavigationContext): void {
   h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
   // Browser back or forward drops a live start that waits for its ticket (#1540): the screen it leads to is the one that stays.
-  addEventListener('popstate', () => { h.session.cancelStart(); navigation.intake(); });
+  addEventListener('popstate', () => { h.session.cancelStart(); navigation.intake(); releaseUiSounds(); });
   addEventListener('hashchange', () => { h.session.cancelStart(); navigation.intake(); });
   const backButtons = historyBackSelector();
   document.addEventListener('click', event => onBackClick(h, event, backButtons), true);

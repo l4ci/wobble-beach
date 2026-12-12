@@ -18,6 +18,9 @@ export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea
 /** Sound after a point and at set/match end (#465); `whistle` is the referee whistle, the long-standing default. */
 export type PointSoundStyle = 'whistle' | 'bell' | 'bubup';
 export const POINT_SOUND_STYLES: readonly PointSoundStyle[] = ['whistle', 'bell', 'bubup'];
+/** Settings that live in the audio module, not on the session: mute and the three volumes. */
+export const AUDIO_FIELDS = ['muted', 'volume', 'uiVolume', 'musicVolume'] as const;
+export type AudioField = typeof AUDIO_FIELDS[number];
 
 /** Count ties use this order; Bot and Online are also the empty-history fallbacks. */
 /** Appended modes keep old saves valid: the codec reads a missing counter as 0 (`career`, #1839). */
@@ -36,6 +39,10 @@ export interface Settings {
   muted: boolean;
   /** Effects volume, integer 0..MAX_VOLUME. */
   volume: number;
+  /** Menu sound volume (#2299), integer 0..MAX_VOLUME. */
+  uiVolume: number;
+  /** Menu music volume (#2315), integer 0..MAX_VOLUME; zero plays no music. */
+  musicVolume: number;
   /** Device-wide style of the point/set-end sound. */
   pointSound: PointSoundStyle;
   vibration: boolean;
@@ -47,10 +54,8 @@ export interface Settings {
   touchAutoHide: boolean;
   /** Device-wide tilt sensitivity (1–10); 5 keeps the previous curve. */
   tiltSensitivity: number;
-  /** Purist mode (#81): hides skins, shop, inventory, achievements and progress locally; values keep counting. */
+  /** Purist mode (#81): hides skins, inventory, achievements and progress locally; values keep counting. */
   purist: boolean;
-  /** Shop (#1967): show owned cards (complete sets, fully bought parts); off hides them. Device-local like the other settings. */
-  showOwnedInShop: boolean;
   /** Last main-menu account reminder, milliseconds since epoch; 0 = never shown. */
   accountNudgeLastShown: number;
   /** The one-time page-fullscreen offer was shown on this device; absent until then, never synced. */

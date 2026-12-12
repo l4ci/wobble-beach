@@ -11,7 +11,7 @@ describe('close X (#1112)', () => {
     expect(closeButton('x-back', 'screens.common.close')).toBe('<button id="x-back" class="pclose" type="button"><span class="x-label" data-i18n="screens.common.close"></span></button>');
   });
   it('every card screen registers the back button the X takes over', () => {
-    for (const screen of ['m-stats', 'm-settings', 'm-shop', 'm-replays', 'm-credits', 'm-quests-screen', 'm-news', 'm-profile', 'm-admin', 'm-notfound', 'm-pause'] as const) {
+    for (const screen of ['m-stats', 'm-settings', 'm-replays', 'm-credits', 'm-quests-screen', 'm-news', 'm-profile', 'm-admin', 'm-notfound', 'm-pause'] as const) {
       expect(screenMeta(screen).backButton, screen).toBeTruthy();
     }
   });

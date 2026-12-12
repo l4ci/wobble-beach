@@ -74,9 +74,8 @@ then compares four representative poses per direction against `heron-poses-<proj
 size against the daytime sky, with separate output paths for projects, repeats and retries.
 
 `main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
-mouse, touch and keyboard, and the hidden Shop entry across settings changes and menu returns. It also buys,
-previews and equips through Inventory. The `shop` pixel scenarios invoke the hidden dock entry's handler
-programmatically so the retained Shop still has visual coverage (#243).
+mouse, touch and keyboard, and the absence of the removed shop entry across settings changes and menu returns. It also buys,
+previews and equips through Wardrobe. The wardrobe New, season and Sets scenarios cover the showcases opened by the gold chip.
 
 Pixel comparisons cover animation end states: finite CSS animations jump to their end and infinite ones
 freeze at t=0. `ui-polish.spec.ts` separately checks mode-card transition interruption, the 150ms
@@ -184,19 +183,20 @@ on both real peers through delayed input, pause, resume and the next-set transit
 
 A full-frame capture protects a small icon weakly: PR #1222 swapped six shop category icons and still passed at ratio 0.000988 (limit 0.001). A scenario with `crop: '<selector>'` reuses a base scenario's state and compares only that element (`crop-*` names, own refs, no control-size walk). `cropOf(base, name, selector)` in `scenarios.ts` builds one. Tolerance and the 300-pixel cluster limit are the same as for full frames.
 
+The wrong-icon ratios below were measured when these crops were introduced. The retired shop category crop is now `crop-wardrobe-showcase-tabs*` on the New wardrobe.
+
 | Surface | Crop | Base | Wrong icon (desktop ratio) |
 |---|---|---|---|
-| Shop category row | `#shop-cats` | `shop` | 0.002877 |
 | Wardrobe category row | `#inv-cats` | `inventory` | 0.005701 |
 | Lock mark | `.inv-lock` | `inventory-hats` | 0.096552 |
 | Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
 | Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |
-| Toast icon | `#toast .toast-item .ic` | shop purchase (own run) | 0.347578 |
+| Toast icon | `#toast .toast-item .ic` | wardrobe purchase (own run) | 0.347578 |
 | Home bottom bar (mode buttons) | `.home-quick [data-quick]` | `main-menu` | 0.020736 |
 | Home side rail (news, replays) | `.home-rail` | `main-menu` | 0.020399 |
 
 Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.
 
-The `shop-season-winter-*`, `shop-sets-*` and `inventory-sets-*` scenarios cover the single season countdown and dressed set thumbnails at item-tile size (#1817, #1816).
+The `wardrobe-season-winter-*`, `wardrobe-showcase-sets-*` and `inventory-sets-*` scenarios cover the single season countdown and dressed set thumbnails at item-tile size (#1817, #1816).
 
 The `wardrobe-snowman-*` scenarios cover the five-part Snowman card, including the snow colour and snowball (#1884).

@@ -462,10 +462,10 @@ const expectAwardsClearOfButtons = async (page: Page) => {
   if (r.btnBottom > r.vh) throw new Error('Buttons extend beyond the viewport');
 };
 
-const openShop = async (page: Page) => {
-  await click(page, '#m-shop1');
-  await tick(page, 2);
-  await expectShown(page, '#m-shop');
+const openShowcase = async (page: Page) => {
+  await click(page, '#m-gold');
+  await settleMenuScene(page);
+  await expectShown(page, '#m-inventory');
 };
 
 type SkinSel = { id: string; parts: string[] };
@@ -1374,6 +1374,15 @@ export const SCENARIOS: Scenario[] = [
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `wardrobe-new-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    run: async page => {
+      await click(page, '#m-gold');
+      await settleMenuScene(page);
+      await click(page, '.inv-main[data-part="sellerhat"]');
+      await tick(page, 2);
+    },
+  })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
@@ -1452,14 +1461,14 @@ export const SCENARIOS: Scenario[] = [
     await settleMenuScene(page);
   } },
   ...(['desktop', 'mobile'] as const).flatMap(viewport => [
-    { name: `shop-season-winter-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
-      await openShop(page);
-      await click(page, '#shop-cats [data-chip="seasonal:winter"]');
+    { name: `wardrobe-season-winter-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await openShowcase(page);
+      await click(page, '#inv-cats [data-chip="seasonal:winter"]');
       await tick(page, 2);
     } },
-    { name: `shop-sets-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
-      await openShop(page);
-      await click(page, '#shop-cats [data-chip="sets"]');
+    { name: `wardrobe-showcase-sets-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+      await openShowcase(page);
+      await click(page, '#inv-cats [data-chip="sets"]');
       await tick(page, 2);
     } },
     { name: `wardrobe-snowman-${viewport}`, preset: 'playerSnowman', viewport, compare: 'ref' as const, run: async (page: Page) => {
@@ -1473,8 +1482,6 @@ export const SCENARIOS: Scenario[] = [
       await settleMenuScene(page);
     } },
   ]),
-  { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
-  { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];
@@ -1489,7 +1496,7 @@ const cropOf = (base: string, name: string, crop: string): Scenario => {
   if (!b || b.sameAs || b.crop) throw new Error(`cropOf: '${base}' is not a full-frame scenario that owns its ref`);
   return { ...b, name, crop };
 };
-/** A colour bought in the wardrobe: the shop lists only New, Seasonal and Sets (#1684), and New changes with every catalog drop. */
+/** A permanent colour bought in its wardrobe category; independent of the newest release. */
 const wardrobeBuyToast = async (page: Page) => {
   await click(page, '#m-inv1'); await settleMenuScene(page);
   await click(page, '[data-chip="color"]');
@@ -1516,8 +1523,8 @@ const botWinAwards = async (page: Page) => {
 SCENARIOS.push(
   { name: 'crop-award-streak', preset: 'player', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
   { name: 'crop-award-streak-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
-  cropOf('shop', 'crop-shop-categories', '#shop-cats'),
-  cropOf('shop-mobile', 'crop-shop-categories-mobile', '#shop-cats'),
+  cropOf('wardrobe-new-desktop', 'crop-wardrobe-showcase-tabs', '#inv-cats'),
+  cropOf('wardrobe-new-mobile', 'crop-wardrobe-showcase-tabs-mobile', '#inv-cats'),
   cropOf('inventory', 'crop-wardrobe-categories', '#inv-cats'),
   cropOf('inventory-mobile', 'crop-wardrobe-categories-mobile', '#inv-cats'),
   cropOf('inventory-hats', 'crop-wardrobe-lock', '.inv-lock'),

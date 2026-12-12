@@ -44,7 +44,7 @@ export const registry: LibraryCase[] = [
      obligations: ['The ball in play and the menu ball are canvas compositions and not part of this frame.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
     async mount({ card }) {
       const [{ BALL_ITEMS }, { BALL_STYLES, ballThumb }, { itemLabel }] = await Promise.all([
-        import('../../../src/data/balls'), import('../../../src/render/ball-styles'), import('../../../src/ui/screens/shop'),
+        import('../../../src/data/balls'), import('../../../src/render/ball-styles'), import('../../../src/ui/item-label'),
       ]);
       const root = specimen(card, 'BALL_IDS');
       const host = document.createElement('div'); host.className = 'row'; host.style.flexWrap = 'wrap'; root.append(host);
@@ -58,7 +58,7 @@ export const registry: LibraryCase[] = [
   {
     ...meta, ...decl('registry-items'), title: 'Registry · wardrobe items and hair tints', group: 'Controls', owners: ['registry'],
     description: `Every ITEMS id (literal heads plus the flatMap/spread producers) and the hair tint variants. ${NOTE} Producers are listed as computed-producers because the AST cannot enumerate them.`,
-    sources: [{ file: 'src/data/items.ts', symbol: 'ITEMS / FREE_ITEMS' }, { file: 'src/data/colors.ts', symbol: 'HAIR_TINTS / HAIR_BASE' }, { file: 'src/ui/screens/shop.ts', symbol: 'itemLabel' }],
+    sources: [{ file: 'src/data/items.ts', symbol: 'ITEMS / FREE_ITEMS' }, { file: 'src/data/colors.ts', symbol: 'HAIR_TINTS / HAIR_BASE' }, { file: 'src/ui/item-label.ts', symbol: 'itemLabel' }],
 
     obligations: ['Item thumbnails use the skin renderer inside the wardrobe case; here each item is a labelled tile with its tint.'],
     capabilities: 'Live ITEMS registry and production labels.',
@@ -69,7 +69,7 @@ export const registry: LibraryCase[] = [
     ],
     async mount({ card }) {
       const [{ ITEMS: LIVE_ITEMS }, { HAIR_BASE, HAIR_TINTS: LIVE_TINTS }, { itemLabel }] = await Promise.all([
-        import('../../../src/data/items'), import('../../../src/data/colors'), import('../../../src/ui/screens/shop'),
+        import('../../../src/data/items'), import('../../../src/data/colors'), import('../../../src/ui/item-label'),
       ]);
       const root = specimen(card, 'ITEMS');
       html(root, `<p data-registry-state="computed-producers">${LIVE_ITEMS.length} items from literal heads plus partItems()/flatMap producers.</p>`);

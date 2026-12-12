@@ -1,16 +1,17 @@
 import * as sfx from '../../src/audio/sfx';
 import { gameSounds } from '../../src/audio/game-sounds';
+import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
 
 /** One sound the page plays. `play` calls the game's own audio code; no synthesis value is copied here. */
 export interface SoundEntry {
   /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
   code: string;
-  group: 'ball' | 'rally' | 'point' | 'end' | 'scenery';
+  group: 'ball' | 'rally' | 'point' | 'end' | 'ui' | 'scenery';
   label: string;
   /** When the game plays it. */
   when: string;
-  /** Audio exports this entry exercises, as `gameSounds.<name>` or `sfx.<name>`. */
+  /** Audio exports this entry exercises, as `gameSounds.<name>`, `sfx.<name>` or `uiSounds.<name>` (a key of `UI_RECIPES`). */
   uses: string[];
   play: () => void;
 }
@@ -25,6 +26,17 @@ const scenery = (code: string, label: string, when: string, name: keyof typeof s
   code: `scenery.${code}`, group: 'scenery', label, when, uses: [`sfx.${name}`], play: sfx[name] as () => void,
 });
 const HIT = ['gameSounds.hitSound', 'sfx.thump'];
+/** Menu sounds (#2299), on their own volume; `when` names what plays each one in the game. */
+const UI_WHEN: Record<UiSound, [string, string]> = {
+  tap: ['Button press', 'The player presses any menu button, link, switch or chip (one delegated listener).'],
+  tab: ['Tab change', 'The player changes the tab of a tab row, by click or arrow key.'],
+  open: ['Panel open', 'A menu panel or a modal dialog opens; matched with the close, fits the 200 ms opening.'],
+  close: ['Panel close', 'A menu panel or a modal dialog closes; the falling twin of the open sound, fits the 150 ms closing.'],
+  equip: ['Equip', 'The player wears an item, a set or a random pick in the wardrobe.'],
+  purchase: ['Purchase', 'A purchase in the shop is booked.'],
+  error: ['Error', 'A warning toast shows: a refused or failed purchase, a load error.'],
+};
+const ui = (kind: UiSound): SoundEntry => ({ code: `ui.${kind}`, group: 'ui', label: UI_WHEN[kind][0], when: UI_WHEN[kind][1], uses: [`uiSounds.${kind}`], play: () => playUiSound(kind) });
 const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle', bell: 'bell', bubup: 'two-note bu-bup' };
 
 export const SOUNDS: SoundEntry[] = [
@@ -46,6 +58,7 @@ export const SOUNDS: SoundEntry[] = [
     code: `end.${style}`, group: 'end', label: `Set or match end, ${STYLE_LABEL[style]}`, when: `A set or match ends, with the point sound set to ${style}.`,
     uses: ['gameSounds.matchEndSound', ...(style === 'whistle' ? ['sfx.jingle'] : [])], play: () => gameSounds.matchEndSound(style),
   })),
+  ...(Object.keys(UI_RECIPES) as UiSound[]).map(ui),
   scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
   scenery('splash', 'Splash', 'The player taps the sea.', 'splash'),
   scenery('sun', 'Sun ding', 'The player taps the sun.', 'sunDing'),
@@ -81,10 +94,11 @@ export function sequenceSteps(seq: Sequence, style: PointSoundStyle): { at: numb
   return seq.steps.map(s => (s.code === 'point' || s.code === 'end' ? { at: s.at, code: `${s.code}.${style}` } : s));
 }
 
-/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` form. */
+/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` form. */
 export function liveSoundIds(): string[] {
   const ids = Object.keys(gameSounds).map(n => `gameSounds.${n}`);
   for (const [name, value] of Object.entries(sfx)) if (typeof value === 'function') ids.push(`sfx.${name}`);
+  for (const name of Object.keys(UI_RECIPES)) ids.push(`uiSounds.${name}`);
   return ids;
 }
 

@@ -6,7 +6,8 @@ import {
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
 import { postEntries, priorUnder, seatHeld, type LedgerEntry, type LedgerPost } from './ledger';
-import { holdsProfile, type StoredTicket } from './match-store';
+import { holdsProfile } from './account-save-view';
+import type { StoredTicket } from './match-store';
 import type { AccountProof } from './account-save-store';
 
 /**

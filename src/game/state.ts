@@ -25,7 +25,7 @@ import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
-import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
+import type { AudioField, Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
@@ -221,7 +221,7 @@ export type MatchVariant =
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
-export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat'> {
+export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   /** What this bot match plays instead of the ordinary settings (#1824): a weekly event or a career opponent, never both; never persisted. */
   matchVariant: MatchVariant | null;
   /**
@@ -246,7 +246,7 @@ export interface Session extends Omit<Settings, 'muted' | 'volume' | 'tourFormat
   replayPlayer: ReplayPlayer | null;
   /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
   viewZoomPreview: number | null;
-  // The stored fields come from `Settings`; `muted` and `volume` live in the audio module, `tourFormat` on `tour` (D28).
+  // The stored fields come from `Settings`; mute and the volumes (`AudioField`) live in the audio module, `tourFormat` on `tour` (D28).
   /** Player level per side, set at newGame from the side's profile; null = guest or bot. Not saved. */
   playerLevels: [number | null, number | null];
   /** Country code per side, captured like `playerLevels`; null = guest or bot. Not saved. */
@@ -305,7 +305,7 @@ export interface AppInit {
 
 export function createAppState({ rng, createFxState }: AppInit): AppState {
   const rand = () => rng.next();
-  const { muted: _muted, volume: _volume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
+  const { muted: _muted, volume: _volume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
     matchVariant: null, firstMatch: null,

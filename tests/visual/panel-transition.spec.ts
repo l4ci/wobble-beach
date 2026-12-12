@@ -7,8 +7,7 @@ import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 // #1116: the real panel plays its own 200 ms close, with animations ON here (the harness switches them off for pixel scenarios).
 // tests/ui-library/panel-transition.spec.ts reads the animation names, durations and reduced-motion variant in the library frame (chromium only);
-// this file covers the same panel in the real game and runs in webkit and the mobile projects too: Back goes through the history and the shop
-// thumbnails are canvases, and both differ per engine.
+// This file covers the real panel in WebKit and the mobile projects too: Back goes through browser history.
 test.use({ locale: 'en-US' });
 
 async function boot(page: Page) {
@@ -49,7 +48,7 @@ test('a tap on a control while the panel opens counts @desktop @mobile', async (
   await expect(page.locator('#m-credits')).toBeHidden();
 });
 
-type Closing = { box: number; pad: string; ribbon: string; cardDisplay: string; scrollTop: number; openCards: number; strict: number; inert: boolean; ink: number };
+type Closing = { box: number; pad: string; ribbon: string; cardDisplay: string; scrollTop: number; openCards: number; strict: number; inert: boolean };
 /**
  * Clicks `buttonId` and reads the panel in the task where `.is-closing` is set. Back goes through the history, so the close starts a moment
  * after the click; a MutationObserver sees it before its first frame.
@@ -63,12 +62,10 @@ const closeAndRead = (page: Page, buttonId: string) => page.evaluate(id => new P
     // The next frame callback runs after every microtask of the close (the title restore) and before the first paint.
     requestAnimationFrame(() => {
     const card = panel.querySelector<HTMLElement>(':scope > .cv[style*="display"]')!;
-    const thumb = card.querySelector<HTMLCanvasElement>('canvas[data-thumb]');
-    const ink = thumb ? thumb.getContext('2d')!.getImageData(0, 0, thumb.width, thumb.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 0 ? 1 : 0), 0) : -1;
     resolve({
       box: panel.offsetHeight, pad: getComputedStyle(panel).paddingTop, ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display,
       cardDisplay: getComputedStyle(card).display, scrollTop: card.scrollTop, openCards: document.querySelectorAll('.cv:not([hidden])').length,
-      strict: document.querySelectorAll('.cv:not([hidden]) > .pclose').length, inert: panel.inert && getComputedStyle(panel).pointerEvents === 'none', ink,
+      strict: document.querySelectorAll('.cv:not([hidden]) > .pclose').length, inert: panel.inert && getComputedStyle(panel).pointerEvents === 'none',
     });
     });
   }).observe(panel, { attributes: true, attributeFilter: ['class'] });
@@ -110,21 +107,6 @@ test('a scrolled card keeps its scroll position while it closes @desktop @mobile
   await expect(page.locator('#m-credits')).toBeHidden();
 });
 
-test('the shop thumbnails keep their pixels while the shop closes @desktop @mobile', async ({ page }) => {
-  await boot(page);
-  await press(page, 'm-shop1');   // the dock icon shows for a profile
-  await shown(page, 'm-shop');
-  await expect(page.locator('#shop-grid canvas[data-thumb]').first()).toBeAttached();
-  await finishAnimations(page);
-  const before = await page.evaluate(() => {
-    const thumb = document.querySelector<HTMLCanvasElement>('#shop-grid canvas[data-thumb]')!;
-    return thumb.getContext('2d')!.getImageData(0, 0, thumb.width, thumb.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 0 ? 1 : 0), 0);
-  });
-  expect(before, 'the thumbnail is painted').toBeGreaterThan(0);
-  const closing = await closeAndRead(page, 'shop-back');
-  expect(closing.ink, 'the canvas was neither copied nor redrawn: its pixels are unchanged while closing').toBe(before);
-});
-
 test('a card opened during a close opens clean on its settled box @desktop @mobile', async ({ page }) => {
   await boot(page);
   await press(page, 'm-news-icon');
@@ -158,12 +140,16 @@ const dimNow = (page: Page, kind: 'brand' | 'plain') => page.evaluate(k => {
   return Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
 }, kind);
 
-for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', '#/credits', 'm-credits', 'm-credits-back', 'brand'], ['plain (Shop)', 'm-shop1', 'm-shop', 'shop-back', 'plain']] as const) {
+for (const [name, open, shownId, back, kind] of [['home-backed (Credits)', '#/credits', 'm-credits', 'm-credits-back', 'brand'], ['plain (Career)', '#/career', 'm-career', 'career-back', 'plain']] as const) {
   test(`the dim of a ${name} card fades in and out at a fixed time @desktop @mobile`, async ({ page }) => {
     await boot(page);
     await holdFallback(page);   // the close is paused at 100 ms: no real timer may end it first
     await page.evaluate(async how => {
-      if (how === '#/credits') await (window as unknown as CreditsWindow).__openCredits(); else document.getElementById(how)!.click();
+      if (how === '#/credits') await (window as unknown as CreditsWindow).__openCredits();
+      else {
+        location.hash = how;
+        await new Promise<void>(resolve => { const check = (): void => { if (!document.getElementById('m-career')!.hidden) resolve(); else requestAnimationFrame(check); }; check(); });
+      }
       for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; }
     }, open);
     await shown(page, shownId);
@@ -361,8 +347,8 @@ test('the wardrobe closes without a panel close @desktop @mobile', async ({ page
 // The dim of a card that opens during a close starts from the level the closing dim reached; a link to another card must not restart it.
 test('a link from card to card keeps the carried dim level @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await press(page, 'm-shop1');
-  await shown(page, 'm-shop');
+  await page.evaluate(() => { location.hash = '#/career'; });
+  await shown(page, 'm-career');
   await finishAnimations(page);
   await holdFallback(page);
   const result = await page.evaluate(async () => {
@@ -373,7 +359,7 @@ test('a link from card to card keeps the carried dim level @desktop @mobile', as
       return scrim.content !== 'none' ? Number(scrim.opacity) : Number(getComputedStyle(menu).backgroundColor.match(/[\d.]+/g)![3] ?? 1) / 0.55;
     };
     const pauseAt100 = (): void => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = 100; } };
-    document.getElementById('shop-back')!.click();
+    document.getElementById('career-back')!.click();
     await wait(() => panel.classList.contains('is-closing'));
     pauseAt100();
     location.hash = '#/profile';   // a card opens during the close

@@ -1,7 +1,6 @@
 import { BLOB_R_LOW, W } from '../config/constants';
 import { clientToCanvas, view } from '../render/view';
 import { t } from '../i18n';
-import { beep } from '../audio/context';
 import { mousePlayer, pointerControlled } from './devices';
 import type { Sticks } from './stick';
 import { jumpAfterPointerRelease, mouseDragMoved, mouseTapJump, pauseAfterPointerUnlock, pointerPress, pointerReactionEnd, reactionAim, stickTapJump } from './pointer-model';
@@ -49,8 +48,6 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   const { stickMove, beginStick, stickRelease, pressJump, jumpFx } = st;
   const twoHumans = () => host.env.twoHumans();
   const mp0 = () => mousePlayer(host.env);
-
-  canvas.addEventListener('pointerdown', () => { beep(0.001, 0.01); });   // audio unlock
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;

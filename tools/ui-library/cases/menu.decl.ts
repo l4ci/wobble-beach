@@ -6,7 +6,7 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 export const order = 18;
 export const caseDecls = [
   kase('settings-input-bindings', ...BINDING_STATES),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'show-owned', 'show-owned-help', 'tab-input-bindings'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'),
   kase('settings-tilt-permission', 'tilt-permission'),
   kase('settings-paused-participants', 'paused-participants'),
   kase('settings-admin', 'admin'),

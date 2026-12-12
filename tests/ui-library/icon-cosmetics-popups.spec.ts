@@ -19,7 +19,7 @@ const cases = [
   ['wardrobe-colors', 'price:Pink', '.inv-lock svg'],
   ['wardrobe-random-ball', 'random-ball', '.inv-dice svg'],
   ['wardrobe-variant-bar', 'bar-level-lock', '#inv-vbar small svg'],
-  ['shop-featured-in-season', 'featured-tab', '#shop-cats .ci svg'],
+  ['wardrobe-new', 'new-first', '#inv-cats .ci svg'],
   ['game-over-awards', 'streak', '.awline.streak svg'],
   ...['text', 'achievement', 'warning', 'purchase', 'purchase-set', 'quest', 'needs-connection', 'stale-quote', 'out-of-season', 'not-booked'].map(kind => ['feedback-toast', `${kind}-toast`, '#toast .ic svg']),
 ];
@@ -35,7 +35,7 @@ for (const width of [1280, 390]) for (const daytime of ['noon', 'night'] as cons
       await assertIconBoxAndPaint(glyph);
       if (id === 'feedback-toast' && state === 'text-toast') await expect(glyph.locator('circle').first()).toHaveCSS('fill', 'rgb(143, 208, 255)');
     }
-    const content = page.locator(id === 'feedback-toast' ? '#toast' : id === 'game-over-awards' ? '#gameover' : id.startsWith('shop') ? '#m-shop' : '#m-inventory');
+    const content = page.locator(id === 'feedback-toast' ? '#toast' : id === 'game-over-awards' ? '#gameover' : '#m-inventory');
     expect(await content.innerText()).not.toMatch(/\p{Extended_Pictographic}/u);
     if (id === 'feedback-toast') {
       await expect(page.locator('#toast .toast-item')).toHaveAccessibleName(/Schließen/);

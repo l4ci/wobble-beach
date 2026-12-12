@@ -10,7 +10,7 @@ import {
   closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
 } from './quest-ledger';
 import { withAccountTransaction } from './pg-account-transaction';
-import { holdsProfile } from './match-store';
+import { holdsProfile } from './account-save-view';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */

@@ -38,7 +38,6 @@ const CARDS: Card[] = [
   { id: 'm-profile', open: byHash('#/profile'), x: 'pf-back', outside: true },
   { id: 'm-stats', open: byHash('#/profile/stats'), x: 'st-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
-  { id: 'm-shop', open: byClick('#m-shop1'), x: 'shop-back', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
   { id: 'm-replays', open: byHash('#/replays'), x: 'm-replays-back', outside: true },
   { id: 'm-news', open: byClick('#m-news-icon'), x: 'm-news-back', outside: true },
@@ -49,7 +48,7 @@ const PATHS = ['x', 'escape', 'outside', 'browser-back'] as const;
 
 for (const card of CARDS) {
   for (const path of PATHS) {
-    if ((path === 'outside' && !card.outside) || (path === 'browser-back' && ['m-quests-screen', 'm-shop'].includes(card.id))) continue;   // no history entry / no outside tap
+    if ((path === 'outside' && !card.outside) || (path === 'browser-back' && card.id === 'm-quests-screen')) continue;   // no history entry / no outside tap
     test(`${card.id} closes on the panel by ${path} @desktop @mobile`, async ({ page }) => {
       await (card.boot ?? boot)(page);
       await expectBooted(page);

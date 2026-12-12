@@ -23,7 +23,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The real AppState, a MemoryRepository and real persistence stand in for the browser host; only the DOM-bound leaves are mocked.
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
@@ -912,10 +911,10 @@ describe('273 ball equipment authority', () => {
     expect((await repo.loadStats(p.id)).gold).toBe(310);
   });
 
-  it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
+  it('shows purchase and failure feedback from the wardrobe', () => {
     const p = create(); S.stats[p.id].gold = 125; S.stats[p.id].goldEarned = 125;
     vi.mocked(toast).mockClear();
-    vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), shop: false, inventory: true });
+    vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), inventory: true });
     expect(buyItem('ball:white')).toBe(true);
     expect(buyItem('ball:white')).toBe(false);
     expect(buyItem('ball:donut')).toBe(false);

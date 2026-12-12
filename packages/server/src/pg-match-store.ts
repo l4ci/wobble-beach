@@ -11,6 +11,7 @@ import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
+import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
 import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
@@ -84,11 +85,11 @@ async function load(client: Client, id: string, lock: boolean): Promise<StoredTi
   return res.rows[0] ? rowTicket(res.rows[0]) : null;
 }
 
-/** Whether the account's stored collection holds a live (not tombstoned) profile document `id`. Read inside the caller's account transaction. */
+/** `holdsProfile` of `account-save-view` on the account's stored collection, in SQL. Read inside the caller's account transaction. */
 export async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
   const res = await client.query<{ ok: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
-      WHERE c.account_id=$1 AND d->>'key'=$2 AND jsonb_typeof(d->'body') <> 'null') AS ok`, [accountId, `profile:${id}`]);
+      WHERE c.account_id=$1 AND d->>'key'=$2 AND ${LIVE_PROFILE_DOC_SQL('d')}) AS ok`, [accountId, `profile:${id}`]);
   return res.rows[0]?.ok === true;
 }
 

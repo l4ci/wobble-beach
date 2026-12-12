@@ -157,10 +157,10 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expectBooted(page, '#m-onboard');
   const home = page.locator('#m-step1');
   // The Lobby home (#1126): icons in the bottom bar and the top-right rail; the bar entries show their label, the rail icons rely on a tooltip.
-  // The shop entry needs a profile (#1061), so a guest sees Umkleide, Spielen, Quests and Erfolge in the bar.
+  // Guests and players see Wardrobe, Play, Quests and Achievements in the dock.
   await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
-  await expect(page.locator('#m-shop1')).toBeHidden();   // guest: nothing to buy for
+  await expect(page.locator('#m-shop1')).toHaveCount(0);
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toContainText('Umkleide');   // the menu is still hidden behind onboarding, so the name is read below
   await expect(inventory).toHaveAttribute('aria-describedby', 'm-inv1-reason');
@@ -170,8 +170,8 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toHaveCount(0);   // the admin entry moved to Settings
-  await expect(page.locator('#m-shop1')).toBeVisible();
-  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(5);
+  await expect(page.locator('#m-shop1')).toHaveCount(0);
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expect(inventory).toHaveCSS('opacity', '1');
@@ -179,7 +179,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
   const names = async (labels: readonly string[]) => {
-    for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1'].entries()) {
+    for (const [index, id] of ['settings-button', 'm-inv1', 'm-replays1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
       await expect(button).toHaveAccessibleName(labels[index]!);
       // Icon-only buttons carry the name as aria-label; bar entries take it from their visible label.
@@ -187,18 +187,18 @@ test('home icon set inherits CSS color and keeps translated action names and sta
       await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
     }
-    await expect(page.locator('#m-shop1')).toBeVisible();
+    await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Umkleide', 'Shop', 'Replays', 'Erfolge']);
+  await names(['Einstellungen', 'Umkleide', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   // The language change unlocks the hidden polyglot achievement, so its tier gold is open to claim and the entry name carries the count (#1406).
-  await names(['Settings', 'Wardrobe', 'Shop', 'Replays', 'Achievements · 1 reward to claim']);
+  await names(['Settings', 'Wardrobe', 'Replays', 'Achievements · 1 reward to claim']);
   await expectIconTooltip(page, 'm-replays1', 'Replays');
 
-  // Exercise CSS inheritance on every painted shape, including the shop.
+  // Exercise CSS inheritance on every painted dock and rail shape.
   const icons = home.locator('nav.home-nav button, .home-rail button');
   await icons.evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
@@ -216,7 +216,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   }
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
-  // Tab order is DOM order: news and replays at the top (credits live in the settings, #1233); Umkleide, Shop, Spielen, Erfolge in the bar.
+  // Tab order is DOM order: news and replays at the top (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.locator('#m-news-icon').focus();
   for (const next of ['#m-replays1']) {
@@ -225,7 +225,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   }
   await inventory.focus();
   await page.keyboard.press(tab);
-  await expect(page.locator('#m-shop1')).toBeFocused();
+  await expect(page.locator('#m-playbig')).toBeFocused();
   await page.locator('#m-ach1').focus();
   await page.keyboard.press('Enter');
   await shown(page, '#m-stats');

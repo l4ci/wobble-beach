@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { claimEntry, claimOf, claimReceipt, decideClaim, type AchievementClaimStore } from './achievement-claims';
 import { withAccountTransaction } from './pg-account-transaction';
-import { holdsProfile } from './match-store';
+import { holdsProfile } from './account-save-view';
 import { priorUnder } from './ledger';
 import { priorEntryIn } from './pg-ledger';
 import { lockBalances, pgPostEntries, storedDocs } from './pg-quest-ledger';

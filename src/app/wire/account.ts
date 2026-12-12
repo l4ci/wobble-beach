@@ -79,7 +79,7 @@ interface AccountInputs {
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
-    shop: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    inventory: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     statsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     questScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
   };
@@ -175,7 +175,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // The numbers or the connection changed: every screen that shows them or disables a button for them repaints while open.
     const changed = (): void => {
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
-      for (const screen of [h.profileScreens.shop, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
+      for (const screen of [h.profileScreens.inventory, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
       // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.
       if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
     };

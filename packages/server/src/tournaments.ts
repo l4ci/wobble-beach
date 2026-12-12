@@ -5,7 +5,8 @@ import { winnerPathFits } from '@wobble/shared';
 import { ECONOMY_VERSION, podiumCounts, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
-import { holdsProfile, type MatchStore, type StoredTicket } from './match-store';
+import { holdsProfile } from './account-save-view';
+import type { MatchStore, StoredTicket } from './match-store';
 
 /**
  * The tournament podium on the server (#1346 T6, AC-7; the bracket is #1497): a signed-in player opens a bracket (format and size)

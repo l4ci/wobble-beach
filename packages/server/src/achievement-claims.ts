@@ -3,7 +3,7 @@ import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { postEntries, priorUnder, type LedgerEntry, type LedgerPost } from './ledger';
-import { holdsProfile } from './match-store';
+import { holdsProfile } from './account-save-view';
 import { baselineClaimed, reachedTier, type AchievementBaseline, type ProgressRow } from './achievement-progress';
 
 /**

@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
-import { liveProfiles, openingOf, type CutoverEpoch, type EconomyCutoverStore, type Opening } from './economy-cutover';
+import { liveProfiles } from './account-save-view';
+import { openingOf, type CutoverEpoch, type EconomyCutoverStore, type Opening } from './economy-cutover';
 import { freezeBaseline } from './pg-achievement-progress';
 import { closeQuestsAtOpening } from './pg-quest-ledger';
 import { withTransaction } from './pg-transaction';

@@ -31,8 +31,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Gold | Gold | Gold | The soft currency. Always lower case in running English ("{n} gold"). |
 | XP | XP | XP | Experience points. |
 | Level | Level | Level | Player level; short form "Lv" / "LV". |
-| Shop | Shop | Shop | Where gold buys cosmetics. |
-| Wardrobe | Umkleide | Wardrobe | Where cosmetics are put on the figure. |
+| Wardrobe | Umkleide | Wardrobe | Where cosmetics are bought and put on the figure. |
 | Inventory | Inventar | Inventory | Owned items. |
 | Cosmetic | Kosmetik | Cosmetic | An item that changes looks only. |
 | Achievements | Erfolge | Achievements | Badges with tiers. |

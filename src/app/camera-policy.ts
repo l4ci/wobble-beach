@@ -5,10 +5,10 @@ import type { HomeCamera } from './scene-interaction';
 export type CameraDecision = 'home' | 'court' | 'keep' | 'inherit';
 type CameraMode = Exclude<CameraDecision, 'inherit'>;
 
-/** Wardrobe/shop retain their existing camera; Credits inherits its opener. Home cards select the home scene explicitly. */
+/** The wardrobe retains its existing camera; Credits inherits its opener. Home cards select the home scene explicitly. */
 export function cameraDecision(id: ScreenId): CameraDecision {
   if (id === 'm-credits') return 'inherit';
-  if (id === 'm-inventory' || id === 'm-shop') return 'keep';
+  if (id === 'm-inventory') return 'keep';
   return screenMeta(id).zoom ? 'home' : 'court';
 }
 function modeFor(id: ScreenId | null, phase: string, inherited: CameraMode): CameraMode {

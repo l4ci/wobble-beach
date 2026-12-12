@@ -129,7 +129,6 @@ test('persisted replays open through the dock and survive reload with Back and E
   };
   await page.goto('/dist/index.html?wbdebug=1');
   await boot();
-  await expect(page.locator('#m-shop1')).toBeVisible();   // the seeded player profile unlocks the shop dock (#1061)
   await expect(page.locator('#m-replays1')).toHaveAccessibleName('Replays');
   await activate('#m-replays1');
   await assertList();

@@ -1,20 +1,21 @@
 import { defaultSettings } from '../storage/settings-codec';
-import type { Settings } from '../config/types';
+import { AUDIO_FIELDS, type AudioField, type Settings } from '../config/types';
 import type { AppState } from './state';
 
 /** The audio module's mutable state (audio/context `audio`); passed in to keep game/ free of audio imports. */
-export interface MuteFlag { muted: boolean; volume: number }
+export type MuteFlag = Pick<Settings, AudioField>;
+const isAudioField = (k: keyof Settings): k is AudioField => (AUDIO_FIELDS as readonly string[]).includes(k);
 
 /**
  * Collect/apply walk the field list of `defaultSettings()`. A field lives on the session under its own name;
- * only `muted` and `volume` (audio module), `tourFormat` (on `tour`) are placed elsewhere.
+ * only `AUDIO_FIELDS` (audio module) and `tourFormat` (on `tour`) are placed elsewhere.
  */
 const fields = (): (keyof Settings)[] => Object.keys(defaultSettings()) as (keyof Settings)[];
 
 export function collectSettings(app: AppState, audio: MuteFlag): Settings {
   const s = app.session as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const k of fields()) out[k] = k === 'muted' ? audio.muted : k === 'volume' ? audio.volume : k === 'tourFormat' ? app.session.tour.format : k === 'mode' && app.session.attract ? app.session.attract.prevMode : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' and the attract match's 'bots' are never saved
+  for (const k of fields()) out[k] = isAudioField(k) ? audio[k] : k === 'tourFormat' ? app.session.tour.format : k === 'mode' && app.session.attract ? app.session.attract.prevMode : k === 'mode' && app.session.mode === 'online' ? app.session.online.prevMode : structuredClone(s[k]);   // 'online' and the attract match's 'bots' are never saved
   return out as unknown as Settings;
 }
 
@@ -23,8 +24,7 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
   for (const k of fields()) {
     const v = st[k];
     if (k === 'inputPreferences' || k === 'bindings') s[k] = structuredClone(v);   // nested: a shallow assign would alias
-    else if (k === 'muted') audio.muted = st.muted;
-    else if (k === 'volume') audio.volume = st.volume;
+    else if (isAudioField(k)) (audio as Record<AudioField, unknown>)[k] = st[k];
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;
     else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: the objects are kept
     else if (typeof v === 'object' && v !== null) Object.assign(s[k] as object, v);   // fx, custom

@@ -133,19 +133,19 @@ test('registry selectors enumerate every live member', async ({ page }) => {
   }
 });
 
-test('home: guest locks the wardrobe entry and hides the shop and gold, a profile unlocks both, the event chip shows the event', async ({ page }) => {
+test('home: guest locks the wardrobe and hides gold, a profile unlocks them; shop is absent, the event chip shows the event', async ({ page }) => {
   let frame = await openCase(page, 'home-guest');
   // #m-step1 is a zero-height container in production (its children are positioned), so Playwright reports it hidden.
   await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
   await expect(frame.locator('#m-playbig')).toBeVisible();
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'true');
   await expect(frame.locator('#m-inv1')).toHaveClass(/\blocked\b/);
-  await expect(frame.locator('#m-shop1')).toBeHidden();
+  await expect(frame.locator('#m-shop1')).toHaveCount(0);
   await expect(frame.locator('#m-gold')).toBeHidden();
   frame = await openCase(page, 'home-profile');
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
   await expect(frame.locator('#m-inv1')).toBeVisible();
-  await expect(frame.locator('#m-shop1')).toBeVisible();   // the shop needs a profile (#1061)
+  await expect(frame.locator('#m-shop1')).toHaveCount(0);   // removed from every home state
   await expect(frame.locator('#m-gold')).toBeVisible();
   await expect(frame.locator('.home-quick [data-quick]')).toHaveCount(2);   // Gegen Bot and Online; 2 players and the tournament stay behind Spielen (#1126)
   frame = await openCase(page, 'home-event');
@@ -164,9 +164,9 @@ test('settings: the admin entry and the version number live in the settings (#11
   await expect(page.locator('#events')).toContainText('admin.open');
 });
 
-test('home: Purist hides the shop, inventory, replays and achievements docks and the account nudge', async ({ page }) => {
+test('home: Purist hides inventory, replays and achievements docks and the account nudge', async ({ page }) => {
   const frame = await openCase(page, 'home-purist');
-  for (const id of ['m-shop1', 'm-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
+  for (const id of ['m-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();
   await expect(frame.locator('#m-gold')).toBeHidden();
@@ -386,7 +386,7 @@ for (const viewport of ['844x390', '740x360', '640x360']) {
         }
       });
       await expect(frame.locator('.home-quick button')).toHaveCount(3);
-      for (const selector of ['#m-inv1', '#m-shop1', '#m-quests', '#m-ach1']) {
+      for (const selector of ['#m-inv1', '#m-quests', '#m-ach1']) {
         await expect(frame.locator(selector)).toHaveCSS('height', '48px');
       }
       await expect(frame.locator('#m-playbig')).toHaveCSS('height', '62px');
@@ -532,12 +532,13 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('shop: New is the default tab and the shop has no category tab (#1684)', async ({ page }) => {
-  const frame = await openCase(page, 'shop-featured-in-season');
-  await expect(frame.locator('#m-shop')).toBeVisible();
-  await expect(frame.locator('#shop-cats [data-chip="featured"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#shop-cats [data-chip]')).toHaveCount(2);   // December without the sets port: New and Seasonal
-  await expect(frame.locator('#shop-grid button.shopitem').first()).toBeVisible();
+test('wardrobe showcase New coexists with seasons, Sets and category tabs', async ({ page }) => {
+  const frame = await openCase(page, 'wardrobe-seasonal');
+  await frame.locator('#inv-cats [data-chip="featured"]').click();
+  await expect(frame.locator('#m-inventory')).toBeVisible();
+  await expect(frame.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
+  await expect(frame.locator('#inv-cats [data-chip="color"]')).toHaveCount(1);
 });
 
 test('credits: shared title, native anchors and branded background', async ({ page }) => {

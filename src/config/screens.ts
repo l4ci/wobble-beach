@@ -4,11 +4,11 @@ export interface ScreenMeta {
   readonly path?: string;
   /** Button that Esc clicks in this view. */
   readonly backButton?: string;
-  /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click (Shop: `route()` knows no address). */
+  /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click. */
   readonly directBack?: true;
   /** Card over the start screen: the logo stays visible behind the scrim (#454). */
   readonly brand?: true;
-  /** Selects the home camera in menus; wardrobe and shop keep their own target. */
+  /** Selects the home camera in menus; the wardrobe keeps its own target. */
   readonly zoom?: true;
   /** Settings gear visible, and an origin that Settings returns to. */
   readonly toolbar?: true;
@@ -48,7 +48,6 @@ const SCREEN_META = {
   'm-pause': { backButton: 'p-close', directBack: true },
   'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
-  'm-shop': { backButton: 'shop-back', directBack: true, zoom: true, rerender: true },
   'gameover': {},
   'online-end': {},
   'online-pause': {},

@@ -14,6 +14,8 @@ import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
 import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
+import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
+import type { ShopTabId } from '../../profile/shop';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 import { isPublicId } from '@wobble/shared/protocol';
@@ -43,6 +45,8 @@ interface RouteDeps {
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
   openInventory(): void;
+  openWardrobe(options: WardrobeOpenOptions): void;
+  wardrobeStartTab(): ShopTabId;
   openReplays(): void;
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
@@ -154,8 +158,13 @@ export function createScreenRoutes(d: RouteDeps) {
       });
       return;
     }
-    if (path === '/inventory') {
-      if (visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); } else unavailable();
+    // Old shop addresses canonicalize to /inventory through route(), like /account above.
+    if (path === '/inventory' || path === '/shop') {
+      if (visibleFeatures(s).inventory) {
+        d.menu.showContainer();
+        if (path === '/shop') d.openWardrobe({ tab: d.wardrobeStartTab() });
+        else d.openInventory();
+      } else unavailable();
       return;
     }
     if (path === '/replays' || path === '/replays/view') {

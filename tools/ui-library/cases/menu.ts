@@ -31,6 +31,12 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: variant, selector: '#m-settings #s-general #settings-legal a[target="_blank"]', role: 'link' }, // imprint and privacy (#1378)
     ...TAB_STATES.map(([state, tab]): StateExpectation => ({ state, selector: `#m-settings #settings-tab-${tab}[aria-selected=true]`, role: 'tab', act: () => (document.getElementById(`settings-tab-${tab}`) as HTMLButtonElement).click() })),
     ...TAB_STATES.map(([state, tab, probe]): StateExpectation => ({ state, selector: `#m-settings #s-${tab}:not([hidden]) ${probe}`, absent: '#s-general:not([hidden])' })),
+    // Music (#2315) and menu sound (#2299) volumes follow the effects volume: the same control, range and saving.
+    { state: 'tab-sound', selector: '#s-sound:not([hidden]) #settings-volume-row + #settings-music-volume-row + #settings-ui-volume-row' },
+    { state: 'tab-sound', selector: '#s-sound #l-music-volume', text: () => t('screens.settings.musicVolume') },
+    { state: 'tab-sound', selector: '#s-sound #l-ui-volume', text: () => t('screens.settings.uiVolume') },
+    { state: 'tab-sound', selector: '#s-sound #settings-music-volume[type=range][min="0"][max="10"]' },
+    { state: 'tab-sound', selector: '#s-sound #settings-ui-volume[type=range][min="0"][max="10"]' },
     { state: 'tab-display', selector: '#s-display #l-graphics', text: () => t('screens.settings.graphics') },
     { state: 'tab-display', selector: '#s-display #c-fx button.chip:nth-child(5):last-child' },
     { state: 'tab-display', selector: '#s-display #c-gimmicks button[role=switch]', role: 'switch' },
@@ -39,13 +45,6 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: 'purist-help', selector: '#m-settings #h-purist .helppanel:not([hidden])', role: 'tooltip', act: () => {
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
       if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
-    } },
-    // #1967: the shop's owned-items switch sits under Purist on General, off by default, with its own help.
-    { state: 'show-owned', selector: '#m-settings #s-general #c-show-owned button[role=switch][aria-checked=false]', role: 'switch', act: () => (document.getElementById('settings-tab-general') as HTMLButtonElement).click() },
-    { state: 'show-owned', selector: '#m-settings #s-general #l-show-owned', text: () => t('screens.settings.showOwned') },
-    { state: 'show-owned-help', selector: '#m-settings #h-show-owned .helppanel:not([hidden])', role: 'tooltip', act: () => {
-      (document.getElementById('settings-tab-general') as HTMLButtonElement).click();
-      if (document.querySelector('#h-show-owned .helpbtn[aria-expanded=false]')) (document.querySelector('#h-show-owned .helpbtn') as HTMLButtonElement).click();
     } },
     // The binding editor (#838) closes the Input tab, after the touch rows; a row waits for a key in the real owner.
     { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-tj ~ #r-ta ~ #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',

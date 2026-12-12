@@ -25,13 +25,13 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
 
 for (const [id, full, price, saving] of [['chef', 190, 152, 38], ['tourist', 260, 208, 52], ['surfer', 210, 168, 42], ['champion', 230, 184, 46]] as const) {
   test(`2316 ${id} set shows its repriced total and saving`, async ({ page }) => {
-    await openCase(page, 'shop-sets', { frame: true, query: 'state=set-price&verify=off' });
-    const card = page.locator(`.shop-set[data-part="set:${id}"]`);
-    await expect(card.locator('s.shop-set-full')).toHaveText(`${full} Gold`);
-    await expect(card.locator('.shop-price')).toContainText(String(price));
-    await card.click();
-    await expect(page.locator('#shop-foot .item-foot-price')).toContainText(String(price));
-    await expect(page.locator('#shop-foot')).toContainText(String(saving));
+    await openCase(page, 'wardrobe-sets-out-of-season', { frame: true, query: 'verify=off' });
+    const card = page.locator(`.inv-set[data-set="${id}"]`);
+    await expect(card.locator('.inv-set-prices s')).toHaveText(`${full} Gold`);
+    await expect(card.locator('.inv-set-prices > span')).toContainText(String(price));
+    await card.locator('button[data-buy-set]').click();
+    await expect(page.locator('#inv-foot .item-foot-price')).toContainText(String(price));
+    await expect(page.locator('#inv-foot .item-foot-save')).toContainText(String(saving));
   });
 }
 

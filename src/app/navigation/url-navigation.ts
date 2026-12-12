@@ -17,6 +17,8 @@ interface NavigationDeps {
   pause?(): void;
   confirmLeave?(resolve: (leave: boolean) => void): void;
   leave?(): void;
+  /** A screen Back is about to walk history; the step lands in a later popstate task. */
+  traverse?(): void;
 }
 interface Entry { v: 1; index: number; identity?: number | string | null }
 interface Destination { url: URL; index: number | null }
@@ -165,7 +167,7 @@ export function createUrlNavigation(d: NavigationDeps) {
     back(fallback: () => void, parent?: string): void {
       const target = parent === undefined ? index - 1 : Math.max(-1,
         ...Array.from(routes, ([known, route]) => known < index && route === parent ? known : -1));
-      if (target >= 0) d.history.go(target - index);
+      if (target >= 0) { d.traverse?.(); d.history.go(target - index); }
       else { suppressed(fallback); write(true); }
     },
     get applying() { return applying; },

@@ -131,6 +131,17 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
     return sameEventPlaylist(event, weeklyEventAt(now())) ? event : 'event-unavailable';
   }
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
+  /** The one pairing step of join, quick and ranked: seats `member` in the free `role` (its seat token already set), pairs and delists a room that is now full, and tells the member already waiting, if any. */
+  function enter(code: string, room: Room, role: SignalRole, member: Member, turnUser: string | undefined): { waiting: Member | null; ice?: IceServerEntry[] } {
+    const waiting = room.host ?? room.guest;
+    room[role] = member;
+    if (room.host && room.guest) { room.paired = true; room.pairedAt = now(); room.handshake = false; delist(code, room); }
+    roomOf.set(member, code);
+    room.lastActivity = now();
+    const waitingIce = waiting ? self.turn(waiting) : undefined;
+    waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
+    return { waiting, ice: self.turn(member, turnUser) };
+  }
 
   const self: Rooms = {
     create(member, card, turnUser, playlist) {
@@ -163,14 +174,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         if (room.turnUsers) delete room.turnUsers[role];
       }
       room.reserved = undefined;
-      const waiting = room.host ?? room.guest;
-      room[role] = member;
-      if (room.host && room.guest) { room.paired = true; room.pairedAt = now(); room.handshake = false; delist(code, room); }
-      roomOf.set(member, code);
-      room.lastActivity = now();
-      const waitingIce = waiting ? self.turn(waiting) : undefined;
-      waiting?.send({ t: 'peer-joined', ...metadata(room), ...(waitingIce ? { ice: waitingIce } : {}) });
-      const ice = self.turn(member, turnUser);
+      const { waiting, ice } = enter(code, room, role, member, turnUser);
       return { role, seat: room.seats[role], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
     },
     quick(member, build, owner, turnUser, playlist) {
@@ -182,17 +186,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const listed = queue.get(key);
       if (listed !== undefined) {
         const room = rooms.get(listed)!;
-        const host = room.host!;
-        room.guest = member;
-        room.paired = true;
-        room.pairedAt = now(); room.handshake = false;
         room.seats.guest = randomUUID();
-        roomOf.set(member, listed);
-        room.lastActivity = now();
-        delist(listed, room);
-        const hostIce = self.turn(host);
-        host.send({ t: 'peer-joined', ...metadata(room), ...(hostIce ? { ice: hostIce } : {}) });
-        const ice = self.turn(member, turnUser);
+        const { ice } = enter(listed, room, 'guest', member, turnUser);
         return { code: listed, ...metadata(room), role: 'guest', waiting: false, seat: room.seats.guest, ...(ice ? { ice } : {}) };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
@@ -214,17 +209,9 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (listed !== undefined) {
         const room = rooms.get(listed)!;
         const host = room.host!;
-        room.guest = member;
-        room.paired = true;
-        room.pairedAt = now(); room.handshake = false;
         room.seats.guest = randomUUID();
         (room.accounts ??= {}).guest = accountId;
-        roomOf.set(member, listed);
-        room.lastActivity = now();
-        delist(listed, room);
-        const hostIce = self.turn(host);
-        host.send({ t: 'peer-joined', ...(hostIce ? { ice: hostIce } : {}) });
-        const ice = self.turn(member, turnUser);
+        const { ice } = enter(listed, room, 'guest', member, turnUser);
         return { code: listed, role: 'guest', waiting: false, seat: room.seats.guest, host, ...(ice ? { ice } : {}) };
       }
       if (rankedQueue.size >= quickKeys) return { error: 'queue-full' };

@@ -6,9 +6,9 @@ import { expectBooted } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
-// Icon-only buttons carry a tooltip. The labelled dock buttons (Umkleide, Shop, Erfolge) show their name and have none since the Lobby home (#1126).
+// Icon-only buttons carry a tooltip. The labelled dock buttons (Umkleide, Erfolge) show their name and have none since the Lobby home (#1126).
 const icons = ['m-replays1', 'm-news-icon', 'settings-button'];
-const labelled = ['m-inv1', 'm-shop1', 'm-ach1'];
+const labelled = ['m-inv1', 'm-ach1'];
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -28,8 +28,6 @@ async function bounds(page: Page, button: Locator) {
 
 test('main icons: immediate hover, keyboard focus, names and viewport bounds @desktop @mobile', async ({ page, browserName }, info) => {
   await boot(page);
-  // The shop dock shows with the preset profile (#1061).
-  await expect(page.locator('#m-shop1')).toBeVisible();
   for (const id of labelled) {
     const button = page.locator(`#${id}`);
     await expect(button).toHaveAccessibleName(/\S/);

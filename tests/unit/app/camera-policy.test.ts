@@ -24,7 +24,7 @@ describe('screen → camera (seam: Router.onShow)', () => {
     expect(st.cur.zoom).toBeGreaterThan(1);   // the wardrobe keeps the zoom
   });
 
-  it.each(['m-shop', 'm-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
+  it.each(['m-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
     cameraForScreen(st, id);
@@ -45,7 +45,7 @@ const DECISIONS = {
   'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-player': 'court', 'm-onboard': 'court', 'm-inventory': 'keep',
   'm-credits': 'inherit', 'm-career': 'court', 'm-replays': 'home', 'm-replay-viewer': 'court', 'm-zoom': 'court',
   'm-profile': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
-  'm-shop': 'keep', 'gameover': 'court', 'online-end': 'court', 'online-pause': 'court', 'online-quick-bar': 'court', 'tour': 'court',
+  'gameover': 'court', 'online-end': 'court', 'online-pause': 'court', 'online-quick-bar': 'court', 'tour': 'court',
 } satisfies Record<ScreenId, 'home' | 'court' | 'keep' | 'inherit'>;
 
 it('pins the camera decision for every registered screen', () => {

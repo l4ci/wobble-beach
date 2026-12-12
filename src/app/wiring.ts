@@ -18,6 +18,7 @@ import type { InputGroup } from './wire/input';
 import type { OnlineGroup } from './wire/online';
 import type { NavigationGroup } from './navigation/wire';
 import type { AppCore } from './core';
+import { wireAudio } from './audio-wiring';
 
 /** What the bootstrap needs from the built game. */
 export interface Wired {
@@ -93,8 +94,11 @@ export function wire(core: AppCore): Wired {
   };
   const navigation = navigationSlot.bind(buildNavigation(h));
   bindNavigationEvents({ ...h, ...navigation });
+  // Page-wide audio (#2304, #2299, #2315): unlock on the first gesture, the press sound, the menu music once per tick.
+  const audio = wireAudio(document, core.host.S);
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
+    step: () => { h.frame.step(); audio.frame(); },
     openRoomLink: () => { h.navigation.start(); },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, dest, navigation: match.navigation }),
     sendReferral: () => { void account.referralOffer.start(); },

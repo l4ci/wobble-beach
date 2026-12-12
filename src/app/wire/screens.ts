@@ -28,7 +28,6 @@ import type { mountCareer } from '../../ui/screens/career';
 import { mountNotFound } from '../../ui/screens/not-found';
 import type { NewsHandle, NewsTexts } from '../../ui/screens/news';
 import type { mountInventory } from '../../ui/screens/inventory';
-import type { mountShop } from '../../ui/screens/shop';
 import type { mountAdmin } from '../../ui/screens/admin';
 import type { mountLeaderboard } from '../../ui/screens/leaderboard';
 import type { mountPlayer } from '../../ui/screens/player';
@@ -55,7 +54,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SHOP_DEF, STATS_DEF } from '../../ui/screens/defs';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -127,7 +126,6 @@ export interface ProfileScreens {
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   playerScreen: ReturnType<typeof mountPlayer>;
-  shop: ReturnType<typeof mountShop>;
   openReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
   lazy: Pick<LazyScreens, 'when' | 'warm' | 'preload'>;
@@ -184,7 +182,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   return { matchStatus, mainMenu, modeSelect, matchSetup, onlineLobby, onlineStatus, tournamentSetup, pauseMenu };
 }
 
-/** Profile area: the card screens in `#cardwrap` (profile, stats, shop, inventory, replays, settings, admin, news, credits). */
+/** Profile area: the card screens in `#cardwrap` (profile, stats, inventory, replays, settings, admin, news, credits). */
 export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { onAccountCloudChange, accountCloud, replayService } = h.core.host;
   // Card screens in #cardwrap (stays in index.html with .ptitle), then the body siblings after #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
@@ -212,7 +210,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   } });
   const news = lazy.screen<LazyNews>(NEWS_DEF, () => import('../../ui/screens/news').then(m => () => m.mountNews(cardwrap, uiCtx, texts)), { current: () => null }).handle;
   news.onChange = () => h.match.navigation.schedule();
-  // Wardrobe, shop and replay viewer draw any part (thumbnails, swatches, previews, stored looks): their module counts as
+  // Wardrobe and replay viewer draw any part (thumbnails, swatches, previews, stored looks): their module counts as
   // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
@@ -237,10 +235,9 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     h.account.saveConflictGate.check();
     if (accountCloud?.view.status === 'signed-out' && h.account.identity.view.session) void h.account.identity.refresh();
   });
-  const shop = lazy.screen(SHOP_DEF, () => withParts(import('../../ui/screens/shop')).then(m => () => m.mountShop(cardwrap, uiCtx)), {}).handle;
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, shop, openReplay, lazy };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, openReplay, lazy };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {
