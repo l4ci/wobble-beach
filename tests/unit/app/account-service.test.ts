@@ -38,6 +38,11 @@ describe('223 account identity service', () => {
     expect(requests[0]).toMatchObject({ method: 'POST', path: '/account/login', body: { email: 'a@example.com' }, auth: { session: 'none', device: 'none' } });
     expect(service.view).toMatchObject({ status: 'sent', session: null, busy: false });
   });
+  it('shows a server email rejection specifically and reads its error body', async () => {
+    const { service } = setup([reply({ error: 'email' }, 400)]);
+    await service.requestLink('player@example.com');
+    expect(service.view).toMatchObject({ status: 'email', session: null, busy: false });
+  });
   it('refresh never consumes a pending link; explicit confirmation alone supplies its token', async () => {
     const { service, requests } = setup([reply({}, 401), reply(identity)], 'secret');
     await service.refresh();

@@ -37,6 +37,8 @@ export const esAccount = {
   'account.status.save-choice-pending.hint': 'Termina de elegir el progreso que conservarás y luego cierra sesión.',
   'account.status.error': 'No ha funcionado',
   'account.status.error.hint': 'Inténtalo de nuevo o solicita otro enlace.',
+  "account.status.email": "Comprueba tu dirección de correo",
+  "account.status.email.hint": "Introduce una dirección como player@example.com.",
   'account.status.invalid-link': 'Enlace de acceso caducado',
   'account.status.invalid-link.hint': 'El enlace ha caducado o ya se ha usado. Solicita otro.',
   'account.status.wrong-browser': 'Abre el enlace en el navegador correcto',

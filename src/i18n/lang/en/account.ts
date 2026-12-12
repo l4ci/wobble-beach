@@ -34,6 +34,8 @@ export const enAccount = {
   "account.status.save-choice-pending.hint": "Finish the save choice, then sign out again.",
   "account.status.error": "That did not work",
   "account.status.error.hint": "Try again or request a new link.",
+  "account.status.email": "Check your email address",
+  "account.status.email.hint": "Enter an address such as player@example.com.",
   "account.status.invalid-link": "Sign-in link expired",
   "account.status.invalid-link.hint": "The link has expired or was already used. Request a new link.",
   "account.status.wrong-browser": "Open the link in the right browser",

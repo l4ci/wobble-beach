@@ -28,17 +28,21 @@ test('every account, admin, replay and online case renders and every declared st
   }
 });
 
-test('account: native email validity gates the request and a valid address is emitted once', async ({ page }) => {
+test('account: shared email validity gates the request and keeps rejected addresses', async ({ page }) => {
   const frame = await openCase(page, 'account-session', pristine);
   const email = frame.locator('#account-email');
-  await email.fill('not-an-email');
-  expect(await email.evaluate((input: HTMLInputElement) => input.validity.typeMismatch)).toBe(true);
-  await frame.locator('#account-send').click();
-  await expect(page.locator('#events li', { hasText: 'account.requestLink' })).toHaveCount(0);
+  for (const raw of ['not-an-email', 'player@localhost', 'a..b@example.com']) {
+    await email.fill(raw);
+    await frame.locator('#account-send').click();
+    await expect(page.locator('#events li', { hasText: 'account.requestLink' })).toHaveCount(0);
+    await expect(frame.locator('#account-status')).toContainText(deAccount['account.status.email']);
+    await expect(email).toHaveValue(raw);
+  }
   await email.fill('ada@example.test');
   await frame.locator('#account-send').click();
   await event(page, 'account.requestLink: "ada@example.test"');
-  await expect(email).toHaveValue('');
+  // The fixture only emits the request; it never reports a successful send.
+  await expect(email).toHaveValue('ada@example.test');
 });
 
 test('account: pending confirmation shows its own confirm action; busy locks every control', async ({ page }) => {

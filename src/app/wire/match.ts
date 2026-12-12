@@ -9,6 +9,7 @@ import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
+import { toastMatchStart } from '../../ui/components/match-start-notice';
 import { ruleChanges } from '../../ui/components/rule-pills';
 import { gameView } from '../game-view-load';
 import { loadFailed } from '../load-failed';
@@ -129,7 +130,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const session = createSessionFacade({
     tickets, seatProfile, live: liveSeat,
     // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
-    offlineStart: () => { if (liveSeat()) toast(t('screens.menu.offlineNoReward')); },
+    offlineStart: refusal => { if (liveSeat()) toastMatchStart(refusal); },
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.

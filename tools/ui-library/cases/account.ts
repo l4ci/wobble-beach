@@ -26,10 +26,10 @@ const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
 const account = (id: string, title: string, description: string, options: ServiceOptions, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], expectations, obligations: kontoObligations,
-  capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
+  capabilities: 'Real profile + Konto tab factories; email validity uses the shared account rule; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
-const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
+const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
 const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
 const SAVE_STATUSES = ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
 /** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */

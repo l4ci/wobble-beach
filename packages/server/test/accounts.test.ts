@@ -1,3 +1,5 @@
+import { EMAIL_SAMPLES } from '../../../tests/support/email-samples';
+import { normalizedEmail } from '@wobble/shared';
 import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +20,23 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   const submitCode=async(code:unknown,bound=requested,headers:Record<string,string>={})=>{const r=await app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});if(r.statusCode===200&&bound===requested)requested='';return r;};
   return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,now:()=>time,advance:(n:number)=>{time+=n;}};
 }
+describe('2216 shared email rule parity', () => {
+  it.each(EMAIL_SAMPLES)('keeps the existing route decision for %s', async (email, normalized) => {
+    const f = await fixture();
+    try {
+      const response = await f.request(undefined, email);
+      expect(response.statusCode).toBe(normalized === null ? 400 : 202);
+      expect(normalizedEmail(email)).toBe(normalized);
+      if (normalized === null) {
+        expect(response.json()).toEqual({ error: 'email' });
+        expect(f.mails).toHaveLength(0);
+      } else expect(f.mails[0]?.email).toBe(normalized);
+    } finally { await f.app.close(); }
+  });
+  it.each([undefined, null, 42, {}, []])('rejects a non-string email %s', value => {
+    expect(normalizedEmail(value)).toBeNull();
+  });
+});
 describe('223 email login and server role',()=>{
   it.each(['session', 'confirm', 'code'] as const)('keeps the %s reply usable when tag assignment fails',async route=>{
     const f=await fixture();

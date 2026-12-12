@@ -1,4 +1,4 @@
-import { boardName } from '@wobble/shared/protocol';
+import { boardName, normalizedEmail } from '@wobble/shared/protocol';
 import { toast } from '../components/toast';
 import type { AccountSaveView, AccountUi, AccountView } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
@@ -18,7 +18,7 @@ const HTML = `
     <div class="prow"><p id="account-identity"></p><button id="account-logout" class="btn" data-i18n="account.logout" hidden></button></div>
     <div id="account-tag" class="account-tag" role="group" aria-labelledby="account-tag-label" hidden><span id="account-tag-label" data-i18n="account.tag.label"></span><span id="account-tag-value"></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
     <div id="account-status" class="kstatus" role="status" aria-live="polite"></div>
-    <form id="account-form" class="prow">
+    <form id="account-form" class="prow" novalidate>
       <label for="account-email" class="rl" data-i18n="account.email"></label>
       <input id="account-email" type="email" autocomplete="email" maxlength="254" required>
       <button id="account-send" class="btn" type="submit"></button>
@@ -61,6 +61,7 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
   'signed-out': { tone: 'neutral', text: 'account.status.signed-out' },
   sent: st('info', 'sent'),
   error: st('error', 'error'),
+  email: st('error', 'email'),
   'save-choice-pending': st('warn', 'save-choice-pending', { action: 'resolve' }),
   'invalid-link': st('error', 'invalid-link'),
   'wrong-browser': st('error', 'wrong-browser'),
@@ -160,6 +161,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   pane.insertAdjacentHTML('beforeend', HTML);
   let lastText = '';
   let deleteOpened = false;
+  let emailInvalid = false;
   const code = mountLoginCode('account-code', raw => { void ctx.account?.actions.submitCode(raw); });
   let wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
@@ -177,8 +179,10 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     const disabled = account.view.busy || !!saves?.view.busy;
     // The line is one live region: it speaks when its text changes, not when only a button state changes.
     const live = $('account-status');
-    const html = statusHtml(model.status, disabled);
-    const text = t(model.status.text);
+    const status = emailInvalid && model.form !== 'hidden' ? st('error', 'email') : model.status;
+    const html = statusHtml(status, disabled);
+    const text = t(status.text);
+    $('account-email').setAttribute('aria-invalid', String(emailInvalid || account.view.status === 'email'));
     if (lastHtml.get(live) !== html) { live.setAttribute('aria-live', text === lastText ? 'off' : 'polite'); setHtml(live, html); lastText = text; }
     code.show(model.showCode); code.setBusy(account.view.busy);
     // A busy field is disabled and loses focus. After a wrong code the player can type again at once; a new mail clears the old digits.
@@ -210,7 +214,17 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = $<HTMLInputElement>('account-email');
-    if (input.checkValidity()) { void ctx.account?.actions.requestLink(input.value); input.value = ''; }
+    const raw = input.value;
+    emailInvalid = normalizedEmail(raw) === null;
+    if (emailInvalid) { render(); return; }
+    const account = ctx.account;
+    if (!account || account.view.busy || !account.view.enabled) return;
+    void account.actions.requestLink(raw).then(() => {
+      if (account.view.status === 'sent' && input.value === raw) input.value = '';
+    });
+  });
+  $('account-email').addEventListener('input', () => {
+    if (emailInvalid) { emailInvalid = false; render(); }
   });
   $('account-tag-copy').addEventListener('click', () => { void copyTag(); });
   async function copyTag(): Promise<void> {

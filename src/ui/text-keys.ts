@@ -58,7 +58,7 @@ export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
 
 /** Account status lines that have a title and a `.hint` line. */
 const ACCOUNT_STATUS_IDS = [
-  'sent', 'error', 'save-choice-pending', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired',
+  'sent', 'email', 'error', 'save-choice-pending', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired',
   'rate-limited', 'unavailable', 'cloud-deleted', 'pending', 'conflict', 'device-bound', 'disabled', 'paused',
   'saveError', 'saveRateLimited', 'local-error', 'synced',
 ] as const;

@@ -100,3 +100,20 @@ test('popup keyboard activation closes only the popup, without navigating the me
     await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
   }
 });
+
+for (const [refusal, message] of [
+  ['version-mismatch', 'Game version changed: reload for rewards'],
+  ['career-locked', 'Match not verified: no reward'],
+] as const) test(`refused ticket notice ${refusal} fits the game at 320px @desktop @mobile`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 }); await boot(page);
+  await page.evaluate(async ({ path, refusal }) => {
+    const { toastMatchStart } = await import(/* @vite-ignore */ path);
+    toastMatchStart(refusal);
+  }, { path: `http://127.0.0.1:${modulePort}/src/ui/components/match-start-notice.ts`, refusal });
+  await expect(page.locator('#toast .tt')).toHaveText(message);
+  await expect(page.locator('#toast')).not.toContainText('Offline');
+  await page.evaluate(() => window.__tick(1)); await finishAnimations(page);
+  const box = (await page.locator('#toast .toast-item').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+});

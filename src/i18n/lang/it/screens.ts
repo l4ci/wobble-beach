@@ -38,6 +38,8 @@ export const itScreens = {
   'screens.menu.goldPending': '+{n} in sospeso',
   'screens.menu.resultNotBooked': 'Un risultato non è stato registrato',
   'screens.menu.offlineNoReward': 'Offline: questa partita non dà ricompense',
+  "screens.menu.ticketVersionMismatch": "Versione cambiata: ricarica per le ricompense",
+  "screens.menu.ticketRefused": "Partita non verificata: nessuna ricompensa",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: le partite non danno ricompense",
   'screens.common.color': 'Colore',

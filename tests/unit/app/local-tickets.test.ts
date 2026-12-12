@@ -576,6 +576,37 @@ describe('offline start (#1346 D6)', () => {
     expect(r.tickets.offline()).toBe(false);
     expect(r.offlineStart).not.toHaveBeenCalled();
   });
+  it.each(['version-mismatch', 'career-locked', 'event-unavailable', 'invalid-ticket'])(
+    'carries the final %s refusal to the live start notice and asks again (#2210)', async error => {
+      const r = rig({ live: true, issue: async () => failure(error === 'version-mismatch' ? 409 : 400, error) });
+      r.setProfile('p0');
+      r.facade.startMatch(); await tick();
+      expect(r.tickets.offline()).toBe(false);
+      expect(r.offlineStart).toHaveBeenLastCalledWith(error);
+      expect(r.tickets.wanted('bot')).toBe(true);
+      const before = r.requests.length;
+      rematch(r); await tick();
+      expect(r.requests.length).toBeGreaterThan(before);
+      expect(r.offlineStart).toHaveBeenLastCalledWith(error);
+    });
+
+  it('carries a final bracket refusal even when no ticket can be requested (#2210)', async () => {
+    const r = rig({ mode: 'tournament', live: true, bracket: async () => failure(409, 'version-mismatch') });
+    r.setProfile('p0');
+    await r.tickets.openBracket('single', 4);
+    r.facade.startMatch(); await tick();
+    expect(r.offlineStart).toHaveBeenLastCalledWith('version-mismatch');
+  });
+
+  it('clears a final refusal after a successful ticket (#2210)', async () => {
+    let refused = true;
+    const r = rig({ live: true, issue: async () => refused ? failure(409, 'version-mismatch') : { ok: true, status: 201, body: ticketFor(r.app) } });
+    r.setProfile('p0'); r.facade.startMatch(); await tick();
+    expect(r.offlineStart).toHaveBeenLastCalledWith('version-mismatch');
+    refused = false; rematch(r); await tick();
+    expect(r.s.ticketLog?.id).toBe('t1');
+    expect(r.offlineStart).toHaveBeenCalledTimes(1);
+  });
   it('applies to 2p starts with a profile, and not to a guests-only start', async () => {
     const r = rig({ mode: '2p', issue: async () => failure(0, 'network') }); r.setProfile('p1', 1);
     start(r); await tick(); rematch(r);
@@ -678,19 +709,18 @@ describe('the server bracket of a tournament run (#1497)', () => {
     expect(await none.openBracket('single', 4)).toBeNull();
   });
 
-  it('a failed bracket logs a warning, backs off like a failed ticket and shows nothing', async () => {
+  it('a final bracket refusal leaves requests enabled; a timeout backs off like a ticket', async () => {
     // Each failure kind is tested at the issuer (ticket-issuer.test.ts); this is the wiring of the local bracket.
     const r = rig({ mode: 'tournament', bracket: async () => ({ ok: false as const, status: 400, error: 'invalid-bracket', reason: null, retryAfterMs: null }) });
     expect(await r.tickets.openBracket('single', 4)).toBeNull();
     expect(r.logs.some(l => l.includes('bracket: invalid-bracket'))).toBe(true);
-    expect(r.tickets.wanted('tournament')).toBe(false);
-    r.advance(TICKETS_OFF_MS);
     expect(r.tickets.wanted('tournament')).toBe(true);
     const slow = rig({ mode: 'tournament', bracket: () => new Promise(() => {}) });
     const done = slow.tickets.openBracket('single', 4);
     slow.timers.fire();
     expect(await done).toBeNull();
     expect(slow.tickets.offline()).toBe(true);
+    expect(slow.tickets.wanted('tournament')).toBe(false);
   });
 
   it('the facade opens one bracket per run, stores its id on the run and primes the first ticket with it', async () => {

@@ -11,7 +11,7 @@ export interface AccountView {
   /** Masked address a received sign-in link names; absent when the link carries none. */
   readonly pendingAccount?: string;
   readonly busy: boolean;
-  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'wrong-browser' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unavailable' | 'rate-limited' | 'cloud-deleted' | 'save-choice-pending';
+  readonly status: 'idle' | 'signed-out' | 'sent' | 'email' | 'error' | 'invalid-link' | 'wrong-browser' | 'wrong-code' | 'code-locked' | 'code-expired' | 'unavailable' | 'rate-limited' | 'cloud-deleted' | 'save-choice-pending';
   /** The wait a refused (429) sign-in request named in its Retry-After, in ms; absent when it named none or the last request was not refused. */
   readonly retryAfterMs?: number;
   readonly pendingDeletion?: boolean;
