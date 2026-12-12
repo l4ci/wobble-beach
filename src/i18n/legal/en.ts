@@ -106,29 +106,35 @@ Sending e-mail: the sign-in e-mails are sent by Resend (Plus Five Five, Inc., 22
 
 For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server on my server; the opponent then only sees its address.
 
+At the start of the match your game sends your opponent's device the name, flag, level and look of your profile. If you are signed in and play with the profile of your leaderboard entry, it also sends the public ID of your profile (section 7). Your opponent's replay then links your name to your public profile. This also applies if your profile is set to “Private”: the public ID is sent all the same.
+
 For ranked matches your game sends the server the log of your inputs. The server replays the match with it, to verify the result and to prevent cheating. After the check it does not keep the log. It stores the result with checksum and check values, your opponent's account and profile, interim states of the match, the points scored during play, the equipment worn, quests claimed and the times.
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
 For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 15). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
 
-## 7. Leaderboard and profile name
+## 7. Leaderboard, profile name and public profile
 
 From your first ranked match, your account has a rating under the Elo system. It changes only through ranked online duels whose result the server has verified (section 6). For each ranked online duel the server stores your rating before and after the match, or that your rating did not change. The end screen uses this to show you the change. Only your account reads these entries; they are deleted with the account.
 
-If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address, your account ID or your look in the game. Choose a name that does not identify you if you do not want to be recognised.
+If you are signed in, the server stores an entry for the leaderboard: name and flag of the profile you choose for it in the profile settings, otherwise of your active profile. If you are among the first 100, all signed-in players see on the leaderboard your rank, this name, this flag, your rating, the number of your ranked matches and whether your rating is still provisional. You always see your own entry with your rank there, also outside the first 100. The leaderboard does not show your e-mail address or your account ID. Choose a name that does not identify you if you do not want to be recognised.
 
-In the profile settings you can hide yourself from the leaderboard. Your entry then does not appear there. Your rating keeps counting; you see it and the number of your matches, but no rank. Rating and entry are deleted with the account.
+Your entry comes with a public profile. It has its own address with a random public ID (wobble-beach.gg/#/p/…). The ID is not derived from your account or your profile. Anyone who knows the address can view the profile, also without an account. The leaderboard and replays (section 8) link your name there. The public profile shows the name and flag of your entry, your level, your rating and whether it is still provisional, your rank on the leaderboard and the look of your profile (head shape, parts, colour and ball; only what your profile owns). It also shows numbers the server keeps itself: matches, win rate, best streak, online wins, smashes and play time. They are made up of the state the server recorded when your account was switched over, plus the matches it has verified since. Statistics your game counts itself are not shown on the public profile. Nor does it show your e-mail address, your account ID or your profile ID.
+
+In the profile settings and on the leaderboard you set your profile to “Public” or “Private”. If it is private, your entry does not appear on the leaderboard, and the address of your public profile answers like an unknown address: visitors see “not found”. Your rating keeps counting; you see it and the number of your matches, but no rank. If you had hidden yourself from the leaderboard before this change, your profile is private, otherwise public. The address shows a change within 30 seconds. Rating, entry and public profile are deleted with the account.
 
 The leaderboard lists only accounts whose last ranked online duel is at most 30 days old; a duel that did not change the rating counts too. If it is older, your entry does not appear and does not count towards other players' ranks. Your rating is kept, and after your next ranked duel you are on the leaderboard again. For this the server uses the times of your ranked duels.
 
-Besides the global leaderboard there are leaderboards for continents and countries. The server assigns you to a country and a continent by the flag of your entry; without a flag you belong to no region. You see a country or continent leaderboard only for your own region, and only while more than 25 accounts there are listed under the rules above. Players of your region see there your rank within the region and the same details as on the global leaderboard. Hidden and inactive accounts do not appear there either. Before your first ranked duel you can change the flag of your entry at any time; after it, only once in 30 days. For this the server stores the time of your last change.
+Besides the global leaderboard there are leaderboards for continents and countries. The server assigns you to a country and a continent by the flag of your entry; without a flag you belong to no region. You see a country or continent leaderboard only for your own region, and only while more than 25 accounts there are listed under the rules above. Players of your region see there your rank within the region and the same details as on the global leaderboard. Private and inactive accounts do not appear there either. Before your first ranked duel you can change the flag of your entry at any time; after it, only once in 30 days. For this the server stores the time of your last change.
 
 Legal basis: Art. 6 (1) (b) GDPR.
 
 ## 8. Shared replays
 
 If you share a replay, you upload it to my server. Anyone with the link can watch it. The link is not tied to an account. It contains the profile names and the look of the players involved. The server stores it for 30 days, then it is deleted.
+
+Newly recorded replays also contain the public ID of each player who plays signed in with the profile of their leaderboard entry (section 7). Their name then links to their public profile. If the profile is private or the account deleted, the link shows “not found”. This also applies to private profiles: the replay stores the public ID, but its link shows “not found”. If you later set your profile to “Public”, older replays lead to your profile too. The ID cannot be removed afterwards from other players' replays. A replay contains no e-mail address, no account ID and no profile ID.
 
 If you are signed in, the server also stores up to 20 replays in your account. They are deleted with the account.
 
@@ -143,11 +149,13 @@ If you are signed in, the server also stores up to 20 replays in your account. T
 
 You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
 
+Your leaderboard entry and your public profile are deleted with the account, including its public ID and the published look. The profile's address then shows “not found”, within 30 seconds. Other players' replays and shared replays may still contain the public ID; their link then shows “not found” as well.
+
 After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data, so that it is not issued again.
 
 ## 11. Recipients
 
-Your data goes only to the processors named above (hosting, e-mail sending) and, as described in sections 7 and 8, to other players. I do not sell data and do not pass it on for advertising.
+Your data goes only to the processors named above (hosting, e-mail sending) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
 
 ## 12. Your rights
 
@@ -173,5 +181,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 2 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 12 December 2026.
 `;

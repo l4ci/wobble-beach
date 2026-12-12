@@ -1,4 +1,4 @@
-import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type BoardVisibility, visibilityOf } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, isPublicId, type BoardEntry, type BoardEntryWrite, type BoardVisibility, visibilityOf } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
@@ -24,6 +24,8 @@ export interface BoardEntryService {
   choose(profileId: string): Promise<void>;
   /** Resets everything on an identity change. */
   connect(session: AccountSession | null): void;
+  /** The account's public profile id (#2365) while `profileId` is the confirmed board profile; else null. */
+  publicIdOf(profileId: string): string | null;
 }
 class BoardRequestError extends Error {
   constructor(readonly status: number) { super(`board request ${status}`); }
@@ -152,6 +154,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
         await write(ROUTES.boardEntryWrite, bodyOf(profile, true));
       });
     },
+    publicIdOf: profileId => (confirmed?.profileId === profileId && isPublicId(confirmed.publicId) ? confirmed.publicId : null),
     connect(session) {
       generation++; connected = session?.accountId ?? null;
       confirmed = null; status = 'loading'; refused = null; saving = 0; again = false; publishedLook = null;

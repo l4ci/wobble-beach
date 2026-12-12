@@ -73,6 +73,7 @@ const replayCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Viewer
+const PUBLIC_ID = 'SunnySunnySunnySunny01';
 interface ViewerView { tick: number; length: number; playing: boolean; loading: boolean; doc: ReplayDoc | null }
 const viewerCase: LibraryCase = {
   ...decl('replay-viewer'), title: 'Replay viewer · transport, marks and seek', group: 'Screens',
@@ -90,6 +91,10 @@ const viewerCase: LibraryCase = {
     { state: 'marks', selector: '#replay-marks .replay-mark[data-side="1"]' },
     { state: 'controls-shown', selector: '#replay-hide', absent: '#replay-show:not([hidden])' },
     { state: 'controls-hidden', selector: '#replay-show:not([hidden])', absent: '#m-replay-viewer .control-bar:not([hidden])', act: () => click('#replay-hide') },
+    // A replay recorded with public ids (#2365): Sunny's name links to the public profile, Ocean (no id) stays text.
+    { state: 'player-links', selector: `#replay-players a.replay-player[href="#/p/${PUBLIC_ID}"]`, text: 'Sunny', absent: '#replay-players span.replay-player[href]',
+      act: () => { click('#replay-show'); viewer().patch({ doc: { ...docs(1)[0]!, publicIds: [PUBLIC_ID, null] } }); } },
+    { state: 'player-links', selector: '#replay-players span.replay-player', text: 'Ocean' },
   ],
   async mount(fixture) {
     const [{ mountReplayViewer }, svc] = await Promise.all([import('../../../src/ui/screens/replay-viewer'), serviceModel(fixture, { docs: docs(1) })]);

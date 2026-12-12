@@ -13,7 +13,7 @@ export const caseDecls = [
   kase('replays-share-denied', 'clipboard-denied'),
   kase('replays-share-too-large', 'too-large'),
   kase('replays-share-try-later', 'try-later'),
-  kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks', 'controls-shown', 'controls-hidden')
+  kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks', 'controls-shown', 'controls-hidden', 'player-links')
 ];
 export const decl = caseDeclaration(caseDecls);
 
