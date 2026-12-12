@@ -124,8 +124,8 @@ export const defaultLedgerError = (e: unknown): void => { console.error(`ledger 
  * Books a ticket that this transaction settles with `result` (the ledger, #1343), inside the ticket's transaction and under its
  * row lock, so two closings of one ticket cannot both book. Lock order (`LOCK_ORDER` in pg-locks): the caller holds
  * every seat's account row and the ticket; here each seat's balance row is created if missing and locked in (account, profile)
- * order, so two tickets of one profile book one after the other. A seat already booked for this ticket is skipped; the unique
- * key (ticket, account, profile, source) is the last fence. Under a savepoint: a fault is reported and rolled back, the ticket
+ * order, before the savepoint, so two tickets of one profile book one after the other and a rolled-back booking keeps them (#2359). A seat already booked for this ticket is skipped; the unique
+ * key (ticket, account, profile, source) is the last fence. The booking runs under a savepoint: a fault is reported and rolled back, the ticket
  * still settles (shadow: the ledger must never block a verified result). A lock conflict (a statement timeout during the wait for a balance row included) is not swallowed: it fails the whole
  * transaction, so the ticket stays open and the next status read or sweep settles and books it together. `held` (#1445, #1480): each
  * held seat books one `held` row and its balance row stays as it is; the other seat books as usual (`bookingsOf`).
@@ -136,10 +136,17 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
   const seats = ([[t.accountId, t.profileId], [t.opponentAccountId, t.opponentProfileId]] as const)
     .filter((s): s is readonly [string, string] => s[0] !== null && s[1] !== null);
   if (!seats.length) return;
+  const pairs = [...new Map(seats.map(([a, p]) => [pairKey(a, p), [a, p] as const])).values()].sort(byPair);
+  // Step `balances` before the savepoint (#2359): a rolled-back booking keeps these rows locked, so the quest credit and the
+  // career booking take them again while holding them, never after `progress`.
+  const { fresh, balances } = await lockBalancesIn(client, pairs, at);
+  // A balance row made for a seat that booked nothing (no settlement, a held row only #1445, a fault) is not kept. Deleted, it
+  // stays locked until the transaction ends.
+  const dropFresh = async (paid: ReadonlySet<string>): Promise<void> => {
+    for (const [a, p] of pairs) if (fresh.has(pairKey(a, p)) && !paid.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
+  };
   await client.query('SAVEPOINT ledger_booking');
   try {
-    const pairs = [...new Map(seats.map(([a, p]) => [pairKey(a, p), [a, p] as const])).values()].sort(byPair);
-    const { fresh, balances } = await lockBalancesIn(client, pairs, at);
     const firstWins = new Set<string>();
     for (const [a, p] of pairs) if (await firstWinPaidIn(client, a, p)) firstWins.add(pairKey(a, p));
     const booked = new Set((await client.query<{ account_id: string; profile_id: string }>('SELECT DISTINCT account_id, profile_id FROM ledger_entries WHERE ticket_id=$1', [t.id]))
@@ -155,15 +162,14 @@ export async function bookSettled(client: Client, t: StoredTicket, result: Verif
       }
       if (b.balance) await writeBalance(client, b.accountId, b.profileId, b.balance, at);
     }
-    // A balance row made for a seat that booked nothing (no settlement) or only a held row (#1445) is not kept.
-    const paid = new Set(sides.filter(b => b.balance).map(b => pairKey(b.accountId, b.profileId)));
-    for (const [a, p] of pairs) if (fresh.has(pairKey(a, p)) && !paid.has(pairKey(a, p))) await client.query('DELETE FROM ledger_balances WHERE account_id=$1 AND profile_id=$2', [a, p]);
+    await dropFresh(new Set(sides.filter(b => b.balance).map(b => pairKey(b.accountId, b.profileId))));
     await client.query('RELEASE SAVEPOINT ledger_booking');
   } catch (e) {
     await client.query('ROLLBACK TO SAVEPOINT ledger_booking');
     await client.query('RELEASE SAVEPOINT ledger_booking');
     if (isLockConflict(e)) throw e;
     onError(e);
+    await dropFresh(new Set());
   }
 }
 
