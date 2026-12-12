@@ -105,6 +105,22 @@ describe('replay codec', () => {
     expect(codec.validateReplayDoc!(legacy)).toBe(true);
     expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
   });
+  it('2365 round-trips public ids; an old replay without them still loads', () => {
+    const id = 'AbCdEfGhIjKlMnOpQrSt_-';
+    const meta = { ...replayMeta(), publicIds: [id, null] as [string | null, string | null] };
+    const doc = codec.encodeReplay!(replayLog(), meta);
+    meta.publicIds.reverse();
+    expect(doc.publicIds).toEqual([id, null]);
+    expect(codec.validateReplayDoc!(JSON.parse(JSON.stringify(doc)))).toBe(true);
+    expect(codec.validateReplayDoc!({ ...doc, publicIds: [id] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, publicIds: [null, null] })).toBe(true);
+    // Only the 22-character public id form: no e-mail, no other id shape, no oversized text.
+    for (const bad of ['p@example.com', 'short', id + 'x', 'a/'.repeat(11), 7, 'A'.repeat(100_000)])
+      expect(codec.validateReplayDoc!({ ...doc, publicIds: [bad, null] }), String(bad).slice(0, 20)).toBe(false);
+    const legacy = { ...doc }; delete legacy.publicIds;
+    expect(codec.validateReplayDoc!(legacy)).toBe(true);
+    expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
+  });
   it('refuses analog values off the sampling grid instead of rounding them', () => {
     const log = replayLog(), [a, b] = log.frames[2];
     expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0.123456789 }, b]] }, replayMeta())).toThrow();

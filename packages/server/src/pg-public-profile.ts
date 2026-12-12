@@ -31,5 +31,9 @@ export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
         look: storedLook(r.look), stats: publicStatsOf(progressRowOf(r)),
       };
     },
+    async publicIdOf(accountId) {
+      const r = (await pool.query<{ public_id: string }>('SELECT public_id FROM board_entries WHERE account_id = $1 AND profile_id IS NOT NULL', [accountId])).rows[0];
+      return r?.public_id ?? null;
+    },
   };
 }

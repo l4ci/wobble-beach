@@ -21,6 +21,8 @@ export interface CosmeticsPorts {
   invite?: InviteDeps;
   /** The server's booked gold and XP of a profile while its economy is live (#1983): the level sent to the opponent. Absent: local. */
   serverEconomy?(profileId: string): { gold: number; xp: number } | null;
+  /** The public profile id of the signed-in account's board profile (#2365): sent only while that profile plays. Absent: none. */
+  publicIdOf?(profileId: string): string | null;
 }
 
 export interface OnlineCosmetics {
@@ -44,8 +46,9 @@ export function createCosmetics(ports: CosmeticsPorts): OnlineCosmetics {
       const choice = p?.color ?? S.playerColor;
       const color = choice === 'random' ? COLOR_NAMES[Math.floor(rng.next() * COLOR_NAMES.length)] : choice;
       const skin = p?.skin ?? defaultSkinRef();
+      const publicId = p ? ports.publicIdOf?.(p.id) ?? null : null;
       const level = p ? levelFor(shownEconomy(ports.serverEconomy?.(p.id), S.stats[p.id]).xp) : null;
-      return { ball: equippedBall(p), name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
+      return { ball: equippedBall(p), name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level, ...(publicId ? { publicId } : {}) };
     },
     inviteOffer: () => invite?.token() ?? undefined,
     linkJoinOf(viaLink) { const id = viaLink ? invite?.guestId() : null; return id ? { profileId: id } : undefined; },

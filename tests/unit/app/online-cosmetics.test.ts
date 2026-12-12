@@ -21,6 +21,19 @@ describe('online cosmetics', () => {
     expect(cos.own().name).toBe('x'.repeat(18));
   });
 
+  it('2365 own() sends the public id only for the board profile of a signed-in account', () => {
+    const S = createAppState({ createFxState, rng: seededRng(1) }).session;
+    const id = 'AbCdEfGhIjKlMnOpQrSt_-';
+    const publicIdOf = vi.fn((profileId: string) => (profileId === 'p1' ? id : null));
+    S.profile = { id: 'p1', name: 'Anna', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    expect(createCosmetics({ session: S, rng: seededRng(2), publicIdOf }).own().publicId).toBe(id);
+    expect(createCosmetics({ session: S, rng: seededRng(2) }).own()).not.toHaveProperty('publicId');
+    S.profile = { ...S.profile, id: 'p2' };
+    expect(createCosmetics({ session: S, rng: seededRng(2), publicIdOf }).own()).not.toHaveProperty('publicId');
+    S.profile = null;
+    expect(createCosmetics({ session: S, rng: seededRng(2), publicIdOf }).own()).not.toHaveProperty('publicId');
+  });
+
   it('own() sends the level of the server XP while the economy is live (#1983)', () => {
     const S = createAppState({ createFxState, rng: seededRng(1) }).session;
     S.profile = { id: 'p1', name: 'Anna', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };

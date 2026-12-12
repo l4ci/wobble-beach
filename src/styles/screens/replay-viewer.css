@@ -15,3 +15,9 @@
 #replay-hide span { display:block;width:12px;height:8px;font-size:0;background:var(--select-chevron) no-repeat center/12px 8px }
 #replay-show { position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));pointer-events:auto }
 #replay-show svg { width:24px;height:24px }
+
+/* Player names of a replay with public ids (#2365): a linked name reads like the leaderboard's, focus shows the ring. */
+#replay-players { margin:8px 0 0;text-align:center;overflow-wrap:anywhere }
+#replay-players[hidden] { display:none }
+#replay-players a.replay-player { color:inherit;text-decoration:underline;text-underline-offset:2px }
+#replay-players a.replay-player:focus-visible, #menu.kb #replay-players a.replay-player:focus { outline:3px solid var(--ink);outline-offset:2px;border-radius:4px }

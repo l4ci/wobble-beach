@@ -65,8 +65,10 @@ export const isBoardVisibility: Check<BoardVisibility> = (v): v is BoardVisibili
  * `visibility` (#2325 T3) is the owner's choice; `hidden` mirrors it (`private`) for clients from before T3 and goes in a later release.
  * Optional on the wire, so a reply from a server before T3 still reads: `visibilityOf` falls back to `hidden`.
  */
-export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility?: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null }
-export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, visibility: opt(isBoardVisibility), countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
+export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility?: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null;
+  /** The entry's own public profile id (#2365), sent to its owner only; absent without an entry. Its form is `isPublicId` (in `./profile`, which imports this file). */
+  publicId?: string }
+export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, visibility: opt(isBoardVisibility), countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)), publicId: opt(str(22, 22)) });
 /** The entry's visibility; a reply from a server before #2325 T3 has only `hidden`. */
 export const visibilityOf = (e: Pick<BoardEntry, 'hidden' | 'visibility'>): BoardVisibility => e.visibility ?? (e.hidden ? 'private' : 'public');
 /** The 409 body of `PUT /account/board-entry` for a country change inside the lock: nothing of the write is kept (#1699). */

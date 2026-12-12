@@ -10,6 +10,7 @@ import { pgAuthStore } from '../src/pg-auth-store';
 import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
 import { fileDeletionJournal } from '../src/deletion-store';
 import { prepareCloud } from '../src/cloud-startup';
+import { pgPublicProfileStore } from '../src/pg-public-profile';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
 import { accountColumns, accountRows, leftoverRows, seedEconomyRows, unseededTables } from './deletion-coverage';
@@ -86,6 +87,19 @@ describe('#1512 deletion coverage guard', () => {
     const expected = new Map([...bystanderBefore].map(([table, n]) => [table, ['pair_endings', 'referrals'].includes(table) ? n - 1 : n]));
     expect(await accountRows(db, f.bystander)).toEqual(expected);
     expect(await readDeletionJournal(f.path)).toEqual([{ accountId: f.id, deviceHashes: [hash('device-one')] }]);
+  });
+
+  it('2365 removes the public profile with the account: its public id and its published look, and the address reads not found', async () => {
+    const f = await seededAccount();
+    const before = (await db.query<{ public_id: string; look: unknown }>('SELECT public_id, look FROM board_entries WHERE account_id=$1', [f.id])).rows;
+    expect(before).toHaveLength(1);
+    const [{ public_id: publicId, look }] = before as [{ public_id: string; look: unknown }];
+    expect(look).toEqual({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' });
+    const profiles = pgPublicProfileStore(db);
+    expect(await profiles.read(publicId)).toMatchObject({ accountId: f.id, name: 'Ada' });
+    expect(await deleteAccount(f)).toEqual([]);
+    expect(await profiles.read(publicId)).toBeNull();
+    expect((await db.query('SELECT count(*)::int AS n FROM board_entries WHERE public_id=$1 OR account_id=$2', [publicId, f.id])).rows[0].n).toBe(0);
   });
 
   it('journal replay retains the bare number and unlinks its account, also when replayed again', async () => {

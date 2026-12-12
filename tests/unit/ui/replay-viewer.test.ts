@@ -126,3 +126,25 @@ it('H toggles once per press, hidden transport keys work, and viewer re-entry re
   expect(d.get('replay-show').hidden).toBe(true);
   d.screen.el.hidden = true; key('KeyH'); expect(d.get('bar').hidden).toBe(false);
 });
+it('2365 links a player name to the public profile only when the replay carries a public id', () => {
+  const d = setup(), players = d.get('replay-players');
+  expect(players.hidden).toBe(true);
+  expect(players.children).toHaveLength(0);
+  const id = 'AbCdEfGhIjKlMnOpQrSt_-';
+  d.view.doc = { ...d.view.doc, names: ['Sunny', 'Ocean'], publicIds: [id, null] };
+  d.screen.render();
+  expect(players.hidden).toBe(false);
+  const [first, , second] = players.children as unknown as { attrs: Record<string, string>; textContent: string; fire(name: string): void }[];
+  expect([first.textContent, first.attrs.href]).toEqual(['Sunny', `#/p/${id}`]);
+  expect([second.textContent, second.attrs.href]).toEqual(['Ocean', undefined]);
+  // Following the link leaves the replay paused where it was, so Back finds it there.
+  first.fire('click');
+  expect(d.playback.pause).toHaveBeenCalled();
+  // A malformed id never becomes a link; an old replay without ids hides the row again.
+  d.view.doc = { ...d.view.doc, publicIds: ['../../evil', null] as [string, null] };
+  d.screen.render();
+  expect(players.hidden).toBe(true);
+  const { publicIds: _ids, ...old } = d.view.doc;
+  d.view.doc = old; d.screen.render();
+  expect(players.hidden).toBe(true);
+});

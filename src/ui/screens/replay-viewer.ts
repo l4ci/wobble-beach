@@ -4,6 +4,7 @@ import type { ReplayViewerUi } from '../contracts/replay';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
+import { isPublicId } from '@wobble/shared/protocol';
 import { icon } from '../components/icon';
 import { closeButton } from '../components/close-button';
 import { registry as achievementIcons } from '../../render/icons/achievement-registry';
@@ -22,7 +23,7 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
       <button id="replay-toggle" class="btn primary"></button>
       <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>`,
     close: closeButton('replay-close', 'screens.common.back'),
-    footer: '<p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
+    footer: '<p id="replay-players" class="replay-players" hidden></p><p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>',
   })}
   <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>
 </section>`;
@@ -40,7 +41,7 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
   let delay: ReturnType<typeof setTimeout> | undefined;
   let heldButton: HTMLElement | null = null;
   let repeated = false, dragging = false;
-  let marksDoc: unknown;
+  let marksDoc: unknown, playersDoc: unknown;
   const bar = el.querySelector<HTMLElement>('.control-bar')!;
   let controlsHidden = false;
   function setControlsHidden(hidden: boolean, focus = false): void {
@@ -71,6 +72,7 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
     $('replay-progress').style.width = `${percent}%`; $('replay-thumb').style.left = `${percent}%`;
     $('replay-loading').hidden = !p.loading;
     for (const id of ['replay-toggle', 'replay-backward', 'replay-forward']) $<HTMLButtonElement>(id).disabled = p.loading;
+    if (playersDoc !== p.doc) { playersDoc = p.doc; renderPlayers(p.doc); }
     if (marksDoc !== p.doc) {
       marksDoc = p.doc;
       const marks = $('replay-marks'); marks.replaceChildren();
@@ -83,6 +85,24 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
         icon.title = label; icon.setAttribute('aria-label', label); marks.append(icon);
       }
     }
+  }
+  /**
+   * The player names of a replay recorded with public ids (#2365): a name with a well-formed id links to its public profile,
+   * the other stays text. A replay without ids shows no row. Following a link pauses playback, so Back finds it where it was.
+   */
+  function renderPlayers(doc: ReplayViewerUi['view']['doc']): void {
+    const row = $('replay-players'), ids = doc?.publicIds;
+    row.replaceChildren();
+    row.hidden = !doc || !ids || !ids.some(id => isPublicId(id));
+    if (row.hidden || !doc || !ids) return;
+    ([0, 1] as const).forEach(side => {
+      if (side === 1) { const dot = document.createElement('span'); dot.textContent = ' · '; dot.setAttribute('aria-hidden', 'true'); row.append(dot); }
+      const id = ids[side], link = isPublicId(id);
+      const name = document.createElement(link ? 'a' : 'span');
+      name.className = 'replay-player'; name.textContent = doc.names[side];
+      if (link) { name.setAttribute('href', `#/p/${id}`); name.addEventListener('click', () => { cancelHold(); playback.pause(); }); }
+      row.append(name);
+    });
   }
   $('replay-toggle').addEventListener('click', toggle);
   for (const [id, direction] of [['replay-backward', -1], ['replay-forward', 1]] as const) {

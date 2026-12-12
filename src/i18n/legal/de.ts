@@ -108,29 +108,35 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Ma
 
 Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
 
+Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, Stufe und Aussehen deines Profils. Bist du angemeldet und spielst du mit dem Profil deines Ranglisteneintrags, schickt es auch die öffentliche ID deines Profils mit (Abschnitt 7). Damit verlinkt die Wiederholung deines Gegners deinen Namen auf dein öffentliches Profil. Das gilt auch, wenn dein Profil auf „Privat“ steht: Die öffentliche ID wird trotzdem mitgeschickt.
+
 Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO; für die Betrugsabwehr Art. 6 Abs. 1 lit. f DSGVO.
 
 Für Online-Partien zwischen zwei Konten zählt der Server, wie die Partien enden. Er führt Zähler je Konto und je Paar von Konten: wie oft die beiden gegeneinander gespielt haben, wie die Partien endeten (regulär oder auffällig, zum Beispiel weil ein Spieler die Partie verlassen oder kein vollständiges Eingabeprotokoll geschickt hat) und wie viele auffällige gewertete Ergebnisse gegen jeden der beiden zählen. Die Zähler dienen dazu, abgesprochene oder manipulierte Ergebnisse zu erkennen, damit die Wertungen fair bleiben (Abschnitt 15). Die Zähler eines Kontos werden mit dem Konto gelöscht, die Zähler eines Paares, sobald eines der beiden Konten gelöscht wird. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist eine faire Wertung ohne Betrug.
 
-## 7. Rangliste und Profilname
+## 7. Rangliste, Profilname und öffentliches Profil
 
 Ab deiner ersten gewerteten Partie hat dein Konto eine Wertung nach dem Elo-System. Sie ändert sich nur durch gewertete Online-Duelle, deren Ergebnis der Server geprüft hat (Abschnitt 6). Zu jedem gewerteten Online-Duell speichert der Server deine Wertung vor und nach der Partie, oder dass sich deine Wertung nicht geändert hat. Damit zeigt dir der Endbildschirm die Änderung. Diese Einträge liest nur dein Konto; sie werden mit dem Konto gelöscht.
 
-Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Stehst du unter den ersten 100, sehen alle angemeldeten Spieler in der Rangliste deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Deinen eigenen Eintrag mit Rang siehst du dort immer, auch außerhalb der ersten 100. Deine E-Mail-Adresse, deine Konto-ID und dein Aussehen im Spiel zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
+Bist du angemeldet, speichert der Server einen Eintrag für die Rangliste: Name und Flagge des Profils, das du in den Profileinstellungen dafür wählst, sonst deines aktiven Profils. Stehst du unter den ersten 100, sehen alle angemeldeten Spieler in der Rangliste deinen Rang, diesen Namen, diese Flagge, deine Wertung, die Zahl deiner gewerteten Partien und ob deine Wertung noch vorläufig ist. Deinen eigenen Eintrag mit Rang siehst du dort immer, auch außerhalb der ersten 100. Deine E-Mail-Adresse und deine Konto-ID zeigt die Rangliste nicht. Wähle einen Namen, der dich nicht identifiziert, wenn du nicht erkannt werden willst.
 
-In den Profileinstellungen kannst du dich in der Rangliste verbergen. Dann erscheint dein Eintrag dort nicht. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Wertung und Eintrag werden mit dem Konto gelöscht.
+Zu deinem Eintrag gehört ein öffentliches Profil. Es hat eine eigene Adresse mit einer zufälligen öffentlichen ID (wobble-beach.gg/#/p/…). Die ID wird nicht aus deinem Konto oder deinem Profil abgeleitet. Jeder, der die Adresse kennt, kann das Profil ansehen, auch ohne Konto. Die Rangliste und Wiederholungen (Abschnitt 8) verlinken deinen Namen dorthin. Das öffentliche Profil zeigt den Namen und die Flagge deines Eintrags, deine Stufe, deine Wertung und ob sie noch vorläufig ist, deinen Rang in der Rangliste und das Aussehen deines Profils (Kopfform, Teile, Farbe und Ball; nur, was dein Profil besitzt). Dazu zeigt es Zahlen, die der Server selbst führt: Partien, Siegquote, beste Siegesserie, Online-Siege, Schmetterbälle und Spielzeit. Sie setzen sich aus dem Stand zusammen, den der Server bei der Umstellung deines Kontos festgehalten hat, und aus den Partien, die er seitdem geprüft hat. Statistiken, die dein Spiel selbst zählt, zeigt das öffentliche Profil nicht. Deine E-Mail-Adresse, deine Konto-ID und deine Profil-ID zeigt es auch nicht.
+
+In den Profileinstellungen und in der Rangliste stellst du dein Profil auf „Öffentlich“ oder „Privat“. Ist es privat, erscheint dein Eintrag nicht in der Rangliste, und die Adresse deines öffentlichen Profils antwortet wie eine unbekannte Adresse: Besucher sehen „nicht gefunden“. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Hattest du dich vor dieser Änderung in der Rangliste verborgen, ist dein Profil privat, sonst öffentlich. Eine Änderung zeigt die Adresse spätestens nach 30 Sekunden. Wertung, Eintrag und öffentliches Profil werden mit dem Konto gelöscht.
 
 Die Rangliste führt nur Konten, deren letztes gewertetes Online-Duell höchstens 30 Tage zurückliegt; das gilt auch für ein Duell, das die Wertung nicht geändert hat. Liegt es länger zurück, erscheint dein Eintrag nicht und zählt nicht für die Ränge anderer. Deine Wertung bleibt erhalten, und nach dem nächsten gewerteten Duell stehst du wieder in der Rangliste. Dafür nutzt der Server die Zeitpunkte deiner gewerteten Duelle.
 
-Neben der weltweiten Rangliste gibt es Ranglisten für Kontinente und Länder. Der Server ordnet dich über die Flagge deines Eintrags einem Land und einem Kontinent zu; ohne Flagge gehörst du zu keiner Region. Eine Länder- oder Kontinentrangliste siehst du nur für deine eigene Region und nur, solange dort mehr als 25 Konten nach den Regeln oben in der Rangliste stehen. Spieler deiner Region sehen dort deinen Rang in der Region und dieselben Angaben wie in der weltweiten Rangliste. Verborgene und inaktive Konten erscheinen auch dort nicht. Vor deinem ersten gewerteten Duell kannst du die Flagge deines Eintrags jederzeit ändern, danach nur einmal in 30 Tagen. Dafür speichert der Server den Zeitpunkt deiner letzten Änderung.
+Neben der weltweiten Rangliste gibt es Ranglisten für Kontinente und Länder. Der Server ordnet dich über die Flagge deines Eintrags einem Land und einem Kontinent zu; ohne Flagge gehörst du zu keiner Region. Eine Länder- oder Kontinentrangliste siehst du nur für deine eigene Region und nur, solange dort mehr als 25 Konten nach den Regeln oben in der Rangliste stehen. Spieler deiner Region sehen dort deinen Rang in der Region und dieselben Angaben wie in der weltweiten Rangliste. Private und inaktive Konten erscheinen auch dort nicht. Vor deinem ersten gewerteten Duell kannst du die Flagge deines Eintrags jederzeit ändern, danach nur einmal in 30 Tagen. Dafür speichert der Server den Zeitpunkt deiner letzten Änderung.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 8. Geteilte Wiederholungen
 
 Wenn du eine Wiederholung teilst, lädst du sie auf meinen Server. Jeder mit dem Link kann sie ansehen. Der Link hängt an keinem Konto. Sie enthält die Profilnamen und das Aussehen der beteiligten Spieler. Der Server speichert sie 30 Tage, danach wird sie gelöscht.
+
+Neu aufgenommene Wiederholungen enthalten außerdem die öffentliche ID jedes Spielers, der angemeldet mit dem Profil seines Ranglisteneintrags spielt (Abschnitt 7). Sein Name verlinkt dann auf sein öffentliches Profil. Ist das Profil privat oder das Konto gelöscht, zeigt der Link „nicht gefunden“. Das gilt auch für private Profile: Die Wiederholung speichert die öffentliche ID, ihr Link zeigt aber „nicht gefunden“. Stellst du dein Profil später auf „Öffentlich“, führen auch ältere Wiederholungen zu deinem Profil. Aus Wiederholungen anderer Spieler lässt sich die ID nicht nachträglich entfernen. Eine Wiederholung enthält keine E-Mail-Adresse, keine Konto-ID und keine Profil-ID.
 
 Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in deinem Konto. Sie werden mit dem Konto gelöscht.
 
@@ -145,11 +151,13 @@ Bist du angemeldet, speichert der Server außerdem bis zu 20 Wiederholungen in d
 
 Du kannst dein Konto im Spiel selbst löschen. Dafür bestätigst du die Löschung über einen frischen Anmeldelink. Gelöscht werden das Konto, alle Sitzungen, offene Anmeldelinks und die verknüpften Spieldaten. Die Wiederholungen in deinem Konto werden mit gelöscht. Ein geteilter Link hängt an keinem Konto. Er bleibt bis zum Ende seiner 30 Tage abrufbar, auch nach der Kontolöschung. Auf Anfrage entferne ich ihn früher. Ich führe ein Löschprotokoll, damit eine eingespielte Sicherung gelöschte Konten nicht wiederherstellt. Es enthält die interne Konto-ID und Hashwerte der Geräteschlüssel, keine E-Mail-Adresse und keine Spieldaten. Außerdem behält die Datenbank ohne Frist die Hashwerte gesperrter Geräteschlüssel, damit ein gelöschtes Gerät nicht zurückkommt. Auch darin stehen keine E-Mail-Adresse und keine Spieldaten.
 
+Mit dem Konto werden auch dein Ranglisteneintrag und dein öffentliches Profil gelöscht, mit seiner öffentlichen ID und dem veröffentlichten Aussehen. Die Adresse des Profils zeigt danach, spätestens nach 30 Sekunden, „nicht gefunden“. Wiederholungen anderer Spieler und geteilte Wiederholungen können die öffentliche ID weiter enthalten; ihr Link zeigt dann ebenfalls „nicht gefunden“.
+
 Nach der Löschung bleibt die bloße Spielernummer ohne Verknüpfung zu einem Konto oder anderen Daten ohne Frist in der Datenbank, damit sie nicht erneut vergeben wird.
 
 ## 11. Empfänger
 
-Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand) und, wie in Abschnitt 7 und 8 beschrieben, andere Spieler. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
+Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
 
 ## 12. Deine Rechte
 
@@ -175,5 +183,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 2. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 12. Dezember 2026.
 `;

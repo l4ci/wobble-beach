@@ -1,7 +1,7 @@
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
-import { eventForWeek, isEventPlaylist, isObj, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
+import { eventForWeek, isEventPlaylist, isObj, isPublicId, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
@@ -45,15 +45,17 @@ export function parseCosmetics(v: unknown): Cosmetics | null {
   const name = playerName(v.name);
   if (name === null || v.color.length > MAX_COLOR) return null;
   if (typeof id !== 'string' || id.length > MAX_SKIN_ID || !Array.isArray(parts) || parts.length > MAX_PARTS || !parts.every(p => typeof p === 'string')) return null;
-  return { ball: v.ball, name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
+  return { ball: v.ball, name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level), ...publicIdOf(v.publicId) };
 }
 
 /** Optional display metadata degrades to neutral (`XX`/null) instead of rejecting an otherwise valid handshake. Whether the code is in the catalogue is the display layer's call. */
+/** A malformed public id is dropped, never the handshake (#2365). */
+const publicIdOf = (v: unknown): { publicId?: string } => (isPublicId(v) ? { publicId: v } : {});
 const parseCountry = (v: unknown): string => typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : 'XX';
 export const parseLevel = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
-const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
+const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level), ...publicIdOf(c.publicId) });
 const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}), ...(p.playlist ? { playlist: { ...p.playlist } } : {}), ...(p.ticket !== undefined ? { ticket: p.ticket } : {}) });
 
 /** Each season at most once, from the known list: a hand-made hello cannot smuggle a long or unknown list in. */

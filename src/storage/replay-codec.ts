@@ -8,7 +8,7 @@ import type { InputLog, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from './input-body';
-import { isCustomChoice, isCustomShape } from '@wobble/shared/protocol';
+import { isCustomChoice, isCustomShape, isPublicId } from '@wobble/shared/protocol';
 
 export { MAX_TICKS };
 
@@ -24,6 +24,11 @@ export interface ReplayDoc {
   names: [string, string];
   /** Country code per side as shown in the match; null = guest or bot. Absent in replays recorded before #1095. */
   countries?: [string | null, string | null];
+  /**
+   * Public profile id per side (#2365): the name links to `#/p/<id>`; null = guest, bot or no public id. Absent in replays
+   * recorded before #2365 and when neither side has one. Never an account id, profile id or e-mail.
+   */
+  publicIds?: [string | null, string | null];
   skins: [SkinRef, SkinRef];
   faces: [ReplayFace, ReplayFace];
   colors: [[string, string], [string, string]];
@@ -43,6 +48,9 @@ export interface ReplayDoc {
   /** The sky an online match showed (the host's); local replays keep the local sky and omit it. The scenery seed derives from `seed`. */
   scenery?: { daytime: Daytime; seasons: SeasonId[] };
 }
+/** The `publicIds` field of a new replay: absent when neither side has a public id, so such a replay keeps the old shape. */
+export const replayPublicIds = (ids: [string | null, string | null]): Pick<ReplayDoc, 'publicIds'> =>
+  (ids[0] === null && ids[1] === null ? {} : { publicIds: [ids[0], ids[1]] });
 /** Outcome of re-simulating a doc: `checksum` = sim changed since recording, `invalid` = fails validation. */
 export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
 export type ReplayMeta = Omit<ReplayDoc, 'version' | 'seed' | 'rules' | 'length' | 'body'>;
@@ -79,6 +87,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   if (v.scenery !== undefined && (!object(v.scenery) || !DAYTIMES.includes(v.scenery.daytime as Daytime)
     || !Array.isArray(v.scenery.seasons) || v.scenery.seasons.length > SEASON_IDS.length || !v.scenery.seasons.every(s => SEASON_IDS.includes(s as SeasonId)))) return false;
   if (v.countries !== undefined && !pair(v.countries, c => c === null || (string(c) && c !== '' && countryCode(c, '') === c))) return false;
+  if (v.publicIds !== undefined && !pair(v.publicIds, id => id === null || isPublicId(id))) return false;
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanInputBody(v.body as string, v.length as number)) return false;

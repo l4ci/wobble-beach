@@ -11,7 +11,7 @@ import { COLORS } from '../data/colors';
 import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
-import type { ReplayDoc } from '../storage/replay-codec';
+import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { MatchState, Side } from '../sim/types';
 import type { AppState, OnlineEnd } from './state';
 
@@ -78,7 +78,8 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
     initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: legacyBallIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
-    ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}) }, rng);
+    ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}),
+    ...replayPublicIds([log.cosmetics[0].publicId ?? null, log.cosmetics[1].publicId ?? null]) }, rng);
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
   if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;
