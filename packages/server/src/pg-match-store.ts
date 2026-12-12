@@ -3,9 +3,10 @@ import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, 
 import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
-import { bookSettled, epochOpenIn, openedAtIn } from './pg-ledger';
+import { bookSettled, epochOpenIn, lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
+import { lockBalanceTable, lockBracket, lockOwnTickets, lockSeatAccounts, lockSweptTicket, lockTicketRow, releaseStep } from './pg-locks';
 import type { EconomyReader } from './economy-cutover';
-import { creditQuests, lockBalances, pgPostEntries } from './pg-quest-ledger';
+import { creditQuests } from './pg-quest-ledger';
 import { careerEntriesOf, careerStepOf } from './career';
 import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
@@ -42,36 +43,24 @@ const seatAccounts = (r: { account_id: string | null; opponent_account_id: strin
   [r.account_id, r.opponent_account_id].filter((a): a is string => a !== null).sort();
 
 /**
- * The lock order of every path that can settle a ticket (commit, status, checkpoint, join and the sweep's `settleOne`):
- *   1. the requester's own account row (`withAccountTransaction`, FOR NO KEY UPDATE; the sweep has none),
- *   2. every seat's account row in id order, FOR KEY SHARE (the sweep: FOR SHARE SKIP LOCKED),
- *   3. the ticket row, FOR UPDATE,
- *   4. a closing of a two-seat online ticket only: the ending counts (`countEnding`, #1339), both seats' account rows in id
- *      order, then the pair's row (keyed lower id first), each locked by its upsert,
- *   5. a ranked settlement only: both seats' rating rows in account-id order, FOR UPDATE (`rateSettled`, #1331),
- *   6. the seats' ledger balance rows in (account, profile) order (`bookSettled`, again `creditQuests`),
- *   7. the seats' achievement progress rows in (account, profile) order (`creditProgress`, #1481),
- *   8. the seats' quest state rows in (account, profile) order (`creditQuests`, #1345).
- * Before the closing effects, a ROW EXCLUSIVE table lock on ledger_balances excludes the cutover for the epoch read.
- * It creates no rows and orders no seat locks; the per-seat ordering above still applies.
- * Step 2 is what the ledger's foreign keys to `accounts` take on insert. Taken after the ticket, it waited for the other seat's
- * request, which holds that account and waits for the ticket: a deadlock (#1343). KEY SHARE does not conflict with a request's
- * NO KEY UPDATE, so two seats' requests never wait on each other's account; only a deletion or a login (FOR UPDATE) makes step
- * 2 wait, and neither holds a ticket while it does.
+ * Steps `seat-accounts` and `ticket` of the global lock order (`LOCK_ORDER` in pg-locks, which holds the whole order and why) for
+ * every path that can settle a ticket (commit, status, checkpoint, join and the sweep's `settleOne`): the seats' account rows
+ * FOR KEY SHARE in id order, then the ticket row FOR UPDATE.
  */
 async function lockTicket(client: Client, id: string): Promise<boolean> {
   for (;;) {
     const seen = (await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id])).rows[0];
     if (!seen) return false;
     const accounts = seatAccounts(seen);
-    await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE', [accounts]);
+    await lockSeatAccounts(client, accounts, 'key-share');
     // A join may bind the opponent between the read above and the lock: the ticket lock is then given back (the savepoint
-    // releases it) and the new seat's account locked first, so step 2 never runs under the ticket lock.
+    // releases it) and the new seat's account locked first, so step `seat-accounts` never runs under the ticket lock.
     await client.query('SAVEPOINT ticket_lock');
-    const held = (await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    const held = await lockTicketRow<{ account_id: string | null; opponent_account_id: string | null }>(client, id);
     if (!held || seatAccounts(held).every(a => accounts.includes(a))) { await client.query('RELEASE SAVEPOINT ticket_lock'); return !!held; }
     await client.query('ROLLBACK TO SAVEPOINT ticket_lock');
     await client.query('RELEASE SAVEPOINT ticket_lock');
+    releaseStep(client, 'ticket');
   }
 }
 
@@ -94,12 +83,12 @@ export async function holdsProfile(client: Client, accountId: string, id: string
 
 /**
  * The account's tickets among `ids`, as stored, for a podium registration (#1346): locked `FOR SHARE` in id order first, read second
- * (a separate statement, so a settlement that held the lock is seen whole, result included, as in `load`). Step 3 of the lock order
- * in `lockTicket`, under the caller's own account row (step 1); a local ticket has no other account. Tickets of other accounts and
+ * (a separate statement, so a settlement that held the lock is seen whole, result included, as in `load`). Step `ticket` of the lock
+ * order (pg-locks), under the caller's own account row (`own-account`); a local ticket has no other account. Tickets of other accounts and
  * unknown ids are absent from the answer.
  */
 export async function loadOwnTickets(client: Client, accountId: string, ids: readonly string[]): Promise<StoredTicket[]> {
-  await client.query('SELECT id FROM match_tickets WHERE id = ANY($1::text[]) AND account_id=$2 ORDER BY id FOR SHARE', [ids, accountId]);
+  await lockOwnTickets(client, ids, accountId);
   const res = await client.query<Row>(
     'SELECT t.*, r.result AS result_json FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id = t.id WHERE t.id = ANY($1::text[]) AND t.account_id=$2 ORDER BY t.id', [ids, accountId]);
   return res.rows.map(rowTicket);
@@ -135,7 +124,7 @@ async function committed<T>(run: (after: AfterCommit) => Promise<T>, isLive: Eco
 
 /**
  * Runs after a settlement that booked `accountIds` has committed (`pgReferralStore.payoutIfDue`, #1703): never inside it, since the
- * inviter holds no seat of the ticket and its account and balance rows are outside the lock order above. A fault is logged and
+ * inviter holds no seat of the ticket and its account and balance rows are outside the settlement's lock order (pg-locks). A fault is logged and
  * never fails the request: the referral stays unpaid and the invitee's next booking checks it again.
  */
 export type AfterBooked = (accountIds: readonly string[], at: number) => Promise<unknown>;
@@ -144,7 +133,7 @@ export type AfterBooked = (accountIds: readonly string[], at: number) => Promise
  * Writes one step's patch to the locked ticket row (only the fields it names), and the result row of a settlement. A closing of a
  * two-seat online ticket is counted per account and per pair (#1339); a settlement also rates a ranked ticket's seats (#1331)
  * unless the counted pair is suspicious under `lim`'s rule, and books the ticket in the shadow ledger (#1343; the same rule holds
- * its gold, ranked or not, #1445), all in the same transaction, in the lock order of `lockTicket`. A closing that rates nothing (void, rejected, unranked, a suspicious pair) is
+ * its gold, ranked or not, #1445), all in the same transaction, in the global lock order (`LOCK_ORDER` in pg-locks). A closing that rates nothing (void, rejected, unranked, a suspicious pair) is
  * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
@@ -152,7 +141,7 @@ async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p
   if (p.status === 'settled' && p.result) {
     // Same table lock as a balance insert: wait for an opening in flight, then keep the epoch stable for every effect.
     // No balance rows are created here, preserving fresh-profile booking and its savepoint's fault handling.
-    await client.query('LOCK TABLE ledger_balances IN ROW EXCLUSIVE MODE');
+    await lockBalanceTable(client, 'ROW EXCLUSIVE');
     openedAt = await openedAtIn(client);
   }
   const closing = ticketClosing(t, p, lim, openedAt), at = p.closedAt ?? now;
@@ -250,8 +239,7 @@ async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen:
   let profilesOwned = true;
   for (const [owner, id] of profiles) if (id !== null && !(await holdsProfile(client, owner, id))) profilesOwned = false;
   // FOR SHARE excludes a concurrent registration paying the bracket (FOR UPDATE); both hold the account row first.
-  const bracket = t.bracketId ? (await client.query<{ paid_at: string | null }>(
-    'SELECT paid_at FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR SHARE', [t.bracketId, accountId])).rows[0] : undefined;
+  const bracket = t.bracketId ? await lockBracket<{ paid_at: string | null }>(client, t.bracketId, accountId, 'share') : undefined;
   const careerStep = t.career && t.profileId !== null ? await careerStepIn(client, accountId, t.profileId) : 0;
   // The account lock serializes concurrent issues; only this issuer's unexpired tickets in the same cap count.
   const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [accountId, t.issuedAt, t.mode === 'online']);
@@ -386,10 +374,10 @@ async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: num
     if (!row) return false;
     const accounts = [...new Set([row.account_id, row.opponent_account_id].filter((a): a is string => a !== null))];
     // An account row another transaction holds (a deletion, a request) is skipped this round instead of waited for.
-    const held = await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR SHARE SKIP LOCKED', [accounts]);
+    const held = await lockSeatAccounts(client, accounts, 'share-skip-locked');
     const fenced = await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts]);
-    const locked = held.rowCount === accounts.length && !fenced.rowCount ? await client.query<Row>(`${SELECT} FOR UPDATE OF t SKIP LOCKED`, [id]) : null;
-    const t = locked?.rows[0] ? rowTicket(locked.rows[0]) : null;
+    const locked = held === accounts.length && !fenced.rowCount ? await lockSweptTicket<Row>(client, SELECT, id) : undefined;
+    const t = locked ? rowTicket(locked) : null;
     // The time is read once the row lock is held, like every request's (design 9.8, rule 20).
     const at = clock?.() ?? now;
     const due = t && t.dueAt !== null && t.dueAt <= at ? refreshStep(t, at, serverVersion, lim) : null;

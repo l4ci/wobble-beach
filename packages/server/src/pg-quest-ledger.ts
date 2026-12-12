@@ -1,10 +1,11 @@
 import type pg from 'pg';
 import type { AccountCollection, VerifiedResult } from '@wobble/shared';
 import { ECONOMY_VERSION, type QuestState } from '@wobble/shared/match';
-import { defaultLedgerError, lockedBalanceIn, pairKey, priorEntryIn, writeBalance } from './pg-ledger';
+import { defaultLedgerError, lockBalances, pairKey, pgPostEntries, priorEntryIn } from './pg-ledger';
+import { lockQuestStateRow } from './pg-locks';
 import { isLockConflict } from './store-faults';
 import type { HeldSeats } from './ending-counts';
-import { applyEntries, priorUnder, seatHeld, type LedgerEntry } from './ledger';
+import { priorUnder, seatHeld } from './ledger';
 import type { StoredTicket } from './match-store';
 import {
   closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
@@ -25,54 +26,10 @@ export async function questDocs(client: Client, accountId: string, profileId: st
   return questDocsOf(await storedDocs(client, accountId, profileId), profileId);
 }
 
-/**
- * Creates (if missing) and locks the balance rows of `pairs` in (account, profile) order: step 6 of the settlement lock order, and
- * the lock every quest write of a profile takes before its `quest_state` row (step 8), so two writers of one profile's quests
- * wait on the balance row and the state row is never inserted twice. The pairs whose row this call created.
- */
-export async function lockBalances(client: Client, pairs: readonly (readonly [string, string])[], at: number): Promise<Set<string>> {
-  const fresh = new Set<string>();
-  for (const [a, p] of [...pairs].sort(([a1, p1], [a2, p2]) => a1.localeCompare(a2) || p1.localeCompare(p2))) {
-    const made = await client.query(
-      'INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,0,0,0,0,1,$3) ON CONFLICT DO NOTHING', [a, p, at]);
-    if (made.rowCount) fresh.add(pairKey(a, p));
-    await client.query('SELECT 1 FROM ledger_balances WHERE account_id=$1 AND profile_id=$2 FOR UPDATE', [a, p]);
-  }
-  return fresh;
-}
-
-/**
- * The one posting step of a reward or purchase on PostgreSQL (#1821, #2094): inserts `rows` in order, then per (account, profile)
- * that got a row reads its balance row and writes the full row `applyEntries` leaves (`writeBalance`, `updated_at` = `at`): a paid
- * row's gold counts, a spend leaves `gold_earned`, an unpaid row (`held`, `preopen`) moves nothing. The caller holds the balance rows
- * (`lockBalances`, or the shop's step 6 lock), so the read takes no new lock. `repeat`: `skip` lets a row whose receipt or request
- * id the unique keys already hold insert nothing and move nothing (ON CONFLICT DO NOTHING, which is why `applyEntries` sees no
- * booked rows here); `throw` lets the unique violation fail the transaction, the last fence of a source whose own reads under its
- * locks already exclude a repeat. The number of rows inserted.
- */
-export async function pgPostEntries(client: Client, rows: readonly LedgerEntry[], at: number, repeat: 'skip' | 'throw'): Promise<number> {
-  const inserted = new Map<string, LedgerEntry[]>();
-  let n = 0;
-  for (const e of rows) {
-    const booked = await client.query(
-      `INSERT INTO ledger_entries(account_id,profile_id,ticket_id,request_id,item_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)${repeat === 'skip' ? ' ON CONFLICT DO NOTHING' : ''}`,
-      [e.accountId, e.profileId, e.ticketId, e.requestId ?? null, e.itemId ?? null, e.source, e.gold, e.xp, e.economyVersion, e.bookedAt]);
-    if (!booked.rowCount) continue;
-    n++;
-    const k = pairKey(e.accountId, e.profileId);
-    inserted.set(k, [...(inserted.get(k) ?? []), e]);
-  }
-  for (const list of inserted.values()) {
-    const { accountId, profileId } = list[0]!, before = await lockedBalanceIn(client, accountId, profileId);
-    // No balance row (a purchase of a profile that never booked): nothing to write, as the former UPDATE matched no row.
-    if (before) await writeBalance(client, accountId, profileId, applyEntries(before, [], list).balance, at);
-  }
-  return n;
-}
-
-/** The profile's server quest state; the caller holds its balance row lock. */
+/** The profile's server quest state; the caller holds its balance row lock. `lock`: step `quest-state` (`lockQuestStateRow`). */
 export async function readQuestState(client: Client, accountId: string, profileId: string, lock: boolean): Promise<QuestState | null> {
-  const r = await client.query<{ state: QuestState }>(`SELECT state FROM quest_state WHERE account_id=$1 AND profile_id=$2${lock ? ' FOR UPDATE' : ''}`, [accountId, profileId]);
+  if (lock) return (await lockQuestStateRow<{ state: QuestState }>(client, accountId, profileId))?.state ?? null;
+  const r = await client.query<{ state: QuestState }>('SELECT state FROM quest_state WHERE account_id=$1 AND profile_id=$2', [accountId, profileId]);
   return r.rows[0]?.state ?? null;
 }
 

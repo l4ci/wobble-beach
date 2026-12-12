@@ -1,8 +1,7 @@
 import type pg from 'pg';
 import { withAccountTransaction } from './pg-account-transaction';
 import { firstWinImports } from './ledger';
-import { pairKey } from './pg-ledger';
-import { lockBalances } from './pg-quest-ledger';
+import { lockBalances, pairKey } from './pg-ledger';
 import { bindReferral } from './pg-referral-store';
 import type { ReferralConfig } from './config';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveKnown, type AccountSavePoll } from '@wobble/shared';

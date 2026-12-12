@@ -1,11 +1,11 @@
 import type pg from 'pg';
 import { issuedBeforeOpening } from './issued-before-opening';
-import { openedAtIn } from './pg-ledger';
+import { lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
+import { lockBracket } from './pg-locks';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { decideRegistration, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
 import { withAccountTransaction } from './pg-account-transaction';
 import { holdsProfile, loadOwnTickets } from './pg-match-store';
-import { lockBalances, pgPostEntries } from './pg-quest-ledger';
 
 interface BracketRow { id: string; account_id: string; format: StoredBracket['format']; players: number; issued_at: string; paid_at: string | null; paid_profile_id: string | null; final_ticket_id: string | null }
 const rowBracket = (r: BracketRow): StoredBracket => ({
@@ -14,8 +14,8 @@ const rowBracket = (r: BracketRow): StoredBracket => ({
 });
 
 /**
- * Brackets and podium registrations on PostgreSQL (#1346, #1497), one transaction per request. Lock order, numbered as in `lockTicket`
- * of pg-match-store: (1) the own account row, `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every bracket, ticket
+ * Brackets and podium registrations on PostgreSQL (#1346, #1497), one transaction per request. Lock order, numbered as in `LOCK_ORDER`
+ * of pg-locks: (1) the own account row, `FOR NO KEY UPDATE` (`withAccountTransaction`; it serialises every bracket, ticket
  * issue and registration of the account, so the row reads below cannot race), no seats of other accounts (a local ticket has none),
  * (2) the bracket row `FOR UPDATE` (a ticket issue reads it `FOR SHARE` under the same account row), (3) the listed tickets
  * `FOR SHARE` in id order (`loadOwnTickets`: a settlement of one finishes first; nothing here changes a ticket), no ending counts,
@@ -34,13 +34,13 @@ export function pgTournamentStore(pool: pg.Pool): TournamentStore {
     register(proof, device, input) {
       return withAccountTransaction(pool, proof, device, async client => {
         const me = proof.accountId, ids = input.matches.map(m => m.ticketId);
-        const found = await client.query<BracketRow>('SELECT * FROM tournament_brackets WHERE id=$1 AND account_id=$2 FOR UPDATE', [input.bracketId, me]);
+        const found = await lockBracket<BracketRow>(client, input.bracketId, me, 'update');
         // The bracket's tickets too (a path must list every one of the profile's); no new one can be issued while the bracket row is held.
         const inBracket = (await client.query<{ id: string }>('SELECT id FROM match_tickets WHERE bracket_id=$1 AND account_id=$2', [input.bracketId, me])).rows.map(r => r.id);
         const tickets = await loadOwnTickets(client, me, [...new Set([...ids, ...inBracket])]);
         const decision = decideRegistration(me, input, {
           holdsProfile: await holdsProfile(client, me, input.profileId),
-          bracket: found.rows[0] ? rowBracket(found.rows[0]) : null,
+          bracket: found ? rowBracket(found) : null,
           tickets: new Map(tickets.filter(t => ids.includes(t.id)).map(t => [t.id, t])),
           bracketTickets: tickets.filter(t => t.bracketId === input.bracketId),
         });
