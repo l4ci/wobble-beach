@@ -109,7 +109,7 @@ export interface MatchParticipant {
   readonly difficulty: number | null;
 }
 
-export type ProfileFrom = 'step1' | 'step2' | 'tour';
+export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
 /** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
 export type LeaderboardFrom = 'profile' | 'play' | 'direct';
 

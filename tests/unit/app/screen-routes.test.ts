@@ -259,6 +259,7 @@ describe('own profile card route (#2325 T4)', () => {
     const f = routeFixture();
     f.routes.apply(at('/me'), 'initial');
     f.routes.apply(at('/profile'), 'history');
+    expect(f.profile.show).toHaveBeenLastCalledWith('card', 'settings');
     f.routes.apply(at('/me'), 'history');
     expect(f.profile.leave).toHaveBeenCalledOnce();
     f.routes.apply(at('/profile/stats'), 'history');

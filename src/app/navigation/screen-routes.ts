@@ -141,7 +141,7 @@ export function createScreenRoutes(d: RouteDeps) {
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);
       else if (previous === 'm-leaderboard') d.profile.reopen(tab);   // back from the leaderboard: the profile as it was
-      else d.profile.show('step1', tab);
+      else d.profile.show(previous === 'm-me' ? 'card' : 'step1', tab);
       return;
     }
     if (path === '/me') { d.menu.showContainer(); d.ownProfile.open(); return; }

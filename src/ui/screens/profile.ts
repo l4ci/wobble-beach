@@ -172,7 +172,7 @@ export interface ProfilePorts extends AccountPorts {
   referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -298,6 +298,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     leaveProfile();
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
+    else if (profileFrom === 'card') a.showOwnProfile();   // Edit profile on the own card (#2325 T4)
     else ctx.home.to('m-step1');
   }
 

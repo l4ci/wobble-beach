@@ -120,8 +120,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
       if (!await copy(url)) toast(t('screens.ownProfile.copyFailed'));
     })();
   });
-  $('me-edit').addEventListener('click', () => ctx.actions.showProfile('step1'));
-  $('me-visibility').addEventListener('click', () => ctx.actions.showProfile('step1'));
+  $('me-edit').addEventListener('click', () => ctx.actions.showProfile('card'));
+  $('me-visibility').addEventListener('click', () => ctx.actions.showProfile('card'));
   $('me-stats').addEventListener('click', () => ctx.actions.showStats('card', 'stats'));
   $('me-back').addEventListener('click', () => ctx.home.to('m-step1'));
   applyI18n(el);
