@@ -1,8 +1,7 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPool, migrate } from '../src/db';
-import { pgLedgerStore } from '../src/pg-ledger';
-import { lockBalances, pgPostEntries } from '../src/pg-quest-ledger';
+import { lockBalances, pgLedgerStore, pgPostEntries } from '../src/pg-ledger';
 import type { LedgerEntry } from '../src/ledger';
 import { ledgerPostContract } from './ledger-post-contract';
 

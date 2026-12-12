@@ -3,8 +3,8 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { liveAccount } from './pg-read-fence';
 import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 import { DEFAULT_REFERRAL_CONFIG, type ReferralConfig } from './config';
-import { lockBalances, pgPostEntries } from './pg-quest-ledger';
-import { epochOpenIn } from './pg-ledger';
+import { epochOpenIn, lockBalances, pgPostEntries } from './pg-ledger';
+import { lockReferral, lockSeatAccounts } from './pg-locks';
 import { PAID_ROW_SQL } from './ledger';
 import type { EconomyReader } from './economy-cutover';
 import { withAccountRowsTransaction } from './pg-account-transaction';
@@ -60,8 +60,8 @@ async function inviterProfileIn(client: Client, accountId: string): Promise<stri
 /**
  * The referral book on PostgreSQL (migration 043). `payoutIfDue` is its own transaction, run after the invitee's settlement has
  * committed (`pgMatchStore`'s after-commit step), never inside it: the inviter holds no seat of the ticket, so its rows would break
- * the settlement's lock order. Its own order follows the settlement's: both accounts' rows FOR KEY SHARE in id order (step 2),
- * the referral row, then the two balance rows in (account, profile) order (step 6). A deletion takes the account row FOR UPDATE
+ * the settlement's lock order. Its own order follows the settlement's: both accounts' rows FOR KEY SHARE in id order (step
+ * `seat-accounts` of pg-locks), the referral row (`referral`), then the two balance rows in (account, profile) order (`balances`). A deletion takes the account row FOR UPDATE
  * first, so it and a payout never wait on each other in a cycle.
  */
 export function pgReferralStore(pool: pg.Pool, isLive: EconomyReader, config: ReferralConfig = DEFAULT_REFERRAL_CONFIG): ReferralStore {
@@ -106,10 +106,9 @@ export function pgReferralStore(pool: pg.Pool, isLive: EconomyReader, config: Re
       if (!seen) return false;
       return withAccountRowsTransaction(pool, async client => {
         const accounts = [seen.inviter_account_id, invitee].sort();
-        await client.query('SELECT id FROM accounts WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE', [accounts]);
+        await lockSeatAccounts(client, accounts, 'key-share');
         if ((await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts])).rowCount) return false;
-        const r = (await client.query<{ id: string; inviter_account_id: string; bound_at: string }>(
-          'SELECT id, inviter_account_id, bound_at FROM referrals WHERE invitee_account_id=$1 AND paid_at IS NULL FOR UPDATE', [invitee])).rows[0];
+        const r = await lockReferral<{ id: string; inviter_account_id: string; bound_at: string }>(client, invitee);
         if (!r || r.inviter_account_id !== seen.inviter_account_id) return false;
         const counted = await client.query<{ games: string; profile_id: string | null }>(
           `SELECT ${GAMES_SQL('$1', '$2')} AS games,
