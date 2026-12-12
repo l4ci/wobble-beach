@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
 import { ACH_TIERS, achTierGold, levelFor, levelRewards, parseQuestState, type QuestState } from '@wobble/shared/match';
+import { statsProfileIds } from './account-save-view';
 import { SERVER_ONLY_SOURCES, type LedgerSource } from './ledger';
 import { liveAccount } from './pg-read-fence';
 import { withTransaction } from './pg-transaction';
@@ -65,10 +66,6 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === 'objec
 const num = (v: unknown, fallback: number): number => typeof v === 'number' && Number.isFinite(v) ? v : fallback;
 const sum = (rows: readonly ServerRow[], f: (r: ServerRow) => number): number => rows.reduce((n, r) => n + f(r), 0);
 const periodsOf = (s: QuestState) => [s.daily, s.weekly, ...s.archived];
-
-/** The profile ids of a collection: every `stats:<id>` document (gold and XP live there). */
-export const profileIdsOf = (collection: AccountCollection): string[] =>
-  collection.flatMap(d => typeof d.key === 'string' && d.key.startsWith('stats:') ? [d.key.slice('stats:'.length)] : []);
 
 /** The save's economy of `profileId` as stored (absent fields read as the client's defaults); null without a stats document. */
 export function clientValuesOf(collection: AccountCollection, profileId: string): ClientValues | null {
@@ -164,7 +161,7 @@ export async function takeBaseline(db: pg.Pool, at: number): Promise<{ stored: n
   return inSnapshot(db, false, async c => {
     const through = Number((await c.query<{ n: string }>('SELECT COALESCE(max(id), 0) AS n FROM ledger_entries')).rows[0]!.n);
     let stored = 0, kept = 0;
-    for (const { accountId, collection } of await collections(c)) for (const profileId of profileIdsOf(collection)) {
+    for (const { accountId, collection } of await collections(c)) for (const profileId of statsProfileIds(collection)) {
       const v = clientValuesOf(collection, profileId);
       if (!v) continue;
       const r = await c.query(
@@ -205,7 +202,7 @@ export async function reconcileReport(db: pg.Pool): Promise<ReconReport> {
 
     const rows: ReconRow[] = [], seen = new Set<string>();
     let profiles = 0, differing = 0, noBaseline = 0;
-    for (const { accountId, collection } of await collections(c)) for (const profileId of profileIdsOf(collection)) {
+    for (const { accountId, collection } of await collections(c)) for (const profileId of statsProfileIds(collection)) {
       const k = pairKey(accountId, profileId), baseline = baselines.get(k), client = clientValuesOf(collection, profileId);
       if (!client) continue;
       if (!baseline) { noBaseline++; continue; }

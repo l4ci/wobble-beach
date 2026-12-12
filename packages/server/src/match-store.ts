@@ -4,6 +4,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import { isMatchRejectReason, isMatchVoidReason, weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
+import { holdsProfile } from './account-save-view';
 import type { LedgerBooker } from './ledger';
 import { careerAdmission, careerStepOf, careerWon, type CareerBooker, type TicketCareer } from './career';
 import type { BracketBook } from './tournaments';
@@ -241,10 +242,6 @@ export const savedCareerStep = (collection: AccountCollection | undefined, id: s
   const body = collection?.find(d => d.key === `stats:${id}`)?.body;
   return typeof body === 'object' && body !== null ? (body as Record<string, unknown>).careerStep : undefined;
 };
-
-/** Whether a stored account collection holds a live (not tombstoned) profile document `id`. */
-export const holdsProfile = (collection: AccountCollection | undefined, id: string): boolean =>
-  !!collection?.some(d => d.key === `profile:${id}` && d.body !== null);
 
 /** A declared claim rebuilt field by field, so nothing but the schema's fields is ever stored. */
 export const declaredCopy = (d: MatchDeclared): MatchDeclared => ({
