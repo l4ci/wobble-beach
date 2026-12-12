@@ -123,7 +123,7 @@ export const controls: LibraryCase[] = [
   },
   {
     ...decl('back-control'), group: 'Controls', presentation: 'atom', cellHeight: 120,
-    owners: ['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-settings', 'm-profile', 'm-stats', 'm-player', 'm-inventory', 'm-credits', 'm-news', 'm-quests-screen', 'm-replays', 'm-leaderboard', 'm-career', 'm-admin', 'm-notfound'],
+    owners: ['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-settings', 'm-profile', 'm-stats', 'm-player', 'm-inventory', 'm-credits', 'm-news', 'm-quests-screen', 'm-replays', 'm-leaderboard', 'm-career', 'm-admin', 'm-notfound', 'm-onboard', 'm-replay-viewer'],
     title: 'Back control · default / hover / pressed / keyboard focus / pad focus (#2309)',
     description: 'The one Back control of the menu screens: the close X from the production closeButton() factory and controls.css, on an `.xhost` frame as on the play screen (a card wears the same X at its panel corner). Hover and pressed use the stylesheet’s `.hover` and `.pressed` helper classes; keyboard and pad focus come from the production menu keyboard (an arrow key, a pad move), which sets the `kb` focus ring.',
     sources: [{ file: 'src/ui/components/close-button.ts', symbol: 'closeButton', selector: '.pclose' }],
@@ -145,6 +145,38 @@ export const controls: LibraryCase[] = [
       menu.append(host);
       const router = { visible: () => host.id, primaryOf: () => null } as unknown as import('../../../src/ui/router').ScreenRouter;
       backKeyboard = createMenuKeyboard(menu, router);
+    },
+  },
+  {
+    ...decl('visibility-choice'), group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-leaderboard'], cellHeight: 120,
+    title: 'Visibility choice · Public / Private / locked / English',
+    description: 'Real visibilityChoice() atoms (#2325 T3): Public or Private as two chips from the production chips() factory, in place of the former "Hide me" switch on the profile settings and the leaderboard screen. The selected chip carries `aria-pressed="true"`; locked (a write in flight, or no entry read yet) keeps both chips readable but picks nothing. A click on the other chip emits `visibility.pick`.',
+    sources: [{ file: 'src/ui/components/visibility-choice.ts', symbol: 'visibilityChoice', selector: '.chip' }, ...chipsSource],
+    capabilities: 'Native button keyboard and pointer; a role="group" host named by its row label, chips with aria-pressed.',
+    expectations: [
+      { state: 'public', selector: '[data-state="public"] .chip.on:nth-child(1)[aria-pressed="true"]', text: 'Öffentlich', also: '[data-state="public"] .chip:nth-child(2)[aria-pressed="false"]' },
+      { state: 'private', selector: '[data-state="private"] .chip.on:nth-child(2)[aria-pressed="true"]', text: 'Privat', also: '[data-state="private"] .chip:nth-child(1)[aria-pressed="false"]' },
+      { state: 'locked', selector: '[data-state="locked"] .chips.locked .chip.on:nth-child(1)' },
+      { state: 'locale-en', selector: '[data-state="locale-en"] .chip.on:nth-child(2)', text: 'Private', also: '[data-state="locale-en"] .chip:nth-child(1)' },
+    ],
+    async mount({ card, emit }) {
+      const [{ visibilityChoice }, { setLang, getLang, loadLang }] = await Promise.all([import('../../../src/ui/components/visibility-choice'), import('../../../src/i18n')]);
+      await Promise.all([loadLang('de'), loadLang('en')]);
+      const root = specimen(card, 'visibilityChoice()');
+      const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
+      root.append(grid);
+      const add = (state: string, value: 'public' | 'private', locked = false, lang?: 'en'): void => {
+        const cell = document.createElement('div'); cell.dataset.state = state;
+        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' });
+        const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+        const host = document.createElement('span'); host.className = 'chips'; host.setAttribute('role', 'group'); host.setAttribute('aria-label', state);
+        const before = getLang();
+        if (lang) setLang(lang);
+        visibilityChoice(host, value, v => emit({ name: 'visibility.pick', value: v }), locked);
+        if (lang) setLang(before);
+        cell.append(host, label); grid.append(cell);
+      };
+      add('public', 'public'); add('private', 'private'); add('locked', 'public', true); add('locale-en', 'private', false, 'en');
     },
   },
   {

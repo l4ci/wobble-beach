@@ -38,11 +38,11 @@ const set = (status: LeaderboardView['status'], next: LeaderboardReply | null) =
   Object.assign(live.view, { status, reply: next }); live.render();
 };
 
-async function mount(fixture: FixtureContext, hidden: boolean, initial: LeaderboardView): Promise<void> {
+async function mount(fixture: FixtureContext, visibility: 'public' | 'private', initial: LeaderboardView): Promise<void> {
   const view: Mutable<LeaderboardView> = { ...initial };
   const [{ mountLeaderboard }, model] = await Promise.all([
     import('../../../src/ui/screens/leaderboard'),
-    screenModel(fixture, { profile: true, account: 'signed-in', board: { status: 'ready', hidden }, leaderboard: view }),
+    screenModel(fixture, { profile: true, account: 'signed-in', board: { status: 'ready', visibility }, leaderboard: view }),
   ]);
   const handle = mountLeaderboard(cardRoot(), model.ctx, () => fixture.emit({ name: 'leaderboard.back' }));
   model.ctx.router.register(handle.def, handle.el);
@@ -59,10 +59,10 @@ const regional = (boards: LeaderboardReply['regional']) => set('ready', { ...rep
 const TABS = '#lb-scopes:not([hidden])[role=tablist]';
 /** The board without an account (#2322): the public rows, no own row, and the regional boards of the local profile's country. */
 const GUEST: LeaderboardReply = { ...reply({ state: 'guest' }), regional: REGIONAL.map(b => ({ ...b, top: b.top.map(r => ({ ...r, you: false })), me: { state: 'guest' } })) };
-const SWITCH = '#lb-hiddenrow:not([hidden]) #lb-hidden button[role=switch]';
+const VIS = '#lb-visrow:not([hidden]) #lb-vis[role=group][aria-labelledby="l-lb-vis"]';
 const ready = (me: LeaderboardMe) => set('ready', reply(me, withMe(me)));
 const expectations: StateExpectation[] = [
-  { state: 'off', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-hiddenrow:not([hidden])', act: set('off', null) },
+  { state: 'off', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-visrow:not([hidden])', act: set('off', null) },
   { state: 'off', selector: '#lb-body', absent: '#lb-rulesrow:not([hidden])' },
   { state: 'off', selector: '#lb-body', absent: '#lb-scopes:not([hidden])' },
   // Loading and error keep the tab row and the list area of the board (#2313).
@@ -78,7 +78,7 @@ const expectations: StateExpectation[] = [
   // A name with a public id links to the public profile (#2325); a row without one keeps the plain name.
   { state: 'ready', selector: `.lb-row:nth-child(1) a.lb-name[href="#/p/${PID.Malik}"]`, text: 'Malik', role: 'link' },
   { state: 'ready', selector: '.lb-row:nth-child(3) span.lb-name', text: 'Juno' },
-  { state: 'ready', selector: SWITCH, attribute: ['aria-checked', 'false'] },
+  { state: 'ready', selector: `${VIS} .chip.on:nth-child(1)[aria-pressed="true"]`, text: key('screens.profile.visibilityPublic') },
   { state: 'ready', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-continent' },
   { state: 'ready', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
   { state: 'rules-help', selector: '#lb-rules-help .helppanel:not([hidden])', text: () => `${t('screens.leaderboard.activeHint', { days: 30 })} ${t('screens.leaderboard.regionHint')}`, act: () => click('#lb-rules-help .helpbtn') },
@@ -107,7 +107,7 @@ const expectations: StateExpectation[] = [
   { state: 'scope-fallback', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-country', act: regional(REGIONAL.slice(0, 1)) },
   { state: 'scope-fallback', selector: '.lb-list .lb-row.you .lb-rank', text: '2', absent: '#lb-retry' },
   { state: 'guest', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meGuest'), absent: '.lb-row.you', act: set('ready', GUEST) },
-  { state: 'guest', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), absent: '#lb-hiddenrow:not([hidden])' },
+  { state: 'guest', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), absent: '#lb-visrow:not([hidden])' },
   { state: 'guest', selector: `${TABS} #lb-scope-country`, text: key('country.DE') },
   { state: 'guest', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
 ];
@@ -116,22 +116,22 @@ export const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
     description: `Sign-in hint (only without an account server), loading (Global tab and list area already in place), error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. The rules tip (who is listed, when regional boards appear) in its own row. With regional boards (#1699) the scope tabs Global, continent and country; the country board selected; and Global again when the selected board is gone from the next reply. A player without an account (#2322) sees the public board with the regional boards of the local profile's country and, in place of the own line, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,
-    sources, obligations, capabilities: 'Real leaderboard factory, flags, toggle switch and close X; the profile and board entry live in the fixture.',
+    sources, obligations, capabilities: 'Real leaderboard factory, flags, visibility chips and close X; the profile and board entry live in the fixture.',
      expectations,
-    mount: fixture => mount(fixture, false, { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
+    mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply(mine(2), withMe(mine(2))) }),
   },
   {
-    ...decl('leaderboard-hidden'), title: 'Leaderboard · hidden', group: 'Screens', owners: ['m-leaderboard'],
-    description: `"Hide me" is on: the switch is checked and the own line names the rating (20 games, so no provisional mark). ${NOTE}`,
-    sources, obligations, capabilities: 'Real leaderboard factory and toggle switch; the board entry port is the fixture one.',
+    ...decl('leaderboard-hidden'), title: 'Leaderboard · private', group: 'Screens', owners: ['m-leaderboard'],
+    description: `The profile is Private (#2325 T3, the former "Hide me"): the Private chip is selected and the own line names the rating (20 games, so no provisional mark). ${NOTE}`,
+    sources, obligations, capabilities: 'Real leaderboard factory and visibility chips; the board entry port is the fixture one.',
      expectations: [
       { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
-      { state: 'hidden', selector: SWITCH, attribute: ['aria-checked', 'true'] },
+      { state: 'hidden', selector: `${VIS} .chip.on:nth-child(2)[aria-pressed="true"]`, text: key('screens.profile.visibilityPrivate') },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
-      { state: 'hidden', selector: '#lb-hidden-help .helpbtn', attribute: ['aria-expanded', 'false'] },
-      { state: 'hide-help', selector: '#lb-hidden-help .helppanel:not([hidden])', text: key('screens.profile.boardHiddenHint'), act: () => click('#lb-hidden-help .helpbtn') },
+      { state: 'hidden', selector: '#lb-vis-help .helpbtn', attribute: ['aria-expanded', 'false'] },
+      { state: 'hide-help', selector: '#lb-vis-help .helppanel:not([hidden])', text: key('screens.profile.visibilityHint'), act: () => click('#lb-vis-help .helpbtn') },
     ],
-    mount: fixture => mount(fixture, true, { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
+    mount: fixture => mount(fixture, 'private', { status: 'ready', reply: reply({ state: 'hidden', rating: 1234, games: 20, provisional: false }) }),
   },
 ];
 

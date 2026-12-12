@@ -26,7 +26,7 @@ const SESSION: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: '
 // Both wear the free look (#2325 T2): the publish carries it.
 const WORN = { skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'ball:logo' };
 const P1 = { id: 'p1', name: 'Ada', country: 'DE', ...WORN } as unknown as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE', ...WORN } as unknown as Profile;
-const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: { skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' } };
+const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, visibility: 'public', countryChangeAt: null, look: { skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' } };
 const ROW = { rank: 1, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true };
 const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000, activeDays: 30, regional: [] };
 const OPEN = { status: 'open', verdict: { status: 'pending' } };
@@ -89,16 +89,16 @@ describe('requests of today (#1435)', () => {
     expect(r.sent.map(shape)).toEqual([{ url: `${ORIGIN}/leaderboard`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] }]);
   });
 
-  it('board entry: GET the entry, PUT the chosen profile, PUT hidden', async () => {
+  it('board entry: GET the entry, PUT the chosen profile, PUT the visibility', async () => {
     const r = rig([{ status: 200, body: ENTRY }]);
     const svc = make.board(r); svc.connect(SESSION);
     await svc.sync();
     await svc.choose('p2');
-    await svc.setHidden(true);
+    await svc.setVisibility('private');
     expect(r.sent.map(shape)).toEqual([
       { url: `${ORIGIN}/account/board-entry`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] },
       { url: `${ORIGIN}/account/board-entry`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true, look: { skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' } }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
-      { url: `${ORIGIN}/account/board-entry/hidden`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ hidden: true }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
+      { url: `${ORIGIN}/account/board-entry/visibility`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ visibility: 'private' }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
     ]);
   });
 
@@ -220,8 +220,8 @@ describe('replies of today (#1435)', () => {
     const r = rig([{ status: 200, body: ENTRY }, { status: 401, body: {} }]);
     const svc = make.board(r); svc.connect(SESSION);
     await svc.sync();
-    await expect(svc.setHidden(true)).rejects.toThrow();
-    expect(svc.view().hidden).toBe(false);
+    await expect(svc.setVisibility('private')).rejects.toThrow();
+    expect(svc.view().visibility).toBe('public');
   });
 
   it.each<[string, Answer, unknown]>([

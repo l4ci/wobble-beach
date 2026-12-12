@@ -40,15 +40,15 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       const f = await make();
       const a = await account(f, 'ann'), b = await account(f, 'ben');
       await publish(f, a, 'Ann');
-      await f.store.boardEntries.setHidden(b.proof, b.device, true);
+      await f.store.boardEntries.setVisibility(b.proof, b.device, 'private');
       const ann = await idOf(f, a), ben = await idOf(f, b);
       expect(ann).toMatch(PUBLIC_ID_PATTERN);
       expect(ben).toMatch(PUBLIC_ID_PATTERN);
       expect(ann).not.toBe(ben);
       for (const secret of [a.proof.accountId, b.proof.accountId, 'prof-1']) expect(ann).not.toContain(secret);
       await publish(f, a, 'Ann Two', 'NL', 'prof-2');
-      await f.store.boardEntries.setHidden(a.proof, a.device, true);
-      await f.store.boardEntries.setHidden(a.proof, a.device, false);
+      await f.store.boardEntries.setVisibility(a.proof, a.device, 'private');
+      await f.store.boardEntries.setVisibility(a.proof, a.device, 'public');
       expect(await idOf(f, a)).toBe(ann);
     });
 
@@ -94,8 +94,8 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       const f = await make();
       const hidden = await account(f, 'hidden'), bare = await account(f, 'bare'), gone = await account(f, 'gone');
       await publish(f, hidden, 'Hidden');
-      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
-      await f.store.boardEntries.setHidden(bare.proof, bare.device, false);
+      await f.store.boardEntries.setVisibility(hidden.proof, hidden.device, 'private');
+      await f.store.boardEntries.setVisibility(bare.proof, bare.device, 'public');
       await publish(f, gone, 'Gone');
       const goneId = await idOf(f, gone);
       await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);

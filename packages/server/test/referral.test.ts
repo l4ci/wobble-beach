@@ -118,7 +118,7 @@ describe('1806 the invitation of a code', () => {
     const hiddenCode = await r.store.referrals.code(hidden.accountId), deletingCode = await r.store.referrals.code(deleting.accountId);
     expect(await r.store.referrals.invitation(hiddenCode, null, r.now())).toEqual({ name: 'Hana', gold: 350 });
     expect(await r.store.referrals.invitation(deletingCode, null, r.now())).toEqual({ name: 'Dora', gold: 350 });
-    await r.store.boardEntries.setHidden(hidden, hd, true);
+    await r.store.boardEntries.setVisibility(hidden, hd, 'private');
     expect(await r.store.referrals.invitation(hiddenCode, null, r.now())).toEqual({ name: null, gold: 350 });
     expect(await r.auth.issueDeletion('delete-dora', deleting, r.now() + DAY)).not.toBeNull();
     const halted = r.store.deletions.delete(deleting, 'delete-dora', { read: async () => [], append: async () => {} }, { beforePurge: async () => { throw new Error('halt after fence'); } });
