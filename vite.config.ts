@@ -19,10 +19,10 @@ function sourceFiles(dir: string): string[] {
     .sort();
 }
 
-/** First 12 hex chars of SHA-256 over `src/` and the package version: no `.git` needed, so Docker builds agree with local ones. */
+/** First 12 hex chars of SHA-256 over client and shared sources and the package version: no `.git` needed, so Docker builds agree with local ones. */
 function buildId(): string {
   const hash = createHash('sha256');
-  for (const f of sourceFiles('src')) hash.update(f.split('\\').join('/')).update(readFileSync(f));
+  for (const f of [...sourceFiles('src'), ...sourceFiles('packages/shared/src')]) hash.update(f.split('\\').join('/')).update(readFileSync(f));
   hash.update((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version);
   return hash.digest('hex').slice(0, 12);
 }

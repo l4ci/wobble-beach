@@ -106,6 +106,7 @@ Original behaviour, not refactor bugs. Change only on explicit request.
 
 `src/net` is browser-free like `sim/`; only the adapter `channel-broadcast.ts` touches the browser. The import rules are in the architecture test (section `net layer`).
 
+- The handshake requires equal build IDs. `buildId()` in `vite.config.ts` hashes the paths and contents under `src/` and `packages/shared/src/`, plus the package version, so shared-only changes also separate incompatible builds.
 - A frame sampled at tick t runs at t + delay; until then both sides play idle. So the executed log is the input log shifted by the delay. The matching Node replay is built by `delayedLog` in `tests/engines/rally.ts`.
 - Both sides need the same Rng seed: `restartMatch` draws at once, so different seeds show at the first checksum.
 - Every `checksum` message carries two values: `sum` (`checksumMatch` at that tick) and `inputs` (hash of the frames run since the previous checkpoint). A mismatch in either is a desync. So every forged frame shows at the next checkpoint, even without effect on state or if the state converges again (`sum` alone misses this).
