@@ -16,6 +16,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 import { startLoop } from '../../../src/game/loop';
 import { boot } from '../../../src/app/bootstrap';
+import { labelMark } from '../../../src/render/participant-marks';
 import type { Wired } from '../../../src/app/wiring';
 
 // Seam: boot() takes core and setup as parameters. The state is real (createAppState, MemoryRepository);
@@ -36,7 +37,7 @@ const core = async (): Promise<AppCore> => ({
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
   },
   persistence: { collectSettings: defaultSettings, saveProfile },
-  profiles: { profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() },
+  profiles: { profileById: (id: string | null) => S.profiles.find(p => p.id === id) ?? null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() },
   quests: { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch: services.observeQuestMatch },
 }) as unknown as AppCore;
 const start = (w: () => Wired) => boot(w, core);
@@ -116,6 +117,79 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(S.inputPreferences.choices['profile:remote']).toEqual(['wasd']);
     expect(saveProfile).toHaveBeenCalledTimes(savesBefore);
     expect(w.refreshAccountViews).toHaveBeenCalledOnce();
+  });
+  it('prepares an incoming profile country flag before publishing the collection (#2229)', async () => {
+    const w = wired(); await start(() => w);
+    let release!: () => void;
+    const decoded = new Promise<void>(resolve => { release = resolve; });
+    const image = { src: '', decode: () => decoded };
+    vi.stubGlobal('Image', class { constructor() { return image; } });
+    const incoming: Profile = { id: 'flagged', name: 'Flagged', color: 'Orange', country: 'FR', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    await repo.saveProfiles([incoming], incoming.id);
+    const old = S.profiles;
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    expect(S.profiles).toBe(old);
+    expect(w.refreshAccountViews).not.toHaveBeenCalled();
+    release();
+    expect(await hydrating).toBe(true);
+    expect(S.profile?.country).toBe('FR');
+    expect(labelMark({ kind: 'flag', code: 'FR' })?.image).toBe(image);
+  });
+  it('rejects an incoming collection whose epoch changes while its flag decodes (#2229)', async () => {
+    const w = wired(); await start(() => w);
+    let release!: () => void;
+    const decoded = new Promise<void>(resolve => { release = resolve; });
+    const image = { src: '', decode: () => decoded };
+    vi.stubGlobal('Image', class { constructor() { return image; } });
+    await repo.saveProfiles([{ id: 'moved', name: 'Moved', color: 'Orange', country: 'GB', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] }], 'moved');
+    const old = S.profiles;
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    accountCloud.view.epoch++;
+    release();
+    expect(await hydrating).toBe(false);
+    expect(S.profiles).toBe(old);
+    expect(replaceQuestCollection).not.toHaveBeenCalled();
+    expect(w.refreshAccountViews).not.toHaveBeenCalled();
+  });
+  it.each(['stored', 'missing'])('keeps boot selection, stats, saves and flag readiness with active id %s (#2229)', async activeId => {
+    let release!: () => void;
+    const decoded = new Promise<void>(resolve => { release = resolve; });
+    const image = { src: '', decode: () => decoded };
+    vi.stubGlobal('Image', class { constructor() { return image; } });
+    const profile: Profile = { id: 'stored', name: 'Stored', color: 'Orange', country: activeId === 'stored' ? 'IT' : 'NL', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    await repo.saveProfiles([profile], activeId);
+    // The repository normalizes a missing stored active id; exercise bootstrap's own policy explicitly.
+    vi.spyOn(repo, 'loadProfiles').mockResolvedValue({ profiles: [profile], activeId });
+    await repo.saveStats(profile.id, { ...newProfileStats(), games: 9 });
+    const w = wired(), booted = start(() => w);
+    await vi.waitFor(() => expect(initializeQuests).toHaveBeenCalledOnce());
+    expect(w.menu.openMenu).not.toHaveBeenCalled();
+    expect(S.profile?.id ?? null).toBe(activeId === 'stored' ? 'stored' : null);
+    expect(S.stats.stored.games).toBe(9);
+    expect(saveProfile).toHaveBeenCalledTimes(activeId === 'stored' ? 1 : 0);
+    release(); await booted;
+    expect(labelMark({ kind: 'flag', code: activeId === 'stored' ? 'IT' : 'NL' })?.image).toBe(image);
+    expect(w.menu.openMenu).toHaveBeenCalledOnce();
+  });
+  it('keeps the boot fallback for unreadable profile stats and rejects unreadable hydration (#2229)', async () => {
+    const profile: Profile = { id: 'broken', name: 'Broken', color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    await repo.saveProfiles([profile], profile.id);
+    vi.spyOn(repo, 'loadStats').mockRejectedValue(new Error('unreadable stats'));
+    const oldStats = S.stats, w = wired();
+    await start(() => w);
+    expect(S.profiles).toEqual([]);
+    expect(S.profile).toBeNull();
+    expect(S.stats).toBe(oldStats);
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(w.menu.openMenu).toHaveBeenCalledOnce();
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    await expect(handler('incoming')).rejects.toThrow('unreadable stats');
+    expect(S.profiles).toEqual([]);
+    expect(replaceQuestCollection).not.toHaveBeenCalled();
   });
   it('223 rejects hydration when the collection epoch changes during its reads', async () => {
     await start(wired);

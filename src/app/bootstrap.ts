@@ -21,6 +21,31 @@ import { reportBootFailure } from './boot-error';
 import { hideBootLoading } from './boot-loading';
 import { gameView } from './game-view-load';
 import type { Wired } from './wiring';
+import type { SaveRepository } from '../storage/repository';
+import type { ProfileStats } from '../config/types';
+
+/** Both entry points prepare the same profile data and drawings; their selection and recovery policies differ. */
+async function loadAccountCollection(repo: SaveRepository, stored: Awaited<ReturnType<SaveRepository['loadProfiles']>>, options: {
+  activeFallback: 'none' | 'first';
+  statsFailure: 'empty' | 'throw';
+  skinParts: 'stored' | 'all';
+}) {
+  let { profiles, activeId } = stored;
+  let stats: Record<string, ProfileStats> | undefined;
+  try {
+    stats = Object.fromEntries(await Promise.all(profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)));
+  } catch (error) {
+    if (options.statsFailure === 'throw') throw error;
+    profiles = []; activeId = null; // legacy: corrupt profile data falls back to empty at boot
+  }
+  const profile = profiles.find(p => p.id === activeId) ?? (options.activeFallback === 'first' ? profiles[0] ?? null : null);
+  // A failed skin chunk keeps the default look; marks already settle on decode failure or timeout (#1460, #2091).
+  const ready = Promise.all([
+    prepareParticipantMarks(profiles.map(p => countryMark(p.country))),
+    (options.skinParts === 'all' ? loadAllSkinParts() : loadSkinParts(profiles.map(p => p.skin))).catch(() => {}),
+  ]);
+  return { profiles, profile, stats, ready };
+}
 
 /**
  * Bootstrap order (spec 6.9). `createHost()` builds state, repositories and render assets first;
@@ -37,7 +62,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   const core = await makeCore(), host = core.host;
   const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } = host;
   const { collectSettings, saveProfile } = core.persistence;
-  const { profileById, applyProfileToPlayer1, refreshProfileButton } = core.profiles;
+  const { applyProfileToPlayer1, refreshProfileButton } = core.profiles;
   const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
   // 0. Browser language, before the screens build their texts; the stored choice follows once settings are loaded
@@ -58,19 +83,18 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   if (st) applySettings(app, st, audio);
   await applyLanguage(S.lang, (navigator.languages?.length ? navigator.languages : navigator.language), languageFromPath(location.pathname));
   if (tp) tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
-  try {
-    S.profiles = prof.profiles;
-    S.profile = profileById(prof.activeId);
-    S.stats = Object.fromEntries(await Promise.all(S.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)));
-    if (S.profile) saveProfile();
-  } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
-  const marksReady = Promise.all([bootMarks, prepareParticipantMarks(S.profiles.map(p => countryMark(p.country)))]);
   // Skin parts load on demand (#2091). The menu figure wears the active profile's skin, and a profile switch shows another
   // stored one, so their parts load beside the reads below and the start screen waits for them. Test builds load every
   // part here, so pixel scenarios and harness hooks draw any look at once; other builds fetch the rest at idle (below).
   // A failed chunk (offline, a deploy removed it) does not stop the start: the frame draws that figure in the default look
   // until a later load brings its parts (`drawableSkin`).
-  const partsReady = (__WB_DEBUG_HOOK__ ? loadAllSkinParts() : loadSkinParts(S.profiles.map(p => p.skin))).catch(() => {});
+  const collection = await loadAccountCollection(repo, prof, { activeFallback: 'none', statsFailure: 'empty', skinParts: __WB_DEBUG_HOOK__ ? 'all' : 'stored' });
+  try {
+    S.profiles = collection.profiles;
+    S.profile = collection.profile;
+    if (collection.stats) S.stats = collection.stats;
+    if (S.profile) saveProfile();
+  } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   // 2. coopProf fix, reconcile tournament profiles, apply the active profile to player 1
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
@@ -79,7 +103,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // 3. Render assets were built in createHost(); audio initializes lazily on the first sound
   // 4. Colours, start menu (screens are mounted in wire())
   applyColors(true);
-  await Promise.all([marksReady, partsReady]);
+  await Promise.all([bootMarks, collection.ready]);
   // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
   // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
@@ -114,17 +138,17 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     if (!accountCloud || !menuReady()) return false;
     const { scope, epoch } = accountCloud.view;
     const profiles = await repo.loadProfiles();
-    const [settings, stats, nextStreaks] = await Promise.all([
+    const [settings, collection, nextStreaks] = await Promise.all([
       repo.loadSettings(collectSettings()),
-      Promise.all(profiles.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)),
+      loadAccountCollection(repo, profiles, { activeFallback: 'first', statsFailure: 'throw', skinParts: 'stored' }),
       Promise.all([...DIFF.keys()].map(async level => [level, await repo.loadStreak(level)] as const)),
-      loadSkinParts(profiles.profiles.map(p => p.skin)).catch(() => {}),   // the incoming looks draw in the menu right after (#2091); failed: default look until loaded
     ]);
+    await collection.ready;
     if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
     replaceQuestCollection();
-    S.profiles = profiles.profiles;
-    S.profile = profiles.profiles.find(p => p.id === profiles.activeId) ?? profiles.profiles[0] ?? null;
-    S.stats = Object.fromEntries(stats);
+    S.profiles = collection.profiles;
+    S.profile = collection.profile;
+    if (collection.stats) S.stats = collection.stats;
     for (const [level, value] of nextStreaks) streaks[level] = value;
     if (settings) S.inputPreferences = settings.inputPreferences;
     S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile?.id ?? null);
