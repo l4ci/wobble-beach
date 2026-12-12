@@ -1,15 +1,14 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
-  MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, RATING_PROVISIONAL_GAMES, ROUTES,
+  MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
   isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
-  type EventPlaylist, type MatchRejectReason, type MatchSeatRating, type MatchVerdict, type MatchTicketStatus,
+  type EventPlaylist, type MatchTicketStatus,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
 import type { AppDeps } from '../app';
-import type { AccountProof } from '../account-save-store';
 import { matchDigest } from '../match-digest';
-import { storedRules, submitLog, type SubmitLogResult } from '../match-submit';
+import { storedRules, submitLog, withRating, type SubmitLogResult } from '../match-submit';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, type EndingLimits } from '../match-endings';
 import { storedVerdict, ticketOf, voidReasonOf, type StoredTicket } from '../match-store';
@@ -35,33 +34,6 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   if (t.status === 'open' && t.evidenceAt === null && t.expiresAt <= now) return { status: 'expired' };
   return { status: t.status, verdict: storedVerdict(t) };
 }
-
-/**
- * The reading seat's own step in a settled ranked ticket (#1424), from the row its settlement wrote: `rated`, or `unrated` when
- * the result changed no rating (the reason, a held pair, stays in the server log). Undefined for an unranked ticket and for one
- * that kept no step (settled before #1424): the client then shows the step as unknown, never as "no change".
- */
-async function seatRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'>): Promise<MatchSeatRating | undefined> {
-  if (!t.ranked) return undefined;
-  const c = await deps.store.ratings.change(proof, device, t.id);
-  if (!c) return undefined;
-  if (c.kind === 'unrated') return c;
-  return { kind: 'rated', before: c.games === 1 ? null : c.before, after: c.after, games: c.games, provisional: c.games < RATING_PROVISIONAL_GAMES };
-}
-/** `v` with the reading seat's `rating` when it is an accepted verdict of a ranked ticket. */
-async function withRating(deps: AppDeps, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'> | null, v: MatchVerdict): Promise<MatchVerdict> {
-  if (v.status !== 'accepted' || !t) return v;
-  const rating = await seatRating(deps, proof, device, t);
-  return rating ? { ...v, rating } : v;
-}
-
-/**
- * One line per refused result submission (#1469): the ticket id, the submitting seat and the reason only, never an account id,
- * profile id or address. A refused log on an online ticket leaves it open, so `rating-unchanged` alone would miss it.
- */
-export const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReason, log: (line: string) => void = line => console.info(line)): void => {
-  log(JSON.stringify({ event: 'result-rejected', ticket, seat, reason }));
-};
 
 export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
@@ -178,16 +150,9 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     }
   });
 
-  async function mapSubmission(reply: FastifyReply, res: SubmitLogResult, proof: AccountProof, device: string, id: string) {
+  function mapSubmission(reply: FastifyReply, res: SubmitLogResult) {
     switch (res.kind) {
-      case 'verdict': {
-        if (res.verdict.status === 'rejected') {
-          const t = await store.read(proof, device, id);
-          if (t) logResultRejected(id, t.accountId === proof.accountId ? 0 : 1, res.verdict.reason);
-        }
-        const v = res.verdict.status === 'accepted' ? await withRating(deps, proof, device, await store.read(proof, device, id), res.verdict) : res.verdict;
-        return reply.code(v.status === 'accepted' ? 200 : v.status === 'pending' ? 202 : 422).send(v);
-      }
+      case 'verdict': return reply.code(res.verdict.status === 'accepted' ? 200 : res.verdict.status === 'pending' ? 202 : 422).send(res.verdict);
       case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
       case 'unjoined': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUnjoined);
       case 'used': return sendMatchError(reply, MATCH_ERROR_CODES.ticketUsed);
@@ -214,8 +179,8 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const id = req.params.id;
     if (!TICKET_ID.test(id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
 
-    const res = await submitLog({ store, verifier, digest: digestOf, endings, serverVersion }, { proof, device, id, submission: req.body, receipt: randomBytes(8).toString('hex'), arrivedAt }, now);
-    return mapSubmission(reply, res, proof, device, id);
+    const res = await submitLog({ store, ratings: deps.store.ratings, verifier, digest: digestOf, endings, serverVersion }, { proof, device, id, submission: req.body, receipt: randomBytes(8).toString('hex'), arrivedAt }, now);
+    return mapSubmission(reply, res);
   });
 
   app.post<{ Params: { id: string } }>(ROUTES.matchCheckpoint.path, small, async (req, reply) => {
@@ -249,7 +214,7 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     const t = await store.status(proof, device, req.params.id, at, serverVersion, endings, () => (at = now()));
     if (!t) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const body = statusOf(t, at);
-    return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps, proof, device, t, body.verdict) } : body);
+    return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps.store.ratings, proof, device, t, body.verdict) } : body);
   });
   return ranked;
 }
