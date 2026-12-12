@@ -125,12 +125,11 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', {}, stats => { Object.assign(stats, newProfileStats()); }),
   },
   {
-    ...meta, ...decl('stats-stats'), title: 'Stats · statistics tab', description: `Statistics grid with the tab row and the Close button. ${NOTE}`,
-     obligations: ['The opener (main-menu trophy) is shown by home-profile.'], expectations: [
+    ...meta, ...decl('stats-stats'), title: 'Stats · all my statistics', description: `Statistics grid and the Close button, opened by "All my statistics" on the own profile card (#2325 T4): no tab row, the achievements have their own home entry. ${NOTE}`,
+     obligations: ['The opener (the own profile card) is shown by own-profile; the tab row over the pause list by stats-achievements.'], expectations: [
       { state: 'stats', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])' },
-      { state: 'tabs-visible', selector: '#st-tabs:not([hidden]) button[data-tab="stats"][aria-selected=true]' },
-      { state: 'tabs-visible', selector: '#st-tabs #st-tab-ach[aria-selected=false]' },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
+      { state: 'no-tabs', selector: '#m-stats #st-tabs[hidden]', also: '#m-stats #st-back' },
+    ], mount: fixture => mountStatsScreen(fixture, 'card', 'stats'),
   },
   {
     ...meta, ...decl('stats-icons'), title: 'Stats · four subject groups, every value with its icon',
@@ -140,38 +139,39 @@ export const stats: LibraryCase[] = [
       ...ICON_IDS.map(id => ({ state: `icon-${id}`, selector: `#pf-stats [data-icon="${id}"] :is(path, rect, circle)` })),
       ...STAT_IDS.map(id => ({ state: `stat-${id}`, selector: `#pf-stats .stat[data-stat="${id}"] .si [data-icon="${STAT_ICON[id]}"]` })),
       ...GROUP_IDS.map(id => ({ state: `group-${id}`, selector: `#pf-stats .sg[data-g="${id}"] h3 .sg-ic .stat-icon[data-icon="${STAT_GROUP_ICON[id]}"]` })),
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
+    ], mount: fixture => mountStatsScreen(fixture, 'card', 'stats'),
   },
   {
-    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements tab', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows, reached by the tab chip. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
+    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows. From the home entry the screen shows the achievements only (#2325 T4); over the pause list a tab chip switches to the running statistics. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
      obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
       { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .achr', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
-      { state: 'achievements', selector: '#st-tab-ach[aria-selected=true]' },
+      { state: 'achievements', selector: '#m-stats #st-tabs[hidden]' },
       { state: 'achievements', selector: '#pf-ach .achr small .ach-part' },
-      { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => click('#st-tabs button[data-tab="stats"]') },
-      { state: 'order-claimable', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="wins"].claimable' },
-      { state: 'order-progress', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="points"] .pbar' },
-      { state: 'order-complete', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },
-      { state: 'order-untouched', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="replays"].locked' },
-      { state: 'order-undiscovered', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="polyglot"]:last-child' },
+      { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => { reopen('pause', 'ach')(); click('#st-tabs:not([hidden]) button[data-tab="stats"]'); } },
+      { state: 'order-claimable', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="wins"].claimable' },
+      { state: 'order-progress', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="points"] .pbar' },
+      { state: 'order-complete', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },
+      { state: 'order-untouched', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="replays"].locked' },
+      { state: 'order-undiscovered', act: reopen('menu', 'ach'), selector: '#pf-ach [data-ach="polyglot"]:last-child' },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => {
       stats.games = 1000;
       stats.achClaims = { games: 4, points: 1 };
     }),
   },
   {
-    ...meta, ...decl('stats-purist'), title: 'Stats · Purist', description: `Purist removes the achievements tab and the gold figure; a request for the achievements tab falls back to statistics. ${NOTE}`,
+    ...meta, ...decl('stats-purist'), title: 'Stats · Purist', description: `Purist removes the achievements tab and the gold figure: over the pause list the tab row keeps the statistics alone, and a request for the achievements tab falls back to statistics. ${NOTE}`,
      obligations: [], expectations: [
-      { state: 'no-achievements-tab', selector: '#st-tabs button[data-tab="stats"]', absent: '#st-tab-ach' },
+      { state: 'no-achievements-tab', selector: '#st-tabs:not([hidden]) button[data-tab="stats"]', absent: '#st-tab-ach' },
       { state: 'ach-request-falls-back', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => handle!.setTab('ach') },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats', { purist: true }),
+    ], mount: fixture => mountStatsScreen(fixture, 'pause', 'stats', { purist: true }),
   },
   {
-    ...meta, ...decl('stats-origin'), title: 'Stats · opened from menu or pause', description: `Close returns to the opener and restores the title. ${NOTE}`,
+    ...meta, ...decl('stats-origin'), title: 'Stats · opened from menu, pause or the own card', description: `Close returns to the opener and restores the title; from the own card (#2325 T4) the wiring opens the card again, the fixture reports it as the event stats.back with "card". ${NOTE}`,
      obligations: [], expectations: [
-      { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu', 'stats')(); click('#st-back'); } },
+      { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu', 'ach')(); click('#st-back'); } },
       { state: 'from-pause', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('pause', 'ach')(); click('#st-back'); } },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
+      { state: 'from-card', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('card', 'stats')(); click('#st-back'); } },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach'),
   },
 ];
 

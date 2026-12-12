@@ -46,7 +46,7 @@ test('clickHomeEntry presses a home entry only after the entrance that follows o
   await dismissFullscreenOffer(page);
   await clickHomeEntry(page, '#m-ach1');
   expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
-  await expect(page.locator('#st-tabs')).toBeVisible();
+  await expect(page.locator('#pf-ach')).toBeVisible();   // the achievements, without a tab row (#2325 T4)
 });
 
 // Under gate load WebKit once left the home nav's 660 ms fly-in unfinished for the whole 5 s expect budget, so

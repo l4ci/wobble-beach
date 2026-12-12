@@ -110,9 +110,9 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await boot(page, 'deferred', lang);
     await page.fill('#ob-name', 'First'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
     await page.click('#settings-button'); await page.click('#settings-tab-input'); await tilt(page, 'c-devs').click();
-    await page.click('#m-settings-back'); await page.click('#m-profile1');
+    await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#me-edit');
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
-    await page.click('#pf-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
+    await page.click('#pf-back'); await page.click('#me-back'); await page.click('#settings-button'); await page.click('#settings-tab-input');
     await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await answer(page, result);

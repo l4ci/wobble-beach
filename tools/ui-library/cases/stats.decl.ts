@@ -5,7 +5,7 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 12;
 export const caseDecls = [
-  kase('stats-stats', 'stats', 'tabs-visible'),
+  kase('stats-stats', 'stats', 'no-tabs'),
   kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`), ...STAT_NAMES.map(n => `stat-${n}`), ...STAT_GROUP_NAMES.map(n => `group-${n}`), 'groups'),
   kase('stats-achievements', 'achievements', 'tab-switch', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
   kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done'),
@@ -14,7 +14,7 @@ export const caseDecls = [
   kase('stats-achievement-claim-offline', 'claim-offline'),
   kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-seasonal-wardrobe', 'seasonal-excluded'),
-  kase('stats-origin', 'from-menu', 'from-pause'),
+  kase('stats-origin', 'from-menu', 'from-pause', 'from-card'),
   kase('stats-achievement-filter', 'filter-all', 'filter-done', 'filter-progress', 'filter-locked'),
   kase('stats-achievement-filter-empty', 'filter-empty')
 ];
@@ -41,4 +41,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}stats.ts`, 'state:StatsFrom.menu', 'stats origin', ['from-menu'], ['stats-origin']),
   at(`${U}stats.ts`, 'control:select#pf-achfilter', 'achievement filter', ['filter-all', 'filter-done', 'filter-progress', 'filter-locked', 'filter-empty'], ['stats-achievement-filter', 'stats-achievement-filter-empty']),
   at(`${U}stats.ts`, 'state:StatsFrom.pause', 'stats origin', ['from-pause'], ['stats-origin']),
+  // #2325 T4: "All my statistics" on the own profile card.
+  at(`${U}stats.ts`, 'state:StatsFrom.card', 'stats origin', ['from-card'], ['stats-origin']),
 ];

@@ -201,11 +201,13 @@ const startMatch = async (page: Page, mode: string) => {
 };
 const openProfileTab = async (page: Page) => {
   await click(page, '#m-profile1');
+  await click(page, '#me-edit');
   await tick(page, 2);
 };
 /** The Konto tab of the player overlay, opened from the profile tab row. */
 const openAccountTab = async (page: Page) => {
   await click(page, '#m-profile1');
+  await click(page, '#me-edit');
   await click(page, '#pf-tab-account');
   await tick(page, 2);
   await expect(page.locator('#pf-account')).toBeVisible();

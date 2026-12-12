@@ -9,14 +9,17 @@ test('stats: yellow title instead of the profile widget @desktop', async ({ page
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   await expect(page.locator('#pf-head')).toBeVisible();
   await expect(page.locator('#pf-stats-open')).toHaveCount(0);
-  await page.click('#pf-back');
+  await page.click('#pf-back'); await page.click('#me-back');
   await page.click('#m-ach1');
   await expect(page.locator('#m-stats')).toBeVisible();
   await expect(page.locator('#pf-head')).toBeHidden();
   await expect(page.locator('#m-title')).toHaveText('Erfolge');
-  await page.click('#st-tabs [data-tab="stats"]');
+  // #2325 T4: the home entry shows the achievements only; the statistics open from the own card.
+  await expect(page.locator('#st-tabs')).toBeHidden();
+  await page.click('#st-back');
+  await page.click('#m-profile1'); await page.click('#me-stats');
   await expect(page.locator('#m-title')).toHaveText('Statistik');
 });

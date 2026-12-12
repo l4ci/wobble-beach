@@ -56,11 +56,11 @@ test('onboarding cannot be dismissed by an outside tap @desktop', async ({ page 
 
 test('a screen with unsaved changes behaves as its X: the profile saves the edit and closes @desktop', async ({ page }) => {
   await boot(page, PRESETS.player);
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   await screenShown(page, 'm-profile');
   await page.fill('#pf-name', 'Outside Tap');
   await outside(page);
-  await screenShown(page, 'm-step1');
+  await screenShown(page, 'm-me');   // the X steps back to the own card it was opened from (#2325 T4)
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Outside Tap');
 });
 

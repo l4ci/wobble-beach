@@ -25,7 +25,7 @@ const HTML = `<div id="m-me" class="cv" hidden>
     <button class="btn" id="me-stats" type="button" data-i18n="screens.ownProfile.allStats"></button>
     <button class="btn" id="me-share" type="button" data-i18n="screens.ownProfile.share" hidden></button>
   </div>
-  <p id="me-private" class="me-private" hidden><span data-i18n="screens.ownProfile.privateNote"></span> <button class="linkbtn" id="me-visibility" type="button" data-i18n="screens.ownProfile.visibility"></button></p>
+  <p id="me-private" class="me-private" hidden><span id="me-private-text" data-i18n="screens.ownProfile.privateNote"></span><button class="btn" id="me-visibility" type="button" data-i18n="screens.ownProfile.visibility"></button></p>
   ${closeButton('me-back', 'screens.common.close')}
 </div>`;
 export { OWN_PROFILE_DEF } from './defs';
@@ -96,7 +96,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     btn.hidden = s.state === 'none';
     btn.disabled = s.state !== 'ready';
     $('me-private').hidden = s.state !== 'private';
-    if (s.state === 'private') btn.setAttribute('aria-describedby', 'me-private'); else btn.removeAttribute('aria-describedby');
+    if (s.state === 'private') btn.setAttribute('aria-describedby', 'me-private-text'); else btn.removeAttribute('aria-describedby');
   }
   function open(): void {
     ctx.router.show(OWN_PROFILE_DEF.id);

@@ -115,7 +115,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
     admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
-    board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
+    board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: () => null /* WAIT #2368: h.account.board.publicIdOf(id) */ },
     leaderboard: {
       view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),

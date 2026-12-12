@@ -110,7 +110,7 @@ for (const initial of ['en', 'de']) {
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
-  ['/profile', 'm-profile'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
+  ['/profile', 'm-profile'], ['/me', 'm-me'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
   ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
 ] as const;
 
@@ -372,22 +372,29 @@ test('URL navigation combined account and replay tokens keep Account precedence 
 });
 
 
-test('URL navigation stats Back skips sibling tabs and leaves through the original screen @desktop @mobile', async ({ page }) => {
+test('URL navigation: the own card, its statistics and Back through history (#2325 T4) @desktop @mobile', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await boot(page);
-  await page.click('#m-ach1');
-  await expect(page).toHaveURL(/#\/profile\/achievements$/);
-  await page.click('#st-tabs [data-tab="stats"]');
+  await page.click('#m-profile1');
+  await expect(page).toHaveURL(/#\/me$/);
+  await page.click('#me-stats');
   await expect(page).toHaveURL(/#\/profile\/stats$/);
   await page.goBack();
-  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  await expect(page).toHaveURL(/#\/me$/);
+  await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);
   await page.goForward();
   await expect(page).toHaveURL(/#\/profile\/stats$/);
   const length = await page.evaluate(() => history.length);
   await page.click('#st-back');
+  await expect(page).toHaveURL(/#\/me$/);
+  await page.click('#me-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.click('#m-ach1');
+  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  await page.click('#st-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.click('#settings-button');
   await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);

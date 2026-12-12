@@ -8,6 +8,7 @@ export const caseDecls = [
   kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help'),
   kase('leaderboard-hidden', 'hidden', 'hide-help'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
+  kase('own-profile', 'public', 'private', 'guest', 'no-matches', 'purist'),
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -34,4 +35,14 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-player', 'player screen', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'ui-module', 'profile card', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'control:button.pcard-retry', 'retry button', ['offline'], ['player']),
+  // The own profile card (#2325 T4), opened by the home profile pill: signed in public or private, guest, no matches yet, Purist.
+  at(`${U}own-profile.ts`, 'ui-module', 'screen module', ['public', 'guest'], ['own-profile']),
+  at('src/ui/screens/defs.ts', 'screen:m-me', 'own profile screen', ['public', 'private', 'guest', 'no-matches', 'purist'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-edit', 'edit profile button', ['public', 'guest'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-stats', 'all statistics button', ['public', 'guest'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-visibility', 'visibility button', ['private'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'state:OwnShare.none', 'share state', ['guest'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'state:OwnShare.ready', 'share state', ['public'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'state:OwnShare.private', 'share state', ['private'], ['own-profile']),
 ];

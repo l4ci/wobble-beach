@@ -128,7 +128,7 @@ test('variant bar stays aligned with its action row and restores its position af
 });
 
 test('menu controls are 32px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   // The panel opens with a 200 ms lift and scale (#1116); the ring is measured settled.
   await page.evaluate(() => Promise.allSettled(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));
   const profile = await page.locator('.pfhead').evaluate(el => {
@@ -136,7 +136,7 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
     return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), inner: ring.getBoundingClientRect().height / 2 };
   });
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
-  await page.click('#pf-back');
+  await page.click('#pf-back'); await page.click('#me-back');
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);

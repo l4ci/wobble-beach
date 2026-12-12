@@ -566,14 +566,12 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });
 
-test('stats: tabs switch sections, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
+test('stats: the home entry shows achievements only, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
   let frame = await openCase(page, 'stats-achievements', '&verify=off');
   await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
   await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
-  await frame.locator('#st-tabs button[data-tab="stats"]').click();
-  await expect(frame.locator('#pf-stats')).toBeVisible();
-  await frame.locator('#st-tab-ach').click();
-  await expect(frame.locator('#pf-ach')).toBeVisible();
+  // #2325 T4: the statistics open from the own card; the tab switch over the pause list is the case's tab-switch state.
+  await expect(frame.locator('#st-tabs')).toBeHidden();
   await frame.locator('#st-back').click();
   await expect(page.locator('#events')).toContainText('stats.back');
   frame = await openCase(page, 'stats-purist', '&verify=off');

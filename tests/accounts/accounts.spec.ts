@@ -183,7 +183,7 @@ async function account(page: Page): Promise<void> {
     // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
     await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
     if (await page.locator('#pf-account').isVisible()) return;
-    if (!(await page.locator('#pf-tab-account').isVisible())) await page.locator('#m-profile1').click({ timeout: 2000 });
+    if (!(await page.locator('#pf-tab-account').isVisible())) { await page.locator('#m-profile1').click({ timeout: 2000 }); await page.locator('#me-edit').click({ timeout: 2000 }); }
     await page.locator('#pf-tab-account').click({ timeout: 2000 });
     await expect(page.locator('#pf-account')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
@@ -346,7 +346,7 @@ async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
 async function openProfileTab(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
-  if (!(await page.locator('#pf-tab-settings').isVisible())) await page.locator('#m-profile1').click();
+  if (!(await page.locator('#pf-tab-settings').isVisible())) { await page.locator('#m-profile1').click(); await page.locator('#me-edit').click(); }
   await page.locator('#pf-tab-settings').click();
 }
 async function renameFromAccount(page: Page, name: string): Promise<void> {

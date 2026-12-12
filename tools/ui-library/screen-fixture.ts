@@ -56,6 +56,8 @@ export interface ScreenOptions {
   custom?: boolean;
 }
 
+/** The public id of the demo account's board profile (#2325 T4), in the form of `isPublicId`. */
+export const DEMO_PUBLIC_ID = 'Pq3xV9sLm2Rt8Kd4Hw6Ny1';
 export const demoProfile = (inventory: readonly string[] = ['bumps']): Profile => ({
   id: 'p-ada', name: 'Ada', color: 'Orange', device: 'mouse', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
   skin: defaultSkinRef(), inventory: [...inventory],
@@ -174,6 +176,8 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     ctx.board = {
       view: () => ({ ...view }),
       setVisibility: async visibility => { emit('board.setVisibility', visibility); view.visibility = visibility; },
+      // The demo account's public id (#2325 T4): the own card's share link.
+      publicIdOf: id => (view.status === 'ready' && id === view.boardProfileId ? DEMO_PUBLIC_ID : null),
       choose: async id => {
         emit('board.choose', id);
         const country = (pid: string | null) => session.profiles.find(p => p.id === pid)?.country;

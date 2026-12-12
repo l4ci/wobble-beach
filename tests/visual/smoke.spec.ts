@@ -85,18 +85,18 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
-  await page.click('#pf-back');
+  await page.click('#pf-back'); await page.click('#me-back');
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   await expect(picker.locator('.chip.on')).toHaveCount(1);
   await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // a new profile gets the default, not the other profile's choice
   await picker.getByRole('button', { name: /← ↑ →/ }).click();
   await page.click('#m-settings-back');
-  await page.click('#m-profile1');
+  await page.click('#m-profile1'); await page.click('#me-edit');
   await page.locator('#pf-switch').getByRole('button', { name: 'Inputs', exact: true }).click();
-  await page.click('#pf-back');
+  await page.click('#pf-back'); await page.click('#me-back');
   await page.click('#settings-button');
   await page.click('#settings-tab-input');
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
@@ -423,25 +423,28 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> trophy -> stats tab: no finished game yet
+    // give up -> main menu -> profile pill -> own card -> all statistics: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await page.click('#m-profile1');
+    await shown(page, '#m-me');   // the pill opens the own card (#2325 T4)
+    await page.click('#me-edit');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
     await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // stats is its own screen (#520)
-    await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // only the trophy in the main menu opens it (#1235)
-    await page.click('#pf-back');   // profile -> menu
-    await shown(page, '#m-step1');
-    await page.click('#m-ach1');
+    await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // the profile has no stats entry (#1235)
+    await page.click('#pf-back');   // profile -> own card
+    await shown(page, '#m-me');
+    await page.click('#me-stats');
     await shown(page, '#m-stats');
-    await expect(page.locator('#st-tabs [role=tab]')).toHaveCount(2);
-    await page.click('#st-tabs [data-tab="stats"]');
+    await expect(page.locator('#st-tabs')).toBeHidden();   // statistics only from the card (#2325 T4)
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#st-back');   // stats -> menu
+    await page.click('#st-back');   // stats -> own card
+    await shown(page, '#m-me');
+    await page.click('#me-back');   // own card -> menu
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
@@ -645,10 +648,10 @@ for (const available of [true, false]) {
     }
     await page.click('#m-settings-back');
     // Creating and switching profiles must preserve the shared device preference.
-    await page.click('#m-profile1');
+    await page.click('#m-profile1'); await page.click('#me-edit');
     await page.locator('#pf-switch .chip', { hasText: '+ Neu' }).click();
     await page.locator('#pf-switch .chip', { hasText: 'Tilt' }).click();
-    await page.click('#pf-back');
+    await page.click('#pf-back'); await page.click('#me-back');
     await page.reload();
     await dismissDueFullscreenOffer(page);   // no match played yet, so the reload brings the offer (#2160)
     await page.click('#settings-button');

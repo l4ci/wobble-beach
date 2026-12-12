@@ -145,11 +145,11 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   await page.route('**/api/admin/stats', async route => { entered(); await released; await route.fulfill({ status: 200, json: stats }); });
   await openAdmin(page); await started;
   await expect(page.locator('#admin-status')).toContainText('Loading'); await expect(page.locator('#admin-refresh')).toBeDisabled();
-  await page.click('#admin-back'); await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#pf-tab-account');
+  await page.click('#admin-back'); await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#me-edit'); await page.click('#pf-tab-account');
   await expect(page.locator('#account-logout')).toBeEnabled(); await page.click('#account-logout');
   await expect(page.locator('#account-logout')).toHaveJSProperty('hidden', true);
   const response = page.waitForResponse('**/api/admin/stats'); release(); await response;
-  await page.click('#pf-back'); await openSettings(page); await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);   // the entry stays hidden after logout
+  await page.click('#pf-back'); await page.click('#me-back'); await openSettings(page); await expect(page.locator('#r-admin')).toHaveJSProperty('hidden', true);   // the entry stays hidden after logout
   await page.evaluate(() => { document.getElementById('m-admin')!.hidden = false; });
   await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
   expect(state.errors).toEqual([]);
