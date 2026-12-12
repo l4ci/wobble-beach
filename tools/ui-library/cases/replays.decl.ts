@@ -32,7 +32,6 @@ export const obligations: readonly Obligation[] = [
   at(V, 'control:button#replay-backward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
   at(V, 'control:button#replay-toggle', 'transport button', ['paused', 'playing', 'loading'], ['replay-viewer']),
   at(V, 'control:button#replay-forward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
-  at(V, 'control:button#replay-close', 'back button', ['paused'], ['replay-viewer']),
   at(V, 'control:button#replay-hide', 'hide replay controls', ['controls-shown'], ['replay-viewer']),
   at(V, 'control:button#replay-show', 'show replay controls', ['controls-hidden'], ['replay-viewer']),
   ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),

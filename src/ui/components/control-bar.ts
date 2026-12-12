@@ -8,6 +8,8 @@ export interface ControlBarParts {
   buttons: string;
   /** Optional status line under the buttons. */
   footer?: string;
+  /** Optional close X (`closeButton()`) as the screen's Back: it sits on the bar's top-right corner and hides with the bar (#2309). */
+  close?: string;
 }
 
 /** Class of the screen section that docks a control bar to the bottom edge over the court. */
@@ -18,7 +20,8 @@ export const CONTROL_BAR_HOST = 'control-bar-host';
  * one markup and one stylesheet (`styles/components/control-bar.css`), no copy per screen.
  */
 export function controlBarHtml(parts: ControlBarParts): string {
-  return `<div class="control-bar">
+  return `<div class="control-bar${parts.close === undefined ? '' : ' xhost'}">${parts.close === undefined ? '' : `
+    ${parts.close}`}
     <div class="control-bar-heading">${parts.heading}</div>
     ${parts.body}
     <div class="control-bar-buttons">
