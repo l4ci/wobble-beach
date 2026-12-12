@@ -75,10 +75,10 @@ export function referralPayoutContract(name: string, make: () => Promise<PayoutR
       const device = r.deviceOf(invitee), code = await r.store.referrals.code(invitee.accountId);
       await r.store.boardEntries.publish(invitee, device, { profileId: 'p1', name: 'Kim', country: 'DE', chosen: true });
       expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: 'Kim' }]);
-      await r.store.boardEntries.setHidden(invitee, device, true);
+      await r.store.boardEntries.setVisibility(invitee, device, 'private');
       expect(await r.store.referrals.invitation(code, null, T0)).toMatchObject({ name: null });
       expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: null, paid }]);
-      await r.store.boardEntries.setHidden(invitee, device, false);
+      await r.store.boardEntries.setVisibility(invitee, device, 'public');
       expect(await r.store.referrals.list(inviter.accountId)).toMatchObject([{ name: 'Kim' }]);
       await r.fence(invitee);
       expect(await r.store.referrals.invitation(code, null, T0)).toMatchObject({ name: null });

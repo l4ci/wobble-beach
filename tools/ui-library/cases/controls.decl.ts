@@ -10,6 +10,7 @@ export const caseDecls = [
   kase('chips-colors', 'color', 'random', 'native-disabled'),
   kase('controls-compact', 'buttons', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
+  kase('visibility-choice', 'public', 'private', 'locked', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),
@@ -21,7 +22,7 @@ export const decl = caseDeclaration(caseDecls);
 const tipCase = (member: string, state: string): Obligation => at(tip, `state:TipEvent.${member}`, 'help-tip event', [state], ['help-tip']);
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
-  ...([['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'], ['toggle-switch', 'toggle-switch', 'off']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  ...([['chips', 'chips-basic', 'normal'], ['color-options', 'chips-colors', 'color'], ['dropdown', 'dropdown', 'closed'], ['help-tip', 'help-tip', 'closed'], ['tab-row', 'tab-row', 'first-active'], ['chip-row', 'chip-row', 'first-active'], ['toggle-switch', 'toggle-switch', 'off'], ['visibility-choice', 'visibility-choice', 'public']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
   at(`${C}dropdown.ts`, 'control:create:button@dropdown', 'dropdown', ['closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open'], ['dropdown']),

@@ -129,7 +129,7 @@ describe('1806 the invitation of a code on PostgreSQL', () => {
     const hiddenCode = await r.store.referrals.code(hidden.accountId), deletingCode = await r.store.referrals.code(deleting.accountId);
     expect(await book.invitation(hiddenCode, null, r.now())).toEqual({ name: 'Hana', gold: 350 });
     expect(await book.invitation(deletingCode, null, r.now())).toEqual({ name: 'Dora', gold: 350 });
-    await r.store.boardEntries.setHidden(hidden, hd, true);
+    await r.store.boardEntries.setVisibility(hidden, hd, 'private');
     expect(await book.invitation(hiddenCode, null, r.now())).toEqual({ name: null, gold: 350 });
     await pool.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)', [deleting.accountId, []]);
     expect(await book.invitation(deletingCode, null, r.now())).toEqual({ name: null, gold: 350 });

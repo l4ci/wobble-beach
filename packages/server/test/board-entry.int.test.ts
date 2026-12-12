@@ -22,7 +22,7 @@ boardEntryStoreContract('postgres',make,
 const write={profileId:'p1',name:'Nina',country:'DE',chosen:true};
 it('the publish upsert keeps hidden in the row and a hidden-only row holds no name',async()=>{
  const f=await make();const b=f.store.boardEntries;
- await b.setHidden(f.proof,f.device,true);
+ await b.setVisibility(f.proof,f.device, 'private');
  expect((await pool.query('SELECT profile_id,name,country,hidden FROM board_entries WHERE account_id=$1',[f.proof.accountId])).rows).toEqual([{profile_id:null,name:null,country:null,hidden:true}]);
  await b.publish(f.proof,f.device,{...write,name:'  Nina '});
  expect((await pool.query('SELECT profile_id,name,country,chosen,hidden,updated_at FROM board_entries WHERE account_id=$1',[f.proof.accountId])).rows).toEqual([{profile_id:'p1',name:'Nina',country:'DE',chosen:true,hidden:true,updated_at:'100'}]);
