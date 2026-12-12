@@ -15,6 +15,8 @@ import { publicStatsOf, type ProgressRow } from './achievement-progress';
 export interface PublicProfileRow { accountId: string; name: string; country: string; xp: number; rating: Rating | null; look: ProfileLook | null; stats: PublicProfileStats }
 export interface PublicProfileStore {
   read(publicId: string): Promise<PublicProfileRow | null>;
+  /** The account's own public id (#2365), for its owner only; null without a board entry. Hidden or not. */
+  publicIdOf(accountId: string): Promise<string | null>;
 }
 
 /** How long one read of a profile serves every caller: the board's window (#1411), so profile and board agree. */
@@ -84,6 +86,10 @@ export function memoryPublicProfileStore(source: MemoryProfileSource): PublicPro
         const look = entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null;
         return { accountId, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games }, look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
       }
+      return null;
+    },
+    async publicIdOf(accountId) {
+      for (const [id, entry, , publicId] of source.entries()) if (id === accountId && entry.profileId !== null) return publicId;
       return null;
     },
   };

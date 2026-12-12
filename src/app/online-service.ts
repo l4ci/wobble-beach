@@ -104,6 +104,7 @@ export interface OnlineDeps {
   invite?: InviteDeps;
   /** The server's gold and XP of a live profile (#1983): the level the handshake sends. Absent: the profile's own stats. */
   serverEconomy?: CosmeticsPorts['serverEconomy'];
+  publicIdOf?: CosmeticsPorts['publicIdOf'];
   /** `certificate`: the page's one DTLS certificate (`pageCertificate`); without it every link shows a new fingerprint and no reconnect is accepted. */
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
   /** The match ticket routes (#1329); absent without an account API. A seat that is signed out never calls them. */
@@ -199,7 +200,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     return sig;
   };
-  const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite, serverEconomy: d.serverEconomy });
+  const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite, serverEconomy: d.serverEconomy, publicIdOf: d.publicIdOf });
   const tickets = d.tickets ?? null;
   const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
   const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };

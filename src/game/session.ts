@@ -12,7 +12,7 @@ import { checksumMatch } from '../sim/checksum';
 import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
-import type { ReplayDoc } from '../storage/replay-codec';
+import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
@@ -67,6 +67,8 @@ export interface SessionDeps {
   profileOf(side: Side): Profile | null;
   /** The server's booked gold and XP of a profile while its economy is live (#1983); null or absent: the profile's own stats. */
   serverEconomy?(profileId: string): { gold: number; xp: number } | null;
+  /** The public profile id of a profile while it is the signed-in account's board profile (#2365); null or absent: none. A replay stores it. */
+  publicIdOf?(profileId: string): string | null;
   /** The server ticket the next local bot match plays on (#1346); only a `bot` match takes it. Null or absent: the match seeds itself from `rng`. */
   ticket?: MatchTicketGrant | null;
   /** A ticketed match is over: its input log and the checksum of the state after its last tick. Never called for an abandoned match. */
@@ -83,7 +85,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -195,6 +197,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
+      ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
