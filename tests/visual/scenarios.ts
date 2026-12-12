@@ -404,7 +404,7 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
 });
 
 // Match end without a long match: score just short of the target, then run until the overlay appears
-const reachGameOver = async (page: Page, step = 100) => {
+export const reachGameOver = async (page: Page, step = 100) => {
   await startMatch(page, '2p');
   await tick(page, 100);
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));

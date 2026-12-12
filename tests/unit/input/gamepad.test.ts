@@ -17,12 +17,14 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
   const bots = opts.bots ?? [false, true];
   const pauseGame = vi.fn();
   const menuAction = vi.fn();
+  const padPress = vi.fn();
   const host = {
     env: { devs: ['auto', 'auto'], isBot: (i: number) => bots[i], twoHumans: () => opts.two ?? false },
     menuOpen: () => opts.menu ?? false,
     phase: () => opts.phase ?? 'play',
     pauseGame,
     menuAction,
+    padPress,
     bindings: () => bindings,
   } as unknown as InputHost;
   const bindings = opts.bindings ?? cloneBindings(DEFAULT_BINDINGS);
@@ -30,7 +32,7 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
   const reactions: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const onActive = vi.fn();
   const g = createGamepad({ host, inputs, reactions }, () => pads as unknown as Gamepad[], onActive);
-  return { g, inputs, reactions, host, pauseGame, menuAction, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
+  return { g, inputs, reactions, host, pauseGame, menuAction, padPress, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
 }
 
 describe('gamepad adapter', () => {
@@ -344,5 +346,20 @@ describe('gamepad capture (#838)', () => {
     expect(t.g.state()).toEqual({ connected: true, standard: false });
     t.set([{ ...pad(0), mapping: '' }, pad(1)]);
     expect(t.g.state()).toEqual({ connected: true, standard: true });
+  });
+
+  // #2300 AC-4: any fresh press of any pad skips the result screen's XP bar, in the menu or out of it, without taking the press.
+  it.each([true, false])('reports each fresh button press once, menu open: %s', menu => {
+    const t = setup({ menu, phase: 'gameover' });
+    t.set([pad(0, 0, [0])]);
+    t.set([pad(0, 0, [0])]);
+    expect(t.padPress).toHaveBeenCalledTimes(1);
+    t.set([pad(0, 0, [0, 3])]);
+    expect(t.padPress).toHaveBeenCalledTimes(2);
+    t.set([pad(0)]); t.set([pad(0, 0.9)]);                   // a stick tilt is no press
+    expect(t.padPress).toHaveBeenCalledTimes(2);
+    t.set([pad(0), { ...pad(1, 0, [2]), mapping: '' }]);      // any pad, any mapping
+    expect(t.padPress).toHaveBeenCalledTimes(3);
+    if (menu) expect(t.menuAction.mock.calls[0]).toEqual(['confirm']);   // the press still does its own job
   });
 });

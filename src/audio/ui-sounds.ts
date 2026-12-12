@@ -54,6 +54,9 @@ export function uiSound(kind: UiSound): void {
   if (pending === null || PRIORITY[kind] > PRIORITY[pending]) pending = kind;
 }
 
+/** A reward sound (#2300) is the outcome of the press that caused it: it replaces that task's tap, never an error. */
+export function dropUiSound(): void { if (pending !== 'error') pending = null; }
+
 /** A history step is on its way (screen Back): queued sounds wait for it, at most `HOLD_MAX_MS`, and merge with its sounds. */
 export function holdUiSounds(): void {
   if (holdTimer !== null) clearTimeout(holdTimer);

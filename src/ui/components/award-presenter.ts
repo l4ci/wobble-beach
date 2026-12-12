@@ -4,6 +4,7 @@ import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } f
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { itemLabel } from '../item-label';
+import { REWARD_SOUNDS, rewardSound, type RewardSound } from '../../audio/reward-sounds';
 
 /** Cards at game over: only sides with an award. */
 export function awardCards(awards: readonly [GameAwardView | null, GameAwardView | null]): GameAwardView[] {
@@ -82,6 +83,48 @@ function animateCard(card: HTMLElement, segs: readonly LevelSegment[]): void {
   ], timing);
 }
 
+/** The biggest reward of one card (#2300): an unlocked item, else a level-up, else gold; null for a card without any. */
+export function cardReward(a: GameAwardView, segs: readonly LevelSegment[]): RewardSound | null {
+  const gold = a.gold + (a.firstWinGold ?? 0) + (a.careerGold ?? 0);   // level gold comes with a level-up
+  return a.levelItems?.length ? 'item' : segs.length > 1 ? 'levelUp' : gold > 0 ? 'gold' : null;
+}
+
+/**
+ * The one sound of a result board (#2300 AC-5): the biggest reward of all its cards, when the bar shows it. A level-up or an
+ * item sounds as the level number pops, gold as the bar lands. With two cards the earlier moment of that reward wins.
+ */
+export function boardCue(cards: readonly { reward: RewardSound | null; segs: readonly LevelSegment[] }[]): { reward: RewardSound; ms: number } | null {
+  let best: { reward: RewardSound; ms: number } | null = null;
+  for (const { reward, segs } of cards) {
+    if (!reward) continue;
+    const ms = BAR_DELAY_MS + (reward === 'gold' ? 1 : jumpOffset(segs) ?? 1) * BAR_MS;
+    if (!best || REWARD_SOUNDS.indexOf(reward) > REWARD_SOUNDS.indexOf(best.reward) || (reward === best.reward && ms < best.ms)) best = { reward, ms };
+  }
+  return best;
+}
+
+/** Award containers of the mounted result boards; a press skips their animations. */
+const boards = new Set<HTMLElement>();
+/**
+ * #2300 AC-4: a press during the XP bar jumps every reward animation of a shown board to its end (`fill: both` holds the
+ * same end state as the full run), and the board's reward sound with it. It takes nothing from the press: the listeners
+ * neither stop nor prevent it, so the press still does its own job (activates the button, moves the focus, starts a round).
+ */
+export function skipAwardAnimations(): void {
+  for (const board of boards) {
+    if (!board.getClientRects().length) continue;
+    for (const a of board.getAnimations({ subtree: true })) if (a.playState !== 'finished') a.finish();
+  }
+}
+let listening = false;
+function listenForSkip(): void {
+  if (listening) return;
+  listening = true;
+  // Capture: the skip sees the press before any handler, also one that stops it. A gamepad press comes from the input layer.
+  document.addEventListener('pointerdown', skipAwardAnimations, true);
+  document.addEventListener('keydown', skipAwardAnimations, true);
+}
+
 type AwardTuple = readonly [GameAwardView | null, GameAwardView | null];
 const NO_AWARDS: AwardTuple = [null, null];
 
@@ -91,11 +134,27 @@ const NO_AWARDS: AwardTuple = [null, null];
  */
 export function createAwardPresenter(root: HTMLElement): (awards: AwardTuple, progression: boolean, colors?: readonly [string, string]) => void {
   const container = root.querySelector<HTMLElement>('.awards')!;
+  boards.add(container); listenForSkip();
   let shownAwards: AwardTuple | null = null, shownLang = getLang(), shownColors: string | undefined;
+  /** Times the board's reward sound on the document timeline, like the bar, so a skip or a finished run sounds it. */
+  let cue: Animation | null = null;
   return (awards, progression, colors) => {
     const current = progression ? awards : NO_AWARDS, lang = getLang(), colorKey = colors?.join();
     if (shownAwards === current && shownLang === lang && shownColors === colorKey) return;
+    const fresh = shownAwards !== current;
     shownAwards = current; shownLang = lang; shownColors = colorKey;
+    // Once per new result, not per repaint (language, colours): the same rule as a merged toast (#2349).
+    if (fresh) {
+      cue?.cancel(); cue = null;
+      const sound = boardCue(current.filter((a): a is GameAwardView => a !== null).map(a => {
+        const segs = levelSegments(a.xpBefore, a.xpAfter);
+        return { reward: cardReward(a, segs), segs };
+      }));
+      if (sound) {
+        cue = container.animate([], { duration: sound.ms });
+        cue.finished.then(() => rewardSound(sound.reward), () => {});
+      }
+    }
     const cards = awardCards(current);
     container.replaceChildren();
     root.classList.toggle('hasawards', cards.length > 0);
