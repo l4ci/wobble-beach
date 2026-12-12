@@ -11,7 +11,8 @@ export const isPublicId: Check<string> = (v): v is string => typeof v === 'strin
 
 /**
  * The statistics of a public profile (#2325 T2): the server's own counts for the board profile, the frozen cutover baseline plus
- * the verified tickets settled since (#1481). Totals add; `bestStreak` is the longer of the two. `seconds`: play time.
+ * the verified tickets settled since (#1481). Totals add; `bestStreak` is the longer of the two; `wins` never exceeds `matches`.
+ * `seconds`: play time.
  */
 export interface PublicProfileStats { matches: number; wins: number; bestStreak: number; onlineWins: number; smashes: number; seconds: number }
 const isPublicProfileStats: Check<PublicProfileStats> = obj<PublicProfileStats>({

@@ -113,8 +113,10 @@ const whole = (v: number | undefined): number => (Number.isFinite(v) ? Math.max(
 export function publicStatsOf(row: ProgressRow): PublicProfileStats {
   const base = row.baseline?.stats ?? newProfileStats(), counted = row.progress ? statsOf(row.progress.counters) : newProfileStats();
   const sum = (f: (st: Stats) => number | undefined): number => whole(f(base)) + whole(f(counted));
+  // A frozen baseline can hold more wins than matches; capped here, no client shows a win rate over 100 %.
+  const matches = sum(st => st.games);
   return {
-    matches: sum(st => st.games), wins: sum(st => st.wins), bestStreak: Math.max(whole(base.bestStreak), whole(counted.bestStreak)),
+    matches, wins: Math.min(sum(st => st.wins), matches), bestStreak: Math.max(whole(base.bestStreak), whole(counted.bestStreak)),
     onlineWins: sum(st => st.onlineWins), smashes: sum(st => st.smashes), seconds: sum(st => st.seconds),
   };
 }

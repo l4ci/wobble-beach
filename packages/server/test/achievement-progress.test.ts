@@ -220,4 +220,10 @@ describe('2325 the public statistics of a profile', () => {
     const row: ProgressRow = { baseline: baseline({ seconds: 12.7, games: -3 }), progress: null };
     expect(publicStatsOf(row)).toMatchObject({ seconds: 12, matches: 0 });
   });
+
+  it('never gives more wins than matches, so no win rate shows over 100 %, even from a frozen baseline that holds more', () => {
+    const row: ProgressRow = { baseline: baseline({ games: 10, wins: 14 }), progress: counted({ games: 2, wins: 1 }) };
+    expect(publicStatsOf(row)).toMatchObject({ matches: 12, wins: 12 });
+    expect(publicStatsOf({ baseline: baseline({ games: 0, wins: 3 }), progress: null })).toMatchObject({ matches: 0, wins: 0 });
+  });
 });
