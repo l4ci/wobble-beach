@@ -13,7 +13,7 @@ import { QUEST_CATALOGUE, questDefinition } from '../../../src/profile/quest-cat
 import { eventForWeek } from '@wobble/shared/protocol';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
-const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestPanel / mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
+const sources = [{ file: 'src/ui/components/quests.ts', symbol: 'mountQuestList' }, { file: 'src/ui/screens/quests.ts', symbol: 'mountQuests / QUESTS_DEF' }];
 
 const NOTE = 'Production quest component with local view/action ports. No activation, storage, clock or reward service is constructed.';
 
@@ -42,7 +42,7 @@ function countdownLabel(phase: string): string {
 }
 
 async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase: string, mobile: boolean, screen?: 'home' | 'pause'): Promise<void> {
-  const [{ mountQuestPanel }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'home-badges', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
+  const [{ mountQuestList }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'home-badges', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
   if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
@@ -222,7 +222,9 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     open();
   }
   else {
-    mountQuestPanel(root, ctx, { profileId: () => ctx.session.profile?.id ?? null, period });
+    const list = mountQuestList(root, ctx, { profileId: () => ctx.session.profile?.id ?? null, period });
+    ctx.quests?.subscribe(list.render);
+    list.render();
   }
 }
 
@@ -249,18 +251,6 @@ function eventExpectations(phase: string): LibraryCase['expectations'] {
 }
 
 export const questCases: LibraryCase[] = [
-  {
-    ...decl('quests-saving-marks'), title: 'Quests · saving mark proposals', group: 'Controls', presentation: 'atom', cellHeight: 110,
-    sources, owners: ['quests'], description: 'Three pending marks in canonical quest rows, side by side in the state grid. Clock is wired in the game pending the maintainer pick.', capabilities: NOTE,
-
-    expectations: ['clock', 'hourglass', 'dots'].map(mark => ({ state: mark, selector: `[data-quest-row="${mark}"]`, also: `.quest-saving[data-saving-mark="${mark}"]` })),
-    async mount(fixture) {
-      const root = document.createElement('section'); root.className = 'cv';
-      const q = { ...instance('p-ada', 'D02', 'A', 15, 5), progress: 15, receipt: 'proposal' };
-      root.innerHTML = `<ul class="quest-list quest-lines">${(['clock', 'hourglass', 'dots'] as const).map(mark => questLineRow({ ...q, id: mark }, ['proposal'], mark)).join('')}</ul>`;
-      fixture.card.append(root);
-    },
-  },
   { ...decl('quests-icons'), title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
 
   ...['badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({
@@ -283,9 +273,9 @@ export const questCases: LibraryCase[] = [
   { ...decl('quests-home'), title: 'Quests · bottom-bar entry', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }], owners: ['m-step1'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#m-quests:not([hidden])' }], mount: fixture => mount(fixture, 'daily', 'in-progress', false, 'home') },
   { ...decl('quests-pause'), title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen .tabrow[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
-    ...decl(id), title: `Quests · ${period} · ${phase} · ${size}`, group: size === 'desktop' ? 'Controls' : 'Screens', presentation: size === 'desktop' ? 'atom' : 'composition', cellHeight: 520, sources, owners: size === 'desktop' ? ['quests'] : ['m-quests-screen'],
+    ...decl(id), title: `Quests · ${period} · ${phase} · ${size}`, group: 'Screens', presentation: 'composition', cellHeight: 520, sources, owners: ['m-quests-screen'],
     description: NOTE, obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 36px line on desktop, scaled 1.3 times at 1280px up to 1.6 times at 1920px (#1575; pick 1280×800, 1920×1080 or 2560×1440), progress under the name at 700px and below (390×844 shows the phone layout; quest-lines.spec.ts measures both).'], capabilities: NOTE,
-    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(phase === 'claimable' ? { also: 'button.ach-claim[data-quest-claim][aria-label]' } : size === 'mobile' ? { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' } : {}) }],
+    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(phase === 'claimable' ? { also: 'button.ach-claim[data-quest-claim][aria-label]' } : { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' }) }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
