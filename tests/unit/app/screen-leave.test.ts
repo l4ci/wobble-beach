@@ -26,13 +26,14 @@ const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/onli
 
 /**
  * The route intake's leave rules as `apply` wrote them before the table (screen-routes.ts at fd3ae606a), plus #2325: a player
- * profile (`/p/<id>`) opened from the leaderboard keeps the profile under it, like the leaderboard does.
+ * profile (`/p/<id>`) opened from the leaderboard keeps the profile under it, like the leaderboard does; and #2373: a player
+ * profile opened from a name in the replay viewer keeps the replay under it until the way leads elsewhere.
  */
 function routeBefore(previous: ScreenId | null, path: string, settingsTarget: boolean): { calls: Call[]; returned: boolean } {
   const player = path.startsWith('/profile') || path === '/account' || path === '/leaderboard' || path.startsWith('/p/');
   const editor = ['/settings', '/account', '/profile', '/profile/account', '/profile/invite'].includes(path);
   const calls: Call[] = [];
-  if (previous === 'm-replay-viewer' && path !== '/replays/view') calls.push('replay');
+  if ((previous === 'm-replay-viewer' || previous === 'm-player') && path !== '/replays/view' && !path.startsWith('/p/')) calls.push('replay');
   if (previous === 'm-quests-screen') calls.push('quests');
   if (previous === 'm-stats' && !player) calls.push('stats');
   if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard' || previous === 'm-player') && !player) calls.push('profile');
@@ -42,11 +43,11 @@ function routeBefore(previous: ScreenId | null, path: string, settingsTarget: bo
   return { calls, returned: settings };
 }
 
-/** The show path's leave rules as `onShow` wrote them before the table (wire/routing.ts at fd3ae606a). */
+/** The show path's leave rules as `onShow` wrote them before the table (wire/routing.ts at fd3ae606a), plus #2373: the profile keeps the replay. */
 function showBefore(next: ScreenId, questsHidden: boolean, replayOpen: boolean): Call[] {
   const calls: Call[] = [];
   if (next !== 'm-quests-screen' && questsHidden) calls.push('quests');
-  if (next !== 'm-replay-viewer' && replayOpen) calls.push('replay');
+  if (next !== 'm-replay-viewer' && next !== 'm-player' && replayOpen) calls.push('replay');
   return calls;
 }
 
@@ -85,6 +86,23 @@ describe('screen leave table', () => {
     const f = fixture({ settingsTarget: true });
     f.leave.route('m-profile', '/credits');
     expect(f.calls).toEqual(['profile', 'settings']);
+  });
+
+  it('keeps the replay under a profile opened from a player name and disposes it once the way leads elsewhere (#2373)', () => {
+    const back = fixture({ replayOpen: true });
+    back.leave.route('m-replay-viewer', '/p/AbCdEfGhIjKlMnOpQrSt-_'); back.leave.show('m-player');
+    back.leave.route('m-player', '/replays/view'); back.leave.show('m-replay-viewer');
+    expect(back.calls.filter(c => c === 'replay')).toEqual([]);
+
+    const away = fixture({ replayOpen: true });
+    away.leave.route('m-replay-viewer', '/p/AbCdEfGhIjKlMnOpQrSt-_'); away.leave.show('m-player');
+    away.leave.route('m-player', ''); away.leave.show('m-step1');
+    expect(away.calls.filter(c => c === 'replay')).toHaveLength(1);
+
+    // A profile opened from the leaderboard has no replay under it: closing it runs no replay close.
+    const board = fixture();
+    board.leave.route('m-player', '/leaderboard'); board.leave.show('m-leaderboard');
+    expect(board.calls.filter(c => c === 'replay')).toEqual([]);
   });
 
   it('disposes the replay player exactly once, leaving by a URL change or by a match-driven show', () => {

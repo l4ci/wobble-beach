@@ -2,9 +2,11 @@ import type { Page } from '@playwright/test';
 import { seedPage } from './boot-page';
 import { replayFixture } from '../support/replay-fixture';
 import { ReplayStore } from '../../src/storage/replay-store';
+import type { ReplayDoc } from '../../src/storage/replay-codec';
 
-export async function openReplayListFixture(page: Page, count = 1): Promise<void> {
-  const { doc } = replayFixture();
+/** `patch` changes the first replay (for example its `publicIds`). */
+export async function openReplayListFixture(page: Page, count = 1, patch: Partial<ReplayDoc> = {}): Promise<void> {
+  const doc = { ...replayFixture().doc, ...patch };
   const values = new Map<string, string>();
   const store = new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
   for (let i = 0; i < count; i++) {
@@ -15,8 +17,8 @@ export async function openReplayListFixture(page: Page, count = 1): Promise<void
   await page.locator('#m-replays1').click();
 }
 
-export async function openReplayFixture(page: Page): Promise<void> {
-  await openReplayListFixture(page);
+export async function openReplayFixture(page: Page, patch: Partial<ReplayDoc> = {}): Promise<void> {
+  await openReplayListFixture(page, 1, patch);
   await page.locator('[data-replay-open]').click();
   // Each chunk yields to a browser frame; advance one frame per microtask turn in the frozen clock.
   await page.evaluate(async () => { for (let n = 0; n < 30; n++) { window.__tick(1); await Promise.resolve(); } });
