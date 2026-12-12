@@ -16,6 +16,7 @@ import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
+import { isPublicId } from '@wobble/shared/protocol';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -45,6 +46,10 @@ interface RouteDeps {
   openReplays(): void;
   openAdmin(): void;
   openLeaderboard(from: LeaderboardFrom): void;
+  /** Opener of the leaderboard card: Back from a player profile reopens the leaderboard with it. */
+  leaderboardFrom(): LeaderboardFrom;
+  /** Public player profile (#2325): the public id on show (null when closed) and the opener. */
+  player: { current(): string | null; open(publicId: string): void };
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   notice(text: string): void;
@@ -72,6 +77,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id === 'm-notfound') return missing;
       if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
+      if (id === 'm-player') { const player = d.player.current(); return player ? `/p/${player}` : ''; }
       const path = id ? screenMeta(id).path : undefined;
       if (path !== undefined) return path;
     }
@@ -169,8 +175,16 @@ export function createScreenRoutes(d: RouteDeps) {
       else notFound(path);
       return;
     }
+    if (path.startsWith('/p/')) {
+      // Public player profile (#2325), signed in or not; a malformed id is an unknown address.
+      const id = path.slice(3);
+      if (isPublicId(id)) { d.menu.showContainer(); d.player.open(id); }
+      else notFound(path);
+      return;
+    }
     if (path === '/leaderboard') {
-      const from = previous === 'm-profile' ? 'profile' : previous === 'm-sub' ? 'play' : 'direct';
+      // Back from a player profile keeps the leaderboard's own opener, so its Back still returns there.
+      const from = previous === 'm-player' ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-sub' ? 'play' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LEADERBOARD_TOP, isLeaderboardReply, type BoardEntryWrite, type LeaderboardReply } from '@wobble/shared';
+import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, isLeaderboardReply, type BoardEntryWrite, type LeaderboardReply } from '@wobble/shared';
 import { LEADERBOARD_CACHE_MS, leaderboardReader, type LeaderboardStore } from '../src/leaderboard';
 import { DEFAULT_LEADERBOARD_CONFIG } from '../src/config';
 import { contractSuite } from './contract-guard';
@@ -18,6 +18,8 @@ export type SeedRating = (f: Harness, accountId: string, rating: number, games: 
 export type SeedHeld = (f: Harness, accountId: string, at: number) => Promise<void>;
 
 const DAY = 86_400_000;
+/** Every listed row carries its account's public id (#2325). */
+const PID = expect.stringMatching(PUBLIC_ID_PATTERN) as unknown as string;
 
 const write = (s: Seat, name: string, country = 'DE'): BoardEntryWrite => ({ profileId: s.profileId, name, country, chosen: false });
 const harnessSeat = (f: Harness): Seat => ({ proof: f.proof, device: f.device, email: 'one@example.com', profileId: 'prof-one' });
@@ -66,9 +68,9 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
 
       const board = await read(f, me);
       expect(isLeaderboardReply(board)).toBe(true);
-      expect(board.top).toEqual([{ rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: false }]);
+      expect(board.top).toEqual([{ rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: false, publicId: PID }]);
       expect(board.me).toEqual({ state: 'unrated' });
-      expect((await read(f, listed)).me).toEqual({ state: 'listed', row: { rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: true } });
+      expect((await read(f, listed)).me).toEqual({ state: 'listed', row: { rank: 1, name: 'listed', country: 'DE', rating: 1100, games: 4, provisional: true, you: true, publicId: PID } });
       expect((await read(f, noEntry)).me).toEqual({ state: 'no-entry', rating: 1300, games: 2, provisional: true });
       expect((await read(f, hidden)).me).toEqual({ state: 'hidden', rating: 1200, games: 12, provisional: false });
       expect((await read(f, hiddenOnly)).me).toEqual({ state: 'hidden', rating: 1400, games: 3, provisional: true });
@@ -110,7 +112,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       await f.store.boardEntries.publish(me.proof, me.device, write(me, 'Me', 'XX'));
       await rated(f, 'below', 1000, 3);
       const board = await read(f, me);
-      expect(board.top.filter(r => r.you)).toEqual([{ rank: 2, name: 'Me', country: 'XX', rating: 1050, games: 11, provisional: false, you: true }]);
+      expect(board.top.filter(r => r.you)).toEqual([{ rank: 2, name: 'Me', country: 'XX', rating: 1050, games: 11, provisional: false, you: true, publicId: PID }]);
       expect(board.me).toEqual({ state: 'listed', row: board.top[1] });
     });
 
@@ -128,7 +130,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       expect(board.top[0]).toMatchObject({ rank: 1, name: 'p0' });
       expect(board.top.at(-1)).toMatchObject({ rank: 100, name: 'p99' });
       expect(board.top.some(r => r.you)).toBe(false);
-      expect(board.me).toEqual({ state: 'listed', row: { rank: 102, name: 'Me', country: 'DE', rating: 1000, games: 15, provisional: false, you: true } });
+      expect(board.me).toEqual({ state: 'listed', row: { rank: 102, name: 'Me', country: 'DE', rating: 1000, games: 15, provisional: false, you: true, publicId: PID } });
       expect(isLeaderboardReply(board)).toBe(true);
     });
 
@@ -156,7 +158,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const f = await make(), me = harnessSeat(f);
       const s = await rated(f, 'switcher', 1100, 6);
       await f.store.boardEntries.publish(s.proof, s.device, { profileId: 'prof-second', name: 'Second', country: 'JP', chosen: true });
-      expect((await read(f, me)).top).toEqual([{ rank: 1, name: 'Second', country: 'JP', rating: 1100, games: 6, provisional: true, you: false }]);
+      expect((await read(f, me)).top).toEqual([{ rank: 1, name: 'Second', country: 'JP', rating: 1100, games: 6, provisional: true, you: false, publicId: PID }]);
     });
 
     it('1699 AC-1 AC-11 lists and ranks only accounts with a ranked duel in the last 30 days; the 30th day still counts', async () => {
@@ -310,7 +312,7 @@ export function leaderboardContract(name: string, make: () => Promise<Harness>, 
       const a = await rated(f, 'ann', 1300, 12), b = await rated(f, 'ben', 1200, 12), c = await rated(f, 'cid', 1100, 12);
       expect((await board.read(a.proof, a.device)).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'ann', you: true } });
       const ben = await board.read(b.proof, b.device);
-      expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'ben', country: 'DE', rating: 1200, games: 12, provisional: false, you: true } });
+      expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'ben', country: 'DE', rating: 1200, games: 12, provisional: false, you: true, publicId: PID } });
       expect(ben.top.map(r => [r.name, r.you])).toEqual([['ann', false], ['ben', true], ['cid', false]]);
       // An own change shows at once to its owner, placed among the others as cached; nobody else's read moves.
       await f.store.boardEntries.setHidden(b.proof, b.device, true);

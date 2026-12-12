@@ -23,8 +23,11 @@ export interface LeaderboardStore {
   own(proof: AccountProof, device: string): Promise<Own>;
 }
 
-/** A listed account as the ranking needs it. `at` is the entry's last write time; `id` never leaves the server. */
-export interface Listed { id: string; rating: number; games: number; at: number; name: string; country: string; lastRankedAt: number }
+/**
+ * A listed account as the ranking needs it. `at` is the entry's last write time; `id` never leaves the server. `publicId` is the
+ * entry's random public id (#2325), the only id a row carries.
+ */
+export interface Listed { id: string; rating: number; games: number; at: number; name: string; country: string; lastRankedAt: number; publicId: string }
 /**
  * The caller's own state: its rating, its hide-me flag, its last ranked duel (null without one) and its listing when it qualifies
  * (rating, published entry, not hidden), and its entry's country (null without one), hidden or not: it picks the regional boards
@@ -47,7 +50,7 @@ const isActive = (lastRankedAt: number, asOf: number, activeDays: number): boole
 
 const provisional = (games: number): boolean => games < RATING_PROVISIONAL_GAMES;
 const wireRow = (l: Listed, rank: number, you: boolean): LeaderboardRow =>
-  ({ rank, name: l.name, country: l.country, rating: l.rating, games: l.games, provisional: provisional(l.games), you });
+  ({ rank, name: l.name, country: l.country, rating: l.rating, games: l.games, provisional: provisional(l.games), you, publicId: l.publicId });
 
 /** A board from `ranked` (sorted by `boardOrder`, the caller left out) with the caller's live listing put in its place. */
 function placed(ranked: readonly Listed[], callerId: string, listed: Listed | null): { top: LeaderboardRow[]; mine: LeaderboardRow | null } {
@@ -141,6 +144,18 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       const { at, ranked } = ranking(proof.now());
       return boardReply(await ranked, proof.accountId, own, at, config);
     },
+    /**
+     * The global rank of `accountId` in the ranking of `now` (#2325): competition style, as on the board; null when the account is
+     * not listed there. Shares the board's cache, so a profile read costs no scan inside the window.
+     */
+    async rankOf(now: number, accountId: string): Promise<number | null> {
+      const ranked = await ranking(now).ranked;
+      const i = ranked.findIndex(l => l.id === accountId);
+      if (i < 0) return null;
+      let first = i;
+      while (first > 0 && ranked[first - 1]!.rating === ranked[i]!.rating) first--;
+      return first + 1;
+    },
     /** The read without an account at `now`. `country` must be a board country or null: the route checks it, which bounds the cache. */
     readGuest(now: number, country: string | null): Promise<LeaderboardReply> {
       const entry = ranking(now), key = country ?? '';
@@ -151,11 +166,14 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
   };
 }
 
+/** The board as `leaderboardReader` serves it; the public profile route reads its ranks. */
+export type LeaderboardReader = ReturnType<typeof leaderboardReader>;
+
 /** What the memory board reads from its sibling memory stores. */
 export interface MemoryBoardSource {
   ratings(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>;
-  /** Every stored entry with its last write time. */
-  entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number]>;
+  /** Every stored entry with its last write time and public id. */
+  entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
   /** An account whose deletion is pending: never listed. */
   fenced(accountId: string): boolean;
 }
@@ -164,10 +182,10 @@ type Rated = Rating & { lastRankedAt: number };
 
 /** In-memory twin of `pgLeaderboardStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
 export function memoryLeaderboardStore(guard: MemoryAccountGuard, source: MemoryBoardSource): LeaderboardStore {
-  const listing = (id: string, rating: Rated | undefined, entry: { entry: BoardEntry; at: number } | undefined): Listed | null =>
+  const listing = (id: string, rating: Rated | undefined, entry: { entry: BoardEntry; at: number; publicId: string } | undefined): Listed | null =>
     rating && entry && entry.entry.name !== null && entry.entry.country !== null && !entry.entry.hidden && !source.fenced(id)
-      ? { id, rating: rating.rating, games: rating.games, at: entry.at, name: entry.entry.name, country: entry.entry.country, lastRankedAt: rating.lastRankedAt } : null;
-  const entries = () => new Map([...source.entries()].map(([id, entry, at]) => [id, { entry, at }]));
+      ? { id, rating: rating.rating, games: rating.games, at: entry.at, name: entry.entry.name, country: entry.entry.country, lastRankedAt: rating.lastRankedAt, publicId: entry.publicId } : null;
+  const entries = () => new Map([...source.entries()].map(([id, entry, at, publicId]) => [id, { entry, at, publicId }]));
   const rated = (): Map<string, Rated> => new Map([...source.ratings()].map(([id, r, lastRankedAt]) => [id, { ...r, lastRankedAt }]));
   return {
     async listed() {

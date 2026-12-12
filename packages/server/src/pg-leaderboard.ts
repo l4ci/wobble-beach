@@ -3,7 +3,7 @@ import { withAccountTransaction } from './pg-account-transaction';
 import { liveAccount } from './pg-read-fence';
 import type { LeaderboardStore, Listed } from './leaderboard';
 
-interface Row { account_id: string; rating: number; games: number; at: string | number; name: string; country: string; last_ranked_at: string | number }
+interface Row { account_id: string; rating: number; games: number; at: string | number; name: string; country: string; last_ranked_at: string | number; public_id: string }
 interface OwnRow { rating: number | null; games: number | null; hidden: boolean | null; country: string | null; last_ranked_at: string | null; listed: Row | null }
 
 /**
@@ -13,7 +13,7 @@ interface OwnRow { rating: number | null; games: number | null; hidden: boolean 
 const LAST_RANKED = 'GREATEST(r.updated_at, (SELECT max(c.created_at) FROM rating_changes c WHERE c.account_id = r.account_id))';
 
 const LISTED = `
-SELECT r.account_id, r.rating, r.games, e.updated_at AS at, e.name, e.country, ${LAST_RANKED} AS last_ranked_at
+SELECT r.account_id, r.rating, r.games, e.updated_at AS at, e.name, e.country, ${LAST_RANKED} AS last_ranked_at, e.public_id
 FROM ratings r JOIN board_entries e ON e.account_id = r.account_id
 WHERE e.name IS NOT NULL AND NOT e.hidden
   AND ${liveAccount('r.account_id')}`;
@@ -25,7 +25,7 @@ SELECT r.rating, r.games, e.hidden, e.country, ${LAST_RANKED} AS last_ranked_at,
 FROM (SELECT $1::uuid AS id) a LEFT JOIN ratings r ON r.account_id = a.id LEFT JOIN board_entries e ON e.account_id = a.id`;
 
 /** `updated_at` is a bigint of epoch ms: a string from a column, a number from `row_to_json`. */
-const listed = (r: Row): Listed => ({ id: r.account_id, rating: r.rating, games: r.games, at: Number(r.at), name: r.name, country: r.country, lastRankedAt: Number(r.last_ranked_at) });
+const listed = (r: Row): Listed => ({ id: r.account_id, rating: r.rating, games: r.games, at: Number(r.at), name: r.name, country: r.country, lastRankedAt: Number(r.last_ranked_at), publicId: r.public_id });
 
 /**
  * Every listed account in one statement, without a caller: `leaderboardReader` ranks it and keeps it for at most 30 s (#1411), so

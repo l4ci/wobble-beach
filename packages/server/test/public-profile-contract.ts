@@ -1,0 +1,114 @@
+import { expect, it } from 'vitest';
+import { PUBLIC_ID_PATTERN } from '@wobble/shared';
+import { leaderboardReader } from '../src/leaderboard';
+import { publicProfileReader } from '../src/public-profile';
+import { DeletionPendingError } from '../src/deletion-store';
+import type { AccountProof } from '../src/account-save-store';
+import { contractSuite } from './contract-guard';
+import type { accountHarness } from './account-saves-contract';
+
+// The public profile read (#2325 T1) on memory (public-profile-store.test.ts) and PostgreSQL (public-profile.int.test.ts): who
+// is found by a public id, what the row holds, and that a hidden, unpublished, deleted or pending account reads like an unknown id.
+type Harness = Awaited<ReturnType<typeof accountHarness>>;
+interface Seat { proof: AccountProof; device: string }
+
+/** Test seeds the stores have no public write for: a rating row and a ledger balance of (account, profile). */
+export interface ProfileSeeds {
+  rating(f: Harness, accountId: string, rating: number, games: number): Promise<void>;
+  xp(f: Harness, accountId: string, profileId: string, xp: number): Promise<void>;
+  /** The public id stored for the account; null without a board entry row. */
+  publicIdOf(f: Harness, accountId: string): Promise<string | null>;
+}
+
+const journal = { read: async () => [], append: async () => {} };
+
+export function publicProfileContract(name: string, make: () => Promise<Harness>, seeds: ProfileSeeds): void {
+  contractSuite(`2325 ${name} public profile contract`, () => {
+    async function account(f: Harness, tag: string): Promise<Seat> {
+      const now = f.proof.now();
+      await f.auth.issue({ hash: `grant-${tag}`, email: `${tag}@example.com`, accountId: null, expiresAt: 10_000_000, requestHash: 'r' }, now);
+      const a = (await f.auth.redeem(`grant-${tag}`, { hash: `session-${tag}`, csrfHash: 'csrf', now, idleMs: 10_000_000, absoluteMs: 20_000_000, requestHash: 'r' }))!;
+      return { proof: { accountId: a.accountId, sessionHash: `session-${tag}`, now: () => f.proof.now() }, device: await f.store.createDevice(`device-${tag}`) };
+    }
+    const publish = (f: Harness, s: Seat, name: string, country = 'DE', profileId = 'prof-1') =>
+      f.store.boardEntries.publish(s.proof, s.device, { profileId, name, country, chosen: false });
+    const idOf = async (f: Harness, s: Seat) => (await seeds.publicIdOf(f, s.proof.accountId))!;
+
+    it('draws one random public id per entry row and keeps it through publish and hide', async () => {
+      const f = await make();
+      const a = await account(f, 'ann'), b = await account(f, 'ben');
+      await publish(f, a, 'Ann');
+      await f.store.boardEntries.setHidden(b.proof, b.device, true);
+      const ann = await idOf(f, a), ben = await idOf(f, b);
+      expect(ann).toMatch(PUBLIC_ID_PATTERN);
+      expect(ben).toMatch(PUBLIC_ID_PATTERN);
+      expect(ann).not.toBe(ben);
+      for (const secret of [a.proof.accountId, b.proof.accountId, 'prof-1']) expect(ann).not.toContain(secret);
+      await publish(f, a, 'Ann Two', 'NL', 'prof-2');
+      await f.store.boardEntries.setHidden(a.proof, a.device, true);
+      await f.store.boardEntries.setHidden(a.proof, a.device, false);
+      expect(await idOf(f, a)).toBe(ann);
+    });
+
+    it('reads name, flag, rating and the XP of the published profile by public id', async () => {
+      const f = await make();
+      const a = await account(f, 'ann');
+      await publish(f, a, 'Ann', 'NL', 'prof-a');
+      await seeds.xp(f, a.proof.accountId, 'prof-a', 1234);
+      await seeds.xp(f, a.proof.accountId, 'prof-other', 99_999);
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, name: 'Ann', country: 'NL', xp: 1234, rating: null });
+      await seeds.rating(f, a.proof.accountId, 1180, 7);
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toMatchObject({ xp: 1234, rating: { rating: 1180, games: 7 } });
+    });
+
+    it('reads 0 XP for a profile without a ledger balance', async () => {
+      const f = await make();
+      const a = await account(f, 'ann');
+      await publish(f, a, 'Ann');
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toMatchObject({ xp: 0 });
+    });
+
+    it('reads a hidden, an unpublished, a deleted and an unknown id alike: null', async () => {
+      const f = await make();
+      const hidden = await account(f, 'hidden'), bare = await account(f, 'bare'), gone = await account(f, 'gone');
+      await publish(f, hidden, 'Hidden');
+      await f.store.boardEntries.setHidden(hidden.proof, hidden.device, true);
+      await f.store.boardEntries.setHidden(bare.proof, bare.device, false);
+      await publish(f, gone, 'Gone');
+      const goneId = await idOf(f, gone);
+      await f.store.boardEntries.deleteAllForAccount(gone.proof.accountId);
+      for (const id of [await idOf(f, hidden), await idOf(f, bare), goneId, 'A'.repeat(22)]) expect(await f.store.publicProfiles.read(id), id).toBeNull();
+      expect(await seeds.publicIdOf(f, gone.proof.accountId)).toBeNull();
+    });
+
+    it('reads null for an account whose deletion is pending', async () => {
+      const f = await make();
+      if (f.auth.memoryDeletion) f.store.deletions.bindAuth?.(f.auth.memoryDeletion);
+      const a = await account(f, 'ann');
+      await publish(f, a, 'Ann');
+      const id = await idOf(f, a);
+      expect(await f.store.publicProfiles.read(id)).not.toBeNull();
+      expect(await f.auth.issueDeletion(`delete-${a.proof.accountId}`, a.proof, f.proof.now() + 1_000_000)).not.toBeNull();
+      const halted = f.store.deletions.delete(a.proof, `delete-${a.proof.accountId}`, journal, { beforePurge: async () => { throw new Error('halt after fence'); } });
+      await expect(halted).rejects.toBeInstanceOf(DeletionPendingError);
+      expect(await f.store.publicProfiles.read(id)).toBeNull();
+    });
+
+    it('gives the rank of the global board, shared ranks included, and none to an unlisted account', async () => {
+      const f = await make();
+      const seats = await Promise.all(['ann', 'ben', 'cid', 'dan'].map(t => account(f, t)));
+      const [ann, ben, cid, dan] = seats as [Seat, Seat, Seat, Seat];
+      for (const [s, rating] of [[ann, 1300], [ben, 1200], [cid, 1200]] as const) {
+        await seeds.rating(f, s.proof.accountId, rating, 12);
+        await publish(f, s, s.proof.sessionHash.slice(-3));
+      }
+      await publish(f, dan, 'dan');
+      const profiles = publicProfileReader(f.store.publicProfiles, leaderboardReader(f.store.leaderboard, 0), 0);
+      const now = f.proof.now();
+      expect((await profiles.read(now, await idOf(f, ann)))?.rank).toBe(1);
+      expect((await profiles.read(now, await idOf(f, ben)))?.rank).toBe(2);
+      expect((await profiles.read(now, await idOf(f, cid)))?.rank).toBe(2);
+      expect(await profiles.read(now, await idOf(f, dan))).toMatchObject({ rank: null, rating: null, provisional: false });
+    });
+  });
+}
