@@ -95,12 +95,15 @@ for (const [width, height] of [[390, 844], [375, 667], [320, 568], [360, 500], [
       const cards = root.querySelector<HTMLElement>('.cards')!;
       const boxes = [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
       const back = root.querySelector('#m-sub-back')!.getBoundingClientRect();
-      return { count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
+      // #2309: Back is the cards' X at the top-right corner; the gear moves directly left of it, one header gap apart.
+      const gear = document.querySelector('#settings-button')!.getBoundingClientRect();
+      const corner = { right: Math.round(innerWidth - back.right), top: Math.round(back.top), gearGap: Math.round(back.left - gear.right), gearTop: Math.round(gear.top) };
+      return { corner, count: boxes.length, sideCut: boxes.some(b => b.left < 0 || b.right > innerWidth), belowControls: Math.min(...boxes.map(b => b.top)) >= back.bottom,
         smallTarget: [...root.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle')].some(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }),
         groups: [...cards.children].map(c => c.id || c.className),
         sideBySide: (() => { const solo = root.querySelector('#mg-solo')!.getBoundingClientRect(), local = root.querySelector('#mg-local')!.getBoundingClientRect(); return local.top < solo.bottom && local.left >= solo.right; })() };
     });
-    expect(facts).toEqual({ count: 7, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });
+    expect(facts).toEqual({ corner: { right: 12, top: 12, gearGap: 8, gearTop: 12 }, count: 7, sideCut: false, belowControls: true, smallTarget: false, groups: ['weekly-event', 'mg-online', 'mg-solo', 'mg-local'], sideBySide });
     // #1968: the weekend badge is whole on screen and covers no other control.
     if (weekend) expect(await page.locator('#m-sub .weekend-bonus').evaluate(badge => {
       const b = badge.getBoundingClientRect();
