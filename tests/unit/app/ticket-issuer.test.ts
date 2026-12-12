@@ -4,7 +4,7 @@ import { CUSTOM_DEFAULT, samePlayRules, type CustomRules, type RuleInputs } from
 import { TICKETS_OFF_MS, type Reply, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
 import { failure } from './ticket-reply';
 import { createTicketIssuer, joinFits, LOCAL_BACKOFF, ONLINE_BACKOFF, ticketFits, ticketRequest, type BackoffRule, type TicketAsk } from '../../../src/app/ticket-issuer';
-import { isMatchTicketRequest, weeklyEventAt } from '@wobble/shared/protocol';
+import { MATCH_ERROR_CODES, isMatchTicketRequest, weeklyEventAt } from '@wobble/shared/protocol';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 
 // #1599: the one issuer of online and local tickets. Deadline, backoff, request body and reply check are tested here, with a
@@ -107,12 +107,46 @@ describe('the backoff rule of each mode (AC-2)', () => {
     return off;
   };
 
-  it('online backs off only when the routes are off (404); local backs off on every failure', async () => {
+  it('online backs off only for routes off; local backs off only for transient failures', async () => {
     for (const [name, reply] of FAILURES) {
       expect(await backedOff(ONLINE_BACKOFF, reply), `online ${name}`).toBe(name === '404');
-      expect(await backedOff(LOCAL_BACKOFF, reply), `local ${name}`).toBe(true);
+      expect(await backedOff(LOCAL_BACKOFF, reply), `local ${name}`).toBe(name !== '400');
     }
   });
+
+  // Every wire code is explicitly classified; a new code requires an expectation here.
+  const KINDS = {
+    invalidTicket: 'final', versionMismatch: 'final', careerUnavailable: 'final', eventUnavailable: 'final',
+    unknownProfile: 'final', unknownBracket: 'final', careerLocked: 'final', tooManyTickets: 'transient',
+    invalidPassRequest: 'final', invalidJoin: 'final', notFound: 'transient', ticketTaken: 'final', sameAccount: 'final',
+    ticketExpired: 'final', ticketVoid: 'final', ticketUnjoined: 'final', ticketUsed: 'final', verifierTimeout: 'transient',
+    verifierBusy: 'transient', invalidLog: 'final', logTooLarge: 'final', logTooLong: 'final', invalidCheckpoint: 'final',
+    ticketNotOnline: 'final', ticketClosed: 'final', checkpointRegress: 'final', checkpointConflict: 'final',
+    checkpointPastEnd: 'final', checkpointAhead: 'final',
+  } satisfies Record<keyof typeof MATCH_ERROR_CODES, 'final' | 'transient'>;
+  it.each(Object.entries(MATCH_ERROR_CODES))('classifies %s without calling a refusal offline (#2210)', async (key, code) => {
+    const r = rig({ reply: async () => failure(code.status, code.error) });
+    expect(await r.issuer.issue(BOT)).toMatchObject({ kind: 'failed', failure: { why: code.error, offline: false } });
+    expect(r.issuer.wanted()).toBe(KINDS[key as keyof typeof KINDS] === 'final');
+  });
+
+  it.each([[409, 'version-mismatch', 0], [400, 'career-locked', 0], [503, 'verifier-busy', 600_000], [0, 'network', 600_000]] as const)(
+    'measures local backoff for %s %s as %s ms (#2210)', async (status, error, expectedMs) => {
+      const r = rig({ reply: async () => failure(status, error) });
+      await r.issuer.issue(BOT);
+      const actualMs = r.issuer.wanted() ? 0 : TICKETS_OFF_MS;
+      expect(actualMs).toBe(expectedMs);
+      if (actualMs) {
+        r.clock.advance(actualMs - 1); expect(r.issuer.wanted()).toBe(false);
+        r.clock.advance(1); expect(r.issuer.wanted()).toBe(true);
+      }
+    });
+
+  it.each([[408, null, false], [502, null, false], [400, 'future-refusal', true], [0, 'signed-out', true]] as const)(
+    'classifies fallback %s %s (wanted: %s)', async (status, error, wanted) => {
+      const r = rig({ reply: async () => failure(status, error) });
+      await r.issuer.issue(BOT); expect(r.issuer.wanted()).toBe(wanted);
+    });
 
   it('a ticket that differs from the request and a failed join never back off; a failed bracket does', async () => {
     const differs = rig({ reply: async () => ({ ok: true, status: 201, body: ticketOf(BOT, { side: 1 }) }) });

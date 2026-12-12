@@ -41,6 +41,8 @@ export const enScreens = {
   'screens.menu.goldPending': '+{n} pending',
   'screens.menu.resultNotBooked': 'A result could not be booked',
   'screens.menu.offlineNoReward': 'Offline: this match earns no reward',
+  "screens.menu.ticketVersionMismatch": "Game version changed: reload for rewards",
+  "screens.menu.ticketRefused": "Match not verified: no reward",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: matches earn no reward",
   'screens.common.color': 'Color',

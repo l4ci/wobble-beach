@@ -36,7 +36,7 @@ export interface TicketClient {
 }
 export interface TicketCallOptions { signal?: AbortSignal }
 
-/** After a failure that backs off (`ticket-issuer.ts`: online a 404, local any failure) no ticket is asked for this long. */
+/** After a failure that backs off (`ticket-issuer.ts`: online a 404, local a transient failure) no ticket is asked for this long. */
 export const TICKETS_OFF_MS = 10 * 60_000;
 
 const failed = (status: number, error: string | null, reason: string | null = null, retryAfterMs: number | null = null) => ({ ok: false as const, status, error, reason, retryAfterMs });

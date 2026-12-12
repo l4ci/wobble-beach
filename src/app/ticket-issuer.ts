@@ -38,10 +38,15 @@ export type BackoffRule = (failure: TicketFailure) => boolean;
  */
 export const ONLINE_BACKOFF: BackoffRule = f => f.status === 404;
 /**
- * Local backs off on any failure, a throw included (9f62c8037, review of #1473): every bot and two-player start asks ahead in
- * the background, so a failing server would get one request per start; the backoff gives it a rest.
+ * A refusal cannot be fixed by retrying the same request. No reply, a missing route (verification off), a request timeout,
+ * throttling and server failures are transient. Signed out is final for this request; signing in must be able to ask at once.
  */
-export const LOCAL_BACKOFF: BackoffRule = () => true;
+export function ticketFailureKind(f: TicketFailure): 'final' | 'transient' {
+  if (f.status === 0) return f.why === 'signed-out' ? 'final' : 'transient';
+  return f.status === 404 || f.status === 408 || f.status === 429 || f.status >= 500 ? 'transient' : 'final';
+}
+/** Local starts ask ahead: give an unavailable server a rest, but never pause requests after a final refusal. */
+export const LOCAL_BACKOFF: BackoffRule = f => ticketFailureKind(f) === 'transient';
 
 /** The request body of `ask`. A bot names its one profile; two-player and tournament name both sides (#1346). */
 export function ticketRequest(ask: TicketAsk): MatchTicketRequest {

@@ -2,7 +2,7 @@ import { sameEventPlaylist, type EventPlaylist, type MatchDeclared, type MatchSu
 import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
-import { createTicketIssuer, LOCAL_BACKOFF, type TicketFailure } from './ticket-issuer';
+import { createTicketIssuer, LOCAL_BACKOFF, ticketFailureKind, type TicketFailure } from './ticket-issuer';
 import { matchSubmission, registrationOutcome, uploadOutcome } from './match-upload';
 import type { Session } from '../game/state';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
@@ -51,8 +51,8 @@ export interface StartSnapshot {
   /** The server's economy is live for a seated profile (#1540). */
   live: boolean;
 }
-/** A start that goes ahead now: on `ticket` (null: without one); `unpaid`: without one while offline or live, so the match pays nothing. */
-export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean }
+/** A start that goes ahead now: on `ticket` (null: without one); `unpaid`: no reward; `refusal`: the final server refusal, if any. */
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string }
 /** What a match start does about its ticket: go ahead now, or wait until `until` resolves (never rejects), then go ahead (`startAfterWait`). */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; cancel?(): void };
 
@@ -156,9 +156,10 @@ interface Taken { account: string | null; profiles: SideProfiles; expiresAt: num
 export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const { client, log } = deps;
   const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
-  // Any failure backs off (`LOCAL_BACKOFF`): the server gets a rest. With a live economy the start meanwhile pays nothing.
+  // Transient failures back off (`LOCAL_BACKOFF`): the server gets a rest. With a live economy the start meanwhile pays nothing.
   const issuer = client ? createTicketIssuer({ client, now: deps.now, timers, deadlineMs: deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS, backsOff: LOCAL_BACKOFF }) : null;
   let spare: Spare | null = null, fetching = false, wasOffline = false;
+  let lastFailure: TicketFailure | null = null;
   let ticketGeneration = 0;
   const taken = new Map<string, Taken>();
   const inFlight = new Set<Promise<void>>(), uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
@@ -171,9 +172,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The claim a ticket asked now would carry, or null when it cannot be made (then no fetched ticket fits). */
   const claimNow = (req: LocalTicketRequest): string | null => { try { return claimOf(req, deps.declared(0), req.profiles[1] === null ? null : deps.declared(1)); } catch { return null; } };
   const wanted = (mode: GameMode): boolean => isTicketMode(mode) && !!issuer?.wanted();
-  /** The issuer backed off by its rule; this logs and remembers whether the failure was for being offline. */
+  /** Remembers why this start has no ticket, so a final refusal never becomes an offline notice. */
   const fail = (f: TicketFailure, what = ''): void => {
-    wasOffline = f.offline;
+    wasOffline = f.offline; lastFailure = f;
     log.warn(`match ticket: not issued (${what}${f.why}), local matches are not verified for now`);
   };
   async function fetchOne(req: LocalTicketRequest): Promise<void> {
@@ -183,7 +184,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}) });
     if (generation !== ticketGeneration) return; // a cancelled start releases its late ticket locally; the protocol has no release route
     if (got.kind === 'failed') { fail(got.failure); return; }
-    wasOffline = false;
+    wasOffline = false; lastFailure = null;
     const t = got.ticket;
     if (got.kind === 'issued') {
       spare = { grant: { id: t.id, seed: t.seed, initialFrame: t.initialFrame, weekendFactor: t.weekendFactor ?? 1 }, req, at: deps.now(), account, declared: claimOf(req, d0, d1), expiresAt: t.expiresAt };
@@ -209,12 +210,12 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const participants = ([0, 1] as const).flatMap(side => { const profileId = t.profiles[side]; return profileId === null ? [] : [{ profileId, side }]; });
     if (participants.length) deps.unsent?.({ accountId: t.account, ticketId: end.id, participants, submission, expiresAt: t.expiresAt });
   }
-  /** The bracket of a run: bounded like a ticket request, and any failure backs off like one. */
+  /** The bracket of a run: bounded like a ticket request, and a transient failure backs off like one. */
   async function openOne(format: TournamentFormat, players: number): Promise<string | null> {
     if (!issuer) return null;
     const got = await issuer.bracket({ format, players });
     if (!got.ok) { fail(got.failure, 'bracket: '); return null; }
-    wasOffline = false;
+    wasOffline = false; lastFailure = null;
     return got.body.bracketId;
   }
   async function upload(end: MatchTicketEnd, t: Taken | undefined): Promise<void> {
@@ -270,7 +271,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
-    return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live) };
+    return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live),
+      ...(!ticket && lastFailure && ticketFailureKind(lastFailure) === 'final' ? { refusal: lastFailure.why } : {}) };
   }
   /** A live start's wait behind requests it did not send: they end first; when none brought a ticket that fits `req`, it asks once and waits for that. */
   async function ownTicket(req: LocalTicketRequest, idle: Promise<void>, generation: number): Promise<void> {

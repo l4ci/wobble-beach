@@ -36,9 +36,9 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   seatProfile?(side: Side): Profile | null;
   /**
    * A fresh match in a ticket mode started without a ticket while the last attempt to get one failed for being offline, or while
-   * the economy is live for a seated profile (`live`): the match pays nothing.
+   * the economy is live for a seated profile (`live`): the match pays nothing. `refusal` names a final server refusal, if any.
    */
-  offlineStart?(): void;
+  offlineStart?(refusal?: string): void;
   /** The server's economy is live for a profile seated in the match that would start now (#1540). Absent: never. */
   live?(): boolean;
   /** A live start waits for its ticket (true) or stopped waiting (false); the host blocks input meanwhile (#1540). */
@@ -75,7 +75,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const depsFor = (now: StartNow | null): SessionDeps => {
     const base = d.deps();
     if (now?.ticket) return { ...base, ticket: now.ticket };
-    if (now?.unpaid) d.offlineStart?.();
+    if (now?.unpaid) d.offlineStart?.(now.refusal);
     return base;
   };
   /** What a waiting start must find unchanged to go ahead: no other match opened and no other phase was entered meanwhile. */
