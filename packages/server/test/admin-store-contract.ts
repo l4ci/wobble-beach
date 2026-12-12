@@ -21,7 +21,6 @@ export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:num
  await create('future',NOW+1);
  const linked=await create('linked',NOW-7*DAY+1);
  const a=await activate(auth,'owner',NOW);
- store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
  const live={key:'streak:1' as const,body:{cur:2,best:3},updatedAt:1};
  const dead={key:'streak:2' as const,body:null,updatedAt:1};
  await store.upsert(guest,[live,dead]);await store.upsert(linked,[live]);

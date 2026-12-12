@@ -1,9 +1,8 @@
+import { memoryWorld } from '../../../packages/server/src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { ROUTES, routePath, type MatchCheckpoint, type MatchTicket } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../../../packages/server/src/app';
-import { memoryStore } from '../../../packages/server/src/memory-store';
-import { memoryAuthStore } from '../../../packages/server/src/auth-store';
 import { DECLARED, authDeps, checksumOf, fixtureOf, login, origin, request, type Account } from '../../../packages/server/test/match-http';
 import { decodeFrames } from '../../fixtures/conformance/conformance';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -46,7 +45,8 @@ function manualTimers(): SeatTimers & { run(): void; count(): number } {
 async function rig() {
   const fx = fixtureOf('online-turbo-bo3');
   let now = 10_000_000;
-  const store = memoryStore(() => now), auth = authDeps(memoryAuthStore(), () => now);
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
   const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const seat = async (name: string) => {

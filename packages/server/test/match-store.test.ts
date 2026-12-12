@@ -1,6 +1,5 @@
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { accountHarness } from './account-saves-contract';
 import { matchStoreContract } from './match-store-contract';
 
-matchStoreContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()));
+matchStoreContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });

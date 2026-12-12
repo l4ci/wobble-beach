@@ -1,13 +1,12 @@
+import { memoryWorld } from '../src/memory-world';
 import { expect, it } from 'vitest';
 import { readdir, readFile } from 'node:fs/promises';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings } from '../src/rating';
 import { readFenceContract } from './read-fence-contract';
 
 readFenceContract('memory', async () => {
   let at = 0;
-  const store = memoryStore(() => at), auth = memoryAuthStore(id => store.admin.linkedDevices(id));
+  const { store, auth } = memoryWorld(() => at);
   return { store, auth, setTime: n => { at = n; },
     seed: async (accountId, rating, games) => { (store.ratings as typeof store.ratings & MemoryRatings).seed(accountId, { rating, games }, at); } };
 });

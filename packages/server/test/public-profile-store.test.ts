@@ -1,5 +1,4 @@
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
+import { memoryWorld } from '../src/memory-world';
 import { memoryLedgerStore } from '../src/ledger';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -7,7 +6,7 @@ import { accountHarness } from './account-saves-contract';
 import { publicProfileContract } from './public-profile-contract';
 
 // The public profile contract (#2325) on the memory stores.
-publicProfileContract('memory', () => accountHarness(memoryStore(undefined, memoryLedgerStore()), memoryAuthStore()), {
+publicProfileContract('memory', () => { const { store, auth } = memoryWorld(undefined, memoryLedgerStore()); return accountHarness(store, auth); }, {
   async rating(f, accountId, rating, games) { (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, f.proof.now()); },
   async xp(f, accountId, profileId, xp) {
     // A balance as a settlement leaves it; entries alone move gold only.

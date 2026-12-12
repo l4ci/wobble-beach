@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { describe, expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type MatchDeclared, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { Outcome } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
@@ -92,7 +91,8 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
 
 /** Runs the server on `steps`: visits through the quest store, matches as tickets settled with their verified results. */
 async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: QuestState) {
-  const f = await accountHarness(memoryStore(), memoryAuthStore()), m = f.store.matches;
+  const { store, auth } = memoryWorld();
+  const f = await accountHarness(store, auth), m = f.store.matches;
   const deviceRevision = (await f.store.accounts.read(f.proof, f.device)).device.revision;
   const st = { ...newProfileStats(), quests: zoneDoc };
   await f.store.accounts.select(f.proof, f.device, { local: [{ key: `profile:${pid}`, body: profileBody(pid, inventory), updatedAt: 1 }, { key: `stats:${pid}`, body: JSON.parse(encodeStats(st)) as unknown, updatedAt: 1 }], accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });

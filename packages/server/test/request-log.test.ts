@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { createAccountRequests } from '../../../src/app/account-request';
 
@@ -15,9 +14,10 @@ const BUILD = '0123456789ab';
 async function fixture() {
   const lines: string[] = [];
   const mails: { email: string; token: string }[] = [];
+  const { store, auth } = memoryWorld();
   const app = await buildApp({
-    store: memoryStore(), hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), requestLog: l => lines.push(l),
-    auth: { store: memoryAuthStore(), policy: loadAuthPolicy({}), mailer: { async sendLogin(email, link) { mails.push({ email, token: decodeURIComponent(link.split('=')[1]!.split('&')[0]!) }); } } },
+    store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), requestLog: l => lines.push(l),
+    auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendLogin(email, link) { mails.push({ email, token: decodeURIComponent(link.split('=')[1]!.split('&')[0]!) }); } } },
   });
   const login = async (email: string) => {
     const r = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email }, remoteAddress: IP });

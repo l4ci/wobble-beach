@@ -1,8 +1,8 @@
+import { memoryWorld } from '../src/memory-world';
 import { describe, expect, it } from 'vitest';
 import { REFERRAL_CODE_ALPHABET, type MatchEnding } from '@wobble/shared';
-import { memoryStore, type MemoryStoreOptions } from '../src/memory-store';
+import type { MemoryStoreOptions } from '../src/memory-store';
 import { memoryLedgerStore } from '../src/ledger';
-import { memoryAuthStore } from '../src/auth-store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { DEFAULT_REFERRAL_CONFIG, loadReferralConfig } from '../src/config';
 import { codeUnexpired } from '../src/referral-store';
@@ -18,9 +18,8 @@ const DAY = 86_400_000, GOLD = DEFAULT_REFERRAL_CONFIG.gold, GAMES = DEFAULT_REF
 
 async function rig(economy: MemoryStoreOptions & { economyLive: boolean } = { referral: { config: DEFAULT_REFERRAL_CONFIG }, economyLive: true }, openEpoch = true) {
   let now = Date.UTC(2026, 10, 3), serial = 0;   // a Tuesday: no weekend factor
-  const ledger = memoryLedgerStore(), store = memoryStore(() => now, ledger, { referral: economy.referral }, economy), auth = memoryAuthStore();
+  const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: economy.referral }, economy);
   if (openEpoch) await store.cutover.open(now - 10_000);
-  store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   /** A signed-in account with no device linked yet. */
   const account = async (): Promise<AccountProof> => {
     const n = ++serial;
@@ -113,7 +112,6 @@ describe('1806 the invitation of a code', () => {
   });
   it('names no inviter whose entry is hidden or whose deletion is pending (the leaderboard rule); the code still asks', async () => {
     const r = await rig({ referral: { config: { ...DEFAULT_REFERRAL_CONFIG, gold: 350 } }, economyLive: true }), hidden = await r.account(), deleting = await r.account();
-    r.store.deletions.bindAuth?.(r.auth.memoryDeletion!);
     const hd = await r.device(), dd = await r.device();
     await r.store.boardEntries.publish(hidden, hd, { profileId: 'p1', name: 'Hana', country: 'DE', chosen: true });
     await r.store.boardEntries.publish(deleting, dd, { profileId: 'p1', name: 'Dora', country: 'DE', chosen: true });
@@ -389,6 +387,6 @@ describe('referral gold in the economy reports', () => {
 
 referralPayoutContract('memory', async () => {
   let clock = Date.UTC(2026, 10, 3);
-  const store = memoryStore(() => clock, memoryLedgerStore(), { referral: { config: DEFAULT_REFERRAL_CONFIG } }, { economyLive: true });
-  return { store, auth: memoryAuthStore(), setClock: at => { clock = at; } };
+  const { store, auth } = memoryWorld(() => clock, memoryLedgerStore(), { referral: { config: DEFAULT_REFERRAL_CONFIG } }, { economyLive: true });
+  return { store, auth, setClock: at => { clock = at; } };
 });

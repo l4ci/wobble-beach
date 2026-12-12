@@ -1,3 +1,4 @@
+import { memoryWorld } from '../src/memory-world';
 import { describe, expect, it, vi } from 'vitest';
 import { startDeviceExpiry } from '../src/device-expiry';
 import { memoryStore } from '../src/memory-store';
@@ -30,10 +31,11 @@ describe('unused device expiry', () => {
 
   it('renews inactivity on authenticated lookup, and preserves account-linked devices', async () => {
     let now = 1_000_000;
-    const store = memoryStore(() => now);
+    const { store, auth } = memoryWorld(() => now);
     const linked = await store.createDevice('linked');
-    store.accounts.bindSessionCheck?.(() => true);
-    const proof = { accountId: 'account', sessionHash: 'session', now: () => now };
+    await auth.issue({ hash: 'grant', email: 'linked@example.com', accountId: null, expiresAt: now + 1000, requestHash: 'r' }, now);
+    const session = (await auth.redeem('grant', { hash: 'session', csrfHash: 'csrf', now, idleMs: DAY, absoluteMs: DAY, requestHash: 'r' }))!;
+    const proof = { accountId: session.accountId, sessionHash: 'session', now: () => now };
     await store.accounts.select(proof, linked, { local: [], accountRevision: 0, deviceRevision: 0, choice: 'local' }, DEFAULT_ACCOUNT_SAVE_LIMITS);
     await store.createDevice('active');
     now += 10 * DAY;

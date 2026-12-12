@@ -1,7 +1,11 @@
-import { memoryAuthStore } from '../src/auth-store';
-import { memoryStore } from '../src/memory-store';
+import type { AuthStore } from '../src/auth-store';
+import type { AccountDeletionStore } from '../src/deletion-store';
+import { memoryWorld } from '../src/memory-world';
 import { authStoreContract } from './auth-store-contract';
-authStoreContract('memory',async draw=>memoryAuthStore(undefined,draw),auth=>{
- const store=memoryStore();store.deletions.bindAuth!(auth.memoryDeletion!);
- return store.deletions;
-});
+
+const deletions = new WeakMap<AuthStore, AccountDeletionStore>();
+authStoreContract('memory', async draw => {
+  const { store, auth } = memoryWorld(undefined, undefined, undefined, undefined, draw);
+  deletions.set(auth, store.deletions);
+  return auth;
+}, auth => deletions.get(auth)!);

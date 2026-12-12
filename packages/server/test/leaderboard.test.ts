@@ -1,8 +1,7 @@
+import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
-import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings, RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
 import { DEFAULT_LEADERBOARD_CONFIG, loadLeaderboardConfig, type LeaderboardConfig } from '../src/config';
@@ -12,7 +11,7 @@ import { leaderboardContract } from './leaderboard-contract';
 import { boardOrder, boardReply, type Listed, type Own } from '../src/leaderboard';
 import { LEADERBOARD_GUEST_PER_MINUTE } from '../src/routes/leaderboard';
 
-leaderboardContract('memory', () => accountHarness(memoryStore(), memoryAuthStore()), async (f, accountId, rating, games, at = f.proof.now()) => {
+leaderboardContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); }, async (f, accountId, rating, games, at = f.proof.now()) => {
   (f.store.ratings as typeof f.store.ratings & MemoryRatings).seed(accountId, { rating, games }, at);
 }, async (f, accountId, at) => {
   (f.store.ratings as typeof f.store.ratings & RatingBooker).hold({ id: `held-${accountId}`, accountId, opponentAccountId: accountId } as StoredTicket, at);
@@ -32,7 +31,8 @@ describe('1333 GET /leaderboard', () => {
   afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
   it('AC-2 answers a signed-in caller with no e-mail, account id or profile id anywhere; no-store; guests get 401', async () => {
-    const store = memoryStore(), auth = authDeps(memoryAuthStore());
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore);
     const app = await buildApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
@@ -75,7 +75,8 @@ describe('2322 GET /leaderboard without an account', () => {
   /** An app with ann (NL, 1500), ben (DE, 1400, hidden) and cid (DE, 1300); a continent board opens from two accounts, a country board from one. */
   async function guestBoard() {
     let now = 1_000_000;
-    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore, () => now);
     const app = await buildApp({ store, ...auth.deps, leaderboard: { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 1 } } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
@@ -150,7 +151,8 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
   /** An app on a clock the test moves, with `n` signed-in accounts, each rated and published as `Board <name>`. */
   async function board(names: readonly string[]) {
     let now = 1_000_000;
-    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore, () => now);
     const app = await buildApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;

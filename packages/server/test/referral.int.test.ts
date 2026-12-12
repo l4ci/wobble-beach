@@ -29,7 +29,6 @@ async function rig(db: pg.Pool = pool, economy = { economyLive: true }, openEpoc
   let now = Date.UTC(2026, 10, 3), serial = 0, tickets = 0;   // a Tuesday: no weekend factor
   const store = pgStore(db, {}, economy), auth = pgAuthStore(db), devices = new Map<string, string>();
   if (openEpoch) await store.cutover.open(now - 10_000);
-  store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
   const account = async (): Promise<AccountProof> => {
     const n = ++serial;
     await auth.issue({ hash: `grant-${n}`, email: `p${n}@example.com`, accountId: null, expiresAt: now + 1e12, requestHash: 'r' }, now);

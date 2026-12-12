@@ -1,14 +1,14 @@
+import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { AuthBudgets } from '../src/http/auth-budgets';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(overrides: Record<string,string> = {}, newCode?: () => string) {
-  let time=1000; const mails: {email:string;token:string;code?:string;link:string;lang?:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
+  let time=1000; const mails: {email:string;token:string;code?:string;link:string;lang?:string}[]=[]; const { store, auth: authStore } = memoryWorld();
   const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),now:()=>time,auth:{store:authStore,policy:loadAuthPolicy(overrides),newCode,mailer:{async sendLogin(email,link,_purpose,code,...extra:unknown[]){ mails.push({email,link,code,...(typeof extra[0]==='string'?{lang:extra[0]}:{}),token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested,email='Player@Example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
