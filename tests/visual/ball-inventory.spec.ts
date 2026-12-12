@@ -35,7 +35,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
     await expect(page.locator('#inv-gold')).toHaveText('30');
     await expect(page.locator('.inv-main[data-part="ball:white"]')).toHaveAttribute('aria-pressed', 'false');
     expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await act('#inv-back'); await act('#m-profile1');
+    await act('#inv-back'); await act('#m-profile1'); await act('#me-edit');
     await expect(page.locator('#pf-ball')).toHaveCount(0);
   });
 }

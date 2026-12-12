@@ -7,7 +7,7 @@ import { finishAnimations } from './scenarios';
 const MENUS = [
   { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
   { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
-  { name: 'Profile', button: '#m-profile1', id: 'm-profile', path: '/profile', back: '#pf-back' },
+  { name: 'Profile', button: '#m-profile1', id: 'm-me', path: '/me', back: '#me-back' },   // the pill opens the own card (#2325 T4)
   { name: 'Replays', button: '#m-replays1', id: 'm-replays', path: '/replays', back: '#m-replays-back' },
   { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
   { name: 'Settings', button: '#settings-button', id: 'm-settings', path: '/settings', back: '#m-settings-back' },

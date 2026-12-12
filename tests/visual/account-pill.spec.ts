@@ -15,6 +15,7 @@ async function closeProfile(page: Page) {
   await page.click('#pf-back');
   await expect(page.locator('#pf-account')).toBeHidden();
   if (await page.locator('#m-profile').isVisible()) await page.click('#pf-back');
+  if (await page.locator('#m-me').isVisible()) await page.click('#me-back');   // opened through the own card (#2325 T4)
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 }
 
@@ -47,6 +48,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveClass(/account-signed-out/);
       await page.screenshot({ path: info.outputPath('account-pill-guest.png') });
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
+      await page.click('#me-edit');
       await page.click('#pf-tab-account');
       await expect(page.locator('#pf-account')).toBeVisible();
       await closeProfile(page);

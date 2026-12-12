@@ -40,6 +40,8 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
 
   await check('main menu');
   await page.click('#m-profile1');
+  await check('own card');
+  await page.click('#me-edit');
   await check('profile');
 
   // The kept elements really still follow the colour: the check covers every screen in the DOM, hidden ones included.
