@@ -15,6 +15,7 @@ import { visibleFeatures } from '../../profile/features';
 import { createReactionController } from '../reaction-controller';
 import { createFxRng } from '../fx-rng';
 import { mountReactionWheel } from '../../ui/components/reaction-wheel';
+import { skipAwardAnimations } from '../../ui/components/award-presenter';
 import { resize, view } from '../../render/view';
 import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
 import type { MatchGroup } from './match';
@@ -74,6 +75,8 @@ export function buildInput(h: InputInputs): InputGroup {
     },
     pauseGame: session.pauseGame,
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
+    // A pad press skips the result board's XP bar like a key or a tap (#2300); the press still does its own job.
+    padPress: skipAwardAnimations,
     autoPause: inputActions.autoPause,
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.routing.tiltDenied)(state); },
