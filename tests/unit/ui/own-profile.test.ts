@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
+import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/components/profile-card', () => ({ ownCardModel: vi.fn(() => ({})), profileCard: vi.fn(() => '<section></section>') }));
+vi.mock('../../../src/render/skins/item-image', () => ({ drawProfileWobble: vi.fn(() => Promise.resolve()) }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** A DOM double that keeps every element's click listeners, so a test can press a button. */
@@ -37,5 +40,35 @@ describe('home profile pill (#2325 T4)', () => {
     d.get('m-profile1').click();
     expect(actions.showOwnProfile).toHaveBeenCalledTimes(1);
     expect(actions.showProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('own profile card leaderboard read (#2325 T4)', () => {
+  const ports = (signedIn: boolean, boardProfileId: string | null) => {
+    const refresh = vi.fn(() => Promise.resolve());
+    const ctx = {
+      router: { show: vi.fn() }, home: { to: vi.fn() },
+      session: { profile: { id: 'p', name: 'Ada', skin: { id: 'blob', parts: [] }, color: 'orange', ball: 'beach' }, stats: { p: newProfileStats() } },
+      query: { features: { progression: true } }, actions: { showProfile: vi.fn(), showStats: vi.fn() },
+      account: { view: { session: signedIn ? { email: 'a@b.c' } : null } },
+      board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: () => null },
+      leaderboard: { view: () => ({ status: 'idle', reply: null }), refresh },
+    } as unknown as OwnProfilePorts;
+    return { ctx, refresh };
+  };
+  it('a guest opening the card sends no leaderboard read', () => {
+    const d = dom(), { ctx, refresh } = ports(false, 'p');
+    mountOwnProfile(d.root, ctx).open();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+  it('another local profile than the board profile sends no leaderboard read', () => {
+    const d = dom(), { ctx, refresh } = ports(true, 'q');
+    mountOwnProfile(d.root, ctx).open();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+  it('the signed-in board profile refreshes its rank and rating on open', () => {
+    const d = dom(), { ctx, refresh } = ports(true, 'p');
+    mountOwnProfile(d.root, ctx).open();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

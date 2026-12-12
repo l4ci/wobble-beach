@@ -74,6 +74,11 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
   const body = $('me-body');
   let shown: string | null = null;
 
+  // Rank, rating and the line about this device's numbers belong to the signed-in account's board profile only.
+  const onBoard = (profileId: string): boolean => {
+    const board = ctx.board?.view();
+    return !!ctx.account?.view.session && !!board && board.status !== 'off' && board.boardProfileId === profileId;
+  };
   const share = (): OwnShare => (ctx.session.profile ? ownShare(!!ctx.account?.view.session, ctx.board, ctx.session.profile.id) : { state: 'none' });
   function render(): void {
     applyI18n(el);
@@ -81,10 +86,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     if (!profile) return;
     if (!el.hidden) { const title = $('m-title'), text = t('screens.ownProfile.title'); if (title.textContent !== text) title.textContent = text; }
     const stats = ctx.session.stats[profile.id];
-    // Rank, rating and the line about this device's numbers belong to the signed-in account's board profile only.
-    const signedIn = !!ctx.account?.view.session, board = ctx.board?.view();
-    const onBoard = signedIn && !!board && board.status !== 'off' && board.boardProfileId === profile.id;
-    const me = onBoard ? ctx.leaderboard?.view().reply?.me ?? null : null;
+    const listed = onBoard(profile.id);
+    const me = listed ? ctx.leaderboard?.view().reply?.me ?? null : null;
     const html = profileCard(ownCardModel(profile, stats, shownEconomy(ctx.economy?.shown(profile.id), stats).xp, me, ctx.query.features.progression));
     // Identical markup keeps its nodes and its drawn wobble (a board refresh re-renders the screen).
     if (shown !== html) {
@@ -93,7 +96,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
       if (canvas) drawProfileWobble(canvas, profileLook(profile)).then(() => { canvas.dataset.ready = ''; }, () => {});
     }
     const s = share();
-    $('me-note').hidden = !onBoard;
+    $('me-note').hidden = !listed;
     const btn = $<HTMLButtonElement>('me-share');
     btn.hidden = s.state === 'none';
     btn.disabled = s.state !== 'ready';
@@ -103,7 +106,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
   function open(): void {
     ctx.router.show(OWN_PROFILE_DEF.id);
     render();
-    void ctx.leaderboard?.refresh();   // the rank and rating on the card; the server reads the board live
+    // The rank and rating on the card (the server reads the board live); a guest or another local profile shows none, so no read.
+    if (ctx.session.profile && onBoard(ctx.session.profile.id)) void ctx.leaderboard?.refresh();
   }
   async function copy(url: string): Promise<boolean> {
     try { await navigator.clipboard.writeText(url); toast(t('screens.ownProfile.copied')); return true; } catch { return false; }
