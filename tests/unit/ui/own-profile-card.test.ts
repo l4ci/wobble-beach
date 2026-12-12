@@ -69,8 +69,8 @@ describe('2325 T4 ownShare', () => {
 });
 
 describe('2325 T4 statsTabFor', () => {
-  it('the menu shows achievements only, the own card statistics only, the pause list either tab', () => {
-    expect(statsTabFor('menu', 'stats')).toBe('ach');
+  it('the own card shows statistics only; the menu and the pause list show the pane asked for', () => {
+    expect(statsTabFor('menu', 'stats')).toBe('stats');   // a direct address shows its own pane
     expect(statsTabFor('card', 'ach')).toBe('stats');
     expect(statsTabFor('pause', 'stats')).toBe('stats');
     expect(statsTabFor('pause', 'ach')).toBe('ach');

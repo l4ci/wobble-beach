@@ -135,19 +135,27 @@ it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route
 });
 
 describe('stats screen routes', () => {
-  // #2325 T4: from the menu, the statistics belong to the own card and the achievements to the home entry.
-  it.each([['/profile/stats', 'card', 'stats'], ['/profile/achievements', 'menu', 'ach']])('opens %s on m-stats', (path, from, tab) => {
+  // #2325 T4: a direct address shows its pane alone and closes home; only the own card opens the statistics as their opener.
+  it.each([['/profile/stats', 'menu', 'stats'], ['/profile/achievements', 'menu', 'ach']])('opens %s on m-stats', (path, from, tab) => {
     const f = routeFixture();
     f.routes.apply(at(path), 'initial');
     expect(f.visibleScreen(), `expected visible screen 'm-stats', got '${f.visibleScreen()}'`).toBe('m-stats');
     expect(f.stats.show).toHaveBeenCalledWith(from, tab);
   });
-  it('switches between statistics and achievements by reopening with the matching opener outside the pause list', () => {
+  it('leaves the own card opener for the home one when the address turns to the achievements', () => {
     const f = routeFixture();
-    f.routes.apply(at('/profile/stats'), 'initial');
+    f.routes.apply(at('/me'), 'initial');
+    f.routes.apply(at('/profile/stats'), 'history');
+    expect(f.stats.show).toHaveBeenLastCalledWith('card', 'stats');
     f.routes.apply(at('/profile/achievements'), 'history');
     expect(f.stats.show).toHaveBeenLastCalledWith('menu', 'ach');
     expect(f.stats.setTab).not.toHaveBeenCalled();
+  });
+  it('switches the pane in place between two direct addresses', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile/stats'), 'initial');
+    f.routes.apply(at('/profile/achievements'), 'history');
+    expect(f.stats.setTab).toHaveBeenLastCalledWith('ach');
   });
   it('reports the chip path while m-stats is visible', () => {
     const f = routeFixture();
@@ -236,11 +244,11 @@ describe('stats screen routes', () => {
     f.routes.apply(at(''), 'history');
     expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
-  it('opens stats from the profile with the own card as opener; the profile has no stats entry', () => {
+  it('opens stats from the profile by address without the own card opener; the profile has no stats entry', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');
     f.routes.apply(at('/profile/stats'), 'history');
-    expect(f.stats.show).toHaveBeenCalledWith('card', 'stats');
+    expect(f.stats.show).toHaveBeenCalledWith('menu', 'stats');
     f.routes.apply(at('/profile'), 'history');
     expect(f.profile.reopen).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-profile');

@@ -40,7 +40,7 @@ const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.fil
  */
 export type StatsFrom = 'menu' | 'pause' | 'card';
 /** The pane an opening from `from` may show: the one it was opened for, both from the pause list. */
-export const statsTabFor = (from: StatsFrom, tab: StatsTab): StatsTab => (from === 'menu' ? 'ach' : from === 'card' ? 'stats' : tab);
+export const statsTabFor = (from: StatsFrom, tab: StatsTab): StatsTab => (from === 'card' ? 'stats' : tab);
 
 export interface StatsHandle extends ScreenHandle {
   show(from: StatsFrom, tab: StatsTab): void;

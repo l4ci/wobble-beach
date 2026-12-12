@@ -198,8 +198,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // The own profile card (#2325 T4): fetched on first open like the player profile, it draws the wobble the same way.
   const ownProfileScreen = lazy.screen(OWN_PROFILE_DEF, () => import('../../ui/screens/own-profile').then(m => () => m.mountOwnProfile(cardwrap, uiCtx)), {}).handle;
   const statsScreen = lazy.screen(STATS_DEF, () => import('../../ui/screens/stats').then(m => () => m.mountStats(cardwrap, uiCtx, from => {
-    if (from === 'card') { ownProfileScreen.open(); return; }
-    uiCtx.home.back(from);
+    // From the own card, navigation steps back onto the card's entry (closeParent); this runs only without one: a direct entry goes home.
+    uiCtx.home.back(from === 'card' ? 'menu' : from);
     if (from === 'pause') $('p-stats').focus();
   })), { tab: () => 'stats', from: () => 'menu', setTab: () => {}, leave: () => {} }).handle;
   const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;

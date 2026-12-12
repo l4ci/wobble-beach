@@ -71,6 +71,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await closeProfile(page);
       await page.screenshot({ path: info.outputPath('account-pill-signed-in-purist.png') });
       await button.click();
+      await page.click('#me-edit');
       await page.click('#pf-tab-account');
       await page.click('#account-logout');
       await expect(button).not.toHaveClass(/account-signed-in|account-signed-out/);

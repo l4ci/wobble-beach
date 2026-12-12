@@ -149,8 +149,10 @@ export function createScreenRoutes(d: RouteDeps) {
       if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
-      // Only the pause list keeps both tabs (#2325 T4): from the menu, statistics belong to the own card, achievements to the home entry.
-      const from = previous === 'm-pause' || (previous === 'm-stats' && d.stats.from() === 'pause') ? 'pause' : tab === 'stats' ? 'card' : 'menu';
+      // Only the pause list keeps both tabs (#2325 T4). Statistics from the own card close back to it: only with the card's entry
+      // before them, as navigation's parent fallback cannot click the X again. A direct address shows its pane alone and closes home.
+      const card = previous === 'm-me' || (previous === 'm-stats' && d.stats.from() === 'card');
+      const from = previous === 'm-pause' || (previous === 'm-stats' && d.stats.from() === 'pause') ? 'pause' : card && tab === 'stats' ? 'card' : 'menu';
       if (previous === 'm-stats' && d.stats.from() === from) d.stats.setTab(tab);
       else d.stats.show(from, tab);
       return;
