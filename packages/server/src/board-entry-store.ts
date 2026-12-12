@@ -9,7 +9,8 @@ export interface BoardEntryStore {
   /** No row reads as an all-null entry with chosen=false, hidden=false. */
   read(proof:AccountProof, device:string):Promise<BoardEntry>;
   /**
-   * Upserts profile id, name (stored form), country and chosen; leaves `hidden` as it is. A country change inside the lock
+   * Upserts profile id, name (stored form), country, chosen and the look (none when the write has none, #2325 T2: the route
+   * keeps only owned items first); leaves `hidden` as it is. A country change inside the lock
    * (#1699) throws `CountryLockedError` and keeps nothing of the write.
    */
   publish(proof:AccountProof, device:string, write:BoardEntryWrite):Promise<BoardEntry>;
@@ -18,7 +19,7 @@ export interface BoardEntryStore {
   /** Called inside the account-deletion transaction/fence. */
   deleteAllForAccount(accountId:string):Promise<void>;
 }
-export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null});
+export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null,look:null});
 /** A publish that changes the country inside the lock (#1699); the route answers 409 `country-locked` with the date. */
 export class CountryLockedError extends Error {
   readonly code='country-locked';
@@ -68,7 +69,7 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
       return guard(proof, device, async () => {
         const prior=rows.get(proof.accountId),now=proof.now();
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null});
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
         touch(proof.accountId,now);return reply(proof);
       });

@@ -18,6 +18,7 @@ import { applyI18n } from '../i18n-dom';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { openConfirm, resetConfirmIdle, wireConfirm } from '../components/confirm';
+import { rewardSound } from '../../audio/reward-sounds';
 
 // The bracket board (#1204 T7, mockup section E): wide board on the game overlay host, no X (no neutral "go back" exists).
 // Abbrechen sits in the footer start, which comes first in the DOM, so the first Tab stop and the focus order stay as before
@@ -85,6 +86,8 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     return `<div class="match ${isNext ? 'next' : ''} ${m.done ? 'done' : ''}">${pTag(m.a, cls(m.a))}${pTag(m.b, cls(m.b))}` +
       (m.score ? `<div class="match-score">${esc(m.score)}</div>` : '') + `</div>`;
   }
+  /** The finished run already played its tournament-win sound. */
+  let cheered = false;
   function renderTournament(): void {
     relabel(tour);   // round names in the active language
     const R = tour.rounds.length, nm = upcomingMatch(tour);
@@ -107,6 +110,8 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     const go = $<HTMLButtonElement>('t-go'), abort = $<HTMLButtonElement>('t-abort');
     go.onclick = null; abort.onclick = null; go.disabled = true; go.hidden = false;
     $('t-input-conflict').textContent = '';
+    if (tour.stage !== 'done') cheered = false;
+    else if (!cheered) { cheered = true; rewardSound('tournament'); }   // #2300: once per finished run, not per repaint
     if (tour.stage === 'done') {
       if (asking()) resetConfirmIdle('t-abort');
       setBoardTitle(el, t('menu.tour.done'));

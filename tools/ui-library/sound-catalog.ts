@@ -1,17 +1,18 @@
 import * as sfx from '../../src/audio/sfx';
 import { gameSounds } from '../../src/audio/game-sounds';
 import { UI_RECIPES, playUiSound, type UiSound } from '../../src/audio/ui-sounds';
+import { REWARD_LENGTH, REWARD_RECIPES, playRewardSound, type RewardSound } from '../../src/audio/reward-sounds';
 import { POINT_SOUND_STYLES, type PointSoundStyle } from '../../src/config/types';
 
 /** One sound the page plays. `play` calls the game's own audio code; no synthesis value is copied here. */
 export interface SoundEntry {
   /** Stable code; the page, the tests and bug reports use it. Never reuse a retired code. */
   code: string;
-  group: 'ball' | 'rally' | 'point' | 'end' | 'ui' | 'scenery';
+  group: 'ball' | 'rally' | 'point' | 'end' | 'ui' | 'reward' | 'scenery';
   label: string;
   /** When the game plays it. */
   when: string;
-  /** Audio exports this entry exercises, as `gameSounds.<name>`, `sfx.<name>` or `uiSounds.<name>` (a key of `UI_RECIPES`). */
+  /** Audio exports this entry exercises, as `gameSounds.<name>`, `sfx.<name>`, `uiSounds.<name>` (a key of `UI_RECIPES`) or `rewardSounds.<name>` (a key of `REWARD_RECIPES`). */
   uses: string[];
   play: () => void;
 }
@@ -36,6 +37,18 @@ const UI_WHEN: Record<UiSound, [string, string]> = {
   purchase: ['Purchase', 'A purchase in the shop is booked.'],
   error: ['Error', 'A warning toast shows: a refused or failed purchase, a load error.'],
 };
+/** Reward sounds (#2300), on the UI volume, from the smallest reward to the biggest; the label carries the length. */
+const REWARD_WHEN: Record<RewardSound, [string, string]> = {
+  gold: ['Gold', 'Gold is paid: a claimed quest or achievement, the gold of a result board without a level-up.'],
+  quest: ['Quest complete', 'A quest is finished and its gold waits for the claim.'],
+  levelUp: ['Level up', 'The level number pops on the result board.'],
+  item: ['Item unlocked', 'A milestone level grants an item on the result board.'],
+  tournament: ['Tournament win', 'The finished tournament shows its podium.'],
+};
+const reward = (kind: RewardSound): SoundEntry => ({
+  code: `reward.${kind.toLowerCase()}`, group: 'reward', label: `${REWARD_WHEN[kind][0]} (${Math.round(REWARD_LENGTH[kind] * 1000)} ms)`, when: REWARD_WHEN[kind][1],
+  uses: [`rewardSounds.${kind}`], play: () => playRewardSound(kind),
+});
 const ui = (kind: UiSound): SoundEntry => ({ code: `ui.${kind}`, group: 'ui', label: UI_WHEN[kind][0], when: UI_WHEN[kind][1], uses: [`uiSounds.${kind}`], play: () => playUiSound(kind) });
 const STYLE_LABEL: Record<PointSoundStyle, string> = { whistle: 'referee whistle', bell: 'bell', bubup: 'two-note bu-bup' };
 
@@ -59,6 +72,7 @@ export const SOUNDS: SoundEntry[] = [
     uses: ['gameSounds.matchEndSound', ...(style === 'whistle' ? ['sfx.jingle'] : [])], play: () => gameSounds.matchEndSound(style),
   })),
   ...(Object.keys(UI_RECIPES) as UiSound[]).map(ui),
+  ...(Object.keys(REWARD_RECIPES) as RewardSound[]).map(reward),
   scenery('sand', 'Sand crunch', 'The player taps the sand.', 'sandCrunch'),
   scenery('splash', 'Splash', 'The player taps the sea.', 'splash'),
   scenery('sun', 'Sun ding', 'The player taps the sun.', 'sunDing'),
@@ -94,11 +108,12 @@ export function sequenceSteps(seq: Sequence, style: PointSoundStyle): { at: numb
   return seq.steps.map(s => (s.code === 'point' || s.code === 'end' ? { at: s.at, code: `${s.code}.${style}` } : s));
 }
 
-/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` form. */
+/** Every sound export of the audio modules, in `gameSounds.<name>` / `sfx.<name>` / `uiSounds.<name>` / `rewardSounds.<name>` form. */
 export function liveSoundIds(): string[] {
   const ids = Object.keys(gameSounds).map(n => `gameSounds.${n}`);
   for (const [name, value] of Object.entries(sfx)) if (typeof value === 'function') ids.push(`sfx.${name}`);
   for (const name of Object.keys(UI_RECIPES)) ids.push(`uiSounds.${name}`);
+  for (const name of Object.keys(REWARD_RECIPES)) ids.push(`rewardSounds.${name}`);
   return ids;
 }
 

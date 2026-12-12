@@ -8,12 +8,15 @@ import type { StoredTicket, TicketStatus } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
 type Client = Pick<pg.PoolClient, 'query'>;
-interface Row {
+/** The stored columns of an `achievement_progress` row, as `progressRowOf` reads them. */
+export interface ProgressColumns {
   counters: unknown; counted_through: string | null; counted_through_id: string | null;
   baseline_stats: unknown; baseline_inventory: unknown; baseline_claims: Record<string, number> | null; baseline_at: string | null;
 }
 
-const rowOf = (r: Row | undefined): ProgressRow => ({
+type Row = ProgressColumns;
+/** A stored row as baseline and counters; none (a missing row, all columns null) reads as both halves empty. */
+export const progressRowOf = (r: ProgressColumns | undefined): ProgressRow => ({
   progress: r && r.counted_through !== null ? { counters: statsOf(r.counters), through: { at: Number(r.counted_through), id: r.counted_through_id ?? '' } } : null,
   baseline: r && r.baseline_at !== null ? {
     stats: statsOf(r.baseline_stats), at: Number(r.baseline_at), claims: { ...(r.baseline_claims ?? {}) },
@@ -25,7 +28,7 @@ const rowOf = (r: Row | undefined): ProgressRow => ({
 export async function readProgress(client: Client, accountId: string, profileId: string, lock = false): Promise<ProgressRow> {
   const r = lock ? await lockProgressRow<Row>(client, accountId, profileId)
     : (await client.query<Row>('SELECT * FROM achievement_progress WHERE account_id=$1 AND profile_id=$2', [accountId, profileId])).rows[0];
-  return rowOf(r);
+  return progressRowOf(r);
 }
 
 /** The items the ledger booked as purchases of (account, profile). */

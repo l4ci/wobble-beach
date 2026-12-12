@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES, isPublicId, isPublicProfile, routePath, type LeaderboardReply, type PublicProfile } from '@wobble/shared';
-import { levelFor } from '@wobble/shared/match';
+import { ECONOMY_VERSION, levelFor, newProfileStats } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
+import { memoryLedgerStore, type LedgerEntry } from '../src/ledger';
 import { memoryAuthStore } from '../src/auth-store';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -13,33 +14,48 @@ describe('2325 GET /profiles/:publicId', () => {
   const closers: (() => Promise<void>)[] = [];
   afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
-  /** ann (NL, 1500, 12 games), ben (DE, 1400, hidden) and cid (DE, unrated): their public ids come from the guest board and the store. */
+  /** What ann and cid publish: ann bought the head shape, the antlers, the colour and the ball; cid owns only free items. */
+  const WORN = { skin: 'spiky', parts: ['antlers', 'apron'], color: 'Lila', ball: 'ball:swirl' };
+  const BOUGHT = ['spiky', 'antlers', 'color:Lila', 'ball:swirl'];
+
+  /**
+   * ann (NL, 1500, 12 games), ben (DE, 1400, hidden) and cid (DE, unrated): their public ids come from the guest board and the store.
+   * ann and cid publish `WORN`; ben publishes no look, as a client from before #2325 T2.
+   */
   async function profiles() {
     let now = 1_000_000;
-    const store = memoryStore(), auth = authDeps(memoryAuthStore(), () => now);
+    const ledger = memoryLedgerStore();
+    const store = memoryStore(Date.now, ledger), auth = authDeps(memoryAuthStore(), () => now);
     let storeReads = 0;
     const read = store.publicProfiles.read.bind(store.publicProfiles);
     store.publicProfiles.read = id => { storeReads++; return read(id); };
     const app = await buildApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
-    const ids: Record<string, string> = {};
+    const ids: Record<string, string> = {}, headers: Record<string, Record<string, string>> = {};
     for (const [name, country, rating] of [['ann', 'NL', 1500], ['ben', 'DE', 1400], ['cid', 'DE', null]] as const) {
       const a = await login(app, store, auth.token, name);
       const id = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
-      ids[name] = id;
+      ids[name] = id; headers[name] = a.headers;
       if (rating !== null) seeded.seed(id, { rating, games: 12 }, now);
-      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country, chosen: false } })).statusCode).toBe(200);
+      if (name === 'ann') {
+        const buy = (itemId: string, i: number): LedgerEntry => ({ ticketId: null, accountId: id, profileId: 'prof-ann', source: 'purchase', requestId: `buy-${i}`, itemId, gold: -10, xp: 0, economyVersion: ECONOMY_VERSION, bookedAt: 1 });
+        ledger.post(id, 'prof-ann', () => ({ result: undefined, entries: BOUGHT.map(buy), balance: { gold: 0, xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } }));
+      }
+      const look = name === 'ben' ? {} : { look: WORN };
+      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country, chosen: false, ...look } })).statusCode).toBe(200);
       if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: a.headers, payload: { hidden: true } })).statusCode).toBe(200);
     }
     const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;
     const publicIdOf = (name: string): string => entries.publicIdOf(ids[name]!)!;
     const get = (publicId: string, remoteAddress?: string) =>
       app.inject({ method: 'GET', url: routePath(ROUTES.publicProfile.path, { publicId }), ...(remoteAddress ? { remoteAddress } : {}) });
-    return { app, store, ids, seeded, publicIdOf, get, storeReads: () => storeReads, advance: (ms: number) => { now += ms; } };
+    return { app, store, ids, headers, seeded, publicIdOf, get, storeReads: () => storeReads, advance: (ms: number) => { now += ms; } };
   }
 
-  it('reads a public profile without an account: name, flag, level, rating and rank, nothing else', async () => {
+  const NO_STATS = { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 };
+
+  it('reads a public profile without an account: name, flag, level, rating, rank, statistics and look, nothing else', async () => {
     const p = await profiles();
     const board = (await p.app.inject({ method: 'GET', url: ROUTES.leaderboard.path })).json<LeaderboardReply>();
     const annId = board.top.find(r => r.name === 'Board ann')!.publicId!;
@@ -49,8 +65,10 @@ describe('2325 GET /profiles/:publicId', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json<PublicProfile>();
     expect(isPublicProfile(body)).toBe(true);
-    expect(body).toEqual({ name: 'Board ann', country: 'NL', level: levelFor(0), rating: 1500, provisional: false, rank: 1 });
-    expect(Object.keys(body)).toEqual(['name', 'country', 'level', 'rating', 'provisional', 'rank']);
+    expect(body).toEqual({ name: 'Board ann', country: 'NL', level: levelFor(0), rating: 1500, provisional: false, rank: 1, stats: NO_STATS, look: { ...WORN, parts: ['antlers'] } });
+    expect(Object.keys(body)).toEqual(['name', 'country', 'level', 'rating', 'provisional', 'rank', 'stats', 'look']);
+    expect(Object.keys(body.stats)).toEqual(['matches', 'wins', 'bestStreak', 'onlineWins', 'smashes', 'seconds']);
+    expect(Object.keys(body.look!)).toEqual(['skin', 'parts', 'color', 'ball']);
     for (const secret of [...Object.values(p.ids), 'prof-ann', annId]) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
   });
@@ -58,7 +76,34 @@ describe('2325 GET /profiles/:publicId', () => {
   it('gives an unranked profile no rating and no rank', async () => {
     const p = await profiles();
     const body = (await p.get(p.publicIdOf('cid'))).json<PublicProfile>();
-    expect(body).toEqual({ name: 'Board cid', country: 'DE', level: levelFor(0), rating: null, provisional: false, rank: null });
+    expect(body).toMatchObject({ name: 'Board cid', country: 'DE', level: levelFor(0), rating: null, provisional: false, rank: null });
+  });
+
+  it('drops published parts, head shape, colour and ball the account does not own: the free look stands in', async () => {
+    const p = await profiles();
+    const ann = (await p.get(p.publicIdOf('ann'))).json<PublicProfile>(), cid = (await p.get(p.publicIdOf('cid'))).json<PublicProfile>();
+    expect(ann.look).toEqual({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' });
+    expect(cid.look).toEqual({ skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' });
+  });
+
+  it('reads no look for an entry its client published without one (a client from before T2)', async () => {
+    const p = await profiles();
+    expect((await p.app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: p.headers.ben!, payload: { hidden: false } })).statusCode).toBe(200);
+    const ben = await p.get(p.publicIdOf('ben'));
+    expect(ben.statusCode).toBe(200);
+    expect(ben.json<PublicProfile>().look).toBeNull();
+  });
+
+  it('counts the statistics the server holds: the frozen baseline plus the verified counters; zeros without either', async () => {
+    const p = await profiles();
+    await p.store.achievements.freezeBaseline(p.ids.ann!, 'prof-ann', {
+      stats: { ...newProfileStats(), games: 40, wins: 25, bestStreak: 6, onlineWins: 9, smashes: 120, seconds: 7200, longestRally: 50 }, inventory: [], claims: {}, at: 1,
+    });
+    // Another profile of the same account never counts: only the profile on the board.
+    await p.store.achievements.freezeBaseline(p.ids.ann!, 'prof-other', { stats: { ...newProfileStats(), games: 999 }, inventory: [], claims: {}, at: 1 });
+    const ann = (await p.get(p.publicIdOf('ann'))).json<PublicProfile>();
+    expect(ann.stats).toEqual({ matches: 40, wins: 25, bestStreak: 6, onlineWins: 9, smashes: 120, seconds: 7200 });
+    expect((await p.get(p.publicIdOf('cid'))).json<PublicProfile>().stats).toEqual(NO_STATS);
   });
 
   it('answers a hidden profile exactly like an unknown id: same status, body and headers, one store read each', async () => {

@@ -1,16 +1,18 @@
-import { RATING_PROVISIONAL_GAMES, isPublicId, type BoardEntry, type PublicProfile } from '@wobble/shared';
+import { RATING_PROVISIONAL_GAMES, isPublicId, type BoardEntry, type ProfileLook, type PublicProfile, type PublicProfileStats } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { Rating } from './rating';
 import type { LedgerBalance } from './ledger';
 import { LEADERBOARD_CACHE_MS } from './leaderboard';
+import { publicStatsOf, type ProgressRow } from './achievement-progress';
 
 /**
- * The public profile (#2325 T1): an account's board entry read by its random public id, without an account. One read of what the
- * server holds itself: the entry's name and flag, the XP of the entry's profile (the ledger balance) and the rating. A hidden
+ * The public profile (#2325): an account's board entry read by its random public id, without an account. One read of what the
+ * server holds itself: the entry's name, flag and stored look, the XP of the entry's profile (the ledger balance), the rating
+ * and the statistics of the entry's profile (`publicStatsOf`, T2). A hidden
  * entry, an entry never published, an unknown id and an account whose deletion is pending all read as null, through the same
  * single read, so a caller cannot tell them apart. `accountId` never leaves the server: it finds the rank.
  */
-export interface PublicProfileRow { accountId: string; name: string; country: string; xp: number; rating: Rating | null }
+export interface PublicProfileRow { accountId: string; name: string; country: string; xp: number; rating: Rating | null; look: ProfileLook | null; stats: PublicProfileStats }
 export interface PublicProfileStore {
   read(publicId: string): Promise<PublicProfileRow | null>;
 }
@@ -23,10 +25,12 @@ export const PUBLIC_PROFILE_CACHE_MAX = 10_000;
 /** The board's rank of an account at a time: `LeaderboardReader.rankOf`. */
 export interface RankSource { rankOf(now: number, accountId: string): Promise<number | null> }
 
-/** Field by field: the reply never carries more than these six values, whatever the row holds. */
+/** Field by field, nested objects too: the reply never carries more than these eight values, whatever the row holds. */
 const wire = (row: PublicProfileRow, rank: number | null): PublicProfile => ({
   name: row.name, country: row.country, level: levelFor(row.xp), rating: row.rating?.rating ?? null,
   provisional: row.rating !== null && row.rating.games < RATING_PROVISIONAL_GAMES, rank,
+  stats: { matches: row.stats.matches, wins: row.stats.wins, bestStreak: row.stats.bestStreak, onlineWins: row.stats.onlineWins, smashes: row.stats.smashes, seconds: row.stats.seconds },
+  look: row.look && { skin: row.look.skin, parts: [...row.look.parts], color: row.look.color, ball: row.look.ball },
 });
 
 /**
@@ -62,6 +66,8 @@ export interface MemoryProfileSource {
   entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
   ratings(): Iterable<[accountId: string, rating: Rating, lastRankedAt: number]>;
   balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
+  /** The achievement progress row of (account, profile) (#2325 T2). */
+  progress(accountId: string, profileId: string): ProgressRow;
   /** An account whose deletion is pending: never shown. */
   fenced(accountId: string): boolean;
 }
@@ -75,7 +81,8 @@ export function memoryPublicProfileStore(source: MemoryProfileSource): PublicPro
         if (entry.hidden || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
         const rating = [...source.ratings()].find(([a]) => a === accountId)?.[1] ?? null;
         const xp = (await source.balance(accountId, entry.profileId))?.xp ?? 0;
-        return { accountId, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games } };
+        const look = entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null;
+        return { accountId, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games }, look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
       }
       return null;
     },

@@ -15,10 +15,11 @@ function el() {
 
 /** The warning sound belongs to a new toast, not to each repaint of a merged one (#2299 after #2349). */
 describe('toast warning sound', () => {
-  const uiSound = vi.fn();
+  const uiSound = vi.fn(), rewardSound = vi.fn();
   async function load() {
     vi.resetModules();
     vi.doMock('../../../src/audio/ui-sounds', () => ({ uiSound }));
+    vi.doMock('../../../src/audio/reward-sounds', () => ({ rewardSound }));
     const root = el();
     vi.stubGlobal('document', { getElementById: (id: string) => id === 'toast' ? root : null, activeElement: null, createElement: () => el() });
     vi.stubGlobal('HTMLElement', class {});
@@ -26,8 +27,8 @@ describe('toast warning sound', () => {
     vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
     return import('../../../src/ui/components/toast');
   }
-  beforeEach(() => { vi.useFakeTimers(); uiSound.mockClear(); });
-  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/audio/ui-sounds'); });
+  beforeEach(() => { vi.useFakeTimers(); uiSound.mockClear(); rewardSound.mockClear(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.doUnmock('../../../src/audio/ui-sounds'); vi.doUnmock('../../../src/audio/reward-sounds'); });
 
   it('plays once per new warning toast, not once per merged update of it', async () => {
     const { toast, refreshToasts } = await load();
@@ -44,6 +45,19 @@ describe('toast warning sound', () => {
     const { toast } = await load();
     toast({ gain: 'achievement:people', title: '+5', sub: '', merge: { kind: 'gold', amount: 5, title: n => `+${n}` } });
     toast({ gain: 'achievement:people', title: '+5', sub: '', merge: { kind: 'gold', amount: 5, title: n => `+${n}` } });
+    expect(uiSound).not.toHaveBeenCalled();
+  });
+
+  // #2300 AC-5: a reward toast plays its reward sound once when it appears; merged rewards add to the title, not to the noise.
+  it('a reward toast plays its sound once per new toast, not once per merged update', async () => {
+    const { toast } = await load();
+    const gold = { gain: 'achievement:people', title: '+5', sub: '', sound: 'gold', merge: { kind: 'gold', amount: 5, title: (n: number) => `+${n}` } } as const;
+    toast(gold); toast(gold); toast(gold);
+    expect(rewardSound.mock.calls).toEqual([['gold']]);
+    toast({ gain: 'quest:fallback', title: 'Quest done', sub: '', sound: 'quest' });
+    expect(rewardSound.mock.calls).toEqual([['gold'], ['quest']]);
+    toast({ gain: 'achievement:people', title: 'Joined', sub: '' });   // a gain without a declared reward sound stays silent
+    expect(rewardSound).toHaveBeenCalledTimes(2);
     expect(uiSound).not.toHaveBeenCalled();
   });
 });

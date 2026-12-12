@@ -1,5 +1,6 @@
-import { bool, int, lit, nullable, obj, str, type Check } from './check';
+import { bool, int, list, lit, nullable, obj, opt, str, type Check } from './check';
 import { PLAYER_NAME_MAX } from './player-name';
+import { MATCH_DECLARED_MAX_PARTS, isItemId } from './match';
 
 /** Country codes of the public board, equal to the client's `COUNTRY_CODES` (same order; `XX` = no flag). A unit test guards the parity. */
 export const BOARD_COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
@@ -30,10 +31,20 @@ export function boardName(v: unknown): string | null {
 export const isBoardProfileId: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 export const isBoardCountry: Check<string> = (v): v is string => typeof v === 'string' && BOARD_COUNTRIES.includes(v);
 
-/** Body of `PUT /account/board-entry`: what the client publishes. `hidden` is not part of it; the server ignores such a key. */
-export interface BoardEntryWrite { profileId: string; name: string; country: string; chosen: boolean }
+/**
+ * What the board profile wears (#2325 T2), as the public profile shows it: head shape (`SkinRef.id`), part item ids
+ * (`SkinRef.parts`), colour name and ball id. Only the shape of the ids is checked here; the server keeps what the profile owns.
+ */
+export interface ProfileLook { skin: string; parts: string[]; color: string; ball: string }
+export const isProfileLook: Check<ProfileLook> = obj<ProfileLook>({ skin: isItemId, parts: list(isItemId, MATCH_DECLARED_MAX_PARTS), color: isItemId, ball: isItemId });
+
+/**
+ * Body of `PUT /account/board-entry`: what the client publishes. `hidden` is not part of it; the server ignores such a key.
+ * `look` (#2325 T2) is optional, so a client from before it still publishes; a write without it stores no look.
+ */
+export interface BoardEntryWrite { profileId: string; name: string; country: string; chosen: boolean; look?: ProfileLook }
 export const isBoardEntryWrite: Check<BoardEntryWrite> = (v): v is BoardEntryWrite =>
-  obj<BoardEntryWrite>({ profileId: isBoardProfileId, name: (x): x is string => boardName(x) !== null, country: isBoardCountry, chosen: bool })(v);
+  obj<BoardEntryWrite>({ profileId: isBoardProfileId, name: (x): x is string => boardName(x) !== null, country: isBoardCountry, chosen: bool, look: opt(isProfileLook) })(v);
 
 /** From the account's first ranked duel on, its board country changes at most once in this many days (#1699, ruling 6); before it, freely. */
 export const BOARD_COUNTRY_CHANGE_DAYS = 30;
@@ -42,9 +53,11 @@ export const BOARD_COUNTRY_CHANGE_MS = BOARD_COUNTRY_CHANGE_DAYS * 86_400_000;
 /**
  * The account's own entry as the server holds it. profileId, name and country are all null until a first publish (a row may exist with only `hidden`). Never carries an e-mail or account id.
  * `countryChangeAt`: while a country change is locked, the time (epoch ms) from which the next one is accepted; null while a change is possible now (#1699).
+ * `look` (#2325 T2): the look as stored, without the items the profile does not own; null without one. Optional on the wire, so
+ * a reply from a server before it still reads.
  */
-export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null }
-export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, countryChangeAt: nullable(int(0)) });
+export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; countryChangeAt: number | null; look?: ProfileLook | null }
+export const isBoardEntry: Check<BoardEntry> = obj<BoardEntry>({ profileId: nullable(isBoardProfileId), name: nullable(str(1, BOARD_NAME_MAX)), country: nullable(isBoardCountry), chosen: bool, hidden: bool, countryChangeAt: nullable(int(0)), look: opt(nullable(isProfileLook)) });
 /** The 409 body of `PUT /account/board-entry` for a country change inside the lock: nothing of the write is kept (#1699). */
 export interface BoardCountryLocked { error: 'country-locked'; countryChangeAt: number }
 export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryLocked>({ error: lit('country-locked'), countryChangeAt: int(0) });

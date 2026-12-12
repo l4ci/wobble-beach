@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 const write={profileId:'p1',name:'  Nina  ',country:'DE',chosen:false};
-const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null};
-const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false,countryChangeAt:null};
+const empty={profileId:null,name:null,country:null,chosen:false,hidden:false,countryChangeAt:null,look:null};
+const stored={profileId:'p1',name:'Nina',country:'DE',chosen:false,hidden:false,countryChangeAt:null,look:null};
 const DAY=86_400_000,LOCK=30*DAY;
 type Harness=Awaited<ReturnType<typeof accountHarness>>;
 /** Writes a ranked duel of the account at `at` (memory: the rating store; PostgreSQL: the row): `rate` a rated one, `hold` a held one (#1699). */

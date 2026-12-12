@@ -76,11 +76,15 @@ const sentCareerStep = (v: unknown): number => (typeof v === 'number' && Number.
  * sent item the server does not know is dropped.
  */
 function fencedInventory(sent: unknown, view: ProfileView): string[] {
-  const level = levelFor(view.xp);
-  const earned = new Set([...milestoneItemsUpTo(level), ...Object.entries(LEGACY_MILESTONE_LEVELS)
-    .filter(([, originalLevel]) => originalLevel <= level).map(([id]) => id)]);
+  const earned = earnedMilestones(view.xp);
   const granted = Array.isArray(sent) ? sent.filter((id): id is string => typeof id === 'string' && earned.has(id)) : [];
   return [...new Set([...view.inventory, ...granted])];
+}
+
+/** The milestone cosmetics a profile with `xp` has reached, at today's and at the old thresholds (#2324). */
+export function earnedMilestones(xp: number): Set<string> {
+  const level = levelFor(xp);
+  return new Set([...milestoneItemsUpTo(level), ...Object.entries(LEGACY_MILESTONE_LEVELS).filter(([, originalLevel]) => originalLevel <= level).map(([id]) => id)]);
 }
 
 /**

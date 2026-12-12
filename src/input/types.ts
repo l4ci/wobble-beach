@@ -60,6 +60,8 @@ export interface InputHost {
   pauseGame(): void;
   /** Explicit standard-pad Start press; other pause causes retain their input modality. */
   padPause?(): void;
+  /** Any fresh button press of any pad, before and besides its own job (#2300: it skips the result board's XP bar). */
+  padPress?(): void;
   autoPause(): void;                    // window/tab loses focus: pauses if the game is running
   /** Purist mode turns the reaction triggers off; read live. Absent = on. */
   reactionsOn?(): boolean;

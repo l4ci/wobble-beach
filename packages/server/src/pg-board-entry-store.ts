@@ -1,13 +1,15 @@
 import type pg from 'pg';
-import type { BoardEntry } from '@wobble/shared';
+import { isProfileLook, type BoardEntry } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
 import { countryChangeAt, emptyBoardEntry, nextCountryChange, storedName, type BoardEntryStore } from './board-entry-store';
 
-interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; hidden:boolean; country_changed_at:string|null }
-const COLUMNS='profile_id,name,country,chosen,hidden,country_changed_at';
+interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; hidden:boolean; country_changed_at:string|null; look:unknown }
+const COLUMNS='profile_id,name,country,chosen,hidden,country_changed_at,look';
+/** The stored look (#2325 T2, migration 050), read back through the wire guard: anything else reads as none. */
+export const storedLook=(v:unknown)=>isProfileLook(v)?{skin:v.skin,parts:[...v.parts],color:v.color,ball:v.ball}:null;
 const changedAt=(r:Row|undefined):number|null=>r?.country_changed_at==null?null:Number(r.country_changed_at);
 /** Field by field: the reply never carries more than the entry. */
-const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,hidden:r.hidden,countryChangeAt:countryChangeAt(changedAt(r),now)});
+const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,hidden:r.hidden,countryChangeAt:countryChangeAt(changedAt(r),now),look:storedLook(r.look)});
 
 /** The row goes with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {
@@ -24,9 +26,10 @@ export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {
       const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt(prior)},write.country,now,async()=>(await client.query<{ranked:boolean}>(
         'SELECT EXISTS(SELECT 1 FROM ratings WHERE account_id=$1) OR EXISTS(SELECT 1 FROM rating_changes WHERE account_id=$1) AS ranked',[proof.accountId])).rows[0]!.ranked);
       // The conflict update never names `hidden`: it belongs to setHidden alone.
-      const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at,country_changed_at) VALUES($1,$2,$3,$4,$5,$6,$7)
-        ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at,country_changed_at=excluded.country_changed_at
-        RETURNING ${COLUMNS}`,[proof.accountId,write.profileId,storedName(write.name),write.country,write.chosen,now,stamp]);
+      const look=write.look?JSON.stringify({skin:write.look.skin,parts:write.look.parts,color:write.look.color,ball:write.look.ball}):null;
+      const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at,country_changed_at,look) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+        ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at,country_changed_at=excluded.country_changed_at,look=excluded.look
+        RETURNING ${COLUMNS}`,[proof.accountId,write.profileId,storedName(write.name),write.country,write.chosen,now,stamp,look]);
       return entry(rows.rows[0]!,now);
     });},
     setHidden(proof,device,hidden){return withAccountTransaction(pool,proof,device,async client=>{

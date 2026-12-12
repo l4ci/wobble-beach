@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { PUBLIC_ID_PATTERN } from '@wobble/shared';
+import { PUBLIC_ID_PATTERN, type ProfileLook } from '@wobble/shared';
+import { newProfileStats } from '@wobble/shared/match';
 import { leaderboardReader } from '../src/leaderboard';
 import { publicProfileReader } from '../src/public-profile';
 import { DeletionPendingError } from '../src/deletion-store';
@@ -30,8 +31,9 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       const a = (await f.auth.redeem(`grant-${tag}`, { hash: `session-${tag}`, csrfHash: 'csrf', now, idleMs: 10_000_000, absoluteMs: 20_000_000, requestHash: 'r' }))!;
       return { proof: { accountId: a.accountId, sessionHash: `session-${tag}`, now: () => f.proof.now() }, device: await f.store.createDevice(`device-${tag}`) };
     }
-    const publish = (f: Harness, s: Seat, name: string, country = 'DE', profileId = 'prof-1') =>
-      f.store.boardEntries.publish(s.proof, s.device, { profileId, name, country, chosen: false });
+    const publish = (f: Harness, s: Seat, name: string, country = 'DE', profileId = 'prof-1', look?: ProfileLook) =>
+      f.store.boardEntries.publish(s.proof, s.device, { profileId, name, country, chosen: false, ...(look ? { look } : {}) });
+    const NO_STATS = { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 };
     const idOf = async (f: Harness, s: Seat) => (await seeds.publicIdOf(f, s.proof.accountId))!;
 
     it('draws one random public id per entry row and keeps it through publish and hide', async () => {
@@ -56,9 +58,29 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       await publish(f, a, 'Ann', 'NL', 'prof-a');
       await seeds.xp(f, a.proof.accountId, 'prof-a', 1234);
       await seeds.xp(f, a.proof.accountId, 'prof-other', 99_999);
-      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, name: 'Ann', country: 'NL', xp: 1234, rating: null });
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, name: 'Ann', country: 'NL', xp: 1234, rating: null, look: null, stats: NO_STATS });
       await seeds.rating(f, a.proof.accountId, 1180, 7);
       expect(await f.store.publicProfiles.read(await idOf(f, a))).toMatchObject({ xp: 1234, rating: { rating: 1180, games: 7 } });
+    });
+
+    it('keeps the look of the last publish, and none after a publish without one', async () => {
+      const f = await make();
+      const a = await account(f, 'ann');
+      const look = { skin: 'spiky', parts: ['antlers', 'apron'], color: 'Lila', ball: 'ball:swirl' };
+      await publish(f, a, 'Ann', 'DE', 'prof-a', look);
+      expect((await f.store.publicProfiles.read(await idOf(f, a)))?.look).toEqual(look);
+      await publish(f, a, 'Ann', 'DE', 'prof-a');
+      expect((await f.store.publicProfiles.read(await idOf(f, a)))?.look).toBeNull();
+    });
+
+    it('reads the statistics of the published profile: frozen baseline, nothing of another profile', async () => {
+      const f = await make();
+      const a = await account(f, 'ann');
+      await publish(f, a, 'Ann', 'DE', 'prof-a');
+      const stats = { ...newProfileStats(), games: 40, wins: 25, bestStreak: 6, onlineWins: 9, smashes: 120, seconds: 7200 };
+      expect(await f.store.achievements.freezeBaseline(a.proof.accountId, 'prof-a', { stats, inventory: [], claims: {}, at: 1 })).toBe(true);
+      expect(await f.store.achievements.freezeBaseline(a.proof.accountId, 'prof-b', { stats: { ...stats, games: 999 }, inventory: [], claims: {}, at: 1 })).toBe(true);
+      expect((await f.store.publicProfiles.read(await idOf(f, a)))?.stats).toEqual({ matches: 40, wins: 25, bestStreak: 6, onlineWins: 9, smashes: 120, seconds: 7200 });
     });
 
     it('reads 0 XP for a profile without a ledger balance', async () => {

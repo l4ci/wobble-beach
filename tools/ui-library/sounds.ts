@@ -33,7 +33,7 @@ const playButton = (label: string, onClick: () => void): HTMLButtonElement => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = `Play`; b.setAttribute('aria-label', `Play ${label}`); b.addEventListener('click', onClick); return b;
 };
 
-const GROUPS: Record<SoundEntry['group'], string> = { ball: 'Ball, wall, net', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', ui: 'Menu sounds', scenery: 'Scenery' };
+const GROUPS: Record<SoundEntry['group'], string> = { ball: 'Ball, wall, net', rally: 'Serve and countdown', point: 'Point sounds', end: 'Set and match end sounds', ui: 'Menu sounds', reward: 'Reward sounds', scenery: 'Scenery' };
 for (const [group, title] of Object.entries(GROUPS)) {
   const h = document.createElement('h2'), ul = document.createElement('ul');
   h.textContent = title; ul.dataset.group = group;

@@ -1,18 +1,24 @@
 import type pg from 'pg';
 import { liveAccount } from './pg-read-fence';
 import type { PublicProfileStore } from './public-profile';
+import { publicStatsOf } from './achievement-progress';
+import { progressRowOf, type ProgressColumns } from './pg-achievement-progress';
+import { storedLook } from './pg-board-entry-store';
 
-interface Row { account_id: string; name: string; country: string; xp: string | null; rating: number | null; games: number | null }
+interface Row extends ProgressColumns { account_id: string; name: string; country: string; xp: string | null; rating: number | null; games: number | null; look: unknown }
 
 /**
  * One statement by the unique public id (#2325): a hidden or unpublished entry and an account whose deletion is pending answer no
- * row, exactly like an unknown id, so all of them cost the same index read. XP is the ledger balance of the entry's profile.
+ * row, exactly like an unknown id, so all of them cost the same index read. XP is the ledger balance of the entry's profile, the
+ * statistics its achievement progress row (T2).
  */
 const READ = `
-SELECT e.account_id, e.name, e.country, b.xp, r.rating, r.games
+SELECT e.account_id, e.name, e.country, e.look, b.xp, r.rating, r.games,
+  p.counters, p.counted_through, p.counted_through_id, p.baseline_stats, p.baseline_inventory, p.baseline_claims, p.baseline_at
 FROM board_entries e
 LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.profile_id
 LEFT JOIN ratings r ON r.account_id = e.account_id
+LEFT JOIN achievement_progress p ON p.account_id = e.account_id AND p.profile_id = e.profile_id
 WHERE e.public_id = $1 AND e.name IS NOT NULL AND NOT e.hidden AND ${liveAccount('e.account_id')}`;
 
 export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
@@ -20,7 +26,10 @@ export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
     async read(publicId) {
       const r = (await pool.query<Row>(READ, [publicId])).rows[0];
       if (!r) return null;
-      return { accountId: r.account_id, name: r.name, country: r.country, xp: r.xp === null ? 0 : Number(r.xp), rating: r.rating === null ? null : { rating: r.rating, games: r.games! } };
+      return {
+        accountId: r.account_id, name: r.name, country: r.country, xp: r.xp === null ? 0 : Number(r.xp), rating: r.rating === null ? null : { rating: r.rating, games: r.games! },
+        look: storedLook(r.look), stats: publicStatsOf(progressRowOf(r)),
+      };
     },
   };
 }

@@ -9,7 +9,7 @@ test('the sound library lists each sound with a code and description, and plays 
   await page.goto(route);
   const rows = page.locator('#groups li[data-code]');
   expect(await rows.count()).toBe(SOUNDS.length);
-  for (const code of ['hit.smash.s1', 'wall', 'net', 'countdown', 'serve', 'point.bell', 'end.bubup', 'ui.tap', 'ui.open', 'ui.close', 'ui.purchase', 'ui.error', 'scenery.whale']) await expect(page.locator(`li[data-code="${code}"]`)).toHaveCount(1);
+  for (const code of ['hit.smash.s1', 'wall', 'net', 'countdown', 'serve', 'point.bell', 'end.bubup', 'ui.tap', 'ui.open', 'ui.close', 'ui.purchase', 'ui.error', 'reward.gold', 'reward.quest', 'reward.levelup', 'reward.item', 'reward.tournament', 'scenery.whale']) await expect(page.locator(`li[data-code="${code}"]`)).toHaveCount(1);
   for (const li of await rows.all()) await expect(li.locator('.when')).not.toBeEmpty();
   for (const li of await rows.all()) await li.getByRole('button').click();
   await expect(page.locator('#last-played')).toHaveText('Played scenery.cloud');

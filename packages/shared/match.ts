@@ -31,8 +31,11 @@ export { decodeProfiles } from '../../src/storage/profile-codec';
 export { decodeStats } from '../../src/storage/stats-codec';
 export type { QuestInventory, QuestMatchCapture, QuestMatchResult, QuestState } from '../../src/config/quests';
 // Account equipment follows server ownership only while the economy fence is live.
-export { FREE_ITEMS } from '../../src/data/items';
+export { FREE_ITEMS, colorItemId } from '../../src/data/items';
 export { defaultSkinRef } from '../../src/config/skin';
+// The public profile (#2325 T2) replaces a published colour or ball the profile does not own with the client's own defaults.
+export { DEFAULT_COLOR } from '../../src/data/colors';
+export { DEFAULT_BALL } from '../../src/config/balls';
 export type { CosmeticItem } from '../../src/data/items';
 // The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
 export { CATALOGUE_VERSION, saleCatalogue } from '../../src/profile/shop';

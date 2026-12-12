@@ -1,10 +1,38 @@
-import { MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
 import { DIFF, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
 import { VerifierBusyError, VerifierTimeoutError, type Verifier } from './match-verifier';
 import type { CommitResult, MatchStore, Outcome, StoredTicket } from './match-store';
+import type { RatingStore } from './rating';
+
+/**
+ * The reading seat's own step in a settled ranked ticket (#1424), from the row its settlement wrote: `rated`, or `unrated` when
+ * the result changed no rating (the reason, a held pair, stays in the server log). Undefined for an unranked ticket and for one
+ * that kept no step (settled before #1424): the client then shows the step as unknown, never as "no change".
+ */
+async function seatRating(ratings: Pick<RatingStore, 'change'>, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'>): Promise<MatchSeatRating | undefined> {
+  if (!t.ranked) return undefined;
+  const c = await ratings.change(proof, device, t.id);
+  if (!c) return undefined;
+  if (c.kind === 'unrated') return c;
+  return { kind: 'rated', before: c.games === 1 ? null : c.before, after: c.after, games: c.games, provisional: c.games < RATING_PROVISIONAL_GAMES };
+}
+/** `v` with the reading seat's `rating` when it is an accepted verdict of a ranked ticket. */
+export async function withRating(ratings: Pick<RatingStore, 'change'>, proof: AccountProof, device: string, t: Pick<StoredTicket, 'id' | 'ranked'> | null, v: MatchVerdict): Promise<MatchVerdict> {
+  if (v.status !== 'accepted' || !t) return v;
+  const rating = await seatRating(ratings, proof, device, t);
+  return rating ? { ...v, rating } : v;
+}
+
+/**
+ * One line per refused result submission (#1469): the ticket id, the submitting seat and the reason only, never an account id,
+ * profile id or address. A refused log on an online ticket leaves it open, so `rating-unchanged` alone would miss it.
+ */
+const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReason, log: (line: string) => void = line => console.info(line)): void => {
+  log(JSON.stringify({ event: 'result-rejected', ticket, seat, reason }));
+};
 
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
 export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
@@ -61,9 +89,12 @@ export type SubmitLogResult =
   | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' }
   | { kind: 'void'; reason: MatchVoidReason };
 
-/** A scanned submission's bounded digest and verification, with database waits outside verifier slots. */
+/**
+ * A scanned submission's bounded digest, verification and finished verdict: seat rating on acceptance, seat-only log on rejection.
+ * Database waits stay outside verifier slots; each store operation keeps its own transaction and authentication checks.
+ */
 export async function submitLog(
-  deps: { store: Pick<MatchStore, 'commit'>; verifier: Verifier; digest: typeof matchDigest; endings: EndingLimits; serverVersion: string },
+  deps: { store: Pick<MatchStore, 'commit' | 'read'>; ratings: Pick<RatingStore, 'change'>; verifier: Verifier; digest: typeof matchDigest; endings: EndingLimits; serverVersion: string },
   input: { proof: AccountProof; device: string; id: string; submission: MatchSubmission; receipt: string; arrivedAt: number },
   clock: () => number,
 ): Promise<SubmitLogResult> {
@@ -106,6 +137,16 @@ export async function submitLog(
     case 'receipt-lost': return { kind: 'timeout' };
     case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
     case 'not-found': case 'unjoined': case 'used': case 'expired': return { kind: res.kind };
-    case 'void': case 'verdict': return res;
+    case 'void': return res;
+    case 'verdict': {
+      if (res.verdict.status === 'rejected') {
+        const t = await store.read(proof, device, id);
+        if (t) logResultRejected(id, t.accountId === proof.accountId ? 0 : 1, res.verdict.reason);
+      }
+      const verdict = res.verdict.status === 'accepted'
+        ? await withRating(deps.ratings, proof, device, await store.read(proof, device, id), res.verdict)
+        : res.verdict;
+      return { kind: 'verdict', verdict };
+    }
   }
 }

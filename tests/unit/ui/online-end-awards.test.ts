@@ -12,7 +12,8 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   const rematch = button(), leave = button(), note = button(), newRoom = button();
   const animate = vi.fn();
   const card = { querySelector: () => ({ animate }) };
-  const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), lastElementChild: card };
+  // `animate` on the container times the board's reward sound (#2300); it never finishes here.
+  const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), lastElementChild: card, animate: vi.fn(() => ({ finished: new Promise(() => {}), cancel() {} })) };
   const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': leave, '#oe-note': note, '#oe-newroom': newRoom, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': awards };
   const element = {
     hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [],
@@ -30,7 +31,9 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain(`+${won ? 70 : 37} Gold`);
   expect(awards.insertAdjacentHTML.mock.calls[0][1]).not.toContain('goldparts');
   expect(animate).toHaveBeenCalledTimes(1);
+  expect(awards.animate).toHaveBeenCalledTimes(1);   // one reward cue per new result
   setLang('en'); screen.render();
+  expect(awards.animate).toHaveBeenCalledTimes(1);   // a language repaint keeps it
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(2);
   expect(awards.insertAdjacentHTML.mock.calls[1][1]).toContain(`+${won ? 70 : 37} gold`);
   ctx.query.features.progression = false; screen.render();

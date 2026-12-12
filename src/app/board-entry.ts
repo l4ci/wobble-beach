@@ -1,4 +1,4 @@
-import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite } from '@wobble/shared/protocol';
+import { ROUTES, boardName, isBoardCountryLocked, type BoardEntry, type BoardEntryWrite, type ProfileLook } from '@wobble/shared/protocol';
 import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
@@ -46,6 +46,11 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
   let saving = 0;
   let tail: Promise<unknown> = Promise.resolve();
   let running: Promise<void> | null = null, again = false;
+  /**
+   * The look of the last publish the server accepted (#2325 T2). The reply echoes the look as stored, which lacks the items
+   * the server does not count as owned; such a look is not sent again while it stays the same.
+   */
+  let publishedLook: string | null = null;
 
   const active = (): boolean => { const s = deps.session(); return !!s && s.accountId === connected && deps.scope() === s.accountId; };
   const serial = <T>(work: () => Promise<T>): Promise<T> => { const r = tail.then(work); tail = r.catch(() => {}); return r; };
@@ -59,8 +64,12 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     const a = deps.active();
     return a ? { profile: a, chosen: false } : null;
   }
-  const bodyOf = (profile: Profile, chosen: boolean): BoardEntryWrite => ({ profileId: profile.id, name: profile.name, country: profile.country, chosen });
-  const sameAsConfirmed = (b: BoardEntryWrite): boolean => !!confirmed && confirmed.profileId === b.profileId && confirmed.name === (boardName(b.name) ?? b.name) && confirmed.country === b.country && confirmed.chosen === b.chosen;
+  /** What the profile wears; the server drops what the account does not own. */
+  const lookOf = (p: Profile): ProfileLook => ({ skin: p.skin.id, parts: [...p.skin.parts], color: p.color, ball: p.ball });
+  const bodyOf = (profile: Profile, chosen: boolean): BoardEntryWrite => ({ profileId: profile.id, name: profile.name, country: profile.country, chosen, look: lookOf(profile) });
+  const lookKey = (b: BoardEntryWrite): string => JSON.stringify(b.look ?? null);
+  const sameAsConfirmed = (b: BoardEntryWrite): boolean => !!confirmed && confirmed.profileId === b.profileId && confirmed.name === (boardName(b.name) ?? b.name) && confirmed.country === b.country && confirmed.chosen === b.chosen
+    && (JSON.stringify(confirmed.look ?? null) === lookKey(b) || publishedLook === lookKey(b));
 
   async function call(route: { method: string; path: string }, body?: unknown): Promise<BoardEntry> {
     const r = await deps.api.send(route, { body, errorBody: route === ROUTES.boardEntryWrite });
@@ -80,7 +89,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     try {
       const entry = await call(ROUTES.boardEntryWrite, body);
       if (gen !== generation) return;
-      confirmed = entry; status = 'ready';
+      confirmed = entry; status = 'ready'; publishedLook = lookKey(body);
     } catch (e) {
       if (gen !== generation) return;
       // A locked country change keeps the confirmed entry and is not resent: the view shows the date instead (#1699).
@@ -117,6 +126,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
       const entry = await call(route, body);
       if (gen !== generation) return;
       confirmed = entry; status = 'ready';
+      if (route === ROUTES.boardEntryWrite) publishedLook = lookKey(body as BoardEntryWrite);
     } catch (e) {
       if (gen === generation && e instanceof BoardCountryLockedError) locked(e);
       throw e;
@@ -144,7 +154,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     },
     connect(session) {
       generation++; connected = session?.accountId ?? null;
-      confirmed = null; status = 'loading'; refused = null; saving = 0; again = false;
+      confirmed = null; status = 'loading'; refused = null; saving = 0; again = false; publishedLook = null;
       deps.changed();
     },
   };

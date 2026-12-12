@@ -8,6 +8,8 @@ import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { matchDigest } from '../src/match-digest';
+import { issuedRow, type CommitResult } from '../src/match-store';
+import type { RatingChange } from '../src/rating';
 import { createVerifier, DEFAULT_MATCH_LIMITS, VerifierTimeoutError } from '../src/match-verifier';
 import { TICKETS, authDeps, checksumOf, matchMs, fixtureOf, joinUrl, logOf, login, origin, request, resultUrl, submissionOf, type Account, joinBody, DECLARED } from './match-http';
 
@@ -83,7 +85,11 @@ describe('match tickets: switch', () => {
       const r = await setup(matches);
       const a = await r.account('off');
       for (const url of [TICKETS, joinUrl('x'.repeat(22)), resultUrl('x'.repeat(22))]) {
-        expect((await r.post(a, url, {})).statusCode, url).toBe(404);
+        const res = await r.post(a, url, {});
+        expect(res.statusCode, url).toBe(404);
+        expect(res.json()).toEqual({ message: `Route POST:${url} not found`, error: 'Not Found', statusCode: 404 });
+        expect(res.headers['cache-control']).toBeUndefined();
+        expect(res.headers['retry-after']).toBeUndefined();
       }
     }
   });
@@ -403,6 +409,60 @@ describe('match tickets: issue', () => {
     expect((await r.post(a, TICKETS, body)).statusCode).toBe(201);
   });
 
+});
+
+describe('match results: finished response boundary', () => {
+  const result = {
+    ticketId: 'finished', mode: 'online' as const, version: CANONICAL_VERSION, winner: 0 as const, score: [15, 3] as [number, number], sets: [1, 0] as [number, number],
+    setScores: [[15, 3]] as [number, number][], smashes: [0, 0] as [number, number], ticks: 100, playSeconds: 10, checksum: 1,
+  };
+  const accepted: MatchVerdict = { status: 'accepted', result };
+  const cases: { name: string; terminal: CommitResult; code: number; body: unknown }[] = [
+    { name: 'accepted', terminal: { kind: 'verdict', verdict: accepted }, code: 200, body: accepted },
+    { name: 'pending', terminal: { kind: 'verdict', verdict: { status: 'pending' } }, code: 202, body: { status: 'pending' } },
+    ...(['no-finish', 'trailing-frames', 'checksum', 'disagree', 'too-fast', 'contradicts'] as const).map(reason => ({
+      name: `rejected ${reason}`, terminal: { kind: 'verdict' as const, verdict: { status: 'rejected' as const, reason } }, code: 422, body: { status: 'rejected', reason },
+    })),
+    ...(['not-found', 'unjoined', 'used', 'expired'] as const).map((kind, i) => ({
+      name: kind, terminal: { kind }, code: [404, 409, 409, 410][i]!, body: { error: ['not-found', 'ticket-unjoined', 'ticket-used', 'ticket-expired'][i] },
+    })),
+    ...(['version', 'unattested', 'untouched', 'undecided', 'simultaneous', 'diverged', 'interrupted', 'unconfirmed'] as const).map(reason => ({
+      name: `void ${reason}`, terminal: { kind: 'void' as const, reason }, code: 409, body: { error: 'ticket-void', reason },
+    })),
+  ];
+
+  it.each(cases)('preserves status, body and headers for $name', async c => {
+    const r = await setup(), a = await r.account('boundary');
+    vi.spyOn(r.store.matches, 'commit').mockResolvedValue(c.terminal);
+    const res = await r.post(a, resultUrl('finished'), submissionOf(fixtureOf('bot-hard-win')));
+    expect(res.statusCode).toBe(c.code);
+    expect(res.json()).toEqual(c.body);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-type']).toBe('application/json; charset=utf-8');
+    expect(res.headers['retry-after']).toBeUndefined();
+  });
+
+  it.each([
+    { name: 'first game', change: { kind: 'rated', before: 1000, after: 1020, games: 1 }, rating: { kind: 'rated', before: null, after: 1020, games: 1, provisional: true } },
+    { name: 'provisional', change: { kind: 'rated', before: 1020, after: 1038, games: 2 }, rating: { kind: 'rated', before: 1020, after: 1038, games: 2, provisional: true } },
+    { name: 'established', change: { kind: 'rated', before: 1100, after: 1108, games: 10 }, rating: { kind: 'rated', before: 1100, after: 1108, games: 10, provisional: false } },
+    { name: 'held', change: { kind: 'unrated' }, rating: { kind: 'unrated' } },
+    { name: 'missing step', change: null, rating: undefined },
+  ] satisfies { name: string; change: RatingChange | null; rating: unknown }[])('preserves an accepted ranked verdict with $name rating', async c => {
+    const r = await setup(), a = await r.account('ranked-boundary');
+    const ticket = issuedRow('owner', { id: 'finished', ranked: true, profileId: null, declared: DECLARED, mode: 'online',
+      rules: { ...request(fixtureOf('bot-hard-win')).rules, mode: 'online', level: ONLINE_LEVEL },
+      seed: 1, initialFrame: 0, version: CANONICAL_VERSION, issuedAt: 0, expiresAt: 1 }, null);
+    vi.spyOn(r.store.matches, 'commit').mockResolvedValue({ kind: 'verdict', verdict: accepted });
+    vi.spyOn(r.store.matches, 'read').mockResolvedValue(ticket);
+    const change = vi.spyOn(r.store.ratings, 'change').mockResolvedValue(c.change);
+    const res = await r.post(a, resultUrl('finished'), submissionOf(fixtureOf('bot-hard-win')));
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ...accepted, ...(c.rating ? { rating: c.rating } : {}) });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['retry-after']).toBeUndefined();
+    expect(change).toHaveBeenCalledWith(expect.objectContaining({ sessionHash: expect.any(String) }), expect.any(String), 'finished');
+  });
 });
 
 describe('match results: verification of recorded matches', () => {

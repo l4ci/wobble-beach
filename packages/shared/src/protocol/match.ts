@@ -242,7 +242,7 @@ const isProfileId = (v: unknown): v is string => typeof v === 'string' && PROFIL
 /** An item id: letters (any script, colours are German), digits, `_`, `:`, `-`; no spaces or free text; at most 48 characters. */
 const ITEM_ID = /^[\p{L}\p{N}][\p{L}\p{N}_:-]{0,47}$/u;
 const DAY_KEY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const isItemId = (v: unknown): v is string => typeof v === 'string' && ITEM_ID.test(v);
+export const isItemId = (v: unknown): v is string => typeof v === 'string' && ITEM_ID.test(v);
 const hasOnly = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).length === keys.length && keys.every(k => k in v);
 const isLoadout = (v: unknown): v is MatchDeclaredLoadout =>
   isObj(v) && hasOnly(v, ['skin', 'parts', 'color', 'ball']) && isItemId(v.skin) && isItemId(v.color) && isItemId(v.ball)

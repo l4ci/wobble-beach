@@ -23,8 +23,10 @@ import { BUILD_ID } from '../../../src/config/build';
  */
 const ORIGIN = 'https://api.test';
 const SESSION: AccountSession = { accountId: 'a-1', isAdmin: false, csrfToken: 'csrf-1' };
-const P1 = { id: 'p1', name: 'Ada', country: 'DE' } as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE' } as Profile;
-const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null };
+// Both wear the free look (#2325 T2): the publish carries it.
+const WORN = { skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'ball:logo' };
+const P1 = { id: 'p1', name: 'Ada', country: 'DE', ...WORN } as unknown as Profile, P2 = { id: 'p2', name: 'Bo', country: 'DE', ...WORN } as unknown as Profile;
+const ENTRY = { profileId: 'p1', name: 'Ada', country: 'DE', chosen: false, hidden: false, countryChangeAt: null, look: { skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' } };
 const ROW = { rank: 1, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true };
 const BOARD = { top: [ROW], me: { state: 'listed', row: ROW }, asOf: 1000, activeDays: 30, regional: [] };
 const OPEN = { status: 'open', verdict: { status: 'pending' } };
@@ -95,7 +97,7 @@ describe('requests of today (#1435)', () => {
     await svc.setHidden(true);
     expect(r.sent.map(shape)).toEqual([
       { url: `${ORIGIN}/account/board-entry`, method: 'GET', credentials: 'same-origin', cache: 'no-store', body: undefined, signal: true, keys: GET_KEYS, headers: [bearer] },
-      { url: `${ORIGIN}/account/board-entry`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
+      { url: `${ORIGIN}/account/board-entry`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ profileId: 'p2', name: 'Bo', country: 'DE', chosen: true, look: { skin: 'bumps', parts: [], color: 'Orange', ball: 'ball:logo' } }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
       { url: `${ORIGIN}/account/board-entry/hidden`, method: 'PUT', credentials: 'same-origin', cache: 'no-store', body: JSON.stringify({ hidden: true }), signal: true, keys: BODY_KEYS, headers: [bearer, json, csrf] },
     ]);
   });

@@ -1,9 +1,15 @@
-/* Public profile card (#2325), layout A: the wobble slot on the left, name, pills and rating on the right. The pills are the
-   display-only rule pills (components/rule-pills.css), left-aligned here. T2 draws the player into the slot. */
-.pcard{display:flex;align-items:center;gap:16px;margin:8px 0 12px;color:var(--ink)}
+/* Public profile card (#2325), layout A: the wobble slot on the left, name, pills and rating on the right, the six statistics
+   tiles (the stat-groups tiles, screens/stat-groups.css) in a full row below. The pills are the display-only rule pills
+   (components/rule-pills.css), left-aligned here. A drawn slot holds the player's wobble on a solid ring. */
+.pcard{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:8px 0 12px;color:var(--ink)}
 .pcard-wobble{flex:none;width:96px;height:96px;border-radius:50%;background:var(--panel-light);border:3px dashed var(--panel-line);box-sizing:border-box}
 .pcard-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .pcard-name{margin:0;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
 .pcard .rule-pills{justify-content:flex-start}
 .pcard-rating{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
 .pcard-status{margin:0;font-size:15px;line-height:1.4}
+.pcard-wobble.drawn{border-style:solid;overflow:hidden;display:grid;place-items:center}
+/* base.css fixes every canvas over the screen (the court): the look is a static picture that hands touch on. */
+.pcard-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
+.pcard-stats{--g:var(--grp-match);--gt:var(--grp-match-t);flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+@media (min-width:520px){.pcard-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}

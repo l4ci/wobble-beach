@@ -137,7 +137,11 @@ export const leaderboardCases: LibraryCase[] = [
 
 /** Canonical group export consumed by manifest discovery. */
 // ---------------------------------------------------------------- Public player profile (#2325)
-const PLAYER_PROFILE: PublicProfile = { name: 'Ada', country: 'DE', level: 12, rating: 1688, provisional: true, rank: 2 };
+const PLAYER_PROFILE: PublicProfile = {
+  name: 'Ada', country: 'DE', level: 12, rating: 1688, provisional: true, rank: 2,
+  stats: { matches: 48, wins: 31, bestStreak: 7, onlineWins: 12, smashes: 156, seconds: 9000 },
+  look: { skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' },
+};
 /** The mounted player screen: what its read port answers next (`null`: no answer, the read stays in flight) and its last read. */
 let player: { answer: PublicProfileRead | null; last: Promise<unknown>; handle: { open(id: string): void } } | null = null;
 const openWith = (answer: PublicProfileRead | null) => async (): Promise<void> => {
@@ -160,16 +164,22 @@ async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
 }
 const playerCase: LibraryCase = {
   ...decl('player'), title: 'Player profile · every state', group: 'Screens', owners: ['m-player'],
-  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. Layout A: the wobble slot on the left (empty until T2 draws the player), name with flag, level and rank pills, the rating with the provisional mark. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable in T1; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
+  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. Layout A: the wobble of the player on the left in its equipped head shape, part, colour and ball, name with flag, level and rank pills, the rating with the provisional mark, and below six tiles of numbers the server counts: matches, win rate, best streak, online wins, smashes and play time. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable from the screen; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer', selector: '#m-player' },
     { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' },
   ],
-  obligations: ['The read and its 200/404/429/5xx/network mapping are covered by tests/unit/app/public-profile.test.ts; the card per state by tests/unit/ui/profile-card.test.ts; the #/p/ route by tests/unit/app/screen-routes.test.ts.'],
-  capabilities: 'Real player screen factory, profile card, flags and close X; the read port is the fixture one.',
+  obligations: ['The read and its 200/404/429/5xx/network mapping are covered by tests/unit/app/public-profile.test.ts; the card per state, the zero and dash values and a profile without a look by tests/unit/ui/profile-card.test.ts; the #/p/ route by tests/unit/app/screen-routes.test.ts.'],
+  capabilities: 'Real player screen factory, profile card, statistics tiles, the game\'s wobble and ball renderer, flags and close X; the read port is the fixture one.',
   expectations: [
     { state: 'public', selector: '#m-player .pcard[data-state="public"] .pcard-name', text: 'Ada' },
-    { state: 'public', selector: '#m-player .pcard .pcard-wobble[aria-hidden="true"]' },
+    { state: 'public', selector: '#m-player .pcard .pcard-wobble.drawn[aria-hidden="true"] canvas.pcard-look[data-ready]' },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="games"] b', text: '48' },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="winRate"] b', text: '65 %' },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="streak"] b', text: '7' },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="onlineWins"] .sl', text: key('ach.onlinewins.name') },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="smashes"] b', text: '156' },
+    { state: 'public', selector: '#m-player .pcard-stats [data-stat="time"] b', text: '2 h 30 min' },
     { state: 'public', selector: '#m-player .pcard-level', text: key('screens.profile.level', { level: 12 }) },
     { state: 'public', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 2 }) },
     { state: 'public', selector: '#m-player .pcard-rating .pcard-rating-value', text: '1688' },

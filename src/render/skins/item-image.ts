@@ -1,11 +1,12 @@
-import { PALETTES } from '../../data/colors';
-import { colorOfItem, itemById } from '../../data/items';
+import { COLOR_NAMES, DEFAULT_COLOR, PALETTES, type ColorName } from '../../data/colors';
+import { colorOfItem, itemById, normSkinRef } from '../../data/items';
 import { ballById } from '../../data/balls';
+import { DEFAULT_BALL } from '../../config/balls';
 import { drawBall } from '../ball';
 import { BALL_STYLES } from '../ball-styles';
 import { mkBlob } from '../../sim/blob';
 import { drawBlob } from '../blob';
-import { resolveSkin } from './registry';
+import { loadSkinParts, resolveSkin } from './registry';
 
 /** Fixed full-figure window: current hats reach about y=-135, feet y=2. */
 export const ITEM_IMAGE_SIZE = 160;
@@ -41,4 +42,43 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
     }
   }
   return canvas;
+}
+
+/** What a player wears, as the public profile carries it (#2325): head shape and part item ids, colour name and ball id. */
+export interface WornLook { skin: string; parts: readonly string[]; color: string; ball: string }
+
+/** Side of the square profile wobble canvas (CSS scales it into the card's slot). */
+export const PROFILE_WOBBLE_SIZE = 160;
+
+/**
+ * The player's wobble for the public profile card (#2325): the figure in its skin and colour, the ball at its feet, with the
+ * game's renderer. Ids this client does not know (a newer client published them) fall back as the save codecs do: unknown
+ * parts are dropped (`normSkinRef`), an unknown colour is the default colour, an unknown ball the default ball. Loads the
+ * parts first; resolves once drawn.
+ */
+export async function drawProfileWobble(canvas: HTMLCanvasElement, look: WornLook): Promise<void> {
+  const ref = normSkinRef({ id: look.skin, parts: [...look.parts] });
+  await loadSkinParts([ref]);
+  canvas.width = canvas.height = PROFILE_WOBBLE_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, PROFILE_WOBBLE_SIZE, PROFILE_WOBBLE_SIZE);
+  const color: ColorName = (COLOR_NAMES as readonly string[]).includes(look.color) ? look.color as ColorName : DEFAULT_COLOR;
+  const palette = PALETTES[color];
+  ctx.save();
+  // The full figure (hats reach about 135 above the feet) at 0.85, a little left of centre so the ball fits beside it.
+  ctx.translate(2, 16);
+  ctx.scale(0.85, 0.85);
+  const blob = mkBlob(80, palette.base, palette.shade, '');
+  blob.y = 144;
+  drawBlob(ctx, blob, 0, {
+    shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+    look: { x: blob.x + 100, y: blob.y - 70 },
+    ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    skin: resolveSkin(ref),
+  });
+  ctx.restore();
+  const ball = ballById(look.ball) ?? ballById(DEFAULT_BALL)!;
+  // Inside the round slot the card clips the canvas to: centre 60 px from the middle, 16 px radius.
+  drawBall(ctx, { x: 122, y: 120, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 16, null, BALL_STYLES[ball.id]);
 }
