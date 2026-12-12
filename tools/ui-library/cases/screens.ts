@@ -542,7 +542,7 @@ function showOnboardingView(view: 'start' | 'profile' | 'login'): void {
 }
 const onboardingCase: LibraryCase = {
   ...decl('onboarding'), title: 'Onboarding · start, login, mail resend, draft, random name, tilt permission', group: 'Screens',
-  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, language choice and two actions, the email login with its check-your-mail state (resend with a cooldown in seconds that survives Back and a changed address, a refused resend that waits as long as the server says, change address, "Sending…" while a request runs, #2312), and the profile draft. Every view ends with the imprint and privacy links under its buttons (#2317). Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  description: `First-run card on a tilt-capable touch device: the centred start screen with its own logo (the home brand, version and tagline stay hidden, #2166), a game explanation, two actions and one globe language dropdown above the card on all four views (#2318), the email login with its check-your-mail state (resend with a cooldown in seconds that survives Back and a changed address, a refused resend that waits as long as the server says, change address, "Sending…" while a request runs, #2312), and the profile draft. Every view ends with the imprint and privacy links under its buttons (#2317). Each inner view has its own label-style heading; its supporting copy uses the news body text size. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), src('main-menu.ts', 'mountMainMenu', '#m-brand'), { file: 'src/ui/components/menu-brand.ts', symbol: 'createMenuBrand' }, { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }, { file: 'src/ui/legal/links.ts', symbol: 'renderLegalLinks', selector: '#ob-legal' }],
   owners: ['m-onboard'],
   obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.', 'The link request is a fixture port that reports the mail as sent; the real mail and its link are not exercised. The mail-sending state holds the request open; resend-ready moves the frame clock past the 60 s cooldown for one render instead of waiting; resend-refused answers the resend as refused with a 30 s wait, the real server limit is not exercised.', 'The code check is a fixture port: 111111 answers wrong, 222222 answers expired. The real server check, the binding cookie and the profile load after a good code are not exercised.'],
@@ -551,18 +551,18 @@ const onboardingCase: LibraryCase = {
     { state: 'start', selector: '#ob-start #ob-new.primary', act: () => showOnboardingView('start'), also: '#ob-start #ob-login' },
     { state: 'start', selector: '#ob-explanation', text: () => t('screens.onboard.explanation') },
     // The card carries the only logo: no home brand, version or tagline behind it, and the card is centred (#2166).
-    { state: 'start', selector: '#ob-start-lang', also: '#ob-start .ob-brand .logo[role="img"]', absent: '#m-brand:not([hidden])' },
-    { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading' },
+    { state: 'start', selector: '#ob-lang', also: '#ob-start .ob-brand .logo[role="img"]', absent: '#m-brand:not([hidden])' },
+    { state: 'login', selector: '#ob-loginview #ob-email', act: () => showOnboardingView('login'), also: '#ob-login-send, #ob-login-heading, .ob-language #ob-lang' },
     // Imprint and privacy before any profile exists (#1378): the last line under each view's buttons, so every step shows them at one place (#2317).
     { state: 'start', selector: '#ob-start .actions > #ob-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('start') },
     { state: 'login', selector: '#ob-loginview > .actions > #ob-login-legal a[target="_blank"]', role: 'link', act: () => showOnboardingView('login') },
-    { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: sendOnboardingMail, also: '#ob-code, #ob-mail-heading' },
+    { state: 'mail-sent', selector: '#ob-mail #ob-mail-text', text: 'a@b.test', act: sendOnboardingMail, also: '#ob-code, #ob-mail-heading, .ob-language #ob-lang' },
     // After a sent mail the resend waits out its cooldown, counted in seconds; the address can be changed (#2312).
     { state: 'mail-sent', selector: '#ob-loginview > .actions > #ob-resend:disabled', text: () => t('screens.onboard.resendIn', { seconds: 60 }) },
     { state: 'mail-sent', selector: '#ob-loginview > .actions > #ob-mail-change:not(:disabled)', text: () => t('screens.onboard.changeEmail') },
     { state: 'code-wrong', selector: '#ob-mail:not([hidden]) #ob-code:not(:disabled)', act: async () => { await enterOnboardingCode('111111'); }, also: '#ob-login-status' },
     { state: 'code-expired', selector: '#ob-login-form:not([hidden]) #ob-login-send', act: async () => { await enterOnboardingCode('222222'); }, also: '#ob-login-status' },
-    { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile'), also: '#ob-profile-heading' },
+    { state: 'default', selector: '#m-onboard #ob-go.primary', act: () => showOnboardingView('profile'), also: '#ob-profile-heading, .ob-language #ob-lang' },
     { state: 'default', selector: '#ob-profile > .actions > #ob-profile-legal a[target="_blank"]', role: 'link' },
     { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { showOnboardingView('profile'); const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
     { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { showOnboardingView('profile'); (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },

@@ -9,6 +9,7 @@ import { careerEntriesOf, type CareerBooker } from './career';
 import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
+import { memoryPublicProfileStore } from './public-profile';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
@@ -79,6 +80,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const ratings=memoryRatingStore(guard);
   const endings=memoryEndingCounts();
   const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
+  const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:()=>ratings.all(),balance:(a,p)=>ledger.balance(a,p),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress();
   ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
@@ -133,6 +135,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     ratings,
     endings,
     leaderboard,
+    publicProfiles,
     quests,
     shop,
     achievements,

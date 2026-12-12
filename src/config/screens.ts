@@ -30,6 +30,8 @@ const SCREEN_META = {
   'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
   'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
   'm-leaderboard': { path: '/leaderboard', backButton: 'lb-back', rerender: true },
+  // Public player profile (#2325): `route()` writes `/p/<publicId>`; opened from a leaderboard name or a shared link.
+  'm-player': { backButton: 'pl-back', rerender: true },
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },

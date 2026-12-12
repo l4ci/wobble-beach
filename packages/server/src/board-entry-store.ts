@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import type { BoardEntry, BoardEntryWrite } from '@wobble/shared';
 import { BOARD_COUNTRY_CHANGE_MS, boardName } from '@wobble/shared';
@@ -40,11 +41,22 @@ export async function nextCountryChange(prior:{country:string|null;changedAt:num
 export function storedName(name:string):string {
   const stored=boardName(name);if(stored===null)throw new Error('invalid board name');return stored;
 }
-/** The memory store also lists every entry with its last write time, for the memory leaderboard (#1333). */
-export interface MemoryBoardEntries { entries():Iterable<[accountId:string,entry:BoardEntry,updatedAt:number]> }
+/** A new public id (#2325): 16 random bytes in base64url, the form `PUBLIC_ID_PATTERN` takes. PostgreSQL draws its own (migration 049). */
+export const newPublicId=():string=>randomBytes(16).toString('base64url');
+/**
+ * The memory store also lists every entry with its last write time and public id, for the memory leaderboard (#1333) and the
+ * public profile (#2325), and reads the public id of an account (null without a row).
+ */
+export interface MemoryBoardEntries {
+  entries():Iterable<[accountId:string,entry:BoardEntry,updatedAt:number,publicId:string]>;
+  publicIdOf(accountId:string):string|null;
+}
 /** `ranked`: whether the account has a ranked duel, rated or held (the memory rating store's twin of the PostgreSQL check). */
 export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(accountId:string)=>boolean=()=>false):BoardEntryStore&MemoryBoardEntries {
   const rows=new Map<string,BoardEntry>();const updatedAt=new Map<string,number>();const changedAt=new Map<string,number>();
+  // Drawn with the account's first row, like the PostgreSQL column default, and kept for the row's life.
+  const publicIds=new Map<string,string>();
+  const touch=(accountId:string,now:number)=>{updatedAt.set(accountId,now);if(!publicIds.has(accountId))publicIds.set(accountId,newPublicId());};
   const reply=(proof:AccountProof):BoardEntry=>({...(rows.get(proof.accountId)??emptyBoardEntry()),countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now())});
   return {
     async read(proof,device){
@@ -58,16 +70,17 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
         rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,hidden:prior?.hidden??false,countryChangeAt:null});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
-        updatedAt.set(proof.accountId,now);return reply(proof);
+        touch(proof.accountId,now);return reply(proof);
       });
     },
     async setHidden(proof,device,hidden){
       return guard(proof, device, () => {
         rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),hidden});
-        updatedAt.set(proof.accountId,proof.now());return reply(proof);
+        touch(proof.accountId,proof.now());return reply(proof);
       });
     },
-    async deleteAllForAccount(id){rows.delete(id);updatedAt.delete(id);changedAt.delete(id);},
-    *entries(){for(const [id,entry]of rows)yield [id,{...entry},updatedAt.get(id)!];},
+    async deleteAllForAccount(id){rows.delete(id);updatedAt.delete(id);changedAt.delete(id);publicIds.delete(id);},
+    *entries(){for(const [id,entry]of rows)yield [id,{...entry},updatedAt.get(id)!,publicIds.get(id)!];},
+    publicIdOf:id=>publicIds.get(id)??null,
   };
 }

@@ -1,7 +1,10 @@
 import type { ScreenId } from '../../config/screens';
 
-/** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
-export const playerPath = (path: string): boolean => path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
+/**
+ * Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. The leaderboard and a
+ * player profile opened from it (#2325) keep the profile open underneath.
+ */
+export const playerPath = (path: string): boolean => path.startsWith('/profile') || path === '/account' || path === '/leaderboard' || path.startsWith('/p/');
 /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto and invite tabs. */
 export const editorPath = (path: string): boolean => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
 
@@ -61,7 +64,7 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     {
       // The leaderboard opened from the profile header keeps the profile open underneath; leave() is a no-op when it is closed.
       screen: 'm-profile',
-      route: (previous, path) => (previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard') && !playerPath(path),
+      route: (previous, path) => (previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard' || previous === 'm-player') && !playerPath(path),
       show: () => false,
       leave: () => d.profile.leave(),
     },

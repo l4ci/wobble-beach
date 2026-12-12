@@ -174,6 +174,7 @@ pause-actions composition
 pause-online composition
 pause-overview composition
 pie-chart per-state-atom
+player composition
 profile-board composition
 profile-board-country-locked composition
 profile-board-error composition

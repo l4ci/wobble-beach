@@ -8,6 +8,7 @@ import { pgLedgerStore } from './pg-ledger';
 import { pgRatingStore } from './pg-rating';
 import { pgEndingCountStore } from './pg-ending-counts';
 import { pgLeaderboardStore } from './pg-leaderboard';
+import { pgPublicProfileStore } from './pg-public-profile';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
 import { pgAchievementClaimStore } from './pg-achievement-claims';
@@ -55,6 +56,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}, config: Pick<M
     ratings: pgRatingStore(pool),
     endings: pgEndingCountStore(pool),
     leaderboard: pgLeaderboardStore(pool),
+    publicProfiles: pgPublicProfileStore(pool),
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     achievements: pgAchievementClaimStore(pool),

@@ -40,6 +40,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
  *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
 export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
+  { selector: '#ob-lang', height: 44, reason: 'shared onboarding language dropdown (#2318 AC-6): the phone touch target is at least 44px; clipping, text and spacing checks still apply' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
   { selector: '#ob-rnd', height: 28, reason: 'onboarding dice beside the name input (#2317): its 28px box plus the 4px chip ledge spans the 32px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },

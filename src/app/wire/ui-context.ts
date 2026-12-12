@@ -35,7 +35,7 @@ export interface UiContextGroup {
 interface UiContextInputs {
   core: AppCore;
   destination: { dest: DestinationState };
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
   online: Pick<OnlineGroup, 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
@@ -121,6 +121,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
       scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
     },
+    publicProfiles: h.account.publicProfiles,
     rating: h.account.rating,
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh() },
     ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), busy: id => economy.busy(id) } } : {}),

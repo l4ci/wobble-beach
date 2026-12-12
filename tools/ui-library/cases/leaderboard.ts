@@ -2,7 +2,8 @@ import { decl } from './leaderboard.decl';
 export { order } from './leaderboard.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
-import type { LeaderboardMe, LeaderboardReply, LeaderboardRow } from '@wobble/shared/protocol';
+import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } from '@wobble/shared/protocol';
+import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import { screenModel } from '../screen-fixture';
 import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
@@ -19,8 +20,11 @@ const obligations = ['The request, the 401/410/500 mapping and the stale-reply g
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 const row = (rank: number, name: string, country: string, rating: number, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
   ({ rank, name, country, rating, games: 40, provisional: false, you: false, ...extra });
+/** Public ids (#2325): a listed name links to its public profile; Juno's row carries none and keeps the plain name. */
+const PID = { Malik: 'MalikPublicId000000001', Ada: 'AdaPublicId00000000002', Bo: 'BoPublicId000000000004', Kenji: 'KenjiPublicId000000005' } as const;
 const TOP: LeaderboardRow[] = [
-  row(1, 'Malik', 'TR', 1712), row(2, 'Ada', 'DE', 1688), row(3, 'Juno', 'XX', 1650), row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4 }), row(5, 'Kenji', 'JP', 1590),
+  row(1, 'Malik', 'TR', 1712, { publicId: PID.Malik }), row(2, 'Ada', 'DE', 1688, { publicId: PID.Ada }), row(3, 'Juno', 'XX', 1650),
+  row(4, 'Bo', 'AT', 1604, { provisional: true, games: 4, publicId: PID.Bo }), row(5, 'Kenji', 'JP', 1590, { publicId: PID.Kenji }),
 ];
 const LONG = 'Wolfgang Amadeus W';
 const reply = (me: LeaderboardMe, top: LeaderboardRow[] = TOP): LeaderboardReply => ({ top, me, asOf: Date.parse('2026-11-22T10:00:00Z'), activeDays: 30, regional: [] });
@@ -71,6 +75,9 @@ const expectations: StateExpectation[] = [
   { state: 'empty', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated') },
   { state: 'ready', selector: '.lb-list .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '.lb-gap', act: ready(mine(2)) },
   { state: 'ready', selector: '.lb-row:nth-child(4) .lb-prov[title]', text: '?' },
+  // A name with a public id links to the public profile (#2325); a row without one keeps the plain name.
+  { state: 'ready', selector: `.lb-row:nth-child(1) a.lb-name[href="#/p/${PID.Malik}"]`, text: 'Malik', role: 'link' },
+  { state: 'ready', selector: '.lb-row:nth-child(3) span.lb-name', text: 'Juno' },
   { state: 'ready', selector: SWITCH, attribute: ['aria-checked', 'false'] },
   { state: 'ready', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal'), absent: '#lb-scope-continent' },
   { state: 'ready', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
@@ -129,4 +136,56 @@ export const leaderboardCases: LibraryCase[] = [
 ];
 
 /** Canonical group export consumed by manifest discovery. */
-export const catalogCases = leaderboardCases;
+// ---------------------------------------------------------------- Public player profile (#2325)
+const PLAYER_PROFILE: PublicProfile = { name: 'Ada', country: 'DE', level: 12, rating: 1688, provisional: true, rank: 2 };
+/** The mounted player screen: what its read port answers next (`null`: no answer, the read stays in flight) and its last read. */
+let player: { answer: PublicProfileRead | null; last: Promise<unknown>; handle: { open(id: string): void } } | null = null;
+const openWith = (answer: PublicProfileRead | null) => async (): Promise<void> => {
+  if (!player) throw new Error('No player case is mounted');
+  player.answer = answer; player.handle.open(PID.Ada);
+  await player.last; await Promise.resolve();
+};
+async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
+  const [{ mountPlayer }, model] = await Promise.all([import('../../../src/ui/screens/player'), screenModel(fixture, {})]);
+  const state = { answer: { state: 'public', profile: PLAYER_PROFILE } as PublicProfileRead | null, last: Promise.resolve() as Promise<unknown>, handle: { open: (_id: string) => {} } };
+  const read = (): Promise<PublicProfileRead> => {
+    const p = state.answer ? Promise.resolve(state.answer) : new Promise<PublicProfileRead>(() => {});
+    state.last = state.answer ? p : Promise.resolve();
+    return p;
+  };
+  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, publicProfiles: { read } });
+  model.ctx.router.register(handle.def, handle.el);
+  state.handle = handle; player = state;
+  await openWith(state.answer)();
+}
+const playerCase: LibraryCase = {
+  ...decl('player'), title: 'Player profile · every state', group: 'Screens', owners: ['m-player'],
+  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. Layout A: the wobble slot on the left (empty until T2 draws the player), name with flag, level and rank pills, the rating with the provisional mark. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable in T1; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
+  sources: [
+    { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer', selector: '#m-player' },
+    { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' },
+  ],
+  obligations: ['The read and its 200/404/429/5xx/network mapping are covered by tests/unit/app/public-profile.test.ts; the card per state by tests/unit/ui/profile-card.test.ts; the #/p/ route by tests/unit/app/screen-routes.test.ts.'],
+  capabilities: 'Real player screen factory, profile card, flags and close X; the read port is the fixture one.',
+  expectations: [
+    { state: 'public', selector: '#m-player .pcard[data-state="public"] .pcard-name', text: 'Ada' },
+    { state: 'public', selector: '#m-player .pcard .pcard-wobble[aria-hidden="true"]' },
+    { state: 'public', selector: '#m-player .pcard-level', text: key('screens.profile.level', { level: 12 }) },
+    { state: 'public', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 2 }) },
+    { state: 'public', selector: '#m-player .pcard-rating .pcard-rating-value', text: '1688' },
+    { state: 'public', selector: '#m-player .pcard-rating .lb-prov[title]', text: '?' },
+    { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.publicProfile.title') },
+    { state: 'public', selector: '#pl-back.pclose', role: 'button', absent: '.pcard-retry' },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '.pcard-rank', act: async () => {
+      const { profileCard } = await import('../../../src/ui/components/profile-card');
+      document.getElementById('pl-body')!.innerHTML = profileCard({ state: 'private', name: 'Ada' });
+    } },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+    { state: 'not-found', selector: '#m-player .pcard[data-state="not-found"] .pcard-status', text: key('screens.publicProfile.notFound'), absent: '.pcard-retry', act: openWith({ state: 'not-found' }) },
+    { state: 'loading', selector: '#m-player .pcard[data-state="loading"][aria-busy="true"] .pcard-status[role="status"]', text: key('screens.publicProfile.loading'), act: openWith(null) },
+    { state: 'offline', selector: '#m-player .pcard[data-state="offline"] .pcard-status', text: key('screens.publicProfile.offline'), act: openWith({ state: 'offline' }) },
+    { state: 'offline', selector: '#m-player button.pcard-retry', role: 'button', text: key('screens.publicProfile.retry') },
+  ],
+  mount: mountPlayerCase,
+};
+export const catalogCases = [...leaderboardCases, playerCase];

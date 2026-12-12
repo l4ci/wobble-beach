@@ -831,9 +831,10 @@ it('2302 quitting a paused match shows the menu figure and the wardrobe preview 
   let screen: ScreenId | null = null;
   const run = { ...IDLE, right: true };
   const deps = {
-    app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
+    app, rng, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
     input: { poll() {}, sample: () => [run, run] as const, look: { x: 0, y: 0 } },
-    sinks: new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+    sinks: new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks,
+    syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   };
   const frame = createFrame(deps);
   const bent = () => (frame.buildScene().swing ?? []).some(w => Math.abs(w.a) > 1e-3 || Math.abs(w.b) > 1e-3);

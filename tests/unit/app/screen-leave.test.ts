@@ -22,17 +22,20 @@ function fixture(state: { replayOpen?: boolean; questsHidden?: boolean; settings
 // Every address route intake distinguishes, plus one it does not know.
 const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/online/status', '/profile', '/profile/account', '/account',
   '/profile/invite', '/profile/stats', '/profile/achievements', '/inventory', '/replays', '/replays/view', '/credits', '/career',
-  '/news/n1', '/leaderboard', '/admin', '/tournament', '/match/bot', '/match/bot/pause', '/nope'];
+  '/news/n1', '/leaderboard', '/p/AbCdEfGhIjKlMnOpQrSt-_', '/admin', '/tournament', '/match/bot', '/match/bot/pause', '/nope'];
 
-/** The route intake's leave rules as `apply` wrote them before the table (screen-routes.ts at fd3ae606a). */
+/**
+ * The route intake's leave rules as `apply` wrote them before the table (screen-routes.ts at fd3ae606a), plus #2325: a player
+ * profile (`/p/<id>`) opened from the leaderboard keeps the profile under it, like the leaderboard does.
+ */
 function routeBefore(previous: ScreenId | null, path: string, settingsTarget: boolean): { calls: Call[]; returned: boolean } {
-  const player = path.startsWith('/profile') || path === '/account' || path === '/leaderboard';
+  const player = path.startsWith('/profile') || path === '/account' || path === '/leaderboard' || path.startsWith('/p/');
   const editor = ['/settings', '/account', '/profile', '/profile/account', '/profile/invite'].includes(path);
   const calls: Call[] = [];
   if (previous === 'm-replay-viewer' && path !== '/replays/view') calls.push('replay');
   if (previous === 'm-quests-screen') calls.push('quests');
   if (previous === 'm-stats' && !player) calls.push('stats');
-  if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard') && !player) calls.push('profile');
+  if ((previous === 'm-profile' || previous === 'm-stats' || previous === 'm-leaderboard' || previous === 'm-player') && !player) calls.push('profile');
   if (previous === 'm-inventory' && path !== '/inventory') calls.push('inventory');
   const settings = (previous === 'm-settings' || previous === 'm-profile') && !editor && settingsTarget;
   if (settings) calls.push('settings');

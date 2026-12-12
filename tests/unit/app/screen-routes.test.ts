@@ -110,17 +110,20 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let accountEnabled = true;
   const openInventory = vi.fn(() => { visible = 'm-inventory'; });
   const openWardrobe = vi.fn((_options?: WardrobeOpenOptions) => { visible = 'm-inventory'; });
+  let playerId: string | null = null, leaderboardFrom = 'direct';
+  const player = { current: () => (visible === 'm-player' ? playerId : null), open: vi.fn((id: string) => { visible = 'm-player'; playerId = id; }) };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
-    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard,
+    openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
+const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
 
 it.each(['initial', 'history'] as const)('cleans up the quest screen on %s route intake', source => {
   const f = routeFixture();
@@ -204,6 +207,23 @@ describe('stats screen routes', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');
     f.routes.apply(at('/leaderboard'), 'history');
+    f.routes.apply(at(''), 'history');
+    expect(f.profile.leave).toHaveBeenCalledTimes(1);
+  });
+  it('Back from a player profile reopens the leaderboard with its own opener (#2325)', () => {
+    const f = routeFixture();
+    f.setVisible('m-player'); f.setLeaderboardFrom('play');
+    f.routes.apply(at('/leaderboard'), 'history');
+    expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('play');
+  });
+  it('keeps the profile open under leaderboard and player profile, and leaves it on the way elsewhere (#2325)', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/leaderboard'), 'history');
+    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'history');
+    f.routes.apply(at('/leaderboard'), 'history');
+    expect(f.profile.leave).not.toHaveBeenCalled();
+    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'history');
     f.routes.apply(at(''), 'history');
     expect(f.profile.leave).toHaveBeenCalledTimes(1);
   });
@@ -370,5 +390,29 @@ describe('quests history routes (#2307)', () => {
   it('requires confirmation before a running match leaves for quests', () => {
     const f = routeFixture(); f.app.session.match.phase = 'play'; f.setVisible('m-step1');
     expect(f.routes.requiresLeave(at('/quests'))).toBe(true);
+  });
+});
+
+describe('public player profile route (#2325)', () => {
+  it('opens m-player for /p/<publicId> and reports that address', () => {
+    const f = routeFixture();
+    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'initial');
+    expect(f.player.open).toHaveBeenCalledExactlyOnceWith(PUBLIC_ID);
+    expect(f.visibleScreen()).toBe('m-player');
+    expect(f.routes.route()).toBe(`/p/${PUBLIC_ID}`);
+  });
+  it('opens it without the account service too: the screen itself reports offline', () => {
+    const f = routeFixture();
+    f.disableAccount();
+    f.routes.apply(at(`/p/${PUBLIC_ID}`), 'initial');
+    expect(f.player.open).toHaveBeenCalledExactlyOnceWith(PUBLIC_ID);
+    expect(f.notice).not.toHaveBeenCalled();
+  });
+  it.each(['/p/', '/p/short', `/p/${PUBLIC_ID}x`, `/p/${PUBLIC_ID.slice(1)}!`, `/p/${PUBLIC_ID}/more`, '/p'])('sends the malformed %s to the 404 screen', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.player.open).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-notfound');
+    expect(f.routes.route()).toBe(path);
   });
 });

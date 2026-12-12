@@ -24,7 +24,7 @@ interface MenuInputs {
   account: Pick<AccountGroup, 'saveConflictGate'>;
   match: Pick<MatchGroup, 'session'>;
   menuScreens: Pick<MenuScreens, 'matchStatus' | 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'matchSetup' | 'tournamentSetup' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'settingsScreen' | 'adminScreen' | 'leaderboardScreen' | 'credits' | 'career' | 'notFound' | 'news' | 'inventory' | 'replays' | 'replayViewer' | 'zoomBar'>;
+  profileScreens: Pick<ProfileScreens, 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'settingsScreen' | 'adminScreen' | 'leaderboardScreen' | 'playerScreen' | 'credits' | 'career' | 'notFound' | 'news' | 'inventory' | 'replays' | 'replayViewer' | 'zoomBar'>;
   matchScreens: Pick<MatchScreens, 'tournamentOverlay' | 'gameOver'>;
   input: Pick<InputGroup, 'inputApi'>;
 }
@@ -53,7 +53,7 @@ function registerScreens(h: MenuInputs): void {
   // Registration order = precedence of router.visible(): #tour (CSS class) first, then the panels (hidden attribute)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.routing.router.register(s.def, host); h.routing.screenHandles.set(s.def.id, s); };
   register(h.matchScreens.tournamentOverlay, h.matchScreens.tournamentOverlay.host);
-  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.zoomBar]) register(s, screenHost(s));
+  for (const s of [h.profileScreens.onboarding, h.profileScreens.profileScreen, h.profileScreens.statsScreen, h.profileScreens.questScreen, h.profileScreens.settingsScreen, h.profileScreens.adminScreen, h.profileScreens.leaderboardScreen, h.profileScreens.playerScreen, h.profileScreens.credits, h.profileScreens.career, h.profileScreens.notFound, h.profileScreens.news, h.profileScreens.inventory, h.profileScreens.replays, h.profileScreens.replayViewer, h.profileScreens.zoomBar]) register(s, screenHost(s));
   for (const s of [h.menuScreens.tournamentSetup, h.menuScreens.matchSetup, h.menuScreens.onlineStatus, h.menuScreens.onlineLobby, h.menuScreens.pauseMenu, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) register(s, s.el);
   // A flagged view that nobody registered would be a silent no-op: better a startup error.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.routing.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);

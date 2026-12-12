@@ -42,7 +42,7 @@ describe('screen → camera (seam: Router.onShow)', () => {
 // Deliberately exhaustive: adding a registry id requires a camera decision here.
 const DECISIONS = {
   'm-step1': 'home', 'm-sub': 'court', 'm-step2': 'court', 'm-tour': 'court', 'm-online': 'court', 'm-online-status': 'court',
-  'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-onboard': 'court', 'm-inventory': 'keep',
+  'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-player': 'court', 'm-onboard': 'court', 'm-inventory': 'keep',
   'm-credits': 'inherit', 'm-career': 'court', 'm-replays': 'home', 'm-replay-viewer': 'court', 'm-zoom': 'court',
   'm-profile': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
   'gameover': 'court', 'online-end': 'court', 'online-pause': 'court', 'online-quick-bar': 'court', 'tour': 'court',

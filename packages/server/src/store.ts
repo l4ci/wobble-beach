@@ -6,6 +6,7 @@ import type { LedgerStore } from './ledger';
 import type { RatingStore } from './rating';
 import type { EndingCountStore } from './ending-counts';
 import type { LeaderboardStore } from './leaderboard';
+import type { PublicProfileStore } from './public-profile';
 import type { QuestStore } from './quest-ledger';
 import type { ShopStore } from './shop';
 import type { AchievementClaimStore } from './achievement-claims';
@@ -51,6 +52,8 @@ export interface DocStore {
   endings: EndingCountStore;
   /** The ranked board (#1333): reads ratings and board entries of every account; writes nothing. */
   leaderboard: LeaderboardStore;
+  /** Public profiles by public id (#2325): reads board entries, ratings and ledger XP; writes nothing. */
+  publicProfiles: PublicProfileStore;
   /** Server quests (#1345), shadow: assignment and credit per (account, profile); written by the match store. */
   quests: QuestStore;
   /** Shop purchases (#1344), booked in the shadow ledger. */

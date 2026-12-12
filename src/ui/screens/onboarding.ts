@@ -22,12 +22,14 @@ import { pickSoleProfileSave, type SoleProfileSaves } from '../components/sole-p
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 import { diceIcon } from '../components/participant-mark';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
+import { icon } from '../components/icon';
+import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
+      <div class="ob-language"><span aria-hidden="true">${icon('achievement:globe', achievementIcons)}</span><select id="ob-lang" data-i18n-aria-label="screens.settings.language"></select></div>
       <div id="ob-start">
         <div class="ob-brand"><h1 id="ob-heading">${logoHtml('ob-logo-ball', 'wb-ob')}</h1></div>
         <p id="ob-explanation" class="ob-explanation" data-i18n="screens.onboard.explanation"></p>
-        <div class="row ob-language"><label class="rl" for="ob-start-lang" data-i18n="screens.settings.language"></label><select id="ob-start-lang"></select></div>
         <div class="actions ob-choices">
           <button id="ob-new" class="primary" data-i18n="screens.onboard.startNew"></button>
           <button id="ob-login" data-i18n="screens.onboard.startLogin"></button>
@@ -40,7 +42,6 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
         <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
-        <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
         <div class="actions"><button id="ob-back" data-i18n="screens.onboard.back"></button><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button>${legalLinksHost('ob-profile-legal')}</div>
       </div>
       <div id="ob-loginview" class="ob-body" hidden>
@@ -149,9 +150,11 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     setStatus('');
   }
   /** Every line in the login status but the wait note goes through here: a newer message ends the note (#2312). */
-  function setStatus(text: string): void {
+  let statusCopy: string | (() => string) = '';
+  function paintStatus(): void { $('ob-login-status').textContent = typeof statusCopy === 'string' ? statusCopy : statusCopy(); }
+  function setStatus(text: string | (() => string)): void {
     if (wait) wait.note = false;
-    $('ob-login-status').textContent = text;
+    statusCopy = text; paintStatus();
   }
   // The mail request reads "Sending…" while it runs (#2312). One address at a time waits: after a sent mail the resend
   // cooldown, after a refused request the wait the server named (else the cooldown). The wait survives Back and "Change email";
@@ -178,6 +181,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     wait = null; clearTimeout(tick); tick = undefined;
   }
   function startWait(email: string, ms: number, sent: boolean, note: boolean): void {
+    if (note) statusCopy = '';
     clearTimeout(tick);
     wait = { email: addressKey(email), until: Date.now() + ms, sent, note };
     const step = (): void => {
@@ -186,7 +190,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     };
     step();
   }
-  const languages = ['ob-start-lang', 'ob-lang'].map(id => $<HTMLSelectElement>(id));
+  const languages = [$<HTMLSelectElement>('ob-lang')];
   for (const language of languages) {
     for (const lang of LANGS) language.add(new Option(langLabel(lang), lang));
     language.addEventListener('change', () => { if (isLang(language.value)) void ctx.actions.setLanguage(language.value); });
@@ -206,7 +210,8 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       for (const option of language.options) if (isLang(option.value)) option.text = langLabel(option.value);   // the active language shows its own name only (#2163)
       language.value = getLang();
     }
-    paintSend();
+    if (sentTo) $('ob-mail-text').textContent = t('screens.onboard.mailText', { email: sentTo });
+    paintStatus(); paintSend();
     // On every step, before any profile exists (#1378), as the last line under each view's buttons, so the row keeps one place (#2317).
     // The notice stays on the legal pages (#2163).
     for (const id of LEGAL_HOSTS) renderLegalLinks($(id), { notice: false });
@@ -248,7 +253,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       startWait(email, account?.view.retryAfterMs ?? RESEND_COOLDOWN_S * 1000, sent, true);
     } else {
       // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
-      setStatus(t(accountStatusKey(status === 'unavailable' ? status : 'error')));
+      setStatus(() => t(accountStatusKey(status === 'unavailable' ? status : 'error')));
     }
   }
   /** The check-your-mail view for the address the mail went to. */
@@ -262,7 +267,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   }
   /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
   function say(id: 'wrong-code' | 'code-locked' | 'code-expired' | 'rate-limited' | 'unavailable' | 'error'): void {
-    setStatus(`${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim());
+    setStatus(() => `${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim());
   }
   async function signInWithCode(raw: string): Promise<void> {
     const account = ctx.account;
@@ -285,7 +290,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
    */
   async function finishSignIn(): Promise<void> {
     const account = ctx.account;
-    setStatus(t('screens.onboard.signedIn'));
+    setStatus(() => t('screens.onboard.signedIn'));
     if (await pickSoleProfileSave(account?.saves)) return;
     setStatus('');
     account?.open?.();

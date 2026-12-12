@@ -3,13 +3,13 @@ import { ROUTES, isBoardCountry, type LeaderboardMe, type LeaderboardReply, type
 import type { AppDeps } from '../app';
 import { authenticate, bearer, cookieSecret } from '../http/auth';
 import { clientKey } from '../client-ip';
-import { leaderboardReader } from '../leaderboard';
+import { leaderboardReader, type LeaderboardReader } from '../leaderboard';
 
 /** Reads without an account per client address and minute (#2322). */
 export const LEADERBOARD_GUEST_PER_MINUTE = 60;
 
-/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries. */
-const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you });
+/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries; the public id (#2325) may. */
+const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you, ...(r.publicId === undefined ? {} : { publicId: r.publicId }) });
 const mine = (m: LeaderboardMe): LeaderboardMe => {
   switch (m.state) {
     case 'listed': return { state: 'listed', row: row(m.row) };
@@ -41,7 +41,7 @@ const guestCountry = (query: unknown): string | null => {
  * guest spends `LEADERBOARD_GUEST_PER_MINUTE` reads a minute per address (429 with `Retry-After` beyond). A request that carries
  * either credential stays the signed-in read and its 401.
  */
-export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
   const board = leaderboardReader(deps.store.leaderboard, undefined, deps.leaderboard);
   const guestBudget = app.createRateLimit({ max: LEADERBOARD_GUEST_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `leaderboard-guest:${clientKey(req.ip)}` });
   app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {
@@ -54,4 +54,5 @@ export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf:
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     return wire(await board.read(proof, device));
   });
+  return board;
 }

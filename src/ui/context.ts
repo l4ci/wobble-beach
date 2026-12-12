@@ -31,6 +31,7 @@ import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
 import type { LeaderboardUi } from './contracts/leaderboard';
+import type { PublicProfilesUi } from './contracts/public-profile';
 import type { ReferralUi } from './contracts/referral';
 import type { AdminUi } from './contracts/admin';
 import type { ReplayViewerUi } from './contracts/replay';
@@ -271,6 +272,8 @@ export interface UiContext {
   board?: BoardUi;
   /** The public leaderboard (leaderboard screen, rank in the profile header); absent without the account service. */
   leaderboard?: LeaderboardUi;
+  /** The public profile read of the player screen (#2325), no account needed; absent without the account service. */
+  publicProfiles?: PublicProfilesUi;
   /** Invite friends (#1703): the profile's invite tab; absent without the account service. */
   referrals?: ReferralUi;
   /** The own rating on the Ranked search; absent without the account service. */

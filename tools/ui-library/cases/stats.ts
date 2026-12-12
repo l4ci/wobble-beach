@@ -7,7 +7,6 @@ import { screenModel, settleClaims, type ScreenOptions } from '../screen-fixture
 import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
-import { ACH } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
 import { STAT_GROUP_ICON, STAT_ICON, STAT_ICON_PATHS, STAT_IDS, type StatGroupId } from '../../../src/ui/components/stat-icons';
@@ -56,7 +55,7 @@ export const stats: LibraryCase[] = [
     ...meta, ...decl('stats-seasonal-wardrobe'), title: 'Stats · seasonal ownership does not count',
     description: `Four permanent paid items and an owned winter present: wardrobe progress stays at four, below the first tier. ${NOTE}`,
 
-    expectations: [{ state: 'seasonal-excluded', selector: `#pf-ach .achr.locked:nth-child(${ACH.findIndex(ach => ach.id === 'wardrobe') + 1}) small`, text: '4 / 5' }],
+    expectations: [{ state: 'seasonal-excluded', selector: '#pf-ach .achr.locked[data-ach="wardrobe"] small', text: '4 / 5' }],
     mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
   },
   {
@@ -144,13 +143,21 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats'),
   },
   {
-    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements tab', description: `Achievement grid with tiers and locked entries, reached by the tab chip. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
+    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements tab', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows, reached by the tab chip. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
      obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
       { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .achr', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
       { state: 'achievements', selector: '#st-tab-ach[aria-selected=true]' },
       { state: 'achievements', selector: '#pf-ach .achr small .ach-part' },
       { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => click('#st-tabs button[data-tab="stats"]') },
-    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach'),
+      { state: 'order-claimable', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="wins"].claimable' },
+      { state: 'order-progress', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="points"] .pbar' },
+      { state: 'order-complete', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },
+      { state: 'order-untouched', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="replays"].locked' },
+      { state: 'order-undiscovered', act: () => click('#st-tab-ach'), selector: '#pf-ach [data-ach="polyglot"]:last-child' },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => {
+      stats.games = 1000;
+      stats.achClaims = { games: 4, points: 1 };
+    }),
   },
   {
     ...meta, ...decl('stats-purist'), title: 'Stats · Purist', description: `Purist removes the achievements tab and the gold figure; a request for the achievements tab falls back to statistics. ${NOTE}`,

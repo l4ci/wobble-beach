@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
+import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -54,9 +54,9 @@ describe('1333 GET /leaderboard', () => {
     const body = res.json();
     expect(isLeaderboardReply(body)).toBe(true);
     expect(body.top.map((r: { name: string }) => r.name)).toEqual(['Board alice', 'Board bob', 'Board carol']);
-    expect(body.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board bob', country: 'NL', rating: 1100, games: 3, provisional: true, you: true } });
+    expect(body.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board bob', country: 'NL', rating: 1100, games: 3, provisional: true, you: true, publicId: expect.stringMatching(PUBLIC_ID_PATTERN) } });
     expect(Object.keys(body)).toEqual(['top', 'me', 'asOf', 'activeDays', 'regional']);
-    expect(Object.keys(body.top[0])).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you']);
+    expect(Object.keys(body.top[0])).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you', 'publicId']);
     for (const a of accounts) for (const secret of [`${a.name}@example.com`, a.id, a.profileId]) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
 
@@ -101,7 +101,7 @@ describe('2322 GET /leaderboard without an account', () => {
     expect(isLeaderboardReply(body)).toBe(true);
     expect(body.me).toEqual({ state: 'guest' });
     expect(body.top.map(r => [r.rank, r.name, r.you])).toEqual([[1, 'Board ann', false], [2, 'Board cid', false]]);
-    expect(Object.keys(body.top[0]!)).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you']);
+    expect(Object.keys(body.top[0]!)).toEqual(['rank', 'name', 'country', 'rating', 'games', 'provisional', 'you', 'publicId']);
     expect(body.regional).toEqual([]);
     for (const secret of [...b.ids, 'prof-ann', 'prof-cid', 'Board ben']) expect(res.body, secret).not.toContain(secret);
     expect(res.body).not.toMatch(/@/);
@@ -203,7 +203,7 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
     const b = await board(['ann', 'ben', 'cid']);
     expect((await b.read('ann')).me).toMatchObject({ state: 'listed', row: { rank: 1, name: 'Board ann', you: true } });
     const ben = await b.read('ben');
-    expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board ben', country: 'NL', rating: 1400, games: 12, provisional: false, you: true } });
+    expect(ben.me).toEqual({ state: 'listed', row: { rank: 2, name: 'Board ben', country: 'NL', rating: 1400, games: 12, provisional: false, you: true, publicId: expect.stringMatching(PUBLIC_ID_PATTERN) } });
     expect(ben.top.filter(r => r.you).map(r => r.name)).toEqual(['Board ben']);
     await b.hide('ben', true);
     const hidden = await b.read('ben');
@@ -272,7 +272,7 @@ describe('1438 the own line carries provisional from the server', () => {
 });
 
 describe('1699 S2 regional boards from the ranked list', () => {
-  const listed = (id: string, rating: number, country: string): Listed => ({ id, rating, games: 12, at: 1, name: id, country, lastRankedAt: 1 });
+  const listed = (id: string, rating: number, country: string): Listed => ({ id, rating, games: 12, at: 1, name: id, country, lastRankedAt: 1, publicId: `pub-${id}` });
   const ownOf = (l: Listed | null, country: string | null = l?.country ?? null): Own =>
     ({ rating: l ? { rating: l.rating, games: l.games } : null, hidden: false, listed: l, lastRankedAt: l ? 1 : null, country });
   const reply = (all: Listed[], caller: Listed, cfg: Partial<LeaderboardConfig> = {}) =>
