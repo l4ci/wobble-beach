@@ -1,5 +1,6 @@
 // One Vite port per asset test file, so the files can run side by side (node --test --test-concurrency).
-// The slots are consecutive from ROTA_PORT_BASE; scripts/gate-lib.mjs reserves the same width for `assets`.
+// The slots are consecutive from ROTA_PORT_BASE; the `assets` step of scripts/gate-lib.mjs reserves one port per slot
+// (tests/unit/scripts/gate-lib.test.ts fails when a slot is added without widening it).
 export const ASSET_SLOTS = ['eyes', 'item-images', 'logo-ball', 'monocle', 'mouth-parts', 'present-ball', 'santa-beard', 'sheet', 'winter', 'body-parts', 'head-shapes'];
 
 export function assetPort(name) {
