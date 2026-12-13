@@ -8,7 +8,7 @@ import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
 import { createAppState, freshOnlineMatch, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
-import type { Cosmetics } from '../../../src/net/protocol';
+import { parseNetMsg, type Cosmetics } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import { handChannel } from '../net/fake-channel';
 
@@ -128,6 +128,14 @@ describe('OnlineMatch', () => {
     expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'left' });
     expect(m.view().message).not.toBe('');
     expect(m.tick(tickDeps)).toEqual([]);
+  });
+
+  it('a crafted lapsed flag on the peer\'s leave does not pick this side\'s end message', () => {
+    const { m, channel } = host();
+    const msg = parseNetMsg({ t: 'leave', match: HS.seed, lapsed: true });
+    expect(msg).not.toBeNull();
+    channel.deliver(msg!);
+    expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'left' });
   });
 
   it('awards the remaining player once after a scored leave, even while behind', () => {
