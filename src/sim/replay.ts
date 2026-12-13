@@ -20,7 +20,7 @@ export interface InputLog {
   frames: ReadonlyArray<readonly [InputFrame, InputFrame]>;
 }
 
-/** Same derivation as `matchConfig()` in game/session.ts: effective rules live, ballR/maxTouches as given. */
+/** The one MatchConfig builder: replays and live play (`matchConfig()` in game/match-rules.ts) both derive from it. ballR/maxTouches as recorded. */
 export function configFromRules(r: ReplayRules, names: [string, string] = ['P1', 'P2']): MatchConfig {
   const isBot = (i: number) => r.mode === 'bots' || (r.mode === 'bot' && i === 1);
   return {

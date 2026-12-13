@@ -1,6 +1,6 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
-import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
+import { configFromRules, type ReplayRules } from '../sim/replay';
 import type { MatchConfig } from '../sim/types';
 import { eventRuleInputs } from '../config/weekly-event';
 import { clearMessage } from './hud-state';
@@ -29,8 +29,7 @@ export function effCustom(app: AppState): R.CustomRules | null { const r = ruleI
 export function speedFactor(app: AppState): number { return R.speedFactor(ruleInputs(app.session)); }
 export function effTarget(app: AppState): number { return R.effTarget(ruleInputs(app.session)); }
 export function effSets(app: AppState): number { return R.effSets(ruleInputs(app.session)); }
-function effDeuce(app: AppState): boolean { return R.effDeuce(ruleInputs(app.session)); }
-function gravK(app: AppState): number { return R.gravK(ruleInputs(app.session)); }
+/** Keeps the session's ball radius and touch limit for render and scene hit tests; the sim reads them from `matchConfig`. */
 export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(ruleInputs(s)); s.maxTouches = R.effMaxTouches(ruleInputs(s)); }
 
 /** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
@@ -50,14 +49,20 @@ export function nameOf(app: AppState, i: number): string {
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }
 
-// simulation inputs for this tick (effective rules live, BALL_R/MAX_TOUCHES from applyCustomRules)
+/**
+ * The rules of the match now playing as a replay records them (local recorder, online log). The one source of its config:
+ * live play builds it with `configFromRules` like a replay does, so a new custom rule is added in config/rules.ts and sim/replay.ts only.
+ */
+export function matchReplayRules(s: Session): ReplayRules {
+  const inputs = ruleInputs(s);
+  // The pair fixed at the match start (`newGame`); online has no bot and always plays Classic.
+  const personality = s.mode === 'bot' || s.mode === 'bots' ? s.personality : CLASSIC_PAIR;
+  return { ...inputs, custom: { ...inputs.custom }, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s),
+    ballR: R.effBallR(inputs), maxTouches: R.effMaxTouches(inputs), ...personalityField(personality) };
+}
+/** Simulation inputs for this tick: the config a replay of this match builds from its rules. */
 export function matchConfig(app: AppState): MatchConfig {
-  const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : effectiveBotLevel(s), setBreakTicks: R.setBreakTicks(ruleInputs(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
-    ballR: s.ballR, maxTouches: s.maxTouches,
-    netTop: R.netTop(ruleInputs(s)), bounceK: R.bounceK(ruleInputs(s)), blobK: R.blobK(ruleInputs(s)), timeLimit: R.timeLimitTicks(ruleInputs(s)), catchUp: R.catchUpOn(ruleInputs(s)), speedUp: R.speedUpOn(ruleInputs(s)), jumpK: R.jumpK(ruleInputs(s)), isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)],
-    // The pair fixed at the match start (`newGame`); online has no bot and always plays Classic.
-    personality: s.mode === 'bot' || s.mode === 'bots' ? s.personality : CLASSIC_PAIR };
+  return configFromRules(matchReplayRules(app.session), [nameOf(app, 0), nameOf(app, 1)]);
 }
 
 // ---------- Bot personality (#1724) ----------

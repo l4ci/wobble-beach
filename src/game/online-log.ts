@@ -1,5 +1,4 @@
 import { legacyBallIndex, type BallId } from '../data/balls';
-import { ONLINE_LEVEL } from '../config/rules';
 import type { Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { checksumMatch } from '../sim/checksum';
@@ -8,6 +7,7 @@ import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { Cosmetics } from '../net/protocol';
 import { COLORS } from '../data/colors';
+import { matchReplayRules } from './match-rules';
 import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
@@ -54,7 +54,7 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
   return {
     format: 'wobble-input-log', v: 2,
     seed: o.seed,
-    rules: { ...o.rules, custom: { ...o.rules.custom }, level: ONLINE_LEVEL, ballR: s.ballR, maxTouches: s.maxTouches },
+    rules: matchReplayRules(s),   // the handshake rules, as the live match played them
     frames: o.lockstep.framesThrough(o.runner.stepped),
     build: o.build, daytime: o.daytime, seasons: [...o.seasons], side: o.side, ballBySide: [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
     names: [o.cosmetics[0].name, o.cosmetics[1].name],

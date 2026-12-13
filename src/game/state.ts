@@ -268,7 +268,7 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   personalityDraws: [readonly [BotPersonalityId, BotPersonalityId], readonly [BotPersonalityId, BotPersonalityId]];
   /** Match-start equipment in canonical side order; never simulation state. */
   ballBySide: [BallId, BallId];
-  /** Legacy globals BALL_R / MAX_TOUCHES, set by applyCustomRules(). */
+  /** Legacy globals BALL_R / MAX_TOUCHES for render and scene hit tests, set by applyCustomRules(). The sim reads them from `matchConfig`, never from here. */
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
