@@ -1,4 +1,5 @@
 // German texts of the data modules (quips, names, countries, achievements, colours). Source of the keys.
+import type { Msg } from '../../types';
 import { deCountries } from './countries';
 export const deData = {
   ...deCountries,
@@ -189,4 +190,4 @@ export const deData = {
   'color.Zombie': "Zombie",
   'color.Lebkuchen': "Lebkuchen",
   'color.Raureif': "Raureif",
-} as const;
+} as const satisfies Record<string, Msg>;

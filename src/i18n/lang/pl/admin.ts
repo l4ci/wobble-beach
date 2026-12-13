@@ -1,3 +1,5 @@
+import type { deAdmin } from '../de/admin';
+import type { Msg } from '../../types';
 export const plAdmin = {
   'admin.tab.home': 'Start',
   'admin.tab.statistics': 'Statystyki',
@@ -119,4 +121,4 @@ export const plAdmin = {
   "admin.bots.name.lobber": "Lobujący",
   "admin.bots.name.trickster": "Spryciarz",
   "admin.bots.name.sprinter": "Sprinter",
-} as const;
+} as const satisfies Record<keyof typeof deAdmin, Msg>;

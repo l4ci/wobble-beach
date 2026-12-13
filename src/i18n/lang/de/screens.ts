@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 /** Profile, shop, settings and game-end screens with shared building blocks (input chips, slots, toasts). */
 export const deScreens = {
   'screens.weekend.title': 'Wochenendbonus',
@@ -663,4 +664,4 @@ export const deScreens = {
 
   // ----- Messages -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',
-} as const;
+} as const satisfies Record<string, Msg>;

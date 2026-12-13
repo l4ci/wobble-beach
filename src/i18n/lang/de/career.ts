@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 export const deCareer = {
   'career.opponent.sunny': 'Sunny', 'career.opponent.remy': 'Koch Remy', 'career.opponent.bubbles': 'Bubbles', 'career.opponent.kai': 'Kai',
   'career.opponent.coral': "Käpt'n Coral",
@@ -17,4 +18,4 @@ export const deCareer = {
   'screens.career.noProfile': 'Leg ein Profil an, um die Karriere zu spielen.',
   'screens.career.entryNext': 'Als Nächstes: {name}', 'screens.career.entryDone': 'Geschafft',
   'screens.go.careerGold': 'Erster Sieg gegen {name}: +{n} Gold',
-};
+} satisfies Record<string, Msg>;

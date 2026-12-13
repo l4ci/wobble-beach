@@ -1,3 +1,5 @@
+import type { deWeeklyEvent } from '../de/weekly-event';
+import type { Msg } from '../../types';
 export const plWeeklyEvent = {
   'event.standardQuick': "Standardowy szybki mecz",
   'event.playNew': "Zagraj w nowe wydarzenie",
@@ -18,4 +20,4 @@ export const plWeeklyEvent = {
   "event.formatGolden": "1 set · złoty punkt · najwyżej 3 odbicia",
   "event.speedup": "Szybka wymiana: piłka przyspiesza z każdym odbiciem",
   "event.jump": "Siła skoku: {value}×",
-} as const;
+} as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

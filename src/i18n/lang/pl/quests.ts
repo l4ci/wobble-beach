@@ -1,3 +1,5 @@
+import type { deQuests } from '../de/quests';
+import type { Msg } from '../../types';
 export const plQuests = {
   "quests.title": "Zadania",
   "quests.openCount": "{n} {n|otwarte zadanie|otwarte zadania|otwartych zadań}",
@@ -98,4 +100,4 @@ export const plQuests = {
   "quests.modifier.huge": "ogromna piłka",
   "quests.modifier.speed": "tempo 1,5×",
   "quests.modifier.touches": "najwyżej 2 odbicia"
-} as const;
+} as const satisfies Record<keyof typeof deQuests, Msg>;

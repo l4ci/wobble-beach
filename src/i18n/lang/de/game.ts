@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 /** Game overlay, HUD, toasts, tournament rounds, ball names, boot errors. */
 export const deGame = {
   'hud.point.ground.named': 'Ball auf der Seite von {name}',
@@ -79,4 +80,4 @@ export const deGame = {
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",
-} as const;
+} as const satisfies Record<string, Msg>;

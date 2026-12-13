@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 /** Menu and match-setup texts (main menu, mode choice, match/tournament setup, tournament overview, pause, control hints). */
 export const deMenu = {
   // shared
@@ -250,4 +251,4 @@ export const deMenu = {
   "menu.setup.help.speedup": "Der Ball wird mit jeder Berührung im Ballwechsel bis zu einer Grenze schneller. Beim nächsten Ballwechsel beginnt das Tempo von vorn.",
   "menu.setup.help.jump": "Ändert, wie hoch beide Figuren springen können.",
 
-} as const;
+} as const satisfies Record<string, Msg>;
