@@ -128,7 +128,7 @@ const settingsInputBindings: LibraryCase = {
     { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
   ],
 
-  capabilities: 'Native button keyboard and pointer; real key capture in each frame (Escape cancels). Fixture ports: one session table per frame, a fixed pad state, pad capture never reports a button, the not-saved frame fails its first save. The full Settings screen runs in settings-default.',
+  capabilities: 'Native button keyboard and pointer. Real key capture, scoped to each state cell: a capturing row takes only keys pressed inside its cell (Escape cancels), and no window focus loss cancels it. Fixture ports: one session table per cell, a fixed pad state, pad capture never reports a button, the not-saved cell fails its first save. The full Settings screen captures on the window in settings-default.',
   expectations: [
     ...BINDING_STATES.map(([state]): StateExpectation => ({
       // `also` keeps every part of the editor in the isolated state frame, whichever inner element another expectation reads.
@@ -169,15 +169,14 @@ const settingsInputBindings: LibraryCase = {
     root.append(grid);
     const click = (cell: HTMLElement, selector: string): void => cell.querySelector<HTMLButtonElement>(selector)!.click();
     const row = (action: string) => (cell: HTMLElement): void => click(cell, `[data-focus-id="row:${action}"]`);
-    /** A key pressed while a row captures: the owner's window listener takes the press and swallows the release. */
-    const press = (code: string): void => { for (const type of ['keydown', 'keyup'] as const) dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
-    /** A capture listens on the whole window, so the steps that leave a row capturing run after every other step. */
-    const captures: (() => void)[] = [];
+    /** A key pressed in the cell while its row captures: the owner takes the press and swallows the release. */
+    const press = (code: string) => (cell: HTMLElement): void => { for (const type of ['keydown', 'keyup'] as const) cell.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
     /**
      * The production owner per state, with fixture ports: its own session table, a pad state, a save that can fail.
-     * `steps` reach the state through the real editor (set tab, row, key, Reset) like a player would.
+     * `steps` reach the state through the real editor (set tab, row, key, Reset) like a player would. A capture listens
+     * on its own cell, not the window: it takes only keys pressed in that cell, so the frame keeps its keyboard.
      */
-    const add = (state: string, set: BindSet, steps: ((cell: HTMLElement) => void)[] = [], { pad = { connected: true, standard: true }, failedSaves = 0, capturing = false } = {}): void => {
+    const add = (state: string, set: BindSet, steps: ((cell: HTMLElement) => void)[] = [], { pad = { connected: true, standard: true }, failedSaves = 0 } = {}): void => {
       const cell = document.createElement('div'); cell.dataset.state = state;
       Object.assign(cell.style, { flex: '1 1 300px', maxWidth: '520px', minWidth: '0' });
       const host = document.createElement('div'); cell.append(host); grid.append(cell);
@@ -187,26 +186,25 @@ const settingsInputBindings: LibraryCase = {
         session,
         actions: { saveBindings: async next => { session.bindings = next; emit({ name: 'binding.save' }); if (fails > 0) { fails--; return false; } return true; } },
         bindingPad: { capture: () => { emit({ name: 'binding.pad-capture' }); return () => {}; }, state: () => pad },
-      }, () => true, () => emit({ name: 'binding.changed' }));
-      const run = (): void => { if (set !== 'wasd') click(cell, `[role=tab][data-tab="${set}"]`); for (const step of steps) step(cell); };
-      if (capturing) captures.push(run); else run();
+      }, () => true, () => emit({ name: 'binding.changed' }), cell);
+      if (set !== 'wasd') click(cell, `[role=tab][data-tab="${set}"]`);
+      for (const step of steps) step(cell);
     };
     add('default', 'wasd');
     add('arrows', 'arrows');
     add('pad-connected', 'pad');
     add('pad-disconnected', 'pad', [], { pad: { connected: false, standard: true } });
     add('pad-nonstandard', 'pad', [], { pad: { connected: true, standard: false } });
-    add('capture-key', 'wasd', [row('jump')], { capturing: true });
-    add('capture-pad', 'pad', [row('jump')], { capturing: true });
-    add('conflict', 'wasd', [row('left'), () => press('KeyD')]);
-    add('conflict-multi', 'arrows', [row('jump'), () => press('KeyW')]);
-    add('reserved', 'wasd', [row('jump'), () => press('Tab')]);
+    add('capture-key', 'wasd', [row('jump')]);
+    add('capture-pad', 'pad', [row('jump')]);
+    add('conflict', 'wasd', [row('left'), press('KeyD')]);
+    add('conflict-multi', 'arrows', [row('jump'), press('KeyW')]);
+    add('reserved', 'wasd', [row('jump'), press('Tab')]);
     add('reset-confirm', 'wasd', [cell => click(cell, '[data-focus-id="reset"]')]);
     // The first save fails, as when storage is full; Retry saves again and succeeds.
     add('not-saved', 'wasd', [cell => click(cell, '[data-focus-id="reset"]'), cell => click(cell, '[data-focus-id="reset-go"]')], { failedSaves: 1 });
     add('keyboard-focus', 'wasd');
     add('pad-focus', 'pad');
-    for (const run of captures) run();
     // The owner reports a failed save after the save promise settles.
     await new Promise(resolve => setTimeout(resolve));
   },
