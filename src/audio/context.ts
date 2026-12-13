@@ -66,16 +66,15 @@ export function unlockAudio(): boolean {
 }
 
 export function beep(freq: number, dur = 0.06, type: OscillatorType = 'square', vol = 0.08): void {
-  if (audio.muted) return;
+  const ac = audioCtx();
+  if (!ac) return;
   try {
-    actx = actx || newAudioContext();
-    if (actx.state === 'suspended') void actx.resume().catch(() => {});
-    const o = actx.createOscillator(), g = actx.createGain();
+    const o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, actx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
-    o.connect(g).connect(audioOut(actx));
-    o.start(); o.stop(actx.currentTime + dur);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g).connect(audioOut(ac));
+    o.start(); o.stop(ac.currentTime + dur);
   } catch (e) {}
 }
 

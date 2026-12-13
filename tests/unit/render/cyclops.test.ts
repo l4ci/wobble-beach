@@ -14,7 +14,7 @@ function record(id: string, kind: FaceKind, gaze = 0, facing: 1 | -1 = 1): strin
     set: () => true,
   }) as unknown as CanvasRenderingContext2D;
   const f: PartFrame = { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze, facing };
-  drawFace(ctx, f, kind, 0, eyesForItem(id));
+  drawFace(ctx, f, kind, eyesForItem(id));
   return calls;
 }
 
