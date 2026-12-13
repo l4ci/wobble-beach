@@ -1,7 +1,7 @@
 import { eventForWeek } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
-import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, eventFitsWeek, questDefinition, questTier, QUEST_MODIFIERS, WEEKLY_SLOTS } from '../profile/quest-catalogue';
+import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, customQuestModifier, eventFitsWeek, questDefinition, questTier, WEEKLY_SLOTS } from '../profile/quest-catalogue';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -27,8 +27,7 @@ function params(q: Record<string, unknown>, key: string): boolean {
   if (id === 'D07') return one('ball');
   const def = questDefinition(id as QuestTypeId);
   if (def?.family === 'custom') {
-    const index = Number((id as string).slice(1)) - ((id as string).startsWith('D') ? 13 : 9);
-    const modifier = QUEST_MODIFIERS[index];
+    const modifier = customQuestModifier(id as string);
     return !!modifier && Object.keys(p).length === 2 && p.rule === modifier[0] && p.value === modifier[1];
   }
   return Object.keys(p).length === 0;

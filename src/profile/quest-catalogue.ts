@@ -112,6 +112,9 @@ export const QUEST_MODIFIERS = [
   ['speed', 1.5],
   ['touches', 2],
 ] as const;
+/** Rule and value of custom quest type `id` (D13–D18, W09–W14 in `QUEST_MODIFIERS` order); undefined outside that range. */
+export const customQuestModifier = (id: string): (typeof QUEST_MODIFIERS)[number] | undefined =>
+  QUEST_MODIFIERS[Number(id.slice(1)) - (id.startsWith('D') ? 13 : 9)];
 
 export const DAILY_SLOTS: readonly QuestSlot[] = ['A', 'B', 'C'];
 export const WEEKLY_SLOTS: readonly QuestSlot[] = ['R', 'S', 'T', 'U', 'V'];

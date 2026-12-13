@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  availableInputs, decodeInputPreferences, defaultInputs, effectiveInputs, emptyInputPreferences, preferredInputs,
-  reduceInputPreferences, toggleInput,
+  availableInputs, decodeInputPreferences, defaultInputs, effectiveInputs, emptyInputPreferences, forgetDeletedProfile, preferredInputs,
+  reduceInputPreferences, toggleInput, type InputPreferences,
 } from '../../../src/profile/input-selection';
 const desktop = { hasFine: true, hasCoarse: false, hasTilt: false };
 const mobile = { hasFine: false, hasCoarse: true, hasTilt: true };
@@ -69,5 +69,10 @@ describe('legacy multi-device migration', () => {
   });
   it('decodes a version-2 choice list as one device', () => {
     expect(decodeInputPreferences({ version: 2, choices: { guest: ['wasd', 'mouse'] }, recovery: {}, deleted: [] }).choices.guest).toEqual(['mouse']);
+  });
+  it('forgets a deleted profile\'s choice and recovery and marks it deleted once', () => {
+    const p: InputPreferences = { version: 2, choices: { 'profile:a': ['wasd'], guest: ['mouse'] }, recovery: { 'profile:a': ['arrows'] }, deleted: [] };
+    forgetDeletedProfile(p, 'a'); forgetDeletedProfile(p, 'a');
+    expect(p).toEqual({ version: 2, choices: { guest: ['mouse'] }, recovery: {}, deleted: ['profile:a'] });
   });
 });
