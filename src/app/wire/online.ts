@@ -65,7 +65,7 @@ function createOnlineService_(h: OnlineInputs): ReturnType<typeof createOnlineSe
     unsent: e => h.account.resultQueue?.enqueue(e),
     serverEconomy: id => h.account.economy?.view(id) ?? null,
     publicIdOf: id => h.account.board.publicIdOf(id),
-    seatClosed: id => { void h.account.economy?.refresh(id); },
+    seatClosed: id => h.account.economy?.settled(id),
     rated: step => h.account.rating.handOver(step),
     build: debug.build, replay: deps.replay,
     openMatch: () => {
