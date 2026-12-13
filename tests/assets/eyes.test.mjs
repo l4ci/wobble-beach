@@ -29,7 +29,7 @@ test('all five unselected faces remain exactly identical to pre-eyes pixels', as
     for (const kind of ['neutral', 'jump', 'smash', 'lost', 'cheer']) for (const facing of [1, -1]) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 96;
       const ctx = cv.getContext('2d');
-      drawFace(ctx, { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Orange, gaze: facing === 1 ? 0 : Math.PI, facing }, kind, facing === 1 ? 0 : 1);
+      drawFace(ctx, { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Orange, gaze: facing === 1 ? 0 : Math.PI, facing }, kind);
       result[`${kind}:${facing}`] = Array.from(ctx.getImageData(0, 0, 96, 96).data);
     }
     return result;
@@ -57,7 +57,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
     const palette = PALETTES.Orange;
     const face = (kind, facing, gaze, eyes) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, facing === 1 ? 0 : 1, eyes);
+      drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, eyes);
       return cv;
     };
     const parts = ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes'];

@@ -74,7 +74,7 @@ try {
           const g=blobGeometry({...state,wobT:0},0,0), frames=anchorFrames(g,0,0,idx,PALETTES.Orange,0);
           const part=partForItem(item.id), f=frames.body, body={g,shape:HEAD_SHAPES[shape],x:0,y:0};
           reset(bodyCtx);bodyCtx.scale(g.sx*g.shr,g.sy*g.shr);buildBodyPath(bodyCtx,g,body.shape);bodyCtx.fill();const mask=pixels(bodyCtx);
-          reset(faceCtx);drawFace(faceCtx,frames['eye-line'],'neutral',idx);const face=pixels(faceCtx);
+          reset(faceCtx);drawFace(faceCtx,frames['eye-line'],'neutral');const face=pixels(faceCtx);
           reset(inkCtx);drawPartPass(inkCtx,part,f,'behind',body);const rear=pixels(inkCtx);
           reset(inkCtx);drawPartPass(inkCtx,part,f,'front',body);const front=pixels(inkCtx);
           reset(composite);drawPartPass(composite,part,f,'behind',body);
@@ -120,7 +120,7 @@ try {
         ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,260,260);drawItemThumb(ctx,100,item.id,PALETTES.Orange);const thumb=ctx.getImageData(0,0,260,260).data;
         ctx.clearRect(0,0,260,260);ctx.save();ctx.translate(50,78);
         drawPartPass(ctx,p,f.body,'behind',b);buildBodyPath(ctx,g,b.shape);ctx.fillStyle=PALETTES.Orange.base;ctx.fill();ctx.strokeStyle=PALETTES.Orange.line;ctx.lineWidth=2.6;ctx.lineJoin='round';ctx.stroke();
-        drawFace(ctx,f['eye-line'],'neutral',0);drawPartPass(ctx,p,f.body,'front',b);ctx.restore();
+        drawFace(ctx,f['eye-line'],'neutral');drawPartPass(ctx,p,f.body,'front',b);ctx.restore();
         const expectedThumb=ctx.getImageData(0,0,260,260).data;
         const thumbEqual=thumb.every((v,n)=>v===expectedThumb[n]);
         // The exported full figure must be exactly the game at its documented inputs.

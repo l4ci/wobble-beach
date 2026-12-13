@@ -56,7 +56,7 @@ export async function measureHeadFit(page, options = {}) {
             face.moveTo(x + rx, 0); face.ellipse(x, 0, rx, ry, 0, 0, Math.PI * 2);
           }
           face.clip(); face.setTransform(S, 0, 0, S, X, Y);
-          drawFace(face, frames['eye-line'], kind, idx, eyes ? resolveSkin({ id: shape.id, parts: [eyes] }).eyes : undefined);
+          drawFace(face, frames['eye-line'], kind, eyes ? resolveSkin({ id: shape.id, parts: [eyes] }).eyes : undefined);
           const eyePixels = pixels(face); face.restore(); let hidden = 0, overlapAt;
           for (let n = 3; n < ink.length; n += 4) if (ink[n] > 127 && eyePixels[n] > 127) {
             hidden++;

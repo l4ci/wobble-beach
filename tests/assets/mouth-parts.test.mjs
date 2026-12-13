@@ -42,7 +42,7 @@ test('mouth parts combine with every expression without doubling', async () => {
     // The worn part's own `mouth` declaration, as drawFigure passes it (#2253).
     const face = (kind, facing, mouthPart) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), frame(facing, kind), kind, facing === 1 ? 0 : 1, undefined, mouthPart === undefined ? undefined : PARTS[mouthPart]?.mouth);
+      drawFace(cv.getContext('2d'), frame(facing, kind), kind, undefined, mouthPart === undefined ? undefined : PARTS[mouthPart]?.mouth);
       return cv;
     };
     const composed = (kind, facing, id) => {
