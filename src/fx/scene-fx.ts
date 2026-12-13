@@ -1,4 +1,4 @@
-import { GROUND, W } from '../config/constants';
+import { GROUND, SEA_BOTTOM, SEA_TOP, W } from '../config/constants';
 import {
   bellDing, crabClack, dolphinSplash, flagFlap, gullCry, heronCroak, postKnock, sandCrunch, shipHorn, sealSnort, splash, sunDing,
   tweet, whaleBlow, whistle,
@@ -11,8 +11,6 @@ import { collapseCastle } from './gimmicks';
 import { kiteGeometry, nearestCurvePoint, octopusGeometry } from './gimmick-geometry';
 import { hitTestBlob, hitTestScene, type SceneEnv } from './scene';
 import { rnd, type FxState } from './state';
-
-const SEA_TOP = 440, SEA_BOTTOM = 472;   // Sea strip between horizon and beach
 
 export interface SceneFxEnv {
   fx: FxFlags;
@@ -90,7 +88,7 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
       const geometry = kiteGeometry(g, fx.sea);
       const nearest = nearestCurvePoint(g.cut?.curve ?? geometry.string, { x: wx, y: wy }, scale);
       const bounds = env.visibleBounds;
-      // Sky strings are painted over by the sea/dune starting at y=440, even inside the viewport.
+      // Sky strings are painted over by the sea/dune starting at SEA_TOP, even inside the viewport.
       const visible = (p: { x: number; y: number }) => p.y < SEA_TOP && (!bounds || (p.x >= bounds.x0 && p.x <= bounds.x1 && p.y >= bounds.y0 && p.y <= bounds.y1));
       if (visible({ x: wx, y: wy }) && visible(nearest.point) && nearest.distance <= (env.pointerType === 'touch' ? 12 : 6) / scale) {
         if (!g.cut) g.cut = { elapsed: 0, curve: geometry.string, u: nearest.u, point: nearest.point, body: geometry.body, angle: geometry.angle, boat: geometry.boat, gap: 6 / scale };

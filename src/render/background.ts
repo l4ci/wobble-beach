@@ -1,4 +1,4 @@
-import { GROUND, H, W } from '../config/constants';
+import { GROUND, H, SAND_TOP, SEA_BOTTOM, SEA_TOP, W } from '../config/constants';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { Gimmick } from '../fx/gimmicks';
 import type { ShellDecoration } from '../config/gimmick-state';
@@ -23,7 +23,7 @@ export interface BackgroundEnv {
 
 // Sand texture as an offscreen canvas; the random order matches the legacy module init
 export function createSandTexture(rng: Rng): HTMLCanvasElement {
-  const sandTex = document.createElement('canvas'); sandTex.width = W; sandTex.height = H - 465;
+  const sandTex = document.createElement('canvas'); sandTex.width = W; sandTex.height = H - SAND_TOP;
   const c = sandTex.getContext('2d')!;
   for (let i = 0; i < 9000; i++) {
     const x = rng.next() * W, y = rng.next() * sandTex.height, r = rng.next() < 0.85 ? 0.8 : 1.4;
@@ -78,7 +78,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   drawSkyGimmicks(ctx, gimmicks, dark, rng, fx.sea);
   // Sea: depth gradient, horizon sheen, sun glitter, moving wave crests
   const x0 = view.x0, x1 = view.x1;
-  layers.sea.draw(ctx, [...base, fx.sea, look.seaTint], bandRect(m, cv, 440, 472), c => drawSeaBase(c, x0, x1, fx.sea, look.seaTint), m);
+  layers.sea.draw(ctx, [...base, fx.sea, look.seaTint], bandRect(m, cv, SEA_TOP, SEA_BOTTOM), c => drawSeaBase(c, x0, x1, fx.sea, look.seaTint), m);
   if (fx.sea) {
   drawSeaGimmicks(ctx, gimmicks, true);
   drawKiteBoats(ctx, gimmicks, true);
@@ -111,7 +111,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   drawSeaGimmicks(ctx, gimmicks, false);
   }
   // Sand
-  layers.sand.draw(ctx, [...base, sandTex], bandRect(m, cv, 465, view.y1), c => drawSand(c, view, sandTex), m);
+  layers.sand.draw(ctx, [...base, sandTex], bandRect(m, cv, SAND_TOP, view.y1), c => drawSand(c, view, sandTex), m);
   if (fx.sea) {
     // Tide line: water slowly runs up the sand and pulls back
     const tide = Math.sin(frame * 0.012) * 3.5;
@@ -131,7 +131,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
     for (let x = view.x0; x <= view.x1; x += 6) { const y = shore(x); x === view.x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.stroke();
   }
-  if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? 465 : 440; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
+  if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? SAND_TOP : SEA_TOP; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
   if (fx.gimmicks && env.shells) drawShells(ctx, env.shells);
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(view.x0, GROUND - 1, view.x1 - view.x0, 2);
   // Court bounds: posts with pennants at the invisible walls, outer area slightly darkened
@@ -183,22 +183,22 @@ function drawSunDisc(ctx: CanvasRenderingContext2D, look: DaytimeLook, view: Vie
 function drawSeaBase(ctx: CanvasRenderingContext2D, x0: number, x1: number, sea: boolean, seaTint: string | null | undefined): void {
   if (!sea) {
     // Without sea: the beach reaches the horizon
-    const dune = ctx.createLinearGradient(0, 440, 0, 470); dune.addColorStop(0, '#e9c97a'); dune.addColorStop(1, '#f4d58a');
-    ctx.fillStyle = dune; ctx.fillRect(x0, 440, x1 - x0, 32);
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x0, 440, x1 - x0, 1);
+    const dune = ctx.createLinearGradient(0, SEA_TOP, 0, 470); dune.addColorStop(0, '#e9c97a'); dune.addColorStop(1, '#f4d58a');
+    ctx.fillStyle = dune; ctx.fillRect(x0, SEA_TOP, x1 - x0, SEA_BOTTOM - SEA_TOP);
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x0, SEA_TOP, x1 - x0, 1);
     return;
   }
-  const seaG = ctx.createLinearGradient(0, 440, 0, 472);
+  const seaG = ctx.createLinearGradient(0, SEA_TOP, 0, SEA_BOTTOM);
   seaG.addColorStop(0, '#17528f'); seaG.addColorStop(0.45, '#2284c4'); seaG.addColorStop(1, '#45b7d6');
-  ctx.fillStyle = seaG; ctx.fillRect(x0, 440, x1 - x0, 32);
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, 440, x1 - x0, 1.2);       // Horizon line
-  if (seaTint) { ctx.fillStyle = seaTint; ctx.fillRect(x0, 440, x1 - x0, 32); }
+  ctx.fillStyle = seaG; ctx.fillRect(x0, SEA_TOP, x1 - x0, SEA_BOTTOM - SEA_TOP);
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, SEA_TOP, x1 - x0, 1.2);       // Horizon line
+  if (seaTint) { ctx.fillStyle = seaTint; ctx.fillRect(x0, SEA_TOP, x1 - x0, SEA_BOTTOM - SEA_TOP); }
 }
 function drawSand(ctx: CanvasRenderingContext2D, view: View, sandTex: HTMLCanvasElement): void {
-  const sand = ctx.createLinearGradient(0, 465, 0, Math.max(H, view.y1));
+  const sand = ctx.createLinearGradient(0, SAND_TOP, 0, Math.max(H, view.y1));
   sand.addColorStop(0, '#f4d58a'); sand.addColorStop(1, '#d9a94f');
-  ctx.fillStyle = sand; ctx.fillRect(view.x0, 465, view.x1 - view.x0, view.y1 - 465);
-  for (let ty = 465; ty < view.y1; ty += sandTex.height)
+  ctx.fillStyle = sand; ctx.fillRect(view.x0, SAND_TOP, view.x1 - view.x0, view.y1 - SAND_TOP);
+  for (let ty = SAND_TOP; ty < view.y1; ty += sandTex.height)
     for (let tx = Math.floor(view.x0 / W) * W; tx < view.x1; tx += W) ctx.drawImage(sandTex, tx, ty);
 }
 
@@ -207,7 +207,7 @@ function drawStars(ctx: CanvasRenderingContext2D, view: View, count: number, fra
   for (let i = 0; i < count; i++) {
     const st = STAR_FIELD[i];
     if (st.x < view.x0 || st.x > view.x1 || st.y < view.y0 || st.y > 430) continue;
-    const a = (0.55 + 0.45 * Math.sin(frame * 0.05 + st.p)) * (1 - Math.max(0, st.y) / 440 * 0.7);
+    const a = (0.55 + 0.45 * Math.sin(frame * 0.05 + st.p)) * (1 - Math.max(0, st.y) / SEA_TOP * 0.7);
     ctx.fillStyle = `rgba(255,255,245,${a})`; ctx.fillRect(st.x, st.y, st.r * 1.6, st.r * 1.6);
   }
 }
