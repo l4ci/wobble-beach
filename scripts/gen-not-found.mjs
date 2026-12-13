@@ -3,7 +3,7 @@
 // Copy lives in this file (en/de); language comes from the path prefix /de/ /en/, else the browser language.
 // English is the root language (x-default): `html lang`, and the first text when no script runs.
 // Run: pnpm gen:not-found writes; pnpm gen:not-found --check fails when public/404.html drifts (part of pnpm check).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeOrCheck } from './generated-files.mjs';
 import { ballHtml, SPIN } from '../src/ui/components/logo.ts';
 
 const COPY = {
@@ -69,7 +69,4 @@ ${block(COPY.de)}
 </script>
 </body></html>
 `;
-if (process.argv.includes('--check')) {
-  if (readFileSync('public/404.html', 'utf8') !== html) { console.error('public/404.html is stale: run pnpm gen:not-found'); process.exit(1); }
-  console.log('public/404.html is up to date');
-} else writeFileSync('public/404.html', html);
+writeOrCheck({ 'public/404.html': html }, 'public/404.html is', 'pnpm gen:not-found');
