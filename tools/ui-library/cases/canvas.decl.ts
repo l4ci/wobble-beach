@@ -23,6 +23,7 @@ export const caseDecls = [
   kase('canvas-santa-beard', 'beard-thumbnail', 'beard-court', 'beard-large'),
   kase('canvas-winter', 'santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'),
   kase('canvas-patterns', 'reference', ...PATTERN_IDS),
+  kase('canvas-set-thumbnails', 'leprechaun', 'easterbunny', 'gingerbread'),
   kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))

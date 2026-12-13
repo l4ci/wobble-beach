@@ -2,14 +2,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fit from '../../../src/render/skins/fit';
 import { drawItemThumb, drawSetThumb } from '../../../src/render/skins/thumbnail';
 import { partForItem } from '../../../src/render/skins/registry';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { PALETTES } from '../../../src/data/colors';
 import { itemById } from '../../../src/data/items';
 import { recordingCanvas } from '../fx/recording-canvas';
 
-beforeAll(() => vi.stubGlobal('Path2D', class { moveTo() {} ellipse() {} }));
+beforeAll(() => vi.stubGlobal('Path2D', class { moveTo() {} ellipse() {} lineTo() {} closePath() {} addPath() {} }));
 afterAll(() => vi.unstubAllGlobals());
 
 const fills = (calls: [string, ...unknown[]][], color: string) => calls.filter(c => c[0] === 'fillStyle' && c[1] === color).length;
+const pathFills = (calls: [string, ...unknown[]][], color: string) => calls.filter((c, i) =>
+  c[0] === 'fillStyle' && c[1] === color && calls[i + 1]?.[0] === 'fill' && calls[i + 1].length > 1).length;
 
 describe('drawItemThumb', () => {
   it('cap:rot: exactly one part with the variant colour', () => {
@@ -61,4 +64,16 @@ it('uses the player palette and draws no ball for wearable-only sets', () => {
   drawSetThumb(first.ctx, 64, ['santahat', 'santabeard', 'santaoutfit'], PALETTES.Blau);
   expect(fills(first.calls, PALETTES.Blau.base)).toBe(1);
   expect(fills(first.calls, '#dde7f2')).toBe(0);
+});
+
+// These inks belong to the body pattern, rather than the set's wearable artwork.
+it.each([
+  ['leprechaun', '#2a8a3c', '#1f6e2f'],
+  ['easterbunny', '#ff9ec4', '#e87fa8'],
+  ['gingerbread', '#e0383e', '#bf262c'],
+])('draws the %s set body pattern in both light and shade', (id, ink, shade) => {
+  const { ctx, calls } = recordingCanvas();
+  drawSetThumb(ctx, 64, COSMETIC_SETS.find(set => set.id === id)!.items, PALETTES.Blau);
+  expect(pathFills(calls, ink)).toBeGreaterThan(0);
+  expect(pathFills(calls, shade)).toBeGreaterThan(0);
 });
