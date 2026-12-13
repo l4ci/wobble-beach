@@ -1,11 +1,15 @@
-import { EVENT_ADMISSION_GRACE_MS, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import type { WeeklyEventDescriptor } from '../weekly-event';
+import { EVENT_ADMISSION_GRACE_MS } from './signal';
 
 /**
+ * The weekly-event window rule, one copy for client and server.
  * Where an online attempt stands when it asks whether a weekly event still admits a match.
  * - `searching`: looking for an opponent, seated alone, or asking the server which event runs.
  * - `paired`: the server has matched this socket with an opponent.
  * - `host-start`: the host decides once whether to send start to its admitted guest.
  * - `rematch`: asking for another match in the event that just ended.
+ * The server reads the stage from its room: unpaired is `searching`, a match already started is `rematch`, else a paired room
+ * is `paired` (TURN) or `host-start` (start).
  */
 export type EventAdmissionStage = 'searching' | 'paired' | 'host-start' | 'rematch';
 
