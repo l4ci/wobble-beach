@@ -14,7 +14,7 @@ Both Touch halves can coexist; two Gamepad assignments require two connected con
 
 Standard-mapped controllers navigate with D-pad/left stick like arrow keys, repeating while held. A confirms focus; B returns one level like Esc. Start pauses matches or resumes from Pause.
 
-The existing focus ring appears; mouse/touch hides it. Menu controls work regardless of match input. Nonstandard controllers retain their existing game controls.
+The focus mark appears: a control with a border recolours it magenta, a control without one shows an outline; mouse/touch hides it. Menu controls work regardless of match input. Nonstandard controllers retain their existing game controls.
 
 ## Touch controls
 

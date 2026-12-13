@@ -19,7 +19,6 @@
   @media (hover:hover){:is(.modebtn,.mode-career):hover{transform:translateY(-3px);box-shadow:0 7px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .modebtn.locked{filter:grayscale(.8) opacity(.6)}
   :is(.modebtn,.mode-career):active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  :is(.modebtn,.mode-career):focus-visible{outline:3px solid #fff;outline-offset:3px}
   .modebtn .mode-art{font-size:36px;line-height:1;color:var(--ink);pointer-events:none}
   :is(.modebtn,.mode-career) .mode-name{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1;letter-spacing:.5px;text-align:center;pointer-events:none}
   /* Three tiles share the Solo row (#1818): a name stays on one line (#1439), and `data-fit` shrinks a longer translation
@@ -40,7 +39,6 @@
   .online-card .oc-acts{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-2);min-width:0}
   .online-card .btn{min-width:0;padding:3px var(--space-2);line-height:1.05}
   .online-card [hidden]{display:none}
-  .online-card .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
   .online-card :disabled{opacity:.45;cursor:default}
   .online-card .modebtn:disabled{transform:none;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
   /* The signed-out Ranked name uses two fitted lines, so its full translation keeps the picture above it. */
@@ -95,7 +93,6 @@
   @media (hover:hover){#weekly-event-toggle:hover{box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
   .weekly-event:has(#weekly-event-toggle:active){transform:translateY(3px)}
   #weekly-event-toggle:active{box-shadow:0 1px 0 var(--ink)}
-  #weekly-event-toggle:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
   /* Event popup: the shared board look (base.css panel tokens) on the shared popup dim (components/modal-popup.css), inside the play screen. */
   .event-board{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(480px,100%);max-height:100%;padding:30px 0 0;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));
@@ -114,7 +111,6 @@
   .event-body fieldset{min-width:0;border:0;padding:0;margin:0 0 var(--space-3)}
   .event-body legend{padding:0;margin-bottom:var(--space-2);font-weight:700}
   @media (max-width:360px){.event-body .chips{margin-inline:calc(-1 * var(--space-3))}}
-  #menu .event-body .chip:focus-visible,#menu.kb .event-body .chip:focus{outline:3px solid var(--ink);outline-offset:3px}
   .event-status{margin:0;padding:var(--space-2) var(--space-6) 0;font-size:13px;font-weight:600;line-height:1.35;color:var(--text-hint)}
   .event-foot{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:flex-end;padding:var(--space-3) var(--space-6) var(--space-5);border-top:2px dashed var(--panel-line);margin-top:var(--space-2)}
   .event-foot button{box-sizing:border-box;min-height:var(--ctl-h);padding:0 var(--space-4);border:var(--edge-w) solid var(--edge);border-radius:99px;background:var(--surface-fill);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}

@@ -1,12 +1,12 @@
 import { selectCareer } from '../../../src/game/career';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { describe, expect, it, vi } from 'vitest';
-import type { MatchVerdict, MatchTicket, TournamentBracket, TournamentBracketRequest, TournamentRegistrationReply } from '@wobble/shared/protocol';
+import type { MatchVerdict, MatchTicket, MatchTicketRequest, TournamentBracket, TournamentBracketRequest, TournamentRegistrationReply } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type LocalTicketRequest, type UnsentLocal } from '../../../src/app/local-tickets';
+import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { readResultQueue } from '../../../src/storage/account-economy';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
@@ -37,7 +37,7 @@ function manualTimers(): SeatTimers & { fire(): void } {
   return { set(fn) { due.set(++next, fn); return next; }, clear(h) { due.delete(h as number); }, fire() { const fns = [...due.values()]; due.clear(); for (const fn of fns) fn(); } };
 }
 
-function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boolean; issue?: (req: unknown) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<MatchVerdict>>; register?: () => Promise<Reply<TournamentRegistrationReply>>; bracket?: (req: TournamentBracketRequest) => Promise<Reply<TournamentBracket>> } = {}) {
+function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boolean; issue?: (req: MatchTicketRequest) => Promise<Reply<MatchTicket>>; mode?: 'bot' | 'bots' | '2p' | 'tournament'; withTickets?: boolean; declared?: (side: 0 | 1) => typeof DECLARED; submit?: () => Promise<Reply<MatchVerdict>>; register?: () => Promise<Reply<TournamentRegistrationReply>>; bracket?: (req: TournamentBracketRequest) => Promise<Reply<TournamentBracket>> } = {}) {
   const rng = seededRng(5), app = createAppState({ createFxState, rng }), s = app.session;
   s.mode = opts.mode ?? 'bot'; s.streaks[s.level] = { cur: 0, best: 0 };
   s.devs = ['wasd', 'arrows'];
@@ -72,7 +72,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -129,7 +129,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(guest.rng.next()).toBe(plain.rng.next());
     expect(guest.s.ticketLog).toBeNull();
     const none = createLocalTickets({ client: null, now: () => 0, declared: () => DECLARED, account: () => null, log: { info: noop, warn: noop } });
-    expect(none.wanted('bot')).toBe(false);
+    expect(none.start(plain.s, () => null, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
   });
 
   it('review 3 (AC-6): a signed-in bot start with a hanging ticket request starts at once and shows its first frame without delay', () => {
@@ -170,13 +170,13 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(slow.signals[0]!.aborted).toBe(false);
     slow.timers.fire(); await tick();
     expect(slow.signals[0]!.aborted).toBe(true);
-    expect(slow.tickets.wanted('bot')).toBe(false);
     expect(slow.logs.some(l => l.includes('no answer in time'))).toBe(true);
     expect(LOCAL_TICKET_DEADLINE_MS).toBe(1500);
     rematch(slow);
     expect(slow.s.matchIdentity).toBe(2);
     expect(slow.requests).toHaveLength(1);
-    slow.advance(TICKETS_OFF_MS); expect(slow.tickets.wanted('bot')).toBe(true);
+    slow.advance(TICKETS_OFF_MS); rematch(slow);
+    expect(slow.requests).toHaveLength(2);
   });
 
   it('the next start plays on the ticket fetched during the previous one: its seed and frame', async () => {
@@ -291,7 +291,6 @@ describe('local bot match tickets (#1346 slice 1)', () => {
   it('bots starts, and 2p and tournament starts with guests only, ask for nothing and stay synchronous', () => {
     for (const mode of ['bots', '2p', 'tournament'] as const) {
       const r = rig({ mode });
-      if (mode === 'bots') expect(r.tickets.wanted(mode)).toBe(false);
       if (mode === 'tournament') r.facade.newGame(); else r.facade.startMatch();
       expect(r.s.matchIdentity, mode).toBe(1); expect(r.requests, mode).toHaveLength(0); expect(r.s.ticketLog, mode).toBeNull();
       if (mode !== 'bots') { r.facade.showTournament(); rematch(r); expect(r.requests, mode).toHaveLength(0); }
@@ -310,7 +309,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(r.s.ticketLog).not.toBeNull();
     r.facade.toMainMenu();
     expect(r.s.ticketLog).toBeNull();
-    await r.tickets.flush();
+    await tick();
     expect(r.ended).not.toHaveBeenCalled(); expect(r.submits).toHaveLength(0);
   });
 
@@ -475,7 +474,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     r.unsent.mockImplementation((e: UnsentLocal) => first.queue.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: { gold: side === 0 ? 30 : 10, xp: 0 } })) }));
     start(r); await tick(); rematch(r);
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
-    await r.tickets.flush(); await first.queue.drain();
+    await tick(); await first.queue.drain();
     const reloaded = boot();
     const waiting = [reloaded.queue.pending('p0'), reloaded.queue.pending('p1')];
     const entries = readResultQueue(kv).entries;
@@ -496,7 +495,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     start(r); await tick(); rematch(r);
     r.setAccount('acc-b');   // the account that fetched the ticket owns the result, not the one signed in at the end
     r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 });
-    await r.tickets.flush();
+    await tick();
     return r;
   }
   // Which replies are transient is tested at the classifier (match-upload.test.ts); this is the wiring of one.
@@ -508,7 +507,7 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
   it('only the sides with a profile are handed over', async () => {
     const r = rig({ mode: '2p' }); r.setProfile('p1', 1);
     start(r); await tick(); rematch(r);
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p1', side: 1 }] }));
   });
   it('a 4xx refusal is only logged', async () => {
@@ -524,11 +523,11 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     const accepted = async () => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner: 0, ticks: 1 } } }) as never;
     const r = rig({ mode: '2p', submit: accepted }); r.setProfile('p0', 0); r.setProfile('p1', 1);
     start(r); await tick(); rematch(r);
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.settled.mock.calls).toEqual([['p0'], ['p1']]);
     const guestSide = rig({ mode: '2p', submit: accepted }); guestSide.setProfile('p1', 1);
     start(guestSide); await tick(); rematch(guestSide);
-    guestSide.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await guestSide.tickets.flush();
+    guestSide.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(guestSide.settled.mock.calls, 'a guest side is never read').toEqual([['p1']]);
     expect((await finished(accepted)).settled, 'the account changed meanwhile').not.toHaveBeenCalled();
     for (const submit of [
@@ -539,14 +538,14 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     ]) {
       const f = rig({ mode: '2p', submit }); f.setProfile('p0', 0);
       start(f); await tick(); rematch(f);
-      f.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await f.tickets.flush();
+      f.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
       expect(f.settled).not.toHaveBeenCalled();
     }
   });
   it('a bot match fails over to unsent for its one profile', async () => {
     const r = rig({ mode: 'bot' }); r.setProfile('p0');
     r.facade.startMatch(); await tick(); rematch(r);
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ profileId: 'p0', side: 0 }] }));
   });
 });
@@ -558,7 +557,6 @@ describe('offline start (#1346 D6)', () => {
     r.facade.startMatch();
     expect(r.offlineStart).not.toHaveBeenCalled();   // nothing failed yet
     await tick();
-    expect(r.tickets.offline()).toBe(true);
     rematch(r);   // the backoff runs: no ticket, and the last attempt failed for being offline
     expect(r.s.ticketLog).toBeNull();
     expect(r.offlineStart).toHaveBeenCalledTimes(1);
@@ -566,7 +564,6 @@ describe('offline start (#1346 D6)', () => {
     rematch(r);   // asks again, no spare yet, still flagged
     expect(r.offlineStart).toHaveBeenCalledTimes(2);
     await tick();
-    expect(r.tickets.offline()).toBe(false);
     rematch(r);
     expect(r.s.ticketLog?.id).toBe('t1');
     expect(r.offlineStart).toHaveBeenCalledTimes(2);   // a ticket start says nothing
@@ -575,7 +572,6 @@ describe('offline start (#1346 D6)', () => {
   it('a refusal does not count as offline', async () => {
     const r = rig({ issue: async () => failure(429, 'too-many-tickets') });
     r.facade.startMatch(); await tick(); rematch(r);
-    expect(r.tickets.offline()).toBe(false);
     expect(r.offlineStart).not.toHaveBeenCalled();
   });
   it.each(['version-mismatch', 'career-locked', 'event-unavailable', 'invalid-ticket'])(
@@ -583,9 +579,7 @@ describe('offline start (#1346 D6)', () => {
       const r = rig({ live: true, issue: async () => failure(error === 'version-mismatch' ? 409 : 400, error) });
       r.setProfile('p0');
       r.facade.startMatch(); await tick();
-      expect(r.tickets.offline()).toBe(false);
       expect(r.offlineStart).toHaveBeenLastCalledWith(error);
-      expect(r.tickets.wanted('bot')).toBe(true);
       const before = r.requests.length;
       rematch(r); await tick();
       expect(r.requests.length).toBeGreaterThan(before);
@@ -595,7 +589,7 @@ describe('offline start (#1346 D6)', () => {
   it('carries a final bracket refusal even when no ticket can be requested (#2210)', async () => {
     const r = rig({ mode: 'tournament', live: true, bracket: async () => failure(409, 'version-mismatch') });
     r.setProfile('p0');
-    await r.tickets.openBracket('single', 4);
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
     r.facade.startMatch(); await tick();
     expect(r.offlineStart).toHaveBeenLastCalledWith('version-mismatch');
   });
@@ -661,68 +655,77 @@ describe('tournament registration (#1346 AC-7)', () => {
   });
   it('without a client it does nothing', async () => {
     const none = createLocalTickets({ client: null, now: () => 0, declared: () => DECLARED, account: () => null, log: { info: noop, warn: noop } });
-    await none.register(reg);
-    expect(none.offline()).toBe(false);
+    await expect(none.register(reg)).resolves.toBeUndefined();
   });
 });
 
 describe('the server bracket of a tournament run (#1497)', () => {
-  /** A tournament request for the rig's running tournament, with the ticket body the server would see. */
-  const requestOf = (r: ReturnType<typeof rig>, bracketId?: string) => ({ mode: 'tournament' as const, rules: ruleInputs(r.s), level: r.s.level, initialFrame: r.s.match.frame, profiles: ['p0', null] as [string, null], ...(bracketId === undefined ? {} : { bracketId }) });
-
-  it('a tournament request without a bracket asks for nothing, and a bot request needs none', async () => {
-    const r = rig({ mode: 'tournament' });
-    r.tickets.prime(requestOf(r)); r.tickets.take(requestOf(r));
-    await r.tickets.flush();
+  it('a tournament start without a bracket asks for nothing, and a bot start needs none', async () => {
+    const r = rig({ mode: 'tournament' }); r.setProfile('p0');
+    r.facade.newGame(); await tick();
     expect(r.requests).toHaveLength(0);
-    const bot = rig({ mode: 'bot' });
-    bot.tickets.prime({ ...requestOf(bot), mode: 'bot' });
-    await bot.tickets.flush();
+    expect(r.s.ticketLog).toBeNull();
+    const bot = rig(); bot.facade.startMatch(); await tick();
     expect(bot.requests).toHaveLength(1);
   });
 
-  it('the ticket body of a tournament request carries the bracket, and a bot or 2p body does not', async () => {
-    const r = rig({ mode: 'tournament' });
-    r.tickets.prime(requestOf(r, 'br-9'));
-    await r.tickets.flush();
+  it('the ticket body of a tournament start carries the bracket, and a 2p body does not', async () => {
+    const r = rig({ mode: 'tournament' }); r.setProfile('p0'); r.s.tour.bracketId = 'br-9';
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
     expect(r.requests[0]).toMatchObject({ mode: 'tournament', bracketId: 'br-9', profiles: ['p0', null] });
-    const two = rig({ mode: '2p' });
-    two.tickets.prime({ ...requestOf(two), mode: '2p', bracketId: 'br-9' });
-    await two.tickets.flush();
+    r.facade.newGame();
+    expect(r.s.ticketLog?.id).toBe('t1');
+    const two = rig({ mode: '2p' }); two.setProfile('p0'); two.s.tour.bracketId = 'br-9';
+    two.facade.startMatch(); await tick();
+    expect(two.requests).toHaveLength(1);
     expect(two.requests[0]).not.toHaveProperty('bracketId');
   });
 
   it('a spare ticket of one bracket does not fit a start of another', async () => {
-    const r = rig({ mode: 'tournament' });
-    r.tickets.prime(requestOf(r, 'br-1'));
-    await r.tickets.flush();
-    expect(r.tickets.take(requestOf(r, 'br-2'))).toBeNull();
-    r.tickets.prime(requestOf(r, 'br-1'));
-    await r.tickets.flush();
-    expect(r.tickets.take(requestOf(r, 'br-1'))).toMatchObject({ id: 't1' });
+    const r = rig({ mode: 'tournament' }); r.setProfile('p0'); r.s.tour.bracketId = 'br-1';
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
+    r.s.tour.bracketId = 'br-2'; r.facade.newGame();
+    expect(r.s.ticketLog).toBeNull();
+    r.s.tour.bracketId = 'br-1';
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
+    r.facade.newGame();
+    expect(r.s.ticketLog?.id).toBe('t1');
   });
 
-  it('openBracket answers the id and asks for the run format and size; a guest, a signed-out account and a missing client get null', async () => {
-    const r = rig({ mode: 'tournament' });
-    expect(await r.tickets.openBracket('double', 6)).toBe('br-1');
-    expect(r.brackets).toEqual([{ format: 'double', players: 6 }]);
-    expect(await rig({ usable: false }).tickets.openBracket('single', 4)).toBeNull();
+  it('primeTournament stores the bracket id and asks for the run format and size; an unavailable client asks for nothing', async () => {
+    const r = rig({ mode: 'tournament' }); r.setProfile('p0'); r.s.tour.format = 'double';
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
+    expect(r.s.tour.bracketId).toBe('br-1');
+    expect(r.brackets).toEqual([{ format: 'double', players: 2 }]);
+    const guest = rig({ mode: 'tournament', usable: false });
+    guest.tickets.primeTournament(guest.s, guest.seatOf); await tick();
+    expect(guest.s.tour.bracketId).toBeUndefined();
+    expect(guest.brackets).toHaveLength(0);
     const none = createLocalTickets({ client: null, now: () => 0, declared: () => DECLARED, account: () => null, log: { info: noop, warn: noop } });
-    expect(await none.openBracket('single', 4)).toBeNull();
+    const without = rig({ mode: 'tournament' });
+    none.primeTournament(without.s, without.seatOf); await tick();
+    expect(without.s.tour.bracketId).toBeUndefined();
+    expect(without.brackets).toHaveLength(0);
   });
 
   it('a final bracket refusal leaves requests enabled; a timeout backs off like a ticket', async () => {
-    // Each failure kind is tested at the issuer (ticket-issuer.test.ts); this is the wiring of the local bracket.
-    const r = rig({ mode: 'tournament', bracket: async () => ({ ok: false as const, status: 400, error: 'invalid-bracket', reason: null, retryAfterMs: null }) });
-    expect(await r.tickets.openBracket('single', 4)).toBeNull();
+    // Each failure kind is tested at the issuer; these requests prove the local bracket wiring.
+    const r = rig({ mode: 'tournament', bracket: async () => failure(400, 'invalid-bracket') }); r.setProfile('p0');
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
+    expect(r.s.tour.bracketId).toBeUndefined();
     expect(r.logs.some(l => l.includes('bracket: invalid-bracket'))).toBe(true);
-    expect(r.tickets.wanted('tournament')).toBe(true);
-    const slow = rig({ mode: 'tournament', bracket: () => new Promise(() => {}) });
-    const done = slow.tickets.openBracket('single', 4);
-    slow.timers.fire();
-    expect(await done).toBeNull();
-    expect(slow.tickets.offline()).toBe(true);
-    expect(slow.tickets.wanted('tournament')).toBe(false);
+    r.tickets.primeTournament(r.s, r.seatOf); await tick();
+    expect(r.brackets).toHaveLength(2);
+    const slow = rig({ mode: 'tournament', bracket: () => new Promise(() => {}) }); slow.setProfile('p0');
+    slow.tickets.primeTournament(slow.s, slow.seatOf);
+    slow.timers.fire(); await tick();
+    expect(slow.s.tour.bracketId).toBeUndefined();
+    expect(slow.tickets.start(slow.s, slow.seatOf, () => true)).toEqual({ kind: 'now', ticket: null, unpaid: true });
+    slow.tickets.primeTournament(slow.s, slow.seatOf); await tick();
+    expect(slow.brackets).toHaveLength(1);
+    slow.advance(TICKETS_OFF_MS);
+    slow.tickets.primeTournament(slow.s, slow.seatOf);
+    expect(slow.brackets).toHaveLength(2);
   });
 
   it('the facade opens one bracket per run, stores its id on the run and primes the first ticket with it', async () => {
@@ -776,8 +779,7 @@ describe('the server bracket of a tournament run (#1497)', () => {
 describe('a live start waits for its ticket (#1540)', () => {
   it('a signed-in career start waits for a fitting ticket in shadow economy (#2401)', async () => {
     const r = rig({ issue: async req => {
-      const q = req as LocalTicketRequest;
-      return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level } }) };
+      return { ok: true, status: 201, body: ticketFor(r.app, { career: req.career, rules: { ...req.rules, level: req.level ?? r.s.level } }) };
     } }); r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
     r.facade.startMatch();
     expect(r.s.matchIdentity, 'career progress needs a server-verifiable match before economy cutover too').toBe(0);
@@ -850,7 +852,8 @@ describe('a live start waits for its ticket (#1540)', () => {
     r.facade.startMatch();
     d.answers[0]!({ ok: true, status: 201, body: ticketFor(r.app) }); await tick();
     expect(r.s.matchIdentity).toBe(1);
-    expect(r.tickets.pending(), 'the rematch ticket is on its way').not.toBeNull();
+    expect(d.answers, 'the rematch ticket is on its way').toHaveLength(2);
+    expect(r.requests).toHaveLength(2);
     r.s.mode = 'bots'; r.s.match.phase = 'over';
     r.facade.startOrRestart();
     expect(r.s.matchIdentity).toBe(2);
@@ -869,7 +872,7 @@ describe('a live start waits for its ticket (#1540)', () => {
   });
 
   it('a wait whose promise rejects takes the layer down and starts without a ticket', async () => {
-    const r = rig({ live: true, start: () => ({ kind: 'wait', until: Promise.reject(new Error('lost')) }) }); r.setProfile('p0');
+    const r = rig({ live: true, start: () => ({ kind: 'wait', until: Promise.reject(new Error('lost')), resume: () => ({ kind: 'now', ticket: null, unpaid: true }) }) }); r.setProfile('p0');
     r.facade.startMatch();
     expect(r.waits).toEqual([true]);
     await tick();
@@ -918,10 +921,10 @@ describe('career ticket confirmations', () => {
   const first = CAREER_OPPONENTS[0]!.id;
   async function career(submit: () => Promise<Reply<MatchVerdict>>) {
     const r = rig({ submit, issue: async req => {
-      const q = req as LocalTicketRequest;
-      return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level, ...(q.personality ? { personality: [q.personality[0], q.personality[1]] } : {}) } }) };
+      const q = req;
+      return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level ?? r.s.level, ...(q.personality ? { personality: [q.personality[0], q.personality[1]] } : {}) } }) };
     } }); r.setProfile('original'); selectCareer(r.s, first);
-    start(r); await tick(); rematch(r); await r.tickets.flush();
+    start(r); await tick(); rematch(r); await tick();
     // The session has already moved to another profile and opponent when this upload completes.
     r.setProfile('other'); selectCareer(r.s, CAREER_OPPONENTS[1]!.id);
     return r;
@@ -929,23 +932,23 @@ describe('career ticket confirmations', () => {
   const accepted = (winner: 0 | 1 = 0, ending?: 'afk') => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner, ticks: 1, ...(ending ? { ending } : {}) } } }) as Reply<MatchVerdict>;
   it('uses the original profile and opponent once, even after the session changed', async () => {
     const r = await career(async () => accepted());
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.careerWon.mock.calls).toEqual([['original', first]]);
   });
   it.each([accepted(1), accepted(0, 'afk'), { ok: true, status: 200, body: { status: 'rejected', reason: 'checksum' } } as Reply<MatchVerdict>])('does not confirm a loss, early ending or rejection (%j)', async reply => {
     const r = await career(async () => reply);
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.careerWon).not.toHaveBeenCalled();
   });
   it('fences a different signed-in account', async () => {
     const r = await career(async () => accepted()); r.setAccount('other-account');
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.careerWon).not.toHaveBeenCalled();
   });
   it.each([{ ok: true, status: 202, body: { status: 'pending' } } as Reply<MatchVerdict>, failure(409, 'ticket-used')])('queues stored career logs for status polling (%j)', async reply => {
     const r = await career(async () => reply);
-    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await tick();
     expect(r.careerWon).not.toHaveBeenCalled();
     expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ state: 'pending', career: { profileId: 'original', opponentId: first } }));
   });

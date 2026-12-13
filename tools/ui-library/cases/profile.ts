@@ -536,15 +536,20 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-chip="ball"]'); },
   },
   {
-    ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-tile-states'), title: 'Wardrobe · tile states', description: `Colour tile states (#565, #577, #1122): worn (blue edge and a check), owned, locked (dashed, dimmed, with a lock and its price) and the leading Zufall tile with a dice. Focus (#2321): the first owned tile and the worn tile carry the stylesheet's .focus helper, so their border takes the magenta focus colour; the worn tile keeps its blue halo and check. ${NOTE}`,
      obligations: ['Level-locked parts are locked colours of a sold part, so they show in the variant bar (wardrobe-variant-bar), not as tiles.'],
     expectations: [
       { state: 'tile-worn', selector: '#inv-grid .inv-tile.on:not(.locked) .inv-main[data-part][aria-pressed="true"] + .inv-check, #inv-grid .inv-tile.on .inv-check' },
       { state: 'tile-owned', selector: '#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part][aria-pressed="false"]' },
       { state: 'tile-locked', selector: '#inv-grid .inv-tile.locked .inv-main[aria-pressed="false"] .inv-lock' },
       { state: 'tile-random', selector: '#inv-grid .inv-main[data-part="random"] .inv-dice' },
+      { state: 'tile-focus', selector: '#inv-grid .inv-tile:not(.on):not(.locked) > .inv-main.focus' },
+      { state: 'tile-worn-focus', selector: '#inv-grid .inv-tile.on > .inv-main.focus' },
     ],
-    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]'); },
+    async mount(fixture) {
+      await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-chip="color"]');
+      for (const sel of ['#inv-grid .inv-tile:not(.on):not(.locked) > .inv-main[data-part]:not([data-part="random"])', '#inv-grid .inv-tile.on > .inv-main']) document.querySelector(sel)?.classList.add('focus');
+    },
   },
   {
     ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,

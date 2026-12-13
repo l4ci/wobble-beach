@@ -62,7 +62,6 @@
   .achr .ach-gold{white-space:nowrap}
   .achr .ach-gold .gold-icon{display:inline-block;width:12px;height:12px;margin-left:2px;vertical-align:-1px}
   .ach-claim:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .ach-claim:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   /* End of achievement rows */
   /* The selected-item name line (#1237): name with rarity badge, then the price or "Owned". */
   .item-foot-line{flex:1 1 120px;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -105,7 +104,6 @@
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative;transition:transform .08s}
   button.inv-main:is(:active,.pressed){transform:translateY(2px)}
-  .inv-main:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
   /* Thumbnails hand touch gestures to the grid; the match canvas keeps touch-action:none. */

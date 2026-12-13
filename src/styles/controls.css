@@ -43,8 +43,6 @@
   .swt[aria-checked=true] .swknob svg{opacity:1;transform:none;filter:none}
   .swt[aria-checked=true] .txt{left:.5625rem;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .swt:active,.swt.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .swt:focus-visible,.swt.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
-  .swt[aria-checked=true]:focus-visible,.swt[aria-checked=true].focus{box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--sun)}
   .swt:disabled,.swt.disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   @media (prefers-reduced-motion:reduce){.swt,.swt .swknob,.swt .swknob svg{transition:none}}
   .dd{position:relative;display:inline-block;max-width:100%;vertical-align:middle}
@@ -53,7 +51,6 @@
   .dd-caret{flex:none;width:12px;height:8px;background:var(--select-chevron) no-repeat center/12px 8px;transition:transform .12s}
   .dd.open .dd-caret{transform:rotate(180deg)}
   .dd-btn:active,.dd-btn.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .dd-btn:focus-visible,.dd-btn.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
   .dd-btn:disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .dd-list{position:fixed;z-index:60;box-sizing:border-box;margin:0;padding:.1875rem;list-style:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:var(--radius-card);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);box-shadow:0 4px 0 var(--ink),0 12px 24px rgba(0,0,0,.28)}
   .dd-list[hidden]{display:none}
@@ -115,22 +112,18 @@
   :is(.cardwrap,.board,.rotate-hint,.xhost) .pclose::before,:is(.cardwrap,.board,.rotate-hint,.xhost) .pclose::after{content:"";grid-area:1/1;width:14px;height:3.2px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
   :is(.cardwrap,.board,.rotate-hint,.xhost) .pclose::after{transform:rotate(-45deg)}
   @media (hover:hover){:is(.cardwrap,.board,.rotate-hint,.xhost) .pclose:is(:hover,.hover){background:var(--panel-light)}}
-  #menu :is(.cardwrap,.board,.xhost) .pclose:focus-visible,#menu.kb :is(.cardwrap,.board,.xhost) .pclose:focus{outline:3px solid var(--ink);outline-offset:2px}
   :is(.cardwrap,.board,.rotate-hint,.xhost) .pclose:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .actions button:disabled{opacity:.45;cursor:default}
   .actions .left{margin-right:auto;display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
   /* Danger link: red text link that expands to a box; the box takes the whole row while open. */
   .actions .dz{box-sizing:border-box;padding:0 2px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--danger-text);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer}
   .actions .dz:is(:active,.pressed){transform:none;box-shadow:none}
-  .actions .dz:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .actions .left:has(.dzbox:not([hidden])){flex:1 1 100%}
   .dzbox{box-sizing:border-box;width:100%;padding:12px 14px;border:3px solid #ea4b36;border-radius:16px;background:#fff4f1}
   .dzbox p{margin:0 0 10px;font-size:14px;font-weight:600;color:#5a2a22}
   .dzbox .row{display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
-  .dzbox .row button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   /* The arrow is drawn here, so the control looks the same whatever the system draws (#1114). */
   :is(#menu select,#quest-profile){-webkit-appearance:none;appearance:none;background-color:#fff;background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;background-image:var(--select-chevron);text-overflow:ellipsis}
-  :is(#menu select,#quest-profile):is(:focus-visible,.focus){outline:3px solid var(--ink);outline-offset:2px}
   #menu select{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);border:3px solid var(--ink);border-radius:999px;padding:0 2rem 0 .875rem}
   #menu input{box-sizing:border-box;height:var(--ctl-h);font:inherit;font-weight:600;font-size:var(--ctl-font);color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;padding:0 .875rem}
   .prow{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
@@ -164,7 +157,6 @@
   .tabrow[hidden]{display:none}
   .tabrow [role=tab]{position:relative;height:100%;padding:0 var(--ctl-pad);white-space:nowrap;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:var(--ctl-font)}
   .tabrow [role=tab][aria-selected=true]{background:var(--sun)}
-  .tabrow [role=tab]:focus-visible,.tabrow [role=tab].focus{outline:3px solid var(--ink);outline-offset:-6px;background:#fff}
   .dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px;border:2px solid var(--ink)}
   .tilt-sensitivity[hidden]{display:none}
   #settings-tilt-calibration .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
@@ -205,7 +197,6 @@
 .keycap.empty{border-style:dashed;box-shadow:none;color:var(--text-hint);font-weight:600}
 .bind-change{flex:none;margin-left:auto;font-size:.8125rem;color:var(--o-fill);text-decoration:underline}
 .bind-row:disabled .bind-change{visibility:hidden}
-.bind-row:focus-visible,#menu.kb .bind-row:focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 6px var(--o)}
 .bind-panel:empty{display:none}
 .bind-panel{box-sizing:border-box;margin:0 0 10px;padding:10px 12px;border:var(--edge-w) solid var(--edge);border-radius:12px;background:var(--surface-fill);color:var(--ink);font-weight:600;font-size:15px;line-height:1.3}
 .bind-panel p{margin:0 0 6px;overflow-wrap:anywhere}
@@ -219,7 +210,6 @@
 .bind-panel .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .bind-panel .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
 .bind-foot{display:flex;margin-top:10px}
-.bind-foot .btn:focus-visible,.bind-panel .btn:focus-visible,#menu.kb .bind-foot .btn:focus,#menu.kb .bind-panel .btn:focus{outline:3px solid var(--ink);outline-offset:2px}
 
 /* Shared Custom editor: the label and its help stay together, with choices below on narrow cards. */
 .custom-rule-controls{min-width:0;max-width:100%}

@@ -10,6 +10,7 @@ import { it as itLang } from '../../src/i18n/lang/it';
 import { pl } from '../../src/i18n/lang/pl';
 import { tr } from '../../src/i18n/lang/tr';
 import { languageOptions } from '../visual/settings-lang';
+import { focusMark } from '../support/focus-mark';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
@@ -124,11 +125,11 @@ test('home-pad-navigation uses the production focus ring and pointer dismissal',
   }
 });
 
-test('tournament pad focus uses the existing menu ring outside the menu container', async ({ page }) => {
+test('tournament pad focus recolours the button border outside the menu container (#2321)', async ({ page }) => {
   const frame = await openCase(page, 'tournament-running');
   await expect(page.locator('#expectations li[data-state="pad-focus"]')).toHaveAttribute('data-status', 'pass');
   await expect(frame.locator('#t-go')).toBeFocused();
-  await expect(frame.locator('#t-go')).toHaveCSS('outline-width', '4px');
+  expect(await focusMark(frame.locator('#t-go'))).toBe('edge');
 });
 
 test('catalog shell keeps case buttons and keyboard focus through selection and preview controls', async ({ page, browserName }) => {

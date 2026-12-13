@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import type { MatchTicket } from '@wobble/shared/protocol';
+import { describe, expect, it, vi } from 'vitest';
+import type { MatchTicket, MatchTicketRequest } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { BotPersonalityId } from '../../../src/config/bot-personality';
-import { startSnapshot } from '../../../src/app/local-tickets';
+import { createLocalTickets } from '../../../src/app/local-tickets';
+import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { ticketFits, ticketRequest, type TicketAsk } from '../../../src/app/ticket-issuer';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
@@ -37,14 +38,29 @@ describe('ticket request and reply check carry the personality', () => {
   });
 });
 
-describe('startSnapshot: the start and the spare ask for the pairs the matches will play', () => {
-  it('asks this start for the first draw and the spare for the next one', () => {
+describe('local start and spare request the pairs the matches will play', () => {
+  it('asks this start for the first draw and the spare for the next one', async () => {
     const app = createAppState({ createFxState, rng: seededRng(1) });
     const s = app.session;
     s.mode = 'bot';
     s.personalityDraws = [['wall', 'sprinter'], ['smasher', 'lobber']];
-    const snap = startSnapshot(s, () => 'p0', () => false);
-    expect(snap.req?.personality).toEqual(['classic', 'sprinter']);
-    expect(snap.next?.personality).toEqual(['classic', 'lobber']);
+    const requests: MatchTicketRequest[] = [];
+    const client: TicketClient = {
+      usable: () => true,
+      issue: async req => {
+        requests.push(req);
+        return { ok: true, status: 201, body: { ...ticketOf(), initialFrame: req.initialFrame ?? 0,
+          rules: { ...req.rules, level: req.level ?? 0, personality: req.personality } } };
+      },
+      join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+    };
+    const tickets = createLocalTickets({ client, now: () => 0, declared: () => DECLARED, account: () => 'account', log: { info() {}, warn() {} } });
+    const start = tickets.start(s, () => 'p0', () => true);
+    expect(start.kind).toBe('wait');
+    if (start.kind !== 'wait') throw new Error('expected ticket wait');
+    await start.until;
+    expect(start.resume().ticket).not.toBeNull();
+    expect(requests[0]?.personality).toEqual(['classic', 'sprinter']);
+    expect(requests[1]?.personality).toEqual(['classic', 'lobber']);
   });
 });
