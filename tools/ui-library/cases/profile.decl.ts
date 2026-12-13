@@ -54,6 +54,9 @@ export const caseDecls = [
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(colorTierState)),
   kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
+  kase('wardrobe-rarity-unlocked', 'all-unlocked'),
+  kase('wardrobe-rarity-locked', 'panel-closed', 'owned-visible', 'some-locked', 'level-requirement'),
+  kase('wardrobe-rarity-enabled', 'locked-enabled', 'locked-grid'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),
@@ -109,6 +112,8 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.blocked', 'footer primary action', ['footer-too-expensive'], ['wardrobe-footer-states']),
+  at('src/ui/cosmetic-tiles.ts', 'control:input', 'rarity switches', ['all-unlocked', 'some-locked', 'locked-enabled'], ['wardrobe-rarity-unlocked', 'wardrobe-rarity-locked', 'wardrobe-rarity-enabled']),
+  at('src/ui/components/help-tip.ts', 'control:create:button@mountFilterPanel', 'rarity filter trigger', ['panel-closed', 'some-locked'], ['wardrobe-rarity-locked']),
   at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar)', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball', 'wardrobe-tile-states']),
@@ -121,6 +126,7 @@ export const obligations: readonly Obligation[] = [
   ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),
   at(`${U}profile.ts`, 'control:button#pf-rank', 'header rank button', ['default', 'focus', 'inactive'], ['profile-rank', 'profile-rank-inactive']),
   // Prices are computed inside the central bands; the legend exercises every registry member.
+  ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITY_LEVEL.${rarity}`, 'rarity level switch defaults', ['all-unlocked', 'some-locked', 'level-requirement'], ['wardrobe-rarity-unlocked', 'wardrobe-rarity-locked'])),
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['wardrobe-rarity-help'])),
   ...SLOTS.map(slot => {
     const category = slot === 'headShape' ? 'hair' : slot;

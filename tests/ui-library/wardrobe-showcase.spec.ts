@@ -147,7 +147,7 @@ test('free and level items have no rarity tier; paid tiers translate', async ({ 
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).not.toHaveAttribute('data-rarity');
   frame = await openCase(page, 'wardrobe-owned', { query: '&verify=off&locale=en' });
   await expect(frame.locator('#inv-grid [data-part="beret"]')).toHaveAccessibleName(/, Pebble\b/);
-  await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Rarity' })).toBeVisible();
 });
 
 
@@ -191,4 +191,32 @@ for (const zero of [false, true]) test(`set card and bar render ${zero ? 'zero' 
   await expect(frame.locator('#inv-foot')).toBeVisible();
   await expect(frame.locator('#inv-foot .item-foot-full, #inv-foot .item-foot-save')).toHaveCount(zero ? 0 : 2);
   if (zero) await expect(frame.locator('#inv-foot .item-foot-price')).toHaveText('0 Gold');
+});
+
+
+test('wardrobe rarity switches reveal locked tiles and preserve owned items', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-rarity-locked');
+  await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
+  await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]')).toHaveCount(0);
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  const pearl = frame.locator('input[data-filter-rarity="pearl"]');
+  await expect(pearl).not.toBeChecked();
+  await expect(frame.locator('.rarity-filter [data-rarity="pearl"] small')).toHaveText('ab Level 30');
+  await pearl.check();
+  await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]').first()).toBeVisible();
+  await frame.locator('.inv-tile.locked[data-rarity="pearl"] .inv-main').first().click();
+  await expect(frame.locator('#inv-buy')).toBeDisabled();
+  await expect(frame.locator('#inv-buy')).toContainText('30');
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  await pearl.uncheck();
+  await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
+  await frame.locator('input[data-filter-rarity="pebble"]').uncheck();
+  await expect(frame.locator('.inv-tile[data-rarity="pebble"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(frame.locator('.rarity-filter')).toBeHidden();
+  await frame.locator('#inv-back').click();
+  await frame.locator('#m-inv1').click();
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  await expect(pearl).not.toBeChecked();
+  await expect(frame.locator('input[data-filter-rarity="pebble"]')).toBeChecked();
 });

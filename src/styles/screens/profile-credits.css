@@ -332,3 +332,13 @@
   .inv-setsec:first-child{margin-top:0}
   .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
   .inv-set-prices s{color:var(--text-hint)}
+
+  .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
+  .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0;cursor:pointer}
+  .rarity-filter .rarity-help-row small{display:block;font-size:11px;font-weight:400;line-height:1.4}
+  .rarity-filter .rarity-help-row small[hidden]{display:none}
+  .rarity-filter input{appearance:none;box-sizing:border-box;width:36px;height:22px;border:2px solid var(--ink);border-radius:20px;background:#d6d3cb;cursor:pointer;position:relative;margin:0}
+  .rarity-filter input:before{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--ink)}
+  .rarity-filter input:checked{background:var(--sun)}
+  .rarity-filter input:checked:before{left:16px}
+  .rarity-filter input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
