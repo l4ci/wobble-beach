@@ -75,9 +75,9 @@ describe('unpaid bot settlement #2440', () => {
     expect(st).toMatchObject({ games: 2, wins: 2, xp: 1790, gold: 447, goldEarned: 449, rewardLevel: 5, rewardStreak: 2, firstWinGold: true });
   });
   it('an unpaid loss leaves the reward streak intact', () => {
-    const st = { ...newProfileStats(), rewardStreak: 3 };
+    const st = { ...newProfileStats(), rewardStreak: 3, goldEarned: 9 };
     settleGame(st, game({ winner: 1 }), { hour: 12, inventory: [], unpaid: true });
-    expect(st).toMatchObject({ games: 1, losses: 1, rewardStreak: 3, xp: 0, gold: 0, goldEarned: 0 });
+    expect(st).toMatchObject({ games: 1, losses: 1, rewardStreak: 3, xp: 0, gold: 0, goldEarned: 9 });
   });
 });
 

@@ -70,9 +70,10 @@ describe('settlement: one write protocol per result kind', () => {
 
   it('unpaid bot game #2440: saves progress and clears reward cards without granting a level item', async () => {
     const { S, repo, mine, settlement, saveProfile, announceUnlocks } = fixture('bot');
+    S.stats[mine.id].goldEarned = 9;
     const booked = settlement.settle([{ p: mine, side: 0, input: gameInput(S) }], true);
     expect(await booked.saved).toBe(true);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: LEVEL5 - 1, gold: 0, goldEarned: 0, rewardLevel: 4 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: LEVEL5 - 1, gold: 0, goldEarned: 9, rewardLevel: 4 });
     expect(S.stats[mine.id].firstWinGold).toBeUndefined();
     expect(S.stats[mine.id].rewardStreak).toBeUndefined();
     expect(mine.inventory).not.toContain('headband:gold');
