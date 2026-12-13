@@ -140,6 +140,47 @@ test('home and wardrobe: focus recolours the border, a worn tile keeps its halo 
   expect(worn.halo, 'worn tile with focus: blue halo stays').toContain('rgb(39, 117, 214)');
 });
 
+/** Focuses every visible focusable control of the menu and the app controls and returns those without a focus mark. */
+async function unmarked(page: Page): Promise<string[]> {
+  let checked = 0;
+  await page.keyboard.press('Tab');   // keyboard modality, so a script focus counts as keyboard focus
+  const count = await page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>(':is(#menu,#app-controls) :is(button,a[href],input:not([type=hidden]),select,textarea,[tabindex="0"])')]
+      .filter(el => !el.matches(':disabled') && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+    document.querySelectorAll('[data-focus-audit]').forEach(el => el.removeAttribute('data-focus-audit'));
+    all.forEach((el, i) => { el.dataset.focusAudit = String(i); });
+    return all.length;
+  });
+  const missing: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const control = page.locator(`[data-focus-audit="${i}"]`);
+    if (!await control.evaluate(el => { (el as HTMLElement).focus({ preventScroll: true }); return document.activeElement === el; })) continue;
+    checked++;
+    if (await focusMark(control) === 'none') missing.push(await control.evaluate(el => el.id ? '#' + el.id : `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`));
+  }
+  expect(checked, 'controls checked').toBeGreaterThan(0);
+  return missing;
+}
+
+// Every focusable control keeps a visible focus mark: a bordered one its magenta border, any other an outline (#2321 AC-5).
+for (const [name, open] of [
+  ['home', []], ['settings', ['#settings-button']], ['credits', ['#settings-button', '#settings-credits']], ['own profile', ['#m-profile1']], ['profile editor', ['#m-profile1', '#me-edit']],
+  ['stats', ['#m-profile1', '#me-stats']], ['wardrobe', ['#m-inv1']], ['replays', ['#m-replays1']], ['play', ['#m-playbig']],
+  ['quests', ['#m-quests']], ['achievements', ['#m-ach1']],
+] as const) {
+  test(`${name}: every focusable control shows a focus mark (#2321) @desktop`, async ({ page }) => {
+    await home(page);
+    for (const sel of open) await page.click(sel);
+    const missing = await unmarked(page);
+    // Each tab of the open card shows other controls.
+    for (const tab of await page.locator('#menu .cv:not([hidden]) [role=tab]').all()) {
+      await tab.evaluate(el => (el as HTMLElement).click());
+      missing.push(...await unmarked(page));
+    }
+    expect([...new Set(missing)]).toEqual([]);
+  });
+}
+
 test('onboarding: one visible h1 and a named dialog on every view (#891 #933) @desktop @mobile', async ({ page }) => {
   await page.route('**/api/**', route => route.request().url().endsWith('/account/login')
     ? route.fulfill({ status: 202, json: { status: 'sent' } }) : route.fulfill({ status: 401, json: {} }));
