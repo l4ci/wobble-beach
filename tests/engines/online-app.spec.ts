@@ -5,31 +5,25 @@ import { XP_PER_GAME, XP_PER_POINT } from '../../src/data/economy';
 import { IDLE } from '../../src/sim/input-frame';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
-import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
-import { collectErrors } from '../visual/errors';
-import { isGuestAccountReply, stubApi } from '../support/cloud-api';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { submitOnboarding } from '../support/onboarding';
 import { signalingUrl, test } from './signaling';
+import { appUrl, closeOpenedPages, openApp, openPage, type Build, type Side } from './online-player';
 import {
   advancePeers as advanceBoth, drivePeersUntil as driveUntil, freezePeers as freezeBoth,
   installPeerClock as installPauseClock, settlePeerDelivery,
 } from './controlled-peers';
 
 // The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
-type Build = 'dist' | 'dist-cloud';
-const appUrl = (build: Build = 'dist') => `/${build}/index.html?wbdebug=1&wbsignal=${encodeURIComponent(signalingUrl())}`;
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
-interface Side { page: Page; errors: string[] }
-
-/** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
-const opened: BrowserContext[] = [];
 const stirring: ReturnType<typeof setInterval>[] = [];
 test.afterEach(async () => {
   stirring.splice(0).forEach(clearInterval);
-  await Promise.all(opened.splice(0).map(c => c.close()));
+  await closeOpenedPages();
 });
 
 /**
@@ -42,28 +36,6 @@ function keepActive(pages: Page[]): void {
   }, 4_000));
 }
 
-/** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
-async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
-  const context = await browser.newContext({ locale: 'de-DE', ...options });
-  opened.push(context);
-  const page = await context.newPage();   // the texts below are German: a context made by hand gets none of the project's `use` options (locale, viewport), but the trace option below covers it
-  // The guest identity query intentionally returns 401; every other console error counts.
-  const errors = collectErrors(page, build === 'dist-cloud' ? isGuestAccountReply : undefined);
-  // Keep the real Account screen enabled while these peers remain local guests.
-  if (build === 'dist-cloud') await stubApi(page, { rest: 200 });
-  await beforeLoad?.(page);
-  await page.goto(appUrl(build));
-  await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  await shown(page, '#m-onboard');
-  await page.click('#ob-new'); await page.fill('#ob-name', name);
-  await page.locator('#ob-color .chip').nth(nth).click();   // onboarding offers the five free colours only: nth 0..4
-  await page.click('#ob-go');
-  await shown(page, '#m-step1');
-  await dismissFullscreenOffer(page);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
-  return { page, errors };
-}
 /** Version-1 persisted equipment fixture (the app upgrades it on load), then a real app reload. */
 async function equipBallFixture(page: Page, ball: 'ball:earth' | 'ball:swirl') {
   await page.evaluate(ball => {
@@ -145,8 +117,7 @@ for (const supported of [true, false]) test(`first-start room link defers fullsc
   await openLobby(host.page); await host.page.click('#ol-create');
   await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await host.page.locator('#os-code').textContent())!;
-  const context = await browser.newContext({ locale: 'de-DE' }); opened.push(context);
-  const page = await context.newPage();
+  const { page } = await openPage(browser);
   await page.addInitScript(supported => {
     Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: supported });
     Reflect.set(window, '__fullscreenOpenCount', 0);
@@ -162,7 +133,7 @@ for (const supported of [true, false]) test(`first-start room link defers fullsc
   await page.goto(`${appUrl()}&room=${code}`);
   await shown(page, '#m-onboard');
   expect(await openedOffers()).toBe(0);
-  await page.click('#ob-new'); await page.fill('#ob-name', 'Invite Guest'); await page.click('#ob-go');
+  await submitOnboarding(page, 'Invite Guest');
   await expect(page.locator('#os-title')).toHaveText('Match gefunden');
   expect(await openedOffers(), 'no transient dialog before or during the join').toBe(0);
   expect(await offered(), 'holding the offer must not mark it shown').toBe(false);
@@ -1504,17 +1475,13 @@ test.describe('online duel in the app', () => {
       await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
       const code = (await a.page.locator('#os-code').textContent())!;
 
-      const context = await browser.newContext({ locale: 'de-DE' });
-      opened.push(context);
-      const page = await context.newPage();
-      const errors = collectErrors(page);
+      const { page, errors } = await openPage(browser);
       await page.goto(`${appUrl()}&room=${code}`);
       await page.evaluate(() => localStorage.clear());
       await page.goto(`${appUrl()}&room=${code}`);
       await shown(page, '#m-onboard');
       expect(page.url()).toContain(`room=${code}`);
-      await page.click('#ob-new'); await page.fill('#ob-name', 'Ben');
-      await page.click('#ob-go');
+      await submitOnboarding(page, 'Ben');
       for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
       expect(page.url()).toContain(`room=${code}`);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
