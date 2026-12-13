@@ -105,6 +105,30 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     'go-plan': () => ctx.actions.showTournament(),
   };
   let shownMode: GameMode | null = null, shownLang = getLang(), shownResult = '';
+  // Match the online end board (#1661): only keyboard input moves focus automatically; the toolbar joins the Tab ring.
+  let keyboardInput = false, opener: HTMLElement | null = null;
+  document.addEventListener('pointerdown', () => { keyboardInput = false; }, true);
+  document.addEventListener('keydown', () => { keyboardInput = true; }, true);
+  const usable = (b: HTMLButtonElement): boolean => !b.disabled && !b.closest('[hidden], [inert]') && b.getClientRects().length > 0;
+  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('button')].filter(usable);
+  const ring = (): HTMLButtonElement[] => [...actions(), ...[...document.querySelectorAll<HTMLButtonElement>('#app-controls button')].filter(usable)];
+  const coveredByLayer = (): boolean => !!document.querySelector('#menu:not(.hidden), [role="dialog"][aria-modal="true"]:not([hidden])');
+  const focusIn = (target: HTMLElement | undefined): void => target?.focus({ preventScroll: true });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || el.hidden || coveredByLayer()) return;
+    const list = ring(); if (!list.length) return;
+    const active = document.activeElement, at = list.indexOf(active as HTMLButtonElement);
+    if (at < 0 && active && active !== document.body && active !== document.documentElement) return;
+    e.preventDefault();
+    focusIn(at < 0 ? list[e.shiftKey ? list.length - 1 : 0] : list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
+  });
+  function close(holding: boolean): void {
+    el.hidden = true;
+    const back = opener; opener = null;
+    if (!holding) return;
+    if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) focusIn(back);
+    else (document.activeElement as HTMLElement | null)?.blur();
+  }
   const def = { id: 'gameover' as const, group: 'overlay' as const };
   return {
     el, def,
@@ -112,8 +136,10 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     render() {
       const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);
-      if (el.hidden === show) el.hidden = !show;
-      if (!show) { scoreFloor(null); return; }
+      const focused = document.activeElement as HTMLElement | null;
+      const opening = el.hidden && show, holding = !el.hidden && !!focused && el.contains(focused);
+      if (!show) { scoreFloor(null); if (!el.hidden) close(holding); return; }
+      if (opening) { opener = focused && focused !== document.body ? focused : null; el.hidden = false; }
       const overview = ctx.query.matchOverview, result = ctx.query.matchScore;
       presentAwards(ctx.session.lastAwards, ctx.query.features.progression, [overview.participants[0].color, overview.participants[1].color]);
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
@@ -127,19 +153,22 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         stats.innerHTML = statsHtml(result);
       }
       scoreFloor(score);
-      if (shownMode === mode) return;
-      shownMode = mode;
-      // Labelled buttons in the footer row. The DOM keeps today's order, so the first Tab stop stays the primary button;
-      // CSS (`order`) places the secondary group on the left, the primary one on the right.
-      const left = document.createElement('div'), primary: HTMLButtonElement[] = [];
-      left.className = 'left';
-      for (const b of gameOverButtons(mode)) {
-        const btn = document.createElement('button');
-        btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary' : ''; // standard footer size, as on the pause board (#1578)
-        btn.addEventListener('click', act[b.id]);
-        if (b.primary) primary.push(btn); else left.append(btn);
+      if (shownMode !== mode) {
+        shownMode = mode;
+        // Labelled buttons in the footer row. The DOM keeps today's order, so the first Tab stop stays the primary button;
+        // CSS (`order`) places the secondary group on the left, the primary one on the right.
+        const left = document.createElement('div'), primary: HTMLButtonElement[] = [];
+        left.className = 'left';
+        for (const b of gameOverButtons(mode)) {
+          const btn = document.createElement('button');
+          btn.id = b.id; btn.type = 'button'; btn.textContent = b.label; btn.className = b.primary ? 'primary' : ''; // standard footer size, as on the pause board (#1578)
+          btn.addEventListener('click', act[b.id]);
+          if (b.primary) primary.push(btn); else left.append(btn);
+        }
+        foot.replaceChildren(...primary, left);
       }
-      foot.replaceChildren(...primary, left);
+      const active = document.activeElement as HTMLButtonElement | null;
+      if ((opening && keyboardInput) || (holding && (!active || !el.contains(active) || active.disabled || active.closest('[hidden]')))) focusIn(actions()[0]);
     },
   };
 }

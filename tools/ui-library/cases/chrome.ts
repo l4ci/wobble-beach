@@ -298,8 +298,15 @@ async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): P
   hideMenu();
   const handle = mountGameOver(model.ctx);
   live = { ctx: model.ctx, render: () => handle.render() };
+  window.__gameOverFixture = { set: (mode, phase) => setGameOver({ mode, phase })() };
   setGameOver(spec)();
 }
+declare global { interface Window { __gameOverFixture?: { set(mode: UiContext['session']['mode'], phase: string): void } } }
+const openGameOver = (keyboard: boolean): void => {
+  setGameOver({ phase: 'play' })();
+  document.dispatchEvent(keyboard ? new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }) : new PointerEvent('pointerdown', { bubbles: true }));
+  setGameOver({})();
+};
 const overMeta = { group: 'Screens', owners: ['gameover'], sources: [src(`${U}game-over.ts`, 'mountGameOver / gameOverButtons / gameOverVisible', '#gameover'), src(`${C}award-presenter.ts`, 'createAwardPresenter / cardHtml', '.award')] } as const;
 const gameOverButtons: LibraryCase = {
   ...overMeta, ...decl('game-over-buttons'), title: 'Game over · result board and buttons per mode',
@@ -319,6 +326,8 @@ const gameOverButtons: LibraryCase = {
     { state: 'one-set', selector: '#gameover .go-sets', text: '1 : 10', absent: '#gameover .go-score small', act: setGameOver({ mode: 'bot', maxSets: 1, score: { sets: [0, 1], setScores: [[1, 10]], stats: { longest: 3, smashes: [0, 1], faults: [1, 0] } } }) },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
     { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
+    { state: 'keyboard-open', selector: '#go-new', focused: true, act: () => openGameOver(true) },
+    { state: 'pointer-open', selector: '#gameover:not([hidden]) #go-new:not(:focus)', act: () => openGameOver(false) },
     { state: 'hidden-bots', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bots' }) },
     { state: 'hidden-online', selector: '#gameover[hidden]', act: setGameOver({ mode: 'online' }) },
     { state: 'hidden-running', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bot', phase: 'play' }) },
