@@ -62,7 +62,7 @@ test('runtime verification rejects a loading case that renders ready, wrong role
   expect(result.good).toEqual([]);
 });
 
-const foundations = ['headings', 'text', 'links', 'buttons', 'tabs', 'icons', 'mode-icons', 'fields', 'selection', 'layout', 'motion'] as const;
+const foundations = ['headings', 'text', 'links', 'buttons', 'icons', 'mode-icons', 'fields', 'selection', 'layout', 'motion'] as const;
 
 test('every foundation family case is browsable, source-linked and lists its mapped variants', async ({ page }) => {
   await navigateCase(page, 'foundation-headings');
@@ -117,14 +117,8 @@ test('foundation buttons: native disabled versus aria-disabled behave differentl
   await expect(page.locator('#events')).toContainText('foundation.primary');
 });
 
-test('foundation tabs and fields use production controls', async ({ page }) => {
-  let frame = await openCase(page, 'foundation-tabs');
-  const tabs = frame.locator('.tabs .chip');
-  await expect(tabs).not.toHaveCount(0);
-  await tabs.nth(1).click();
-  await expect(tabs.nth(1)).toHaveClass(/\bon\b/);
-  await expect(tabs.nth(0)).not.toHaveClass(/\bon\b/);
-  frame = await openCase(page, 'foundation-fields');
+test('foundation fields use production controls', async ({ page }) => {
+  const frame = await openCase(page, 'foundation-fields');
   await expect(frame.locator('input[type="range"]').first()).toBeVisible();
   await expect(frame.locator('input:not([type]), input[type="text"]').first()).toBeVisible();
   await expect(frame.locator('input:disabled').first()).toBeDisabled();

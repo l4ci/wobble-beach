@@ -25,7 +25,7 @@
   .row{--hit-half-y:3px}
   .home-rail{--hit-half-y:4px}
   /* Chip groups set their chips --ctl-gap apart (32 px colour swatches, wide chips fill their half too). */
-  :is(.chips,.chip-row,.tabs){--hit-half-x:calc(var(--ctl-gap) / 2)}
+  :is(.chips,.chip-row){--hit-half-x:calc(var(--ctl-gap) / 2)}
   /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */
   .chip-row{--hit-half-y:4px}
   /* Settings: the legal links sit 12 px under the Credits button (row gap plus their own margin). */
