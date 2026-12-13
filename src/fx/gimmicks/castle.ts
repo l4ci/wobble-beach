@@ -11,7 +11,7 @@ export const castle = {
   spawn: (base, rng) => ({ ...base, x: rng.next() < 0.5 ? rnd(rng, 70, 300) : rnd(rng, 500, 730), y: rnd(rng, 560, 590), fall: 0 }),
   advance: g => {
     if (g.fall > 0 && g.fall < 40) g.fall++;
-    if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
+    if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) g.done = true;
   },
 } satisfies GimmickDef<'castle'>;
 
