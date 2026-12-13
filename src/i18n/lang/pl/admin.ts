@@ -8,6 +8,7 @@ export const plAdmin = {
   'admin.accountList.title': "Ostatnia aktywność kont",
   'admin.accountList.hint': "UUID kont · najnowsza zapisana aktywność na początku · nieznane czasy na końcu. Do 50 kont na stronę. Odświeżenie wraca do pierwszej strony. Czasy mogą być opóźnione i nie dowodzą obecności online.",
   'admin.accountList.unknown': "Nieznana",
+  'admin.accountList.hidden': 'Ukryty',
   'admin.accountList.empty': "Brak kont na tej stronie.",
   'admin.accountList.idle': "Wybierz Odśwież, by wczytać aktywność kont.",
   'admin.accountList.loading': "Wczytywanie aktywności kont …",

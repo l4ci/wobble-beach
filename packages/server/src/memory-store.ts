@@ -1,3 +1,4 @@
+import type { AdminAccountName } from './admin-accounts';
 import type { MemoryAuthState } from './auth-store';
 import type { MatchConfig } from './config';
 import type { MemoryAccountGuard } from './memory-account-guard';
@@ -30,8 +31,8 @@ import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type Do
 
 interface Row { doc: SyncDoc; seq: number; base?: GrowthBase }
 
-/** The memory doc store; `admin.linkedDevices` feeds `memoryAuthStore`, since PostgreSQL joins the count in the page query. */
-export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number }; referrals: MemoryReferralBook };
+/** The memory doc store supplies account-page device counts and published names to the auth store, like PostgreSQL joins. */
+export type MemoryDocStore = DocStore & { admin: AdminStore & { linkedDevices(accountId:string):number; publishedName(accountId:string):AdminAccountName }; referrals: MemoryReferralBook };
 
 /** The memory doc store's options: the invite reward's config and code source (#1703). */
 export interface MemoryStoreOptions {
@@ -145,6 +146,11 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     cutover,
     referrals,
     admin: {
+      publishedName:accountId=>{
+        if(fenced(accountId))return {};
+        for(const [id,entry,,publicId] of boardEntries.entries())if(id===accountId&&entry.name!==null)return {name:entry.name,publicId,hidden:entry.hidden};
+        return {};
+      },
       linkedDevices:accountId=>[...memberships].filter(([id,owner])=>owner===accountId&&rows.has(id)&&!fenced(accountId)).length,
       async devicesPerDay(at){
         const days=new Map<string,DeviceDay>();

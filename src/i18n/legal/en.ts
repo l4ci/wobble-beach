@@ -124,6 +124,8 @@ Your entry comes with a public profile. It has its own address with a random pub
 
 In the profile settings and on the leaderboard you set your profile to “Public” or “Private”. If it is private, your entry does not appear on the leaderboard, and the address of your public profile answers like an unknown address: visitors see “not found”. Your rating keeps counting; you see it and the number of your matches, but no rank. If you had hidden yourself from the leaderboard before this change, your profile is private, otherwise public. The address shows a change within 30 seconds. Rating, entry and public profile are deleted with the account.
 
+Only confirmed administrators can read the accounts list. Alongside the internal account ID, last use and number of linked devices, it shows the name published for your leaderboard entry, its random public ID and whether it is hidden. A visible name links to the public profile. A hidden name has a hidden mark and no link; administrators cannot open a private profile through this list either. Names from profiles never published to the leaderboard are not included. The list returns no e-mail addresses, device IDs or save data. Accounts pending deletion are excluded.
+
 The leaderboard lists only accounts whose last ranked online duel is at most 30 days old; a duel that did not change the rating counts too. If it is older, your entry does not appear and does not count towards other players' ranks. Your rating is kept, and after your next ranked duel you are on the leaderboard again. For this the server uses the times of your ranked duels.
 
 Besides the global leaderboard there are leaderboards for continents and countries. The server assigns you to a country and a continent by the flag of your entry; without a flag you belong to no region. You see a country or continent leaderboard only for your own region, and only while more than 25 accounts there are listed under the rules above. Players of your region see there your rank within the region and the same details as on the global leaderboard. Private and inactive accounts do not appear there either. Before your first ranked duel you can change the flag of your entry at any time; after it, only once in 30 days. For this the server stores the time of your last change.
@@ -181,5 +183,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 12 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 13 December 2026.
 `;

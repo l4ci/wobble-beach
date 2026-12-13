@@ -19,16 +19,16 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
   async accountsPage(cursor){
    // The page is cut first, so devices are counted for at most one page of accounts, in the same statement. The count is a
    // subquery per page row, so each row is one probe of devices_account_id_idx (038); a join merges the whole index instead.
-   const result=await pool.query<{id:string;last_online_at:Date|null;devices:string}>(`WITH page AS (SELECT id,last_online_at FROM accounts a
+   const result=await pool.query<{id:string;last_online_at:Date|null;devices:string;name:string|null;public_id:string|null;hidden:boolean|null}>(`WITH page AS (SELECT id,last_online_at FROM accounts a
     WHERE activated AND ${liveAccount('a.id')}
     AND ($1::uuid IS NULL OR
       ($2::timestamptz IS NULL AND last_online_at IS NULL AND id>$1::uuid) OR
       ($2::timestamptz IS NOT NULL AND (last_online_at IS NULL OR last_online_at<$2 OR (last_online_at=$2 AND id>$1::uuid))))
     ORDER BY last_online_at DESC NULLS LAST,id ASC LIMIT $3)
-    SELECT page.id,page.last_online_at,(SELECT count(*) FROM devices d WHERE d.account_id=page.id
-      AND ${liveDevice('d.secret_hash')}) AS devices FROM page
+    SELECT page.id,page.last_online_at,e.name,e.public_id,e.hidden,(SELECT count(*) FROM devices d WHERE d.account_id=page.id
+      AND ${liveDevice('d.secret_hash')}) AS devices FROM page LEFT JOIN board_entries e ON e.account_id=page.id AND e.name IS NOT NULL
     ORDER BY page.last_online_at DESC NULLS LAST,page.id ASC`,[cursor?.accountId??null,cursor?.lastOnlineAt??null,ADMIN_ACCOUNT_PAGE_SIZE+1]);
-   return adminAccountPage(result.rows.map(row=>({accountId:row.id,lastOnlineAt:row.last_online_at?.toISOString()??null,deviceCount:Number(row.devices)})));
+   return adminAccountPage(result.rows.map(row=>({accountId:row.id,lastOnlineAt:row.last_online_at?.toISOString()??null,deviceCount:Number(row.devices),...(row.name===null?{}:{name:row.name,publicId:row.public_id!,hidden:row.hidden!})})));
   },
   async stats(now){
    const r=await pool.query<{total:string;week:string;month:string;unknown:string}>(`SELECT count(*) AS total,

@@ -126,6 +126,8 @@ Zu deinem Eintrag gehört ein öffentliches Profil. Es hat eine eigene Adresse m
 
 In den Profileinstellungen und in der Rangliste stellst du dein Profil auf „Öffentlich“ oder „Privat“. Ist es privat, erscheint dein Eintrag nicht in der Rangliste, und die Adresse deines öffentlichen Profils antwortet wie eine unbekannte Adresse: Besucher sehen „nicht gefunden“. Deine Wertung zählt weiter; du siehst sie und die Zahl deiner Partien, aber keinen Rang. Hattest du dich vor dieser Änderung in der Rangliste verborgen, ist dein Profil privat, sonst öffentlich. Eine Änderung zeigt die Adresse spätestens nach 30 Sekunden. Wertung, Eintrag und öffentliches Profil werden mit dem Konto gelöscht.
 
+Nur bestätigte Administratoren können die Kontoliste lesen. Neben der internen Konto-ID, der letzten Nutzung und der Zahl verknüpfter Geräte zeigt sie den für deinen Ranglisteneintrag veröffentlichten Namen, seine zufällige öffentliche ID und ob er verborgen ist. Ein sichtbarer Name verlinkt auf das öffentliche Profil. Ein verborgener Name hat eine Kennzeichnung und keinen Link; auch Administratoren können über diese Liste kein privates Profil öffnen. Namen aus Profilen, die nie für die Rangliste veröffentlicht wurden, sind nicht enthalten. Die Liste liefert keine E-Mail-Adressen, Geräte-IDs oder Spielstände. Konten mit vorgemerkter Löschung sind ausgeschlossen.
+
 Die Rangliste führt nur Konten, deren letztes gewertetes Online-Duell höchstens 30 Tage zurückliegt; das gilt auch für ein Duell, das die Wertung nicht geändert hat. Liegt es länger zurück, erscheint dein Eintrag nicht und zählt nicht für die Ränge anderer. Deine Wertung bleibt erhalten, und nach dem nächsten gewerteten Duell stehst du wieder in der Rangliste. Dafür nutzt der Server die Zeitpunkte deiner gewerteten Duelle.
 
 Neben der weltweiten Rangliste gibt es Ranglisten für Kontinente und Länder. Der Server ordnet dich über die Flagge deines Eintrags einem Land und einem Kontinent zu; ohne Flagge gehörst du zu keiner Region. Eine Länder- oder Kontinentrangliste siehst du nur für deine eigene Region und nur, solange dort mehr als 25 Konten nach den Regeln oben in der Rangliste stehen. Spieler deiner Region sehen dort deinen Rang in der Region und dieselben Angaben wie in der weltweiten Rangliste. Private und inaktive Konten erscheinen auch dort nicht. Vor deinem ersten gewerteten Duell kannst du die Flagge deines Eintrags jederzeit ändern, danach nur einmal in 30 Tagen. Dafür speichert der Server den Zeitpunkt deiner letzten Änderung.
@@ -183,5 +185,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 12. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 13. Dezember 2026.
 `;

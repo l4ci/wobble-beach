@@ -1,6 +1,6 @@
 import { memoryAccountNumbers, type TagDraw } from './account-numbers';
 import type { AdminStats } from '@wobble/shared';
-import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor } from './admin-accounts';
+import { adminAccountPage, compareAdminAccounts, type AdminAccountCursor, type AdminAccountName } from './admin-accounts';
 import type { AdminAccounts } from '@wobble/shared';
 import { inWindow, seriesStart, utcDay } from './admin-store';
 import { randomUUID } from 'node:crypto';
@@ -64,8 +64,8 @@ export interface MemoryAuthState {
 export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,drawTag?:TagDraw):AuthStore {
  return memoryAuthState(deviceCount,drawTag).auth;
 }
-/** `deviceCount` reads the linked-device count from the document store of the same memory world. */
-export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:TagDraw):MemoryAuthState {
+/** Account-page sources read linked-device counts and published board names from the same memory world. */
+export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:TagDraw,publishedName:(accountId:string)=>AdminAccountName=()=>({})):MemoryAuthState {
  const numbers=memoryAccountNumbers(drawTag);
  const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number;codeAttempts:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
@@ -107,7 +107,7 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
    if(pending)await pending;
    const rows=[...activated].filter(id=>!fenced.has(id)).map(accountId=>({accountId,lastOnlineAt:lastOnline.has(accountId)?new Date(lastOnline.get(accountId)!).toISOString():null}));
    const page=adminAccountPage(rows.filter(row=>!cursor||compareAdminAccounts(row,cursor)>0).sort(compareAdminAccounts));
-   return {...page,accounts:page.accounts.map(a=>({...a,deviceCount:deviceCount(a.accountId)}))};
+   return {...page,accounts:page.accounts.map(a=>({...a,deviceCount:deviceCount(a.accountId),...publishedName(a.accountId)}))};
   },
   async stats(now){
    const dates=[...activated].filter(id=>!fenced.has(id)).map(id=>createdAt.get(id));

@@ -12,6 +12,7 @@ export const ctxAdmin = {
   'admin.accountList.title': 'Heading of the account activity list: when each account was last online. Keep under 36 characters.',
   'admin.accountList.hint': 'Explanatory note under the account list heading: lists account UUIDs, newest activity first, unknown times last, up to 50 per page; refresh resets to page one; times may lag and do not prove presence. Keep under 300 characters.',
   'admin.accountList.unknown': 'Table cell when last-online time is unknown. Keep under 14 characters.',
+  'admin.accountList.hidden': 'Mark beside the published name of a hidden leaderboard entry in the admin account list; no profile link is shown. Keep under 14 characters.',
   'admin.accountList.empty': 'Empty-state line when the current list page has no accounts. Keep under 45 characters.',
   'admin.accountList.idle': 'Placeholder before the list was loaded; "Aktualisieren" refers to the Refresh button (admin.refresh), use the same word. Keep under 60 characters.',
   'admin.accountList.loading': 'Loading message of the account list; keep the trailing ellipsis. Keep under 45 characters.',
