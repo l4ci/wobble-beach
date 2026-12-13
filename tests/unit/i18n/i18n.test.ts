@@ -112,6 +112,54 @@ describe('t / tList', () => {
 const D: Record<string, string | readonly string[]> = de;
 const catalogue = async (code: string): Promise<Record<string, string | readonly string[]>> =>
   (await import(`../../../src/i18n/lang/${code}/index.ts`) as Record<string, Record<string, string | readonly string[]>>)[code];
+
+it.each([
+  ['es', 'El oro y los objetos ganados como invitado no se transfieren a tu cuenta.'],
+  ['it', 'L’oro e gli oggetti ottenuti come ospite non vengono trasferiti al tuo account.'],
+  ['pl', 'Złoto i przedmioty zdobyte jako gość nie są przenoszone na twoje konto.'],
+  ['fr', 'L’or et les objets gagnés en tant qu’invité ne sont pas transférés sur ton compte.'],
+  ['tr', 'Misafir olarak oynarken kazandığın altın ve eşyalar hesabına aktarılmaz.'],
+  ['da', 'Guld og genstande optjent som gæst bliver ikke overført til din konto.'],
+] as const)('translates the guest import note in %s', async (code, expected) => {
+  await loadLang(code); setLang(code);
+  expect(t('account.save.guestImportNote')).toBe(expected);
+});
+
+// Exact matches are candidates, not proof: shared names and loanwords can be valid translations.
+const ENGLISH_TEXT_ALLOWLIST = new Set(['Wobble Beach', 'Discord', 'GitHub', 'XP', 'FPS', 'OK']);
+type Catalogue = Record<string, string | readonly string[]>;
+function warnEnglishText(code: string, translated: Catalogue, english: Catalogue): void {
+  const findings: string[] = [];
+  const texts = (value: string | readonly string[] | undefined): readonly string[] =>
+    typeof value === 'string' ? [value] : value ?? [];
+  for (const [key, value] of Object.entries(translated)) {
+    texts(value).forEach((text, index) => {
+      if (text === texts(english[key])[index] && !ENGLISH_TEXT_ALLOWLIST.has(text)) {
+        findings.push(`${key}${Array.isArray(value) ? `[${index}]` : ''}: ${text}`);
+      }
+    });
+  }
+  if (findings.length) console.warn(`[i18n] Possible untranslated English in ${code}:\n${findings.join('\n')}`);
+}
+
+describe('English text guard (warning only)', () => {
+  it('reports text and list entries, skips allowed names and translations, and does not throw', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect(() => warnEnglishText('es', {
+        note: 'Guest gold stays here.', names: ['Wobble Beach', 'Play again'], translated: 'Jugar',
+      }, {
+        note: 'Guest gold stays here.', names: ['Wobble Beach', 'Play again'], translated: 'Play',
+      })).not.toThrow();
+      expect(warn).toHaveBeenCalledExactlyOnceWith('[i18n] Possible untranslated English in es:\nnote: Guest gold stays here.\nnames[1]: Play again');
+    } finally { warn.mockRestore(); }
+  });
+  // Maintainer decision on #2272: catalogue findings warn, never fail the suite.
+  it.each(LANGS.filter(code => code !== 'en'))('reports remaining English text in %s', async code => {
+    warnEnglishText(code, await catalogue(code), en);
+  });
+});
+
 describe('dictionary parity', () => {
   it('registers all eight public languages', () => { expect([...LANGS]).toEqual(['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']); });
   it.each(COMPLETE_LANGS)('complete %s has exactly the German keys', async code => {
