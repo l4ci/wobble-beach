@@ -42,8 +42,8 @@ export const QUEST_ICON_NAMES = Object.keys(QUEST_ICONS) as (keyof typeof QUEST_
 export const STAT_ICON_NAMES = STAT_ICON_IDS.map(id => id.slice('stat:'.length));
 export const STAT_NAMES = STAT_IDS;
 export const STAT_GROUP_NAMES = Object.keys(STAT_GROUP_ICON) as (keyof typeof STAT_GROUP_ICON)[];
-export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
-export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
+export const ICON_SHEET_SURFACES = ['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
+export const ICON_SHEET_STATES = [...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 /** Path prefixes and shared component files the group obligation lists name their sources with. */
 export const U = 'src/ui/screens/', C = 'src/ui/components/';
 export const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;

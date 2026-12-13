@@ -1,5 +1,4 @@
 import { openCase as navigateCase } from './open-case';
-import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { ICON_GLYPH_GROUPS, ICON_SHEET_STATES } from '../../tools/ui-library/obligations';
@@ -19,7 +18,7 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
     await expect(frame.locator(`[data-glyph^="${group}:"]`)).toHaveCount(count);
   }
   const drawingCount = Object.entries(ICON_GLYPH_GROUPS).filter(([group]) => group !== 'flag').reduce((sum, [, ids]) => sum + ids.length, ACH.length);
-  for (const surface of ['sand', 'day', 'night']) {
+  for (const surface of ['sand', 'day']) {
     for (const size of [16, 24, 32]) {
       const drawings = frame.locator(`[data-surface="${surface}"] [data-size="${size}"] svg`);
       await expect(drawings).toHaveCount(drawingCount);
@@ -43,46 +42,10 @@ test('icon-set contact sheet covers the inventory at all sizes and surfaces', as
       }))).toBe(true);
     }
   }
-  const nightSamples = frame.locator('[data-icon-state="night-panel"] .glyph-sample');
-  await expect(nightSamples).toHaveCount(drawingCount);
-  const night = await nightSamples.evaluateAll(samples => samples.map(sample => ({
-    backing: getComputedStyle(sample).backgroundColor,
-    ink: getComputedStyle(sample).color,
-    panel: getComputedStyle(sample.parentElement!).backgroundColor,
-  })));
-  for (const sample of night) {
-    expect(sample.backing, 'night samples must expose the dark panel directly').toBe('rgba(0, 0, 0, 0)');
-    expect(sample.ink).toBe('rgb(29, 35, 64)');
-    expect(sample.panel).toBe('rgb(32, 50, 79)');
-  }
-  const luminance = (rgb: string): number => rgb.match(/\d+/g)!.slice(0, 3).map(channel => Number(channel) / 255).map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index]!, 0);
-  const contrast = (luminance(night[0]!.panel) + .05) / (luminance(night[0]!.ink) + .05);
-  expect(contrast).toBeCloseTo(1.193073165, 6);
-  const legibilityPath = test.info().outputPath('night-panel-legibility.json');
-  await writeFile(legibilityPath, JSON.stringify({ samples: night.length, ...night[0], inkContrast: contrast, limitation: 'Dark ink remains on the unbacked dark panel; this sheet exposes the legibility gap without changing approved drawings.' }, null, 2));
-  await test.info().attach('night-panel-legibility', { path: legibilityPath, contentType: 'application/json' });
-  for (const state of ['night-text', 'night-chip']) {
-    const samples = frame.locator(`[data-icon-state="${state}"] .glyph-sample`);
-    await expect(samples).toHaveCount(drawingCount);
-    const paints = await samples.evaluateAll(elements => elements.map(element => ({
-      color: getComputedStyle(element.querySelector('svg')!).color,
-      stroke: getComputedStyle(element.querySelector('svg')!).stroke,
-      backing: getComputedStyle(element).backgroundColor,
-    })));
-    for (const paint of paints) {
-      expect(paint.color).toBe(state === 'night-text' ? 'rgb(255, 247, 224)' : 'rgb(29, 35, 64)');
-      expect(paint.stroke).toBe(paint.color);
-      expect(paint.backing === 'rgba(0, 0, 0, 0)').toBe(state === 'night-text');
-    }
-    if (state === 'night-text') {
-      const inheritedContrast = (luminance(paints[0]!.color) + .05) / (luminance(night[0]!.panel) + .05);
-      expect(inheritedContrast).toBeGreaterThan(11);
-    }
-  }
   await expect(frame.locator('[data-flag-licence]')).toContainText('Copyright (c) 2013 Panayiotis Lipiridis');
   // The atoms live alone; no cloned screen or live production controls sit behind the sheet.
   await expect(frame.locator('#library-specimen button, #library-specimen select')).toHaveCount(0);
-  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag', 'night-panel', 'night-text', 'night-chip']) {
+  for (const group of ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'achievement', 'flag']) {
     await frame.locator(`[data-icon-group="${group}"]`).screenshot({ path: test.info().outputPath(`icon-${group}.png`) });
   }
   await frame.locator('#library-specimen').screenshot({ path: test.info().outputPath('icon-contact-sheet.png') });
