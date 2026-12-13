@@ -1,5 +1,5 @@
 import { usesSource } from './devices';
-import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
+import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type ReactionIntents, type SourceInputs } from './types';
 import { isMatchRunning } from '../sim/phase-class';
 import { DEFAULT_BINDINGS } from '../config/bindings';
 
@@ -37,7 +37,7 @@ export function stickAxis(x: number): number {
 
 // New assignments use connection order. With two humans, surviving physical owners stay on their side.
 export function createGamepad(
-  core: { host: InputHost; inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs; reactions?: ReactionIntents },
+  core: { host: InputHost; sources: SourceInputs; reactions?: ReactionIntents },
   getPads: PadList,
   onActive: (active: boolean) => void = () => {},
 ): PadAdapter {

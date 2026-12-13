@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TouchJump } from '../../../src/config/types';
 import { createSticks } from '../../../src/input/stick';
-import { mkSide, newPlayerInput, type InputCore, type InputHost } from '../../../src/input/types';
+import { mkSide, newSourceInputs, type InputCore, type InputHost } from '../../../src/input/types';
 
 // DOM boundary: the input collector writes styles/classes and appends a jump effect.
 function element(): HTMLElement {
@@ -22,7 +22,7 @@ function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 
   vi.stubGlobal('document', { createElement: element, body: { appendChild(el: HTMLElement) { effects.push(el); } } });
   const core: InputCore = {
     host: { env: { twoHumans: () => two }, touchJump: () => mode, touchLayout: () => ({ fixed, autoHide }), canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
-    inputs: [newPlayerInput(), newPlayerInput()], sides: [mkSide(), mkSide()],
+    sources: newSourceInputs(), resetSource: {}, sides: [mkSide(), mkSide()],
     sticks: [element(), element()], knobs: [element(), element()],
   };
   const sticks = createSticks(core);
@@ -38,14 +38,14 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
     sticks.beginStick(0, at(300, 470));
     expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
     sticks.stickMove(0, at(400, 439));
-    expect(core.inputs[0]).toMatchObject({ axis: 1, jumpPressed: true });
+    expect(core.sources.touch[0]).toMatchObject({ axis: 1, jumpPressed: true });
     expect(core.sticks[0].style.left).toBe('249px');
     expect(effects[0].style).toMatchObject({ left: '300px', top: '369px' });
   });
 
   it.each([0, 1])('keeps independent 51px axes and jump/re-arm thresholds on side %i', si => {
     const { core, sticks, at } = setup('stick');
-    const input = core.inputs[si], knob = core.knobs[si];
+    const input = core.sources.touch[si], knob = core.knobs[si];
     sticks.beginStick(si, at(200, 400));
     expect(core.sticks[si].classList.contains('tj-stick')).toBe(true);
     sticks.stickMove(si, at(205, 370)); // horizontal dead zone; just below 30.6px jump threshold
@@ -80,10 +80,10 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
     sticks.beginStick(0, at(200, 400));
     expect(core.sticks[0].classList.contains('tj-stick')).toBe(false);
     sticks.stickMove(0, at(217.85, 300));
-    expect(core.inputs[0].axis).toBeCloseTo(0.36363636);
-    expect(core.inputs[0].jump).toBe(false);
+    expect(core.sources.touch[0].axis).toBeCloseTo(0.36363636);
+    expect(core.sources.touch[0].jump).toBe(false);
     sticks.stickMove(0, at(300, 300));
-    expect(core.inputs[0].axis).toBe(1);
+    expect(core.sources.touch[0].axis).toBe(1);
     expect(core.sticks[0].style.left).toBe('249px');
     expect(core.knobs[0].style.left).toBe('calc(50% + 51px)');
     expect(core.knobs[0].style.top).toBeUndefined();

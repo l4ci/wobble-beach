@@ -3,7 +3,7 @@ import { attachInput } from '../../../src/input';
 import { aimToSlot } from '../../../src/game/reactions';
 import { createGamepad } from '../../../src/input/gamepad';
 import { setFit } from '../../../src/render/view';
-import { newPlayerInput, newReactionIntent, type InputHost, type InputSource } from '../../../src/input/types';
+import { newReactionIntent, newSourceInputs, type InputHost, type InputSource } from '../../../src/input/types';
 import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 
 // Real adapters through the public API; only the browser boundary is faked (same approach as runtime.test.ts).
@@ -231,9 +231,9 @@ describe('gamepad reaction trigger', () => {
   function rig() {
     let pads: Gamepad[] = [];
     const host = { env: { devs: ['auto', 'auto'], isBot: (i: number) => i === 1, twoHumans: () => false }, menuOpen: () => false, phase: () => 'play', pauseGame() {}, bindings: () => DEFAULT_BINDINGS } as unknown as InputHost;
-    const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
+    const sources = newSourceInputs(), inputs = sources.gamepad;
     const reactions: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
-    const g = createGamepad({ host, inputs, reactions }, () => pads);
+    const g = createGamepad({ host, sources, reactions }, () => pads);
     return { inputs, reactions, set(p: Gamepad[]) { pads = p; g.poll(); } };
   }
   it('button 3 holds the menu; the stick aims and the wobble stands still', () => {
