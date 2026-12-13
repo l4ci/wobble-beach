@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
@@ -93,7 +94,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
-export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
+export const SETTINGS_DEF: ScreenDef = screenDef('m-settings');
 
 export interface SettingsHandle extends ScreenHandle {
   show(from: SettingsReturnTarget): void;
@@ -253,7 +254,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
-    toggleSwitch($('c-sound'), !audio.muted, v => setMuted(!v), { labelledBy: 'l-sound' });   // on = not muted; mutes music and UI sounds too
+    toggleSwitch($('c-sound'), !audio.muted, v => { setMuted(!v); a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-sound' });   // on = not muted; mutes music and UI sounds too
     volume.render(audio.volume, t('screens.settings.volume'));
     musicVolume.render(audio.musicVolume, t('screens.settings.musicVolume'));
     uiVolume.render(audio.uiVolume, t('screens.settings.uiVolume'));
@@ -261,14 +262,14 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
       { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
       { value: 'bell', label: t('screens.settings.pointSound.bell') },
       { value: 'bubup', label: t('screens.settings.pointSound.bubup') },
-    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); }, { labelledBy: 'l-point-sound' });   // tapping plays the preview once
+    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-point-sound' });   // tapping plays the preview once
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // only where the browser can vibrate
-    toggleSwitch($('c-vib'), s.vibration, v => s.vibration = v, { labelledBy: 'l-vib' });
+    toggleSwitch($('c-vib'), s.vibration, v => { s.vibration = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-vib' });
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
-    chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
+    chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); });
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
-    toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); }, { labelledBy: 'l-tf' });
-    toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); }, { labelledBy: 'l-ta' });
+    toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
+    toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
     // Multi-switch: each chip on/off
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;

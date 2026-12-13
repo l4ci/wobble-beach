@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 export const deAccount = {
   "account.title": "Konto",
   "account.pill.signedIn": "angemeldet",
@@ -122,4 +123,4 @@ export const deAccount = {
   "referral.offer.bodyNameless": "Nimmst du die Einladung an? Wenn du annimmst, bekommt ihr beide {gold} Gold.",
   "referral.offer.accept": "Annehmen",
   "referral.offer.decline": "Ablehnen",
-} as const;
+} as const satisfies Record<string, Msg>;

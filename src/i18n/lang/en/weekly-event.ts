@@ -1,3 +1,5 @@
+import type { deWeeklyEvent } from '../de/weekly-event';
+import type { Msg } from '../../types';
 export const enWeeklyEvent = {
   'event.standardQuick': 'Standard quick match',
   'event.playNew': 'Play new event',
@@ -18,4 +20,4 @@ export const enWeeklyEvent = {
   "event.formatGolden": "1 set · golden point · maximum 3 contacts",
   "event.speedup": "Speed-up rally: the ball gets faster with each touch",
   "event.jump": "Jump power: {value}×",
-} as const;
+} as const satisfies Record<keyof typeof deWeeklyEvent, Msg>;

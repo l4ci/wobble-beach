@@ -4,10 +4,10 @@ import { fillStroke } from './hat';
 const FILL = '#ffd23f', EDGE = '#1b1b22', RUBBER = '#2a2d3a';
 
 // Coordinates at the mouth anchor (+x = facing side, directed via `facing`): the mouthpiece sits on the mouth opening (x 2.5, y 4),
-// the tube runs back below the cheek and up along it, past behind the rear eye. The mouth stays closed (face.ts).
+// the tube runs back below the cheek and up along it, past behind the rear eye. The mouth stays closed (`mouth: 'closed'`).
 export const snorkel: SkinPart = {
   id: 'snorkel',
-  anchor: 'mouth', swatch: FILL,
+  anchor: 'mouth', swatch: FILL, mouth: 'closed',
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

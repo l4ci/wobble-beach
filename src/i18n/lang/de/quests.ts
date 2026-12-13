@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 export const deQuests = {
   "quests.title": "Quests",
   "quests.openCount": "{n} offene {n|Quest|Quests}",
@@ -98,4 +99,4 @@ export const deQuests = {
   "quests.modifier.huge": "riesiger Ball",
   "quests.modifier.speed": "1,5× Tempo",
   "quests.modifier.touches": "höchstens 2 Kontakte"
-} as const;
+} as const satisfies Record<string, Msg>;

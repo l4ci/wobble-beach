@@ -10,7 +10,6 @@ export const caseDecls = [
   kase('foundation-text', 'row-label', 'body-paragraph'),
   kase('foundation-links', 'external-anchor', 'keyboard-focus'),
   kase('foundation-buttons', 'primary', 'chip', 'native-disabled', 'aria-disabled'),
-  kase('foundation-tabs', 'tab-on', 'tab-off'),
   kase('foundation-icons', 'settings-cog', 'inherited-ink-dark', 'named-mark'),
   kase('foundation-mode-icons', 'bot', 'bots', '2p', 'tournament', 'online', 'ranked', 'career', 'weekly', 'custom'),
   kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),

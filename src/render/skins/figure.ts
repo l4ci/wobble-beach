@@ -29,7 +29,7 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure): void 
   const body = { g, shape: skin.headShape, x, y };
   for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   paintBody(ctx, body, palette, frames.body.facing, bodyStyle);
-  drawFace(ctx, frames['eye-line'], face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.id);
+  drawFace(ctx, frames['eye-line'], face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.mouth);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
 }
 

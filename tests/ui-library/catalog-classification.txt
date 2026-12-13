@@ -69,7 +69,6 @@ foundation-mode-icons per-state-atom
 foundation-motion per-state-atom
 foundation-range-number per-state-atom
 foundation-selection per-state-atom
-foundation-tabs per-state-atom
 foundation-text per-state-atom
 fullscreen-offer per-state-atom
 game-over-awards composition

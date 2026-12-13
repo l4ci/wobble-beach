@@ -13,4 +13,4 @@ import { daData } from './data';
 import { daMeta } from './meta';
 import { daOnline } from './online';
 
-export const da: Record<MsgKey, Msg> = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal };
+export const da = { ...daQuests, ...daCareer, ...daWeeklyEvent, ...daMeta, ...daMenu, ...daScreens, ...daGame, ...daData, ...daOnline, ...daAccount, ...daAdmin, ...daLegal } satisfies Record<MsgKey, Msg>;

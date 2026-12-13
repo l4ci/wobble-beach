@@ -1,13 +1,11 @@
 import { readSafeAreaInsets } from '../dom';
-import { preserveControlPosition, runAfterPick, type ChipOption } from './chips';
+import { preserveControlPosition, type ChipOption } from './chips';
 import { icon } from './icon';
 
 /** `icon` is a decorative drawing before the name, in the control and in the option row (#1204); the name stays the accessible text. */
 export interface DropdownOption<T> { value: T; label: string; disabled?: boolean; icon?: ChipOption<T>['icon'] }
 export interface DropdownOptions {
   labelledBy?: string; ariaLabel?: string; disabled?: boolean;
-  /** Permission-gated owners save and redraw after resolution themselves. */
-  afterPick?: boolean;
   /** Rule editors rebuild after picks; keep their scroll offsets and the picked control focused. */
   preservePosition?: boolean;
 }
@@ -38,7 +36,7 @@ export function dropdownAction(action: DropdownAction): boolean {
  * gamepad actions while a list is open); focus stays on the button. An open list closes by itself when
  * its screen is hidden, its panel starts closing, it is detached, the page scrolls or focus leaves. The list is fixed
  * to the viewport, opens below or above the button, and scrolls when the space is short. A pick calls
- * `onPick` and then runs the chips' after-pick hook (save settings, redraw the view). When any option has an icon, the
+ * `onPick`; the owner saves and redraws through that callback. When any option has an icon, the
  * control and every row show icon and name and the current row carries a check; without icons the markup is plain text.
  */
 export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOption<T>[], value: unknown, onPick: (v: T) => void, opts: DropdownOptions = {}): HTMLButtonElement {
@@ -156,7 +154,7 @@ export function dropdown<const T>(el: HTMLElement, options: readonly DropdownOpt
   function pick(i: number): void {
     const commit = (): void => {
       close(true);
-      mark(i); onPick(options[i].value); if (opts.afterPick !== false) runAfterPick(el);
+      mark(i); onPick(options[i].value);
     };
     if (opts.preservePosition) preserveControlPosition(el, b, commit); else commit();
   }

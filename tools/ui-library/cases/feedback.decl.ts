@@ -25,4 +25,8 @@ export const obligations: readonly Obligation[] = [
   at(`${C}confirm.ts`, 'control:button~ ', 'danger link', ['link', 'cancelled'], ['feedback-danger-link']),
   at(`${C}confirm.ts`, 'control:button~screens.common.cancel', 'danger cancel button', ['box-open', 'cancelled'], ['feedback-danger-link']),
   at(`${C}confirm.ts`, 'control:button~ @2', 'danger final button', ['box-open', 'final-ready'], ['feedback-danger-link']),
+  // #2267: the inline confirm row of each replay (confirmButtons()); the replay screen shows it as replays-list.
+  at(`${C}confirm.ts`, 'control:button.btn', 'inline confirm trigger', ['idle', 'armed-countdown'], ['feedback-confirm']),
+  at(`${C}confirm.ts`, 'control:button.btn@2', 'inline confirm cancel button', ['armed-countdown', 'confirm-ready'], ['feedback-confirm']),
+  at(`${C}confirm.ts`, 'control:button.btn@3', 'inline confirm final button', ['armed-countdown', 'confirm-ready'], ['feedback-confirm']),
 ];

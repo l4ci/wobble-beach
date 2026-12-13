@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
@@ -46,16 +47,7 @@ const HTML = `<div id="m-sub" class="xhost" hidden>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
 
-export const MODE_SELECT_DEF: ScreenDef = {
-  id: 'm-sub', group: 'menu',
-  // One-shot return focus (`data-return-focus`): the button that left this screen for a search, the lobby or the leaderboard. `primary` consumes it; the first tile is the fallback.
-  primary: root => {
-    const id = root.dataset.returnFocus;
-    delete root.dataset.returnFocus;
-    const firstTile = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].find(tile => !tile.hidden && !tile.disabled);
-    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? firstTile ?? null;
-  },
-};
+export const MODE_SELECT_DEF: ScreenDef = screenDef('m-sub');
 
 export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */

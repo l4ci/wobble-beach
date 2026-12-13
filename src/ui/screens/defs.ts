@@ -1,18 +1,44 @@
 import type { ScreenDef } from '../router';
+import { screenMeta, type PrimaryResolver, type ScreenId } from '../../config/screens';
+
+const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLElement | null> = {
+  // One-shot focus on return to Play; consume it before falling back to the first enabled tile.
+  'mode-select': root => {
+    const id = root.dataset.returnFocus;
+    delete root.dataset.returnFocus;
+    const firstTile = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].find(tile => !tile.hidden && !tile.disabled);
+    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? firstTile ?? null;
+  },
+  onboarding: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
+  career: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>(`#${screenMeta('m-career').backButton}`),
+};
+
+/** Adapt the browser-free identity record to the router without loading a screen module. */
+export function screenDef(id: ScreenId): ScreenDef {
+  const meta = screenMeta(id), target = meta.primary;
+  let primary: ScreenDef['primary'];
+  if (typeof target === 'string') primary = target;
+  else if (target) primary = 'back' in target ? meta.backButton : primaryResolvers[target.resolve];
+  return {
+    id, group: meta.group,
+    ...(primary ? { primary } : {}),
+    ...(meta.backResolver ? { back: (root: HTMLElement) => root.querySelector<HTMLElement>('#ob-profile:not([hidden]) #ob-back, #ob-loginview:not([hidden]) #ob-login-back') } : {}),
+  };
+}
 
 /**
  * Router entries of the screens fetched when first opened (#1878): the wiring registers them at boot, in precedence
  * order, without loading their modules. Each screen module re-exports its own.
  */
-export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
-export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'admin-back' };
-export const LEADERBOARD_DEF: ScreenDef = { id: 'm-leaderboard', group: 'menu', primary: 'lb-back' };
-export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };
-export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
-export const REPLAY_VIEWER_DEF: ScreenDef = { id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' };
-export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };
-export const QUESTS_DEF: ScreenDef = { id: 'm-quests-screen', group: 'menu', primary: 'quest-close' };
-export const CAREER_DEF: ScreenDef = { id: 'm-career', group: 'menu', primary: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>('#career-back') };
-export const PLAYER_DEF: ScreenDef = { id: 'm-player', group: 'menu', primary: 'pl-back' };
-export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };
-export const OWN_PROFILE_DEF: ScreenDef = { id: 'm-me', group: 'menu', primary: 'me-edit' };
+export const INVENTORY_DEF: ScreenDef = screenDef('m-inventory');
+export const ADMIN_DEF: ScreenDef = screenDef('m-admin');
+export const LEADERBOARD_DEF: ScreenDef = screenDef('m-leaderboard');
+export const STATS_DEF: ScreenDef = screenDef('m-stats');
+export const REPLAYS_DEF: ScreenDef = screenDef('m-replays');
+export const REPLAY_VIEWER_DEF: ScreenDef = screenDef('m-replay-viewer');
+export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
+export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');
+export const CAREER_DEF: ScreenDef = screenDef('m-career');
+export const PLAYER_DEF: ScreenDef = screenDef('m-player');
+export const NEWS_DEF: ScreenDef = screenDef('m-news');
+export const OWN_PROFILE_DEF: ScreenDef = screenDef('m-me');

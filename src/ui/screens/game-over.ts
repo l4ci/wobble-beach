@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { GameMode } from '../../config/rules';
 import type { MatchOverview, MatchScore, SessionQuery, SessionView, UiActions } from '../context';
 import type { ScreenHandle } from './types';
@@ -129,7 +130,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) focusIn(back);
     else (document.activeElement as HTMLElement | null)?.blur();
   }
-  const def = { id: 'gameover' as const, group: 'overlay' as const };
+  const def = screenDef('gameover');
   return {
     el, def,
     /** Called per frame: derive visibility from phase/mode; rebuild ribbon, set score and buttons only on change. */

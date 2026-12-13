@@ -28,9 +28,9 @@ export const icingoutfit: SkinPart = {
   },
 };
 
-/** A piped U-shaped smile. drawFace omits its default mouth while this item is worn. */
+/** A piped U-shaped smile. It replaces the expression mouth (`mouth: 'hidden'`). */
 export const icingsmile: SkinPart = {
-  id: 'icingsmile', anchor: 'mouth', swatch: ICING,
+  id: 'icingsmile', anchor: 'mouth', swatch: ICING, mouth: 'hidden',
   draw(ctx, f) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

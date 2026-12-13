@@ -4,7 +4,6 @@ import type { Profile } from '../../../src/config/types';
 import { createAppState } from '../../../src/game/state';
 import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
-import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 
@@ -54,7 +53,7 @@ function setupDom() {
   return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
 }
 
-afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 
 const owner = (): Profile => ({

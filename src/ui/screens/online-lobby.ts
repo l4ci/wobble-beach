@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -31,7 +32,7 @@ const HTML = `<div id="m-online" class="cv" hidden>
     </div>
   </div>`;
 
-export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-create' };
+export const ONLINE_LOBBY_DEF: ScreenDef = screenDef('m-online');
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {
@@ -71,12 +72,12 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
       button.classList.toggle('on', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
-    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
-    dropdown($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; }, { ariaLabel: t('menu.setup.sets') });
+    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; render(); });
+    dropdown($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; render(); }, { ariaLabel: t('menu.setup.sets') });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
-    if (custom.on) renderCustomRuleControls('olcu-', custom, false);
+    if (custom.on) renderCustomRuleControls('olcu-', custom, false, render);
     if (focusHost) $(focusHost).querySelector<HTMLElement>('[role=combobox]')?.focus({ preventScroll: true });
   }
 

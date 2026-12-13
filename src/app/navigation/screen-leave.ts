@@ -1,12 +1,12 @@
-import type { ScreenId } from '../../config/screens';
+import { screenPath, type ScreenId } from '../../config/screens';
 
 /**
  * Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. The leaderboard and a
  * player profile opened from it (#2325) keep the profile open underneath.
  */
-export const playerPath = (path: string): boolean => path.startsWith('/profile') || path === '/account' || path === '/leaderboard' || path.startsWith('/p/');
+export const playerPath = (path: string): boolean => path.startsWith('/profile') || path === '/account' || path === screenPath('m-leaderboard') || path.startsWith('/p/');
 /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto and invite tabs. */
-export const editorPath = (path: string): boolean => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
+export const editorPath = (path: string): boolean => path === screenPath('m-settings') || path === '/account' || path === '/profile' || path === '/profile/account' || path === '/profile/invite';
 
 export interface ScreenLeaveDeps {
   /** `close` is the viewer's own close step (player, loading state), without its return to the library. */
@@ -45,7 +45,7 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     {
       // A player name in the viewer opens that public profile over the paused replay (#2373): it stays until the way leads elsewhere.
       screen: 'm-replay-viewer',
-      route: (previous, path) => (previous === 'm-replay-viewer' || (previous === 'm-player' && d.replay.open())) && path !== '/replays/view' && !path.startsWith('/p/'),
+      route: (previous, path) => (previous === 'm-replay-viewer' || (previous === 'm-player' && d.replay.open())) && path !== screenPath('m-replay-viewer') && !path.startsWith('/p/'),
       show: next => next !== 'm-replay-viewer' && next !== 'm-player' && d.replay.open(),
       leave: () => d.replay.close(),
     },
@@ -71,7 +71,7 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     },
     {
       screen: 'm-inventory',
-      route: (previous, path) => previous === 'm-inventory' && path !== '/inventory' && path !== '/shop',
+      route: (previous, path) => previous === 'm-inventory' && path !== screenPath('m-inventory') && path !== '/shop',
       show: () => false,
       leave: () => d.inventory.close(),
     },

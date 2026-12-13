@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { ruleLabel } from '../components/rule-icons';
 import { icon } from '../components/icon';
 import type { ChipOption } from '../components/chips';
@@ -35,7 +36,7 @@ export function pauseMainLabel(phase: string, mode: GameMode): string {
   return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');
 }
 
-export const PAUSE_DEF: ScreenDef = { id: 'm-pause', group: 'menu', primary: 'p-resume' };
+export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
 
 export function overviewHtml(view: MatchOverview): string {
   const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${paletteFor(p.color).base}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);

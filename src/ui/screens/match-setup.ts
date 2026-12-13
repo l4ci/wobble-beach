@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { dropdown } from '../components/dropdown';
 import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
@@ -70,7 +71,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     ${closeButton('m-back', 'menu.back')}
   </div>`;
 
-export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
+export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MatchSetupPorts extends DevicePorts {
@@ -89,6 +90,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
   const el = insertCard(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   const input = (id: string) => $<HTMLInputElement>(id);
+
+  const saveAndRender = (): void => { a.saveSettings(); renderStep2(); };
 
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
 
@@ -134,15 +137,15 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     // Custom mode (local co-op and bot); in a tournament match the rules of the run, locked
     const custom = s.custom, rules = runRules ?? custom;
     $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => custom.on = v, rulesLocked);
+    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => { custom.on = v; saveAndRender(); }, rulesLocked);
     const cuOn = layout.customRows;
     $('rules-cu-').hidden = !cuOn;
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
-    if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked);
-    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
-    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
+    if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked, saveAndRender);
+    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => { s.setsMode = v; saveAndRender(); }, locked);
+    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); }, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
-    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => s.level = v, locked);
+    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => { s.level = v; saveAndRender(); }, locked);
     // Input rows: only in a tournament match (in co-op they sit in the slots, vs bot in the profile settings)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs bot: device and player come from profile/settings
@@ -165,20 +168,20 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
       for (let i = 0; i < 2; i++) {
         const p = ctx.query.profileAt(i);
         const devices = deviceOptions(ctx, i);
-        const pickDevice = (v: typeof s.devs[number]): void => { if (canAssignInput(v, s.devs[1 - i], inputEnv())) s.devs[i] = v; };
+        const pickDevice = (v: typeof s.devs[number]): void => { if (canAssignInput(v, s.devs[1 - i], inputEnv())) s.devs[i] = v; saveAndRender(); };
         box.appendChild(renderSlot({
           label: t('menu.playerN', { n: i + 1 }), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
           onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); },
           name: s.playerNames[i], onName: v => { if (v) { s.playerNames[i] = v; a.saveSettings(); } }, onRnd: () => { s.playerNames[i] = randomName(Math.random); a.saveSettings(); renderStep2(); },
           colors: colorOptions(pool, i ? s.playerColor : s.botColorChoice), color: i ? s.botColorChoice : s.playerColor,
-          onColor: v => { if (i) s.botColorChoice = v; else s.playerColor = v; a.applyColors(false); },
+          onColor: v => { if (i) s.botColorChoice = v; else s.playerColor = v; a.applyColors(false); saveAndRender(); },
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
             s.coopProf[i] = v; const q = ctx.query.profileById(v);
             s.devs[i] = ctx.query.inputSelection(q?.id ?? null)[0];
             [s.devs[0], s.devs[1]] = effectivePairing(s.devs[0], s.devs[1], ctx.query.tiltDenied, inputEnv());
-            a.applyCoopProfiles(); a.applyColors(false);
+            a.applyCoopProfiles(); a.applyColors(false); saveAndRender();
           },
           devOpts: devices, device: s.devs[i],
           onDevice: pickDevice,
@@ -215,8 +218,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('c-col2').parentElement!.style.display = layout.colorRow2 ? '' : 'none';     // row of player 2 / bot
     $('c-col1').parentElement!.parentElement!.style.display = layout.colorSection ? '' : 'none';   // the whole colours section (co-op: in the slots)
     $('m-step2').style.display = '';
-    chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
-    chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
+    chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); saveAndRender(); });
+    chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); saveAndRender(); });
     const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv() });
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));

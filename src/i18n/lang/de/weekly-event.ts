@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 export const deWeeklyEvent = {
   'event.standardQuick': 'Standard-Schnellsuche',
   'event.playNew': 'Neues Event spielen',
@@ -18,4 +19,4 @@ export const deWeeklyEvent = {
   "event.formatGolden": "1 Satz · Golden Point · höchstens 3 Kontakte",
   "event.speedup": "Rallye-Tempo: Der Ball wird mit jeder Berührung schneller",
   "event.jump": "Sprungkraft: {value}×",
-} as const;
+} as const satisfies Record<string, Msg>;

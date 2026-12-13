@@ -42,8 +42,8 @@ export const QUEST_ICON_NAMES = Object.keys(QUEST_ICONS) as (keyof typeof QUEST_
 export const STAT_ICON_NAMES = STAT_ICON_IDS.map(id => id.slice('stat:'.length));
 export const STAT_NAMES = STAT_IDS;
 export const STAT_GROUP_NAMES = Object.keys(STAT_GROUP_ICON) as (keyof typeof STAT_GROUP_ICON)[];
-export const ICON_SHEET_SURFACES = ['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day', 'night'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
-export const ICON_SHEET_STATES = ['night-panel', 'night-text', 'night-chip', ...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
+export const ICON_SHEET_SURFACES = ['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
+export const ICON_SHEET_STATES = [...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 /** Path prefixes and shared component files the group obligation lists name their sources with. */
 export const U = 'src/ui/screens/', C = 'src/ui/components/';
 export const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
@@ -82,7 +82,6 @@ export const obligations: readonly Obligation[] = [
   ...['shown', 'covered', 'closed'].map(state => exclusion(`src/ui/contracts/leaderboard.ts#state:LeaderboardScreenState.${state}`, 'Where the open leaderboard screen is, read by the leaderboard service on every background reload (#1438); it only decides whether the reload runs, skips or ends. It has no markup: the screen renders the same view in every state.')),
   ...['profile', 'play', 'direct'].map(from => exclusion(`src/ui/context.ts#state:LeaderboardFrom.${from}`, 'Opener remembered by the leaderboard screen; it only selects where Back returns (closeParent and the direct-entry fallback). The leaderboard markup is identical for every opener.')),
   ...['step1', 'step2', 'tour', 'card'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
-  ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
   ...['5', '10', '15', '21', '25'].map(target => exclusion(`src/data/economy.ts#registry:SET_EXTRA_BY_TARGET.${target}`, 'Gold bonus per set target read by profile/economy.ts setExtraFor(); the UI renders only the computed award totals of the game-over screen, never this table.')),
   ...['cap:gold', 'wizard:gold', 'crown:gold'].map(id => exclusion(`src/data/level-rewards.ts#registry:LEGACY_MILESTONE_LEVELS.${id}`, 'Historical ownership threshold read only by storage/save-sanity.ts and the server economy fence; it retains old hats without rendering a level or granting a new reward. The current item levels are shown by registry-items; storage/save-sanity and server economy-fence tests cover the original ownership bounds.')),

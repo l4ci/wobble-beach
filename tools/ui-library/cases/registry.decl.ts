@@ -20,7 +20,8 @@ const RECORDS = 'src/data/cosmetic-records.ts';
 export const obligations: readonly Obligation[] = [
   ...ACHIEVEMENTS.map(id => at('src/render/icons/achievement-registry.ts', `registry:GLYPH_OF.${id}`, 'achievement drawing identity', [id], ['registry-achievements'])),
   at(`${C}device-icons.ts`, 'ui-module', 'component module', ['mouse'], ['registry-devices']),
-  ...members('src/data/colors.ts', ['registry:COLORS.*', 'registry:PALETTES.*', 'state:ColorName.*'], COLORS, 'colour', 'registry-colors'),
+  // COLORS and ColorName derive from PALETTES and an internal order list (#2260); PALETTES is the one scanned table.
+  ...members('src/data/colors.ts', ['registry:PALETTES.*'], COLORS, 'colour', 'registry-colors'),
   ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
   ...members('src/data/countries.ts', ['registry:COUNTRY_CODES.*'], COUNTRIES, 'country', 'registry-countries'),
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),

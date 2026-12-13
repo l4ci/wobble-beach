@@ -13,4 +13,4 @@ import { plData } from './data';
 import { plMeta } from './meta';
 import { plOnline } from './online';
 
-export const pl: Record<MsgKey, Msg> = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal };
+export const pl = { ...plQuests, ...plCareer, ...plWeeklyEvent, ...plMeta, ...plMenu, ...plScreens, ...plGame, ...plData, ...plOnline, ...plAccount, ...plAdmin, ...plLegal } satisfies Record<MsgKey, Msg>;

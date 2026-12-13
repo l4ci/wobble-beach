@@ -12,4 +12,4 @@ import { itGame } from './game';
 import { itData } from './data';
 import { itMeta } from './meta';
 import { itOnline } from './online';
-export const it: Record<MsgKey, Msg> = { ...itQuests, ...itCareer, ...itWeeklyEvent, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal };
+export const it = { ...itQuests, ...itCareer, ...itWeeklyEvent, ...itMeta, ...itMenu, ...itScreens, ...itGame, ...itData, ...itOnline, ...itAccount, ...itAdmin, ...itLegal } satisfies Record<MsgKey, Msg>;

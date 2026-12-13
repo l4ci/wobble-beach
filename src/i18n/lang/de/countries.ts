@@ -1,4 +1,5 @@
 // Country names (keys `country.<Code>`): own file so `data/countries.ts` can read them without the whole table.
+import type { Msg } from '../../types';
 export const deCountries = {
   'country.DE': 'Deutschland',
   'country.AT': 'Österreich',
@@ -34,4 +35,4 @@ export const deCountries = {
   'country.NZ': 'Neuseeland',
   'country.ZA': 'Südafrika',
   'country.XX': 'Keine Angabe',
-} as const;
+} as const satisfies Record<string, Msg>;

@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 /** Online match: lobby, waiting/status view, pause hint, game end and the error texts. */
 export const deOnline = {
   // ----- Lobby -----
@@ -123,4 +124,4 @@ export const deOnline = {
   'online.msg.desync': 'Die Spielstände weichen ab (Tick {tick}). Das Match wurde beendet.',
   "online.rule.time": "Zeitlimit {n} s",
   "online.rule.jump": "Sprungkraft ×{n}",
-} as const;
+} as const satisfies Record<string, Msg>;

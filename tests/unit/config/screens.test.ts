@@ -11,6 +11,26 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'm-player', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
 
 describe('screen registry', () => {
+  it('declares route, Back and primary focus together, including screens whose primary differs from Back', () => {
+    expect(screenMeta('m-replay-viewer')).toMatchObject({
+      path: '/replays/view', backButton: 'replay-close', group: 'menu', primary: 'replay-toggle',
+    });
+    expect(screenMeta('m-me')).toMatchObject({
+      path: '/me', backButton: 'me-back', group: 'menu', primary: 'me-edit',
+    });
+    expect(screenMeta('online-pause')).toMatchObject({ group: 'overlay', primary: null });
+    expect(screenMeta('tour')).toMatchObject({ backButton: 't-abort', directBack: true, primary: 't-go' });
+  });
+  it('declares every dynamic route strategy on its screen', () => {
+    const routes = Object.fromEntries(SCREEN_IDS.flatMap(id => {
+      const meta = screenMeta(id);
+      return 'route' in meta ? [[id, meta.route]] : [];
+    }));
+    expect(routes).toEqual({
+      'm-step2': 'mode', 'm-profile': 'profile', 'm-stats': 'stats', 'm-pause': 'pause',
+      'm-notfound': 'missing', 'm-news': 'news', 'm-player': 'player',
+    });
+  });
   it('gives every screen a unique static path or lists it as routeless', () => {
     const paths = SCREEN_IDS.map(id => screenMeta(id).path).filter((p): p is string => p !== undefined);
     expect(new Set(paths).size).toBe(paths.length);
@@ -18,8 +38,12 @@ describe('screen registry', () => {
   });
   it('has exactly the screens that the UI registers with the router', () => {
     const dir = join(root, 'src/ui/screens');
-    const defined = readdirSync(dir).flatMap(f => [...readFileSync(join(dir, f), 'utf8').matchAll(/\bid: '([\w-]+)'(?: as const)?, group:/g)].map(m => m[1])).sort();
+    const sources = readdirSync(dir).map(f => readFileSync(join(dir, f), 'utf8'));
+    // Missing, duplicate or unknown entries disagree with the complete registry. A raw definition
+    // could override its canonical controls, so all production definitions use the adapter.
+    const defined = sources.flatMap(source => [...source.matchAll(/\bscreenDef\('([\w-]+)'\)/g)].map(m => m[1])).sort();
     expect(defined).toEqual([...SCREEN_IDS].sort());
+    expect(sources.flatMap(source => [...source.matchAll(/\bid: '([\w-]+)'(?: as const)?, group:/g)].map(m => m[1]))).toEqual([]);
   });
   it('keeps the settings origin type in step with the toolbar flag', () => {
     const origins: SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];

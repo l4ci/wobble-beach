@@ -5,8 +5,7 @@ import { COMPLETE_LANGS, LANGUAGES } from '../../../src/i18n/registry';
 import { languageChoiceLabel, t } from '../../../src/i18n';
 import type { TextKey } from '../../../src/i18n';
 import { keyLabel } from '../../../src/config/binding-labels';
-import type { BindSet, KeyAction } from '../../../src/config/bindings';
-import type { BindingEditorModel } from '../../../src/ui/components/binding-editor';
+import type { BindSet } from '../../../src/config/bindings';
 import { specimen } from '../scaffold';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
@@ -66,8 +65,8 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots. Bindings: real key capture in the frame (Escape cancels), the save always succeeds, no pad (the gamepad set is locked).',
   async mount(fixture) {
-    const [{ mountSettings }, { mountAppControls }, { settingsFixture, settingsBindings }, { configureChips }] = await Promise.all([
-      import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/chips'),
+    const [{ mountSettings }, { mountAppControls }, { settingsFixture, settingsBindings }] = await Promise.all([
+      import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
     ]);
     const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'locale-review' || variant === 'purist' ? 'default' : variant);
     if (variant === 'purist') model.ctx.session.purist = true;   // Purist: the Gimmicks switch shows off and disabled
@@ -86,7 +85,6 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     const settings = mountSettings(fixture.card, { ...model.ctx, languageChoices }, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
-    configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); settings.render(); } });
     const toolbar = mountAppControls(document.body, model.ctx);
     toolbar.update({ visible: true });
     settings.show(variant === 'paused-participants'
@@ -120,15 +118,16 @@ const BINDING_STATES = [
 const settingsInputBindings: LibraryCase = {
   ...decl('settings-input-bindings'), group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 420,
   title: 'Settings · input bindings · every state',
-  description: 'Real mountBindingEditor() from the production factory and controls.css, one frame per state; the game shows it in Settings → Input (case settings-default, state tab-input-bindings) with the real owner. The fixture holds the model and answers the editor actions: a row starts capture, Cancel, Swap and Reset change the fixture model and redraw. States: '
+  description: 'The production owner mountSettingsBindings() with the real mountBindingEditor() and controls.css, one frame per state; the game shows it in Settings → Input (case settings-default, state tab-input-bindings). Each frame reaches its state through the real editor (set tab, row, key press, Reset); the fixture supplies only the session table, the pad state and a save that can fail. States: '
     + BINDING_STATES.map(([state, note]) => `${state} (${note})`).join('; ') + '.',
   sources: [
+    { file: 'src/ui/screens/settings-bindings.ts', symbol: 'mountSettingsBindings', selector: '.bind-editor' },
     { file: 'src/ui/components/binding-editor.ts', symbol: 'mountBindingEditor', selector: '.bind-editor' },
     { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.bind-editor .tabrow' },
     { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
   ],
 
-  capabilities: 'Native button keyboard and pointer. The fixture supplies the view model and safe action ports; real key and gamepad capture run in the Settings case (settings-default).',
+  capabilities: 'Native button keyboard and pointer. Real key capture, scoped to each state cell: a capturing row takes only keys pressed inside its cell (Escape cancels). A cell never gets `blur`, so a lost window focus neither cancels the capture nor forgets swallowed key releases. Fixture ports: one session table per cell, a fixed pad state, pad capture never reports a button, the not-saved cell fails its first save. The full Settings screen captures on the window in settings-default.',
   expectations: [
     ...BINDING_STATES.map(([state]): StateExpectation => ({
       // `also` keeps every part of the editor in the isolated state frame, whichever inner element another expectation reads.
@@ -160,48 +159,53 @@ const settingsInputBindings: LibraryCase = {
     { state: 'pad-focus', selector: '[data-state="pad-focus"] .bind-row[data-focus-id="row:left"]', focused: true, act: () => focusRow('pad-focus', 'left') },
   ],
   async mount({ card, emit }) {
-    const [{ mountBindingEditor }, { cloneBindings, DEFAULT_BINDINGS }, { conflictsOf, swapBinding }, { loadLang }] = await Promise.all([
-      import('../../../src/ui/components/binding-editor'), import('../../../src/config/bindings'), import('../../../src/profile/bindings-rules'), import('../../../src/i18n'),
+    const [{ mountSettingsBindings }, { cloneBindings, DEFAULT_BINDINGS }, { loadLang }] = await Promise.all([
+      import('../../../src/ui/screens/settings-bindings'), import('../../../src/config/bindings'), import('../../../src/i18n'),
     ]);
     await Promise.all([loadLang('de'), loadLang('en')]);
-    const root = specimen(card, 'mountBindingEditor()');
+    const root = specimen(card, 'mountSettingsBindings()');
     const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '28px', padding: '12px' });
     root.append(grid);
-    const add = (state: string, init: Partial<BindingEditorModel> & { set: BindSet }): void => {
+    const click = (cell: HTMLElement, selector: string): void => cell.querySelector<HTMLButtonElement>(selector)!.click();
+    const row = (action: string) => (cell: HTMLElement): void => click(cell, `[data-focus-id="row:${action}"]`);
+    /** A key pressed in the cell while its row captures: the owner takes the press and swallows the release. */
+    const press = (code: string) => (cell: HTMLElement): void => { for (const type of ['keydown', 'keyup'] as const) cell.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
+    /**
+     * The production owner per state, with fixture ports: its own session table, a pad state, a save that can fail.
+     * `steps` reach the state through the real editor (set tab, row, key, Reset) like a player would. A capture listens
+     * on its own cell, not the window: it takes only keys pressed in that cell, so the frame keeps its keyboard.
+     */
+    const add = (state: string, set: BindSet, steps: ((cell: HTMLElement) => void)[] = [], { pad = { connected: true, standard: true }, failedSaves = 0 } = {}): void => {
       const cell = document.createElement('div'); cell.dataset.state = state;
       Object.assign(cell.style, { flex: '1 1 300px', maxWidth: '520px', minWidth: '0' });
       const host = document.createElement('div'); cell.append(host); grid.append(cell);
-      const model: BindingEditorModel = { bindings: cloneBindings(DEFAULT_BINDINGS), pad: { connected: true, standard: true }, phase: { kind: 'idle' }, ...init };
-      // The fixture is the owner of the state: it answers each action the way the Settings screen will, minus real input.
-      let editor: ReturnType<typeof mountBindingEditor>;
-      const go = (next: Partial<BindingEditorModel>, event: string): void => { Object.assign(model, next); emit({ name: `binding.${event}` }); editor.update(model); };
-      editor = mountBindingEditor(host, model, {
-        selectSet: set => go({ set, phase: { kind: 'idle' } }, 'select-set'),
-        startCapture: action => go({ phase: { kind: 'capture', action } }, 'capture'),
-        cancel: () => go({ phase: { kind: 'idle' } }, 'cancel'),
-        swap: () => { const ph = model.phase; if (ph.kind === 'conflict' && ph.swap) go({ bindings: ph.swap, phase: { kind: 'idle' } }, 'swap'); },
-        requestReset: () => go({ phase: { kind: 'reset-confirm' } }, 'reset-request'),
-        confirmReset: () => go({ bindings: cloneBindings(DEFAULT_BINDINGS), phase: { kind: 'idle' } }, 'reset'),
-        retry: () => go({ phase: { kind: 'idle' } }, 'retry'),
-      });
+      const session = { bindings: cloneBindings(DEFAULT_BINDINGS) };
+      let fails = failedSaves;
+      mountSettingsBindings(host, {
+        session,
+        actions: { saveBindings: async next => { session.bindings = next; emit({ name: 'binding.save' }); if (fails > 0) { fails--; return false; } return true; } },
+        bindingPad: { capture: () => { emit({ name: 'binding.pad-capture' }); return () => {}; }, state: () => pad },
+      }, () => true, () => emit({ name: 'binding.changed' }), cell);
+      if (set !== 'wasd') click(cell, `[role=tab][data-tab="${set}"]`);
+      for (const step of steps) step(cell);
     };
-    const b = cloneBindings(DEFAULT_BINDINGS);
-    const conflict = (set: BindSet, action: KeyAction, value: string): BindingEditorModel['phase'] =>
-      ({ kind: 'conflict', action, value, owners: conflictsOf(b, set, action, value), swap: swapBinding(b, set, action, value) });
-    add('default', { set: 'wasd' });
-    add('arrows', { set: 'arrows' });
-    add('pad-connected', { set: 'pad' });
-    add('pad-disconnected', { set: 'pad', pad: { connected: false, standard: true } });
-    add('pad-nonstandard', { set: 'pad', pad: { connected: true, standard: false } });
-    add('capture-key', { set: 'wasd', phase: { kind: 'capture', action: 'jump' } });
-    add('capture-pad', { set: 'pad', phase: { kind: 'capture', action: 'jump' } });
-    add('conflict', { set: 'wasd', phase: conflict('wasd', 'left', 'KeyD') });
-    add('conflict-multi', { set: 'arrows', phase: conflict('arrows', 'jump', 'KeyW') });
-    add('reserved', { set: 'wasd', phase: { kind: 'reserved', action: 'jump', value: 'Tab' } });
-    add('reset-confirm', { set: 'wasd', phase: { kind: 'reset-confirm' } });
-    add('not-saved', { set: 'wasd', phase: { kind: 'not-saved' } });
-    add('keyboard-focus', { set: 'wasd' });
-    add('pad-focus', { set: 'pad' });
+    add('default', 'wasd');
+    add('arrows', 'arrows');
+    add('pad-connected', 'pad');
+    add('pad-disconnected', 'pad', [], { pad: { connected: false, standard: true } });
+    add('pad-nonstandard', 'pad', [], { pad: { connected: true, standard: false } });
+    add('capture-key', 'wasd', [row('jump')]);
+    add('capture-pad', 'pad', [row('jump')]);
+    add('conflict', 'wasd', [row('left'), press('KeyD')]);
+    add('conflict-multi', 'arrows', [row('jump'), press('KeyW')]);
+    add('reserved', 'wasd', [row('jump'), press('Tab')]);
+    add('reset-confirm', 'wasd', [cell => click(cell, '[data-focus-id="reset"]')]);
+    // The first save fails, as when storage is full; Retry saves again and succeeds.
+    add('not-saved', 'wasd', [cell => click(cell, '[data-focus-id="reset"]'), cell => click(cell, '[data-focus-id="reset-go"]')], { failedSaves: 1 });
+    add('keyboard-focus', 'wasd');
+    add('pad-focus', 'pad');
+    // The owner reports a failed save after the save promise settles.
+    await new Promise(resolve => setTimeout(resolve));
   },
 };
 function focusRow(state: string, action: string): void {

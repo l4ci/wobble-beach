@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { eventRuleInputs } from '../../config/weekly-event';
 import { formatRating, formatSeconds } from '../../config/display-format';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
@@ -170,7 +171,7 @@ const HTML = `<div id="m-online-status" class="cv" hidden>
     </div>
   </div>`;
 
-export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'menu', primary: 'os-back' };
+export const ONLINE_STATUS_DEF: ScreenDef = screenDef('m-online-status');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineStatusPorts {

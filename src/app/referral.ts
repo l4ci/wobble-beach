@@ -1,10 +1,14 @@
 import { ROUTES, isReferralCode, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared/protocol';
 import type { AccountRequests } from './account-request';
+import type { ReferralOfferUi, ReferralOfferView } from '../ui/contracts/referral-offer';
+import type { ReferralUi, ReferralView } from '../ui/contracts/referral';
 
 /**
  * Invite friends (#1703), client side. An invite link `/?ref=<code>` is taken off the address at boot and kept locally until
  * the guest device has handed it to the server (`PUT /v4/referral/pending`); the server then owns it. Kept apart from the
- * match invite (`?room=`, `net/invite.ts`) on purpose: nothing here reads or writes `room`.
+ * match invite (`?room=`, `net/invite.ts`) on purpose: nothing here reads or writes `room`. The module holds all referral
+ * logic of the app: the link and its intake, the account reads, the invite question (`createReferralOffer`) and the invite
+ * tab's view with the reward toast (`createReferralUi`).
  */
 
 /** The locally kept code of an invite link and when it was taken (the injected clock). */
@@ -144,4 +148,109 @@ export async function readReferralInvitation(api: Pick<AccountRequests, 'send'> 
   } catch {
     return null;
   }
+}
+
+export interface ReferralOfferDeps {
+  /** The invite link's code taken off the address at boot; it lives in memory only until the player answers. */
+  code: string | null;
+  /** A code the intake already keeps (`pending`) wins, so the link asks nothing. */
+  intake: Pick<ReferralIntake, 'capture' | 'flush' | 'pending'>;
+  /** True while no account is signed in (`identity.view.session === null`). */
+  guest(): boolean;
+  /** The inviter's name and the gold (`readReferralInvitation`); null for an unknown code, offline or without an API. */
+  read(code: string): Promise<ReferralInvitationReply | null>;
+}
+
+export interface ReferralOffer extends ReferralOfferUi {
+  /** After the cloud start: flushes a kept code as before, then asks a guest about the link's code. Runs once. */
+  start(): Promise<void>;
+}
+
+/**
+ * Ask first (#1806): an invite link's code is stored (local storage, then the server) only after the player accepts. A
+ * decline, no answer, a signed-in player, a code already kept or an unreadable invitation drop the code without a trace.
+ */
+export function createReferralOffer(deps: ReferralOfferDeps): ReferralOffer {
+  let link = deps.code;
+  let code: string | null = null;
+  let offer: ReferralOfferView | null = null;
+  const listeners = new Set<() => void>();
+  const changed = (): void => { for (const fn of listeners) fn(); };
+  function clear(): string | null {
+    const was = code;
+    code = null;
+    if (offer) { offer = null; changed(); }
+    return was;
+  }
+  return {
+    get offer() { return offer; },
+    async start() {
+      const taken = link;
+      link = null;
+      const kept = deps.intake.pending();
+      void deps.intake.flush();
+      if (!taken || kept || !deps.guest()) return;
+      const reply = await deps.read(taken);
+      if (!reply || !deps.guest()) return;
+      code = taken;
+      offer = { name: reply.name, gold: reply.gold };
+      changed();
+    },
+    accept() {
+      const accepted = clear();
+      if (!accepted) return;
+      deps.intake.capture(accepted);
+      void deps.intake.flush();
+    },
+    decline() { clear(); },
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+
+export interface ReferralUiDeps {
+  /** `createReferrals`: read the invitations, mark the paid ones seen. */
+  referrals: { read(): Promise<ReferralsReply | null>; seen(): Promise<boolean> };
+  /** The view changed: the open invite tab repaints. */
+  changed(): void;
+  /** The reward toast may show (#1703): not in Purist. */
+  shown(): boolean;
+  /** Shows the reward toast for `unseen` paid invitations. */
+  reward(unseen: number): void;
+}
+
+export interface ReferralUiService extends ReferralUi {
+  /** A signed-in visit: reads the invitations and, outside Purist, announces paid ones not seen yet and marks them seen. */
+  visit(): Promise<void>;
+  /** The account changed: the shown invitations go, and reads of the previous account are dropped. */
+  reset(): void;
+}
+
+/**
+ * Invite friends (#1703), app side: the invite tab's view and the reward toast at the next visit. In Purist the toast waits:
+ * the payouts stay unseen, so the next visit outside Purist announces them.
+ */
+export function createReferralUi(d: ReferralUiDeps): ReferralUiService {
+  let view: ReferralView = { status: 'loading', reply: null };
+  let generation = 0;
+  const set = (next: ReferralView): void => { view = next; d.changed(); };
+  /** One read; `undefined` when the account changed meanwhile (the reply belongs to the previous account). */
+  async function read(): Promise<ReferralsReply | null | undefined> {
+    const at = generation;
+    set({ status: 'loading', reply: view.reply });
+    const reply = await d.referrals.read();
+    if (at !== generation) return undefined;
+    set(reply ? { status: 'ready', reply } : { status: 'error', reply: view.reply });
+    return reply;
+  }
+  return {
+    view: () => view,
+    async refresh() { await read(); },
+    async visit() {
+      const reply = await read();
+      if (!reply || reply.unseen === 0 || !d.shown()) return;
+      d.reward(reply.unseen);
+      await d.referrals.seen();
+    },
+    reset() { generation++; set({ status: 'loading', reply: null }); },
+  };
 }
