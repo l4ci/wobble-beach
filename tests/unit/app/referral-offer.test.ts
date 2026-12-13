@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createReferralOffer } from '../../../src/app/referral-offer';
 import type { AccountRequests } from '../../../src/app/account-request';
-import { createReferralIntake } from '../../../src/app/referral';
+import { createReferralIntake, createReferralOffer } from '../../../src/app/referral';
 
 const CODE = 'ABCD2345', OTHER = 'WXYZ6789', KEY = 'bv.referral.v1';
 
