@@ -2,8 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { bootAssetBrowser } from './asset-boot.mjs';
 import { itemImageFilename } from './item-image-paths.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,18 +14,11 @@ if (!out || args.length > 1 || args[0]?.startsWith('-')) {
   process.exit(2);
 }
 const outDir = resolve(root, out);
-const server = await createServer({
-  root, configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
-let browser;
+const { browser, origin, close } = await bootAssetBrowser({ root });
 try {
-  await server.listen();
-  browser = await chromium.launch();
   const page = await browser.newPage();
   page.on('pageerror', error => console.error(`Page error: ${error.message}`));
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+  await page.goto(`${origin}/scripts/asset-item.html`);
   await page.waitForFunction(() => window.__ready === true);
   const items = await page.evaluate(() => window.__items);
   const selected = args[0] ? items.filter(item => item.part === args[0]) : items;
@@ -38,6 +30,5 @@ try {
   }
   console.log(`${selected.length} item images: ${outDir}`);
 } finally {
-  await browser?.close();
-  await server.close();
+  await close();
 }

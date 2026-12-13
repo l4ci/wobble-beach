@@ -73,7 +73,7 @@ const check = () => spawnSync(process.execPath, ['scripts/check-ui-library.mjs']
 beforeAll(() => {
   for (const directory of ['src', 'tools/ui-library', 'tests/support']) cpSync(directory, join(fixture, directory), { recursive: true });
   mkdirSync(join(fixture, 'scripts'));
-  cpSync('scripts/check-ui-library.mjs', join(fixture, 'scripts/check-ui-library.mjs'));
+  for (const name of ['check-ui-library.mjs', 'asset-boot.mjs']) cpSync(`scripts/${name}`, join(fixture, 'scripts', name));
   cpSync('index.html', join(fixture, 'index.html'));
   mkdirSync(join(fixture, 'tests/ui-library'), { recursive: true });
   cpSync(LEDGER_PATH, join(fixture, LEDGER_PATH));

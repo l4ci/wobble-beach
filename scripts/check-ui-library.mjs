@@ -1,7 +1,7 @@
 // Strict by default (exit 1 while any obligation is open); --progress summarizes and exits 0.
 // The catalog reads its registries from src/ (#1986), so the modules load through Vite's SSR loader like gen-docs.mjs.
 // The classification ledger is compared with the executable manifest here, so the small tier sees a missing line (#2102).
-import { createServer } from 'vite';
+import { createModuleServer } from './asset-boot.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const SCAFFOLD = 'virtual:ui-library-scaffold';
 const scaffoldStub = { name: 'ui-library-scaffold-stub', resolveId: id => id === SCAFFOLD ? `\0${SCAFFOLD}` : undefined, load: id => id === `\0${SCAFFOLD}` ? 'export default ""' : undefined };
 globalThis.matchMedia ??= () => ({ matches: false });
-const server = await createServer({ root, configFile: false, plugins: [scaffoldStub], logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const server = await createModuleServer({ root, plugins: [scaffoldStub] });
 let gaps, counts;
 try {
   const load = (p) => server.ssrLoadModule(`/tools/ui-library/${p}`);

@@ -1,7 +1,7 @@
 // Generates docs/mechanics/*.md from the config, data, profile and sim modules.
 // `pnpm gen:docs` writes; `pnpm gen:docs --check` regenerates in memory and fails on any difference.
 // Modules are loaded through Vite's SSR loader (a devDependency), so the TS sources run unbuilt.
-import { createServer } from 'vite';
+import { createModuleServer } from './asset-boot.mjs';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'docs/mechanics');
 const check = process.argv.includes('--check');
 
-const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const server = await createModuleServer({ root });
 let files;
 let items;
 try {

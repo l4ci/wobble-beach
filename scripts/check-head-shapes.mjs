@@ -4,15 +4,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { bootAssetBrowser } from './asset-boot.mjs';
 
-const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
-const browser = await chromium.launch();
+const { browser, origin, close } = await bootAssetBrowser();
 try {
-  await server.listen();
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.goto(`${origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async ({ baseline, sheet }) => {
     const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
@@ -136,4 +133,4 @@ try {
   if (process.argv.includes('--write-baseline')) writeFileSync(partFixture, JSON.stringify({ cap: partHash }, null, 2) + '\n');
   else assert.equal(partHash, JSON.parse(readFileSync(partFixture, 'utf8')).cap, 'cap pixels changed (cap alone, fixed poses; re-record with --write-baseline after an intended cap change)');
   console.log(JSON.stringify({ unchangedRasters: Object.keys(hashes).length, views: result.counts.length, peaks: result.counts, combinations: result.combinations }));
-} finally { await browser.close(); await server.close(); }
+} finally { await close(); }
