@@ -11,6 +11,7 @@ import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
+import type { FriendActionResult } from '../../../src/ui/contracts/friends';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
@@ -255,7 +256,27 @@ const overlayCases: LibraryCase[] = [
       { state: 'ranked-again', selector: '#oe-note[hidden]' },
       { state: 'ranked-again', selector: '#oe-newroom[hidden]' },
     ], 'online-end.ts'),
+  // Add friend (#2326): a signed-in player against an account opponent whose public id the server confirmed for the match.
+  {
+    ...overlay('online-end-friend', 'Online end · Add friend', 'Signed in, against an account opponent whose public id the server confirmed for this match: Add friend under the rating sends a request (emits friends.send). Then the button reads Request sent; a refusal names its reason beside the disabled button. Hidden for a guest and for an opponent without a confirmed id (the other online-end cases). The Tab ring keeps Rematch first.',
+      ['end'], { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } } }, [
+        { state: 'add-friend', selector: '#oe-friend-row:not([hidden]) #oe-friend:not(:disabled)', role: 'button', text: key('screens.friends.add') },
+        { state: 'friend-sent', selector: '#oe-friend:disabled', text: key('screens.friends.sent'), act: () => click('#oe-friend') },
+        { state: 'friend-refused', selector: '#oe-friend-note', text: key('screens.friends.refusal.cooldown'), also: '#oe-friend:disabled', act: async () => {
+          friendAnswer = { ok: false, error: 'cooldown' }; friendFor = 'MalikPublicId000000002'; cur().render(); click('#oe-friend'); await Promise.resolve(); await Promise.resolve();
+        } },
+      ], 'online-end.ts'),
+    async mount(fixture) {
+      await mountOverlays(fixture, { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } } }, ['end']);
+      friendAnswer = { ok: true, result: 'sent' }; friendFor = 'MalikPublicId000000001';
+      const { ctx, render } = cur();
+      ctx.friendOffer = { publicId: () => friendFor, send: async id => { fixture.emit({ name: 'friends.send', value: id }); return friendAnswer; } };
+      render();
+    },
+  },
 ];
+/** What the fixture's Add friend answers next, and the confirmed opponent (a new one starts the button over). */
+let friendAnswer: FriendActionResult = { ok: true, result: 'sent' }, friendFor: string | null = null;
 // ---------------------------------------------------------------- Search indicator (#1719): one pill over every screen
 type QuickBarBackdrop = 'match' | 'game-over' | 'home' | 'card';
 /**

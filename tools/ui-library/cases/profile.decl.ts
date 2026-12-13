@@ -22,6 +22,7 @@ export const caseDecls = [
   kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'no-stats-button'),
   kase('profile-board', 'board-visible', 'board-picker', 'board-help'),
+  kase('profile-friend-requests', 'requests-on', 'requests-off', 'requests-locked'),
   kase('profile-board-hidden', 'board-hidden'),
   kase('profile-board-loading', 'board-loading'),
   kase('profile-board-error', 'board-error'),

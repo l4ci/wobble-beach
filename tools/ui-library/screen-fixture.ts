@@ -1,6 +1,7 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
 import type { BoardView } from '../../src/ui/contracts/board';
 import type { LeaderboardScope, LeaderboardView } from '../../src/ui/contracts/leaderboard';
+import type { FriendsView } from '../../src/ui/contracts/friends';
 import type { ReferralView } from '../../src/ui/contracts/referral';
 import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
@@ -33,6 +34,8 @@ export interface ScreenOptions {
   leaderboard?: LeaderboardView;
   /** The board selected on the leaderboard screen (#1699); Global when the view carries no such board. */
   leaderboardScope?: LeaderboardScope;
+  /** The friends port (#2326): `view()` returns this object, so a case may mutate it and re-render; reads and actions emit `friends.*` events and change nothing (a request answers `sent`). */
+  friends?: FriendsView;
   /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh` and changes nothing. */
   referral?: ReferralView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
@@ -194,6 +197,17 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
       scope: () => carries(scope) ? scope : 'global',
       select: s => { emit('leaderboard.select', s); scope = carries(s) ? s : 'global'; },
+    };
+  }
+  if (options.friends) {
+    const view = options.friends;
+    const done = (name: string) => async (publicId: string) => { emit(`friends.${name}`, publicId); return { ok: true, result: 'done' } as const; };
+    ctx.friends = {
+      view: () => view, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
+      incoming: () => view.reply?.incoming.length ?? 0,
+      send: async publicId => { emit('friends.send', publicId); return { ok: true, result: 'sent' }; },
+      accept: done('accept'), decline: done('decline'), withdraw: done('withdraw'), remove: done('remove'),
+      setAllowRequests: async on => { emit('friends.setAllowRequests', on); if (view.reply) (view.reply as { allowRequests: boolean }).allowRequests = on; return { ok: true, result: 'done' }; },
     };
   }
   if (options.referral) {

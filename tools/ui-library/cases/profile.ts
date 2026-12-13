@@ -1,6 +1,7 @@
 import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
+import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { referralDate } from '../../../src/ui/screens/referral';
 import { itemLabel } from '../../../src/ui/item-label';
 import type { InventoryTab } from '../../../src/ui/contracts/inventory';
@@ -36,11 +37,15 @@ const profileObligations = ['The setup, tournament and paused origins of the pro
 /** Runs the five-second delete countdown fast, so `ready` is reached without a five second load. */
 const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
+/** The mounted friend-requests case (#2326): its friends view (the fixture port returns it) and the board group's render. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+let friendRequests: { view: Mutable<FriendsView>; render(): void } | null = null;
+
 // The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
 const boardSources = [...profileSources, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }];
 const boardObligations = [...profileObligations, 'The server round trips, the revert toast after a failed write and the publish rules are covered by tests/unit/app/board-entry.test.ts.'];
 const VIS = '#pf-board-visrow #pf-board-vis[role=group][aria-labelledby="l-board-vis"]';
-const pressed = (n: 1 | 2) => `${VIS} .chip:nth-child(${n})[aria-pressed="true"]`;
+const pressed = (n: 1 | 2 | 3) => `${VIS} .chip:nth-child(${n})[aria-pressed="true"]`;
 const boardCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
   ({ ...profileMeta, ...decl(id), title: `Profile · leaderboard · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`, sources: boardSources, obligations: boardObligations, expectations, mount });
 const boardMount = (board: NonNullable<ScreenOptions['board']> | undefined, account: ScreenOptions['account'] = 'signed-in') => (fixture: FixtureContext): Promise<void> =>
@@ -53,15 +58,29 @@ const chooseBoardProfile = (id: string): void => {
 const boardCases: LibraryCase[] = [
   boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the board-profile picker lists both profiles with the board profile selected, and the visibility choice (#2325 T3) is on Public with its help popup.', [
     { state: 'board-visible', selector: `${pressed(1)}.on`, text: () => t('screens.profile.visibilityPublic'), absent: `${VIS}.locked` },
-    { state: 'board-visible', selector: `${VIS} .chip:nth-child(2)[aria-pressed="false"]`, text: () => t('screens.profile.visibilityPrivate') },
+    { state: 'board-visible', selector: `${VIS} .chip:nth-child(3)[aria-pressed="false"]`, text: () => t('screens.profile.visibilityPrivate') },
     { state: 'board-visible', selector: '#l-board-vis', text: () => t('screens.profile.visibility') },
     { state: 'board-visible', selector: '#pf-board-help .helpbtn', attribute: ['aria-expanded', 'false'], absent: '#pf-board-hintrow' },
     { state: 'board-picker', selector: '#pf-board-profilerow #pf-board-profile option[value="p-ada"]:checked', absent: '#pf-board-profile option:nth-child(3)' },
     { state: 'board-picker', selector: '#pf-board-profile option[value="p-bo"]', text: 'Bo' },
     { state: 'board-help', selector: '#pf-board-help .helppanel:not([hidden])', text: () => t('screens.profile.visibilityHint'), act: () => click('#pf-board-help .helpbtn') },
   ], boardMount({ status: 'ready' })),
+  // 'Allow friend requests' (#2326): the switch under the visibility, on by default, locked until the friends read names the value.
+  boardCase('profile-friend-requests', 'allow friend requests', 'The switch "Allow friend requests" (#2326) under the visibility: on, off (nobody can send a request) and locked while the first friends read is pending. The fixture friends port emits `friends.setAllowRequests`.', [
+    { state: 'requests-on', selector: '#pf-friendsrow:not([hidden]) #pf-friend-requests button.swt[role="switch"][aria-checked="true"][aria-labelledby="l-friend-requests"]:not(:disabled)', also: '#l-friend-requests' },
+    { state: 'requests-on', selector: '#l-friend-requests', text: () => t('screens.profile.allowRequests') },
+    { state: 'requests-off', selector: '#pf-friend-requests button.swt[aria-checked="false"]', act: () => click('#pf-friend-requests button.swt'), also: '#l-friend-requests' },
+    { state: 'requests-locked', selector: '#pf-friend-requests button.swt[aria-checked="true"]:disabled', also: '#l-friend-requests', act: () => {
+      if (!friendRequests) throw new Error('No friend-requests case is mounted');
+      Object.assign(friendRequests.view, { status: 'loading', reply: null }); friendRequests.render();
+    } },
+  ], async fixture => {
+    const view: Mutable<FriendsView> = { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] };
+    const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, friends: view });
+    friendRequests = { view, render: () => profile.renderBoard() };
+  }),
   boardCase('profile-board-hidden', 'private', 'The server says the profile is Private (#2325 T3, the former "Hide me"): the Private chip is selected.', [
-    { state: 'board-hidden', selector: `${pressed(2)}.on`, text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },
+    { state: 'board-hidden', selector: `${pressed(3)}.on`, text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },
   ], boardMount({ status: 'ready', visibility: 'private' })),
   boardCase('profile-board-loading', 'loading', 'The first read is pending: the visibility chips are locked and the picker is disabled.', [
     { state: 'board-loading', selector: `${VIS}.locked` }, { state: 'board-loading', selector: '#pf-board-profile:disabled' },

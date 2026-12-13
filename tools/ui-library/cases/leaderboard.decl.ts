@@ -8,7 +8,8 @@ export const caseDecls = [
   kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'unrated', 'inactive', 'tie', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'rules-help'),
   kase('leaderboard-hidden', 'hidden', 'hide-help'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
-  kase('own-profile', 'public', 'private', 'guest', 'no-matches', 'purist'),
+  kase('own-profile', 'public', 'private', 'friends', 'guest', 'no-matches', 'purist'),
+  kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friends-only', 'friends-only-add', 'self'),
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -23,8 +24,6 @@ export const obligations: readonly Obligation[] = [
   at(LB, 'control:button#lb-retry', 'retry button', ['error'], ['leaderboard']),
   // A guest's Sign in (#2322), in place of the own line.
   at(LB, 'control:button#lb-signin', 'sign-in button', ['guest'], ['leaderboard']),
-  // A listed name with a public id links to the public profile (#2325).
-  at(LB, 'control:a.lb-name', 'player profile link', ['ready'], ['leaderboard']),
   // Regional boards (#1699): the selected scope, with the fallback to Global when the selected board is gone.
   at(XL, 'state:LeaderboardScope.global', 'leaderboard scope', ['scopes', 'scope-fallback'], ['leaderboard']),
   at(XL, 'state:LeaderboardScope.continent', 'leaderboard scope', ['scopes'], ['leaderboard']),
@@ -40,7 +39,15 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-me', 'own profile screen', ['public', 'private', 'guest', 'no-matches', 'purist'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-edit', 'edit profile button', ['public', 'guest'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-stats', 'all statistics button', ['public', 'guest'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private', 'friends'], ['own-profile']),
+  // Friend actions on a player's page (#2326): by relation, and the private card of a Friends profile.
+  at(`${C}friend-action.ts`, 'ui-module', 'friend action', ['add-friend', 'request-sent', 'accept-request', 'friends-mark'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'control:button.btn', 'friend action button', ['add-friend', 'request-sent', 'accept-request'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'state:FriendActionState.add', 'friend action', ['add-friend', 'friends-only-add'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'state:FriendActionState.sent', 'friend action', ['request-sent'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'state:FriendActionState.accept', 'friend action', ['accept-request'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'state:FriendActionState.friends', 'friend action', ['friends-mark'], ['player-friends']),
+  at(`${C}friend-action.ts`, 'state:FriendActionState.none', 'friend action', ['self', 'friends-only'], ['player-friends']),
   at(`${U}own-profile.ts`, 'control:button#me-invite', 'invite friends button', ['public', 'private', 'guest', 'purist'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-visibility', 'visibility button', ['private'], ['own-profile']),
 ];
