@@ -48,6 +48,15 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   ctx.restore();
 }
 
+/**
+ * Whether a set card paints its body like the game blob (shaded, with the body pattern). The palette data decides:
+ * a set whose colour has a `pattern` shows it; every other set body keeps its approved flat paint.
+ */
+export function setCardBodyPatterned(itemIds: readonly string[]): boolean {
+  const color = setLoadoutIds({ items: itemIds }).color;
+  return color !== undefined && PALETTES[color].pattern !== undefined;
+}
+
 /** A whole neutral wobble wearing every set member, using the game's rear/body/face/front paint order. */
 export function drawSetThumb(ctx: CanvasRenderingContext2D, size: number, itemIds: readonly string[], palette: Palette): void {
   const loadout = setLoadoutIds({ items: itemIds });
@@ -67,8 +76,7 @@ export function drawSetThumb(ctx: CanvasRenderingContext2D, size: number, itemId
   const k = size / Math.max(x1 - x0, y1 - y0);
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-  // The three holiday pattern previews are intentional; other set bodies retain their approved flat paint.
-  const patterned = loadout.color && ['clover', 'easteregg', 'gingerbread'].includes(palette.pattern ?? '');
+  const patterned = setCardBodyPatterned(itemIds);
   drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames, skin, face: 'neutral', idx: 0,
     bodyStyle: patterned ? { kind: 'shaded' } : { kind: 'flat', space: 'neutral', snow: !!loadout.color && palette.material === 'snow' } });
   ctx.restore();

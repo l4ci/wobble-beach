@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fit from '../../../src/render/skins/fit';
-import { drawItemThumb, drawSetThumb } from '../../../src/render/skins/thumbnail';
+import { drawItemThumb, drawSetThumb, setCardBodyPatterned } from '../../../src/render/skins/thumbnail';
 import { partForItem } from '../../../src/render/skins/registry';
+import { PATTERNS } from '../../../src/render/patterns';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
-import { PALETTES } from '../../../src/data/colors';
+import { PALETTES, type ColorName } from '../../../src/data/colors';
 import { itemById } from '../../../src/data/items';
 import { recordingCanvas } from '../fx/recording-canvas';
 
@@ -66,14 +67,20 @@ it('uses the player palette and draws no ball for wearable-only sets', () => {
   expect(fills(first.calls, '#dde7f2')).toBe(0);
 });
 
-// These inks belong to the body pattern, rather than the set's wearable artwork.
-it.each([
-  ['leprechaun', '#2a8a3c', '#1f6e2f'],
-  ['easterbunny', '#ff9ec4', '#e87fa8'],
-  ['gingerbread', '#e0383e', '#bf262c'],
-])('draws the %s set body pattern in both light and shade', (id, ink, shade) => {
-  const { ctx, calls } = recordingCanvas();
-  drawSetThumb(ctx, 64, COSMETIC_SETS.find(set => set.id === id)!.items, PALETTES.Blau);
-  expect(pathFills(calls, ink)).toBeGreaterThan(0);
-  expect(pathFills(calls, shade)).toBeGreaterThan(0);
+// Pins which set cards show the game body pattern; every other set card keeps its flat body.
+it('patterns exactly the set cards whose colour has a body pattern', () => {
+  expect(COSMETIC_SETS.filter(set => setCardBodyPatterned(set.items)).map(set => set.id).sort())
+    .toEqual(['easterbunny', 'frog', 'gingerbread', 'giraffe', 'leprechaun']);
 });
+
+// These inks belong to the body pattern, rather than the set's wearable artwork.
+it.each(COSMETIC_SETS.filter(set => setCardBodyPatterned(set.items)).map(set => [set.id, set] as const))(
+  'draws the %s set body pattern in both light and shade', (_id, set) => {
+    const color = set.items.find(id => id.startsWith('color:'))!.slice('color:'.length) as ColorName;
+    const { ctx, calls } = recordingCanvas();
+    drawSetThumb(ctx, 64, set.items, PALETTES.Blau);
+    for (const layer of PATTERNS[PALETTES[color].pattern!].layers) {
+      expect(pathFills(calls, layer.fill)).toBeGreaterThan(0);
+      expect(pathFills(calls, layer.shade)).toBeGreaterThan(0);
+    }
+  });

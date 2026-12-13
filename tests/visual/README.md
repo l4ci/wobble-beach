@@ -1,7 +1,7 @@
 # Visual regression harness
 
-309 pixel scenarios (206 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 616 comparisons (206 in desktop, 205 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 791 PNGs in all (263 desktop, 261 webkit, 134 mobile, 133 webkit-mobile).
+311 pixel scenarios (208 desktop, 103 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 620 comparisons (208 in desktop, 207 in webkit, 103 in mobile, 102 in webkit-mobile; the two streak crops skip webkit). `__refs__/` also holds the references of focused specs: 795 PNGs in all (265 desktop, 263 webkit, 134 mobile, 133 webkit-mobile).
 Inventory: 2026-11-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
@@ -22,7 +22,7 @@ The seven `impact-*` scenarios capture real fixed-tick player, ground, wall and 
 
 `loose-parts-mid-jump` dresses both players with loose parts (hair, scarf, capes, pendant, hat tip) and ticks them 12 fixed ticks into a jump toward each other, so the render-side swing (#2302) is caught mid-motion.
 
-`set-card-leprechaun`, `set-card-easterbunny` and `set-card-gingerbread` crop the real wardrobe set thumbnails with the sets owned, so their availability is independent of the sale calendar. They cover the three approved patterned body previews (#2251, #2291), in Chromium and WebKit. The UI-library case `canvas-set-thumbnails` shows each at card and detail size.
+`set-card-leprechaun`, `set-card-easterbunny`, `set-card-gingerbread`, `set-card-frog` and `set-card-giraffe` crop the real wardrobe set thumbnails with the sets owned, so their availability is independent of the sale calendar. They cover the patterned body previews (#2251, #2291, #2398), in Chromium and WebKit. The UI-library case `canvas-set-thumbnails` shows each at card and detail size.
 
 The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
 blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
