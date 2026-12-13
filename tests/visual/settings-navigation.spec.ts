@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
 import { openPlay } from './menu-entry';
+import { stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
   await seedPage(page, { preset: PRESETS[preset], clock: 'deterministic' });
@@ -67,9 +68,7 @@ test('settings return from live local play remains paused until Resume @desktop 
 });
 
 test('settings return remains usable after a direct Account link @desktop', async ({ page }) => {
-  await page.route('**/api/**', route => route.fulfill({
-    status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
-  }));
+  await stubApi(page, { rest: 200 });
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist-cloud/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
@@ -82,9 +81,7 @@ test('settings return remains usable after a direct Account link @desktop', asyn
 });
 
 test('account link arriving while Settings is open from the main menu returns to Settings @desktop', async ({ page }) => {
-  await page.route('**/api/**', route => route.fulfill({
-    status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
-  }));
+  await stubApi(page, { rest: 200 });
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist-cloud/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));

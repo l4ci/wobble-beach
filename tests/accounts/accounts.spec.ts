@@ -1,14 +1,14 @@
 import { memoryWorld } from '../../packages/server/src/memory-world';
 import { test, expect, type Page } from '@playwright/test';
-import { createServer, type Server } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
-import { resolve, extname, sep, join } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildApp } from '../../packages/server/src/app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
+import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
@@ -22,7 +22,7 @@ const origin = `http://localhost:${port}`;
 const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');
 const mail: string[] = [];
 const codes: string[] = [];
-let server: Server;
+let server: Awaited<ReturnType<typeof cloudApp>> | undefined;
 let guestStore: ReturnType<typeof memoryStore>;
 let api: Awaited<ReturnType<typeof buildApp>>;
 let journalDirectory: string;
@@ -54,26 +54,7 @@ test.beforeEach(async () => {
     auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
-  server = createServer(async (req, res) => {
-    try {
-      if (req.url?.startsWith('/api/')) {
-        requests.push({ method: req.method ?? 'GET', path: req.url.split('?')[0]! });
-        const chunks: Buffer[] = [];
-        for await (const chunk of req) chunks.push(Buffer.from(chunk));
-        const body = Buffer.concat(chunks);
-        const reply = await api.inject({ method: req.method as 'GET' | 'POST', url: req.url.slice(4),
-          headers: req.headers, ...(body.length ? { payload: body } : {}) });
-        res.writeHead(reply.statusCode, reply.headers); res.end(reply.rawPayload); return;
-      }
-      const pathname = new URL(req.url ?? '/', origin).pathname;
-      const file = resolve(root, '.' + (pathname.endsWith('/') ? pathname + 'index.html' : pathname));
-      if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
-      const content = await readFile(file);
-      const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
-      res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }); res.end(content);
-    } catch { res.writeHead(500); res.end(); }
-  });
-  await new Promise<void>(done => server.listen(port, 'localhost', done));
+  server = await cloudApp({ root, port, api, onApi: (method, path) => requests.push({ method, path }) });
 });
 
 test('223 deletion keeps local copies and disables other tabs and an offline browser after restart', async ({ browser }) => {
@@ -153,7 +134,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
   } finally { await a.close(); await b.close(); }
 });
 test.afterEach(async () => {
-  if (server) await new Promise<void>((done, reject) => server.close(e => e ? reject(e) : done()));
+  if (server) await server.close();
   await api?.close();
   if (journalDirectory) await rm(journalDirectory, { recursive: true, force: true });
 });

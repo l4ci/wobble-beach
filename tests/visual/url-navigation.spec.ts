@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openReplayFixture } from './replay-viewer-helpers';
 import { replayFixture } from '../support/replay-fixture';
+import { stubApi } from '../support/cloud-api';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
 import { dismissFullscreenOffer, openPlay } from './menu-entry';
@@ -273,11 +274,10 @@ for (const initial of [true, false]) {
     const token = 'route_public_replay_token_0123456789abcdefghi';
     const { doc } = replayFixture(180);
     let loads = 0;
-    await page.route('**/api/**', route => {
-      const path = new URL(route.request().url()).pathname;
+    await stubApi(page, { rest: 503, answer: (route, path) => {
       if (path === `/api/replays/${token}`) { loads++; return route.fulfill({ status: 200, json: doc }); }
-      return route.fulfill({ status: path === '/api/account' ? 401 : 503, json: {} });
-    });
+      return undefined;
+    } });
     if (!initial) await seedPage(page, { preset: PRESETS.player });
     await page.goto(`/dist-cloud/en/${initial ? `#replay=${token}` : '#/credits'}`);
     if (!initial) {
@@ -303,10 +303,7 @@ for (const initial of [true, false]) {
 
 test('URL navigation replay token over a live match uses the existing Leave/Stay transaction @desktop', async ({ page }) => {
   const { doc } = replayFixture(180);
-  await page.route('**/api/**', route => route.fulfill({
-    status: new URL(route.request().url()).pathname === '/api/replays/route-live' ? 200 : 401,
-    json: new URL(route.request().url()).pathname === '/api/replays/route-live' ? doc : {},
-  }));
+  await stubApi(page, { answer: (route, path) => path === '/api/replays/route-live' ? route.fulfill({ status: 200, json: doc }) : undefined });
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await page.click('[data-quick="bot"]'); await page.click('#m-play');
@@ -324,7 +321,7 @@ test('URL navigation replay token over a live match uses the existing Leave/Stay
 });
 
 test('URL navigation account token supersedes a pending Leave/Stay choice @desktop', async ({ page }) => {
-  await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
+  await stubApi(page);
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/');
   await page.click('[data-quick="bot"]'); await page.click('#m-play');
@@ -337,7 +334,7 @@ test('URL navigation account token supersedes a pending Leave/Stay choice @deskt
 });
 
 test('URL navigation opens the /account alias on the Konto tab and canonicalises the address @desktop', async ({ page }) => {
-  await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
+  await stubApi(page);
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist-cloud/en/#/account');
   await expect(page.locator('#pf-account')).toBeVisible();
@@ -356,11 +353,11 @@ test('URL navigation opens the /account alias on the Konto tab and canonicalises
 test('URL navigation combined account and replay tokens keep Account precedence and resume the public viewer @desktop', async ({ page }) => {
   const { doc } = replayFixture(180);
   let loads = 0;
-  await page.route('**/api/**', route => {
-    const shared = new URL(route.request().url()).pathname === '/api/replays/combined-replay';
-    if (shared) loads++;
-    return route.fulfill({ status: shared ? 200 : 401, json: shared ? doc : {} });
-  });
+  await stubApi(page, { answer: (route, path) => {
+    if (path !== '/api/replays/combined-replay') return undefined;
+    loads++;
+    return route.fulfill({ status: 200, json: doc });
+  } });
   await page.goto('/dist-cloud/en/#account-token=combined-account&replay=combined-replay');
   await expect(page.locator('#pf-account')).toBeVisible();
   expect(page.url()).not.toMatch(/combined-account|combined-replay/);

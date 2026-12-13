@@ -3,6 +3,7 @@ import { clickHomeEntry, dismissFullscreenOffer } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 /** A panel that opens or closes animates for 200 ms (#1116); a size read during that time is wrong. */
 const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity));
@@ -48,14 +49,11 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   // Under load WebKit's error.message can arrive cut down to "/localhost:4173/api/account due to …", so the prefix is optional.
   const cancelledSessionRefresh = /^(Fetch API cannot load )?(https?:)?\/{1,2}[^/\s]+\/api\/account due to access control checks\.$/;
   page.on('pageerror', error => { if (!cancelledSessionRefresh.test(error.message)) errors.push(error.message); });
-  if (cloud) await page.route('**/api/**', route => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname === '/api/account' && route.request().method() === 'GET') {
-      return route.fulfill({ json: { accountId: 'kept-account', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } });
-    }
-    if (pathname.startsWith('/api/account') && route.request().method() !== 'GET') accountMutations.push(pathname);
+  if (cloud) await stubApi(page, { session: sessionJson({ accountId: 'kept-account' }), rest: 503, answer: (route, path, request) => {
+    if (!path.startsWith('/api/account') || request.method() === 'GET') return undefined;
+    accountMutations.push(path);
     return route.fulfill({ status: 503, json: {} });
-  });
+  } });
   const settings = { ...JSON.parse(PRESETS.player['bv.settings']), inputPreferences: {
     version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: { 'profile:prof0001': ['arrows'] }, deleted: [],
   } };

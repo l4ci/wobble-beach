@@ -2,19 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, signedIn = true, purist = false): Promise<void> {
   await seedPage(page, { preset: PRESETS.player }, purist => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...settings, purist }));
   }, purist);
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401,
-      json: signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });
-    if (path === '/api/v4/account/referrals') return route.fulfill({ json: { code: 'ABCD2345', link: 'https://wobble-beach.gg/?ref=ABCD2345', unseen: 0, rows: [] } });
-    return route.fulfill({ status: 503, json: {} });
-  });
+  await stubApi(page, { session: signedIn ? sessionJson() : null, rest: 503, answer: (route, path) => path === '/api/v4/account/referrals'
+    ? route.fulfill({ json: { code: 'ABCD2345', link: 'https://wobble-beach.gg/?ref=ABCD2345', unseen: 0, rows: [] } }) : undefined });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);

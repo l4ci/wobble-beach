@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { kontoDocs, PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 test.use({ locale: 'en-US' });
 
@@ -12,18 +13,14 @@ test('konto: own account tag copies the full name and stays hidden for an older 
       writeText: async (text: string) => { document.body.dataset.copiedTag = text; },
     } });
   });
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/account') return route.fulfill({ json: {
-      accountId: 'acc1', isAdmin: false, email: 'player@example.test', csrfToken: 'csrf', ...(tagged ? { tag: 4821 } : {}),
-    } });
+  await stubApi(page, { session: () => sessionJson({ accountId: 'acc1', email: 'player@example.test', ...(tagged ? { tag: 4821 } : {}) }), answer: (route, path) => {
     if (path === '/api/account/board-entry') return route.fulfill({ json: { profileId: 'p1', name: 'Volker', country: 'DE', chosen: true, hidden: false } });
     if (path === '/api/v4/account/saves') return route.fulfill({ json: {
       device: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3, linked: true },
       account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 },
     } });
-    return route.fulfill({ status: 401, json: {} });
-  });
+    return undefined;
+  } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
