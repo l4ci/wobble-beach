@@ -2,8 +2,8 @@ import { MATCH_ERROR_CODES } from '@wobble/shared/protocol';
 import { t } from '../../i18n';
 import { toast } from './toast';
 
-/** A live-economy match started without a ticket. A final refusal names the reason instead of claiming the device is offline. */
-export function toastMatchStart(refusal?: string): void {
+/** A missing ticket: blocked starts offer a retry; an unverified match already playing reports its lost reward. */
+export function toastMatchStart(refusal?: string, blocked = false): void {
   toast(t(refusal === MATCH_ERROR_CODES.versionMismatch.error ? 'screens.menu.ticketVersionMismatch'
-    : refusal ? 'screens.menu.ticketRefused' : 'screens.menu.offlineNoReward'));
+    : blocked ? 'online.err.queue-full' : refusal ? 'screens.menu.ticketRefused' : 'screens.menu.offlineNoReward'));
 }

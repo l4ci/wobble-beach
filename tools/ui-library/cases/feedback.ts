@@ -21,7 +21,7 @@ export const feedback: LibraryCase[] = [
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
-      ...([['ticket-version', 'screens.menu.ticketVersionMismatch'], ['ticket-refused', 'screens.menu.ticketRefused'], ['ticket-offline', 'screens.menu.offlineNoReward']] as const).map(([kind, key]) => ({
+      ...([['ticket-version', 'screens.menu.ticketVersionMismatch'], ['ticket-refused', 'screens.menu.ticketRefused'], ['ticket-offline', 'screens.menu.offlineNoReward'], ['ticket-busy', 'online.err.queue-full']] as const).map(([kind, key]) => ({
         state: `${kind}-toast`, selector: '#toast.show .toast-item', text: () => t(key), act: () => click(`button[data-toast="${kind}"]`),
       })),
       { state: 'text-toast', selector: '#toast.show .toast-item:not(.achtoast)', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
@@ -45,12 +45,12 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
           for (let el = document.querySelector<HTMLButtonElement>('#toast .toast-item'); el; el = document.querySelector<HTMLButtonElement>('#toast .toast-item')) el.click();
-          if (kind.startsWith('ticket-')) toastMatchStart(kind === 'ticket-version' ? 'version-mismatch' : kind === 'ticket-refused' ? 'career-locked' : undefined);
+          if (kind.startsWith('ticket-')) toastMatchStart(kind === 'ticket-version' ? 'version-mismatch' : kind === 'ticket-refused' ? 'career-locked' : kind === 'ticket-busy' ? 'rate-limited' : undefined, kind === 'ticket-busy');
           else if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
           else if (kind === 'reward') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
@@ -104,7 +104,7 @@ export const feedback: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/start-wait.ts', symbol: 'mountStartWait', selector: '#start-wait' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws-wait' }],
     owners: ['global'],
     capabilities: 'Production layer and spinner; mounted in a positioned scene, as the game mounts it on the page. The start button under it only emits a fixture event.',
-    obligations: ['The wait itself (no answer: start without a ticket and the no-reward toast) is LocalTickets.start, tested in tests/unit/app/local-tickets-start.test.ts; the session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).', 'The game-view wait, its cancel and its retry are the session facade\'s, tested in tests/unit/app/session-facade.test.ts.'],
+    obligations: ['LocalTickets.start owns the outcome: signed-in bots refuse without a fitting ticket; other modes can start with the no-reward notice (tests/unit/app/local-tickets-start.test.ts). The session facade blocks input meanwhile (tests/unit/app/local-tickets.test.ts).', 'The game-view wait, its cancel and its retry are the session facade\'s, tested in tests/unit/app/session-facade.test.ts.'],
     expectations: [
       { state: 'waiting', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden]) .ws-msg span' },
       { state: 'input-blocked', selector: '#fb-wait-scene #start-wait.ws-wait:not([hidden])', also: '#fb-wait-start' },

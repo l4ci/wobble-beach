@@ -94,6 +94,33 @@ describe('one deadline that aborts the request (AC-1)', () => {
 });
 
 describe('the backoff rule of each mode (AC-2)', () => {
+  it('#2440 keeps the longest Retry-After when ticket replies overlap', async () => {
+    const answers: ((reply: Reply<MatchTicket>) => void)[] = [];
+    const r = rig({ reply: () => new Promise(resolve => answers.push(resolve)) });
+    const first = r.issuer.issue(BOT), second = r.issuer.issue(BOT);
+    answers[0]!({ ok: false, status: 429, error: 'rate-limited', reason: null, retryAfterMs: 12_000 });
+    await first;
+    answers[1]!({ ok: false, status: 429, error: 'rate-limited', reason: null, retryAfterMs: 2_000 });
+    await second;
+    r.clock.advance(11_999); expect(r.issuer.wanted()).toBe(false);
+    r.clock.advance(1); expect(r.issuer.wanted()).toBe(true);
+  });
+
+  it('#2440 waits one minute after a 429 without Retry-After', async () => {
+    const r = rig({ reply: async () => failure(429, 'too-many-tickets') });
+    await r.issuer.issue(BOT);
+    r.clock.advance(59_999); expect(r.issuer.wanted()).toBe(false);
+    r.clock.advance(1); expect(r.issuer.wanted()).toBe(true);
+  });
+
+  it('#2440 honours a ticket 429 Retry-After instead of the ten-minute outage backoff', async () => {
+    const r = rig({ reply: async () => ({ ok: false, status: 429, error: 'rate-limited', reason: null, retryAfterMs: 12_000 }) });
+    expect(await r.issuer.issue(BOT)).toMatchObject({ kind: 'failed', failure: { status: 429, retryAfterMs: 12_000 } });
+    expect(r.issuer.wanted()).toBe(false);
+    r.clock.advance(11_999); expect(r.issuer.wanted()).toBe(false);
+    r.clock.advance(1); expect(r.issuer.wanted()).toBe(true);
+  });
+
   const FAILURES: [string, () => Promise<Reply<MatchTicket>>][] = [
     ['404', async () => failure(404, 'not-found')], ['500', async () => failure(500, 'internal')], ['429', async () => failure(429, 'too-many-tickets')],
     ['400', async () => failure(400, 'unknown-profile')], ['network', async () => failure(0, 'network')], ['throw', () => Promise.reject(new Error('x'))], ['timeout', never],

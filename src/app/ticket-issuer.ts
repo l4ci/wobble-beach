@@ -24,12 +24,12 @@ export type TicketAsk =
     /** Bot only (#1725): the career opponent; the server checks its record and the profile's step. */ career?: string };
 
 /** Why no ticket came. `status` is 0 without a reply (no answer in time, a network error, a throw, signed out). */
-export interface TicketFailure { why: string; status: number; offline: boolean }
+export interface TicketFailure { why: string; status: number; offline: boolean; retryAfterMs?: number }
 export type TicketOutcome<T> = { ok: true; body: T } | { ok: false; failure: TicketFailure };
 /** `differs`: the server answered with a ticket that does not fit the request; it is not used and does not back off. */
 export type IssueOutcome = { kind: 'issued'; ticket: MatchTicket } | { kind: 'differs'; ticket: MatchTicket } | { kind: 'failed'; failure: TicketFailure };
 
-/** True when a failure stops ticket requests for `TICKETS_OFF_MS`. */
+/** True when a failure pauses ticket requests: 429 uses Retry-After (one minute absent it), other failures `TICKETS_OFF_MS`. */
 export type BackoffRule = (failure: TicketFailure) => boolean;
 /**
  * Online backs off only when the routes are off: a 404 means the server runs without `MATCH_VERIFY`, so every request would
@@ -105,7 +105,9 @@ export interface TicketIssuerDeps {
 export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
   const { client } = deps;
   let offUntil = -Infinity;
-  const failed = (failure: TicketFailure): void => { if (deps.backsOff(failure)) offUntil = deps.now() + TICKETS_OFF_MS; };
+  const failed = (failure: TicketFailure): void => {
+    if (deps.backsOff(failure)) offUntil = Math.max(offUntil, deps.now() + (failure.status === 429 ? failure.retryAfterMs ?? 60_000 : TICKETS_OFF_MS));
+  };
   /** Settles by the deadline: past it the request is aborted and the late reply is never read. */
   async function send<T>(run: (signal: AbortSignal) => Promise<Reply<T>>): Promise<TicketOutcome<T>> {
     const abort = new AbortController();
@@ -118,7 +120,7 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
       return { ok: false, failure: { why: e instanceof Error ? e.message : String(e), status: 0, offline: true } };
     } finally { deps.timers.clear(timer); }
     if (!reply) return { ok: false, failure: { why: 'no answer in time', status: 0, offline: true } };
-    if (!reply.ok) return { ok: false, failure: { why: String(reply.error ?? reply.status), status: reply.status, offline: reply.status === 0 && reply.error !== 'signed-out' } };
+    if (!reply.ok) return { ok: false, failure: { why: String(reply.error ?? reply.status), status: reply.status, offline: reply.status === 0 && reply.error !== 'signed-out', ...(reply.retryAfterMs !== null ? { retryAfterMs: reply.retryAfterMs } : {}) } };
     return { ok: true, body: reply.body };
   }
   const outcome = (r: TicketOutcome<MatchTicket>, fits: (t: MatchTicket) => boolean): IssueOutcome =>

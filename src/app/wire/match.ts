@@ -132,6 +132,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     tickets, seatProfile, live: liveSeat,
     // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
     offlineStart: refusal => { if (liveSeat()) toastMatchStart(refusal); },
+    startRefused: refusal => toastMatchStart(refusal, true),
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.

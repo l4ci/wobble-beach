@@ -948,6 +948,7 @@ for (const [state, message] of [
   ['ticket-version-toast', 'Spielversion geändert: für Belohnungen neu laden'],
   ['ticket-refused-toast', 'Match nicht bestätigt: keine Belohnung'],
   ['ticket-offline-toast', 'Offline: Dieses Match bringt keine Belohnung'],
+  ['ticket-busy-toast', 'Gerade zu viel los – versuch es später noch mal'],
 ] as const) {
   test(`match start notice: ${state}`, async ({ page }) => {
     await openVerifiedFrame(page, 'feedback-toast', state);

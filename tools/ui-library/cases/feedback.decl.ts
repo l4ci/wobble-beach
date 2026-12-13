@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 9;
 export const caseDecls = [
-  kase('feedback-toast', 'text-toast', 'ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'purchase-set-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed'),
+  kase('feedback-toast', 'text-toast', 'ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast', 'ticket-busy-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'warning-toast', 'purchase-toast', 'purchase-set-toast', 'quest-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed'),
   kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),
   kase('feedback-start-wait', 'waiting', 'input-blocked', 'cancel-ready', 'cancelled'),
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
@@ -15,7 +15,7 @@ export const decl = caseDeclaration(caseDecls);
 
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
-  at(`${C}match-start-notice.ts`, 'ui-module', 'unpaid match start notice', ['ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast'], ['feedback-toast']),
+  at(`${C}match-start-notice.ts`, 'ui-module', 'unverified or blocked match start notice', ['ticket-version-toast', 'ticket-refused-toast', 'ticket-offline-toast', 'ticket-busy-toast'], ['feedback-toast']),
   at(`${C}start-wait.ts`, 'control:create:button@mountStartWait', 'cancel a waiting match start', ['cancel-ready', 'cancelled'], ['feedback-start-wait']),
   at(`${C}toast.ts`, 'control:create:button@mountQueue', 'dismiss a notification', ['text-toast', 'achievement-toast', 'reward-toast', 'claimed-toast', 'needs-connection-toast', 'stale-quote-toast', 'out-of-season-toast', 'not-booked-toast', 'merged-toast', 'three-stacked', 'queue-draining', 'dismissed'], ['feedback-toast']),
   // #1715: a toast that reports no gain shows a notice mark; gain toasts show the icon of the thing (one state each in feedback-toast).
