@@ -128,7 +128,7 @@ const settingsInputBindings: LibraryCase = {
     { file: 'src/config/binding-labels.ts', symbol: 'keyLabel / buttonLabel', selector: '.keycap' },
   ],
 
-  capabilities: 'Native button keyboard and pointer. Real key capture, scoped to each state cell: a capturing row takes only keys pressed inside its cell (Escape cancels), and no window focus loss cancels it. Fixture ports: one session table per cell, a fixed pad state, pad capture never reports a button, the not-saved cell fails its first save. The full Settings screen captures on the window in settings-default.',
+  capabilities: 'Native button keyboard and pointer. Real key capture, scoped to each state cell: a capturing row takes only keys pressed inside its cell (Escape cancels). A cell never gets `blur`, so a lost window focus neither cancels the capture nor forgets swallowed key releases. Fixture ports: one session table per cell, a fixed pad state, pad capture never reports a button, the not-saved cell fails its first save. The full Settings screen captures on the window in settings-default.',
   expectations: [
     ...BINDING_STATES.map(([state]): StateExpectation => ({
       // `also` keeps every part of the editor in the isolated state frame, whichever inner element another expectation reads.

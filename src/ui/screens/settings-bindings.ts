@@ -33,10 +33,10 @@ export type BindingKeySource = Pick<Window, 'addEventListener' | 'removeEventLis
 /**
  * `visible`: the editor is on screen (Settings open on the Input tab); pad events redraw only then.
  * `changed`: the table was replaced (the screen redraws what shows keys, e.g. the reaction hint).
- * `keys`: the game captures on the window; the UI library passes one frame cell, so a capture there takes only the
+ * `keys`: the game captures on the global window (`globalThis`); the UI library passes one frame cell, so a capture there takes only the
  * keys pressed inside that cell and the rest of the catalogue frame keeps its keyboard.
  */
-export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPorts, visible: () => boolean, changed: () => void, keys: BindingKeySource = window): SettingsBindingsHandle {
+export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPorts, visible: () => boolean, changed: () => void, keys: BindingKeySource = globalThis): SettingsBindingsHandle {
   const model: BindingEditorModel = { set: 'wasd', bindings: ctx.session.bindings, pad: ctx.bindingPad.state(), phase: { kind: 'idle' } };
   /** Ends the running capture: key listener and pad capture. */
   let stopCapture: (() => void) | null = null;
