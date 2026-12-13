@@ -9,7 +9,7 @@ export type BackStep = { click: string } | null;
 /** Pure mapping view → Esc step. `tourDone`: the tournament is over (while it runs, Esc does not abort). */
 export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   if (!id) return null;
-  if (id === 'tour') return tourDone ? { click: 't-abort' } : null;
+  if (id === 'tour' && !tourDone) return null;
   const click = screenMeta(id).backButton;
   return click ? { click } : null;   // main menu: nothing; onboarding names its Back per view (ScreenDef.back, #2306)
 }

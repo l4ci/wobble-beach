@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { wardrobeStartTab } from './inventory-model';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
@@ -109,7 +110,7 @@ export const MAIN_TAGLINES = [
   'menu.main.tagline.abs',
 ] as const;
 
-export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary: 'm-playbig' };
+export const MAIN_MENU_DEF: ScreenDef = screenDef('m-step1');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {

@@ -1,7 +1,17 @@
 /** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
+export type DynamicScreenRoute = 'mode' | 'profile' | 'stats' | 'pause' | 'missing' | 'news' | 'player';
+export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career';
+
 export interface ScreenMeta {
+  readonly group: 'menu' | 'overlay';
+  /** Element id, a reference to backButton, a UI resolver, or null when the screen manages its own focus. */
+  readonly primary: string | { readonly back: true } | { readonly resolve: PrimaryResolver } | null;
+  /** The inner view chooses its Back; the UI layer supplies the named resolver. */
+  readonly backResolver?: 'onboarding';
   /** Static hash route (`''` = start). Without it, `route()` computes the address (mode, tab, match) or the view has no address. */
   readonly path?: string;
+  /** App-owned route strategy when the address depends on current screen state. */
+  readonly route?: DynamicScreenRoute;
   /** Button that Esc clicks in this view. */
   readonly backButton?: string;
   /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click. */
@@ -21,43 +31,46 @@ export interface ScreenMeta {
 }
 
 const SCREEN_META = {
-  'm-step1': { path: '', zoom: true, toolbar: true, ball: 'home' },
-  'm-sub': { path: '/play', backButton: 'm-sub-back', toolbar: true },
-  'm-step2': { backButton: 'm-back', toolbar: true, deviceBound: true },
-  'm-tour': { path: '/play/tournament', backButton: 't-back', toolbar: true, deviceBound: true },
-  'm-online': { path: '/play/online', backButton: 'ol-back', toolbar: true },
-  'm-online-status': { path: '/play/online/status', backButton: 'os-back', toolbar: true },
-  'm-settings': { path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
-  'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
-  'm-leaderboard': { path: '/leaderboard', backButton: 'lb-back', rerender: true },
+  'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home' },
+  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', toolbar: true },
+  'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', toolbar: true, deviceBound: true },
+  'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', toolbar: true, deviceBound: true },
+  'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },
+  'm-online-status': { group: 'menu', primary: { back: true }, path: '/play/online/status', backButton: 'os-back', toolbar: true },
+  'm-settings': { group: 'menu', primary: { back: true }, path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
+  'm-admin': { group: 'menu', primary: { back: true }, path: '/admin', backButton: 'admin-back', rerender: true },
+  'm-leaderboard': { group: 'menu', primary: { back: true }, path: '/leaderboard', backButton: 'lb-back', rerender: true },
   // Public player profile (#2325): `route()` writes `/p/<publicId>`; opened from a leaderboard name or a shared link.
-  'm-player': { backButton: 'pl-back', rerender: true },
-  'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
-  'm-inventory': { path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
-  'm-credits': { path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
+  'm-player': { route: 'player', group: 'menu', primary: { back: true }, backButton: 'pl-back', rerender: true },
+  'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', deviceBound: true, rerender: true },
+  'm-inventory': { group: 'menu', primary: { back: true }, path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
+  'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
   // Opened from the play screen (#1725), like the leaderboard: no logo behind it.
-  'm-career': { path: '/career', backButton: 'career-back', rerender: true },
-  'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
-  'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
+  'm-career': { group: 'menu', primary: { resolve: 'career' }, path: '/career', backButton: 'career-back', rerender: true },
+  'm-replays': { group: 'menu', primary: { back: true }, path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
+  'm-replay-viewer': { group: 'menu', primary: 'replay-toggle', path: '/replays/view', backButton: 'replay-close', rerender: true },
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
-  'm-zoom': { backButton: 'zoom-cancel', directBack: true, rerender: true },
+  'm-zoom': { group: 'menu', primary: 'zoom-slider', backButton: 'zoom-cancel', directBack: true, rerender: true },
   // The own profile card (#2325 T4), opened by the home profile pill; Edit and All my statistics step on from it.
-  'm-me': { path: '/me', backButton: 'me-back', brand: true, zoom: true, rerender: true },
-  'm-profile': { backButton: 'pf-back', brand: true, zoom: true, rerender: true },
-  'm-quests-screen': { path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
-  'm-stats': { backButton: 'st-back', brand: true, zoom: true, rerender: true },
+  'm-me': { group: 'menu', primary: 'me-edit', path: '/me', backButton: 'me-back', brand: true, zoom: true, rerender: true },
+  'm-profile': { route: 'profile', group: 'menu', primary: { back: true }, backButton: 'pf-back', brand: true, zoom: true, rerender: true },
+  'm-quests-screen': { group: 'menu', primary: { back: true }, path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
+  'm-stats': { route: 'stats', group: 'menu', primary: { back: true }, backButton: 'st-back', brand: true, zoom: true, rerender: true },
   // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
-  'm-pause': { backButton: 'p-close', directBack: true },
-  'm-news': { backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
-  'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
-  'gameover': {},
-  'online-end': {},
-  'online-pause': {},
-  'online-quick-bar': {},
-  'tour': { path: '/tournament', deviceBound: true, rerender: true },
+  'm-pause': { route: 'pause', group: 'menu', primary: 'p-resume', backButton: 'p-close', directBack: true },
+  'm-news': { route: 'news', group: 'menu', primary: { back: true }, backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
+  'm-notfound': { route: 'missing', group: 'menu', primary: { back: true }, backButton: 'm-notfound-back', directBack: true, rerender: true },
+  'gameover': { group: 'overlay', primary: null },
+  'online-end': { group: 'overlay', primary: null },
+  'online-pause': { group: 'overlay', primary: null },
+  'online-quick-bar': { group: 'overlay', primary: null },
+  'tour': { backButton: 't-abort', directBack: true, group: 'overlay', primary: 't-go', path: '/tournament', deviceBound: true, rerender: true },
 } as const satisfies Record<string, ScreenMeta>;
 
 export type ScreenId = keyof typeof SCREEN_META;
+type StaticScreenId = { [K in ScreenId]: (typeof SCREEN_META)[K] extends { path: string } ? K : never }[ScreenId];
+/** The canonical static address; dynamic addresses stay in the route handlers. */
+export const screenPath = (id: StaticScreenId): string => SCREEN_META[id].path;
 /** Views with the gear: also the origins that Settings returns to. */
 export type ToolbarScreenId = { [K in ScreenId]: (typeof SCREEN_META)[K] extends { toolbar: true } ? K : never }[ScreenId];
 export const SCREEN_IDS = Object.keys(SCREEN_META) as readonly ScreenId[];

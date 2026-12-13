@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { dropdown } from '../components/dropdown';
 import { ruleLabel } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
@@ -70,7 +71,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     ${closeButton('m-back', 'menu.back')}
   </div>`;
 
-export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
+export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MatchSetupPorts extends DevicePorts {

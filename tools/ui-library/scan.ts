@@ -80,7 +80,10 @@ export function scanCandidates(file: string, text: string): Candidate[] {
     if (ts.isVariableDeclaration(node) && node.initializer) {
       const typeName = node.type && ts.isTypeReferenceNode(node.type) ? node.type.typeName.getText() : '';
       const init = unwrap(node.initializer);
-      if (typeName === 'ScreenDef' && ts.isObjectLiteralExpression(init)) {
+      if (typeName === 'ScreenDef' && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'screenDef') {
+        const id = init.arguments[0];
+        if (id && ts.isStringLiteralLike(id)) add('screen', `screen:${id.text}`, id.text);
+      } else if (typeName === 'ScreenDef' && ts.isObjectLiteralExpression(init)) {
         for (const prop of init.properties) {
           if (ts.isPropertyAssignment(prop) && propName(prop.name) === 'id' && ts.isStringLiteralLike(prop.initializer)) add('screen', `screen:${prop.initializer.text}`, prop.initializer.text);
         }

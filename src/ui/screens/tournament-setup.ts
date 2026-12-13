@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
@@ -51,7 +52,7 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     </div>
   </div>`;
 
-export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
+export const TOURNAMENT_SETUP_DEF: ScreenDef = screenDef('m-tour');
 
 export interface TournamentSetupHandle extends ScreenHandle {
   addPlayer(persist?: boolean): void;

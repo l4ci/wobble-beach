@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
 import { effectiveInputs, type InputDevice } from '../../profile/input-selection';
@@ -93,7 +94,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
-export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
+export const SETTINGS_DEF: ScreenDef = screenDef('m-settings');
 
 export interface SettingsHandle extends ScreenHandle {
   show(from: SettingsReturnTarget): void;

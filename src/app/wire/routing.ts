@@ -18,7 +18,7 @@ import { ScreenRouter, createHomeReturn, type HomeReturn } from '../../ui/router
 import { $, clearQuickReturn, replay } from '../../ui/dom';
 import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
-import type { ScreenId } from '../../config/screens';
+import { screenMeta, type ScreenId } from '../../config/screens';
 import type { ReplayViewerUi } from '../../ui/contracts/replay';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
 import { skinPartsReady } from '../skin-parts';
@@ -91,8 +91,8 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     stats: { leave: () => h.profileScreens.statsScreen.leave() },
     profile: { leave: () => h.profileScreens.profileScreen.leave() },
     // Inventory and Settings leave through their own Back: it drops the try-on preview, or returns the Settings transaction.
-    inventory: { close: () => $('inv-back').click() },
-    settings: { target: () => h.profileScreens.settingsScreen.target(), close: () => $('m-settings-back').click() },
+    inventory: { close: () => $(screenMeta('m-inventory').backButton!).click() },
+    settings: { target: () => h.profileScreens.settingsScreen.target(), close: () => $(screenMeta('m-settings').backButton!).click() },
   });
   const callbacks = { ...h, updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, homeCamera, screenCamera, attract, screenLeave };
   router.onShow = id => onShow(callbacks, id);
