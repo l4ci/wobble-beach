@@ -4,12 +4,12 @@ import { DIFF } from '../../../src/config/difficulty';
 import * as R from '../../../src/config/rules';
 import { createFxState } from '../../../src/fx/state';
 import { isBot, matchConfig, matchReplayRules, nameOf, personalityField, ruleInputs } from '../../../src/game/match-rules';
-import { careerMatch, selectCareer } from '../../../src/game/career';
+import { selectCareer } from '../../../src/game/career';
+import { CAREER } from '../../../src/data/career';
 import { ReplayRecorder } from '../../../src/game/replay-recorder';
 import { newGame } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { effectiveBotLevel, selectWeeklyEvent } from '../../../src/game/weekly-event';
-import { careerRuleInputs } from '../../../src/profile/career';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { nextMatch, startRun } from '../../../src/tournament/run';
 import { weeklyEventAt } from '@wobble/shared/protocol';
@@ -61,8 +61,19 @@ function setup(mode: 'bot' | 'bots' | '2p' | 'tournament') {
   return { app, deps };
 }
 
-/** Starts the match through `newGame` and checks the live config against the recorded rules and the old builders. */
-function startAndCheck(app: AppState, deps: ReturnType<typeof setup>['deps'], name: string): void {
+/** The config fields the rules set, computed from rule inputs the test states itself (never via `ruleInputs`). */
+function ruleFields(r: R.RuleInputs): Partial<MatchConfig> {
+  return { mode: r.mode, setBreakTicks: R.setBreakTicks(r), targetScore: R.effTarget(r), sets: R.effSets(r), deuce: R.effDeuce(r), gravityK: R.gravK(r), ballR: R.effBallR(r), maxTouches: R.effMaxTouches(r),
+    netTop: R.netTop(r), bounceK: R.bounceK(r), blobK: R.blobK(r), timeLimit: R.timeLimitTicks(r), catchUp: R.catchUpOn(r), speedUp: R.speedUpOn(r), jumpK: R.jumpK(r) };
+}
+/** Session custom rules no career, event or tournament match may read: a leak changes ball, points and gravity. */
+const LEAK: R.CustomRules = { ...R.CUSTOM_DEFAULT, on: true, ball: 1.6, points: 5, gravity: 0.55, touches: 2 };
+
+/**
+ * Starts the match through `newGame` and checks the live config against the recorded rules and the old builders. The old
+ * builders call `ruleInputs` as well, so `expected` (the inputs the match must play, stated by the test) pins that branch.
+ */
+function startAndCheck(app: AppState, deps: ReturnType<typeof setup>['deps'], name: string, expected: R.RuleInputs): void {
   const starts: ReplayRules[] = [];
   vi.spyOn(ReplayRecorder.prototype, 'start').mockImplementation((_seed, rules) => { starts.push(rules); });
   expect(newGame(app, deps), name).toBe(true);
@@ -72,6 +83,9 @@ function startAndCheck(app: AppState, deps: ReturnType<typeof setup>['deps'], na
   expect(matchConfig(app), name).toEqual(configFromRules(starts[0]!, names));
   expect(matchConfig(app), name).toEqual(fieldByField(app));
   expect(JSON.stringify(starts[0]), name).toBe(JSON.stringify(oldRecorderRules(app)));
+  const { mode, custom, turbo, setsMode } = starts[0]!;
+  expect({ mode, custom, turbo, setsMode }, name).toEqual(expected);
+  expect(matchConfig(app), name).toMatchObject(ruleFields(expected));
 }
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -81,7 +95,7 @@ describe('the live match config (#2226 AC-1)', () => {
     for (const [name, custom] of COMBOS) {
       const { app, deps } = setup(mode);
       app.session.custom = { ...custom };
-      startAndCheck(app, deps, name);
+      startAndCheck(app, deps, name, { mode, custom, turbo: app.session.turbo, setsMode: app.session.setsMode });
     }
   });
 
@@ -90,25 +104,26 @@ describe('the live match config (#2226 AC-1)', () => {
       const { app, deps } = setup('tournament'), s = app.session;
       s.tour.players = ['A', 'B'].map((n, i) => ({ name: n, color: i ? 'Blau' as const : 'Orange' as const, device: i ? 'arrows' as const : 'wasd' as const, profileId: null, stats: newPlayerStats() }));
       startRun(s.tour, deps.rng, custom); nextMatch(s.tour);
-      s.custom = { ...R.CUSTOM_DEFAULT };   // the live settings differ from the run's copy (#1667)
-      startAndCheck(app, deps, name);
-      expect(matchReplayRules(s).custom, name).toEqual(custom);
+      s.custom = { ...LEAK };   // the live settings differ from the run's copy (#1667)
+      startAndCheck(app, deps, name, { mode: 'tournament', custom, turbo: s.turbo, setsMode: s.setsMode });
     }
   });
 
   it.each(['sunny', 'coral'])('career against %s: plays the opponent rules, level and personality', id => {
     const { app, deps } = setup('bot');
-    app.session.custom = { ...R.CUSTOM_DEFAULT, on: true, ball: 1.6 };   // never read in a career match
+    Object.assign(app.session, { custom: { ...LEAK }, turbo: true, setsMode: 5 });   // never read in a career match
     selectCareer(app.session, id);
-    startAndCheck(app, deps, id);
-    expect(matchReplayRules(app.session).custom).toEqual(careerRuleInputs(careerMatch(app.session)!).custom);
+    const opponent = CAREER.flatMap(c => c.opponents).find(o => o.id === id)!;
+    startAndCheck(app, deps, id, { mode: 'bot', custom: { ...opponent.rules }, turbo: false, setsMode: 1 });
+    expect(matchConfig(app).level).toBe(opponent.level);
   });
 
   it.each([0, 1, 2])('weekly event at bot level %i: plays the event rules at that level', level => {
     const { app, deps } = setup('bot');
-    app.session.custom = { ...R.CUSTOM_DEFAULT, on: true, ball: 1.6 };   // never read in an event match
-    selectWeeklyEvent(app.session, weeklyEventAt(1794787200000), level);
-    startAndCheck(app, deps, `L${level}`);
+    Object.assign(app.session, { custom: { ...LEAK }, turbo: true, setsMode: 5 });   // never read in an event match
+    const event = weeklyEventAt(1794787200000);
+    selectWeeklyEvent(app.session, event, level);
+    startAndCheck(app, deps, `L${level}`, { mode: 'bot', custom: { ...event.rules }, turbo: false, setsMode: 1 });
     expect(matchConfig(app).level).toBe(level);
   });
 
@@ -123,6 +138,8 @@ describe('the live match config (#2226 AC-1)', () => {
       expect(rules.level, name).toBe(R.ONLINE_LEVEL);
       expect(rules, name).not.toHaveProperty('personality');
       expect(JSON.stringify(rules), name).toBe(JSON.stringify(oldOnlineLogRules(app)));
+      expect({ mode: rules.mode, custom: rules.custom, turbo: rules.turbo, setsMode: rules.setsMode }, name).toEqual({ mode: 'online', custom, turbo: false, setsMode: 1 });
+      expect(matchConfig(app), name).toMatchObject(ruleFields({ mode: 'online', custom, turbo: false, setsMode: 1 }));
       expect(matchConfig(app), name).toEqual(configFromRules(rules, [nameOf(app, 0), nameOf(app, 1)]));
       expect(matchConfig(app), name).toEqual(fieldByField(app));
     }
