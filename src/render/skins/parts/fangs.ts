@@ -6,7 +6,7 @@ import { fillStroke } from './hat';
 // Symmetric, no `facing`. The expression comes from `f.expression`. The variant colour tints the teeth.
 export const fangs: SkinPart = {
   id: 'fangs',
-  anchor: 'mouth', swatch: '#ffffff',
+  anchor: 'mouth', swatch: '#ffffff', mouth: 'noTeeth',
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     const kind = f.expression ?? 'neutral';
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);

@@ -36,8 +36,17 @@ export interface SkinPart {
   clipToBody?: boolean;
   /** Strength of the loose piece's swing (1 = medium); set only on parts that bend with `bend()` (#2302). */
   swing?: number;
+  /** How a mouth part combines with the expression mouth (face.ts); without it the mouth stays unchanged. */
+  mouth?: MouthCombo;
   draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
 }
+
+/**
+ * Combination of a mouth part with the expression mouth, so nothing is doubled or stacked:
+ * `hidden` drops the mouth (the part draws its own), `closed` keeps it closed (neutral, lost stays lost),
+ * `noTongue` drops the cheer tongue, `noTeeth` drops the smash teeth and widens the jump mouth.
+ */
+export type MouthCombo = 'hidden' | 'closed' | 'noTongue' | 'noTeeth';
 
 export interface HeadShape {
   id: string;

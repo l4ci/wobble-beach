@@ -5,7 +5,7 @@ import { fillStroke } from './hat';
 // dark mouth opening (x 2.5), the stick points down and outward from the disc centre. The stick runs behind the disc.
 export const lollipop: SkinPart = {
   id: 'lollipop',
-  anchor: 'mouth', swatch: '#ff7ab8',
+  anchor: 'mouth', swatch: '#ff7ab8', mouth: 'closed',
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';

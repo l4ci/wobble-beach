@@ -30,7 +30,7 @@ test('mouth parts combine with every expression without doubling', async () => {
     const count = (data, rgb) => { let n = 0; for (let i = 0; i < data.length; i += 4) if (rgb.every((v, k) => data[i + k] === v) && data[i + 3] === 255) n++; return n; };
     const palette = PALETTES.Orange;
     const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
-    // Parts that keep the mouth closed (face.ts CLOSED_MOUTH); one entry per line.
+    // Parts that keep the mouth closed (`mouth: 'closed'` in their data); one entry per line.
     const closed = [
       'lollipop',
       'pipe',
@@ -39,9 +39,10 @@ test('mouth parts combine with every expression without doubling', async () => {
     const ids = ['tongue', 'fangs', ...closed];
     const TONGUE = [255, 138, 160], TEETH = [255, 248, 238];
     const frame = (facing, expression) => ({ x: 48, y: 32, scale: 2, rot: 0, palette, gaze: facing === 1 ? 0 : Math.PI, facing, expression });
+    // The worn part's own `mouth` declaration, as drawFigure passes it (#2253).
     const face = (kind, facing, mouthPart) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), frame(facing, kind), kind, facing === 1 ? 0 : 1, undefined, mouthPart);
+      drawFace(cv.getContext('2d'), frame(facing, kind), kind, facing === 1 ? 0 : 1, undefined, mouthPart === undefined ? undefined : PARTS[mouthPart]?.mouth);
       return cv;
     };
     const composed = (kind, facing, id) => {
