@@ -3,6 +3,8 @@ import { HEARTBEAT_INTERVAL_MS } from '@wobble/shared/protocol';
 export interface HeartbeatDeps {
   /** Sends one beat. Failures are the sender's to swallow. */
   send(): Promise<void>;
+  /** Runs with each beat (#2326: the friends list reads its requests until a live connection exists, #2327). */
+  tick?(): void;
   /** A session exists: guests never beat. */
   signedIn(): boolean;
   /** The page is on screen. */
@@ -24,6 +26,7 @@ export function startHeartbeat(d: HeartbeatDeps): Heartbeat {
     if (!d.signedIn() || !d.visible()) return;
     last = d.now();
     void d.send().catch(() => {});
+    d.tick?.();
   };
   d.setInterval(beat, every);
   return { shown: () => { if (d.now() - last >= every) beat(); } };

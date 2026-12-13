@@ -1,0 +1,32 @@
+import type { FriendError, FriendsReply } from '@wobble/shared/protocol';
+
+/**
+ * The signed-in account's friends (#2326) as the screens show them. `off`: no account server or no session (nothing is read);
+ * `loading`: a foreground read is in flight (the last reply stays shown); `error`: the last foreground read failed. `pending`
+ * holds the public ids with an action in flight, so their buttons wait.
+ */
+export interface FriendsView {
+  readonly status: 'off' | 'loading' | 'ready' | 'error';
+  readonly reply: FriendsReply | null;
+  readonly pending: readonly string[];
+}
+
+/** What a friends action did: `sent` / `accepted` for a request, `done` for the rest; a refusal code, or `offline` for no usable answer. */
+export type FriendActionResult = { ok: true; result: 'sent' | 'accepted' | 'done' } | { ok: false; error: FriendError | 'offline' };
+
+export interface FriendsUi {
+  view(): FriendsView;
+  /** Reads the lists; `background` never shows `loading` and keeps the last reply on a failure. */
+  refresh(opts?: { background?: boolean }): Promise<void>;
+  /** A background read at most once per minute (the home menu calls it on each render); skipped while one is in flight. */
+  poll(): void;
+  /** Open incoming requests of the last reply; 0 while off or before the first reply. */
+  incoming(): number;
+  send(publicId: string): Promise<FriendActionResult>;
+  accept(publicId: string): Promise<FriendActionResult>;
+  decline(publicId: string): Promise<FriendActionResult>;
+  withdraw(publicId: string): Promise<FriendActionResult>;
+  remove(publicId: string): Promise<FriendActionResult>;
+  /** 'Allow friend requests'. */
+  setAllowRequests(on: boolean): Promise<FriendActionResult>;
+}

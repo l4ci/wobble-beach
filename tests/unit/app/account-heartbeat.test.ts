@@ -30,6 +30,16 @@ describe('941 heartbeat', () => {
     await Promise.resolve();
   });
 });
+describe('2326 heartbeat tick', () => {
+  it('runs the tick with each beat (the friends list reads its requests), never for a guest or a hidden page', () => {
+    const state = { signedIn: true, visible: true }, tick = vi.fn();
+    let fire: () => void = () => {};
+    startHeartbeat({ send: vi.fn(async () => {}), tick, signedIn: () => state.signedIn, visible: () => state.visible, now: () => 0, every: 5 * MIN, setInterval: fn => { fire = fn; } });
+    fire(); expect(tick).toHaveBeenCalledTimes(1);
+    state.visible = false; fire(); state.visible = true; state.signedIn = false; fire();
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+});
 describe('941 account service heartbeat', () => {
   const session = { accountId: 'a', isAdmin: false, csrfToken: 'csrf1', previousVisit: '2026-11-10T10:00:00.000Z' };
   const make = (responses: AccountReply[]) => {
