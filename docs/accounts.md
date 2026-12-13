@@ -389,7 +389,7 @@ The minute counts from the ticket close, not from game end. A ticket with both f
 
 `POST /account/achievements/claim` takes `{ profileId, id, tier, requestId }` and books one tier of an achievement as entry `achievement` with the tier's gold (XP 0); `ticket_id` is the receipt `achievement:<id>:<tier>`, and the ledger's unique key pays each tier once. The client sends one command per open tier. Balance gold and earned gold rise as with `applyAward`. Auth, budget type and registration as for the shop purchase (only with `MATCH_VERIFY=1`; 120 claims per minute, 600 per hour, enough for every catalog tier at once).
 
-**Table.** Thresholds, values and gold come from the client code (`ACH_TIERS`, `achTier`, `achTierGold` in `src/data/achievement-tiers.ts`, without texts; the server reads them via `@wobble/shared/match`).
+**Table.** Thresholds, values and gold come from the client code (`ACH_TIERS` and `achTierGold` in `src/data/achievement-tiers.ts`, without texts; the server reads them via `@wobble/shared/match`).
 
 **Own facts only (#1481, option A).** The server pays only tiers its own facts reach; it reads the uploaded stats (`stats:<id>`) for no payment. Per (account, profile) it keeps in `achievement_progress`:
 

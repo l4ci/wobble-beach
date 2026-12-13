@@ -12,6 +12,9 @@ import { defineConfig } from 'vitest/config';
 type OutputBundle = Rollup.OutputBundle;
 type OutputChunk = Rollup.OutputChunk;
 
+/** Path with forward slashes, so regexes and hashes match on Windows too. */
+const posix = (path: string): string => path.split('\\').join('/');
+
 /** Every file under `dir`, sorted by path, so the hash does not depend on directory order. */
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
@@ -22,7 +25,7 @@ function sourceFiles(dir: string): string[] {
 /** First 12 hex chars of SHA-256 over client and shared sources and the package version: no `.git` needed, so Docker builds agree with local ones. */
 function buildId(): string {
   const hash = createHash('sha256');
-  for (const f of [...sourceFiles('src'), ...sourceFiles('packages/shared/src')]) hash.update(f.split('\\').join('/')).update(readFileSync(f));
+  for (const f of [...sourceFiles('src'), ...sourceFiles('packages/shared/src')]) hash.update(posix(f)).update(readFileSync(f));
   hash.update((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version);
   return hash.digest('hex').slice(0, 12);
 }
@@ -53,16 +56,16 @@ function versionPlugin(): Plugin {
 
 /** `lang-de` for the German table chunk and so on, else undefined. */
 const langChunkName = (facade: string | null): string | undefined => {
-  const code = /\/i18n\/lang\/(\w+)\/index\.ts$/.exec((facade ?? '').split('\\').join('/'))?.[1];
+  const code = /\/i18n\/lang\/(\w+)\/index\.ts$/.exec(posix(facade ?? ''))?.[1];
   return code && `lang-${code}`;
 };
 
 const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
-  Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk' && !!o.facadeModuleId && test(o.facadeModuleId.split('\\').join('/')));
+  Object.values(bundle).filter((o): o is OutputChunk => o.type === 'chunk' && !!o.facadeModuleId && test(posix(o.facadeModuleId)));
 
 /** Chunks holding each boot module: Rollup leaves `facadeModuleId` null on a dynamic entry that itself imports lazily (#1878). */
 const bootChunks = (bundle: OutputBundle, modules: RegExp[]): OutputChunk[] => modules.map(module => {
-  const found = Object.values(bundle).find((o): o is OutputChunk => o.type === 'chunk' && o.moduleIds.some(id => module.test(id.split('\\').join('/'))));
+  const found = Object.values(bundle).find((o): o is OutputChunk => o.type === 'chunk' && o.moduleIds.some(id => module.test(posix(id))));
   if (!found) throw new Error(`Missing boot chunk: ${module}`);
   return found;
 });
@@ -176,7 +179,7 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     // Flags stay files: inlined as data URLs they would land back in the first-load JS (#1878).
-    assetsInlineLimit: file => (/\/src\/render\/icons\/flags\/[^/]+\.svg$/.test(file.split('\\').join('/')) ? false : undefined),
+    assetsInlineLimit: file => (/\/src\/render\/icons\/flags\/[^/]+\.svg$/.test(posix(file)) ? false : undefined),
     rollupOptions: {
       // A table chunk would otherwise be called "index-<hash>": name it after its language.
       output: { chunkFileNames: chunk => `assets/${langChunkName(chunk.facadeModuleId) ?? '[name]'}-[hash].js` },
