@@ -6,9 +6,9 @@ import { attachPointer, look } from './pointer';
 import { sampleSources } from './sample';
 import { createSticks } from './stick';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
-import { clearInput, mkSide, newPlayerInput, newReactionIntent, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
+import { clearInput, mkSide, newReactionIntent, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
 
-import type { PlayerInput, ReactionIntents } from './types';
+import type { ReactionIntents } from './types';
 
 export type { InputApi, InputHost, PlayerInput, MenuAction } from './types';
 
@@ -16,23 +16,22 @@ export type { InputApi, InputHost, PlayerInput, MenuAction } from './types';
 export function attachInput(rawHost: InputHost): InputApi {
   const sticks = [document.getElementById('stick')!, document.getElementById('stick2')!] as [HTMLElement, HTMLElement];
   const knobs = sticks.map(el => el.querySelector('.knob') as HTMLElement) as [HTMLElement, HTMLElement];
-  const inputs: [PlayerInput, PlayerInput] = [newPlayerInput(), newPlayerInput()];
   const sources = newSourceInputs();
   const reactions: ReactionIntents = [newReactionIntent(), newReactionIntent()];
   // Each poll also offers a pad press as the first gesture (#2304): a pad has no DOM event the page-wide unlock could hear.
   const pads = (): ArrayLike<Gamepad | null> => { const list = navigator.getGamepads?.() ?? []; unlockOnPadPress(list); return list; };
-  const pad = createGamepad({ host: rawHost, inputs, sources, reactions }, pads, a => rawHost.gamepadActive?.(a));
+  const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a));
   let tilt: TiltAdapter;
-  // Legacy hosts retain the pad overlay; selections keep their independent sources.
+  // The pad overlay applies to two humans; solo selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
-  const core: InputCore = { host, inputs, sources, reactions, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
+  const core: InputCore = { host, sources, reactions, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
   tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
   attachPointer(core, st);
   function resetSource(source: keyof typeof sources): void {
     for (const input of sources[source]) clearInput(input);
-    core.resetSource?.[source]?.();
+    core.resetSource[source]?.();
     if (source === 'touch') for (let i = 0; i < 2; i++) { st.stickRelease(i); core.sides[i].extra.clear(); }
   }
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
@@ -47,7 +46,7 @@ export function attachInput(rawHost: InputHost): InputApi {
         clearInput(sources[source][i]);
         if (source === 'touch') { st.stickRelease(i); core.sides[i].extra.clear(); }
       }
-      if (!usesSource(host.env, 0, source) && !usesSource(host.env, 1, source)) core.resetSource?.[source]?.();
+      if (!usesSource(host.env, 0, source) && !usesSource(host.env, 1, source)) core.resetSource[source]?.();
     }
     st.syncLayout(!over && usesSource(host.env, 0, 'touch') && !host.env.twoHumans());
   }

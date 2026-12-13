@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, SHOP_PURCHASE_BODY_LIMIT, isShopPurchaseRequest, isShopSetPurchaseRequest, type ShopPurchaseReply, type ShopSetPurchaseReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import type { Purchase, PurchaseResult, SetPurchase } from '../shop';
 import { commandAdmission } from '../http/command-admission';
 
@@ -27,7 +27,7 @@ function refusal(res: Exclude<PurchaseResult, { kind: 'ok' }>): [number, object]
  * routes only (`MATCH_VERIFY=1`): the ledger is dark without them. The set purchase (#1511) sits beside it: same checks, same
  * budget (one count over both routes), same refusals.
  */
-export function shopRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function shopRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'shop'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: ShopLimits = { ...DEFAULT_SHOP_LIMITS, ...cfg.shop };

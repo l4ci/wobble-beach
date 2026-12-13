@@ -39,7 +39,7 @@ export function attachKeyboard(core: InputCore): void {
     if (core.reactions) releaseReaction(core.reactions[open[set]]);   // the aim stays: the app reads it at this release
     open[set] = -1; sync(set);
   }
-  for (const set of SETS) if (core.resetSource) core.resetSource[set] = () => {
+  for (const set of SETS) core.resetSource[set] = () => {
     held[set].clear();
     if (open[set] >= 0 && core.reactions) cancelReaction(core.reactions[open[set]]);
     open[set] = -1;

@@ -4,6 +4,7 @@ import { NEWS_UNREAD, PRESETS, PRESET_NEWS_READ, presetNewsRead } from './preset
 import { NEWS, newestFirst, unreadCount, type NewsEntry } from '../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 type Visit = { previousVisit?: string } | null;
 const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
@@ -11,15 +12,10 @@ const badges = ['#m-news-badge'];   // the desktop heading badge went with the p
 async function boot(page: Page, session: () => Promise<Visit>) {
   await page.clock.setFixedTime(new Date(NEWS_CLOCK));
   await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities' });
-  await page.route('**/api/**', async route => {
-    if (new URL(route.request().url()).pathname === '/api/account') {
-      const visit = await session();
-      return route.fulfill({ status: visit === null ? 401 : 200, json: visit === null ? {} : {
-        accountId: 'news-player', isAdmin: false, email: 'news@example.com', csrfToken: 'csrf', ...visit,
-      } });
-    }
-    return route.fulfill({ status: 503, json: {} });
-  });
+  await stubApi(page, { rest: 503, session: async () => {
+    const visit = await session();
+    return visit === null ? null : sessionJson({ accountId: 'news-player', email: 'news@example.com', ...visit });
+  } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);

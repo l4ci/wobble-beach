@@ -82,6 +82,9 @@ export interface AppDeps {
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
 
+/** A consumer's slice of `AppDeps`: the named top-level members and only the named store members, so a test builds no more than the consumer reads. */
+export type DepsOf<K extends Exclude<keyof AppDeps, 'store'>, S extends keyof DocStore = never> = Pick<AppDeps, K> & { store: Pick<DocStore, S> };
+
 /** The request path as the router reads it: an absolute-form target loses its origin, the path ends at `?` or `#`, and
  * percent escapes are decoded. A malformed escape keeps the raw path (the router answers 400). */
 function decodedPath(url: string): string {

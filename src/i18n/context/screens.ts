@@ -219,6 +219,7 @@ export function itemContexts<T extends object>(source: T, records: typeof COSMET
 
 // Shared texts for other keys with an identical role.
 const SEASON = 'Badge text on a shop card for an item sold only during a seasonal event. Short phrase starting like "Only at ...", max ~24 characters; the event name is the last word.';
+const SEASON_TAB = 'Shop tab named after the active season. Short event name, max ~18 characters.';
 const COLOR = 'Name of a colour variant of a cosmetic, shown under the swatch in the wardrobe and shop. One word, a common colour name, max ~14 characters. The key is a stable save id, never translated.';
 const FX = 'Label of a visual-effect control on the Settings Display tab: a Graphics chip or the separate Gimmicks switch. One word or short noun, max ~16 characters.';
 const STAT = 'Label of one value in the profile statistics tab (label left, number right). Short noun phrase, max ~24 characters.';
@@ -536,14 +537,14 @@ export const ctxScreens = {
 
   // ----- shop, wardrobe -----
   'screens.shop.season.newYear': SEASON + ' Event: New Year.',
-  'screens.shop.seasonName.newYear': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.valentine': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.stPatrick': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.easter': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.midsummer': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.halloween': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.christmas': 'Shop tab named after the active season. Short event name, max ~18 characters.',
-  'screens.shop.seasonName.winter': 'Shop tab named after the active season. Short event name, max ~18 characters.',
+  'screens.shop.seasonName.newYear': SEASON_TAB,
+  'screens.shop.seasonName.valentine': SEASON_TAB,
+  'screens.shop.seasonName.stPatrick': SEASON_TAB,
+  'screens.shop.seasonName.easter': SEASON_TAB,
+  'screens.shop.seasonName.midsummer': SEASON_TAB,
+  'screens.shop.seasonName.halloween': SEASON_TAB,
+  'screens.shop.seasonName.christmas': SEASON_TAB,
+  'screens.shop.seasonName.winter': SEASON_TAB,
   'screens.shop.season.valentine': SEASON + ' Event: Valentine\'s Day.',
   'screens.shop.season.stPatrick': SEASON + ' Event: St. Patrick\'s Day.',
   'screens.shop.season.easter': SEASON + ' Event: Easter.',
@@ -559,7 +560,6 @@ export const ctxScreens = {
   'screens.shop.setSave': 'Saving of a cosmetic set in the shop buy bar and its screen-reader line: buying the set costs this much less than buying its missing parts alone. {gold} is already formatted as "N Gold". Max ~22 characters.',
   'screens.shop.setItems': 'Accessible name of the list of a set\'s parts (each with its single price) in the shop buy bar. Max ~20 characters.',
   'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
-  'screens.shop.onSale': 'Badge or heading for items currently discounted. Max ~20 characters.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
   "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
   'screens.shop.buy': 'Buy button on a shop card. Verb, max ~12 characters.',
@@ -582,7 +582,6 @@ export const ctxScreens = {
   'screens.shop.notForSale': "Toast when a purchase is refused because the shop never sells the item (a level reward), on this device or on the server. Max ~40 characters.",
   'screens.shop.notBooked': "Toast when a purchase or claim did not reach the server's ledger and nothing was spent. Max ~40 characters.",
   'screens.shop.toastBought': 'Toast after a successful purchase. Exclamation, max ~14 characters.',
-  'screens.inv.note': 'Small note in the wardrobe: changes are saved right away, no save button. Max ~30 characters.',
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',
   'screens.inv.no': 'Button that dismisses the wardrobe confirm dialog without applying. Max ~12 characters.',
   'screens.inv.equip': 'Primary footer button that wears the previewed owned item. Verb, max ~12 characters.',

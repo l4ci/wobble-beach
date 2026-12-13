@@ -8,6 +8,7 @@ import { RANKED } from '../../src/config/match-policy';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS, kontoDocs, achievementRewardDocs, conflictRewardTiers } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
+import { stubApi } from '../support/cloud-api';
 
 declare global {
   interface Window {
@@ -221,9 +222,7 @@ const openAccountTab = async (page: Page) => {
 type KontoApi = 'conflict' | 'conflict-live' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
-  await context.route('**/api/**', (route) => {
-    const request = route.request(), path = new URL(request.url()).pathname;
-    if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
+  await stubApi(context, { session: KONTO_SESSION, answer: (route, path, request) => {
     if (path === '/api/account/achievements/p1' && (state === 'conflict' || state === 'conflict-live')) return route.fulfill({ json: conflictRewardTiers });
     if (path === '/api/v4/account/saves' && request.method() === 'GET') {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
@@ -236,8 +235,8 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
     if (path === '/api/account/delete-link' && state === 'delete-sent') return route.fulfill({ status: 202, json: { status: 'sent' } });
     if (path === '/api/v4/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
-    return route.fulfill({ status: 401, json: {} });
-  });
+    return undefined;
+  } });
 };
 /** The Konto tab after the status line settled on the text of the state. */
 const openKonto = (text: RegExp, then?: (page: Page) => Promise<void>) => async (page: Page) => {
@@ -644,15 +643,13 @@ export const SCENARIOS: Scenario[] = [
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: 'stats-ach-no-gold', preset: 'playerAchievementRewards', viewport, compare: 'ref', cloud: true,
     routes: async context => {
-      await context.route('**/api/**', route => {
-        const path = new URL(route.request().url()).pathname;
-        if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
+      await stubApi(context, { session: KONTO_SESSION, rest: 503, answer: (route, path) => {
         if (path === '/api/v4/account/saves') return route.fulfill({ json: { device: { collection: achievementRewardDocs, revision: 3, linked: true }, account: { collection: achievementRewardDocs, revision: 3 }, economy: 'live' } });
         if (path === '/api/account/economy/p1') return route.fulfill({ json: { live: true, gold: 100, xp: 900, owned: [], revision: 1 } });
         // Server facts for the visible counted rows; the rally stays frozen at zero.
         if (path === '/api/account/achievements/p1') return route.fulfill({ json: { live: true, tiers: { wins: 1 }, payableTiers: { games: 4, wins: 4, points: 4, touches: 4, smashes: 4, smashgame: 4 } } });
-        return route.fulfill({ status: 503, json: {} });
-      });
+        return undefined;
+      } });
     },
     run: async page => {
       await expect(page.locator('#m-ach1-badge')).toHaveText('1');

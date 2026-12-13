@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ROUTES, REPLAY_BODY_BYTES, SHARES_PER_HOUR, type ShareReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { clientKey } from '../client-ip';
 import type { AccountProof } from '../account-save-store';
 import { AuthError, authenticate } from '../http/auth';
@@ -12,7 +12,7 @@ const ACCOUNT_ID=/^[A-Za-z0-9_-]{1,64}$/;
 const SHARE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isReplayBody=(body:unknown):boolean=>body!==null&&typeof body==='object'&&!Array.isArray(body);
 
-export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
+export function replaysRoutes(app:FastifyInstance,deps:DepsOf<'hashSecret','accounts'|'replays'>,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
   const now=app.now;
   // Devices are free, so the per-device hourly count alone does not bound what one address can store.
   // Bytes per address over 24 hours; a refused upload is not charged.

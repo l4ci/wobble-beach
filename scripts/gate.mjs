@@ -20,7 +20,7 @@ import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, withoutSharedBuilds, withIsolatedProductionBuild, portPlan, serialOrder, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, gateGroups, portPlan, serialOrder, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
 import { keepFolder } from './gate-keep.mjs';
 import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs';
 
@@ -49,29 +49,13 @@ function chooseSteps() {
 }
 
 const { steps, reason, files } = chooseSteps();
-const has = step => steps.includes(step);
 const jobs = flag('--serial') ? 1 : Math.max(1, Number(option('--jobs', '2')) || 2);
 const ports = jobs > 1 ? portPlan(process.env) : null;
 // Parallel runs need their own ports. Without room for them, run one step at a time on the suites' defaults.
 const concurrency = ports ? jobs : 1;
 
-/** Groups run their commands in order; a group starts when its dependencies have passed. */
-const groups = [];
-const add = (name, commands, needs = [], step = name) => { if (has(step) || step === 'build') groups.push({ name, step, commands, needs, env: ports && ports.steps[step] || {} }); };
-add('build-dist', ['pnpm build:test'], [], 'build');
-if (has('visual') || has('engines')) add('build-cloud', ['pnpm build:cloud:test'], [], 'build');
-const builds = groups.map(g => g.name);
-add('visual', withoutSharedBuilds(script('test:visual')), builds, 'visual');
-add('engines', withoutSharedBuilds(script('test:engines')), builds, 'engines');
-add('check', withIsolatedProductionBuild(script('check')), [], 'check');
-for (const name of ['check:ui-library', 'test:ui-library', 'test:accounts', 'test:assets', 'test:deploy']) script(name);   // fail early when a script is gone
-add('ui-library', ['pnpm check:ui-library', 'pnpm test:ui-library'], [], 'ui-library');
-add('accounts', ['pnpm test:accounts'], [], 'accounts');
-add('assets', ['pnpm test:assets'], [], 'assets');
-// Serves the shared `dist` through the real Caddyfile. It reuses the accounts port (one port, no API port: the upstream probe takes any free one), so it waits for that step.
-add('deploy', ['pnpm test:deploy'], ['build-dist', ...(has('accounts') ? ['accounts'] : [])], 'deploy');
-const deployGroup = groups.find(g => g.name === 'deploy');
-if (deployGroup && ports) deployGroup.env = ports.steps.accounts;
+/** Groups run their commands in order; a group starts when its dependencies have passed. The steps are defined in GATE_STEPS (gate-lib.mjs). */
+const groups = gateGroups(steps, script, ports);
 
 // The order steps start in: shortest first when one runs at a time, else as declared.
 const order = concurrency === 1 ? serialOrder(groups) : groups;

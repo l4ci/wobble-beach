@@ -1,6 +1,6 @@
 import { ROUTES, UNKNOWN_DEVICE, isReferralCode, type ReferralInvitationReply, type ReferralsReply } from '@wobble/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { loadAuthPolicy } from '../auth-config';
 import { AuthError, authenticate } from '../http/auth';
 
@@ -9,7 +9,7 @@ import { AuthError, authenticate } from '../http/auth';
  * code, link and invited players (session and device) and marks its paid referrals as seen. Replies are built field by field, so
  * no account id or e-mail of an invitee can leak.
  */
-export function referralRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function referralRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'referrals'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const store = deps.store.referrals;
   const origin = (deps.auth?.policy ?? loadAuthPolicy({})).origin;
   // The guest route uses the plugin's shared per-device budget (see app.ts); the account routes are charged per session by

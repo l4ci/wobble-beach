@@ -6,7 +6,7 @@ import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { raritiesOpened } from '../profile/settle';
 import type { Rarity } from '../data/rarity';
 import { ownedColors } from '../profile/colors';
-import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
+import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
@@ -119,8 +119,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
   function deleteActiveProfile(): Profile {
     const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
-    delete S.inputPreferences.choices[inputKey(gone.id)]; delete S.inputPreferences.recovery[inputKey(gone.id)];
-    if (!S.inputPreferences.deleted.includes(inputKey(gone.id))) S.inputPreferences.deleted.push(inputKey(gone.id));
+    forgetDeletedProfile(S.inputPreferences, gone.id);
     reportSave(repo.deleteInputSelection(gone.id));
     delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
     d.profileDeleted?.(gone.id);

@@ -3,10 +3,38 @@
 
 import { matchesGlob } from 'node:path';
 
-/** Every step the gate knows. `check` always runs. */
-export const STEPS = ['check', 'visual', 'engines', 'ui-library', 'accounts', 'assets', 'deploy'];
+/**
+ * Every gate step, in the order a parallel gate starts them after the shared builds. Adding or renaming a step is an edit
+ * here (and a path rule in RULES if paths should select it): STEPS, BROWSER, PORT_BLOCKS, PORT_SPAN, TYPICAL_SECONDS,
+ * the gate's groups (`gateGroups`) and gate-keep.mjs's KEEP_NAMES derive from this table.
+ *   scripts  the package scripts the step runs, in order
+ *   chain    how a script becomes commands: 'shared' its chain without the shared builds, 'production' the same with
+ *            the isolated production build kept; absent: `pnpm <script>`
+ *   always   runs in every gate, a `--changed` one too
+ *   browser  a Playwright suite; its config keeps a failed run's output under the step name (gate-keep.mjs)
+ *   builds   needs the shared builds `dist` and `dist-cloud`; `build-cloud` runs only for these steps
+ *   needs    groups it waits for; `after`: steps it waits for when they run
+ *   ports    width of its port block in a parallel gate; `portEnv` gets the first port (default PORT)
+ *   portsOf  runs on another step's ports instead
+ *   seconds  typical seconds (TYPICAL_SECONDS)
+ */
+export const GATE_STEPS = [
+  { name: 'visual', scripts: ['test:visual'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 1309 },
+  { name: 'engines', scripts: ['test:engines'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 266 },
+  { name: 'check', scripts: ['check'], chain: 'production', always: true, seconds: 190 },
+  { name: 'ui-library', scripts: ['check:ui-library', 'test:ui-library'], browser: true, ports: 5, seconds: 391 },
+  { name: 'accounts', scripts: ['test:accounts'], browser: true, ports: 1, seconds: 261 },
+  // One port per asset test file: the width is ASSET_SLOTS.length (tests/assets/asset-port.mjs), checked by gate-lib.test.ts.
+  { name: 'assets', scripts: ['test:assets'], ports: 11, portEnv: 'ROTA_PORT_BASE', seconds: 9 },
+  // Serves the shared `dist` through the real Caddyfile. It reuses the accounts port (one port, no API port: the upstream probe takes any free one), so it waits for that step.
+  { name: 'deploy', scripts: ['test:deploy'], needs: ['build-dist'], after: ['accounts'], portsOf: 'accounts', seconds: 27 },
+];
 
-const BROWSER = ['visual', 'engines', 'ui-library', 'accounts'];
+/** Every step the gate knows, the ones that always run first. */
+export const STEPS = [...GATE_STEPS.filter(s => s.always), ...GATE_STEPS.filter(s => !s.always)].map(s => s.name);
+
+/** The Playwright steps. */
+export const BROWSER = GATE_STEPS.filter(s => s.browser).map(s => s.name);
 
 /**
  * Path rules, first match wins. A changed file that matches no rule selects every step, so a new
@@ -47,7 +75,7 @@ export const RULES = [
  */
 export function selectSteps(files) {
   if (files.length === 0) return { steps: [...STEPS], reason: 'no changed files found: full gate' };
-  const picked = new Set(['check']);
+  const picked = new Set(GATE_STEPS.filter(s => s.always).map(s => s.name));
   const matched = new Set();
   for (const file of files) {
     const rule = RULES.find(r => r.test(file));
@@ -107,7 +135,7 @@ export function withIsolatedProductionBuild(script) {
  * Typical seconds per gate group: medians of the green full gates in gate-history.jsonl, 2026-12-08 to 2026-12-11.
  * Only their order matters: a gate that runs one step at a time starts the short ones first (#2346).
  */
-export const TYPICAL_SECONDS = { 'build-dist': 2, 'build-cloud': 2, assets: 9, deploy: 27, check: 190, accounts: 261, engines: 266, 'ui-library': 391, visual: 1309 };
+export const TYPICAL_SECONDS = { 'build-dist': 2, 'build-cloud': 2, ...Object.fromEntries(GATE_STEPS.map(s => [s.name, s.seconds])) };
 
 /**
  * The order a gate running one step at a time starts its groups (each `{ name, needs }`): each time the group with the
@@ -126,9 +154,11 @@ export function serialOrder(groups, seconds = TYPICAL_SECONDS) {
   return order;
 }
 
-/** Ports a gate run reserves when browser steps run side by side: [offset from the base port, width]. */
-export const PORT_BLOCKS = { visual: [0, 5], engines: [5, 5], 'ui-library': [10, 5], accounts: [15, 1], assets: [16, 11] };
-export const PORT_SPAN = 27;
+/** Ports a gate run reserves when steps run side by side: [offset from the base port, width], consecutive in table order. */
+export const PORT_BLOCKS = {};
+let portOffset = 0;
+for (const s of GATE_STEPS) if (s.ports) { PORT_BLOCKS[s.name] = [portOffset, s.ports]; portOffset += s.ports; }
+export const PORT_SPAN = portOffset;
 
 /**
  * Environment per step for parallel runs, plus every reserved port, or null when the ports do not
@@ -139,12 +169,42 @@ export function portPlan(env) {
   if (!Number.isInteger(base) || base < 1 || base + PORT_SPAN - 1 > 65535) return null;
   if (env.ROTA_PORT_BLOCK !== undefined && !(Number(env.ROTA_PORT_BLOCK) >= PORT_SPAN)) return null;
   const steps = {}, ports = [];
-  for (const [step, [offset, width]] of Object.entries(PORT_BLOCKS)) {
-    // The asset scripts read ROTA_PORT_BASE (and the next port); the others read PORT.
-    steps[step] = step === 'assets' ? { ROTA_PORT_BASE: String(base + offset) } : { PORT: String(base + offset) };
+  for (const s of GATE_STEPS) {
+    if (!s.ports) continue;
+    const [offset, width] = PORT_BLOCKS[s.name];
+    // The asset scripts read ROTA_PORT_BASE (and the ports after it); the others read PORT.
+    steps[s.name] = { [s.portEnv ?? 'PORT']: String(base + offset) };
     for (let i = 0; i < width; i++) ports.push(base + offset + i);
   }
   return { base, steps, ports };
+}
+
+/** The shared builds, each a group of its own: `dist` always, `dist-cloud` only for steps that need it. */
+const BUILD_GROUPS = [{ name: 'build-dist', commands: ['pnpm build:test'] }, { name: 'build-cloud', commands: ['pnpm build:cloud:test'] }];
+
+/**
+ * The groups a gate run starts (`{ name, commands, needs, env }`), in declared order: the shared builds, then one per
+ * selected step in table order. `script(name)` returns a package script's text and throws when it is gone; every
+ * script of the table is read, so a gone one fails before anything runs. `ports` is portPlan's result or null.
+ */
+export function gateGroups(steps, script, ports) {
+  const has = name => steps.includes(name);
+  const toCommands = {
+    shared: name => withoutSharedBuilds(script(name)),
+    production: name => withIsolatedProductionBuild(script(name)),
+    plain: name => { script(name); return [`pnpm ${name}`]; },
+  };
+  const commandsOf = s => s.scripts.flatMap(toCommands[s.chain ?? 'plain']);
+  const commands = new Map(GATE_STEPS.map(s => [s.name, commandsOf(s)]));
+  const cloud = GATE_STEPS.some(s => s.builds && has(s.name));
+  const groups = BUILD_GROUPS.filter(b => b.name === 'build-dist' || cloud).map(b => ({ ...b, needs: [], env: {} }));
+  const builds = groups.map(g => g.name);
+  for (const s of GATE_STEPS) {
+    if (!has(s.name)) continue;
+    const needs = s.builds ? builds : [...(s.needs ?? []), ...(s.after ?? []).filter(has)];
+    groups.push({ name: s.name, commands: commands.get(s.name), needs, env: (ports && ports.steps[s.portsOf ?? s.name]) || {} });
+  }
+  return groups;
 }
 
 /** Last lines of a log that carry a test count, for the run summary. */

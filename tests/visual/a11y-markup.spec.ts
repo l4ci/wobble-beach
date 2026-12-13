@@ -5,6 +5,7 @@ import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
 import { expectBooted } from './wait-for-state';
 import { focusMark } from '../support/focus-mark';
+import { stubApi } from '../support/cloud-api';
 
 // Accessibility markup of the production build (#831, #833, #836, #837, #839, #841). No pixels are compared.
 const BUILD = '/dist/index.html';
@@ -182,8 +183,7 @@ for (const [name, open] of [
 }
 
 test('onboarding: one visible h1 and a named dialog on every view (#891 #933) @desktop @mobile', async ({ page }) => {
-  await page.route('**/api/**', route => route.request().url().endsWith('/account/login')
-    ? route.fulfill({ status: 202, json: { status: 'sent' } }) : route.fulfill({ status: 401, json: {} }));
+  await stubApi(page, { answer: route => route.request().url().endsWith('/account/login') ? route.fulfill({ status: 202, json: { status: 'sent' } }) : undefined });
   await page.goto('/dist-cloud/index.html');
   const card = page.locator('#m-onboard');
   async function heading(id: string): Promise<void> {

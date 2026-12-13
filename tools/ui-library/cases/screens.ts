@@ -29,8 +29,8 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   ]);
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
-  // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839).
-  model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
+  // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839) and opens the screen from home (#2408).
+  model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: from => fixture.emit({ name: 'career.open', value: from }) };
   if (rewards) {
     const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
     model.ctx.economy = { shown: () => null, mode };

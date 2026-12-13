@@ -3,11 +3,12 @@ import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 import { normalizeCollection } from './account-protocol';
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection } from '@wobble/shared/protocol';
-import { decodeInputPreferences, reduceInputPreferences, type InputCapabilities, type InputPreferences, type InputSelection } from '../profile/input-selection';
+import { decodeInputPreferences, forgetDeletedProfile, reduceInputPreferences, type InputCapabilities, type InputPreferences, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
+import { rebase } from './sync-core';
 import { KEYS } from './keys';
-import { docKey, parseDocKey, parseLocalKey } from './doc-keys';
+import { parseDocKey, parseLocalKey } from './doc-keys';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 import { FREE_ITEMS } from '../data/items';
@@ -49,6 +50,16 @@ export function resolveSaves(local: AccountCollection, account: AccountCollectio
   return 'conflict';
 }
 const bad: SaveResult = { ok: false, reason: 'local' };
+/** Each document's body as JSON, by key. */
+const bodies = (c: AccountCollection): Map<string, string> => new Map(c.map(doc => [doc.key, JSON.stringify(doc.body)]));
+/** Keys whose body differs between two `bodies` maps; a document on one side only counts. */
+const changedKeys = (was: Map<string, string>, now: Map<string, string>): string[] =>
+  [...new Set([...was.keys(), ...now.keys()])].filter(key => was.get(key) !== now.get(key));
+/** Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version. */
+function keepTombstones(next: AccountCollection, prev: AccountCollection): AccountCollection {
+  for (const doc of prev) if (doc.body === null && !next.some(d => d.key === doc.key)) next.push(doc);
+  return next;
+}
 
 interface Deps { guest: LockableSaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
 
@@ -186,7 +197,7 @@ export class AccountRepository implements SaveRepository {
   }
   /** Moves the baseline over documents that changed from `before` to `after` where it still held `before`. */
   private followOwnChange(before: AccountCollection, after: AccountCollection, generation: number): void {
-    const was = new Map(before.map(doc => [doc.key, JSON.stringify(doc.body)])), now = new Map(after.map(doc => [doc.key, doc]));
+    const was = bodies(before), now = new Map(after.map(doc => [doc.key, doc]));
     this.baseline = this.baseline.map(doc => {
       const next = now.get(doc.key);
       return next && was.get(doc.key) !== JSON.stringify(next.body) && was.get(doc.key) === JSON.stringify(doc.body) ? clone(next) : doc;
@@ -212,9 +223,7 @@ export class AccountRepository implements SaveRepository {
   }
   /** A write acknowledges only the documents it changed, never unseen progress in the rest of the save. */
   private trackWrite(before: AccountCollection, after: AccountCollection, generation: number, current = after): void {
-    const oldDocs = new Map(before.map(doc => [doc.key, JSON.stringify(doc.body)]));
-    const nextDocs = new Map(after.map(doc => [doc.key, JSON.stringify(doc.body)]));
-    const touched = new Set([...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key)));
+    const touched = new Set(changedKeys(bodies(before), bodies(after)));
     this.baseline = [...this.baseline.filter(doc => !touched.has(doc.key)), ...after.filter(doc => touched.has(doc.key))];
     if (collectionsEqual(normalizeCollection(this.baseline)!, current)) this.baselineGeneration = generation;
   }
@@ -286,10 +295,7 @@ export class AccountRepository implements SaveRepository {
     const before = this.profilesBefore, mine = new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
     return this.write(async r => {
       if (this.scope === null || before.size === 0) return r.saveProfiles(profiles, activeId);
-      const stored = (await r.loadProfiles()).profiles;
-      const merged = stored.filter(p => !(before.has(p.id) && !mine.has(p.id)));
-      for (const p of profiles) if (before.get(p.id) !== mine.get(p.id)) { const i = merged.findIndex(q => q.id === p.id); if (i < 0) merged.push(p); else merged[i] = p; }
-      return r.saveProfiles(merged, activeId);
+      return r.saveProfiles(rebase((await r.loadProfiles()).profiles, profiles, before, mine), activeId);
     });
   }
   loadStats(id: string): Promise<ProfileStats> { return this.read(r => r.loadStats(id), { ...newStatsFallback() }); }
@@ -301,6 +307,7 @@ export class AccountRepository implements SaveRepository {
 
 /** Private persisted-state operations. Callers above own locking, scope and hydration fencing. */
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
+const persistRoot = (kv: KeyValueStore, r: AccountRoot): void => kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
 
 /** Invalid persisted ownership never becomes a fresh guest namespace. */
 function readAccountRoot(kv: KeyValueStore): AccountRoot {
@@ -382,7 +389,7 @@ function markCloudDisabled(kv: KeyValueStore): boolean {
       }
     }
     if (!r.disabled || !r.holdGuest || selection) {
-      r.disabled = true; r.holdGuest = true; delete r.selection; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+      r.disabled = true; r.holdGuest = true; delete r.selection; persistRoot(kv, r);
     }
     return true;
   } catch { return false; }
@@ -402,7 +409,7 @@ function disableCloudAt(kv: KeyValueStore, at: AccountPosition): boolean | null 
 /** Stops the guest save from syncing for good on this device. Throws when the stored state is unreadable. Caller holds the shared storage lock. */
 function holdGuestCloud(kv: KeyValueStore): void {
   const r = readAccountRoot(kv);
-  if (!r.holdGuest) { r.holdGuest = true; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
+  if (!r.holdGuest) { r.holdGuest = true; persistRoot(kv, r); }
 }
 
 /** Ids of the live (not deleted) profile documents, in collection order. */
@@ -412,11 +419,7 @@ function liveProfileIds(collection: AccountCollection): string[] {
 /** Marks the profiles that `after` dropped as deleted in the input preferences and forgets their choices. */
 function invalidate(preferences: InputPreferences, before: AccountCollection, after: AccountCollection): void {
   const current = new Set(liveProfileIds(after));
-  for (const id of liveProfileIds(before)) if (!current.has(id)) {
-    const key = docKey.profile(id);
-    delete preferences.choices[key]; delete preferences.recovery[key];
-    if (!preferences.deleted.includes(key)) preferences.deleted.push(key);
-  }
+  for (const id of liveProfileIds(before)) if (!current.has(id)) forgetDeletedProfile(preferences, id);
 }
 
 /**
@@ -427,7 +430,7 @@ function changeScope(kv: KeyValueStore, at: AccountPosition, change: (r: Account
   const r = readAccountRoot(kv);
   if (at.scope === null || r.scope !== at.scope || r.epoch !== at.epoch) return false;
   const e = r.accounts[at.scope]; if (!e || !change(r, e)) return false;
-  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return true;
+  persistRoot(kv, r); return true;
 }
 const firstLive = (e: AccountEnvelope): void => { const ids = liveProfileIds(e.collection); if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null; };
 const STATS_PROTECTED = PROTECTED_PROFILE_FIELDS.filter(k => k !== 'inventory');
@@ -437,7 +440,7 @@ const STATS_PROTECTED = PROTECTED_PROFILE_FIELDS.filter(k => k !== 'inventory');
  * document changed since the push keeps its own values and goes out with the next push.
  */
 function adoptProtected(local: AccountCollection, sent: AccountCollection, reply: AccountCollection): AccountCollection {
-  const was = new Map(sent.map(d => [d.key, JSON.stringify(d.body)])), server = new Map(reply.map(d => [d.key, d.body]));
+  const was = bodies(sent), server = new Map(reply.map(d => [d.key, d.body]));
   const next = local.map(d => {
     const kind = parseDocKey(d.key)?.kind, theirs = server.get(d.key);
     if ((kind !== 'profile' && kind !== 'stats') || d.body === null || !theirs || was.get(d.key) !== JSON.stringify(d.body)) return d;
@@ -515,7 +518,7 @@ function activateAccount(kv: KeyValueStore, at: AccountPosition, a: AccountActiv
   if (r.selection && r.selection.accountId !== a.accountId) return false;
   // Direct callers also stage before removing guest keys. The server path staged before select.
   if (a.dropGuest && a.capture.scope === null && !r.selection) {
-    r.selection = { accountId: a.accountId, local: clone(a.capture), other: collection, guest: guestSaveKeys(kv, context.genId) }; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+    r.selection = { accountId: a.accountId, local: clone(a.capture), other: collection, guest: guestSaveKeys(kv, context.genId) }; persistRoot(kv, r);
   }
   const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
   const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
@@ -540,7 +543,7 @@ function activateAccount(kv: KeyValueStore, at: AccountPosition, a: AccountActiv
   r.signedOut = false;
   r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === kv.get(KEYS.syncToken);
   delete r.selection;
-  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+  persistRoot(kv, r);
   return { scope: r.scope, epoch: r.epoch };
 }
 
@@ -557,7 +560,7 @@ function signOutAccount(kv: KeyValueStore, at: AccountPosition, context: { genId
   setGuestBaseline(kv, context.genId, at.epoch, r, r.scope);
   delete r.accounts[r.scope]; r.scope = null; r.epoch++; r.signedOut = true;
   r.holdGuest = r.guestLinked;
-  kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
+  persistRoot(kv, r);
   return { scope: null, epoch: r.epoch };
 }
 function setGuestBaseline(kv: KeyValueStore, genId: () => string, epoch: number, r: AccountRoot, accountId: string): void {
@@ -581,7 +584,7 @@ function changeRoot<T extends string | boolean>(kv: KeyValueStore, at: AccountPo
   const r = readAccountRoot(kv);
   if (r.scope !== at.scope || r.epoch !== at.epoch) return false;
   const result = change(r); if (result === false) return false;
-  if (!unchanged()) kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); return result;
+  if (!unchanged()) persistRoot(kv, r); return result;
 }
 /** Persists both candidates (this device's save and the account's) before any destructive request; the same request joins, another is refused. */
 function stageSelection(kv: KeyValueStore, at: AccountPosition, accountId: string, local: LocalCapture, other: AccountCollection | null, genId: () => string): 'created' | 'joined' | false {
@@ -623,13 +626,11 @@ function cancelSelection(kv: KeyValueStore, at: AccountPosition, local: LocalCap
     delete r.selection; return true;
   });
 }
-const persistRoot = (kv: KeyValueStore, r: AccountRoot): void => kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r));
 /** Folds a save made through the repository into the staged local candidate while a recovery selection is pending. `r` is the root read before the write ran. */
 function commitSelectionWrite(kv: KeyValueStore, r: AccountRoot, map: Record<string, string>): LocalCapture | false {
   const selection = r.selection; if (!selection) return false;
   const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return false;
-  for (const doc of selection.local.collection) if (doc.body === null && !collection.some(next => next.key === doc.key)) collection.push(doc);
-  selection.local.collection = normalizeCollection(collection)!;
+  selection.local.collection = normalizeCollection(keepTombstones(collection, selection.local.collection))!;
   selection.local.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
   selection.local.activeId = map[KEYS.activeProfile] || null; selection.local.generation++;
   if (selection.guest) selection.guest = Object.fromEntries(Object.entries(map).filter(([key]) => isGuestKey(key)));
@@ -646,13 +647,9 @@ function commitAccountWrite(kv: KeyValueStore, r: AccountRoot, scope: string, pe
   const own = pending ? { ...e, collection: pending.collection } : e;
   const before = own.collection;
   const projected = toDocs(map, 0);
-  // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
-  for (const doc of own.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
-  const collection = normalizeCollection(projected); if (!collection) return false;
-  const oldDocs = new Map(own.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
-  const base = new Map(baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
-  const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
-  const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
+  const collection = normalizeCollection(keepTombstones(projected, own.collection)); if (!collection) return false;
+  const oldDocs = bodies(own.collection), base = bodies(baseline);
+  const touched = changedKeys(oldDocs, bodies(collection));
   e.preferences = decodeSettings(map[KEYS.settings] ?? null, defaultSettings()).inputPreferences;
   e.activeId = map[KEYS.activeProfile] || null;
   // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.

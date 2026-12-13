@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, type EconomyReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { authenticate } from '../http/auth';
 import { clientKey } from '../client-ip';
 import { ECONOMY_RATE_WINDOW, ECONOMY_READS_PER_MINUTE } from '../config';
@@ -14,7 +14,7 @@ import { economyLive } from '../economy-cutover';
  * Its own budget per address (`ECONOMY_READS_PER_MINUTE`), apart from the device's sync budget; above it 429, and the client
  * keeps the numbers it has. When live it reads the one profile's rows in a single bounded read, never the account's whole ledger.
  */
-export function economyRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function economyRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'matches' | 'economy' | 'cutover' | 'ledger' | 'quests'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   if (!deps.matches?.enabled) return;
   app.get<{ Params: { profileId: string } }>(ROUTES.accountEconomy.path, {
     config: { surface: 'matches', rateLimit: { max: ECONOMY_READS_PER_MINUTE, timeWindow: ECONOMY_RATE_WINDOW, keyGenerator: req => `economy:ip:${clientKey(req.ip)}` } },
@@ -32,7 +32,7 @@ export function economyRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
  * it also carries the profile's server quest state as stored (#1549): the client shows it, so the progress the player sees is the
  * progress a claim is judged on. The read draws nothing: a period the server has not drawn yet stays as stored.
  */
-export async function economyReply(deps: Pick<AppDeps, 'store' | 'matches'>, accountId: string, profileId: string): Promise<EconomyReply> {
+export async function economyReply(deps: DepsOf<never, 'economy' | 'cutover' | 'ledger' | 'quests'>, accountId: string, profileId: string): Promise<EconomyReply> {
   if (!(await economyLive(deps))) return { live: false };
   const [economy, quests] = await Promise.all([deps.store.ledger.profileEconomy(accountId, profileId), deps.store.quests.state(accountId, profileId)]);
   return { live: true, ...economy, quests: quests as unknown as Record<string, unknown> | null };

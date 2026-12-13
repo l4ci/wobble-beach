@@ -81,30 +81,25 @@ describe('devices: tilt (#132)', () => {
   it('bots never use tilt', () => {
     expect(usesTilt(env(['tilt', 'tilt'], [false, true], false), 1)).toBe(false);
   });
-  it('local 2-player mode: tilt behaves like touch', () => {
-    const e = { ...env(['tilt', 'touch'], [false, false], true), localCoop: () => true };
-    expect(devOf(e, 0)).toBe('touch');
-    expect(usesTilt(e, 0)).toBe(false);
-    expect(usesTouch(e, 0)).toBe(true);
-  });
   it('denied permission: tilt falls back to touch', () => {
     const e = { ...env(['tilt', 'auto'], [false, true], false), tiltDenied: () => true };
     expect(devOf(e, 0)).toBe('touch');
     expect(usesTouch(e, 0)).toBe(true);
   });
-  it('tournament (two humans, but not local coop): tilt steers the chosen side', () => {
-    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+  it('tournament (two humans): tilt steers the chosen side', () => {
+    const e = env(['touch', 'tilt'], [false, false], true);
     expect(devOf(e, 1)).toBe('tilt');
     expect(usesTilt(e, 1)).toBe(true);
     expect(usesTilt(e, 0)).toBe(false);
   });
-  it('tournament: two tilt sides do not share the sensor, side 2 falls back to touch', () => {
-    const e = { ...env(['tilt', 'tilt'], [false, false], true), localCoop: () => false };
+  it('two tilt sides keep tilt, as in production (match setup blocks the local co-op conflict)', () => {
+    const e = env(['tilt', 'tilt'], [false, false], true);
     expect(usesTilt(e, 0)).toBe(true);
-    expect(devOf(e, 1)).toBe('touch');
+    expect(devOf(e, 1)).toBe('tilt');
+    expect(usesTilt(e, 1)).toBe(true);
   });
   it('tournament tap: only the tilt side half jumps, the sensor steers only that side', () => {
-    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+    const e = env(['touch', 'tilt'], [false, false], true);
     expect(tiltTapSide(e, true)).toBe(-1);
     expect(tiltTapSide(e, false)).toBe(1);
     expect(tiltTapSide(env(['tilt', 'auto'], [false, true], false), false)).toBe(0);
@@ -124,7 +119,6 @@ describe('independent input selection', () => {
   it('keeps explicit two-human assignments and does not silently convert tilt conflicts', () => {
     const e: DeviceEnv = {
       ...env(['tilt', 'tilt'], [false, false], true),
-      localCoop: () => true,
       selection: () => ['wasd', 'arrows'],
     };
     expect(usesKeys(e, 0, 'wasd')).toBe(false);

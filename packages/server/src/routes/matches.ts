@@ -6,7 +6,7 @@ import {
   type EventPlaylist, type MatchTicketStatus,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { matchDigest } from '../match-digest';
 import { storedRules, submitLog, withRating, type SubmitLogResult } from '../match-submit';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, createVerifier, type MatchLimits } from '../match-verifier';
@@ -35,7 +35,7 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   return { status: t.status, verdict: storedVerdict(t) };
 }
 
-export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
+export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'matches' | 'quests' | 'ratings' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
   const cfg = deps.matches;
   if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { careerHtml } from '../../../src/ui/screens/career';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { careerHtml, mountCareer, type CareerScreenPorts } from '../../../src/ui/screens/career';
+import { stubDom } from '../../support/dom-stub';
 import { careerEntry } from '../../../src/ui/screens/career-model';
 import { CAREER, CAREER_LENGTH } from '../../../src/data/career';
 import { setLang } from '../../../src/i18n';
@@ -66,5 +67,25 @@ describe('career screen (#1725 T3)', () => {
     expect(careerEntry(0)).toEqual({ name: 'Sunny', label: 'Next: Sunny', thumb: ladder[0].skin.parts[0] });
     expect(careerEntry(1)).toEqual({ name: 'Chef Remy', label: 'Next: Chef Remy', thumb: ladder[1].skin.parts[0] });
     expect(careerEntry(CAREER_LENGTH)).toEqual({ name: 'Complete', label: 'Complete', thumb: ladder[CAREER_LENGTH - 1].skin.parts[0] });
+  });
+});
+
+describe('career screen Back (#2408)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Opens the screen (from the given origin, or as the play-screen entry does) and presses its Close. */
+  function close(...from: [] | ['menu' | 'play']) {
+    const d = stubDom(), show = vi.fn(), to = vi.fn();
+    const ctx: CareerScreenPorts = { router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: { career: true } as CareerScreenPorts['query']['features'] } };
+    mountCareer(d.root, ctx).open(...from);
+    expect(show).toHaveBeenCalledWith('m-career');
+    d.get('career-back').fire('click');
+    return to;
+  }
+  it('returns to the home screen when the Career quick play button opened it', () => {
+    expect(close('menu')).toHaveBeenCalledExactlyOnceWith('m-step1');
+  });
+  it('returns to the play screen when its entry there opened it', () => {
+    expect(close('play')).toHaveBeenCalledExactlyOnceWith('m-sub');
+    expect(close()).toHaveBeenCalledExactlyOnceWith('m-sub');
   });
 });

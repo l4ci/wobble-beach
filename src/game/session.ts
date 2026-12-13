@@ -26,7 +26,7 @@ import { t } from '../i18n';
 import { clearReason, clearZoom, showReason, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
-import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, nameOf, personalityField, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
+import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
 export { applyCustomRules, bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
@@ -183,8 +183,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.ticketLog = ticket ? { id: ticket.id, frames: [] } : null;
   const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
   // Metadata is completed below once skins and ball style have been assigned.
-  const inputs = ruleInputs(s);
-  const replayRules = { ...inputs, custom: { ...inputs.custom }, level: effectiveBotLevel(s), ballR: s.ballR, maxTouches: s.maxTouches, ...personalityField(s.personality) };
+  const replayRules = matchReplayRules(s);
   s.matchIdentity++;
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
   s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];

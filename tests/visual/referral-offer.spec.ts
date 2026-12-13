@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 // Ask first (#1806): an invite link's code is stored only after the guest accepts the invitation.
 const CODE = 'ABCD2345';
@@ -10,14 +11,12 @@ const KEY = 'bv.referral.v1';
 async function boot(page: Page, o: { signedIn?: boolean } = {}) {
   const reads: string[] = [], puts: unknown[] = [];
   await seedPage(page, { preset: PRESETS.player, missing: 'bv.settings' });
-  await page.route('**/api/**', route => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname === '/api/account') return route.fulfill({ status: o.signedIn ? 200 : 401, json: o.signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });
+  await stubApi(page, { session: o.signedIn ? sessionJson() : null, rest: 503, answer: (route, pathname) => {
     if (pathname === '/api/devices') return route.fulfill({ status: 200, json: { deviceId: 'device-1', secret: 'device-secret' } });
     if (pathname === `/api/v4/referral/invitation/${CODE}`) { reads.push(pathname); return route.fulfill({ status: 200, json: { name: 'Sunny', gold: 200 } }); }
     if (pathname === '/api/v4/referral/pending' && route.request().method() === 'PUT') { puts.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); }
-    return route.fulfill({ status: 503, json: {} });
-  });
+    return undefined;
+  } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/dist-cloud/index.html?ref=${CODE}`);
   await expectBooted(page);

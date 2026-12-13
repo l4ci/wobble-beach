@@ -47,7 +47,7 @@ export function buildInput(h: InputInputs): InputGroup {
   const { session } = h.match;
   const { menu } = h.menu;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
-  const inputEnv = { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) };
+  const inputEnv = { devs, isBot, twoHumans, selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) };
   const inputApi = attachInput({
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,

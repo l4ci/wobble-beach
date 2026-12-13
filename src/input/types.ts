@@ -16,13 +16,13 @@ export type SourceInputs = Record<InputSource, [PlayerInput, PlayerInput]>;
 export function newSourceInputs(): SourceInputs {
   return Object.fromEntries(['wasd', 'arrows', 'mouse', 'gamepad', 'touch', 'tilt'].map(source => [source, [newPlayerInput(), newPlayerInput()]])) as SourceInputs;
 }
-export function sourceInputs(core: { inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs }, source: InputSource): [PlayerInput, PlayerInput] {
-  return core.sources?.[source] ?? core.inputs;
+export function sourceInputs(core: { sources: SourceInputs }, source: InputSource): [PlayerInput, PlayerInput] {
+  return core.sources[source];
 }
 export function clearInput(input: PlayerInput): void { Object.assign(input, newPlayerInput()); }
 
 /**
- * Per player: the reaction menu's input. Parallel to `inputs`, never part of `PlayerInput`/`InputFrame`:
+ * Per player: the reaction menu's input. Parallel to `sources`, never part of `PlayerInput`/`InputFrame`:
  * the sim, lockstep and replays do not know it. `aim` is a unit-range vector (screen axes, y down), `pick` a direct slot (touch).
  * Releasing (`held` false) with a slot sends it; `cancelReaction` clears the aim first, so the release sends nothing.
  */
@@ -80,10 +80,10 @@ export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed
 // Shared state of the input modules
 export interface InputCore {
   host: InputHost;
-  sources?: SourceInputs;
-  resetSource?: Partial<Record<InputSource, () => void>>;
+  /** Per source and player: what each device writes; `sample()` merges them. */
+  sources: SourceInputs;
+  resetSource: Partial<Record<InputSource, () => void>>;
   resetAll?(): void;
-  inputs: [PlayerInput, PlayerInput];
   /** Reaction menu input per player; absent in test fakes. */
   reactions?: ReactionIntents;
   sides: [Side, Side];

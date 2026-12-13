@@ -1,4 +1,4 @@
-import { inputKey, normalizeInputs, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { forgetDeletedProfile, inputKey, normalizeInputs, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { migrateInputs } from './input-migration';
 import { decodeStreak } from './streak-codec';
 import { decodeProfiles, encodeProfiles, omitDevice, splitNestedProfiles, unsupportedProfileSchema } from './profile-codec';
@@ -74,12 +74,7 @@ export class KvRepository implements LockableSaveRepository {
   private invalidateInputs(ids: string[]): void {
     if (!ids.length) return;
     const s = decodeSettings(this.kv.get(KEYS.settings), defaultSettings());
-    for (const id of ids) {
-      const key = inputKey(id);
-      delete s.inputPreferences.choices[key];
-      delete s.inputPreferences.recovery[key];
-      if (!s.inputPreferences.deleted.includes(key)) s.inputPreferences.deleted.push(key);
-    }
+    for (const id of ids) forgetDeletedProfile(s.inputPreferences, id);
     this.kv.set(KEYS.settings, encodeSettings(s));
   }
 
