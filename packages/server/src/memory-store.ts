@@ -12,6 +12,7 @@ import { memoryRatingStore } from './rating';
 import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
 import { memoryPublicProfileStore } from './public-profile';
+import { memoryFriendsStore } from './friends';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
@@ -84,6 +85,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   const leaderboard=memoryLeaderboardStore(guard,{ratings:()=>ratings.all(),entries:()=>boardEntries.entries(),fenced});
   // `progress` is declared below; the source reads it only when a profile is read.
   const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:()=>ratings.all(),balance:(a,p)=>ledger.balance(a,p),progress:(a,p)=>progress.read(a,p),fenced});
+  const friends=memoryFriendsStore({entries:()=>boardEntries.entries(),balance:(a,p)=>ledger.balance(a,p),fenced});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress();
   ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
@@ -120,7 +122,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);revisions.delete(id);referrals.dropDevice(id);
   }
   // Every store of the one purge registry (#2003); the type keeps this map and ACCOUNT_OWNED in step.
-  const owned:Record<AccountOwnedStore,{deleteAllForAccount(accountId:string):Promise<void>|void}>={replays,boardEntries,matches,ledger,ratings,endings,quests,progress,tournaments,referrals};
+  const owned:Record<AccountOwnedStore,{deleteAllForAccount(accountId:string):Promise<void>|void}>={replays,boardEntries,matches,ledger,ratings,endings,quests,progress,tournaments,referrals,friends};
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     for(const {store}of ACCOUNT_OWNED)await owned[store].deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
@@ -145,6 +147,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     tournaments,
     cutover,
     referrals,
+    friends,
     admin: {
       publishedName:accountId=>{
         if(fenced(accountId))return {};

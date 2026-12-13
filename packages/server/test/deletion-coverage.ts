@@ -98,4 +98,8 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   await db.query('INSERT INTO referrals(inviter_account_id,invitee_account_id,bound_at,paid_at) VALUES($1,$2,1,2),($2,$1,1,NULL) ON CONFLICT (invitee_account_id) DO NOTHING', [accountId, bystanderId]);
   const [lo, hi] = [accountId, bystanderId].sort();
   await db.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,1,0,0,0,0,0,1,0,0,2)', [lo, hi]);
+  // Friends (052, #2326): the pair's friendship, the account's open request to the bystander and the bystander's request the account
+  // declined, so both sides of a pair and both columns of a request hold a row of the account.
+  await db.query('INSERT INTO friendships(account_lo,account_hi,created_at) VALUES($1,$2,2)', [lo, hi]);
+  await db.query("INSERT INTO friend_requests(sender_account_id,receiver_account_id,state,created_at,answered_at) VALUES($1,$2,'open',2,NULL),($2,$1,'declined',1,2)", [accountId, bystanderId]);
 }
