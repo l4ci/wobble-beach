@@ -73,8 +73,12 @@ export function followWait(s: ScheduleState, canReloadNow: boolean): { state: Sc
 /** The follow poll fired and may be scheduled again. */
 export const followPolled = (s: ScheduleState): ScheduleState => ({ ...s, followPolling: false });
 
-/** The status a failed refresh leaves behind. `local` is a failed local commit; `api` carries the HTTP status. */
-export function refreshFailureStatus(f: { kind: 'local' } | { kind: 'api'; status: number } | { kind: 'other' }): AccountSaveView['status'] {
+/**
+ * The status a failed refresh leaves behind. `local` is a failed local commit; `api` carries the HTTP status and the
+ * reply's error code. A save route answers 403 only for a refused `origin` or `csrf` (the account guard): connecting the
+ * device cannot fix that, so it is a failed sync with a retry, not `device-bound`.
+ */
+export function refreshFailureStatus(f: { kind: 'local' } | { kind: 'api'; status: number; code?: string } | { kind: 'other' }): AccountSaveView['status'] {
   if (f.kind === 'local') return 'local-error';
   if (f.kind === 'other') return 'error';
   switch (f.status) {
@@ -82,7 +86,7 @@ export function refreshFailureStatus(f: { kind: 'local' } | { kind: 'api'; statu
     // A conflict status always carries its two saves; a bare 409 that a re-read did not settle is a failed sync.
     case 409: return 'error';
     case 401: return 'signed-out';
-    case 403: return 'device-bound';
+    case 403: return f.code === 'origin' || f.code === 'csrf' ? 'error' : 'device-bound';
     case 429: return 'rate-limited';
     default: return 'error';
   }
