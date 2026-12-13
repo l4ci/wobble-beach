@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
 import { visibilityChoice } from '../../../src/ui/components/visibility-choice';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/visibility-choice', () => ({ visibilityChoice: vi.fn() }));
@@ -21,7 +22,7 @@ function fakeDom() {
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { hidden: false, getElementById: get, createElement: node });
+  stubDocument({ hidden: false, getElementById: get, createElement: node });
   const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
   return { get, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
 }

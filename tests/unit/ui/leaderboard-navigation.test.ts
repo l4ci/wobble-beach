@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { playScreen, SIGNED_IN } from './play-screen-dom';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {}, renderChipLabel() {} }));
@@ -22,7 +23,7 @@ function fakeDom() {
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
+  stubDocument({ getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
   return { get, root: node() as unknown as HTMLElement };
 }
 

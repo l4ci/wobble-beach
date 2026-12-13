@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountAppControls } from '../../../src/ui/components/app-controls';
 import type { UiContext } from '../../../src/ui/context';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,7 +11,7 @@ function mount() {
   const observers: Array<() => void> = [];
   const el = () => ({ hidden: false, disabled: false, title: '', textContent: '', id: '', addEventListener() {}, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, prepend() {} });
   const nodes: Record<string, object> = { 'app-controls': Object.assign(el(), box), 'settings-button': el(), 'settings-unavailable': el(), menubtn: el() };
-  vi.stubGlobal('document', { addEventListener() {}, getElementById: (id: string) => nodes[id] });
+  stubDocument({ addEventListener() {}, getElementById: (id: string) => nodes[id] });
   vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
   const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, { actions: { showSettings() {} } } as unknown as UiContext);

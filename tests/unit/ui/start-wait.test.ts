@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountStartWait } from '../../../src/ui/components/start-wait';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/components/spinner', () => ({ mountSpinner: () => ({ start: vi.fn(), stop: vi.fn() }) }));
 vi.mock('../../../src/i18n', () => ({ t: () => 'Cancel' }));
@@ -10,7 +11,7 @@ function setup() {
   const keys = new EventTarget();
   vi.stubGlobal('addEventListener', keys.addEventListener.bind(keys));
   vi.stubGlobal('removeEventListener', keys.removeEventListener.bind(keys));
-  vi.stubGlobal('document', { activeElement: opener, createElement: () => {
+  stubDocument({ activeElement: opener, createElement: () => {
     const node = Object.assign(new EventTarget(), { hidden: false, focus: vi.fn(), append: vi.fn(), textContent: '', setAttribute: vi.fn() });
     nodes.push(node); return node;
   } });

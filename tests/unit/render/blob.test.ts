@@ -4,6 +4,7 @@ import { drawBlob } from '../../../src/render/blob';
 import { DEFAULT_SKIN_REF, resolveSkin } from '../../../src/render/skins/registry';
 import type { Anchor, SkinPart } from '../../../src/render/skins/types';
 import type { BlobState } from '../../../src/sim/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 beforeAll(() => {
   if (typeof globalThis.Path2D === 'undefined') {
@@ -21,23 +22,14 @@ function record() {
   const saved: Record<string, unknown>[] = [];
   let minDepth = 0;
   const gradient = { addColorStop() {} };
-  const ctx = new Proxy({}, {
-    get(_t, op: string) {
-      if (op in props) return props[op];
-      return (...args: number[]) => {
-        switch (op) {
-          case 'save': stack.push({ scaled: stack[stack.length - 1].scaled }); saved.push({ ...props }); break;
-          case 'restore': stack.pop(); Object.assign(props, saved.pop()); minDepth = Math.min(minDepth, stack.length - 1); break;
-          case 'scale': if (args[0] !== 1 || args[1] !== 1) stack[stack.length - 1].scaled = true; break;
-          case 'stroke': strokes.push({ lineWidth: props.lineWidth as number, scaled: stack[stack.length - 1].scaled }); break;
-          case 'createRadialGradient': case 'createLinearGradient': return gradient;
-          case 'measureText': return { width: 10 };
-        }
-        return undefined;
-      };
-    },
-    set(_t, prop: string, v) { props[prop] = v; return true; },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ state: props, handlers: {
+    save: () => { stack.push({ scaled: stack[stack.length - 1].scaled }); saved.push({ ...props }); },
+    restore: () => { stack.pop(); Object.assign(props, saved.pop()); minDepth = Math.min(minDepth, stack.length - 1); },
+    scale: (...args: number[]) => { if (args[0] !== 1 || args[1] !== 1) stack[stack.length - 1].scaled = true; },
+    stroke: () => { strokes.push({ lineWidth: props.lineWidth as number, scaled: stack[stack.length - 1].scaled }); },
+    createRadialGradient: () => gradient, createLinearGradient: () => gradient,
+    measureText: () => ({ width: 10 }),
+  } });
   return { ctx, strokes, depth: () => stack.length - 1, minDepth: () => minDepth };
 }
 

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backStep, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
 import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
+import { stubDocument } from './fake-dom';
 
 describe('backStep: Esc = one level back (#162 AC-2)', () => {
   const clicks: [ScreenId, string][] = [
@@ -49,7 +50,7 @@ describe('menuBack with a modal dialog', () => {
   const setup = (dialog: boolean) => {
     const back = { click: vi.fn() }, close = vi.fn();
     const view = { querySelector: (sel: string) => dialog && sel.includes('aria-modal') ? { dispatchEvent: (e: Event) => { close(e.type); return true; } } : null };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? view : id === 'm-sub-back' ? back : null });
+    stubDocument({ getElementById: (id: string) => id === 'm-sub' ? view : id === 'm-sub-back' ? back : null });
     const router = new ScreenRouter(); router.register({ id: 'm-sub', group: 'menu' }, { hidden: false });
     return { back, close, router };
   };
@@ -72,7 +73,7 @@ describe('menuBack on a screen whose Back depends on its inner view (#2306)', ()
   const setup = (resolved: boolean) => {
     const back = { click: vi.fn() };
     const card = { querySelector: () => null };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-onboard' ? card : null });
+    stubDocument({ getElementById: (id: string) => id === 'm-onboard' ? card : null });
     const resolve = vi.fn((root: unknown) => resolved && root === card ? back as unknown as HTMLElement : null);
     const router = new ScreenRouter(); router.register({ id: 'm-onboard', group: 'menu', back: resolve }, { hidden: false });
     return { back, resolve, router };

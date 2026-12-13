@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SKIN_REF, PARTS, resolveSkin } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 describe('resolveSkin', () => {
   it('resolves the default skin to bumps without parts', () => {
@@ -22,16 +23,11 @@ describe('PARTS', () => {
 
   for (const id of Object.keys(PARTS)) {
     it(`${id} draws balanced and without transparency`, () => {
-      const names: string[] = [];
       const colors: string[] = [];
-      const ctx = new Proxy({}, {
-        get: (_t, op: string) => (...args: unknown[]) => { names.push(op); void args; },
-        set: (_t, prop: string, v: unknown) => {
-          if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
-          if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
-          return true;
-        },
-      }) as unknown as CanvasRenderingContext2D;
+      const { ctx, ops: names } = recordingCanvas({ keepState: false, onSet: (prop, v) => {
+        if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
+        if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
+      } });
       PARTS[id].draw(ctx, frame);
       expect(names.filter((n) => n === 'save').length).toBe(names.filter((n) => n === 'restore').length);
       expect(names.filter((n) => n === 'save').length).toBeGreaterThan(0);

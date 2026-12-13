@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nativeDialog } from '../../../src/ui/components/native-dialog';
+import { stubDocument } from './fake-dom';
 
 type Listener = (event: { target: unknown; preventDefault(): void; stopPropagation(): void }) => void;
 
@@ -28,7 +29,7 @@ class FakeElement { focused = 0; options: unknown = undefined; isConnected = tru
 function setup(dimTap?: boolean) {
   vi.stubGlobal('HTMLElement', FakeElement);
   const origin = new FakeElement(), first = new FakeElement();
-  vi.stubGlobal('document', { activeElement: origin });
+  stubDocument({ activeElement: origin });
   const fake = fakeDialog();
   const dismiss = vi.fn();
   const modal = nativeDialog(fake.el, { dismiss, dimTap });
@@ -67,7 +68,7 @@ describe('nativeDialog', () => {
   it('show on an open dialog focuses again but keeps the first opener', () => {
     const { modal, origin, first, firstEl } = setup();
     modal.show(firstEl);
-    vi.stubGlobal('document', { activeElement: first });
+    stubDocument({ activeElement: first });
     modal.show(firstEl);
     expect(first.focused).toBe(2);
     modal.close();

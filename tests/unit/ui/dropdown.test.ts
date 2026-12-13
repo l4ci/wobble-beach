@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dropdown, type DropdownOption } from '../../../src/ui/components/dropdown';
 import { registry as marks } from '../../../src/render/icons/mark-registry';
+import { stubDocument } from './fake-dom';
 
 // The unit suite runs in node: a small element fake that holds the tree dropdown() builds, enough to read its
 // markup without opening the list (opening needs layout; tests/ui-library/dropdown.spec.ts drives that in a browser).
@@ -28,7 +29,7 @@ class El {
 }
 
 const mount = <T,>(options: readonly DropdownOption<T>[], value: T, onPick: (v: T) => void = () => {}) => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new El(tag) });
+  stubDocument({ createElement: (tag: string) => new El(tag) });
   vi.stubGlobal('MutationObserver', class { observe(): void {} disconnect(): void {} });
   const host = new El('div');
   dropdown(host as unknown as HTMLElement, options, value, onPick, { ariaLabel: 'Punkte' });

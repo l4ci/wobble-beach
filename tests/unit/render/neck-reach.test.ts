@@ -3,6 +3,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** Squash, stretch, shrink and both sway directions, as on the contact sheet. */
 const STATES = [
@@ -53,7 +54,7 @@ function vertices(id: string, f: PartFrame): Array<{ x: number; y: number }> {
     quadraticCurveTo: (_cx, _cy, x, y) => put(x, y),
     bezierCurveTo: (_a, _b, _c, _d, x, y) => put(x, y),
   };
-  const ctx = new Proxy({}, { get: (_t, op: string) => ops[op] ?? (() => undefined), set: () => true }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ keepState: false, handlers: ops });
   PARTS[id].draw(ctx, f);
   return out;
 }
@@ -90,7 +91,7 @@ describe.each(['necktie', 'bowtie'])('%s', (id) => {
   it('tilts a little, mirrored with the facing', () => {
     const rotations = (facing: 1 | -1) => {
       const r: number[] = [];
-      const ctx = new Proxy({}, { get: (_t, op: string) => (...a: number[]) => { if (op === 'rotate') r.push(a[0]); }, set: () => true }) as unknown as CanvasRenderingContext2D;
+      const { ctx } = recordingCanvas({ keepState: false, onCall: (op, a) => { if (op === 'rotate') r.push(a[0] as number); } });
       PARTS[id].draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing });
       return r.filter(v => v !== 0);
     };

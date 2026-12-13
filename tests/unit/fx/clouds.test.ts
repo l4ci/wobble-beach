@@ -3,12 +3,13 @@ import { createClouds, updateClouds, type Cloud } from '../../../src/fx/clouds';
 import { drawClouds } from '../../../src/render/clouds';
 import { seededRng } from '../../../src/sim/rng';
 import { recordingCanvas, type Call } from './recording-canvas';
+import { stubDocument } from '../ui/fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 
 function threeTicks() {
   const sprites: ReturnType<typeof recordingCanvas>[] = [];
-  vi.stubGlobal('document', {
+  stubDocument({
     createElement: (tag: string) => {
       expect(tag).toBe('canvas');
       const sprite = recordingCanvas(`wrapped-${sprites.length}`);
@@ -70,7 +71,7 @@ describe('cloud canvas calls', () => {
 
   it('keeps every puff inside the sprite so no cloud has a clipped top edge', () => {
     const sprites: ReturnType<typeof recordingCanvas>[] = [];
-    vi.stubGlobal('document', { createElement: () => { const sp = recordingCanvas('s'); sprites.push(sp); return sp.canvas; } });
+    stubDocument({ createElement: () => { const sp = recordingCanvas('s'); sprites.push(sp); return sp.canvas; } });
     for (let seed = 1; seed <= 40; seed++) createClouds(seededRng(seed));
     const arcs = sprites.flatMap(sp => sp.calls.filter(([op]) => op === 'arc'));
     expect(arcs.length).toBeGreaterThan(100);

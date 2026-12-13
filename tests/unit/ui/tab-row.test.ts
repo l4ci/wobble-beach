@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tabRow } from '../../../src/ui/components/tab-row';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -22,7 +23,7 @@ function node(): N {
 }
 const TABS = [{ id: 'a', label: 'A', elId: 'tab-a', controls: 'pane-a' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }];
 function mount(active = 'a') {
-  vi.stubGlobal('document', { createElement: node });
+  stubDocument({ createElement: node });
   const host = node(), onSelect = vi.fn();
   const draw = (id: string) => tabRow(host as unknown as HTMLElement, TABS, id, onSelect);
   draw(active);

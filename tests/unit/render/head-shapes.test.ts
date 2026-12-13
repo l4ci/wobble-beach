@@ -4,6 +4,7 @@ import { buildBodyPath } from '../../../src/render/skins/body';
 import { blobGeometry } from '../../../src/render/skins/geometry';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { SHEET_STATES } from '../../../src/render/skins/sheet';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 type Point = readonly [number, number];
 const cross = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -71,10 +72,8 @@ type Call = { op: 'moveTo' | 'lineTo' | 'arc' | 'quadraticCurveTo'; args: number
 
 /** Records the path calls and tracks the current endpoint. */
 function record(shape: keyof typeof HEAD_SHAPES, ux = 3, uy = -70, r = BLOB_R_UP) {
-  const calls: Call[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...args: number[]) => { calls.push({ op: op as Call['op'], args }); },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
+  const calls = methods as Call[];
   HEAD_SHAPES[shape].arc(ctx, ux, uy, r);
   const endOf = (c: Call): [number, number] => c.op === 'arc'
     ? [c.args[0] + Math.cos(c.args[4]) * c.args[2], c.args[1] + Math.sin(c.args[4]) * c.args[2]]

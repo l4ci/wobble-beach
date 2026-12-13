@@ -6,6 +6,7 @@ import type { OnlineView } from '../../../src/config/online-view';
 import type { UiContext } from '../../../src/ui/context';
 import { afkNotes, mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { endModel } from '../../../src/ui/screens/online-end';
+import { stubDocument } from './fake-dom';
 
 const NONE = { warning: false, left: 0 };
 const view = (afk: OnlineView['afk'], rest: Partial<OnlineView> = {}): OnlineView => ({
@@ -48,7 +49,7 @@ describe('online overlay AFK element', () => {
     const node = (): Record<string, unknown> => ({ hidden: true, textContent: '', setAttribute() {} });
     const els: Record<string, Record<string, unknown>> = { '#op-note': node(), '#op-end': { ...node(), addEventListener() {} }, '#op-afk': node(), '#op-afk-text': node(), '#op-afk-count': node() };
     const root = { hidden: true, querySelector: (sel: string) => els[sel] };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : root });
+    stubDocument({ getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : root });
     try {
       let online = view([{ warning: true, left: 15 }, NONE]);
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: {} } } as unknown as UiContext;

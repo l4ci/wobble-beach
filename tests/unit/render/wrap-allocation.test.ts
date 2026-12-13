@@ -4,6 +4,7 @@ import { bodyEdgeAnchors } from '../../../src/render/skins/body-contour';
 import { blobGeometry } from '../../../src/render/skins/geometry';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const neutral = { wob: 0, wobT: 0, sway: 0, shrinkT: 0 };
 
@@ -20,7 +21,7 @@ describe('wrap drawing allocation budget', () => {
         bodyEdgesAt(y) { queries++; const edges = at(y); results.add(edges); return edges; } };
       // Canvas is the external boundary; allocation identity is observed through
       // the real solver and real garment, without replacing either collaborator.
-      const ctx = new Proxy({}, { get: () => () => {}, set: () => true }) as CanvasRenderingContext2D;
+      const { ctx } = recordingCanvas({ keepState: false });
       PARTS[id].draw(ctx, frame);
       console.info(`${id}: initial geometry reads ${initialReads}; queries ${queries}; distinct edge objects ${results.size}`);
       expect(initialReads, 'unused body frames must not initialize contour state').toBe(0);

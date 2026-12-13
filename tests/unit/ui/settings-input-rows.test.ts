@@ -4,6 +4,7 @@ import type { UiContext } from '../../../src/ui/context';
 import { reactionHint } from '../../../src/ui/components/reaction-hint';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 import * as i18n from '../../../src/i18n';
+import { stubDocument } from './fake-dom';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -32,7 +33,7 @@ function dom() {
     return self;
   }
   function get(id: string) { if (!nodes.has(id)) { const n = node(); n.id = id; nodes.set(id, n); } return nodes.get(id)!; }
-  vi.stubGlobal('document', { getElementById: get, createElement: node, createTextNode: () => node(), activeElement: null });
+  stubDocument({ getElementById: get, createElement: node, createTextNode: () => node(), activeElement: null });
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   vi.stubGlobal('navigator', {});
   return { get, focused, html: inserted, root: node() as unknown as HTMLElement };

@@ -4,6 +4,7 @@ import { drawFace } from '../../../src/render/skins/face';
 import { loadAllSkinParts, PARTS } from '../../../src/render/skins/registry';
 import type { MouthCombo, PartFrame } from '../../../src/render/skins/types';
 import type { FaceKind } from '../../../src/game/faces';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** #2253: mouth parts declare how they combine with the expression mouth; face.ts names no part id. */
 const DECLARED: Readonly<Record<string, MouthCombo>> = {
@@ -11,14 +12,10 @@ const DECLARED: Readonly<Record<string, MouthCombo>> = {
 };
 
 function record(kind: FaceKind, combo?: MouthCombo): string[] {
-  const calls: string[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...a: unknown[]) => { calls.push(`${op}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`); },
-    set: () => true,
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
   const f: PartFrame = { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 };
   drawFace(ctx, f, kind, 0, undefined, combo);
-  return calls;
+  return methods.map(({ op, args: a }) => `${op}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`);
 }
 
 describe('mouth part combination', () => {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubDocument } from './fake-dom';
 
 /** Tiny element double: just what mountQueue touches. */
 function el() {
@@ -21,7 +22,7 @@ describe('toast warning sound', () => {
     vi.doMock('../../../src/audio/ui-sounds', () => ({ uiSound }));
     vi.doMock('../../../src/audio/reward-sounds', () => ({ rewardSound }));
     const root = el();
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'toast' ? root : null, activeElement: null, createElement: () => el() });
+    stubDocument({ getElementById: (id: string) => id === 'toast' ? root : null, activeElement: null, createElement: () => el() });
     vi.stubGlobal('HTMLElement', class {});
     vi.stubGlobal('HTMLDialogElement', class {});
     vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });

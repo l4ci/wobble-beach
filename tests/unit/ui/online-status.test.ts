@@ -16,6 +16,7 @@ import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lo
 import { linkLabel, mountOnlineStatus, roomFromSearch, roomLink, ruleLabels, statusModel, type OnlineStatusPorts } from '../../../src/ui/screens/online-status';
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import { FakeDoc } from './play-screen-dom';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 // The real timer logic on a stub host: the tree DOM does not draw the ball's SVG.
@@ -100,7 +101,7 @@ describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
     const rematch = button('rematch');
     const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': button('leave'), '#oe-note': button('note'), '#oe-newroom': button('newroom'), '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': { replaceChildren: vi.fn() } };
     const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
-    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     const calls: string[] = [];
     const note = (name: string) => () => { calls.push(name); };
     const ctx = {
@@ -288,7 +289,7 @@ describe('pauseNote', () => {
     const afkEl = { hidden: true, textContent: '' };
     const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
-    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;
       const screen = mountOnlinePause(ctx);
@@ -315,7 +316,7 @@ describe('pauseNote', () => {
     const afkEl = { hidden: true, textContent: '' };
     const title = { textContent: '', removeAttribute() {} };   // the board ribbon (#1621)
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
-    vi.stubGlobal('document', { activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } } as unknown as UiContext;
       const screen = mountOnlinePause(ctx);
@@ -387,7 +388,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
   /** The status screen in the tree DOM; every rating read waits until the test answers it. */
   function screen(withRating = true) {
     const doc = new FakeDoc();
-    vi.stubGlobal('document', doc);
+    stubDocument(doc);
     const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
     menu.insertAdjacentHTML('beforeend', '<div id="m-title"></div><div id="m-online" hidden></div><div id="m-sub" hidden></div>');   // the board ribbon (#1623)
     let online = view();

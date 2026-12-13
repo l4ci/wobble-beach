@@ -15,6 +15,7 @@ const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => !cosmeticById(colorItemId(n))?.s
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -263,7 +264,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   // createElement: the header's rarity legend (#1238) builds its button and panel.
-  vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null, addEventListener: vi.fn() });
+  stubDocument({ getElementById: get, createElement: node, activeElement: null, addEventListener: vi.fn() });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
@@ -326,7 +327,7 @@ describe('colour', () => {
     const m = mount({ color: 'Orange', inventory: owned });
     m.tap('Pink');
     const focus = vi.spyOn(m.get(id), 'focus');
-    vi.stubGlobal('document', { ...document, activeElement: Object.assign(m.get(id), { id }) });
+    stubDocument({ ...document, activeElement: Object.assign(m.get(id), { id }) });
     m.screen.render();   // e.g. a gold change from the app
     expect(m.screen.previewColor).toBe('Pink');
     expect(focus).toHaveBeenCalled();
