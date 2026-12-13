@@ -34,10 +34,15 @@ async function expectStep(page: Page, label: string, buttons: string[], scroll: 
 for (const [width, height] of VIEWPORTS) {
   test(`save conflict: ribbon and step title fit and the step buttons show in every language at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const [kase, locale] of [...LOCALES.map(l => ['save-conflict', l] as const), ['save-conflict-economy-live', 'de'] as const]) {
+    for (const [kase, locale] of LOCALES.flatMap(l => [['save-conflict', l], ['save-conflict-economy-live', l]] as const)) {
       await navigateCase(page, kase, { frame: true, query: `&state=selection&locale=${locale}&verify=off` });
       await expect(page.locator('#save-conflict[open] [data-keep="other"]')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
+      if (kase === 'save-conflict-economy-live') {
+        const note = page.locator('#save-conflict .sc-note');
+        await expect(note).toBeVisible();
+        expect(await notClipped(note), `${locale}: guest import note is clipped`).toBe(true);
+      }
       await expectStep(page, `${kase} ${locale} ${width}x${height} selection`, ['[data-keep="local"]', '[data-keep="other"]', '[data-act="later"]'], width === 320 || (kase === 'save-conflict-economy-live' && height < 500));
       await page.locator('#save-conflict [data-keep="other"]').click();
       await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
