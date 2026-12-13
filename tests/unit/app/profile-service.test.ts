@@ -101,7 +101,7 @@ it('unpaid bot result #2440 counts once and reserves rewards for the next paid g
   S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
   Object.assign(S.stats[mine.id], { xp: 1550, rewardLevel: 4, rewardStreak: 1, goldEarned: 9 });
   recordProfileGame(0, ST, true);
-  expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 1550, gold: 0, goldEarned: 9, rewardLevel: 4, rewardStreak: 1, goldEarned: 9 });
+  expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 1550, gold: 0, goldEarned: 9, rewardLevel: 4, rewardStreak: 1 });
   expect(S.stats[mine.id].firstWinGold).toBeUndefined();
   expect(mine.inventory).not.toContain('headband:gold');
   expect(S.lastAwards).toEqual([null, null]);
