@@ -67,7 +67,7 @@ export class AccountRepository implements SaveRepository {
   constructor(private readonly d: Deps) {
     try {
       const r = readAccountRoot(d.kv); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch;
-      const local = r.selection?.local ?? (r.scope === null ? this.guestCapture() : r.accounts[r.scope]);
+      const local = r.selection?.local ?? (r.scope === null ? this.guestCapture() : r.accounts[r.scope]!);
       this.baseline = clone(local.collection); this.baselineGeneration = local.generation;
     } catch { this.writable = false; }
   }
@@ -124,7 +124,7 @@ export class AccountRepository implements SaveRepository {
       const r = this.root(); if (!this.matches(r)) throw new Error('scope changed');
       if (r.selection) return clone(r.selection.local);
       if (this.scope === null) return this.guestCapture();
-      const e = r.accounts[this.scope];
+      const e = r.accounts[this.scope]!;
       return clone({ collection: e.collection, preferences: e.preferences, activeId: e.activeId, scope: this.scope, epoch: this.epoch, generation: e.generation });
     });
   }
@@ -208,7 +208,7 @@ export class AccountRepository implements SaveRepository {
     return { map, repo: new KvRepository({ get: k => map[k] ?? null, set: (k, v) => { map[k] = v; }, remove: k => { delete map[k]; } }, this.d.genId) };
   }
   private async read<T>(run: (repo: SaveRepository) => Promise<T>, fallback: T): Promise<T> {
-    try { const r = this.root(); if (!this.matches(r)) return fallback; return await run(r.selection ? this.virtual(r.selection.local).repo : this.scope === null ? this.d.guest : this.virtual(r.accounts[this.scope]).repo); } catch { return fallback; }
+    try { const r = this.root(); if (!this.matches(r)) return fallback; return await run(r.selection ? this.virtual(r.selection.local).repo : this.scope === null ? this.d.guest : this.virtual(r.accounts[this.scope]!).repo); } catch { return fallback; }
   }
   /** A write acknowledges only the documents it changed, never unseen progress in the rest of the save. */
   private trackWrite(before: AccountCollection, after: AccountCollection, generation: number, current = after): void {
@@ -243,7 +243,7 @@ export class AccountRepository implements SaveRepository {
       }
       const result = await this.d.exclusive(async () => {
         const r = this.root(); if (!this.writable || !this.matches(r) || this.scope === null) return bad;
-        const e = r.accounts[this.scope];
+        const e = r.accounts[this.scope]!;
         const pending = e.conflicts.find(c => c.id === this.pendingId);
         const own = pending ? { ...e, collection: pending.collection } : e;
         const { repo, map } = this.virtual(own);
@@ -278,7 +278,7 @@ export class AccountRepository implements SaveRepository {
   async loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
     // Capture the read's generation before yielding; a competing write during the read must not
     // advance our baseline to data this tab has not loaded.
-    try { const r = this.root(), local = r.selection?.local ?? (this.scope === null ? this.guestCapture() : r.accounts[this.scope]); this.baseline = clone(local.collection); this.baselineGeneration = local.generation; } catch { /* reads stay empty on corrupt state */ }
+    try { const r = this.root(), local = r.selection?.local ?? (this.scope === null ? this.guestCapture() : r.accounts[this.scope]!); this.baseline = clone(local.collection); this.baselineGeneration = local.generation; } catch { /* reads stay empty on corrupt state */ }
     const loaded = await this.read(r => r.loadProfiles(), { profiles: [], activeId: null });
     this.profilesBefore = new Map(loaded.profiles.map(p => [p.id, JSON.stringify(projectProfile(p))])); return loaded;
   }
