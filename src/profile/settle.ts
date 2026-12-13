@@ -1,4 +1,5 @@
 import { BOT_FACTOR, FIRST_WIN_GOLD } from '../data/economy';
+import { RARITY_LEVEL, type Rarity } from '../data/rarity';
 import { ownedCounts } from '../data/achievements';
 import type { GameMode, RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
@@ -30,6 +31,13 @@ export interface Settlement {
   view: GameAwardView | null;
   /** Achievement tiers the outcome crossed and that deserve a toast (a forfeit pays no reward but toasts the tiers its stats cross). */
   unlocks: AchievementUnlock[];
+  /** Permanent purchase rarities whose level gates this reward crossed. */
+  raritiesOpened: Rarity[];
+}
+
+/** Permanent rarity gates crossed by a level gain, in gate order. */
+export function raritiesOpened(fromLevel: number, toLevel: number): Rarity[] {
+  return (Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => fromLevel < RARITY_LEVEL[rarity] && toLevel >= RARITY_LEVEL[rarity]);
 }
 
 /** Whether a toast names the profile: only in a 2p game, where two profiles share the screen. AFK ends never do. */
@@ -132,7 +140,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       return { award, view };
     },
   );
-  return { ...result, unlocks };
+  return { ...result, unlocks, raritiesOpened: result.view ? raritiesOpened(levelFor(result.view.xpBefore), levelFor(result.view.xpAfter)) : [] };
 }
 
 /**

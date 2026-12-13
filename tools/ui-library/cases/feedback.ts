@@ -4,6 +4,7 @@ import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { click, fastConfirm, until } from '../acts';
 import { toastMatchStart } from '../../../src/ui/components/match-start-notice';
+import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
 
 /** The refusal messages of a server command (#1346 slice 4), as app/profile-service.ts toasts them with the item as the second line. */
@@ -29,6 +30,8 @@ export const feedback: LibraryCase[] = [
       // #1406: an unlock that pays names its reward; a claim confirms the gold.
       { state: 'reward-toast', selector: '#toast.show .achtoast .tn', text: () => t('screens.ach.rewardReady', { gold: 50 }), act: () => click('button[data-toast="reward"]') },
       { state: 'claimed-toast', selector: '#toast.show .achtoast .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="claimed"]') },
+      { state: 'rarity-toast', selector: '#toast.show .achtoast .tt', text: () => t('rarity.unlocked', { name: t('rarity.shell') }), act: () => click('button[data-toast="rarity"]') },
+      { state: 'level-required-toast', selector: '#toast.show .achtoast .tt', text: () => t('screens.shop.levelRequired', { n: 10 }), act: () => click('button[data-toast="level-required"]') },
       ...(['warning', 'purchase', 'purchase-set', 'quest'] as const).map(kind => ({ state: `${kind}-toast`, selector: '#toast .achtoast .ic svg[aria-hidden="true"]', act: () => click(`button[data-toast="${kind}"]`) })),
       // #1346 slice 4: the messages of a shop or claim command the server did not book (shown by app/profile-service.ts).
       ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked'] as const).map(kind => ({
@@ -45,7 +48,7 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
@@ -55,6 +58,8 @@ export const feedback: LibraryCase[] = [
           else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
           else if (kind === 'reward') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });
           else if (kind === 'claimed') toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: 70 }), sub: 'Fixture' });
+          else if (kind === 'rarity') toast({ gain: SETS_ICON, title: t('rarity.unlocked', { name: t('rarity.shell') }), sub: '' });
+          else if (kind === 'level-required') toast({ notice: 'mark:warning', title: t('screens.shop.levelRequired', { n: 10 }), sub: 'Cap' });
           else if (kind === 'merged') for (const amount of [20, 50]) toast({ gain: 'achievement:trophy', title: t('screens.ach.claimedTitle', { gold: amount }), sub: 'Fixture', merge: { kind: 'gold-credit:fixture', amount, title: gold => t('screens.ach.claimedTitle', { gold }) } });
           else if (kind === 'warning') toast({ notice: 'mark:warning', title: 'Not enough gold', sub: 'Cap' });
           // #1715: a purchase shows the icon of the bought item's category; a set shows the shop's Sets icon.

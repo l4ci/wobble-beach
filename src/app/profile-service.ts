@@ -2,6 +2,8 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
+import { raritiesOpened } from '../profile/settle';
+import type { Rarity } from '../data/rarity';
 import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
 import { recordResult } from '../tournament/run';
@@ -15,7 +17,7 @@ import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, fullMatchOf, gameAwards, shownEconomy } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, levelFor, shownEconomy } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -43,7 +45,7 @@ import type { ColorName } from '../data/colors';
 import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
 import { createSettlement, type CareerContext, type SeatResult } from './settlement';
-import { refusalTitle } from './purchase-refusal';
+import { refusalMessage } from './purchase-refusal';
 import { isMatchLive, isMatchPresent } from '../sim/phase-class';
 import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
 import type { Host } from './host';
@@ -283,6 +285,18 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
   }
 
+  function announceRaritiesOpened(profileId: string, rarities: readonly Rarity[]): void {
+    const show = () => visibleFeatures(S).progression;
+    for (const rarity of rarities) setTimeout(() => toast({
+      gain: SETS_ICON, title: t('rarity.unlocked', { name: t(`rarity.${rarity}`) }), sub: '', show,
+      merge: { kind: `rarity-unlock:${profileId}:${rarity}` },
+    }), 600);
+  }
+  /** A confirmed server match booking: its cached economy, never the frozen local XP. */
+  function announceBookedRarities(profileId: string, xpBefore: number, xpAfter: number): void {
+    announceRaritiesOpened(profileId, raritiesOpened(levelFor(xpBefore), levelFor(xpAfter)));
+  }
+
   /** A command the server did not book, as the player reads it. Gold stays as it was. */
   function notBooked(sub: string, title = t('screens.shop.notBooked')): void {
     toast({ notice: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
@@ -345,13 +359,13 @@ export function createProfileService(d: ProfileServiceDeps) {
    */
   function shopNotBooked(res: NotBooked, sub: string): void {
     if (res.kind === 'offline') needsConnection(sub);
-    else notBooked(sub, t(refusalTitle(res.kind === 'refused' ? res.error : '')));
+    else notBooked(sub, refusalMessage(res.kind === 'refused' ? res.error : '', res.kind === 'refused' ? res.level : undefined));
   }
   /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation with the icon of what was bought (`gain`, #1715). */
   function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, gain: GainIconId, bought?: () => void): boolean {
     if (out.kind === 'offline') { needsConnection(sub); return false; }
     announceUnlocks(p.id, out.unlocks);
-    if (out.kind === 'refused') { notBooked(sub, t(refusalTitle(out.status.kind))); return false; }
+    if (out.kind === 'refused') { notBooked(sub, refusalMessage(out.status.kind, out.status.kind === 'level' ? out.status.level : undefined)); return false; }
     if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
     bought?.();
     uiSound('purchase');   // refusals above sound through their warning toast (#2299)
@@ -401,7 +415,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
 
   const settlement = createSettlement({
-    session: S, repo, hour: () => new Date().getHours(), reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy: d.economy,
+    session: S, repo, hour: () => new Date().getHours(), reportSave, saveProfile, announceUnlocks, announceRaritiesOpened, refreshProfileButton, economy: d.economy,
   });
   const afkSettlement = createAfkSettlement({
     session: S, repo, reportSave, settlement,
@@ -499,7 +513,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   };
 
   return {
-    inputSelection, setInputs, profileById, refreshProfileButton, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
+    inputSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
     equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
