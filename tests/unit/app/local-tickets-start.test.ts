@@ -5,6 +5,8 @@ import type { Reply, SeatTimers, TicketClient } from '../../../src/app/online/ma
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { failure } from './ticket-reply';
+import { selectCareer } from '../../../src/game/career';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { createAppState, type Session } from '../../../src/game/state';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -60,6 +62,21 @@ async function settled(p: Promise<void>): Promise<boolean> {
 }
 
 describe('a match start and its ticket, from a session (#1540)', () => {
+  it.each([[false, 429, 12_000, 12_000, 8_000], [true, 503, null, 600_000, 596_000]] as const)(
+    '#2440 retry remaining accompanies a blocked start (career: %s, status: %s)', async (career, status, retryAfterMs, initial, remaining) => {
+      const r = rig();
+      if (career) selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+      const start = r.start(false);
+      expect(start.kind).toBe('wait');
+      if (start.kind !== 'wait') throw new Error('expected ticket wait');
+      r.answers.shift()!({ ok: false, status, error: 'unavailable', reason: null, retryAfterMs });
+      await start.until;
+      expect(start.resume()).toEqual({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'unavailable', retryInMs: initial });
+      r.advance(4_000);
+      expect(r.start(false)).toMatchObject({ blocked: true, retryInMs: remaining });
+      expect(r.asked, 'retrying during the wait sends no extra request').toHaveLength(1);
+    });
+
   it('outside a ticket mode (or in the attract match) a start goes ahead at once, asks nothing and pays as ever', () => {
     const r = rig();
     r.s.mode = 'bots';
@@ -109,7 +126,7 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     expect(guest.asked.length + guests.asked.length).toBe(0);
     const refused = rig();
     refused.prime(); refused.answers.shift()!(failure(429, 'too-many-tickets')); await tick();
-    expect(refused.start(), 'in the backoff').toEqual({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'too-many-tickets' });
+    expect(refused.start(), 'in the backoff').toEqual({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'too-many-tickets', retryInMs: 60_000 });
     expect(refused.asked).toHaveLength(1);
   });
 

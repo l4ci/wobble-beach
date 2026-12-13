@@ -52,8 +52,8 @@ interface StartSnapshot {
   /** The server's economy is live for a seated profile (#1540). */
   live: boolean;
 }
-/** A ticket decision ready now: `ticket` (null: without one); `unpaid`: no reward; `refusal`: why a ticket was refused; `blocked`: this match must not start without verification. */
-export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean }
+/** A ticket decision ready now: `ticket` (null: without one); `unpaid`: no reward; `refusal`: why a ticket was refused; `blocked`: this match must not start without verification; `retryInMs`: the remaining request backoff for a blocked start. */
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number }
 /** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
@@ -253,16 +253,21 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
-    // Regular bot practice remains available after a known network failure or disabled verification. Career progress still
-    // needs a ticket; an explicit refusal (especially 429) must never be treated as offline practice.
-    const needsTicket = verifiedBot(snap) && (snap.req?.career !== undefined || !(lastFailure?.offline || lastFailure?.status === 404));
-    const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy' };
+    // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
+    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career always needs a ticket.
+    const bot = verifiedBot(snap), ordinaryBot = bot && snap.req?.career === undefined;
+    const serverOutage = lastFailure !== null && (lastFailure.status === 408 || lastFailure.status >= 500);
+    const practiceFallback = ordinaryBot && lastFailure !== null && (lastFailure.offline || lastFailure.status === 404 || serverOutage);
+    const needsTicket = bot && !practiceFallback;
+    const retryInMs = issuer?.retryInMs() ?? 0;
+    const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}) };
     // Taking asks ahead. A refused start must not spend another request on a match that never opened.
     if (needsTicket && (!spare || !snap.req || !fits(spare, snap.req))) return blocked;
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
     if (!ticket && needsTicket) return blocked;
-    return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live),
-      ...(!ticket && lastFailure && ticketFailureKind(lastFailure) === 'final' ? { refusal: lastFailure.why } : {}) };
+    const unpaidBotOutage = ordinaryBot && serverOutage;
+    return { kind: 'now', ticket, unpaid: !ticket && (unpaidBotOutage || (wasOffline && snap.req !== null) || snap.live),
+      ...(!ticket && lastFailure && (ticketFailureKind(lastFailure) === 'final' || unpaidBotOutage) ? { refusal: lastFailure.why } : {}) };
   }
   /** A live start's wait behind requests it did not send: they end first; when none brought a ticket that fits `req`, it asks once and waits for that. */
   async function ownTicket(req: LocalTicketRequest, idle: Promise<void>, generation: number): Promise<void> {

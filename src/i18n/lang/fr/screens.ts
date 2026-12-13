@@ -41,6 +41,7 @@ export const frScreens = {
   "screens.menu.offlineNoReward": "Hors ligne : ce match ne donne aucune récompense",
   "screens.menu.ticketVersionMismatch": "Version modifiée : recharge pour les récompenses",
   "screens.menu.ticketRefused": "Match non vérifié : aucune récompense",
+  "screens.menu.ticketWait": "Vérification en pause : patiente {seconds} s",
   "screens.menu.offlineLabel": "Hors ligne",
   "screens.menu.offlineExplanation": "Hors ligne : les matchs ne donnent aucune récompense",
   "screens.common.color": "Couleur",

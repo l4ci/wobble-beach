@@ -57,6 +57,30 @@ describe('settleGame game', () => {
   });
 });
 
+describe('unpaid bot settlement #2440', () => {
+  it('counts ordinary progress without rewards, then pays every eligible bonus on the next paid win', () => {
+    const st = { ...newProfileStats(), xp: 1550, gold: 7, goldEarned: 9, rewardLevel: 4, rewardStreak: 1 };
+    const inventory = ['bumps'];
+    const ctx = { hour: 3, inventory, weekendFactor: 2, unpaid: true };
+    const unpaid = settleGame(st, game(), ctx);
+    expect(unpaid.award).toBeNull(); expect(unpaid.view).toBeNull();
+    expect(st).toMatchObject({ games: 1, wins: 1, streak: 1, points: 15, xp: 1550, gold: 7, goldEarned: 9, rewardLevel: 4, rewardStreak: 1, secret: { owl: 1 } });
+    expect(st.firstWinGold).toBeUndefined();
+    expect(st.botWins[2]).toBe(1);
+    expect(inventory).toEqual(['bumps']);
+    expect(unpaid.unlocks.length).toBeGreaterThan(0);
+
+    const paid = settleGame(st, game(), { ...ctx, unpaid: false });
+    expect(paid.view).toMatchObject({ xp: 240, gold: 240, streakCount: 2, firstWinGold: 100, levelGold: 100, levelItems: ['headband:gold'] });
+    expect(st).toMatchObject({ games: 2, wins: 2, xp: 1790, gold: 447, goldEarned: 449, rewardLevel: 5, rewardStreak: 2, firstWinGold: true });
+  });
+  it('an unpaid loss leaves the reward streak intact', () => {
+    const st = { ...newProfileStats(), rewardStreak: 3 };
+    settleGame(st, game({ winner: 1 }), { hour: 12, inventory: [], unpaid: true });
+    expect(st).toMatchObject({ games: 1, losses: 1, rewardStreak: 3, xp: 0, gold: 0, goldEarned: 0 });
+  });
+});
+
 describe('settleGame afk', () => {
   it('a win pays the boosted base, shows goldFactor 1, records the receipt and never names the profile', () => {
     const st = newProfileStats();

@@ -93,6 +93,26 @@ afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers();
 // A match result settles once per match identity (297); every test plays a fresh match.
 beforeEach(() => { S.matchIdentity++; S.weekendFactor = 1; });
 
+it('unpaid bot result #2440 counts once and reserves rewards for the next paid game', async () => {
+  vi.useFakeTimers();
+  const mine = createProfile({ name: 'Unpaid', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+  S.custom = { ...CUSTOM_DEFAULT, on: false };
+  S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
+  Object.assign(S.stats[mine.id], { xp: 1550, rewardLevel: 4, rewardStreak: 1 });
+  recordProfileGame(0, ST, true);
+  expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 1550, gold: 0, goldEarned: 0, rewardLevel: 4, rewardStreak: 1 });
+  expect(S.stats[mine.id].firstWinGold).toBeUndefined();
+  expect(mine.inventory).not.toContain('headband:gold');
+  expect(S.lastAwards).toEqual([null, null]);
+  recordProfileGame(0, ST);
+  expect(S.stats[mine.id].games).toBe(1);
+  S.matchIdentity++;
+  recordProfileGame(0, ST);
+  expect(S.stats[mine.id]).toMatchObject({ games: 2, wins: 2, rewardStreak: 2, firstWinGold: true });
+  expect(S.lastAwards[0]).toMatchObject({ firstWinGold: 100, levelItems: ['headband:gold'], streakCount: 2 });
+});
+
 describe('Screensaver watching through the host path', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
   const viewer = (name: string) => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);

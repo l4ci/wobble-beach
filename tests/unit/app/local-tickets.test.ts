@@ -788,6 +788,49 @@ describe('the server bracket of a tournament run (#1497)', () => {
 });
 
 describe('a live start waits for its ticket (#1540)', () => {
+  it.each([0, 408, 500, 502, 503])('#2440 outage %s permits ordinary bot practice without rewards in shadow and live economy', async status => {
+    for (const live of [false, true]) {
+      const r = rig({ live, issue: async () => failure(status, status === 0 ? 'network' : 'unavailable') });
+      r.setProfile('p0');
+      r.facade.startMatch(); await tick();
+      expect(r.s.matchIdentity, `ordinary bot practice remains available (live: ${live})`).toBe(1);
+      expect(r.s.ticketLog).toBeNull();
+      expect(r.startRefused).not.toHaveBeenCalled();
+      expect(r.offlineStart).toHaveBeenCalledWith(status === 0 ? undefined : 'unavailable');
+      expect(r.tickets.start(r.s, r.seatOf, () => live)).toEqual({ kind: 'now', ticket: null, unpaid: true, ...(status === 0 ? {} : { refusal: 'unavailable' }) });
+      rematch(r); await tick();
+      expect(r.s.matchIdentity).toBe(2);
+      expect(r.requests, 'practice during the outage backoff sends no request').toHaveLength(1);
+      r.advance(600_000); rematch(r); await tick();
+      expect(r.requests, 'the existing ten-minute request backoff remains').toHaveLength(2);
+    }
+  });
+
+  it('#2440 outage404 keeps verifier-disabled shadow bot rewards unchanged', async () => {
+    const r = rig({ issue: async () => failure(404, 'not-found') });
+    r.setProfile('p0'); r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog).toBeNull();
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    expect(r.startRefused).not.toHaveBeenCalled();
+    expect(r.tickets.start(r.s, r.seatOf, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    rematch(r); await tick();
+    expect(r.s.matchIdentity).toBe(2);
+    expect(r.requests).toHaveLength(1);
+  });
+
+  it.each([408, 500, 502, 503])('#2440 outage %s still blocks career progress', async status => {
+    const r = rig({ issue: async () => failure(status, 'unavailable') });
+    r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.startRefused).toHaveBeenCalledWith('unavailable', 600_000);
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests).toHaveLength(1);
+  });
+
   it('#2440 blocks a signed-in career start after a network failure instead of playing unpaid practice', async () => {
     const r = rig({ issue: async () => failure(0, 'network') });
     r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
@@ -795,7 +838,7 @@ describe('a live start waits for its ticket (#1540)', () => {
     expect(r.facade.starting()).toBe(true);
     await tick();
     expect(r.s.matchIdentity).toBe(0);
-    expect(r.startRefused).toHaveBeenCalledWith('network');
+    expect(r.startRefused).toHaveBeenCalledWith('network', 600_000);
     expect(r.offlineStart).not.toHaveBeenCalled();
     expect(r.facade.starting()).toBe(false);
     r.facade.startMatch(); await tick();
@@ -813,7 +856,7 @@ describe('a live start waits for its ticket (#1540)', () => {
     if (career) selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
     r.facade.startMatch(); await tick();
     expect(r.s.matchIdentity, 'a refused match must never play an unverified result').toBe(0);
-    expect(r.startRefused).toHaveBeenCalledWith('rate-limited');
+    expect(r.startRefused).toHaveBeenCalledWith('rate-limited', 12_000);
     expect(r.offlineStart).not.toHaveBeenCalled();
     expect(r.facade.starting()).toBe(false);
     r.facade.startMatch(); await tick();

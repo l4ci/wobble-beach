@@ -94,6 +94,26 @@ describe('one deadline that aborts the request (AC-1)', () => {
 });
 
 describe('the backoff rule of each mode (AC-2)', () => {
+  it.each([[null, 60_000], [0, 60_000], [-1, 60_000], [NaN, 60_000], [Infinity, 60_000], [-Infinity, 60_000], [60_001, 60_000], [Number.MAX_VALUE, 60_000], [12_000, 12_000]] as const)(
+    '#2440 retry cap: Retry-After %s waits %s ms', async (retryAfterMs, expectedMs) => {
+      const r = rig({ reply: async () => ({ ok: false, status: 429, error: 'rate-limited', reason: null, retryAfterMs }) });
+      await r.issuer.issue(BOT);
+      expect(r.issuer.wanted()).toBe(false);
+      r.clock.advance(expectedMs - 1); expect(r.issuer.wanted()).toBe(false);
+      r.clock.advance(1); expect(r.issuer.wanted()).toBe(true);
+    });
+
+  it('#2440 retry remaining reports the current bounded wait, including the longer outage window', async () => {
+    for (const [status, retryAfterMs, initial, remaining] of [[429, 12_000, 12_000, 8_000], [429, Number.MAX_VALUE, 60_000, 56_000], [503, null, 600_000, 596_000]] as const) {
+      const r = rig({ reply: async () => ({ ok: false, status, error: 'unavailable', reason: null, retryAfterMs }) });
+      expect(r.issuer.retryInMs()).toBe(0);
+      await r.issuer.issue(BOT);
+      expect(r.issuer.retryInMs()).toBe(initial);
+      r.clock.advance(4_000); expect(r.issuer.retryInMs()).toBe(remaining);
+      r.clock.advance(600_000); expect(r.issuer.retryInMs()).toBe(0);
+    }
+  });
+
   it('#2440 keeps the longest Retry-After when ticket replies overlap', async () => {
     const answers: ((reply: Reply<MatchTicket>) => void)[] = [];
     const r = rig({ reply: () => new Promise(resolve => answers.push(resolve)) });

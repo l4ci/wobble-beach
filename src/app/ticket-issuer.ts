@@ -29,7 +29,7 @@ export type TicketOutcome<T> = { ok: true; body: T } | { ok: false; failure: Tic
 /** `differs`: the server answered with a ticket that does not fit the request; it is not used and does not back off. */
 export type IssueOutcome = { kind: 'issued'; ticket: MatchTicket } | { kind: 'differs'; ticket: MatchTicket } | { kind: 'failed'; failure: TicketFailure };
 
-/** True when a failure pauses ticket requests: 429 uses Retry-After (one minute absent it), other failures `TICKETS_OFF_MS`. */
+/** True when a failure pauses ticket requests: 429 uses Retry-After capped at one minute (also the fallback), other failures `TICKETS_OFF_MS`. */
 export type BackoffRule = (failure: TicketFailure) => boolean;
 /**
  * Online backs off only when the routes are off: a 404 means the server runs without `MATCH_VERIFY`, so every request would
@@ -83,6 +83,8 @@ export function joinFits(t: MatchTicket, e: JoinExpect): boolean {
 export interface TicketIssuer {
   /** A ticket may be asked now: the client can call (signed in, device secret) and the backoff window is over. */
   wanted(): boolean;
+  /** Remaining request backoff in milliseconds, or zero when no wait remains. Independent of sign-in state. */
+  retryInMs(): number;
   /** Issues a ticket for `ask`. A failure backs off by the mode's rule. Never rejects. */
   issue(ask: TicketAsk): Promise<IssueOutcome>;
   /** Joins the host's ticket (online guest). Never backs off. Never rejects. */
@@ -106,7 +108,13 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
   const { client } = deps;
   let offUntil = -Infinity;
   const failed = (failure: TicketFailure): void => {
-    if (deps.backsOff(failure)) offUntil = Math.max(offUntil, deps.now() + (failure.status === 429 ? failure.retryAfterMs ?? 60_000 : TICKETS_OFF_MS));
+    if (!deps.backsOff(failure)) return;
+    let delay = TICKETS_OFF_MS;
+    if (failure.status === 429) {
+      const after = failure.retryAfterMs;
+      delay = typeof after === 'number' && Number.isFinite(after) && after > 0 ? Math.min(after, 60_000) : 60_000;
+    }
+    offUntil = Math.max(offUntil, deps.now() + delay);
   };
   /** Settles by the deadline: past it the request is aborted and the late reply is never read. */
   async function send<T>(run: (signal: AbortSignal) => Promise<Reply<T>>): Promise<TicketOutcome<T>> {
@@ -127,6 +135,7 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
     !r.ok ? { kind: 'failed', failure: r.failure } : fits(r.body) ? { kind: 'issued', ticket: r.body } : { kind: 'differs', ticket: r.body };
   return {
     wanted: () => client.usable() && deps.now() >= offUntil,
+    retryInMs: () => Math.max(0, offUntil - deps.now()),
     async issue(ask) {
       const r = await send(signal => client.issue(ticketRequest(ask), { signal }));
       if (!r.ok) failed(r.failure);

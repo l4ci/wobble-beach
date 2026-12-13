@@ -272,6 +272,7 @@ export const ctxScreens = {
   'screens.menu.offlineNoReward': 'Toast on starting a match: the device is offline, so the match is not verified and earns no gold or XP. One short sentence, no end punctuation, keep under 50 characters.',
   'screens.menu.ticketVersionMismatch': 'Toast when the match ticket is refused because the client game version differs from the server. Ask the player to reload to earn rewards. One short sentence, max ~60 characters.',
   'screens.menu.ticketRefused': 'Toast when a final server refusal leaves this match unverified and unpaid. Do not call it offline or suggest retrying. Max ~50 characters.',
+  'screens.menu.ticketWait': 'Toast when a match has NOT started and ticket requests are paused. {seconds} is the remaining wait, rounded up. Tell the player to wait; do not imply an immediate retry or automatic start. Max ~55 characters.',
   'screens.menu.offlineLabel': 'Accessible name of the persistent disconnected Wi-Fi icon in the toolbar. One short status label.',
   'screens.menu.offlineExplanation': 'Short tooltip for the offline toolbar icon: matches earn no reward while offline. Applies to every match, not only the current match.',
   'screens.common.color': 'Label of a colour picker (player colour in the profile editor). Single noun, max ~14 characters.',
