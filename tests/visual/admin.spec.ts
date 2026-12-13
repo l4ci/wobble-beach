@@ -280,6 +280,7 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   await expect(rows.nth(2).locator('[data-account-name], a')).toHaveCount(0);
   await expect(rows.nth(2)).toContainText('Unknown');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator('#admin-account-list').scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('admin-account-names.png') });
   await link.click();
   await expect(page).toHaveURL(/#\/p\/AAAAAAAAAAAAAAAAAAAAAA$/);

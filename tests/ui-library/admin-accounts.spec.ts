@@ -16,6 +16,7 @@ for (const locale of ['de', 'en']) {
     const link = rows.nth(0).getByRole('link');
     await link.focus();
     await expect(link).toBeFocused();
+    await page.locator('#admin-account-list').scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`admin-accounts-${locale}.png`) });
   });
 }
@@ -38,6 +39,7 @@ for (const locale of ['de', 'en']) {
       expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator('#admin-account-list').scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`admin-accounts-320-${locale}.png`) });
   });
 }
