@@ -145,6 +145,28 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m);
   });
 
+  it('keeps the home claim mark current when an economy change invalidates cached tiers', async () => {
+    const pending = pendingRewards();
+    const read = vi.fn<AchievementRewardSource['read']>().mockResolvedValueOnce(paidWins).mockImplementation(() => pending.promise);
+    const m = rewardMenu(read);
+    await settleRewards();
+    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
+    expect(m.d.get('m-ach1-badge').hidden).toBe(false);
+    // The production economy changed callback invalidates the owner, then renders Home.
+    m.ctx.achievementRewards!.load('p', 'reset');
+    m.handle.render();
+    expectNoClaims(m);
+    m.handle.render(); m.handle.render();
+    expect(read).toHaveBeenCalledTimes(2);
+    pending.resolve({ tiers: { games: 1, wins: 1 }, payableTiers: { games: 4, wins: 4 } });
+    await settleRewards();
+    expect(m.d.get('m-ach1-badge').hidden).toBe(false);
+    expect(m.d.get('m-ach1-badge').textContent).toBe('2');
+    expect(m.d.get('m-ach1').attrs.get('aria-label')).toContain(t('screens.ach.openClaims', { n: 2 }));
+    m.handle.render(); await settleRewards();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('hides the badge for unpaid tiers and after all server-backed tiers are claimed', async () => {
     let rewards = paidWins;
     const m = rewardMenu(async () => rewards);
