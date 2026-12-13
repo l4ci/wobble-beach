@@ -5,6 +5,7 @@ import { keepControlFocus } from '../../../src/ui/components/chips';
 class El {
   children: El[] = []; parentElement: El | null = null;
   id = ''; className = ''; disabled = false; scrollTop = 0; scrollLeft = 0;
+  get isConnected(): boolean { return !!doc.root?.contains(this); }
   constructor(readonly tagName: string, init: Partial<Pick<El, 'id' | 'className'>> = {}) { Object.assign(this, init); }
   add(...kids: El[]): this { for (const k of kids) { k.parentElement = this; this.children.push(k); } return this; }
   clear(): void { for (const k of this.children) k.parentElement = null; this.children = []; }
@@ -25,7 +26,12 @@ const doc: { activeElement: El | null; root: El | null; getElementById(id: strin
 const button = (): El => new El('BUTTON');
 afterEach(() => { vi.unstubAllGlobals(); doc.activeElement = null; doc.root = null; });
 
-function card(): El { const c = new El('DIV', { id: 'm-card' }); doc.root = new El('BODY').add(c); vi.stubGlobal('document', doc); return c; }
+function card(): El {
+  const c = new El('DIV', { id: 'm-card' }); doc.root = new El('BODY').add(c);
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('HTMLButtonElement', El);   // node has no DOM classes; the double stands in for a button check
+  return c;
+}
 
 it('a row redraw puts focus back on the button at the same index', () => {
   const c = card(), row = new El('SPAN', { id: 'c-sets', className: 'chips' });
@@ -62,6 +68,18 @@ it('a slot list with the same count keeps the index', () => {
   keepControlFocus(c as unknown as HTMLElement, () => { list.clear(); list.add(slot(), slot()); });
   expect(doc.activeElement).toBe(list.children[1]!.children[1]);
 });
+
+for (const [screen, start] of [['tournament setup', 't-start'], ['match setup', 'm-play']] as const) {
+  it(`${screen}: a redraw that changes the button count before #${start} leaves focus on it`, () => {
+    // A pad disconnect turns a slot's one dropdown button into two device chips; Start/Play is not redrawn, the Back X follows it.
+    const c = card(), list = new El('DIV', { id: 'slots' }), go = new El('BUTTON', { id: start });
+    const slot = (devices: number): El => new El('DIV', { className: 'slot' }).add(new El('DIV').add(...Array.from({ length: devices }, button)));
+    c.add(button(), list.add(slot(1), slot(1)), new El('DIV', { className: 'actions' }).add(go), button());
+    go.focus();
+    keepControlFocus(c as unknown as HTMLElement, () => { list.clear(); list.add(slot(2), slot(2)); });
+    expect(doc.activeElement).toBe(go);
+  });
+}
 
 it('without a focused button the redraw only runs', () => {
   const c = card(); let runs = 0;

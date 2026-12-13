@@ -30,8 +30,8 @@ export function disableChip(b: HTMLButtonElement, o: ChipOption<unknown>): void 
 }
 
 /**
- * The one focus rule across a control rebuild: after `pick` the button at the same index in the same host
- * (looked up again by id) gets focus, and the scroll offsets of the host and its ancestors are kept.
+ * The one focus rule across a control rebuild: after `pick` a replaced button hands focus to the button at the
+ * same index in the same host (looked up again by id), and the scroll offsets of the host and its ancestors are kept.
  * With `sameCount`, a host whose button count changed is a different control set, so focus is left alone then.
  */
 export function preserveControlPosition(el: HTMLElement, button: HTMLButtonElement, pick: () => void, sameCount = false): void {
@@ -44,7 +44,8 @@ export function preserveControlPosition(el: HTMLElement, button: HTMLButtonEleme
   pick();
   const host = el.id ? document.getElementById(el.id) : el;
   const after = host?.querySelectorAll('button');
-  const replacement = !sameCount || after?.length === before.length ? after?.[index] : undefined;
+  // A button that is still connected was not redrawn (Play, Start, a fixed tab): its focus stays where it is.
+  const replacement = button.isConnected ? undefined : !sameCount || after?.length === before.length ? after?.[index] : undefined;
   // Use the picked button rather than activeElement: Safari taps do not always focus buttons.
   if (replacement && !replacement.disabled && !replacement.closest('[hidden], [inert]')) replacement.focus({ preventScroll: true });
   // Rebuilding a long list can temporarily shrink its scroll range; focus restoration alone cannot undo that clamp.
