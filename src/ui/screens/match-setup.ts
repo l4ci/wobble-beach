@@ -7,7 +7,7 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
+import { canAssignInput, effectivePairing } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc } from '../dom';
@@ -234,7 +234,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
   // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.
   $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
   $('m-play').addEventListener('click', () => {
-    if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
+    const paused = ctx.query.menuMode === 'pause';
+    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv() })) { renderStep2(); return; }
     a.startMatch();
   });
   $('m-resume').addEventListener('click', () => a.resumeGame());

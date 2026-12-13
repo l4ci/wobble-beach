@@ -62,15 +62,16 @@ const owner = (): Profile => ({
 });
 
 function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots' | 'tournament', devs: [Device, Device] = ['wasd', 'arrows']) {
+  const startMatch = vi.fn();
   const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
     query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
-    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
+    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch },
   } as unknown as UiContext;
-  mountMatchSetup(dom.root, ctx).render();
-  return { dom, s };
+  const screen = mountMatchSetup(dom.root, ctx); screen.render();
+  return { dom, s, startMatch, screen };
 }
 
 describe('match setup vs bot: no input and player row (#545)', () => {
@@ -94,6 +95,15 @@ describe('match setup vs bot: no input and player row (#545)', () => {
     expect(dom.get('m-input-conflict').hidden).toBe(false);
     expect(dom.get('m-play').disabled).toBe(true);
     expect(s.devs).toEqual(['tilt', 'arrows']);
+  });
+  it.each(['2p', 'tournament'] as const)('%s: Play re-checks the devices it starts with', mode => {
+    const { dom, s, startMatch, screen } = mount(null, mode);
+    s.devs = ['tilt', 'arrows'];   // changed after the last render, e.g. by another screen
+    dom.get('m-play').click();
+    expect(startMatch).not.toHaveBeenCalled();
+    s.devs = ['wasd', 'arrows']; screen.render();
+    dom.get('m-play').click();
+    expect(startMatch).toHaveBeenCalledOnce();
   });
   it('vs bot: tilt shows no conflict', () => {
     const { dom } = mount(null, 'bot', ['tilt', 'auto']);
