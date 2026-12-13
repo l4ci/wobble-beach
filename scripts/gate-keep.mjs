@@ -8,6 +8,7 @@
 import { cpSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { BROWSER } from './gate-lib.mjs';
 
 /** How many kept folders stay in the keep root; older ones go when a new one is copied. */
 export const KEEP_LIMIT = 10;
@@ -15,8 +16,8 @@ export const KEEP_LIMIT = 10;
 export const KEEP_SUBDIR = 'wobble-gate-keep';
 /** Every kept folder holds this file; a folder without it is never deleted. */
 export const KEEP_MARKER = '.wobble-gate-keep';
-/** The labels of kept folders: one per Playwright config, plus the gate script's step logs. */
-export const KEEP_NAMES = ['visual', 'engines', 'accounts', 'ui-library', 'gate-logs'];
+/** The labels of kept folders: one per Playwright step of the gate (each config names its own), plus the gate script's step logs. */
+export const KEEP_NAMES = [...BROWSER, 'gate-logs'];
 
 const KEPT = new RegExp(`^(${KEEP_NAMES.join('|')})-(\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z)$`);
 const repoRoot = resolve(import.meta.dirname, '..');

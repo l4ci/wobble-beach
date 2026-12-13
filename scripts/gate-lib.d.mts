@@ -1,4 +1,12 @@
+export interface GateStep {
+  name: string; scripts: string[]; chain?: 'shared' | 'production'; always?: boolean; browser?: boolean; builds?: boolean;
+  needs?: string[]; after?: string[]; ports?: number; portEnv?: string; portsOf?: string; seconds: number;
+}
+export const GATE_STEPS: GateStep[];
 export const STEPS: string[];
+export const BROWSER: string[];
+export interface GateGroup { name: string; commands: string[]; needs: string[]; env: Record<string, string> }
+export function gateGroups(steps: string[], script: (name: string) => string, ports: ReturnType<typeof portPlan>): GateGroup[];
 export interface GateRule { name: string; test: (path: string) => boolean; steps: string[]; small?: string }
 export const RULES: GateRule[];
 export function smallTierGaps(files: string[], riskyGlobs: string[], rules?: GateRule[]): string[];
