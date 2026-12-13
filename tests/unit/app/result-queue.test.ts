@@ -236,11 +236,11 @@ const localEntry = {
   participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 20 } }, { profileId: 'p2', estimate: { gold: 10, xp: 5 } }],
 };
 function localQueue(over: { kv?: KeyValueStore; submit?: () => Promise<Reply<MatchVerdict>>; status?: () => Promise<Reply<MatchTicketStatus>>; account?: () => string | null } = {}) {
-  const kv = over.kv ?? memory(), booked: string[] = [], notBooked: QueuedResult[] = [];
+  const kv = over.kv ?? memory(), booked: string[] = [], notBooked: QueuedResult[] = [], careerWon = vi.fn();
   const submit = vi.fn(over.submit ?? (async () => failure(503, 'busy'))), status = vi.fn(over.status ?? (async () => failure(503, 'busy')));
   const queue = createResultQueue({ kv, client: { submit, status }, account: over.account ?? (() => 'a'), now: () => 0, schedule: () => undefined,
-    onBooked: id => booked.push(id), onNotBooked: e => notBooked.push(e) });
-  return { kv, queue, booked, notBooked, submit, status };
+    onBooked: id => booked.push(id), onNotBooked: e => notBooked.push(e), careerWon });
+  return { kv, queue, booked, notBooked, submit, status, careerWon };
 }
 
 describe('one queued local ticket owns its participants', () => {
@@ -360,5 +360,42 @@ describe('one queued local ticket owns its participants', () => {
     await q.queue.drain(); await q.queue.drain();
     expect(q.notBooked.map(e => e.participants.map(p => p.profileId))).toEqual([['p2']]);
     expect(q.booked).toEqual([]); expect(q.queue.pending('p2')).toBe(0); expect(readResultQueue(q.kv).entries).toEqual([]);
+  });
+});
+
+describe('queued career confirmations', () => {
+  const career = { profileId: 'p1', opponentId: 'first-opponent' };
+  const entry = { ...localEntry, career };
+  it.each(['queued', 'pending'] as const)('retains career metadata across reload and confirms an accepted %s result once', async state => {
+    const first = localQueue(); first.queue.enqueue({ ...entry, state }); await first.queue.drain();
+    expect(readResultQueue(first.kv).entries[0]?.career).toEqual(career);
+    expect(first.careerWon).not.toHaveBeenCalled();
+    const second = localQueue({ kv: first.kv, submit: async () => ACCEPTED, status: async () => ({ ok: true, status: 200, body: { status: 'settled', verdict: ACCEPTED.body } }) });
+    await second.queue.drain(); await second.queue.drain();
+    expect(second.careerWon.mock.calls).toEqual([['p1', 'first-opponent']]);
+    expect(readResultQueue(second.kv).entries).toEqual([]);
+  });
+  it.each([1, 'afk', 'rejected'] as const)('does not confirm an accepted loss, early ending or rejection (%s)', async outcome => {
+    const q = localQueue({ submit: async () => outcome === 'rejected'
+      ? { ok: true, status: 200, body: { status: 'rejected', reason: 'checksum' } }
+      : { ...ACCEPTED, body: { ...ACCEPTED.body, result: { ...ACCEPTED.body.result, ...(outcome === 1 ? { winner: 1 } : { ending: outcome }) } } } });
+    q.queue.enqueue(entry); await q.queue.drain();
+    expect(q.careerWon).not.toHaveBeenCalled();
+  });
+  it.each(['account', 'deleted'] as const)('fences a response after the career profile was %s', async fence => {
+    let who = 'a', answer!: (r: Reply<MatchVerdict>) => void;
+    const q = localQueue({ account: () => who, submit: () => new Promise(resolve => { answer = resolve; }) });
+    q.queue.enqueue(entry);
+    if (fence === 'account') who = 'b'; else q.queue.dropProfile('p1');
+    answer(ACCEPTED); await q.queue.drain();
+    expect(q.careerWon).not.toHaveBeenCalled();
+  });
+  it.each([false, true])('overflow polls an already stored career log and only confirms accepted status (accepted=%s)', async accepted => {
+    const q = localQueue({ kv: { ...memory(), set: () => { throw new Error('full'); } },
+      status: async () => ({ ok: true, status: 200, body: accepted ? { status: 'settled', verdict: ACCEPTED.body } : { status: 'open', verdict: { status: 'pending' } } }) });
+    q.queue.enqueue({ ...entry, state: 'pending' }); await q.queue.drain();
+    expect(q.submit).not.toHaveBeenCalled(); expect(q.status).toHaveBeenCalledTimes(1);
+    expect(q.notBooked).toEqual([]);
+    expect(q.careerWon.mock.calls).toEqual(accepted ? [['p1', 'first-opponent']] : []);
   });
 });

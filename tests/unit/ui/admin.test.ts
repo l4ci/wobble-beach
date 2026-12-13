@@ -198,3 +198,15 @@ it('1632 lazy accounts reset on every opening and after role loss', () => {
   d.get('admin-tab-accounts').fire('click');
   expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(3);
 });
+
+it('2374 renders older server rows unchanged and escapes published names', () => {
+  setLang('en');
+  const d = dom(), row = { accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: null };
+  const c = context({ allowed: true, stats, status: 'ready', accountsStatus: 'ready', accounts: { asOf: stats.asOf, accounts: [row], nextCursor: null } });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  expect(d.get('admin-account-list').innerHTML).toBe(`<dl><div data-account-row><dt>${row.accountId}</dt><dd>Unknown</dd></div></dl>`);
+  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, accounts: { asOf: stats.asOf, accounts: [{ ...row, name: '<img src=x>', publicId: 'AAAAAAAAAAAAAAAAAAAAAA', hidden: false }], nextCursor: null } } };
+  screen.render();
+  expect(d.get('admin-account-list').innerHTML).toContain('&lt;img src=x&gt;</a>');
+  expect(d.get('admin-account-list').innerHTML).not.toContain('<img');
+});

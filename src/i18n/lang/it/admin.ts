@@ -9,6 +9,7 @@ export const itAdmin = {
   'admin.accountList.title': 'Ultima attività per account',
   'admin.accountList.hint': 'UUID degli account · attività più recenti prima · orari sconosciuti in fondo. Fino a 50 account per pagina. Aggiorna riparte dalla prima pagina. Gli orari possono essere in ritardo e non indicano chi è online ora.',
   'admin.accountList.unknown': 'Sconosciuto',
+  'admin.accountList.hidden': 'Nascosto',
   'admin.accountList.empty': 'Nessun account in questa pagina.',
   'admin.accountList.idle': 'Premi Aggiorna per caricare l’attività degli account.',
   'admin.accountList.loading': 'Caricamento attività account …',

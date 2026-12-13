@@ -8,6 +8,7 @@ export const enAdmin = {
   'admin.accountList.title': 'Last online per account',
   'admin.accountList.hint': 'Account UUIDs · newest recorded activity first · unknown times last. Up to 50 accounts per page. Refresh starts at the first page. Times can lag behind activity and do not prove someone is online now.',
   'admin.accountList.unknown': 'Unknown',
+  'admin.accountList.hidden': 'Hidden',
   'admin.accountList.empty': 'No accounts on this page.',
   'admin.accountList.idle': 'Select Refresh to load account activity.',
   'admin.accountList.loading': 'Loading account activity …',

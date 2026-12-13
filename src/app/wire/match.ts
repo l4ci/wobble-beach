@@ -77,7 +77,7 @@ interface MatchInputs {
   menu: Pick<MenuGroup, 'menu'>;
   input: Pick<InputGroup, 'inputApi' | 'frame'>;
   online: Pick<OnlineGroup, 'online' | 'eventNow'>;
-  account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'board'>;
+  account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
 }
 
@@ -111,9 +111,10 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const tickets = createLocalTickets({
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
-    // A log the server did not take goes to the result queue, which takes it only for a profile whose server economy is live (AC-6: switch off, nothing changes).
+    // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) }),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
+    careerWon: h.account.careerWon,
     settled: id => h.account.economy?.settled(id),
     log: { info: line => console.info(line), warn: line => console.warn(line) },
   });

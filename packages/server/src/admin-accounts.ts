@@ -2,6 +2,7 @@ import type { AdminAccounts } from '@wobble/shared';
 import { isAdminAccountId, isAdminTimestamp } from '@wobble/shared/protocol';
 
 export type AdminAccountRow = AdminAccounts['accounts'][number];
+export type AdminAccountName = Pick<AdminAccountRow, 'name' | 'publicId' | 'hidden'>;
 export type AdminAccountCursor = Pick<AdminAccountRow, 'accountId' | 'lastOnlineAt'>;
 export const ADMIN_ACCOUNT_PAGE_SIZE = 50;
 

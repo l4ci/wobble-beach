@@ -69,8 +69,9 @@ export const demoStatsAdmin = (): AdminStats => ({
 export const demoAdminAccounts = (): AdminAccounts => ({
   asOf: '2026-11-07T10:00:00.000Z',
   accounts: [
-    { accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: '2026-11-07T09:55:00.000Z' },
-    { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null },
+    { accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: '2026-11-07T09:55:00.000Z', name: 'Ada <Beach>', publicId: 'AAAAAAAAAAAAAAAAAAAAAA', hidden: false },
+    { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null, name: 'Hidden Bea', publicId: 'BBBBBBBBBBBBBBBBBBBBBB', hidden: true },
+    { accountId: '00000000-0000-4000-8000-000000000003', lastOnlineAt: null },
   ],
   nextCursor: 'fixture-cursor',
 });
