@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
-import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { reactionHint } from '../../../src/ui/components/reaction-hint';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
@@ -10,7 +9,7 @@ vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindi
 
 vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 
-afterEach(() => { vi.unstubAllGlobals(); configureChips({ afterPick: () => {} }); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function dom() {
   const focused: string[] = [], inserted: string[] = [];
@@ -111,8 +110,6 @@ describe('Settings reaction hint (#929)', () => {
       actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
     } as unknown as UiContext;
     const screen = mountSettings(d.root, ctx);
-    // The app wires afterPick to redraw the screen that owns the switch (app/menu.ts, redrawAfterChipPick).
-    configureChips({ afterPick: () => screen.render() });
     screen.render();
     const toggle = () => (d.get('c-purist').children as unknown as { click(): void }[])[0].click();
     expect(d.get('r-react-hint').hidden).toBe(false);

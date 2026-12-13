@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { backStep, chipOwner, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
+import { backStep, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
 import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
 
@@ -17,20 +17,6 @@ describe('backStep: Esc = one level back (#162 AC-2)', () => {
   it('main menu, onboarding and no view: nothing', () => {
     for (const id of (['m-step1', 'm-onboard', null] as const)) expect(backStep(id, true)).toBeNull();
   });
-});
-
-describe('chipOwner: which view redraws after a chip click', () => {
-  const within = (sel: string) => ({ closest: (s: string) => (s === sel ? {} : null) });
-  it('maps containers to their view', () => {
-    expect(chipOwner(within('#tour'))).toBe('tour');
-    expect(chipOwner(within('#m-onboard'))).toBe('onboarding');
-    expect(chipOwner(within('#m-profile'))).toBe('profile');
-    expect(chipOwner(within('#m-tour'))).toBe('tournamentSetup');
-    expect(chipOwner(within('#m-settings'))).toBe('settings');
-    expect(chipOwner(within('#m-online'))).toBe('onlineLobby');
-  });
-  it('everything else is the match setup', () => expect(chipOwner({ closest: () => null })).toBe('matchSetup'));
-  it('#tour takes precedence', () => expect(chipOwner({ closest: () => ({}) })).toBe('tour'));
 });
 
 describe('outsideTapStep: tap on the overlay = the view X (#1142)', () => {

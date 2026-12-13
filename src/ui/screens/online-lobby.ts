@@ -71,12 +71,12 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
       button.classList.toggle('on', selected);
       button.setAttribute('aria-pressed', String(selected));
     });
-    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
-    dropdown($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; }, { ariaLabel: t('menu.setup.sets') });
+    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; render(); });
+    dropdown($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; render(); }, { ariaLabel: t('menu.setup.sets') });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
-    if (custom.on) renderCustomRuleControls('olcu-', custom, false);
+    if (custom.on) renderCustomRuleControls('olcu-', custom, false, render);
     if (focusHost) $(focusHost).querySelector<HTMLElement>('[role=combobox]')?.focus({ preventScroll: true });
   }
 
