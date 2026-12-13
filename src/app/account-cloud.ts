@@ -39,7 +39,12 @@ export interface AccountCloud extends AccountSaveActions {
   guestImportNote(): boolean;
 }
 class LocalCommitError extends Error {}
-class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0) { super('account save request'); } }
+class ApiError extends Error { constructor(readonly status: number, readonly retryAfterMs = 0, readonly code?: string) { super('account save request'); } }
+/** The `error` code of a refused reply's body, if it carries one. */
+const errorCode = (body: unknown): string | undefined => {
+  const code = body && typeof body === 'object' ? (body as Record<string, unknown>).error : undefined;
+  return typeof code === 'string' ? code : undefined;
+};
 const retryAfterMs = (res: AccountReply): number => {
   const after = res.kind === 'unauthorized' || res.kind === 'failed' ? res.retryAfterMs : null;
   return after === null ? DEFAULT_RETRY_AFTER_MS : Math.min(after, MAX_BACKOFF_MS);
@@ -130,12 +135,12 @@ export function createAccountCloud(d: Deps): AccountCloud {
   async function call<T>(route: { method: string; path: string; res: (v: unknown) => v is T }, body?: unknown, query = ''): Promise<T> {
     if (!session || !token) throw new Error('no account device');
     const requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
-    const reply = await api.send(route, { query, ...(body !== undefined ? { body } : {}) });
+    const reply = await api.send(route, { query, errorBody: true, ...(body !== undefined ? { body } : {}) });
     // Nothing came back (network, deadline) or nothing was sent: a plain failure, not an API status.
     if (reply.kind === 'signed-out' || reply.status === 0) throw new Error('account save request');
     const res = { status: reply.status, ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
     if (res.status === 410 && requestConnection === connection) await deletionAnswered({ scope: requestScope, epoch: requestEpoch });
-    if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(reply) : 0);
+    if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(reply) : 0, errorCode(reply.body));
     if (!route.res(data)) throw new Error('invalid account save response');
     // Every call is a save route. An unchanged poll carries no save and keeps what the last full reply said.
     if (requestConnection === connection && !(data && typeof data === 'object' && 'unchanged' in data)) economyNote = { live: guestImportNoteOf(data), connection };
@@ -312,7 +317,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       } else {
         failed = error as Error;
         if (error instanceof ApiError && error.status === 401) { session = null; token = null; connection++; }
-        status = refreshFailureStatus(error instanceof LocalCommitError ? { kind: 'local' } : error instanceof ApiError ? { kind: 'api', status: error.status } : { kind: 'other' });
+        status = refreshFailureStatus(error instanceof LocalCommitError ? { kind: 'local' } : error instanceof ApiError ? { kind: 'api', status: error.status, code: error.code } : { kind: 'other' });
       }
     } finally {
       busy = false;
