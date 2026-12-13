@@ -11,7 +11,7 @@ import type { EconomyPort } from './economy-port';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 
 /** The career opponent of a local bot game (#1725), for the human's settlement. */
-export interface CareerContext { career: string; careerName: string; careerGold?: boolean }
+export interface CareerContext { career: string; careerName: string; careerGold?: boolean; careerProgress?: boolean }
 
 /** What ended, for one seat; the settlement adds the seat's name and side. */
 export type SettleInput =

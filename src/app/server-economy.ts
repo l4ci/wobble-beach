@@ -18,13 +18,14 @@ export interface ServerEconomyDeps {
   changed(): void;
   /** Tell the player that a result was not booked. */
   notBooked(): void;
+  careerWon?(profileId: string, opponentId: string): void;
 }
 
 /**
  * The economy read and the result queue of the signed-in account (#1346), built together: the queue's estimate feeds the
  * shown numbers, a booked result reads the economy again. A result that is not booked is told only for a live profile of the
  * signed-in account. With the switch off the client already paid the gold itself, so there is nothing to tell (AC-6), and the
- * queue takes nothing: a failed upload is not sent again.
+ * queue takes only career confirmations, with no pending gold estimate. Other failed shadow uploads are not sent again.
  */
 export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomyService; queue: ResultQueue } {
   let queue: ResultQueue | null = null;
@@ -34,11 +35,16 @@ export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomySer
   });
   const inner = createResultQueue({
     kv: d.kv, client: d.client, account: () => d.session()?.accountId ?? null, now: d.now, schedule: d.schedule,
+    careerWon: d.careerWon,
     onBooked: profileId => { void economy.refresh(profileId); },
     onNotBooked: e => { if (d.session()?.accountId === e.accountId && e.participants.some(p => economy.live(p.profileId))) d.notBooked(); },
   });
-  // Switch off for this profile: a failed upload is handled as before the queue, kept nowhere and never sent later, so a late
-  // log cannot settle (and rate) a ticket that would otherwise expire unrated (#1478 review).
-  queue = { ...inner, enqueue: e => { const participants = e.participants.filter(p => economy.live(p.profileId)); if (participants.length) inner.enqueue({ ...e, participants }); } };
+  // Shadow results normally stay local (#1478). Career tickets must still retry to confirm their step;
+  // keep only their career participant, with no pending gold estimate.
+  queue = { ...inner, enqueue: e => {
+    const participants = e.participants.flatMap(p => economy.live(p.profileId) ? [p]
+      : e.career?.profileId === p.profileId ? [{ ...p, estimate: { gold: 0, xp: 0 } }] : []);
+    if (participants.length) inner.enqueue({ ...e, participants });
+  } };
   return { economy, queue };
 }
