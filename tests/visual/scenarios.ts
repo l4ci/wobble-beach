@@ -1526,6 +1526,10 @@ const botWinAwards = async (page: Page) => {
   await expect(page.locator('#gameover .awline.streak')).toBeVisible();
 };
 SCENARIOS.push(
+  ...(['leprechaun', 'easterbunny', 'gingerbread'] as const).map((id): Scenario => ({
+    ...cropOf('wardrobe-showcase-sets-desktop', `set-card-${id}`, `#inv-grid .inv-set[data-set="${id}"] canvas`),
+    preset: 'playerPatternSets',
+  })),
   { name: 'crop-award-streak', preset: 'player', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
   { name: 'crop-award-streak-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1', crop: '#gameover .awline.streak', chromiumOnly: true, run: botWinAwards },
   cropOf('wardrobe-new-desktop', 'crop-wardrobe-showcase-tabs', '#inv-cats'),

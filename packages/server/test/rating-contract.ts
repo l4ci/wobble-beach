@@ -377,7 +377,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       for (let run = 1; run < SWEEP_MAX_FAILURES; run++) expect(await m.settleDue(due + run, 10, V)).toBe(0);
       const events = () => lines.map(l => JSON.parse(l) as { event: string; ticket: string });
       expect(events().filter(l => l.event === 'sweep-skipped')).toHaveLength(SWEEP_MAX_FAILURES);
-      expect(events().filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES }]);
+      expect(events().filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES, ...(name === 'postgres' ? { code: '22003' } : {}) }]);
       // From now on the sweep leaves it out: no more lines, and it no longer takes a slot of the run (max 1 still reaches nothing else).
       for (let run = 0; run < 3; run++) expect(await m.settleDue(due + 100 + run, 1, V)).toBe(0);
       expect(lines).toHaveLength(SWEEP_MAX_FAILURES + 1);
@@ -397,7 +397,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       for (let run = 1; run < SWEEP_MAX_FAILURES; run++) expect(await m.settleDue(due + run, 10, V)).toBe(0);
       const events = lines.map(l => JSON.parse(l) as { event: string; ticket: string; why?: string; code?: string });
       expect(events.filter(l => l.event === 'sweep-skipped')).toEqual(Array(SWEEP_MAX_FAILURES).fill({ event: 'sweep-skipped', ticket: 'rp1', why: 'error', code: 'XX000' }));
-      expect(events.filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES }]);
+      expect(events.filter(l => l.event === 'sweep-gave-up')).toEqual([{ event: 'sweep-gave-up', ticket: 'rp1', failures: SWEEP_MAX_FAILURES, ...(name === 'postgres' ? { code: 'XX000' } : {}) }]);
       expect(await m.settleDue(due + 100, 1, V)).toBe(0);
       expect(lines).toHaveLength(SWEEP_MAX_FAILURES + 1);
       expect(await m.read(f.proof, f.device, 'rp1')).toMatchObject({ status: 'open' });

@@ -507,9 +507,10 @@ const copyTicket = (t: StoredTicket): StoredTicket => ({
  * stays open, and the run goes on with the next ticket. `retry`: a lock conflict, decided by a later run or request. Otherwise a
  * persistent fault (a rating that cannot be written, say) that needs a look. The ticket id and the error code only.
  */
-const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
-  const code = typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : e instanceof Error ? e.name : 'unknown';
-  log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code }));
+export const sweepFaultCode = (e: unknown): string =>
+  typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string' ? (e as { code: string }).code : e instanceof Error ? e.name : 'unknown';
+export const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: string) => void = line => console.error(line)): void => {
+  log(JSON.stringify({ event: 'sweep-skipped', ticket, why: retry ? 'lock-conflict' : 'error', code: sweepFaultCode(e) }));
 };
 
 /**
@@ -517,12 +518,12 @@ const logSweepSkip = (ticket: string, e: unknown, retry: boolean, log: (line: st
  * `retry`: a lock conflict (`isLockConflict`, a 57014 included), decided by a later run or request, not counted. `fail`: a
  * connection or shutdown fault (`isConnectionFault`), not the ticket's: the run fails and the caller logs it once. `count`:
  * every other error, whatever its class, is the ticket's: logged and counted, so an unknown error on the oldest due ticket
- * never holds back the tickets due after it. Both stores' sweeps read it through `sweepFailures().skipped`.
+ * never holds back the tickets due after it. PostgreSQL persists the count after rollback; memory uses `sweepFailures`.
  */
 export type SweepFault = 'retry' | 'count' | 'fail';
 export const sweepFault = (e: unknown): SweepFault => (isLockConflict(e) ? 'retry' : isConnectionFault(e) ? 'fail' : 'count');
 
-/** Faults (runs 30 s apart: 5 minutes) after which the sweep gives up a ticket that never settles. */
+/** Ticket faults after which settlement is parked. Ten sweep runs 30 s apart take 5 minutes; requests share PostgreSQL's count. */
 export const SWEEP_MAX_FAILURES = 10;
 /** Tickets the failure count is kept for at once; the oldest goes first, so a burst of faulty tickets cannot grow it. */
 const SWEEP_TRACKED = 1000;
@@ -535,7 +536,7 @@ const SWEEP_TRACKED = 1000;
 const sweepOrder = (a: StoredTicket, b: StoredTicket): number => (a.dueAt! - b.dueAt!) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * The sweep's failure count per ticket (#1339, review of #1387). Every error of the ticket's settlement adds one, except a lock
+ * The memory sweep's failure count per ticket (#1339, review of #1387). Every error of the ticket's settlement adds one, except a lock
  * conflict (a later run settles it) and a connection fault (it fails the whole run); a settlement clears it. At `max` failures
  * before a settlement the ticket is given up: one `sweep-gave-up` line, and the sweep
  * leaves it out from then on, so it no longer takes one of every run's slots. Kept in memory: a restart tries each ticket again,

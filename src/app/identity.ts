@@ -37,13 +37,13 @@ export function createIdentity(d: IdentityDeps): Identity {
   const service = createAccountService({
     requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered,
     deviceToken: () => cloud?.deviceSecret() ?? null,
-    wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
+    wasSignedOut: () => { try { return !!cloud?.repo.cloudState().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,
     onSignedOut: async () => { await cloud?.signOut(); },
     beforeDelete: () => cloud?.prepareDeletion() ?? Promise.resolve(false),
     onCloudDeleted: async device => {
       if (!cloud) return false;
-      if (device && device !== cloud.deviceSecret() && !cloud.repo.root().disabled) return false;
+      if (device && device !== cloud.deviceSecret() && !cloud.repo.cloudState().disabled) return false;
       return cloud.prepareDeletion();
     },
     changed: () => {

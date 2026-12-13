@@ -15,8 +15,8 @@ import type { CareerConfirmation } from '../storage/account-economy';
  * signed-in player's match plays on a server ticket when one is at hand. A `bot` or `2p` start asks, in the background, for the
  * ticket of the rematch (`take`); a `tournament` start does not, because the next match has other players: `prime` asks once the
  * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. Outside a live
- * economy no start waits for the server (AC-6): any start without a fitting ticket runs exactly as without an account. A live
- * start waits for its ticket, bounded by one deadline (#1540, `start`). At game over the log is uploaded; the server re-simulates
+ * economy ordinary starts do not wait for the server (AC-6). Live starts and signed-in career starts wait for their ticket,
+ * bounded by one deadline (#1540, #2401, `start`). At game over the log is uploaded; the server re-simulates
  * and books a shadow ledger row. Nothing the player sees
  * depends on it except signed-in career progress, which waits for an accepted win; the client economy stays authoritative until the cutover.
  *
@@ -326,8 +326,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     pending,
     start(snap) {
       const req = snap.req;
-      if (!snap.ticketing || !snap.live || (req && spare && fits(spare, req))) return startNow(snap);
-      // Only a live start waits, and for a ticket that fits it (#1920): a take would ask for `next` (another personality draw),
+      const verifyCareer = req?.career !== undefined && wanted(req.mode);
+      if (!snap.ticketing || (!snap.live && !verifyCareer) || (req && spare && fits(spare, req))) return startNow(snap);
+      // Live starts and signed-in career starts wait for a fitting ticket (#1920, #2401), since career progress needs verification
+      // even in shadow economy. A take would ask for `next` (another personality draw),
       // which `startAfterWait` drops. The take after the wait asks for `next`.
       // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
       const other = requests.size > 0;
