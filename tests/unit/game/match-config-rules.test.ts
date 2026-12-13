@@ -36,7 +36,7 @@ function fieldByField(app: AppState): MatchConfig {
 function setup(mode: 'bot' | 'bots' | '2p') {
   const rng = seededRng(1);
   const app = createAppState({ createFxState, rng });
-  app.session.mode = mode;
+  app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];   // two keyboards: a 2p start has no input conflict
   app.session.personalityDraws = [['wall', 'smasher'], ['lobber', 'sprinter']];
   const deps = { rng, profileOf: () => null, openMenu: () => {}, closeMenu: () => {}, flashControlHint: () => {}, showTournamentUi: () => {}, pickPersonality: () => 'trickster' as const,
     replay: { meta: () => ({ id: 'r', createdAt: 0, build: 'test' }), save: () => {} } };
