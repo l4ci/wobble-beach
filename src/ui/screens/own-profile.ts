@@ -4,6 +4,7 @@ import type { AccountUi } from '../contracts/account';
 import type { BoardUi } from '../contracts/board';
 import type { EconomyPorts } from '../contracts/economy';
 import type { LeaderboardUi } from '../contracts/leaderboard';
+import type { ReferralUi } from '../contracts/referral';
 import { closeButton } from '../components/close-button';
 import { ownCardModel, profileCard } from '../components/profile-card';
 import { toast } from '../components/toast';
@@ -16,6 +17,7 @@ import { profileLook } from '../../profile/model';
 import { drawProfileWobble } from '../../render/skins/item-image';
 import { t } from '../../i18n';
 import { OWN_PROFILE_DEF } from './defs';
+import { resolveProfileTab } from './profile';
 
 const HTML = `<div id="m-me" class="cv" hidden>
   <div id="me-body"></div>
@@ -24,6 +26,7 @@ const HTML = `<div id="m-me" class="cv" hidden>
     <button class="btn" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
     <button class="btn" id="me-stats" type="button" data-i18n="screens.ownProfile.allStats"></button>
     <button class="btn" id="me-share" type="button" data-i18n="screens.ownProfile.share" hidden></button>
+    <button class="btn" id="me-invite" type="button" data-i18n="referral.tab" hidden></button>
   </div>
   <p id="me-private" class="me-private" hidden><span id="me-private-text" data-i18n="screens.ownProfile.privateNote"></span><button class="btn" id="me-visibility" type="button" data-i18n="screens.ownProfile.visibility"></button></p>
   ${closeButton('me-back', 'screens.common.close')}
@@ -42,6 +45,7 @@ export interface OwnProfilePorts {
   account?: Pick<AccountUi, 'view'>;
   board?: Pick<BoardUi, 'view' | 'publicIdOf'>;
   leaderboard?: Pick<LeaderboardUi, 'view' | 'refresh'>;
+  referrals?: ReferralUi;
 }
 export type OwnProfileHandle = ScreenHandle & {
   /** Shows the own card and reads the board again for its rank and rating. */
@@ -66,7 +70,7 @@ export function ownShare(signedIn: boolean, board: { view: BoardUi['view']; publ
 /**
  * The player's own profile (#2325 T4), opened by the home profile pill: the profile card of the active profile from local data
  * (`ownCardModel`), "Edit profile" to the profile tabs, "All my statistics" to the full stat groups and, for a signed-in account,
- * "Share link" with the public address. The numbers are this device's; the public page shows the server's, so a signed-in owner
+ * "Share link" with the public address. "Invite friends" opens the invite tab when it is offered. The numbers are this device's; the public page shows the server's, so a signed-in owner
  * reads a line that says so. The X returns home; a step back from the tabs or the statistics returns here through history.
  */
 export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnProfileHandle {
@@ -80,8 +84,11 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     return !!ctx.account?.view.session && !!board && board.status !== 'off' && board.boardProfileId === profileId;
   };
   const share = (): OwnShare => (ctx.session.profile ? ownShare(!!ctx.account?.view.session, ctx.board, ctx.session.profile.id) : { state: 'none' });
+  const canInvite = (): boolean => resolveProfileTab('invite', !!ctx.account?.view.enabled, !!ctx.session.profile,
+    !!ctx.referrals && !!ctx.account?.view.session && ctx.query.features.progression) === 'invite';
   function render(): void {
     applyI18n(el);
+    $('me-invite').hidden = !canInvite();
     const profile = ctx.session.profile;
     if (!profile) return;
     if (!el.hidden) { const title = $('m-title'), text = t('screens.ownProfile.title'); if (title.textContent !== text) title.textContent = text; }
@@ -125,6 +132,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     })();
   });
   $('me-edit').addEventListener('click', () => ctx.actions.showProfile('card'));
+  $('me-invite').addEventListener('click', () => { if (canInvite()) ctx.actions.showProfile('card', 'invite'); });
   $('me-visibility').addEventListener('click', () => ctx.actions.showProfile('card'));
   $('me-stats').addEventListener('click', () => ctx.actions.showStats('card', 'stats'));
   $('me-back').addEventListener('click', () => ctx.home.to('m-step1'));
