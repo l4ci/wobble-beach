@@ -32,9 +32,9 @@ export function disableChip(b: HTMLButtonElement, o: ChipOption<unknown>): void 
 /**
  * The one focus rule across a control rebuild: after `pick` the button at the same index in the same host
  * (looked up again by id) gets focus, and the scroll offsets of the host and its ancestors are kept.
- * A host whose button count changed is a different control set, so focus is left alone then.
+ * With `sameCount`, a host whose button count changed is a different control set, so focus is left alone then.
  */
-export function preserveControlPosition(el: HTMLElement, button: HTMLButtonElement, pick: () => void): void {
+export function preserveControlPosition(el: HTMLElement, button: HTMLButtonElement, pick: () => void, sameCount = false): void {
   const before = [...el.querySelectorAll('button')];
   const index = before.indexOf(button);
   const offsets: { node: HTMLElement; top: number; left: number }[] = [];
@@ -44,19 +44,25 @@ export function preserveControlPosition(el: HTMLElement, button: HTMLButtonEleme
   pick();
   const host = el.id ? document.getElementById(el.id) : el;
   const after = host?.querySelectorAll('button');
-  const replacement = after?.length === before.length ? after[index] : undefined;
+  const replacement = !sameCount || after?.length === before.length ? after?.[index] : undefined;
   // Use the picked button rather than activeElement: Safari taps do not always focus buttons.
   if (replacement && !replacement.disabled && !replacement.closest('[hidden], [inert]')) replacement.focus({ preventScroll: true });
   // Rebuilding a long list can temporarily shrink its scroll range; focus restoration alone cannot undo that clamp.
   for (const { node, top, left } of offsets) { node.scrollTop = top; node.scrollLeft = left; }
 }
 
-/** A screen redraw keeps keyboard and pad focus through `preserveControlPosition`: the focused button inside `scope` and its nearest host with an id. */
+/**
+ * A screen redraw keeps keyboard and pad focus through `preserveControlPosition`: the focused button inside `scope`
+ * and its nearest host with an id. A control row keeps the index even when its own pick changed its chip count
+ * (a device that was listed only because it was selected). A button in a player slot whose host holds the whole
+ * slot list needs the same count: adding or removing a player shifts every index after it.
+ */
 export function keepControlFocus(scope: HTMLElement, rebuild: () => void): void {
-  const active = document.activeElement;
-  const host = active instanceof HTMLButtonElement && scope.contains(active) ? active.closest<HTMLElement>('[id]:not(button)') : null;
-  if (host && active instanceof HTMLButtonElement && scope.contains(host)) preserveControlPosition(host, active, rebuild);
-  else rebuild();
+  const active = document.activeElement as HTMLButtonElement | null;
+  const host = active?.tagName === 'BUTTON' && scope.contains(active) ? active.closest<HTMLElement>('[id]:not(button)') : null;
+  if (!active || !host || !scope.contains(host)) { rebuild(); return; }
+  const slot = active.closest('.slot');
+  preserveControlPosition(host, active, rebuild, !!slot && slot !== host && host.contains(slot));
 }
 
 /** A pick calls this row's callback once; the owner saves and redraws through that callback. */

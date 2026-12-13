@@ -45,7 +45,7 @@ function setup(playerCount: number) {
 }
 
 vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({ querySelector: () => null }) }));
-vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips() {} }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('tournament setup minimum players', () => {

@@ -6,7 +6,7 @@ import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 // The bindings panel is the Input tab's content (#2089): Settings asks its part for it only when that tab shows.
 // Only the part may hand Settings the panel; this import must never draw it.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => { throw new Error('bindings panel drawn from a static import'); } }));
-vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips() {} }));
 vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));
 vi.mock('../../../src/ui/components/tilt-sensitivity', () => ({ mountTiltSensitivity: () => ({ render() {} }) }));

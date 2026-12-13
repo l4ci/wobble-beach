@@ -122,7 +122,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
   at(`${U}tournament-setup.ts`, 'control:button#t-rules-edit', 'opens the Custom rules popup', ['open', 'changed'], ['tournament-rules-popup']),
-  at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:create:button@drawTourSetup', 'player row button', ['populated'], ['tournament-setup']),
   at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['start', 'login', 'mail-sent', 'code-wrong', 'code-expired', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied', 'email-change', 'resend-ready', 'resend-refused', 'request-error', 'request-unavailable', 'mail-sending'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-new', 'new-profile choice', ['start'], ['onboarding']),
   at(`${U}onboarding.ts`, 'control:button#ob-login', 'login choice', ['start'], ['onboarding']),
