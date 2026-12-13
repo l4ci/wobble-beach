@@ -813,10 +813,11 @@ test('home: empty, full, locked and career play histories render their declared 
   }
 });
 
-test('home: the Career quick play button starts the next career opponent (#1839)', async ({ page }) => {
+test('home: the Career quick play button opens the career screen from home, no match (#1839, #2408)', async ({ page }) => {
   const frame = await openCase(page, 'home-history-career');
   await frame.locator('.home-quick [data-quick="career"]').click();
-  await expect(page.locator('#events')).toContainText('career.start: "sunny"');
+  await expect(page.locator('#events')).toContainText('career.open: "menu"');
+  await expect(page.locator('#events')).not.toContainText('career.start');
 });
 
 // #1441: on a phone each VS plate keeps its mark and name on one line; level or difficulty sits below; nothing leaves the board.

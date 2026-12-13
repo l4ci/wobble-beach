@@ -60,7 +60,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   expect(errors).toEqual([]);
 });
 
-test('after a career match the home quick-play row offers Career and starts the next opponent (#1839) @desktop @mobile', async ({ page }) => {
+test('after a career match the home quick-play row offers Career; it opens the career screen, whose Play starts the next opponent and whose Close returns home (#1839, #2408) @desktop @mobile', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await boot(page, false, '#/career');
@@ -74,7 +74,23 @@ test('after a career match the home quick-play row offers Career and starts the 
   const quick = page.locator('#m-step1 .home-quick [data-quick]');
   await expect(quick.first(), 'last played place').toHaveAttribute('data-quick', 'career', { timeout: BOOT_TIMEOUT_MS });
   await expect(quick.first()).toHaveText('Career');
+  // A keyboard press opens the ladder on the next opponent with its Play in focus; no match starts.
+  await quick.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#\/career$/);
+  await expect(page.locator('#m-career')).toHaveJSProperty('hidden', false);
+  const next = page.locator('#m-career .career-opp[data-state="next"]');
+  await expect(next).toHaveAttribute('data-opponent', 'remy');
+  await expect(next).toBeInViewport();
+  await expect(next.locator('button[data-career="remy"]')).toBeFocused();
+  expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.matchVariant)).toBeNull();
+  // Close returns to the home screen, not to the play screen.
+  await page.locator('#career-back').click();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+  // Opened again, its Play starts the next opponent as before.
   await quick.first().click();
+  await next.locator('button[data-career="remy"]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
   expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('remy');
   expect(errors).toEqual([]);
@@ -102,6 +118,8 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   await page.evaluate(() => window.__tick(30));
   expect((await camera()).camera).not.toEqual(normal.camera);
   await page.locator('#m-step1 [data-quick="career"]').click();
+  // The quick play button opens the career screen (#2408); its Play starts the match.
+  await page.locator('#m-career [data-career="sunny"]').click();
   await page.evaluate(() => window.__tick(1));
   expect(await camera(), 'first frame matches the career-screen start').toEqual(normal);
 
