@@ -3,15 +3,17 @@ import { expect, it } from 'vitest';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { newMatchState } from '../../../src/sim/match';
 import { createHud } from '../../../src/game/hud-state';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 it('fits a long winner independently so the result line remains readable', () => {
   const painted: { text: string; size: number }[] = [];
-  const ctx = {
+  const state = {
     font: '', save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
     beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {},
     measureText(this: { font: string }, text: string) { return { width: Array.from(text).length * parseFloat(this.font) * 0.6, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { font: string }, text: string) { painted.push({ text, size: parseFloat(this.font) }); },
-  } as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state });
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); match.phase = 'setend';
   const hud = createHud(), name = 'ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF';
   hud.zoomFx = { text: `${name}\nGEWINNT SATZ 1`, color: 'orange', hold: true, t: 30, setAnnouncement: { name, setNumber: 1 } };

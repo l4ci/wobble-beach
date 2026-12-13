@@ -14,7 +14,7 @@ function contour() {
   const points: Point[] = [];
   let closed = false;
   const last = () => points[points.length - 1];
-  const ctx = {
+  const state = {
     beginPath() { points.length = 0; },
     arc(x: number, y: number, r: number, a: number, b: number) {
       for (let i = 0; i <= 80; i++) points.push([x + r * Math.cos(a + (b - a) * i / 80), y + r * Math.sin(a + (b - a) * i / 80)]);
@@ -28,7 +28,8 @@ function contour() {
       for (let i = 1; i <= 40; i++) { const t = i / 40, u = 1 - t; points.push([u ** 3 * sx + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * x, u ** 3 * sy + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * y]); }
     },
     closePath() { closed = true; points.push(points[0]); },
-  } as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state });
   return { ctx, points, isClosed: () => closed };
 }
 
@@ -47,7 +48,7 @@ describe('spiky contour', () => {
 
   it('joins each spike root tangentially to the circular arc', () => {
     let endAngle = 0, endpoint: Point = [0, 0], curve = 0;
-    const ctx = {
+    const state = {
       arc(x: number, y: number, r: number, _a: number, b: number) { endAngle = b; endpoint = [x + r * Math.cos(b), y + r * Math.sin(b)]; },
       bezierCurveTo(ax: number, ay: number, bx: number, by: number, x: number, y: number) {
         if (curve++ % 2 === 0) {
@@ -62,7 +63,8 @@ describe('spiky contour', () => {
         }
         endpoint = [x, y];
       },
-    } as unknown as CanvasRenderingContext2D;
+    };
+    const { ctx } = recordingCanvas({ state });
     HEAD_SHAPES.spiky.arc(ctx, 0, 0, 23);
     expect(curve).toBe(10);
   });

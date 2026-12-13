@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { reasonY } from '../../../src/render/hud';
 import { getLang, setLang } from '../../../src/i18n';
 import { clearLabelFits, drawFittedLabel, LABEL_LINE_H } from '../../../src/render/text';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** Canvas stand-in: every character is 0.6 × font size wide. */
 function fakeCtx(): CanvasRenderingContext2D {
-  const ctx = {
+  const state = {
     font: '', fillStyle: '#000', strokeStyle: '', lineWidth: 0, lineJoin: '',
     measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
     strokeText() {}, fillText() {}, fillRect() {}, drawImage() {},
   };
-  return ctx as unknown as CanvasRenderingContext2D;
+  return recordingCanvas({ state }).ctx;
 }
 
 /** Flag mark as the HUD lays it out (participant-marks.ts), with a stand-in image. */
