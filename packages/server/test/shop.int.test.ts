@@ -14,10 +14,10 @@ const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,p
 let n = 0;
 
 /** Funding books a level-gold entry, as a settled ticket would. */
-const fund = async (accountId: string, profileId: string, gold: number): Promise<void> => {
-  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,'level',$4,0,0,1)", [accountId, profileId, `fund-${++n}`, gold]);
-  await pool.query(`INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,$3,0,0,0,1,1)
-    ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold`, [accountId, profileId, gold]);
+const fund = async (accountId: string, profileId: string, gold: number, xp = 0): Promise<void> => {
+  await pool.query("INSERT INTO ledger_entries(account_id,profile_id,ticket_id,source,gold,xp,economy_version,booked_at) VALUES($1,$2,$3,'level',$4,$5,0,1)", [accountId, profileId, `fund-${++n}`, gold, xp]);
+  await pool.query(`INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,$3,$4,0,0,1,1)
+    ON CONFLICT (account_id,profile_id) DO UPDATE SET gold=ledger_balances.gold+EXCLUDED.gold, xp=ledger_balances.xp+EXCLUDED.xp`, [accountId, profileId, gold, xp]);
 };
 
 /** A booking in flight: holds the balance row, then books 100 gold and commits when released. `waiting` counts the backends blocked by it. */

@@ -3,14 +3,14 @@ import { CATALOGUE_VERSION, setPrice } from '@wobble/shared/match';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { PurchaseInput, SetPurchaseInput } from '../src/shop';
-import { catalogueItem } from '../src/catalogue';
+import { catalogueItem, setParts } from '../src/catalogue';
 import { input, limits, ok, ticket } from './ledger-contract';
 
 // Shop purchases (#1344) booked in the shadow ledger: priced from the sale catalogue, once per request id, never twice per
 // item. Runs on memory (shop.test.ts) and PostgreSQL (shop.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
-/** Gives (account, profile) shadow gold as a booking would. */
-export type Fund = (accountId: string, profileId: string, gold: number) => Promise<void>;
+/** Gives (account, profile) gold and optional XP as a booking would. */
+export type Fund = (accountId: string, profileId: string, gold: number, xp?: number) => Promise<void>;
 
 /** 2026-07-01 12:00 UTC: no season anywhere on Earth. */
 export const SUMMER = Date.UTC(2026, 6, 1, 12);
@@ -76,6 +76,44 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(await s.purchase(f.proof, f.device, buy({ itemId: WITCH }))).toEqual({ kind: 'out-of-season' });
       expect(await l.balance(me, 'p1')).toEqual(before);
       expect(await l.entries(me)).toHaveLength(entries);
+    });
+
+    it.each([
+      ['cap:lila', 10, 8100], ['spiky', 20, 36100], ['pirate:lila', 30, 84100],
+    ] as const)('buys gated item %s at level %i, refusing one XP below %i without booking', async (itemId, level, xp) => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 5000, xp - 1);
+      const before = await l.balance(me, 'p1'), entries = await l.entries(me);
+      expect(await s.purchase(f.proof, f.device, buy({ itemId }))).toEqual({ kind: 'level', level });
+      expect(await l.balance(me, 'p1')).toEqual(before);
+      expect(await l.entries(me)).toEqual(entries);
+      await fund(me, 'p1', 0, 1);
+      const price = catalogueItem(itemId)!.price;
+      const result = await s.purchase(f.proof, f.device, buy({ itemId }));
+      expect(result).toEqual({ kind: 'ok', purchase: { requestId: 'r1', profileId: 'p1', itemId, price, bookedAt: SUMMER } });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId }))).toEqual(result);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 5000 - price, xp });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase')).toHaveLength(1);
+    });
+
+    it.each([
+      ['chef', 10, 8100], ['robinhood', 20, 36100], ['knight', 30, 84100],
+    ] as const)('buys gated set %s at level %i, refusing one XP below %i without booking', async (setId, level, xp) => {
+      const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
+      await withProfile(f, f.proof, f.device, 'p1');
+      await fund(me, 'p1', 5000, xp - 1);
+      const before = await l.balance(me, 'p1'), entries = await l.entries(me);
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId }))).toEqual({ kind: 'level', level });
+      expect(await l.balance(me, 'p1')).toEqual(before);
+      expect(await l.entries(me)).toEqual(entries);
+      await fund(me, 'p1', 0, 1);
+      const parts = setParts(setId), price = setPriceOf(parts);
+      const result = await s.purchaseSet(f.proof, f.device, buySet({ setId }));
+      expect(result).toEqual({ kind: 'ok', purchase: { requestId: 's1', profileId: 'p1', setId, items: parts, price, bookedAt: WINTER } });
+      expect(await s.purchaseSet(f.proof, f.device, buySet({ setId }))).toEqual(result);
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 5000 - price, xp });
+      expect((await l.entries(me)).filter(e => e.source === 'purchase').map(e => e.itemId)).toEqual(parts);
     });
 
     it('refuses a profile that never booked anything as short, without creating a balance', async () => {
