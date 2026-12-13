@@ -2,63 +2,21 @@ import { rarityMetadata } from './rarity';
 import { t, type TextKey } from '../i18n';
 import { INK } from '../config/constants';
 
-export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
-  | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
-  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf' | 'Schneemann'
-  | 'Sonnenuntergang'
-  | 'Tarnfarbe'
-  | 'Zebra'
-  | 'Leopard'
-  | 'Pastellregenbogen'
-  | 'Giraffe'
-  | 'Kuh'
-  | 'Tiger'
-  | 'Dalmatiner'
-  | 'Frosch'
-  | 'Konfetti'
-  | 'Herzen'
-  | 'Kleeblatt'
-  | 'Ostereier'
-  | 'Skelett'
-  | 'Zombie'
-  | 'Lebkuchen'
-  | 'Raureif';
-
-// [fill colour, light colour]
-// Order = colour gradient (wardrobe, shop, random): red → orange → yellow → green → blue → violet → pink, neutrals last. The name is stored, never the index.
-export const COLORS: Record<ColorName, readonly [string, string]> = {
-  Bordeaux: ['#8b1e3f', '#d0607f'], Rot: ['#e63946', '#ff8a94'], Koralle: ['#ff6f59', '#ffb0a3'], Pfirsich: ['#ff9f6b', '#ffd2b8'],
-  Orange: ['#ff7a1a', '#ffb066'], Braun: ['#8a5a2a', '#c9955c'], Sand: ['#d9b77a', '#f2deb4'], Gold: ['#d9a400', '#ffd95c'],
-  Senf: ['#c49a12', '#ead27a'], Gelb: ['#ffd21f', '#fff09a'], Oliv: ['#8a9a2b', '#c9d66b'], Limette: ['#9ad81f', '#d4f58a'],
-  Grün: ['#2ecc71', '#8ff0b4'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Mint: ['#6ff2c4', '#c4fde8'], Türkis: ['#1fc8c8', '#8af0f0'],
-  Petrol: ['#0f6e7a', '#5fb3bd'], Hellblau: ['#7fd3ff', '#c6ecff'], Blau: ['#2f8cff', '#8ac2ff'], Navy: ['#1d3f8f', '#6f8fd8'],
-  Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
-  Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
-  Weiß: ['#e8e8e8', '#ffffff'], Schneemann: ['#f4f9fc', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
-  Sonnenuntergang: ['#ff8a4c', '#ffe2c8'],
-  Tarnfarbe: ['#8c9a5e', '#e6edc8'],
-  Zebra: ['#f5f5f0', '#ffffff'],
-  Leopard: ['#e9b350', '#fff1cf'],
-  Pastellregenbogen: ['#fff0a3', '#ffffff'],
-  Giraffe: ['#f4e2b6', '#fffaf0'],
-  Kuh: ['#f7f6f1', '#ffffff'],
-  Tiger: ['#f28c28', '#ffe6c4'],
-  Dalmatiner: ['#fafaf7', '#ffffff'],
-  Frosch: ['#5fbf3f', '#e9ffd6'],
-  Konfetti: ['#fff7e6', '#ffffff'],
-  Herzen: ['#ffd3e1', '#ffffff'],
-  Kleeblatt: ['#a7df8e', '#f0ffe6'],
-  Ostereier: ['#d8efff', '#ffffff'],
-  Skelett: ['#ece5d3', '#ffffff'],
-  Zombie: ['#9cbf7a', '#f2ffe0'],
-  Lebkuchen: ['#b87333', '#fff4e6'],
-  Raureif: ['#d6eef8', '#ffffff'],
-};
+// Order = colour gradient (wardrobe, shop, random): red → orange → yellow → green → blue → violet → pink, neutrals last;
+// patterned colours follow. Seeded colour draws depend on this order. The name is stored, never the index.
+const COLOR_ORDER = [
+  'Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette',
+  'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta',
+  'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
+  'Sonnenuntergang', 'Tarnfarbe', 'Zebra', 'Leopard', 'Pastellregenbogen', 'Giraffe', 'Kuh', 'Tiger', 'Dalmatiner',
+  'Frosch', 'Konfetti', 'Herzen', 'Kleeblatt', 'Ostereier', 'Skelett', 'Zombie', 'Lebkuchen', 'Raureif',
+] as const;
+export type ColorName = typeof COLOR_ORDER[number];
 
 /** Fallback colour for unknown or duplicate names (like `paletteFor`); independent of the display order. */
 export const DEFAULT_COLOR: ColorName = 'Orange';
 
-export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
+export const COLOR_NAMES: ColorName[] = Array.from(COLOR_ORDER);
 
 /** Minimum WCAG contrast of text in a player colour against the ink outline every such text carries (#1838). */
 export const PLAYER_TEXT_CONTRAST = 3;
@@ -201,6 +159,11 @@ export const PALETTES: Record<ColorName, Palette> = {
   Lebkuchen: { base: '#b87333', line: '#5a3010', shade: '#9a5a22', patch: '#fff4e6', gloss: false, pattern: 'gingerbread' },
   Raureif: { base: '#d6eef8', line: '#3d7ea6', shade: '#b7dbee', patch: '#ffffff', gloss: true, pattern: 'frostedice' },
 };
+
+/** [fill colour, light colour] per colour in `COLOR_NAMES` order; derived from `PALETTES` (`base`, `patch`). */
+export const COLORS: Record<ColorName, readonly [string, string]> = Object.fromEntries(
+  COLOR_NAMES.map(name => [name, [PALETTES[name].base, PALETTES[name].patch] as const]),
+) as Record<ColorName, readonly [string, string]>;
 
 export function paletteFor(fill: string): Palette {
   return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES[DEFAULT_COLOR];

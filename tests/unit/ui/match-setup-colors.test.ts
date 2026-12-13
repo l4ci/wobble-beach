@@ -7,7 +7,6 @@ import { applyColors, newGame, twoHumans } from '../../../src/game/session';
 import { applySettings, collectSettings } from '../../../src/game/settings-store';
 import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
-import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 
@@ -57,7 +56,7 @@ function setupDom() {
   return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
 }
 
-afterEach(() => { configureChips({ afterPick: () => {} }); vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('match setup: saved colors after bot vs bot', () => {
   it.each([
@@ -93,7 +92,6 @@ describe('match setup: saved colors after bot vs bot', () => {
       },
       actions: { applyCoopProfiles() {}, applyColors: (reroll: boolean) => applyColors(app, reroll, rng), saveSettings, startMatch },
     } as unknown as UiContext;
-    configureChips({ afterPick: saveSettings });
     const screen = mountMatchSetup(dom.root, ctx);
     screen.render();
     // Choose both colors through the real local-slot chips and their onColor handlers.

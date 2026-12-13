@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { EconomyPorts } from '../contracts/economy';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -79,7 +80,7 @@ export function playerTitle(progression: boolean): string {
   return progression ? '' : t('screens.title.player');
 }
 
-export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
+export const PROFILE_DEF: ScreenDef = screenDef('m-profile');
 
 /** Native options (plain country names) plus a drawn preview of the selected flag; the select's own text says the country, so the preview is decoration. */
 export function renderCountrySelect(sel: HTMLSelectElement, value: string, preview?: HTMLElement): void {
@@ -172,7 +173,7 @@ export interface ProfilePorts extends AccountPorts {
   referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile' | 'saveSettings'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -234,6 +235,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
           toast(t('screens.profile.toastNew', { name: np.name }));
         } else ctx.profileActions.switchTo(v);
         resetConfirmIdle('pf-del');
+        a.saveSettings(); renderProfile();
       });
     }
     const groups = profileActionGroups(pfTab, canSwitch);

@@ -10,7 +10,19 @@ const ACH_CLAIM_CAP = 128, ACH_CLAIM_ID_MAX_LEN = 64, ACH_CLAIM_MAX = 64;
 /** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }
 
-const COUNTER_KEYS = ['games', 'wins', 'losses', 'points', 'pointsAgainst', 'touches', 'smashes', 'faults', 'longestRally', 'tournaments', 'tournamentWins', 'seconds', 'bestStreak', 'streak', 'shutouts', 'comebacks', 'turboWins', 'bo3Wins', 'cleanWins', 'maxSmashGame'] as const;
+/** Required plain-number fields of the stats document. */
+type RequiredNumberKey = { [K in keyof ProfileStats]-?: undefined extends ProfileStats[K] ? never : ProfileStats[K] extends number ? K : never }[keyof ProfileStats];
+/** Counters coerced to whole numbers >= 0; economy and watching time have their own rules below. */
+type CounterKey = Exclude<RequiredNumberKey, 'gold' | 'xp' | 'botWatchSeconds'>;
+
+// `satisfies Record<CounterKey, true>`: a counter added to ProfileStats but missing here fails typecheck (#709 depends on it).
+const COUNTER_SET = {
+  games: true, wins: true, losses: true, points: true, pointsAgainst: true, touches: true, smashes: true, faults: true, longestRally: true,
+  tournaments: true, tournamentWins: true, seconds: true, bestStreak: true, streak: true, shutouts: true, comebacks: true, turboWins: true,
+  bo3Wins: true, cleanWins: true, maxSmashGame: true,
+} as const satisfies Record<CounterKey, true>;
+
+export const COUNTER_KEYS = Object.keys(COUNTER_SET) as readonly CounterKey[];
 
 /** Merge stored fields over defaults; clamp economy to whole numbers and watching time to finite seconds >= 0. */
 export function normStats(raw: unknown, clamp = true): ProfileStats {

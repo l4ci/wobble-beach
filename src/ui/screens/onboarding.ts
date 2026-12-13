@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { FREE_COLORS, type ColorName } from '../../data/colors';
@@ -68,11 +69,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
  * Enter acts on the main control of the visible view: "Play now" on the start view, the create button on the profile form.
  * Escape and pad B click the visible view's Back (profile, login and mail views); the start view has none, so they do nothing (#2306).
  */
-export const ONBOARDING_DEF: ScreenDef = {
-  id: 'm-onboard', group: 'menu',
-  primary: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
-  back: root => root.querySelector<HTMLElement>('#ob-profile:not([hidden]) #ob-back, #ob-loginview:not([hidden]) #ob-login-back'),
-};
+export const ONBOARDING_DEF: ScreenDef = screenDef('m-onboard');
 
 /** The link row of each view, under its buttons: start, profile, login and mail. */
 const LEGAL_HOSTS = ['ob-legal', 'ob-profile-legal', 'ob-login-legal'] as const;
@@ -203,7 +200,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     title();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: browserCountry() });
     $<HTMLInputElement>('ob-name').value = d.name;
-    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
+    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => { d.color = v; ctx.actions.saveSettings(); renderOnboard(); });
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();

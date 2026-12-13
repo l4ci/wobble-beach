@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { t } from '../../i18n';
 import type { OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
@@ -80,7 +81,7 @@ export function mountOnlinePause(ctx: OnlinePausePorts): ScreenHandle {
   });
   let title = '';
   return {
-    el, def: { id: 'online-pause', group: 'overlay' },
+    el, def: screenDef('online-pause'),
     render() {
       const text = pauseNote(ctx.session.mode, ctx.query.online);
       // The live region holds only the words, so it speaks when a warning starts or ends; the ticking count is silent.

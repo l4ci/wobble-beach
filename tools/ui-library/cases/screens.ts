@@ -377,8 +377,6 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
     Object.assign(model.ctx.session.tour, { players, stage: 'running', cur: { a: players[0], b: players[1], m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: 'Final' } } });
   }
   const setup = mountMatchSetup(cardRoot(), model.ctx);
-  const { configureChips } = await import('../../../src/ui/components/chips');
-  configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); setup.render(); } });
   model.ctx.router.register(setup.def, setup.el);
   model.ctx.router.show('m-step2');
   setup.render();
@@ -463,9 +461,6 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   const handle = mountTournamentSetup(cardRoot(), model.ctx);
   model.ctx.router.register(handle.def, handle.el);
   model.ctx.router.show('m-tour');
-  // As in the game: a pick saves and redraws the owning screen (the rules popup's controls too).
-  const { configureChips } = await import('../../../src/ui/components/chips');
-  configureChips({ afterPick: () => { model.ctx.actions.saveSettings(); handle.render(); } });
   handle.render();
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };

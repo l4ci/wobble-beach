@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { HomeReturn, ScreenDef } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
@@ -17,7 +18,7 @@ const HTML = `<div id="m-notfound" class="cv" hidden>
       ${closeButton('m-notfound-back', 'screens.notFound.back')}
     </div>`;
 
-export const NOT_FOUND_DEF: ScreenDef = { id: 'm-notfound', group: 'menu', primary: 'm-notfound-back' };
+export const NOT_FOUND_DEF: ScreenDef = screenDef('m-notfound');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface NotFoundPorts { home: Pick<HomeReturn, 'to'> }

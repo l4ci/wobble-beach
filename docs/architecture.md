@@ -22,6 +22,8 @@ Settings: `defaultSettings()` (`storage/settings-codec`) is the single source fo
 
 UI: screens fully re-render, as in the original (D03).
 
+Screen identity: `config/screens.ts` declares each screen's id, route (static path or dynamic strategy), Back control and primary focus target. `ui/screens/defs.ts` adapts that record with `screenDef(id)`; screen modules keep their existing definition exports, and lazy wiring reads them without loading a screen module. Browser-dependent focus resolvers stay in this UI adapter. Registry and catalog tests catch missing, duplicate or unknown definitions; navigation keeps its existing Back and dismiss transactions.
+
 ## Decisions
 
 One line per decision.

@@ -1,13 +1,12 @@
 import { $, replay } from '../ui/dom';
 import { t } from '../i18n';
 import { menuEl, menuBtn, deviceEnv, localInputCapabilities } from '../ui/device';
-import { bindOutsideTap, menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
+import { bindOutsideTap, menuBack as uiMenuBack } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { HomeReturn, ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { installScrollFade } from '../ui/components/scroll-fade';
 import { installTextFit } from '../ui/components/text-fit';
-import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
 import { isMatchLive } from '../sim/phase-class';
 import type { AppCore } from './core';
@@ -47,10 +46,9 @@ export interface Menu extends MenuKeyboard {
   refreshHelp(): void;
 }
 
-/** Menu (start & pause): open/close, Esc one level back, keyboard navigation, mode-change defaults, chip follow-up. */
+/** Menu (start & pause): open/close, Esc one level back, keyboard navigation, mode-change defaults. */
 export function createMenu(d: MenuDeps): Menu {
   const { app, S, devs, tour, match, twoHumans, applyColors } = d.core.host;
-  const { saveSettings } = d.core.persistence;
   const { applyCoopProfiles, applyProfileToPlayer1 } = d.core.profiles;
   const { router } = d;
   const { menuKey, menuAction, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router, () => menuBack());
@@ -66,8 +64,6 @@ export function createMenu(d: MenuDeps): Menu {
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done' });
   bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });
-  // After every chip click (after onPick): save and redraw the matching view
-  configureChips({ afterPick(el) { void saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function syncButton(): void {
     const live = isMatchLive(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
     menuBtn.classList.toggle('in-match', live);

@@ -10,11 +10,8 @@ const lum = (hex: string): number => {
 };
 
 describe('palettes', () => {
-  it('every colour has a palette whose base is the fill colour', () => {
-    for (const n of COLOR_NAMES) {
-      expect(PALETTES[n].base).toBe(COLORS[n][0]);
-      expect(PALETTES[n].patch).toBe(COLORS[n][1]);
-    }
+  it('COLORS keeps the COLOR_NAMES order (seeded colour draws depend on it)', () => {
+    expect(Object.keys(COLORS)).toEqual(COLOR_NAMES);
   });
   it('offers 30 colours in one hue gradient: warm to cool, then pinks, neutrals last; patterned colours follow', () => {
     const solid = COLOR_NAMES.filter(name => PALETTES[name].pattern === undefined);
