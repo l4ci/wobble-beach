@@ -63,6 +63,8 @@ export const enMenu = {
   'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
   'menu.main.replays': 'Replays',
   'menu.main.achievements': 'Achievements',
+  "menu.main.friends": "Friends",
+  "menu.main.friendRequests": "{n} {n|friend request|friend requests}",
 
   // mode select
   'menu.mode.title': 'Pick your game',

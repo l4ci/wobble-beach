@@ -113,15 +113,18 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let playerId: string | null = null, leaderboardFrom = 'direct';
   const player = { current: () => (visible === 'm-player' ? playerId : null), open: vi.fn((id: string) => { visible = 'm-player'; playerId = id; }) };
   const ownProfile = { open: vi.fn(() => { visible = 'm-me'; }) };
+  let signedIn = true;
+  const friends = { open: vi.fn(() => { visible = 'm-friends'; }) };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
     leave: createScreenLeave({
       replay: { open: () => false, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
+    friends, signedIn: () => signedIn,
     openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { friends, signOut: () => { signedIn = false; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -455,5 +458,23 @@ describe('public player profile route (#2325)', () => {
     expect(f.player.open).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-notfound');
     expect(f.routes.route()).toBe(path);
+  });
+});
+
+describe('2326 friends list route', () => {
+  it('opens m-friends for /friends when signed in and reports that address', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/friends'), 'initial');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.visibleScreen()).toBe('m-friends');
+    expect(f.routes.route()).toBe('/friends');
+  });
+  it('a guest gets the unavailable notice and the home screen', () => {
+    const f = routeFixture();
+    f.signOut();
+    f.routes.apply(at('/friends'), 'initial');
+    expect(f.friends.open).not.toHaveBeenCalled();
+    expect(f.notice).toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-step1');
   });
 });

@@ -62,6 +62,8 @@ export const deMenu = {
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
   'menu.main.replays': 'Replays',
   'menu.main.achievements': 'Erfolge',
+  "menu.main.friends": "Freunde",
+  "menu.main.friendRequests": "{n} {n|Freundschaftsanfrage|Freundschaftsanfragen}",
 
   // mode choice
   'menu.mode.title': 'Wie spielst du?',

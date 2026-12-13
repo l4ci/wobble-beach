@@ -56,6 +56,8 @@ export const itMenu = {
   'menu.main.inventoryLockedToast': 'Inventario: prima crea un profilo.',
   'menu.main.replays': 'Replay',
   'menu.main.achievements': 'Obiettivi',
+  "menu.main.friends": "Amici",
+  "menu.main.friendRequests": "{n} {n|richiesta di amicizia|richieste di amicizia}",
   'menu.mode.title': 'Come vuoi giocare?',
   'menu.mode.groupSolo': 'Da solo',
   'menu.mode.groupLocal': 'In due su un dispositivo',

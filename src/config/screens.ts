@@ -42,6 +42,8 @@ const SCREEN_META = {
   'm-leaderboard': { group: 'menu', primary: { back: true }, path: '/leaderboard', backButton: 'lb-back', rerender: true },
   // Public player profile (#2325): `route()` writes `/p/<publicId>`; opened from a leaderboard name or a shared link.
   'm-player': { route: 'player', group: 'menu', primary: { back: true }, backButton: 'pl-back', rerender: true },
+  // The friends list (#2326), opened by the home Friends tile; signed-in players only.
+  'm-friends': { group: 'menu', primary: { back: true }, path: '/friends', backButton: 'fr-back', rerender: true },
   'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { group: 'menu', primary: { back: true }, path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },

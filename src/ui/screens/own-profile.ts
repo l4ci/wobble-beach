@@ -55,16 +55,18 @@ export type OwnProfileHandle = ScreenHandle & {
 /**
  * What the share action of the own card offers (#2325 T4): `none` for a guest and for a profile that is not the account's board
  * profile (it has no public address); `ready` with the public id; `private` while the profile is closed, where the address answers
- * visitors "not found": the action is disabled and a line leads to the Public/Private choice.
+ * visitors "not found": the action is disabled and a line leads to the visibility choice. `friends` (#2326): only friends can open
+ * the link; the action stays and the line says so.
  */
-export type OwnShare = { state: 'none' } | { state: 'ready'; publicId: string } | { state: 'private' };
+export type OwnShare = { state: 'none' } | { state: 'ready'; publicId: string } | { state: 'friends'; publicId: string } | { state: 'private' };
 
 export function ownShare(signedIn: boolean, board: { view: BoardUi['view']; publicIdOf?: BoardUi['publicIdOf'] } | undefined, profileId: string): OwnShare {
   const view = board?.view();
   if (!signedIn || !board || !view || view.status !== 'ready' || view.boardProfileId !== profileId) return { state: 'none' };
   if (view.visibility === 'private') return { state: 'private' };
   const publicId = board.publicIdOf?.(profileId) ?? null;
-  return publicId ? { state: 'ready', publicId } : { state: 'none' };
+  if (!publicId) return { state: 'none' };
+  return view.visibility === 'friends' ? { state: 'friends', publicId } : { state: 'ready', publicId };
 }
 
 /**
@@ -106,9 +108,13 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     $('me-note').hidden = !listed;
     const btn = $<HTMLButtonElement>('me-share');
     btn.hidden = s.state === 'none';
-    btn.disabled = s.state !== 'ready';
-    $('me-private').hidden = s.state !== 'private';
-    if (s.state === 'private') btn.setAttribute('aria-describedby', 'me-private-text'); else btn.removeAttribute('aria-describedby');
+    btn.disabled = s.state !== 'ready' && s.state !== 'friends';
+    // One line under the actions for a closed profile: nobody (Private) or only friends (#2326) can open the link.
+    const closed = s.state === 'private' || s.state === 'friends';
+    $('me-private').hidden = !closed;
+    const note = $('me-private-text'), key = s.state === 'friends' ? 'screens.ownProfile.friendsNote' : 'screens.ownProfile.privateNote';
+    if (note.dataset.i18n !== key) { note.dataset.i18n = key; note.textContent = t(key); }
+    if (closed) btn.setAttribute('aria-describedby', 'me-private-text'); else btn.removeAttribute('aria-describedby');
   }
   function open(): void {
     ctx.router.show(OWN_PROFILE_DEF.id);
@@ -122,7 +128,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
   // The share sheet where the browser has one, else the clipboard.
   $('me-share').addEventListener('click', () => {
     const s = share();
-    if (s.state !== 'ready') return;
+    if (s.state !== 'ready' && s.state !== 'friends') return;
     const url = profileLink(location, s.publicId);
     void (async () => {
       if (typeof navigator.share === 'function') {

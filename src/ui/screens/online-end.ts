@@ -16,6 +16,8 @@ import { ratingRowModel, renderRatingChange } from '../components/rating-change'
 import { rankedStart, type OnlineCardAccount } from '../components/online-card';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { rulePills } from '../components/rule-pills';
+import { friendRefusalText } from '../components/friend-action';
+import type { FriendActionResult } from '../contracts/friends';
 
 /** What the ribbon names (#1624): our win, our loss, or an end that counts for nobody. */
 export type OnlineEndResult = 'win' | 'loss' | 'void';
@@ -73,6 +75,22 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, cou
   return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
 }
 
+/** Add friend on the end board (#2326): hidden, or the button's label and state and the line beside it. */
+export type OnlineEndFriend = { shown: false } | { shown: true; label: string; disabled: boolean; note: string };
+
+/**
+ * Add friend for an account opponent (#2326): only for a signed-in player and an opponent whose public id the server confirmed for
+ * this match. `outcome`: null before the press, `busy` while the request is out, then the answer. A refusal names its reason; only a
+ * failed connection lets the player press again.
+ */
+export function onlineEndFriend(signedIn: boolean, publicId: string | null, outcome: FriendActionResult | 'busy' | null): OnlineEndFriend {
+  if (!signedIn || publicId === null) return { shown: false };
+  const add = t('screens.friends.add');
+  if (outcome === null || outcome === 'busy') return { shown: true, label: add, disabled: outcome === 'busy', note: '' };
+  if (outcome.ok) return { shown: true, label: t(outcome.result === 'accepted' ? 'screens.friends.mark' : 'screens.friends.sent'), disabled: true, note: '' };
+  return { shown: true, label: add, disabled: outcome.error !== 'offline', note: friendRefusalText(outcome.error) };
+}
+
 // The online end board (#1204 T11, mockup section I): on the game overlay host like the result board, no X (no neutral "go
 // back"). The ribbon names the result; the body holds the set score of a match played out, today's note line, an event's
 // rules, the rating row and the reward card; the footer the labelled buttons. The DOM keeps today's order (Rematch or New
@@ -84,6 +102,7 @@ const HTML = boardHtml({
       <p class="onote" id="oe-note" hidden></p>
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
       <div class="rating" id="oe-rating" hidden></div>
+      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>
       <div class="awards"></div>`,
   foot: `<button type="button" class="btn primary" id="oe-rematch"></button>
       <button type="button" class="btn primary" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
@@ -99,6 +118,8 @@ export interface OnlineEndPorts {
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
   account?: OnlineCardAccount;
+  /** Add friend (#2326): the opponent's public id the server confirmed for this match (null: none), and the request. */
+  friendOffer?: { publicId(): string | null; send(publicId: string): Promise<FriendActionResult> };
 }
 
 /** Overlay over the canvas like game over (no router screen: the input keeps running); asks for a rematch, searches ranked again or leaves. */
@@ -113,6 +134,10 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const scoreFloor = createScoreFloor();
   const event = el.querySelector<HTMLElement>('.oe-event')!, eventName = el.querySelector<HTMLElement>('.oe-event-name')!;
   const eventRules = el.querySelector<HTMLElement>('.rule-pills')!;
+  const friendRow = el.querySelector<HTMLElement>('#oe-friend-row')!, friendButton = el.querySelector<HTMLButtonElement>('#oe-friend')!;
+  const friendNote = el.querySelector<HTMLElement>('#oe-friend-note')!;
+  /** The opponent the Add friend state belongs to; a new opponent starts over. */
+  let friendFor: string | null = null, friendOutcome: FriendActionResult | 'busy' | null = null, shownFriend = '';
   let shownTitle = '', shownScore = '', shownEvent = '';
   let shownPlaylist: WeeklyEventDescriptor | null = null;
   let activationPlaylist: WeeklyEventDescriptor | null | undefined;
@@ -135,8 +160,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   document.addEventListener('pointerdown', () => { keyboardInput = false; }, true);
   document.addEventListener('keydown', () => { keyboardInput = true; }, true);
   const usable = (b: HTMLButtonElement): boolean => !b.disabled && !b.closest('[hidden], [inert]') && b.getClientRects().length > 0;
-  /** The actions a keyboard reaches, in DOM order: Rematch or New room first, Leave last. */
-  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('button')].filter(usable);
+  /** The actions a keyboard reaches: the footer in DOM order (Rematch or New room first, Leave last), then Add friend (#2326). */
+  const actions = (): HTMLButtonElement[] => [...el.querySelectorAll<HTMLButtonElement>('.board-foot button'), ...el.querySelectorAll<HTMLButtonElement>('.board-body button')].filter(usable);
   /** The Tab ring: the board's actions, then the shared toolbar (`keyboard-nav.ts` counts it in every view). */
   const ring = (): HTMLButtonElement[] => [...actions(), ...[...document.querySelectorAll<HTMLButtonElement>('#app-controls button')].filter(usable)];
   /** A menu layer (settings over the ended match, the pause card) or another modal dialog above the board owns the keyboard. */
@@ -179,6 +204,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
     renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating));
+    renderFriend();
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
     if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
@@ -191,6 +217,25 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     const active = document.activeElement as HTMLButtonElement | null;
     if ((opening && keyboardInput) || (holding && (!active || !el.contains(active) || active.disabled || active.closest('[hidden]')))) focusIn(actions()[0]);
   }
+  /** Add friend (#2326): written only when it changes (the board renders every frame). */
+  function renderFriend(): void {
+    const id = ctx.friendOffer?.publicId() ?? null;
+    if (id !== friendFor) { friendFor = id; friendOutcome = null; }
+    const f = onlineEndFriend(!!ctx.account?.view.session, id, friendOutcome);
+    const key = JSON.stringify(f);
+    if (key === shownFriend) return;
+    shownFriend = key;
+    friendRow.hidden = !f.shown;
+    if (!f.shown) return;
+    friendButton.textContent = f.label; friendButton.disabled = f.disabled;
+    friendNote.textContent = f.note;
+  }
+  friendButton.addEventListener('click', () => {
+    const id = friendFor, offer = ctx.friendOffer;
+    if (id === null || !offer || friendOutcome === 'busy') return;
+    friendOutcome = 'busy'; render();
+    void offer.send(id).then(result => { if (friendFor === id) { friendOutcome = result; render(); } });
+  });
   /** Hides the board; a focus still inside goes back to the opener, or leaves the board when the opener is gone or hidden. */
   function close(holding: boolean): void {
     el.hidden = true;

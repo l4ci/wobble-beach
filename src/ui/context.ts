@@ -28,6 +28,7 @@ import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { OnlineView } from '../config/online-view';
 import type { OnlineActions, RatingPorts } from './contracts/online';
+import type { FriendsUi } from './contracts/friends';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
@@ -140,6 +141,8 @@ export interface UiActions {
   openNews(id?: string): void;
   /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
   openLeaderboard(from: LeaderboardFrom): void;
+  /** The friends list (#2326) through its address; only a signed-in player reaches it. */
+  openFriends(): void;
   openReplays(): void;
   /** Opens the inventory; in purist mode back to the main menu. */
   openInventory(): void;
@@ -277,6 +280,10 @@ export interface UiContext {
   leaderboard?: LeaderboardUi;
   /** The public profile read of the player screen (#2325), no account needed; absent without the account service. */
   publicProfiles?: PublicProfilesUi;
+  /** The signed-in account's friends and requests (#2326); absent without the account service. */
+  friends?: FriendsUi;
+  /** Add friend on the online end board (#2326); absent without the account service. */
+  friendOffer?: { publicId(): string | null; send(publicId: string): ReturnType<FriendsUi['send']> };
   /** Invite friends (#1703): the profile's invite tab; absent without the account service. */
   referrals?: ReferralUi;
   /** The own rating on the Ranked search; absent without the account service. */

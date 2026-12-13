@@ -56,6 +56,9 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** The own profile card (#2325 T4). */
   ownProfile: { open(): void };
+  /** The friends list (#2326): signed-in players only. */
+  friends: { open(): void };
+  signedIn(): boolean;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   notice(text: string): void;
@@ -205,6 +208,11 @@ export function createScreenRoutes(d: RouteDeps) {
       // Back from a player profile keeps the leaderboard's own opener, so its Back still returns there.
       const from = previous === 'm-player' ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-sub' ? 'play' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
+      return;
+    }
+    if (path === screenPath('m-friends')) {
+      // Guests cannot have friends (#2326): their address leads home with the notice.
+      if (d.signedIn()) { d.menu.showContainer(); d.friends.open(); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {

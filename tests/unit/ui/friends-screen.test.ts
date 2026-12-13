@@ -1,0 +1,111 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FriendPlayer, FriendsReply } from '@wobble/shared/protocol';
+import type { FriendsView } from '../../../src/ui/contracts/friends';
+import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
+import { t } from '../../../src/i18n';
+
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
+vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+const A = 'AdaAdaAdaAdaAdaAdaAda1', B = 'BoBoBoBoBoBoBoBoBoBoB2', C = 'CyCyCyCyCyCyCyCyCyCyC3';
+const LOOK = { skin: 'spiky', parts: [], color: 'Lila', ball: 'ball:swirl' };
+const p = (name: string, publicId: string, extra: Partial<FriendPlayer> = {}): FriendPlayer => ({ publicId, name, country: 'DE', level: 7, look: null, ...extra });
+const reply = (r: Partial<FriendsReply> = {}): FriendsReply => ({ friends: [], incoming: [], outgoing: [], allowRequests: true, ...r });
+const ready = (r: FriendsReply, pending: string[] = []): FriendsView => ({ status: 'ready', reply: r, pending });
+
+describe('2326 friend row', () => {
+  it('one line: avatar, flag, name linked to the profile, level and the action', () => {
+    const html = friendRow(p('Ada', A, { look: LOOK, level: 12 }), '<b>act</b>');
+    expect(html).toMatch(/^<li class="lb-row fr-row">/);
+    expect(html).toContain('<span class="fr-avatar" aria-hidden="true"><canvas class="fr-look"></canvas></span>');
+    expect(html).toContain(`<a class="lb-name" href="#/p/${A}">Ada</a>`);
+    expect(html).toContain(`<span class="fr-level">${t('screens.profile.level', { level: 12 })}</span>`);
+    expect(html).toContain('<span class="fr-act"><b>act</b></span>');
+  });
+  it('without a look the avatar slot stays empty', () => {
+    expect(friendRow(p('Ada', A), '')).toContain('<span class="fr-avatar" aria-hidden="true"></span>');
+  });
+});
+
+describe('2326 friends body', () => {
+  it('loading, error with Retry and off each draw their status line', () => {
+    expect(friendsBody({ status: 'loading', reply: null, pending: [] }, 'friends')).toContain(t('screens.friends.loading'));
+    const error = friendsBody({ status: 'error', reply: null, pending: [] }, 'friends');
+    expect(error).toContain(t('screens.friends.error'));
+    expect(error).toContain('id="fr-retry"');
+    expect(friendsBody({ status: 'off', reply: null, pending: [] }, 'friends')).toContain(t('screens.friends.signin'));
+  });
+  it('friends tab: the empty line, else a row per friend with Remove', () => {
+    expect(friendsBody(ready(reply()), 'friends')).toContain(t('screens.friends.empty'));
+    const html = friendsBody(ready(reply({ friends: [p('Ada', A), p('Bo', B)] })), 'friends');
+    expect(html.match(/class="lb-row fr-row"/g)).toHaveLength(2);
+    expect(html).toContain(`data-act="remove" data-id="${A}"`);
+    expect(html).not.toContain(t('screens.friends.empty'));
+  });
+  it('a friend in confirmation shows Really remove and Cancel', () => {
+    const html = friendsBody(ready(reply({ friends: [p('Ada', A)] })), 'friends', A);
+    expect(html).toContain(`data-act="remove-go" data-id="${A}"`);
+    expect(html).toContain(`data-act="remove-cancel" data-id="${A}"`);
+    expect(html).not.toContain('data-act="remove" ');
+  });
+  it('requests tab: incoming with Accept and Decline, outgoing with Withdraw, the empty line without either', () => {
+    expect(friendsBody(ready(reply()), 'requests')).toContain(t('screens.friends.requestsEmpty'));
+    const html = friendsBody(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }], outgoing: [{ player: p('Cy', C), at: 2 }] })), 'requests');
+    expect(html).toContain(t('screens.friends.incoming'));
+    expect(html).toContain(t('screens.friends.outgoing'));
+    expect(html).toContain(`data-act="accept" data-id="${B}"`);
+    expect(html).toContain(`data-act="decline" data-id="${B}"`);
+    expect(html).toContain(`data-act="withdraw" data-id="${C}"`);
+    expect(html).not.toContain(t('screens.friends.requestsEmpty'));
+  });
+  it('a pending public id disables its buttons', () => {
+    const html = friendsBody(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }] }), [B]), 'requests');
+    expect(html).toMatch(/data-act="accept" data-id="[^"]+" disabled/);
+  });
+  it('the Requests tab names the number of incoming requests', () => {
+    const tabs = friendsTabs(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }, { player: p('Cy', C), at: 2 }] })));
+    expect(tabs.map(x => x.id)).toEqual(['friends', 'requests']);
+    expect(tabs[1].label).toBe(t('screens.friends.requestsCount', { n: 2 }));
+    expect(friendsTabs(ready(reply()))[1].label).toBe(t('screens.friends.requests'));
+  });
+});
+
+function fakeDom() {
+  function node() {
+    const listeners = new Map<string, (event: unknown) => void>();
+    return { hidden: true, disabled: false, textContent: '', innerHTML: '', parentElement: { hidden: false }, style: {},
+      classList: { toggle() {}, contains: () => false }, addEventListener: (e: string, fn: (event: unknown) => void) => listeners.set(e, fn),
+      fire: (e: string, event: unknown = { target: {} }) => listeners.get(e)?.(event), closest: () => null, contains: () => false,
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, removeAttribute() {}, focus() {} };
+  }
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  vi.stubGlobal('document', { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, addEventListener() {} });
+  return { get, root: node() as unknown as HTMLElement };
+}
+
+describe('2326 friends screen', () => {
+  function mount(signedIn: boolean) {
+    const dom = fakeDom();
+    const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
+    const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
+    const home = { to: vi.fn(), back: vi.fn() };
+    const ctx = { router: { show }, home, friends, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } } as unknown as FriendsPorts;
+    return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home };
+  }
+  it('opens the screen and reads the lists', () => {
+    const s = mount(true);
+    s.handle.open();
+    expect(s.show).toHaveBeenCalledWith('m-friends');
+    expect(s.friends.refresh).toHaveBeenCalledOnce();
+  });
+  it('a guest never reaches it: open returns home and reads nothing', () => {
+    const s = mount(false);
+    s.handle.open();
+    expect(s.show).not.toHaveBeenCalled();
+    expect(s.home.to).toHaveBeenCalledWith('m-step1');
+    expect(s.friends.refresh).not.toHaveBeenCalled();
+  });
+});

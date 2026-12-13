@@ -1,0 +1,23 @@
+/* Friends (#2326). The list shares the leaderboard rows (`playerRow`): one line with the small wobble, flag, name, level and one
+   action (layout A). The whole row opens the profile: the name link stretches over the row, the action sits above it. */
+#menu:has(#m-friends:not([hidden])) .cardwrap{height:var(--app-height,100dvh)}
+#m-friends:not([hidden]){display:flex;flex-direction:column}
+#fr-tabs{margin:0 0 8px}
+#fr-body{flex:1 0 auto}
+.fr-status{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
+#fr-retry{margin:4px 0 8px}
+.fr-head{margin:12px 0 0;color:var(--ink);font-size:14px;font-weight:700}
+.lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto auto;padding:4px 10px}
+.fr-avatar{display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--panel-light);border:2px solid var(--panel-line);box-sizing:border-box}
+.fr-look{display:block;width:100%;height:100%}
+.fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
+.fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fr-act{position:relative;z-index:1;display:flex;gap:6px}
+.fr-act .btn{min-height:36px;padding:4px 10px;font-size:14px}
+/* The friend action on a profile page and on the online end board (`friendActionHtml`). */
+.pl-friend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0}
+.pl-friend:empty{display:none}
+.fr-mark{display:inline-flex;align-items:center;box-sizing:border-box;height:28px;padding:0 10px;border:2px solid var(--ink);border-radius:999px;background:var(--ok-fill);color:var(--ink);font-size:14px;font-weight:700}
+.oe-friend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:8px 0 0}
+.oe-friend[hidden]{display:none}
+.oe-friend-note{color:var(--ink);font-size:14px}
