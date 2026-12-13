@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReferralsReply } from '@wobble/shared/protocol';
-import { createReferralUi } from '../../../src/app/referral-ui';
+import { createReferralUi } from '../../../src/app/referral';
 
 const reply = (unseen: number): ReferralsReply => ({ code: 'ABCDEFGH', link: 'https://wobble-beach.gg/?ref=ABCDEFGH', unseen, rows: [] });
 
