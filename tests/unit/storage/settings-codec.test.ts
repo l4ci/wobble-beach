@@ -103,9 +103,24 @@ describe('decodeSettings', () => {
     expect(dec({ mode: 'x' }).mode).toBe('bot');
     expect(dec({ fx: { sun: false, sea: 'no' } }).fx).toEqual({ ...D.fx, sun: false });
   });
-  it('merges custom rules over CUSTOM_DEFAULT', () => {
-    expect(dec({ custom: { on: true, speed: 2 } }).custom).toMatchObject({ on: true, speed: 2, points: 15 });
+  it('defaults invalid custom fields while retaining valid rules and other settings', () => {
+    expect(dec({ level: 2, muted: true, custom: { on: false, gravity: 2, speed: 1.5, deuce: false, time: 90 } })).toEqual({
+      ...D, level: 2, muted: true,
+      custom: { ...D.custom, on: false, gravity: 1, speed: 1.5, deuce: false, time: 90 },
+    });
   });
+  it('round-trips a valid Custom draft with every rule changed', () => {
+    const settings = { ...D, custom: {
+      on: true, speed: 0.75, sets: 5, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99,
+      net: 0.7, bounce: 0.8, blob: 0.75, golden: true, time: 120, catchup: true, speedup: true, jump: 1.25,
+    } };
+    expect(decodeSettings(encodeSettings(settings), D)).toEqual(settings);
+  });
+  it.each([{ on: 'true' }, { speed: '1' }, { deuce: 0 }, { gravity: null }, { net: 2 }, { time: 30 }])(
+    'defaults invalid custom choices and types: %j', custom => {
+      expect(dec({ custom }).custom).toEqual(D.custom);
+    },
+  );
 });
 
 describe('tour players', () => {
