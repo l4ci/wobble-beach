@@ -5,21 +5,17 @@ import type { DevicePorts, SessionView, UiContext } from '../context';
 import type { ChipOption } from './chips';
 import { t } from '../../i18n';
 import { canAssignInput } from '../../profile/player-slots';
+import { availableInputs, INPUT_ORDER } from '../../profile/input-selection';
 
-/** The pointer chips "Touch" and (where the sensor exists) "Tilt". */
-function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
-  const o: ChipOption<Device>[] = [];
-  if (ctx.hasCoarse) o.push({ value: 'touch', icon: deviceIcon('touch'), label: t('screens.device.touch') });
-  if (ctx.hasTilt && withTilt) o.push({ value: 'tilt', icon: deviceIcon('tilt'), label: t('screens.device.tilt') });
-  return o;
-}
-
-/** Profile device choice: desktop devices only with mouse/keyboard, touch/tilt only where present (phones have no fine pointer). */
+/** Shared device chips: supported inputs plus a disabled unavailable saved choice, in canonical order. */
 export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'> & Partial<Pick<UiContext, 'hasGamepadApi' | 'deviceEnv'>>, selected: Device | null = null): ChipOption<Device>[] {
-  const o: ChipOption<Device>[] = [];
-  if (ctx.hasFine) o.push({ value: 'mouse', icon: deviceIcon('mouse'), label: t('screens.device.mouse') }, { value: 'wasd', icon: deviceIcon('wasd'), label: DEV_LABEL.wasd }, { value: 'arrows', icon: deviceIcon('arrows'), label: DEV_LABEL.arrows });
-  if (ctx.hasGamepadApi !== false) o.push(gamepadOption(ctx.deviceEnv?.().gamepads ?? 1, selected === 'gamepad'));
-  return [...o, ...touchOptions(ctx)];
+  const available = availableInputs(ctx);
+  return INPUT_ORDER.filter(device => available.includes(device) || device === selected).map((device): ChipOption<Device> => {
+    const option: ChipOption<Device> = device === 'gamepad' ? gamepadOption(ctx.deviceEnv?.().gamepads ?? 1, selected === 'gamepad')
+      : { value: device, icon: deviceIcon(device), label: DEV_LABEL[device] };
+    if (!available.includes(device)) option.disabled = true;
+    return option;
+  });
 }
 /** The gamepad is listed wherever the browser supports it; it stays disabled until a pad is connected and explains itself on click. A selected pad stays selectable. */
 export function gamepadOption(connected: number, selected: boolean): ChipOption<Device> {
@@ -29,13 +25,7 @@ export function gamepadOption(connected: number, selected: boolean): ChipOption<
 }
 
 export function deviceOptions(ctx: DevicePorts & { session: Pick<SessionView, 'devs' | 'mode'> }, _i: number): ChipOption<Device>[] {
-  const opts: ChipOption<Device>[] = [];
-
-  if (ctx.hasFine) { opts.push({ value: 'mouse', icon: deviceIcon('mouse'), label: t('screens.device.mouse') }); opts.push({ value: 'wasd', icon: deviceIcon('wasd'), label: DEV_LABEL.wasd }); opts.push({ value: 'arrows', icon: deviceIcon('arrows'), label: DEV_LABEL.arrows }); }
-  if (ctx.hasGamepadApi !== false) opts.push(gamepadOption(ctx.deviceEnv().gamepads, ctx.session.devs[_i] === 'gamepad'));
-  opts.push(...touchOptions(ctx, ctx.session.mode !== '2p'));
-  const selected = ctx.session.devs[_i];
-  if (selected !== 'auto' && !opts.some(o => o.value === selected)) opts.push({ value: selected, icon: deviceIcon(selected), label: DEV_LABEL[selected], disabled: true });
+  const opts = profileDeviceOptions({ ...ctx, hasTilt: ctx.hasTilt && ctx.session.mode !== '2p' }, ctx.session.devs[_i]);
   if (ctx.session.mode === '2p') {
     const env = { ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true };
     for (const option of opts) option.disabled = !canAssignInput(option.value, ctx.session.devs[1 - _i], env);

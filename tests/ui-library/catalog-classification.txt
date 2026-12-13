@@ -51,6 +51,7 @@ control-bar per-state-atom
 control-hint composition
 controls-compact per-state-atom
 credits composition
+device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom
 feedback-danger-link per-state-atom

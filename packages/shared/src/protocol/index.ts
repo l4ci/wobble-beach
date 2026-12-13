@@ -16,6 +16,7 @@ export * from './routes';
 export * from './ice';
 export * from './admin';
 export * from './signal';
+export * from './event-admission';
 export * from './room-code';
 export * from './check';
 export * from './visit';
