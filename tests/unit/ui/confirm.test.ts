@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
+import { confirmButtons, dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -70,6 +70,16 @@ describe('confirm without options (replays)', () => {
     expect(d.get('r').hidden).toBe(true); expect(d.get('r-cancel').hidden).toBe(false); expect(d.get('r-go').hidden).toBe(false);
     vi.advanceTimersByTime(5000); d.get('r-go').click();
     expect(onConfirm).toHaveBeenCalledOnce(); expect(d.get('r').hidden).toBe(false); expect(d.get('r-go').hidden).toBe(true);
+  });
+});
+
+describe('confirmButtons', () => {
+  it('renders the replay row markup: danger trigger, hidden cancel, hidden disabled go', () => {
+    const html = confirmButtons('rp-del-0', 'screens.replays.delete', 'replay-delete');
+    expect(html).toContain('<button id="rp-del-0" class="btn danger replay-delete">');
+    expect(html).toContain('<button id="rp-del-0-cancel" class="btn" hidden>');
+    expect(html).toContain('<button id="rp-del-0-go" class="btn danger" hidden disabled></button>');
+    expect(confirmButtons('x', 'screens.replays.delete')).toContain('<button id="x" class="btn danger">');
   });
 });
 

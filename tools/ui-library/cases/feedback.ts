@@ -127,8 +127,8 @@ export const feedback: LibraryCase[] = [
   },
   {
     ...decl('feedback-confirm'), presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
-    description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
-    sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],
+    description: 'Real confirmButtons() markup in the replay row, wired with setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
+    sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'confirmButtons / setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/replays.ts', symbol: 'replayList', selector: '.replay-actions' }],
     owners: ['m-profile', 'm-replays'],
     capabilities: 'Production five second timer; the confirmed action only emits a fixture event.',
     obligations: ['Profile deletion in the real Profile screen is shown by profile-delete-confirm.', 'Replay deletion confirmation is shown by replays-list.'],
@@ -138,12 +138,12 @@ export const feedback: LibraryCase[] = [
       { state: 'confirm-ready', selector: '#fb-delete-go:not(:disabled):not([hidden])', act: async () => { click('#fb-delete-cancel'); await fastConfirm('#fb-delete'); } },
     ],
     async mount({ card, emit }) {
-      const { setupConfirm } = await import('../../../src/ui/components/confirm');
-      const root = specimen(card, 'setupConfirm()');
-      const actions = document.createElement('div'); actions.className = 'actions';
-      actions.innerHTML = `<span class="left"><button id="fb-delete" class="danger" data-i18n="screens.profile.delete"></button><button id="fb-delete-cancel" hidden data-i18n="screens.common.cancel"></button><button id="fb-delete-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>`;
+      const { confirmButtons, setupConfirm } = await import('../../../src/ui/components/confirm');
+      const root = specimen(card, 'confirmButtons() + setupConfirm()');
+      const actions = document.createElement('div'); actions.className = 'row replay-actions';
+      actions.innerHTML = confirmButtons('fb-delete', 'screens.replays.delete', 'replay-delete');
       root.append(actions);
-      setupConfirm('fb-delete', 'screens.profile.deleteGo', () => emit({ name: 'confirm.go' }));
+      setupConfirm('fb-delete', 'screens.replays.deleteGo', () => emit({ name: 'confirm.go' }));
     },
   },
   {

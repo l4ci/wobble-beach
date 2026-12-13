@@ -4,7 +4,7 @@ import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
-import { setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
 import { closeButton } from '../components/close-button';
 import { insertCard, type ScreenHandle } from './types';
@@ -41,9 +41,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
       <div class="row replay-actions">
         ${canOpen ? `<button class="btn" data-replay-open="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replayViewer.play'))}</button>` : ''}
         ${canShare ? `<button class="btn" data-replay-share="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replays.share'))}</button>` : ''}
-        <button id="${id}" class="btn danger replay-delete">${esc(t('screens.replays.delete'))}</button>
-        <button id="${id}-cancel" class="btn" hidden>${esc(t('screens.common.cancel'))}</button>
-        <button id="${id}-go" class="btn danger" hidden disabled></button>
+        ${confirmButtons(id, 'screens.replays.delete', 'replay-delete')}
       </div>
     </article>`;
   }).join('');
