@@ -16,7 +16,7 @@ export type ColorName = typeof COLOR_ORDER[number];
 /** Fallback colour for unknown or duplicate names (like `paletteFor`); independent of the display order. */
 export const DEFAULT_COLOR: ColorName = 'Orange';
 
-export const COLOR_NAMES: ColorName[] = [...COLOR_ORDER];
+export const COLOR_NAMES: ColorName[] = Array.from(COLOR_ORDER);
 
 /** Minimum WCAG contrast of text in a player colour against the ink outline every such text carries (#1838). */
 export const PLAYER_TEXT_CONTRAST = 3;
