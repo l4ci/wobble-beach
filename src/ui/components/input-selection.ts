@@ -41,7 +41,7 @@ export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & { action
   intents.set(el, (intents.get(el) ?? 0) + 1);
   el.innerHTML = '';
   const effective = effectiveInputs(selected, ctx, ctx.query.tiltDenied);
-  for (const option of profileDeviceOptions(ctx, effective[0])) {
+  for (const option of profileDeviceOptions(ctx, selected[0] ?? effective[0])) {
     const device = option.value as InputDevice;
     const b = document.createElement('button');
     const active = effective.includes(device);
