@@ -1,5 +1,5 @@
 import { screenDef } from './defs';
-import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { sameEventPlaylist, weeklyEventAt, type FriendRelation, type FriendsReply, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
 import { countedOnlineResult, type OnlineCountedResult } from '../../config/online-result';
@@ -17,7 +17,7 @@ import { rankedStart, type OnlineCardAccount } from '../components/online-card';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { rulePills } from '../components/rule-pills';
 import { friendRefusalText } from '../components/friend-action';
-import type { FriendActionResult } from '../contracts/friends';
+import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 
 /** What the ribbon names (#1624): our win, our loss, or an end that counts for nobody. */
 export type OnlineEndResult = 'win' | 'loss' | 'void';
@@ -75,17 +75,29 @@ function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, cou
   return { result, title, played, visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, rankedAgain: false };
 }
 
+/** How the player stands to `publicId` by the friends list (#2326); `none` while the list is not read. */
+export function friendRelationIn(reply: FriendsReply | null, publicId: string): FriendRelation {
+  if (!reply) return 'none';
+  const has = (rows: readonly { publicId: string }[]): boolean => rows.some(p => p.publicId === publicId);
+  if (has(reply.friends)) return 'friend';
+  if (has(reply.outgoing.map(r => r.player))) return 'outgoing';
+  return has(reply.incoming.map(r => r.player)) ? 'incoming' : 'none';
+}
+
 /** Add friend on the end board (#2326): hidden, or the button's label and state and the line beside it. */
 export type OnlineEndFriend = { shown: false } | { shown: true; label: string; disabled: boolean; note: string };
 
 /**
  * Add friend for an account opponent (#2326): only for a signed-in player and an opponent whose public id the server confirmed for
  * this match. `outcome`: null before the press, `busy` while the request is out, then the answer. A refusal names its reason; only a
- * failed connection lets the player press again.
+ * failed connection lets the player press again. `relation` comes from the friends list: a friend gets no button, a request already
+ * out shows Request sent; the answer to a press on this board wins over it.
  */
-export function onlineEndFriend(signedIn: boolean, publicId: string | null, outcome: FriendActionResult | 'busy' | null): OnlineEndFriend {
+export function onlineEndFriend(signedIn: boolean, publicId: string | null, outcome: FriendActionResult | 'busy' | null, relation: FriendRelation = 'none'): OnlineEndFriend {
   if (!signedIn || publicId === null) return { shown: false };
   const add = t('screens.friends.add');
+  if (outcome === null && relation === 'friend') return { shown: false };
+  if (outcome === null && relation === 'outgoing') return { shown: true, label: t('screens.friends.sent'), disabled: true, note: '' };
   if (outcome === null || outcome === 'busy') return { shown: true, label: add, disabled: outcome === 'busy', note: '' };
   if (outcome.ok) return { shown: true, label: t(outcome.result === 'accepted' ? 'screens.friends.mark' : 'screens.friends.sent'), disabled: true, note: '' };
   return { shown: true, label: add, disabled: outcome.error !== 'offline', note: friendRefusalText(outcome.error) };
@@ -120,6 +132,8 @@ export interface OnlineEndPorts {
   account?: OnlineCardAccount;
   /** Add friend (#2326): the opponent's public id the server confirmed for this match (null: none), and the request. */
   friendOffer?: { publicId(): string | null; send(publicId: string): Promise<FriendActionResult> };
+  /** The friends list (#2326): an opponent already a friend gets no Add friend, a request already out shows Request sent. */
+  friends?: Pick<FriendsUi, 'view'>;
 }
 
 /** Overlay over the canvas like game over (no router screen: the input keeps running); asks for a rematch, searches ranked again or leaves. */
@@ -221,7 +235,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   function renderFriend(): void {
     const id = ctx.friendOffer?.publicId() ?? null;
     if (id !== friendFor) { friendFor = id; friendOutcome = null; }
-    const f = onlineEndFriend(!!ctx.account?.view.session, id, friendOutcome);
+    const f = onlineEndFriend(!!ctx.account?.view.session, id, friendOutcome, id === null ? 'none' : friendRelationIn(ctx.friends?.view().reply ?? null, id));
     const key = JSON.stringify(f);
     if (key === shownFriend) return;
     shownFriend = key;

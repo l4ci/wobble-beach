@@ -19,4 +19,13 @@ describe('2326 Add friend on the online end board', () => {
     expect(onlineEndFriend(true, ID, { ok: false, error: 'cooldown' })).toEqual({ shown: true, label: t('screens.friends.add'), disabled: true, note: t('screens.friends.refusal.cooldown') });
     expect(onlineEndFriend(true, ID, { ok: false, error: 'offline' })).toEqual({ shown: true, label: t('screens.friends.add'), disabled: false, note: t('screens.friends.refusal.offline') });
   });
+  it('an opponent who is already a friend gets no button; a request already out shows Request sent', () => {
+    expect(onlineEndFriend(true, ID, null, 'friend')).toEqual({ shown: false });
+    expect(onlineEndFriend(true, ID, null, 'outgoing')).toEqual({ shown: true, label: t('screens.friends.sent'), disabled: true, note: '' });
+    // A request from the opponent: Add friend accepts it on the server.
+    expect(onlineEndFriend(true, ID, null, 'incoming')).toEqual({ shown: true, label: t('screens.friends.add'), disabled: false, note: '' });
+    expect(onlineEndFriend(true, ID, null, 'none')).toEqual({ shown: true, label: t('screens.friends.add'), disabled: false, note: '' });
+    // The answer to a press on this board wins over the list read after it (an accepted request keeps its Friends mark).
+    expect(onlineEndFriend(true, ID, { ok: true, result: 'accepted' }, 'friend')).toEqual({ shown: true, label: t('screens.friends.mark'), disabled: true, note: '' });
+  });
 });

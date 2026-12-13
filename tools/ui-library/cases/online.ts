@@ -11,7 +11,7 @@ import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import type { RatingRead } from '../../../src/ui/contracts/online';
-import type { FriendActionResult } from '../../../src/ui/contracts/friends';
+import type { FriendActionResult, FriendsView } from '../../../src/ui/contracts/friends';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
@@ -203,6 +203,19 @@ const withCard = 'body:has(#menu:not(.hidden) #m-pause:not([hidden])) #online-pa
 const base = { sessionMode: 'online' as const };
 /** An online end after a match played out on the court (fixture score 2:1 for side 0, the local player): the ribbon names the result. */
 const played = { ...base, matchPhase: 'over' };
+/** What the fixture's Add friend answers next, and the confirmed opponent (a new one starts the button over). */
+let friendAnswer: FriendActionResult = { ok: true, result: 'sent' }, friendFor: string | null = null;
+/** The fixture friends list of the mounted case; a state lists the opponent in it. */
+let friendList: FriendsView = { status: 'off', reply: null, pending: [] };
+const friendListed = (list: 'friends' | 'outgoing') => (): void => {
+  // A new opponent per state: states may run one after another on one board, and a press on it wins over the list.
+  const reply = friendList.reply, publicId = list === 'friends' ? 'MalikPublicId000000003' : 'MalikPublicId000000004';
+  if (!reply) throw new Error('No online-end-friend case is mounted');
+  friendFor = publicId;
+  const player = { publicId, name: 'Malik', country: 'DE', level: 4, look: null };
+  Object.assign(friendList, { reply: list === 'friends' ? { ...reply, friends: [player] } : { ...reply, outgoing: [{ player, at: 1 }] } });
+  cur().render();
+};
 const title = (id: TextKey) => ({ selector: '#online-end-title', text: key(id) });
 /** The simulation's phase: `play` for an end before the match played out (a lost link, an abort), which counts for nobody. */
 const court = (phaseName: string) => (): void => { const { ctx, render } = cur(); (ctx.query as { phase: string }).phase = phaseName; render(); };
@@ -258,16 +271,20 @@ const overlayCases: LibraryCase[] = [
     ], 'online-end.ts'),
   // Add friend (#2326): a signed-in player against an account opponent whose public id the server confirmed for the match.
   {
-    ...overlay('online-end-friend', 'Online end · Add friend', 'Signed in, against an account opponent whose public id the server confirmed for this match: Add friend under the rating sends a request (emits friends.send). Then the button reads Request sent; a refusal names its reason beside the disabled button. Hidden for a guest and for an opponent without a confirmed id (the other online-end cases). The Tab ring keeps Rematch first.',
+    ...overlay('online-end-friend', 'Online end · Add friend', 'Signed in, against an account opponent whose public id the server confirmed for this match: Add friend under the rating sends a request (emits friends.send). Then the button reads Request sent; a refusal names its reason beside the disabled button. From the friends list: an opponent already a friend gets no button, and a request already out reads Request sent. Hidden for a guest and for an opponent without a confirmed id (the other online-end cases). The Tab ring keeps Rematch first.',
       ['end'], { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } } }, [
         { state: 'add-friend', selector: '#oe-friend-row:not([hidden]) #oe-friend:not(:disabled)', role: 'button', text: key('screens.friends.add') },
         { state: 'friend-sent', selector: '#oe-friend:disabled', text: key('screens.friends.sent'), act: () => click('#oe-friend') },
         { state: 'friend-refused', selector: '#oe-friend-note', text: key('screens.friends.refusal.cooldown'), also: '#oe-friend:disabled', act: async () => {
           friendAnswer = { ok: false, error: 'cooldown' }; friendFor = 'MalikPublicId000000002'; cur().render(); click('#oe-friend'); await Promise.resolve(); await Promise.resolve();
         } },
+        // From the friends list: an opponent already a friend gets no button, a request already out reads Request sent.
+        { state: 'already-friends', selector: '#oe-friend-row[hidden]', also: '#oe-rematch:not([hidden])', act: friendListed('friends') },
+        { state: 'request-out', selector: '#oe-friend-row:not([hidden]) #oe-friend:disabled', text: key('screens.friends.sent'), act: friendListed('outgoing') },
       ], 'online-end.ts'),
     async mount(fixture) {
-      await mountOverlays(fixture, { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } } }, ['end']);
+      friendList = { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] };
+      await mountOverlays(fixture, { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } }, friends: friendList }, ['end']);
       friendAnswer = { ok: true, result: 'sent' }; friendFor = 'MalikPublicId000000001';
       const { ctx, render } = cur();
       ctx.friendOffer = { publicId: () => friendFor, send: async id => { fixture.emit({ name: 'friends.send', value: id }); return friendAnswer; } };
@@ -275,8 +292,6 @@ const overlayCases: LibraryCase[] = [
     },
   },
 ];
-/** What the fixture's Add friend answers next, and the confirmed opponent (a new one starts the button over). */
-let friendAnswer: FriendActionResult = { ok: true, result: 'sent' }, friendFor: string | null = null;
 // ---------------------------------------------------------------- Search indicator (#1719): one pill over every screen
 type QuickBarBackdrop = 'match' | 'game-over' | 'home' | 'card';
 /**
