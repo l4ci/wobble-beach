@@ -38,6 +38,7 @@ export const MATCH_ERROR_CODES = {
   checkpointConflict: { error: 'checkpoint-conflict', status: 409 },
   checkpointPastEnd: { error: 'checkpoint-past-end', status: 409 },
   checkpointAhead: { error: 'checkpoint-ahead', status: 422 },
+  invalidPublicIdCheck: { error: 'invalid-public-id-check', status: 400 },
 } as const;
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */

@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   MATCH_BODY_LIMIT, MATCH_ERROR_CODES, MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES,
-  isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
+  isMatchCheckpoint, isMatchJoinRequest, isMatchPublicIdCheck, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
   type EventPlaylist, type MatchTicketStatus,
 } from '@wobble/shared';
 import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
@@ -11,7 +11,7 @@ import { matchDigest } from '../match-digest';
 import { storedRules, submitLog, withRating, type SubmitLogResult } from '../match-submit';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, type EndingLimits } from '../match-endings';
-import { storedVerdict, ticketOf, voidReasonOf, type StoredTicket } from '../match-store';
+import { seatOf, storedVerdict, ticketOf, voidReasonOf, type StoredTicket } from '../match-store';
 import { createRanked, type Ranked } from '../ranked';
 import { commandAdmission } from '../http/command-admission';
 import { careerRules } from '../career';
@@ -215,6 +215,20 @@ export function matchesRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (re
     if (!t) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const body = statusOf(t, at);
     return reply.code(200).send('verdict' in body ? { ...body, verdict: await withRating(deps.store.ratings, proof, device, t, body.verdict) } : body);
+  });
+
+  // #2370: a hello public id is only the peer's claim. A seat asks here whether it is the public id of the account in the
+  // other seat; the answer names no id. A local ticket or an unjoined seat 1 holds no other account: never confirmed.
+  app.post<{ Params: { id: string } }>(ROUTES.matchPublicId.path, small, async (req, reply) => {
+    const { proof, device } = await admit(req, reply, statusBudget);
+    if (!isMatchPublicIdCheck(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidPublicIdCheck);
+    if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+    const t = await store.read(proof, device, req.params.id);
+    const seat = t ? seatOf(t, proof.accountId) : null;
+    if (!t || seat === null) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
+    const other = t.mode === 'online' ? (seat === 0 ? t.opponentAccountId : t.accountId) : null;
+    const confirmed = other !== null && other !== proof.accountId && await deps.store.publicProfiles.publicIdOf(other) === req.body.publicId;
+    return reply.code(200).send({ confirmed });
   });
   return ranked;
 }

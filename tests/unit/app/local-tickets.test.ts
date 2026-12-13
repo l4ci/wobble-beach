@@ -46,7 +46,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const client: TicketClient = {
     usable: () => opts.usable ?? true,
     issue: (req, o) => { requests.push(req as unknown as Record<string, unknown>); if (o?.signal) signals.push(o.signal); return (opts.issue ?? (async () => ({ ok: true as const, status: 201, body: ticketFor(app) })))(req); },
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(),
     submit: async (...a) => { submits.push(a); return (opts.submit ?? (async () => ({ ok: false as const, status: 0, error: 'network', reason: null, retryAfterMs: null })))(); },
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },

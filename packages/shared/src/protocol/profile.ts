@@ -10,6 +10,15 @@ export const PUBLIC_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const isPublicId: Check<string> = (v): v is string => typeof v === 'string' && PUBLIC_ID_PATTERN.test(v);
 
 /**
+ * A seat of an online match ticket asks whether `publicId`, the id the other seat sent in its hello, is the public id of the
+ * account that holds the other seat (#2370). The answer names no id, so a seat learns nothing the other seat did not send.
+ */
+export interface MatchPublicIdCheck { publicId: string }
+export interface MatchPublicIdVerdict { confirmed: boolean }
+export const isMatchPublicIdCheck: Check<MatchPublicIdCheck> = obj<MatchPublicIdCheck>({ publicId: isPublicId });
+export const isMatchPublicIdVerdict: Check<MatchPublicIdVerdict> = obj<MatchPublicIdVerdict>({ confirmed: bool });
+
+/**
  * The statistics of a public profile (#2325 T2): the server's own counts for the board profile, the frozen cutover baseline plus
  * the verified tickets settled since (#1481). Totals add; `bestStreak` is the longer of the two; `wins` never exceeds `matches`.
  * `seconds`: play time.

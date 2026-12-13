@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared';
 import { CAREER, type CareerOpponent } from '../../../src/data/career';
 import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
-import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, type MatchVerdict } from '@wobble/shared/protocol';
+import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, routePath, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp, type AppDeps } from '../src/app';
 import { matchDigest } from '../src/match-digest';
@@ -841,6 +841,37 @@ describe('match tickets: online seats', () => {
     const late = await r.post(c, joinUrl(t.id), joinBody());
     expect(late.statusCode).toBe(409);
     expect(late.json()).toEqual({ error: 'ticket-taken' });
+  });
+
+  it('2370 confirms a hello public id only for the account in the other seat; a foreign, unknown or own id is not confirmed', async () => {
+    const r = await setup();
+    const a = await r.account('pid-host'), b = await r.account('pid-guest'), c = await r.account('pid-third');
+    const publicIdOf = async (who: Account, profileId: string): Promise<string> => {
+      await r.addProfile(who, profileId);
+      const res = await r.app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: { ...who.headers, 'content-type': 'application/json' },
+        payload: JSON.stringify({ profileId, name: 'Pid', country: 'DE', chosen: true }) });
+      expect(res.statusCode).toBe(200);
+      return (res.json() as { publicId: string }).publicId;
+    };
+    const [pa, pb, pc] = [await publicIdOf(a, 'pa'), await publicIdOf(b, 'pb'), await publicIdOf(c, 'pc')];
+    const check = (who: Account, id: string, publicId: unknown) => r.post(who, routePath(ROUTES.matchPublicId.path, { id }), { publicId });
+    const t = await issue(r, a, fx());
+    // Before the join seat 1 holds no account: nothing to confirm.
+    expect((await check(a, t.id, pb)).json()).toEqual({ confirmed: false });
+    expect((await r.post(b, joinUrl(t.id), joinBody())).statusCode).toBe(200);
+    expect((await check(a, t.id, pb)).json()).toEqual({ confirmed: true });
+    expect((await check(b, t.id, pa)).json()).toEqual({ confirmed: true });
+    // A foreign id (a third account's), an unknown one and the asking seat's own id are not the other seat's.
+    for (const id of [pc, 'Q'.repeat(22), pa]) expect((await check(a, t.id, id)).json()).toEqual({ confirmed: false });
+    // Only a seat may ask; a malformed id is refused.
+    expect((await check(c, t.id, pa)).statusCode).toBe(404);
+    expect((await check(a, 'z'.repeat(22), pb)).statusCode).toBe(404);
+    const bad = await check(a, t.id, 'short');
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toEqual({ error: 'invalid-public-id-check' });
+    // A local ticket has no other account: its own id is not confirmed for "the other seat".
+    const bot = await issue(r, a, fixtureOf('bot-hard-win'));
+    expect((await check(a, bot.id, pa)).json()).toEqual({ confirmed: false });
   });
 
   it('refuses joins of unknown, non-online, expired or version-mismatched tickets', async () => {

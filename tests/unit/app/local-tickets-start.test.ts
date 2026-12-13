@@ -33,7 +33,7 @@ function rig(opts: { usable?: boolean } = {}) {
     usable: () => opts.usable ?? true,
     issue: req => { asked.push(req as unknown as Record<string, unknown>); return new Promise(res => { answers.push(res); }); },
     bracket: () => new Promise(res => { brackets.push(res); }),
-    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), submit: vi.fn(), register: vi.fn(),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), submit: vi.fn(), register: vi.fn(),
   };
   const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => 'acc-a', log: { info: () => {}, warn: () => {} }, timers });
   /** Answers the oldest unanswered ticket request with a ticket that fits `req`. */

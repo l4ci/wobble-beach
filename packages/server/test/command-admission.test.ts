@@ -21,7 +21,7 @@ const FAMILIES: [string, Route[]][] = [
   ['shop purchase', [post(ROUTES.shopPurchase.path), post(ROUTES.shopSetPurchase.path)]],
   ['match issue and join', [post(ROUTES.matchTicket.path), post(ROUTES.matchRankedPass.path), post(routePath(ROUTES.matchJoin.path, { id: ID }))]],
   ['match checkpoint', [post(routePath(ROUTES.matchCheckpoint.path, { id: ID }))]],
-  ['match status and quest visit', [{ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id: ID }) }, post(ROUTES.questVisit.path)]],
+  ['match status, public id check and quest visit', [{ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id: ID }) }, post(routePath(ROUTES.matchPublicId.path, { id: ID })), post(ROUTES.questVisit.path)]],
   ['match submit', [post(routePath(ROUTES.matchResult.path, { id: ID }))]],
 ];
 
