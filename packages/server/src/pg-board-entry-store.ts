@@ -1,15 +1,17 @@
 import type pg from 'pg';
 import { isBoardVisibility, isProfileLook, type BoardEntry } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
-import { countryChangeAt, emptyBoardEntry, nextCountryChange, storedName, visibilityFields, type BoardEntryStore } from './board-entry-store';
+import { countryChangeAt, emptyBoardEntry, nextCountryChange, storedName, storedVisibility, visibilityFields, type BoardEntryStore } from './board-entry-store';
 
-interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; visibility:string; country_changed_at:string|null; look:unknown }
-const COLUMNS='profile_id,name,country,chosen,visibility,country_changed_at,look';
+interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; visibility:string; hidden:boolean; country_changed_at:string|null; look:unknown }
+const COLUMNS='profile_id,name,country,chosen,visibility,hidden,country_changed_at,look';
+/** `storedVisibility` in SQL for the board entry row `alias`: a public row with `hidden` set (written by an older server) is private. */
+export const storedVisibilitySql=(alias:string):string=>`CASE WHEN ${alias}.hidden AND ${alias}.visibility = 'public' THEN 'private' ELSE ${alias}.visibility END`;
 /** The stored look (#2325 T2, migration 050), read back through the wire guard: anything else reads as none. */
 export const storedLook=(v:unknown)=>isProfileLook(v)?{skin:v.skin,parts:[...v.parts],color:v.color,ball:v.ball}:null;
 const changedAt=(r:Row|undefined):number|null=>r?.country_changed_at==null?null:Number(r.country_changed_at);
 /** Field by field: the reply never carries more than the entry. */
-const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,...visibilityFields(isBoardVisibility(r.visibility)?r.visibility:'private'),countryChangeAt:countryChangeAt(changedAt(r),now),look:storedLook(r.look)});
+const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,...visibilityFields(storedVisibility(isBoardVisibility(r.visibility)?r.visibility:'private',r.hidden)),countryChangeAt:countryChangeAt(changedAt(r),now),look:storedLook(r.look)});
 
 /** The row goes with the account row (FK cascade), so the deletion store needs no explicit purge; `deleteAllForAccount` is the explicit twin. */
 export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {

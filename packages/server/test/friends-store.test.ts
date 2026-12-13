@@ -1,6 +1,7 @@
 import { memoryWorld } from '../src/memory-world';
 import { memoryLedgerStore } from '../src/ledger';
-import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
+import { describe, expect, it } from 'vitest';
+import { storedVisibility, visibilityFields, type BoardEntryStore, type MemoryBoardEntries } from '../src/board-entry-store';
 import { accountHarness } from './account-saves-contract';
 import { friendsContract } from './friends-contract';
 
@@ -10,4 +11,15 @@ friendsContract('memory', () => { const { store, auth } = memoryWorld(undefined,
     (f.store.ledger as ReturnType<typeof memoryLedgerStore>).post(accountId, profileId, () => ({ result: undefined, balance: { gold: 0, xp, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } }));
   },
   async publicIdOf(f, accountId) { return (f.store.boardEntries as BoardEntryStore & MemoryBoardEntries).publicIdOf(accountId); },
+});
+
+describe('2326 stored visibility', () => {
+  it('reads `hidden` as at least private: an older server that hid a public row only through `hidden` wins', () => {
+    expect(storedVisibility('public', false)).toBe('public');
+    expect(storedVisibility('public', true)).toBe('private');
+    expect(storedVisibility('friends', true)).toBe('friends');
+    expect(storedVisibility('private', true)).toBe('private');
+    expect(storedVisibility('private', false)).toBe('private');
+    expect(visibilityFields(storedVisibility('public', true))).toEqual({ hidden: true, visibility: 'private' });
+  });
 });

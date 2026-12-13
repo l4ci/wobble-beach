@@ -13,6 +13,8 @@ export const FRIEND_REQUESTS_OUT_MAX = 20;
 /** After a decline the same sender cannot ask the same receiver again for this many days. */
 export const FRIEND_DECLINE_COOLDOWN_DAYS = 30;
 export const FRIEND_DECLINE_COOLDOWN_MS = FRIEND_DECLINE_COOLDOWN_DAYS * 86_400_000;
+/** Most open incoming requests the friends list carries: the newest; older ones stay stored and show once newer ones are answered. */
+export const FRIEND_REQUESTS_IN_LIST_MAX = 100;
 
 /** One player in the friends list or a request row: what the public profile shows in one line, read the same way. */
 export interface FriendPlayer {
@@ -32,7 +34,7 @@ export interface FriendRequestRow { player: FriendPlayer; at: number }
 export const isFriendRequestRow: Check<FriendRequestRow> = obj<FriendRequestRow>({ player: isFriendPlayer, at: int(0) });
 
 /**
- * `GET /account/friends`: the signed-in account's friends (by name), open incoming and outgoing requests (newest first) and
+ * `GET /account/friends`: the signed-in account's friends (by name), open incoming (the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and outgoing requests (newest first) and
  * its own 'Allow friend requests' switch. A player without a published board entry is left out of every list.
  */
 export interface FriendsReply {
@@ -42,7 +44,7 @@ export interface FriendsReply {
   allowRequests: boolean;
 }
 export const isFriendsReply: Check<FriendsReply> = obj<FriendsReply>({
-  friends: list(isFriendPlayer, FRIENDS_MAX), incoming: list(isFriendRequestRow), outgoing: list(isFriendRequestRow, FRIEND_REQUESTS_OUT_MAX),
+  friends: list(isFriendPlayer, FRIENDS_MAX), incoming: list(isFriendRequestRow, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: list(isFriendRequestRow, FRIEND_REQUESTS_OUT_MAX),
   allowRequests: bool,
 });
 

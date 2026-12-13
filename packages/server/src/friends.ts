@@ -1,4 +1,4 @@
-import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { LedgerBalance } from './ledger';
 
@@ -16,7 +16,7 @@ import type { LedgerBalance } from './ledger';
  * one stays for the cooldown and a later request replaces it.
  */
 export interface FriendsStore {
-  /** The account's friends (by name), open requests both ways (newest first) and its own switch; players without a published entry are left out. */
+  /** The account's friends (by name), open requests both ways (newest first; incoming the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and its own switch; players without a published entry are left out. */
   list(accountId: string): Promise<FriendsReply>;
   send(accountId: string, publicId: string, now: number): Promise<'sent' | 'accepted' | FriendError>;
   accept(accountId: string, publicId: string, now: number): Promise<'ok' | FriendError>;
@@ -112,7 +112,7 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       const friends = (await Promise.all(friendsOf(accountId).map(player))).filter(p => p !== null).sort(byName);
       const incoming = [...requests].filter(([k, r]) => r.state === 'open' && k.endsWith(`\0${accountId}`)).map(([k, r]): [string, number] => [k.split('\0')[0]!, r.at]);
       const outgoing = outgoingOf(accountId).map(([k, r]): [string, number] => [k.split('\0')[1]!, r.at]);
-      return { friends, incoming: await rows(incoming), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId) };
+      return { friends, incoming: (await rows(incoming)).slice(0, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId) };
     },
     async send(actor, publicId, now) {
       const target = byPublicId(publicId);

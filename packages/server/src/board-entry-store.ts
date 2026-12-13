@@ -23,6 +23,12 @@ export interface BoardEntryStore {
   /** Called inside the account-deletion transaction/fence. */
   deleteAllForAccount(accountId:string):Promise<void>;
 }
+/**
+ * The visibility a stored row means: `hidden` counts as at least private (#2326 review). An older server (before 052, or after a
+ * rollback) hides a profile by writing `hidden` alone, so a `public` row with `hidden` set reads as private; `friends` stays.
+ * `storedVisibilitySql` in pg-board-entry-store.ts is the same rule in SQL.
+ */
+export const storedVisibility=(visibility:BoardVisibility,hidden:boolean):BoardVisibility=>hidden&&visibility==='public'?'private':visibility;
 /** The entry's visibility fields: `hidden` (true unless public) stays on the wire for clients from before #2325 T3. */
 export const visibilityFields=(visibility:BoardVisibility):Pick<BoardEntry,'hidden'|'visibility'>=>({hidden:visibility!=='public',visibility});
 export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,...visibilityFields('public'),countryChangeAt:null,look:null});
@@ -75,7 +81,7 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
       return guard(proof, device, async () => {
         const prior=rows.get(proof.accountId),now=proof.now();
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?visibilityOf(prior):'public'),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?storedVisibility(visibilityOf(prior),prior.hidden):'public'),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
         touch(proof.accountId,now);return reply(proof);
       });

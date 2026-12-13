@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { FriendPlayer, FriendRequestRow } from '@wobble/shared';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { withTransaction } from './pg-transaction';
 import { liveAccount } from './pg-read-fence';
@@ -18,7 +18,7 @@ FROM (SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS ot
 ${PLAYER}`;
 const INCOMING = `SELECT e.public_id, e.name, e.country, e.look, b.xp, x.created_at AS at
 FROM (SELECT sender_account_id AS other, created_at FROM friend_requests WHERE receiver_account_id = $1 AND state = 'open') x
-${PLAYER} ORDER BY x.created_at DESC, e.public_id COLLATE "C"`;
+${PLAYER} ORDER BY x.created_at DESC, e.public_id COLLATE "C" LIMIT ${FRIEND_REQUESTS_IN_LIST_MAX}`;
 const OUTGOING = `SELECT e.public_id, e.name, e.country, e.look, b.xp, x.created_at AS at
 FROM (SELECT receiver_account_id AS other, created_at FROM friend_requests WHERE sender_account_id = $1 AND state = 'open') x
 ${PLAYER} ORDER BY x.created_at DESC, e.public_id COLLATE "C"`;
@@ -26,7 +26,7 @@ ${PLAYER} ORDER BY x.created_at DESC, e.public_id COLLATE "C"`;
 /** Everything a send decides on, for sender $1 and target $2 (`SendFacts`). */
 const SEND_FACTS = `SELECT
  EXISTS (SELECT 1 FROM board_entries WHERE account_id = $2 AND name IS NOT NULL AND allow_requests) AND ${liveAccount('$2::uuid')} AS reachable,
- EXISTS (SELECT 1 FROM board_entries WHERE account_id = $1 AND name IS NOT NULL) AS sender_published,
+ EXISTS (SELECT 1 FROM board_entries WHERE account_id = $1 AND name IS NOT NULL) AND ${liveAccount('$1::uuid')} AS sender_published,
  EXISTS (SELECT 1 FROM friendships WHERE account_lo = LEAST($1::uuid, $2::uuid) AND account_hi = GREATEST($1::uuid, $2::uuid)) AS friends,
  EXISTS (SELECT 1 FROM friend_requests WHERE sender_account_id = $1 AND receiver_account_id = $2 AND state = 'open') AS own_open,
  EXISTS (SELECT 1 FROM friend_requests WHERE sender_account_id = $2 AND receiver_account_id = $1 AND state = 'open') AS their_open,

@@ -3,7 +3,7 @@ import { liveAccount } from './pg-read-fence';
 import type { PublicProfileStore } from './public-profile';
 import { publicStatsOf } from './achievement-progress';
 import { progressRowOf, type ProgressColumns } from './pg-achievement-progress';
-import { storedLook } from './pg-board-entry-store';
+import { storedLook, storedVisibilitySql } from './pg-board-entry-store';
 
 interface Row extends ProgressColumns { account_id: string; visibility: 'public' | 'friends'; name: string; country: string; xp: string | null; rating: number | null; games: number | null; look: unknown }
 
@@ -13,13 +13,13 @@ interface Row extends ProgressColumns { account_id: string; visibility: 'public'
  * statistics its achievement progress row (T2).
  */
 const READ = `
-SELECT e.account_id, e.visibility, e.name, e.country, e.look, b.xp, r.rating, r.games,
+SELECT e.account_id, ${storedVisibilitySql('e')} AS visibility, e.name, e.country, e.look, b.xp, r.rating, r.games,
   p.counters, p.counted_through, p.counted_through_id, p.baseline_stats, p.baseline_inventory, p.baseline_claims, p.baseline_at
 FROM board_entries e
 LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.profile_id
 LEFT JOIN ratings r ON r.account_id = e.account_id
 LEFT JOIN achievement_progress p ON p.account_id = e.account_id AND p.profile_id = e.profile_id
-WHERE e.public_id = $1 AND e.name IS NOT NULL AND e.visibility <> 'private' AND ${liveAccount('e.account_id')}`;
+WHERE e.public_id = $1 AND e.name IS NOT NULL AND ${storedVisibilitySql('e')} <> 'private' AND ${liveAccount('e.account_id')}`;
 
 export function pgPublicProfileStore(pool: pg.Pool): PublicProfileStore {
   return {

@@ -5,6 +5,7 @@ import type { Rating } from './rating';
 import type { LedgerBalance } from './ledger';
 import { LEADERBOARD_CACHE_MS } from './leaderboard';
 import { publicStatsOf, type ProgressRow } from './achievement-progress';
+import { storedVisibility } from './board-entry-store';
 
 /**
  * The public profile (#2325): an account's board entry read by its random public id, with or without an account. One read of what the
@@ -89,7 +90,7 @@ export function memoryPublicProfileStore(source: MemoryProfileSource): PublicPro
     async read(publicId) {
       for (const [accountId, entry, , id] of source.entries()) {
         if (id !== publicId) continue;
-        const visibility = visibilityOf(entry);
+        const visibility = storedVisibility(visibilityOf(entry), entry.hidden);
         if (visibility === 'private' || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
         const rating = [...source.ratings()].find(([a]) => a === accountId)?.[1] ?? null;
         const xp = (await source.balance(accountId, entry.profileId))?.xp ?? 0;

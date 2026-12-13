@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, isFriendsReply } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, isFriendsReply } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { AccountProof } from '../src/account-save-store';
 import { contractSuite } from './contract-guard';
@@ -195,6 +195,24 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await rel(cid, ann)).toEqual({ relation: 'incoming', canRequest: false });
       expect(await rel(ann, dan)).toEqual({ relation: 'none', canRequest: true });
       expect(await rel(bare, dan)).toEqual({ relation: 'none', canRequest: false });
+    });
+
+    it(`lists the newest ${FRIEND_REQUESTS_IN_LIST_MAX} incoming requests; an older one shows once a newer one is answered`, async () => {
+      const f = await make();
+      const me = await account(f, 'me');
+      const senders: Seat[] = [];
+      for (let i = 0; i <= FRIEND_REQUESTS_IN_LIST_MAX; i++) {
+        f.advance(10);
+        const p = await account(f, `s${i}`);
+        expect(await f.store.friends.send(p.proof.accountId, me.id, now(f))).toBe('sent');
+        senders.push(p);
+      }
+      const listed = (await f.store.friends.list(me.proof.accountId)).incoming;
+      expect(listed).toHaveLength(FRIEND_REQUESTS_IN_LIST_MAX);
+      expect(listed[0]!.player.name).toBe(`s${FRIEND_REQUESTS_IN_LIST_MAX}`);
+      expect(listed.map(r => r.player.name)).not.toContain('s0');
+      expect(await f.store.friends.decline(me.proof.accountId, senders[1]!.id, now(f))).toBe('ok');
+      expect((await f.store.friends.list(me.proof.accountId)).incoming.at(-1)!.player.name).toBe('s0');
     });
 
     it('lists friends by name and requests newest first', async () => {
