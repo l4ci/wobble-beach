@@ -7,7 +7,7 @@ import type {
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
 import {
-  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, QUEST_MODIFIERS, WEEKLY_SLOTS, eventFitsWeek, questClaimable, questTier, type QuestDefinition,
+  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, WEEKLY_SLOTS, customQuestModifier, eventFitsWeek, questClaimable, questTier, type QuestDefinition,
 } from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
@@ -72,8 +72,7 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
       params.eventId = event.eventId;
     }
     if (def.family === 'custom') {
-      const index = Number(def.id.slice(1)) - (kind === 'daily' ? 13 : 9);
-      const [rule, value] = QUEST_MODIFIERS[index]!;
+      const [rule, value] = customQuestModifier(def.id)!;
       params.rule = rule;
       params.value = value;
     }

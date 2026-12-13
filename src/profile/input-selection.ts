@@ -17,6 +17,12 @@ export interface InputPreferences {
 }
 export const inputKey = (id: string | null): string => id === null ? 'guest' : `profile:${id}`;
 export const emptyInputPreferences = (): InputPreferences => ({ version: 0, choices: {}, recovery: {}, deleted: [] });
+/** Forgets the input choice of deleted profile `id` and marks it deleted, so no migration or recovery brings it back. */
+export function forgetDeletedProfile(p: InputPreferences, id: string): void {
+  const key = inputKey(id);
+  delete p.choices[key]; delete p.recovery[key];
+  if (!p.deleted.includes(key)) p.deleted.push(key);
+}
 
 export function availableInputs(c: InputCapabilities): InputDevice[] {
   return INPUT_ORDER.filter(d => d === 'gamepad' ? c.hasGamepadApi !== false : d === 'touch' ? c.hasCoarse : d === 'tilt' ? c.hasTilt : c.hasFine);

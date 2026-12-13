@@ -109,9 +109,14 @@ export function achClaimed(a: AchievementDef, st: ProfileStats): number {
 
 /** Gold of unclaimed reached tiers, capped by the server tier when supplied; null means unknown (no claim yet). */
 export function achOpenGold(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED, rewardTier?: number | null): number {
-  let gold = 0;
   const reached = achTier(a, st, owned), ceiling = rewardTier === undefined ? reached : Math.min(reached, rewardTier ?? 0);
-  for (let tier = achClaimed(a, st) + 1; tier <= ceiling; tier++) gold += achTierGold(a, tier);
+  return tierGold(a, achClaimed(a, st), ceiling);
+}
+
+/** Gold of the tiers of `a` above `from` up to and including `to`. */
+function tierGold(a: AchievementDef, from: number, to: number): number {
+  let gold = 0;
+  for (let tier = from + 1; tier <= to; tier++) gold += achTierGold(a, tier);
   return gold;
 }
 
@@ -128,9 +133,7 @@ export function claimCeiling(id: string, st: ProfileStats): number {
 /** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. Claim reconciliation pays a claim made only on the losing device with it. */
 export function claimGoldBetween(id: string, from: number, to: number): number {
   const a = ACH.find(x => x.id === id);
-  let gold = 0;
-  if (a) for (let tier = Math.max(0, from) + 1; tier <= Math.min(to, a.tiers.length); tier++) gold += achTierGold(a, tier);
-  return gold;
+  return a ? tierGold(a, Math.max(0, from), Math.min(to, a.tiers.length)) : 0;
 }
 
 /** Achievements with gold to claim; one claim button each. Undefined tiers use local rewards, null waits for the server. */
