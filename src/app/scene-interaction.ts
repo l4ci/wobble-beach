@@ -3,11 +3,11 @@ import type { FxFlags, Profile } from '../config/types';
 import type { Daytime } from '../data/daytime';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
-import { hitTestBlob, hitTestMenuBall, hitTestScene } from '../fx/scene';
-import { sceneFx } from '../fx/scene-fx';
+import { hitTestBlob, hitTestMenuBall, hitTestSun, type SceneHit } from '../fx/scene';
+import { sceneFx, sceneHit, type SceneFxEnv } from '../fx/scene-fx';
 import type { Cloud } from '../fx/clouds';
-import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
+import type { SceneClick } from '../input/types';
 import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
 import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
@@ -21,7 +21,6 @@ export interface SceneInteractionDeps {
   session: { readonly profile: Profile | null; readonly ballR: number; readonly daytime: Daytime; readonly purist: boolean };
   match: { readonly phase: string; readonly ball: { x: number; y: number } };
   blobs: readonly { x: number; y: number }[];
-  gimmicks: readonly Gimmick[];
   clouds: readonly Cloud[];
   menuOpen(): boolean;
   /** Matches the renderer's net visibility for the currently shown scene. */
@@ -37,49 +36,55 @@ export interface SceneInteractionDeps {
 }
 
 export interface SceneInteraction {
-  /** Click targets in the scene (world coordinates): counts secrets while the menu is closed. */
-  sceneClick(canvasX: number, canvasY: number): void;
-  /** Click effects (sand puffs, water splashes). */
-  sceneFxAt(canvasX: number, canvasY: number, ground: boolean, pointerType?: string): void;
-  /** Free main menu (#577): a click on the menu ball rerolls the Random ball, a click on blob 0 the Random colour. */
-  menuSceneClick(canvasX: number, canvasY: number): void;
+  /**
+   * One click into the scene (canvas CSS pixels), one scene hit test: in a match it counts the secret of the hit target
+   * while the menu is closed; on the free main menu (#577) the menu ball rerolls the Random ball and blob 0 the Random colour.
+   * Then the click effect (sun, post knock, gimmick reaction, sand puffs, water splashes).
+   */
+  sceneClick(canvasX: number, canvasY: number, click: SceneClick): void;
 }
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sun of the current time of day as a click target (undefined at night). */
   const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
   const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
+  function reroll(canvasX: number, canvasY: number): void {
+    const placement = d.menuBallAt?.(); if (!placement || !d.rerollPicks) return;
+    const t = placement.transform ?? d.view;
+    if (hitTestMenuBall((canvasX - t.ox) / t.s, (canvasY - t.oy) / t.s, placement.ball, BALL_R0)) { d.rerollPicks(['ball']); return; }
+    const [wx, wy] = world(canvasX, canvasY);
+    if (d.blobs[0] && hitTestBlob(wx, wy, { ...d.blobs[0], x: HOME_BLOB_X })) d.rerollPicks(['color']);   // the home shows the wobble in the middle (#1126)
+  }
+  function countSecret(wx: number, wy: number, sun: { x: number; y: number } | undefined, env: SceneFxEnv, hit: SceneHit | null): void {
+    if (!d.session.profile || d.menuOpen()) return;
+    // legacy: the old test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check:
+    // at night the effects skip the sun, but the secret still counts the legacy sun position
+    const target = !sun && d.fx.sun && hitTestSun(wx, wy, undefined, d.view.y0) ? 'sun' : hit?.target;
+    if (!target || (target === 'ball' && env.menuBall)) return;   // the resting menu ball is no dead ball
+    d.secret(target === 'ball' ? 'deadball' : target);   // the net post's knock sound comes from sceneFx
+  }
+  function fxEnv(sun: { x: number; y: number } | undefined, pointerType: string): SceneFxEnv {
+    const placement = d.menuBallAt?.(), transform = placement?.transform ?? d.view;
+    // The home prop has its own stationary transform, including its smaller scale (#1126).
+    const menuBall = placement ? {
+      x: (transform.ox + placement.ball.x * transform.s - d.view.ox) / d.view.s,
+      y: (transform.oy + placement.ball.y * transform.s - d.view.oy) / d.view.s,
+      radius: BALL_R0, scale: transform.s / d.view.s,
+    } : undefined;
+    // Home draws only blob 0, centred; other menus and matches keep their existing targets.
+    const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
+    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+      visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
+        ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
+      phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds };
+  }
   return {
-    sceneClick(canvasX, canvasY) {
-      if (!d.session.profile || d.menuOpen()) return;
+    sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false }) {
+      if (menu) reroll(canvasX, canvasY);
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      // legacy: the old test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check
-      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
-      if (!hit) return;
-      d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // the net post's knock sound comes from sceneFx
-    },
-    menuSceneClick(canvasX, canvasY) {
-      const placement = d.menuBallAt?.(); if (!placement || !d.rerollPicks) return;
-      const t = placement.transform ?? d.view;
-      if (hitTestMenuBall((canvasX - t.ox) / t.s, (canvasY - t.oy) / t.s, placement.ball, BALL_R0)) { d.rerollPicks(['ball']); return; }
-      const [wx, wy] = world(canvasX, canvasY);
-      if (d.blobs[0] && hitTestBlob(wx, wy, { ...d.blobs[0], x: HOME_BLOB_X })) d.rerollPicks(['color']);   // the home shows the wobble in the middle (#1126)
-    },
-    sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
-      const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      const placement = d.menuBallAt?.(), transform = placement?.transform ?? d.view;
-      // The home prop has its own stationary transform, including its smaller scale (#1126).
-      const menuBall = placement ? {
-        x: (transform.ox + placement.ball.x * transform.s - d.view.ox) / d.view.s,
-        y: (transform.oy + placement.ball.y * transform.s - d.view.oy) / d.view.s,
-        radius: BALL_R0, scale: transform.s / d.view.s,
-      } : undefined;
-      // Home draws only blob 0, centred; other menus and matches keep their existing targets.
-      const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
-      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
-        visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
-          ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
-        phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds }, wx, wy, ground);
+      const env = fxEnv(sun, pointerType), hit = sceneHit(d.fxState, env, wx, wy);
+      if (!menu) countSecret(wx, wy, sun, env, hit);
+      sceneFx(d.fxState, d.rng, env, wx, wy, ground, hit);
     },
   };
 }

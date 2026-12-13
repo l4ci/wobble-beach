@@ -2,6 +2,8 @@ import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_X } 
 import type { Gimmick } from './gimmicks';
 
 export type SceneTarget = 'sun' | 'post' | 'ball' | 'turtle' | 'fish';
+/** First scene target under a click; `ref` is the hit turtle or fish. */
+export type SceneHit = { target: SceneTarget; ref?: Gimmick };
 
 export interface SceneEnv {
   /** `fx.sun` flag. */
@@ -23,13 +25,13 @@ export interface SceneEnv {
 }
 
 /**
- * Click targets shared by `sceneClick` (secret achievements) and `sceneFx` (click effects), in world coordinates.
- * Both legacy callers used the same four regions in the same order, so one priority list serves both:
- * sun > net post > menu/dead ball > first turtle/fish (gimmick list order). Returns the first match.
+ * Click targets in world coordinates. One click runs this once (`sceneHit`): the hit both counts the secret
+ * achievement and picks the click effect. Priority: sun > net post > menu/dead ball > first turtle/fish (gimmick list order).
+ * Returns the first match.
  */
-export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: SceneTarget; ref?: Gimmick } | null {
+export function hitTestScene(wx: number, wy: number, env: SceneEnv): SceneHit | null {
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
-  if (env.sunOn && (env.sunPos ? near(env.sunPos.x, env.sunPos.y, 60) : near(660, 110 + Math.min(0, env.viewY0) * 0.85, 60))) return { target: 'sun' };
+  if (env.sunOn && hitTestSun(wx, wy, env.sunPos, env.viewY0)) return { target: 'sun' };
   if (env.postVisible !== false && Math.abs(wx - NET_X) < 12 && wy > (env.netTop ?? NET_TOP) - 8 && wy < GROUND) return { target: 'post' };
   if (env.menuBall && hitTestMenuBall(wx, wy, env.menuBall, env.menuBall.radius, env.menuBall.scale)) return { target: 'ball' };
   if ((env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && near(env.ball.x, env.ball.y, env.ballR + 6)) return { target: 'ball' };
@@ -38,6 +40,12 @@ export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: S
     if (g.type === 'fish' && near(g.x, g.y - 30, 40)) return { target: 'fish', ref: g };
   }
   return null;
+}
+
+/** The sun disc; without `sunPos` the legacy sun at 660/110, drifting with the zoomed-out camera. */
+export function hitTestSun(wx: number, wy: number, sunPos: { x: number; y: number } | undefined, viewY0: number): boolean {
+  const c = sunPos ?? { x: 660, y: 110 + Math.min(0, viewY0) * 0.85 };
+  return Math.hypot(wx - c.x, wy - c.y) < 60;
 }
 
 /** Main-menu click target (#577): the resting ball, in world coordinates of the view it is drawn in. */

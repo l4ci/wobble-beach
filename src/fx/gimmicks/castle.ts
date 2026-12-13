@@ -13,6 +13,11 @@ export const castle = {
     if (g.fall > 0 && g.fall < 40) g.fall++;
     if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
   },
+  onClick: (g, c) => {
+    if (!(Math.abs(c.x - g.x) < 34 + c.pad && c.y >= g.y - 40 - c.pad && c.y <= g.y + c.pad)) return false;
+    collapseCastle(c.st, c.rng, c.fx.particles, g);
+    return true;
+  },
 } satisfies GimmickDef<'castle'>;
 
 /** Radius (px) in which a landing blob topples a sandcastle. */
