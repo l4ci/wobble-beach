@@ -26,3 +26,20 @@ export async function verifyAdminAccounts(auth: AuthStore) {
   expect(third).toEqual({ accounts: rows.slice(100), nextCursor: null });
   return { rows, first, second };
 }
+
+/** Published names only: a visibility-only row has a public id but has never published a name. */
+export async function verifyAdminPublishedNames(store: import('../src/store').DocStore, auth: AuthStore) {
+  const { accountHarness } = await import('./account-saves-contract');
+  const f = await accountHarness(store, auth), other = await f.other();
+  const secondDevice = await store.createDevice('device-hidden');
+  await store.boardEntries.publish(f.proof, f.device, { profileId: 'published', name: 'Ada <Beach>', country: 'DE', chosen: false });
+  const visible = (await auth.accountsPage(null)).accounts.find(a => a.accountId === f.proof.accountId)!;
+  expect(visible).toMatchObject({ name: 'Ada <Beach>', publicId: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), hidden: false });
+  expect(Object.keys(visible).sort()).toEqual(['accountId', 'deviceCount', 'hidden', 'lastOnlineAt', 'name', 'publicId']);
+  await store.boardEntries.setVisibility(other, secondDevice, 'private');
+  expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === other.accountId)).toEqual({ accountId: other.accountId, lastOnlineAt: null, deviceCount: 0 });
+  await store.boardEntries.publish(other, secondDevice, { profileId: 'hidden', name: 'Hidden Bea', country: 'GB', chosen: true });
+  expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === other.accountId)).toMatchObject({ name: 'Hidden Bea', publicId: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), hidden: true });
+  await store.boardEntries.setVisibility(f.proof, f.device, 'private');
+  expect((await auth.accountsPage(null)).accounts.find(a => a.accountId === f.proof.accountId)).toMatchObject({ name: 'Ada <Beach>', hidden: true });
+}

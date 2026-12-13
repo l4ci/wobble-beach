@@ -11,6 +11,7 @@ export const esAdmin = {
   'admin.accountList.title': 'Última conexión por cuenta',
   'admin.accountList.hint': 'UUID de cuentas · actividad más reciente primero · horas desconocidas al final. Hasta 50 cuentas por página. Actualizar vuelve a la primera página. Las horas pueden llevar retraso y no confirman presencia actual.',
   'admin.accountList.unknown': 'Desconocida',
+  'admin.accountList.hidden': 'Oculto',
   'admin.accountList.empty': 'No hay cuentas en esta página.',
   'admin.accountList.idle': 'Pulsa Actualizar para cargar la actividad de las cuentas.',
   'admin.accountList.loading': 'Cargando actividad de las cuentas …',

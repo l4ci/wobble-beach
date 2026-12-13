@@ -11,6 +11,7 @@ export const daAdmin = {
   'admin.accountList.title': "Senest online pr. konto",
   'admin.accountList.hint': "Konto-UUID'er · nyeste registrerede aktivitet først · ukendte tidspunkter til sidst. Op til 50 konti pr. side. Opdater starter på første side. Tidspunkter kan halte bagud og er ikke bevis for, at nogen er online lige nu.",
   'admin.accountList.unknown': "Ukendt",
+  'admin.accountList.hidden': 'Skjult',
   'admin.accountList.empty': "Ingen konti på denne side.",
   'admin.accountList.idle': "Hent kontoaktivitet med »Opdater«.",
   'admin.accountList.loading': "Henter kontoaktivitet …",

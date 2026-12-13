@@ -99,3 +99,8 @@ it('2159 postgres counts verified bot matches per UTC day, bot personality and l
   const expected = await seedBotMatches(f);
   expect(sortedBotDays(await store.admin.botMatchesPerDay(NOW))).toEqual(expected);
 });
+
+import { verifyAdminPublishedNames } from './admin-accounts-contract';
+it('2374 postgres accounts include only published names and current visibility', async () => {
+  await verifyAdminPublishedNames(pgStore(pool), pgAuthStore(pool));
+});

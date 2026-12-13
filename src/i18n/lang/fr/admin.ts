@@ -11,6 +11,7 @@ export const frAdmin = {
   "admin.accountList.title": "Dernière activité par compte",
   "admin.accountList.hint": "UUID des comptes · activité enregistrée la plus récente en premier · dates inconnues à la fin. Jusqu’à 50 comptes par page. Actualiser revient à la première page. Les dates peuvent être décalées et ne prouvent pas une présence actuelle.",
   "admin.accountList.unknown": "Inconnue",
+  'admin.accountList.hidden': 'Masqué',
   "admin.accountList.empty": "Aucun compte sur cette page.",
   "admin.accountList.idle": "Choisis Actualiser pour charger l’activité des comptes.",
   "admin.accountList.loading": "Chargement de l’activité des comptes …",

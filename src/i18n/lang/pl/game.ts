@@ -20,7 +20,7 @@ export const plGame = {
   'matchStatus.canvas': "Mecz siatkówki plażowej",
   'matchStatus.point': "Punkt dla gracza {player}, {name}. Wynik {x}–{y}. Zagrywka: gracz {server}, {servername}.",
   'matchStatus.over': "Koniec meczu. Gracz {player}, {name}, wygrywa {x}–{y} w setach.",
-  'hud.stats.longest': "Najdłuższa wymiana – odbicia: {n}{n||}",
+  'hud.stats.longest': "Najdłuższa wymiana: {n} {n|odbicie|odbicia|odbić}",
   'hud.stats.smashFault': "Ataki {a} : {b}   ·   Za dużo odbić {c} : {d}",
   'hud.stats.streak': "Seria zwycięstw: {cur}   ·   Rekord: {best}   ({level})",
   'hud.menu': "☰ Menu",

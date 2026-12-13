@@ -89,6 +89,9 @@ export interface AdminStats {
 export interface AdminAccounts {
   asOf: string;
   /** `deviceCount`: linked devices that are not revoked or pending deletion. Optional for older servers. */
-  accounts: Array<{ accountId: string; lastOnlineAt: string | null; deviceCount?: number }>;
+  accounts: Array<{ accountId: string; lastOnlineAt: string | null; deviceCount?: number;
+    /** Published leaderboard fields, present together; absent before first publication or on older servers. */
+    name?: string; publicId?: string; hidden?: boolean;
+  }>;
   nextCursor: string | null;
 }
