@@ -1,4 +1,4 @@
-import { accountPosition, disableCloudAt, guestCloudHeld } from '../storage/account-root';
+import { AccountRepository } from '../storage/account-repository';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore, KvRepository } from '../storage/kv-repository';
 import type { LockableSaveRepository } from '../storage/repository';
@@ -38,14 +38,14 @@ export function setupCloud(local: KvRepository, deps: CloudDeps | null): Cloud {
   /** Set once below: the repository needs the transport, which needs `paused`, so `paused` reads it through this. */
   let created: SyncingRepository | undefined;
   /** Suspended for this page, or a guest hold in the shared storage: no request leaves, no response is adopted. */
-  const paused = (): boolean => created?.suspended === true || guestCloudHeld(kv);
+  const paused = (): boolean => created?.suspended === true || AccountRepository.guestCloudHeld(kv);
   const guardedFetch: typeof fetch = (...args) => {
     if (paused()) return Promise.reject(new Error('guest cloud paused'));
-    const requestedAt = accountPosition(kv);
+    const requestedAt = AccountRepository.position(kv);
     return deps.fetch(...args).then(async response => {
       if (response.status === 410) {
         repo.suspend();
-        await tabs.exclusive(async () => { disableCloudAt(kv, requestedAt); });
+        await AccountRepository.disableCloudAt(kv, requestedAt, tabs.exclusive);
         return response;
       }
       if (paused()) throw new Error('guest cloud paused');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KEYS } from '../../../src/storage/keys';
-import { isGuestKey } from '../../../src/storage/account-root';
+import { isGuestKey } from '../../../src/storage/account-data';
 import { parseLocalKey } from '../../../src/storage/doc-keys';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { readEconomyCache, readEconomyCommands, readResultQueue, writeEconomyCache, writeEconomyCommands, writeResultQueue, type QueuedResult } from '../../../src/storage/account-economy';

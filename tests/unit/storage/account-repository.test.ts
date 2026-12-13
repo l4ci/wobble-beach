@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountRepository, resolveSaves } from '../../../src/storage/account-repository';
-import { ACCOUNT_STORE_KEY, readAccountRoot } from '../../../src/storage/account-root';
+import { ACCOUNT_STORE_KEY } from '../../../src/storage/account-root';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { KEYS } from '../../../src/storage/keys';
 import { defaultSettings } from '../../../src/storage/settings-codec';
@@ -378,15 +378,15 @@ describe('936 one online save per account', () => {
   });
   it('936 selection codec round-trips valid recovery and rejects malformed metadata', async () => {
     const f = fixture(); const local = await seed(f); await f.repo.stageSelection('a', local, save(10));
-    const valid = f.repo.root(); expect(readAccountRoot(f.kv)).toEqual(valid);
+    const valid = f.repo.root(); expect(f.repo.root()).toEqual(valid);
     for (const patch of [{ local: null }, { other: {} }, { accountId: '' }, { guest: { unrelated: 'data' } }, { dropGuest: 'yes' }, { shared: 'yes' }]) {
       f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, ...patch } }));
-      expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+      expect(() => f.repo.root()).toThrow('account selection invalid');
     }
     f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, local: { ...local, generation: -1 } } }));
-    expect(() => readAccountRoot(f.kv)).toThrow('account selection invalid');
+    expect(() => f.repo.root()).toThrow('account selection invalid');
     f.data.set(ACCOUNT_STORE_KEY, JSON.stringify({ ...valid, selection: { ...valid.selection, shared: true } }));
-    expect(readAccountRoot(f.kv).selection?.shared).toBe(true);
+    expect(f.repo.root().selection?.shared).toBe(true);
   });
   it('resolveSaves: equal saves acknowledge, an empty side takes the other, two saves with data conflict', () => {
     expect(resolveSaves(save(1), save(1), true)).toBe('equal');
