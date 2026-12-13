@@ -6,6 +6,7 @@ import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
 import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from './profile';
+import { isFriendRequestReply, isFriendRequestWrite, isFriendSettingsWrite, isFriendsReply } from './friends';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
@@ -110,8 +111,26 @@ export const ROUTES = {
   tournamentBracket: { method: 'POST', path: '/account/tournaments/brackets', req: isTournamentBracketRequest, res: isTournamentBracket },
   replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
   replayShared: { method: 'GET', path: '/replays/:shareId' },
-  /** A public profile by its public id (#2325), without signing in; 404 `not-found` for an unknown or hidden one. */
+  /**
+   * A public profile by its public id (#2325), with or without a session; 404 `not-found` for an unknown or private one. A Friends
+   * profile (#2326) answers its friends and its owner in full, everyone else 403 `FriendsOnlyProfile`. With a session the reply
+   * carries `relation` and `canRequest`.
+   */
   publicProfile: { method: 'GET', path: '/profiles/:publicId', res: isPublicProfile },
+  /** Friends (#2326): the signed-in account's friends, open requests both ways and its 'Allow friend requests' switch. */
+  friendsRead: { method: 'GET', path: '/account/friends', res: isFriendsReply },
+  /** Sends a request to a public id; refusals are `FriendRefusal` bodies. */
+  friendRequestSend: { method: 'POST', path: '/account/friends/requests', req: isFriendRequestWrite, res: isFriendRequestReply },
+  /** The receiver accepts the open request of `:publicId`; 204. */
+  friendRequestAccept: { method: 'POST', path: '/account/friends/requests/:publicId/accept' },
+  /** The receiver declines the open request of `:publicId` (starts the 30-day cooldown); 204. */
+  friendRequestDecline: { method: 'POST', path: '/account/friends/requests/:publicId/decline' },
+  /** The sender withdraws its open request to `:publicId`; 204. */
+  friendRequestWithdraw: { method: 'DELETE', path: '/account/friends/requests/:publicId' },
+  /** Either friend ends the friendship with `:publicId`; 204. */
+  friendRemove: { method: 'DELETE', path: '/account/friends/:publicId' },
+  /** Sets 'Allow friend requests'; 204. */
+  friendSettings: { method: 'PUT', path: '/account/friends/settings', req: isFriendSettingsWrite },
   ice: { method: 'GET', path: '/ice', res: isIceReply },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */

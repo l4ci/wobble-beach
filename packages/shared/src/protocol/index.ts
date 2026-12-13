@@ -8,6 +8,7 @@ export * from './rating';
 export * from './referral';
 export * from './leaderboard';
 export * from './profile';
+export * from './friends';
 export * from './match';
 export * from './shop';
 export * from './economy';
