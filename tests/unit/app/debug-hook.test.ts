@@ -21,6 +21,11 @@ describe('debug.install', () => {
     t.__wbDebug!.setSkins([{ id: 'plain', parts: [] }, { id: 'bumps', parts: ['cap'] }]);
     expect(S.skins).toEqual([{ id: 'plain', parts: [] }, { id: 'bumps', parts: ['cap'] }]);
   });
+  it('names the live session and no longer exposes the app core', () => {
+    const S = session(), api = createDebugApi(S);
+    expect(api.session()).toBe(S);
+    expect(api).not.toHaveProperty('core');
+  });
 });
 
 

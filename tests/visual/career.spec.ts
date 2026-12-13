@@ -7,14 +7,14 @@ import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 // `/career` leads to the play screen, the start port refuses).
 
 const entry = (page: Page) => page.locator('#m-sub #mode-career[data-mode="career"]');
-const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.core!.host.S.match.phase);
+const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match.phase);
 
 async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> {
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'career-seeded' } }, ({ purist }) => {
     if (purist) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), purist: true }));
   }, { purist });
   await page.goto(`/dist/en/index.html?wbdebug=1${hash}`);
-  await expect.poll(() => page.evaluate(() => !!window.__wbDebug?.core), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
 }
 
 /** Wins the running match: the player's side holds 14 points and the ball lands on the bot's side until the result shows. */
@@ -22,7 +22,7 @@ async function winMatch(page: Page): Promise<void> {
   await expect.poll(() => phase(page), { timeout: 15_000 }).toBe('play');
   await expect.poll(async () => {
     await page.evaluate(() => {
-      const m = window.__wbDebug!.core!.host.S.match;
+      const m = window.__wbDebug!.session().match;
       if (m.phase !== 'play') return;
       m.score = [14, 0];
       Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
@@ -46,7 +46,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
 
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
-  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('sunny');
+  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.session().matchVariant))).toBe('sunny');
   await winMatch(page);
   await expect(page.locator('#gameover .award .careergold')).toHaveText('First win over Sunny: +40 gold');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').careerStep)).toBe(1);
@@ -83,7 +83,7 @@ test('after a career match the home quick-play row offers Career; it opens the c
   await expect(next).toHaveAttribute('data-opponent', 'remy');
   await expect(next).toBeInViewport();
   await expect(next.locator('button[data-career="remy"]')).toBeFocused();
-  expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.matchVariant)).toBeNull();
+  expect(await page.evaluate(() => window.__wbDebug!.session().matchVariant)).toBeNull();
   // Close returns to the home screen, not to the play screen.
   await page.locator('#career-back').click();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
@@ -92,7 +92,7 @@ test('after a career match the home quick-play row offers Career; it opens the c
   await quick.first().click();
   await next.locator('button[data-career="remy"]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
-  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.core!.host.S.matchVariant))).toBe('remy');
+  expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.session().matchVariant))).toBe('remy');
   expect(errors).toEqual([]);
 });
 
@@ -105,7 +105,7 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   const camera = () => page.evaluate(() => {
     const debug = window.__wbDebug!;
     debug.paintScene();
-    return { camera: debug.core!.host.S.camera.cur, view: debug.sceneView() };
+    return { camera: debug.session().camera.cur, view: debug.sceneView() };
   });
   await page.locator('[data-career="sunny"]').click();
   await page.evaluate(() => window.__tick(1));
@@ -113,7 +113,7 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   expect(normal.camera).toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
 
   await page.goto('/dist/en/index.html?wbdebug=1');
-  await expect.poll(() => page.evaluate(() => !!window.__wbDebug?.core), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
   await page.evaluate(() => window.__tick(30));
   expect((await camera()).camera).not.toEqual(normal.camera);
@@ -145,7 +145,7 @@ for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots']
       await page.locator('#m-play').click();
       await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
     }
-    await expect.poll(() => page.evaluate(() => window.__wbDebug!.core!.host.S.camera.cur))
+    await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur))
       .toEqual({ x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 });
   });
 }
@@ -225,11 +225,11 @@ test.describe('Purist', () => {
     const play = page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]');
     await expect(play).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     const state = () => page.evaluate(() => {
-      const S = window.__wbDebug!.core!.host.S;
+      const S = window.__wbDebug!.session();
       const v = S.matchVariant;
       return { career: v?.kind === 'career' ? v.opponent : null, identity: S.matchIdentity, menu: !document.getElementById('menu')!.classList.contains('hidden') };
     });
-    await page.evaluate(() => { window.__wbDebug!.core!.host.S.purist = true; });
+    await page.evaluate(() => { window.__wbDebug!.session().purist = true; });
     const before = await state();
     expect(before.career).toBeNull();
     await play.dispatchEvent('click');

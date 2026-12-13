@@ -77,7 +77,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
       const result = await page.evaluate(({ position, safeTop }) => {
         document.documentElement.style.setProperty('--safe-area-top', safeTop + 'px');
         dispatchEvent(new Event('resize')); // the HUD caches the safe area until a viewport event, as rotation brings (#1873)
-        const api = window.__wbDebug!, S = api.core!.host.S, v = api.sceneView();
+        const api = window.__wbDebug!, S = api.session(), v = api.sceneView();
         S.match.phase = 'play'; S.match.ball.y = v.y0 - S.ballR - 100;
         S.match.ball.x = position === 'left' ? v.x0 : position === 'right' ? v.x1 : 400;
         S.ballBySide = ['ball:present', 'ball:present']; S.hud.zoomFx = null;
@@ -111,7 +111,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     let cropHeight = 0;
     for (const state of ['above', 'in-view'] as const) {
       const view = await page.evaluate(state => {
-        const api = window.__wbDebug!, S = api.core!.host.S, view = api.sceneView();
+        const api = window.__wbDebug!, S = api.session(), view = api.sceneView();
         S.match.phase = 'play'; S.match.frame = 240;
         S.match.ball.x = 200; S.match.ball.y = state === 'above' ? view.y0 - S.ballR - 100 : view.y0 + 110;
         S.match.ball.ang = 1.2; S.ballBySide = ['ball:present', 'ball:present'];

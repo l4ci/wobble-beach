@@ -216,5 +216,15 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
     spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
-  debug.attach({ core: h.core });
+  const { core } = h;
+  debug.attach({
+    // Reads the core on each call, not once at install.
+    saveStats: (id, stats) => core.host.repo.saveStats(id, stats),
+    recordProfileGame: (winIdx, stats) => core.profiles.recordProfileGame(winIdx, stats),
+    quests: {
+      replace: () => core.quests.quests.replace(),
+      activate: (...args) => core.quests.quests.activate(...args),
+      claim: (...args) => core.quests.quests.claim(...args),
+    },
+  });
 }

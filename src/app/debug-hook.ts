@@ -1,5 +1,7 @@
 import type { BallId } from '../data/balls';
-import type { AppCore } from './core';
+import type { Quests } from './quests';
+import type { ProfileService } from './profile-service';
+import type { SaveRepository } from '../storage/repository';
 import type { NewsText } from '../data/news';
 import type { Scene } from '../render/draw';
 import { BALL_STYLES, type BallStyle } from '../render/ball-styles';
@@ -81,8 +83,15 @@ export interface DebugApi {
   spawnGimmick(type: GimmickType, x?: number): void;
   /** News posts for the home panel specs; attached by wiring once the main menu exists (`debug.attach`). */
   addNews?(entry: { id: string; date: string; de: NewsText; en: NewsText }): void;
-  /** The live core bootstrap built (host state, repositories, services): specs that drive the real settlement path read and seed it here. */
-  core?: AppCore;
+  /** The live game session: fixtures with no named method read and seed its fields here. */
+  session(): Session;
+  // Attached by wiring once the core is built (`debug.attach`): specs drive the real settlement path through these.
+  /** Persists the stats of one profile through the current save repository. */
+  saveStats?: SaveRepository['saveStats'];
+  /** Settles a finished match for the active profile, as the match end does. */
+  recordProfileGame?: ProfileService['recordProfileGame'];
+  /** The quest service of the active profile. */
+  quests?: Pick<Quests['quests'], 'replace' | 'activate' | 'claim'>;
 }
 
 export function createDebugApi(
@@ -99,6 +108,7 @@ export function createDebugApi(
   const o = session.online;
   let historyColors: [string, string] | undefined;
   return {
+    session: () => session,
     botLooks: () => session.botIdentities.map((b, i) => structuredClone({ name: b?.name ?? null, storedSkin: b?.skin ?? null, skin: session.skins[i] })),
     setSetHistory(maxSets, scores, equalColors = false) {
       if (session.mode !== '2p') throw new Error('Set-history fixtures require a local two-player match');

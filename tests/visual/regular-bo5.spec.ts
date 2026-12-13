@@ -123,7 +123,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
   await page.evaluate(async () => {
     const colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
-    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), quests = api.quests!, saveStats = api.saveStats!;
     const { ownedColors } = await import(colorsPath), { parseQuestState } = await import(codecPath);
     const st = S.stats[S.profile!.id], state = structuredClone(st.quests as QuestState);
     // Isolate ordinary match gold: these quests were already credited and their gold spent.
@@ -139,12 +139,12 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
     if (!parseQuestState(state)) throw new Error('Invalid prepaid quest fixture');
     // UI subscribers read during replace(), so install the fixture before invalidating their cache.
     st.quests = state; quests.replace();
-    await repo.saveStats(S.profile!.id, st); await quests.activate(S.profile!.id, false);
+    await saveStats(S.profile!.id, st); await quests.activate(S.profile!.id, false);
   });
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(2));
   expect(await page.evaluate(async () => {
-    const { S } = window.__wbDebug!.core!.host;
+    const S = window.__wbDebug!.session();
     // These specs measure match gold only: level rewards (#943) are already paid, so a level-up adds none.
     S.stats[S.profile!.id].rewardLevel = 999;
     return { mode: S.mode, setsMode: S.setsMode, custom: S.custom.on };
@@ -153,7 +153,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
 
 async function winSet(page: Page, winner: 0 | 1, loserPoints = 0): Promise<{ phase: string; sets: number[]; rows: number; gold: number; games: number; wins: number; streak: number }> {
   return page.evaluate(async ({ winner, loserPoints }) => {
-    const { S } = window.__wbDebug!.core!.host;
+    const S = window.__wbDebug!.session();
     const m = S.match;
     // One deterministic ground contact enters the real frame/effect/profile path.
     m.phase = 'play'; m.score = winner === 0 ? [14, loserPoints] : [loserPoints, 14];
@@ -196,7 +196,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
       await paintedFits(page, announcement);
       await page.evaluate(() => window.__tick(40));
       expect(await page.evaluate(async () => {
-        const { S } = window.__wbDebug!.core!.host;
+        const S = window.__wbDebug!.session();
         return { phase: S.match.phase, score: [...S.match.score] };
       })).toEqual({ phase: 'serve', score: [0, 0] });
     }
@@ -222,7 +222,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   await page.click('#m-playbig'); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: 'Best of 3', exact: true }).click(); await page.click('#m-play');
-  const before = await page.evaluate(async () => { const { S } = window.__wbDebug!.core!.host; delete S.stats[S.profile!.id].rewardStreak; return S.stats[S.profile!.id].gold; });  // comparable base: no streak multiplier (#297)
+  const before = await page.evaluate(async () => { const S = window.__wbDebug!.session(); delete S.stats[S.profile!.id].rewardStreak; return S.stats[S.profile!.id].gold; });  // comparable base: no streak multiplier (#297)
   await winSet(page, 0); const bo3 = await winSet(page, 0);
   expect(bo3.gold - before).toBe(50);
   await expect(page.locator('#gameover .award .gold')).toHaveText(lang === 'de' ? '+50 Gold' : '+50 gold');
@@ -232,7 +232,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   // Transport/handshake agreement is covered by the targeted handshake integration test.
   for (const format of [3, 5] as const) {
     const credited = await page.evaluate(async format => {
-      const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
+      const api = window.__wbDebug!, S = api.session(), recordProfileGame = api.recordProfileGame!;
       S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over';
       S.online.rules.setsMode = format; S.online.rules.custom.on = false;
       S.match.phase = 'over'; S.match.sets = [format === 3 ? 2 : 3, 0];
@@ -268,7 +268,7 @@ for (const lang of ['de', 'en'] as const) test(`close loss credits and persists 
   await finishAnimations(page);
   await fits(page.locator('#gameover .award'));
   const onlineGold = await page.evaluate(async () => {
-    const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), recordProfileGame = api.recordProfileGame!;
     S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over';
     S.online.rules = { mode: 'online', setsMode: 3, turbo: false, custom: { ...S.custom, on: false } };
     S.matchIdentity++;
