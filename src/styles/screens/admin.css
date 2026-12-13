@@ -57,3 +57,13 @@
 .admin-bots-table th:first-child{width:27%;text-align:left}
 #admin-bots .admin-periods{justify-content:flex-start;margin:10px 0}
 #admin-bots .admin-periods button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Keep the room table's presentation out of the lazy screen's JavaScript budget. */
+.admin-rooms-table{width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums}
+.admin-rooms-table caption,.admin-rooms-table th:first-child{text-align:left}
+.admin-rooms-table thead th:first-child{width:32%}
+.admin-rooms-table thead th:nth-child(2),.admin-rooms-table thead th:nth-child(3){width:14%}
+.admin-rooms-table thead th:last-child{width:40%}
+.admin-rooms-table tbody{text-align:center}
+.admin-rooms-table tbody th{font-weight:normal}
+.admin-rooms-table td:last-child{overflow-wrap:anywhere}

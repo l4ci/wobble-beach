@@ -43,3 +43,17 @@ for (const locale of ['de', 'en']) {
     await page.screenshot({ path: test.info().outputPath(`admin-accounts-320-${locale}.png`) });
   });
 }
+
+test('2374 admin room table keeps its existing presentation within the screen budget', async ({ page }) => {
+  await openVerifiedFrame(page, 'admin-system', 'rooms-table');
+  const table = page.locator('.admin-rooms-table');
+  expect(await table.evaluate(el => {
+    const css = getComputedStyle(el);
+    return { layout: css.tableLayout, font: css.fontSize, spacing: css.borderSpacing, numbers: css.fontVariantNumeric };
+  })).toEqual({ layout: 'fixed', font: '13px', spacing: '0px 6px', numbers: 'tabular-nums' });
+  expect(await table.locator('tbody th').first().evaluate(el => {
+    const css = getComputedStyle(el);
+    return { align: css.textAlign, weight: css.fontWeight };
+  })).toEqual({ align: 'left', weight: '400' });
+  expect(await table.locator('td:last-child').first().evaluate(el => getComputedStyle(el).overflowWrap)).toBe('anywhere');
+});

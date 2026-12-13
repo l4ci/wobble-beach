@@ -170,7 +170,7 @@ function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30, chart
 function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: boolean): string {
   if (!rooms) return `<section class="sect"><h3>${esc(t('admin.rooms'))}</h3><p>${esc(t('admin.unavailable'))}</p></section>`;
   const cell = (value: number | null) => value === null ? '—' : value.toLocaleString(getLang());
-  const rows = rooms.days.map(day => `<tr><th scope="row" style="text-align:left;font-weight:normal">${esc(day.day)}</th><td>${esc(cell(day.code))}</td><td>${esc(cell(day.quick))}</td><td style="overflow-wrap:anywhere">${esc(t(`admin.rooms.day.${day.coverage}`))}</td></tr>`).join('');
+  const rows = rooms.days.map(day => `<tr><th scope="row">${esc(day.day)}</th><td>${esc(cell(day.code))}</td><td>${esc(cell(day.quick))}</td><td>${esc(t(`admin.rooms.day.${day.coverage}`))}</td></tr>`).join('');
   return `<section class="sect"><h3>${esc(t('admin.rooms'))}</h3>
     <dl class="admin-tiles">${adminTile(t('admin.rooms.current'), number(rooms.current))}</dl>
     <p>${esc(t('admin.rooms.hint'))}</p>
@@ -178,10 +178,10 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
     <p>${esc(rooms.since ? t('admin.rooms.since', { time: new Date(rooms.since).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : t('admin.rooms.noSince'))}</p>
     <p>${esc(t(`admin.rooms.coverage.${rooms.coverage}`))}</p>
     <button id="admin-rooms-switch" class="btn" type="button">${esc(t(asTable ? 'admin.chart.showChart' : 'admin.chart.showTable'))}</button>
-    ${asTable ? `<table style="width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums">
-      <caption style="text-align:left">${esc(t('admin.rooms.caption'))}</caption>
-      <thead><tr><th scope="col" style="text-align:left;width:32%">${esc(t('admin.rooms.day'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.code'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.quick'))}</th><th scope="col" style="width:40%">${esc(t('admin.rooms.status'))}</th></tr></thead>
-      <tbody style="text-align:center">${rows}</tbody>
+    ${asTable ? `<table class="admin-rooms-table">
+      <caption>${esc(t('admin.rooms.caption'))}</caption>
+      <thead><tr><th scope="col">${esc(t('admin.rooms.day'))}</th><th scope="col">${esc(t('admin.rooms.code'))}</th><th scope="col">${esc(t('admin.rooms.quick'))}</th><th scope="col">${esc(t('admin.rooms.status'))}</th></tr></thead>
+      <tbody>${rows}</tbody>
     </table>` : charts.map(c => chartCard(c)).join('')}
   </section>`;
 }
