@@ -332,6 +332,8 @@
   .inv-set-prices s{color:var(--text-hint)}
 
   .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
+  /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
+  .rarity-filter{max-height:calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}
   .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0;cursor:pointer}
   .rarity-filter .rarity-help-row small{display:block;font-size:11px;font-weight:400;line-height:1.4}
   .rarity-filter .rarity-help-row small[hidden]{display:none}

@@ -225,3 +225,36 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(pearl).not.toBeChecked();
   await expect(frame.locator('input[data-filter-rarity="pebble"]')).toBeChecked();
 });
+
+test('wardrobe rarity filter clears landscape safe areas and every switch remains reachable', async ({ page, context }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const insets = { top: 59, right: 59, bottom: 34, left: 47 };
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await openCase(page, 'wardrobe-rarity-locked', { frame: true, query: '&verify=off' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().iterations === Infinity) animation.cancel(); else animation.finish();
+    }
+  });
+  await page.locator('#inv-rarity-help .helpbtn').click();
+  const panel = page.locator('.rarity-filter');
+  const bounds = await panel.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(insets.left);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(844 - insets.right);
+  expect(bounds!.y).toBeGreaterThanOrEqual(insets.top);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(390 - insets.bottom);
+  const switches = panel.locator('input[role="switch"]');
+  await expect(switches).toHaveCount(4);
+  for (const input of await switches.all()) {
+    await input.scrollIntoViewIfNeeded();
+    expect(await input.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }), 'each switch receives a tap after scrolling').toBe(true);
+    await input.check();
+    await expect(input).toBeChecked();
+  }
+});
