@@ -54,3 +54,9 @@ it('2159 memory counts verified bot matches per UTC day, bot personality and lev
   const expected = await seedBotMatches(f);
   expect(sortedBotDays(await store.admin.botMatchesPerDay(NOW))).toEqual(expected);
 });
+
+import { verifyAdminPublishedNames } from './admin-accounts-contract';
+it('2374 memory accounts include only published names and current visibility', async () => {
+  const { store, auth } = memoryWorld();
+  await verifyAdminPublishedNames(store, auth);
+});

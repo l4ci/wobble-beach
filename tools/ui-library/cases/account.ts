@@ -223,10 +223,15 @@ const adminCases: LibraryCase[] = [
       { state: 'rooms-table', selector: '#admin-rooms-switch:not([aria-pressed])', text: key('admin.chart.showChart'), focused: true },
     ] : []),
   ])),
-  adminCase('admin-accounts', 'Admin · last-online per account', 'UUID labels, recorded timestamps, unknown values and cursor paging; no email.', [
+  adminCase('admin-accounts', 'Admin · last-online per account', 'Published names link to public profiles; hidden names have a mark, unpublished accounts keep UUIDs and timestamps; no email.', [
     { state: 'ready', selector: '#admin-account-list', text: '00000000-0000-4000-8000-000000000001', act: setAdmin({ allowed: true, accountsStatus: 'ready', accounts: demoAdminAccounts() }) },
     { state: 'ready', selector: '#admin-account-list', text: key('admin.accountList.unknown') },
     { state: 'ready', selector: '#admin-accounts-next:not([hidden]):enabled' },
+    { state: 'linked-name', selector: '[data-account-row]:nth-child(1) a[href="#/p/AAAAAAAAAAAAAAAAAAAAAA"]', text: 'Ada <Beach>', act: setAdmin({ accounts: demoAdminAccounts() }) },
+    { state: 'hidden-name', selector: '[data-account-row]:nth-child(2) [data-account-hidden]', text: key('admin.accountList.hidden'), act: setAdmin({ accounts: demoAdminAccounts() }) },
+    { state: 'hidden-name', selector: '[data-account-row]:nth-child(2):not(:has(a))', text: 'Hidden Bea' },
+    { state: 'no-name', selector: '[data-account-row]:nth-child(3):not(:has([data-account-name], a))', text: '00000000-0000-4000-8000-000000000003', act: setAdmin({ accounts: demoAdminAccounts() }) },
+    { state: 'older-server', selector: '#admin-account-list:not(:has([data-account-name], a))', act: setAdmin({ accounts: { ...demoAdminAccounts(), accounts: demoAdminAccounts().accounts.map(({ accountId, lastOnlineAt }) => ({ accountId, lastOnlineAt })) } }) },
     { state: 'empty', selector: '#admin-accounts-status', text: key('admin.accountList.empty'), act: setAdmin({ accounts: { ...demoAdminAccounts(), accounts: [], nextCursor: null } }) },
     { state: 'last-page', selector: '#admin-accounts-next[hidden]', act: setAdmin({ accounts: { ...demoAdminAccounts(), nextCursor: null } }) },
     ...(['idle', 'loading', 'error'] as const).map(state => ({ state, selector: '#admin-accounts-status', text: key(`admin.accountList.${state}`), act: setAdmin({ accounts: null, accountsStatus: state }) })),

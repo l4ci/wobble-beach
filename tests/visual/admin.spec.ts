@@ -25,7 +25,7 @@ const stats: AdminStats = {
   storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
-async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true) {
+async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true, publishedNames = false) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
   const hits: string[] = [], errors: string[] = [];
@@ -39,7 +39,17 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     if (path === '/api/account') {
       await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : accountJson(admin) }); return;
     }
-    if (path === '/api/admin/accounts') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: stats.asOf }, { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null }], nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return; }
+    if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
+      await route.fulfill({ json: { name: 'Ada <Beach>', country: 'DE', level: 1, rating: null, provisional: false, rank: null, look: null, stats: { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 } } }); return;
+    }
+    if (path === '/api/admin/accounts') {
+      const accounts = [
+        { accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: stats.asOf, ...(publishedNames ? { name: 'Ada <Beach>', publicId: 'AAAAAAAAAAAAAAAAAAAAAA', hidden: false } : {}) },
+        { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null, ...(publishedNames ? { name: 'Hidden Bea', publicId: 'BBBBBBBBBBBBBBBBBBBBBB', hidden: true } : {}) },
+        ...(publishedNames ? [{ accountId: '00000000-0000-4000-8000-000000000003', lastOnlineAt: null }] : []),
+      ];
+      await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts, nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return;
+    }
     if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
     await route.fulfill({ status: 200, json: {} });
   });
@@ -255,3 +265,24 @@ for (const lang of ['de', 'en'] as const) {
     expect(state.errors).toEqual([]);
   });
 }
+
+test('2374 published player names link to profiles, hidden and unpublished rows have no link @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en', true, true);
+  await openAdmin(page);
+  await page.locator('#admin-tab-accounts').click();
+  const rows = page.locator('[data-account-row]');
+  await expect(rows).toHaveCount(3);
+  const link = rows.nth(0).getByRole('link', { name: 'Ada <Beach>', exact: true });
+  await expect(link).toHaveAttribute('href', '#/p/AAAAAAAAAAAAAAAAAAAAAA');
+  await expect(rows.nth(1)).toContainText('Hidden Bea');
+  await expect(rows.nth(1).locator('[data-account-hidden]')).toContainText('Hidden');
+  await expect(rows.nth(1).getByRole('link')).toHaveCount(0);
+  await expect(rows.nth(2).locator('[data-account-name], a')).toHaveCount(0);
+  await expect(rows.nth(2)).toContainText('Unknown');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('admin-account-names.png') });
+  await link.click();
+  await expect(page).toHaveURL(/#\/p\/AAAAAAAAAAAAAAAAAAAAAA$/);
+  await expect(page.locator('#m-player .pcard-name')).toContainText('Ada <Beach>');
+  expect(state.errors).toEqual([]);
+});

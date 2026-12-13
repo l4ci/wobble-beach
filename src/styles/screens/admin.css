@@ -31,6 +31,9 @@
 #admin-account-list [data-account-row]{padding:10px 0;border-bottom:1px solid var(--ink)}
 #admin-account-list dt{font:13px/1.4 monospace;overflow-wrap:anywhere}
 #admin-account-list dd{margin:4px 0 0;font-size:13px;font-variant-numeric:tabular-nums}
+#admin-account-list [data-account-name]{font-weight:600;overflow-wrap:anywhere}
+#admin-account-list [data-account-name] a{color:inherit;text-underline-offset:3px}
+#admin-account-list [data-account-hidden]{font-weight:400}
 @container (max-width:420px){
   #m-admin .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
   #m-admin .tabrow [role=tab]{flex:1;min-width:0;height:auto;padding:8px 3px;font-size:12px;white-space:normal;overflow-wrap:anywhere;border-radius:12px}

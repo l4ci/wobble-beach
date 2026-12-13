@@ -1,4 +1,5 @@
-import { VISIT_MODES, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
+import { VISIT_MODES, type AdminAccounts, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
+import { isPublicId } from '@wobble/shared/protocol';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
@@ -191,6 +192,14 @@ export interface AdminPorts {
   admin?: AdminUi;
 }
 
+/** No link for a hidden entry; absent fields keep the older UUID/time row. */
+function accountName(a: AdminAccounts['accounts'][number]): string {
+  if (a.name === undefined) return '';
+  const name = a.hidden === false && isPublicId(a.publicId)
+    ? `<a href="#/p/${a.publicId}">${esc(a.name)}</a>` : esc(a.name);
+  return `<dd data-account-name>${name}${a.hidden ? ` <small data-account-hidden>(${esc(t('admin.accountList.hidden'))})</small>` : ''}</dd>`;
+}
+
 export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
@@ -227,7 +236,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const page = allowed ? view.accounts : null;
     const accountStatus = allowed ? view.accountsStatus : 'denied';
     $('admin-accounts').hidden = tab !== 'accounts';
-    $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt><dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
+    $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt>${accountName(a)}<dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
     $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
     $('admin-accounts-status').textContent = !allowed ? t('admin.denied') : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
     $('admin-accounts-asof').textContent = page ? t('admin.accountList.asOf', { time: new Date(page.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
