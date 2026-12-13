@@ -6,8 +6,7 @@ import { buildApp, type AppDeps } from '../../../packages/server/src/app';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
 import { DECLARED, authDeps, login, origin, type Account } from '../../../packages/server/test/match-http';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, newGame, ruleInputs, tickGame, type SessionDeps } from '../../../src/game/session';
-import { effectiveBotLevel } from '../../../src/game/weekly-event';
+import { gameOver, newGame, tickGame, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { mathRng, seededRng } from '../../../src/sim/rng';
 import { quantDrag } from '../../../src/sim/input-grid';
@@ -58,7 +57,6 @@ describe('a signed-in bot match on a server ticket', () => {
     const logs: string[] = [];
     const client = createTicketClient({ api: createAccountRequests({ origin: 'https://wobble-beach.gg', fetch: fetchVia(app, a), identity: () => ({ accountId, csrfToken: a.headers['x-csrf-token']! }), deviceToken: () => a.bearer }) });
     const tickets = createLocalTickets({ client, now: () => now, declared: () => DECLARED, account: () => accountId, log: { info: (l: string) => logs.push(l), warn: (l: string) => logs.push(l) } });
-    expect(tickets.wanted('bot')).toBe(true);
 
     const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
     s.mode = 'bot'; s.level = 1; s.streaks[1] = { cur: 0, best: 0 }; s.devs = ['wasd', 'arrows']; s.match.frame = 4321;
@@ -75,12 +73,15 @@ describe('a signed-in bot match on a server ticket', () => {
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: winner => gameOver(state, winner, s.match.stats, deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
 
-    // The first start finds no ticket and fetches one for the next start (#1346 review 3: no start waits for the server).
-    const req = () => ({ mode: 'bot' as const, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles: ['p1', null] as [string, null] });
-    expect(tickets.take(req())).toBeNull();
-    await tickets.flush();
+    // A shadow start fetches the ticket for the next match without waiting.
+    const first = tickets.start(s, i => i === 0 ? 'p1' : null, () => false);
+    expect(first).toMatchObject({ kind: 'now', ticket: null });
     s.match.frame = 5000;
-    const grant = tickets.take(req());
+    const ready = tickets.start(s, i => i === 0 ? 'p1' : null, () => true);
+    expect(ready.kind).toBe('wait');
+    if (ready.kind !== 'wait') throw new Error('expected ticket wait');
+    await ready.until;
+    const grant = ready.resume().ticket;
     expect(grant).not.toBeNull();
     expect(grant).toMatchObject({ initialFrame: 4321 });
     newGame(state, { ...deps, ticket: grant });
@@ -97,10 +98,8 @@ describe('a signed-in bot match on a server ticket', () => {
     console.log(`local ticket log: ${end.frames.length} ticks (limit ${MATCH_LOG_TICKS}), ${bytes} bytes (limit ${MATCH_LOG_BYTES})`);
     expect(bytes).toBeLessThan(MATCH_LOG_BYTES); expect(end.frames.length).toBeLessThan(MATCH_LOG_TICKS);
 
-    await tickets.flush();
-    const status = (await app.inject({ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id: grant!.id }), headers: a.headers })).json() as { status: string; verdict?: { status: string } };
-    expect(status).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
-    expect(logs.filter(l => l.includes('settled'))).toHaveLength(1);
+    await expect.poll(async () => (await app.inject({ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id: grant!.id }), headers: a.headers })).json(), { timeout: 2_000 }).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
+    await expect.poll(() => logs.filter(l => l.includes('settled')), { timeout: 2_000 }).toHaveLength(1);
     const entries = (await ledger.entries(accountId)).filter(e => e.source === 'match');
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ profileId: 'p1', ticketId: grant!.id });

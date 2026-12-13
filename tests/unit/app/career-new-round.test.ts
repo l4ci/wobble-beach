@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import type { LocalTickets, StartSnapshot } from '../../../src/app/local-tickets';
+import { createLocalTickets } from '../../../src/app/local-tickets';
+import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { careerMatch, selectCareer } from '../../../src/game/career';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { CAREER_LENGTH, CAREER_OPPONENTS } from '../../../src/data/career';
@@ -27,8 +28,14 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
     recordProfileGame: noop, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     generateBot: () => ({ name: 'Random Bot', skin: { id: 'bumps', parts: [] } }),
   };
-  // The ticket port sees the start's snapshot: its request names the career opponent the server books (#1725).
-  const tickets = opts.requests ? { start: (snap: StartSnapshot) => { if (snap.req) opts.requests!.push(snap.req as unknown as Record<string, unknown>); return { kind: 'now' as const, ticket: null, unpaid: false }; } } as unknown as LocalTickets : undefined;
+  // Observe the request sent to the server through the real ticket collaborator.
+  const client: TicketClient = {
+    usable: () => true,
+    issue: async req => { opts.requests!.push({ ...req }); return { ok: false, status: 400, error: 'refused', reason: null, retryAfterMs: null }; },
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+  };
+  const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
+  const tickets = opts.requests ? createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account', log: { info() {}, warn() {} } }) : undefined;
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
     seatProfile: i => (i === 0 ? profile : null) as never, ...(tickets ? { tickets } : {}),
     openCareer: () => { opened.career++; }, matchStarted: () => { opened.started++; } });
@@ -92,11 +99,12 @@ describe('career "New round" (#1836)', () => {
     expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[CAREER_LENGTH - 1]!.id);
   });
 
-  it('asks the ticket for the new opponent, not the one just played', () => {
+  it('asks the ticket for the new opponent, not the one just played', async () => {
     const requests: Record<string, unknown>[] = [];
     const r = rig({ requests });
     r.played(0, 1);
     expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[0]!.id);
+    await new Promise(resolve => setTimeout(resolve, 0));
     r.facade.startOrRestart();
     expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[1]!.id);
   });

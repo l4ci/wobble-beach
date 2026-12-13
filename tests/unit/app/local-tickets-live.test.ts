@@ -5,9 +5,8 @@ import type { EconomyReply } from '@wobble/shared/protocol';
 import { DECLARED } from '../../../packages/server/test/match-http';
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
-import { ruleInputs, tickGame, gameOver, type SessionDeps } from '../../../src/game/session';
+import { tickGame, gameOver, type SessionDeps } from '../../../src/game/session';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import { effectiveBotLevel } from '../../../src/game/weekly-event';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { mathRng, seededRng } from '../../../src/sim/rng';
 import { quantDrag } from '../../../src/sim/input-grid';
@@ -45,9 +44,12 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
     session: () => ({ accountId: a.id, csrfToken: a.headers['x-csrf-token']! }),
     now: r.now, schedule: () => undefined, changed: () => { changed++; }, notBooked: noop,
   });
+  let issued = 0;
+  const settled: string[] = [];
+  const client = r.client(a);
   const tickets = createLocalTickets({
-    client: r.client(a), now: r.now, declared: () => DECLARED, account: () => a.id, log: { info: l => logs.push(l), warn: l => logs.push(l) },
-    settled: id => economy.settled(id),
+    client: { ...client, issue: async (...args) => { const reply = await client.issue(...args); issued++; return reply; } }, now: r.now, declared: () => DECLARED, account: () => a.id, log: { info: l => logs.push(l), warn: l => logs.push(l) },
+    settled: id => { settled.push(id); economy.settled(id); },
   });
   const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
   s.mode = 'bot'; s.level = 1; s.streaks[1] = { cur: 0, best: 0 }; s.devs = ['wasd', 'arrows']; s.match.frame = 4321;
@@ -63,7 +65,6 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
     hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
     onGameOver: winner => { over++; gameOver(state, winner, s.match.stats, deps); }, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
-  const req = () => ({ mode: 'bot' as const, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles: ['p1', null] as [string, null] });
   const offline: number[] = [];
   const facade = createSessionFacade({
     app: state, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
@@ -71,21 +72,21 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
   });
   /** Starts a match with `begin` (the facade: it may wait for its ticket), plays it to game over; returns the ticket ids whose logs went up. */
   async function play(begin: () => void): Promise<string[]> {
-    const before = over, from = ended.length, identity = s.matchIdentity;
+    const before = over, from = ended.length, identity = s.matchIdentity, issuedBefore = issued, settledBefore = settled.length;
     begin();
-    await tickets.pending(); await new Promise(r => setTimeout(r, 0));
-    expect(s.matchIdentity, 'the match started').toBe(identity + 1);
+    await expect.poll(() => s.matchIdentity, { timeout: 2_000 }).toBe(identity + 1);
     for (let ticks = 0; over === before && ticks < MATCH_LOG_TICKS; ticks++) {
       tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks });
     }
     expect(over, 'the match reached game over').toBe(before + 1);
-    await tickets.flush();
+    await expect.poll(() => issued, { timeout: 2_000 }).toBeGreaterThan(issuedBefore);
+    await expect.poll(() => settled.length, { timeout: 2_000 }).toBe(settledBefore + ended.length - from);
     return ended.slice(from);
   }
   /** What the server holds for p1: the numbers a live profile shows. */
   const view = async () => (await r.app.inject({ method: 'GET', url: r.economyUrl('p1'), headers: a.headers })).json() as EconomyReply;
   const matchRows = async () => (await r.ledgerRows(a)).filter(e => e.source === 'match');
-  return { r, tickets, req, play, view, matchRows, s, facade, offline, economy, reads, changes: () => changed };
+  return { r, play, view, matchRows, s, facade, offline, economy, reads, changes: () => changed };
 }
 
 describe('#1540: a live, signed-in bot match plays on a server ticket', () => {
@@ -110,7 +111,6 @@ describe('#1540: a live, signed-in bot match plays on a server ticket', () => {
   it('a start more than SPARE_MAX_AGE_MS after the spare was fetched waits for a fresh ticket and is paid', async () => {
     const t = await liveRig();
     expect(await t.play(() => t.facade.startMatch())).toHaveLength(1);
-    await t.tickets.flush();   // the rematch ticket is at hand
     t.r.advance(SPARE_MAX_AGE_MS);   // a long stay on the game-over screen: the spare is stale
     t.s.match.phase = 'over';
     const before = await t.view() as { gold: number; xp: number };
@@ -137,7 +137,6 @@ describe('#1548: a settled live match updates the shown economy without a reload
     expect(server.gold).toBeGreaterThan(0);
     await expect.poll(() => t.economy.shown('p1'), { timeout: 2_000 }).toMatchObject({ gold: server.gold, xp: server.xp });
     expect(t.changes(), 'the screens that show the numbers re-render').toBeGreaterThan(changesBefore);
-    await t.tickets.flush();
     expect(t.reads.length - readsBefore, 'one economy read per settled match (AC-4)').toBe(1);
     console.log(`#1548 shown after settle: gold 0 -> ${t.economy.shown('p1')!.gold}, xp 0 -> ${t.economy.shown('p1')!.xp}; economy reads per match ${t.reads.length - readsBefore}`);
   }, 120_000);
@@ -148,11 +147,9 @@ describe('#1548: a settled live match updates the shown economy without a reload
     const readsBefore = t.reads.length;
     // Not live, so the first start does not wait for a ticket; the rematch plays on the one fetched meanwhile (shadow).
     expect(await t.play(() => t.facade.startMatch())).toHaveLength(0);
-    await t.tickets.flush();
     t.s.match.phase = 'over';
     expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
     expect(await t.matchRows(), 'the shadow ledger booked the match').toHaveLength(1);
-    await t.tickets.flush(); await new Promise(r => setTimeout(r, 0));
     expect(t.economy.shown('p1')).toBeNull();
     expect(t.reads.length - readsBefore).toBe(0);
   }, 120_000);
