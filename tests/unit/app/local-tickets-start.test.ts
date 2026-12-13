@@ -17,7 +17,7 @@ type IssueRequest = Parameters<TicketClient['issue']>[0];
 const seat = (side: 0 | 1) => side === 0 ? 'p0' : 'p1';
 function session(mode: Session['mode'] = 'bot'): Session {
   const rng = seededRng(5), s = createAppState({ createFxState, rng }).session;
-  s.mode = mode; s.level = 2; s.match.frame = 777; s.attract = false;
+  s.mode = mode; s.level = 2; s.match.frame = 777; s.attract = null;
   s.custom = { ...CUSTOM_DEFAULT }; s.turbo = false; s.setsMode = 1;
   if (mode === 'tournament') {
     for (const device of ['wasd', 'arrows'] as const) s.tour.players.push({ name: device, color: 'Orange', device, profileId: null, stats: newPlayerStats() });
@@ -64,7 +64,7 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     const r = rig();
     r.s.mode = 'bots';
     expect(r.start()).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    r.s.mode = 'bot'; r.s.attract = true;
+    r.s.mode = 'bot'; r.s.attract = { prevMode: 'bot' };
     expect(r.start()).toEqual({ kind: 'now', ticket: null, unpaid: false });
     expect(r.asked).toHaveLength(0);
   });
