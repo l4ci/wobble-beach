@@ -36,13 +36,13 @@ export const SPARE_MAX_AGE_MS = 5 * 60_000;
 export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
 /** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
-export interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
+interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. */
 export interface UnsentLocal { accountId: string; ticketId: string; participants: { profileId: string; side: 0 | 1 }[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending' }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
 export type SeatOf = (side: 0 | 1) => string | null;
 /** A match start as far as its ticket goes, read once from the session (`startSnapshot`). */
-export interface StartSnapshot {
+interface StartSnapshot {
   /** A ticket mode and not the attract match: only such a start takes a ticket, waits for one or pays nothing. */
   ticketing: boolean;
   /** This start's request, or null when it wants none: guests only, the same profile on both sides, a tournament without its bracket. */
@@ -54,8 +54,8 @@ export interface StartSnapshot {
 }
 /** A start that goes ahead now: on `ticket` (null: without one); `unpaid`: no reward; `refusal`: the final server refusal, if any. */
 export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string }
-/** What a match start does about its ticket: go ahead now, or wait until `until` resolves (never rejects), then go ahead (`startAfterWait`). */
-export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; cancel?(): void };
+/** What a match start does about its ticket: go ahead now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
+export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
 function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): LocalTicketRequest | null {
@@ -76,7 +76,7 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
   return bracketId === undefined ? null : { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality, bracketId };
 }
 /** The ticket side of the match the session would start now. `live` is read only for a ticket mode outside the attract match. */
-export function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
+function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): StartSnapshot {
   const ticketing = isTicketMode(s.mode) && !s.attract;
   return ticketing ? { ticketing, req: startRequest(s, seat), next: startRequest(s, seat, s.personalityDraws[1]), live: live() } : { ticketing, req: null, next: null, live: false };
 }
@@ -85,44 +85,18 @@ export function startSnapshot(s: Session, seat: SeatOf, live: () => boolean): St
 export const REGISTER_RETRY_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60_000];
 
 export interface LocalTickets {
-  /** Sync: a start for `mode` should take a ticket. False for guests, no client, the backoff window and every mode but `bot`, `2p` and `tournament`. */
-  wanted(mode: GameMode): boolean;
   /**
-   * Sync, never throws, never waits: the ticket an earlier request fetched when it fits `req` (mode, rules, level, both
-   * profiles), the claim of each side `declared(side)` makes now (loadout, quest period), the account signed in now, and is
-   * fresh; else null. The fetched ticket is dropped either way. Then, except for a tournament, asks in the background for the
-   * ticket of the next start with `next` (default `req`; it differs in the bot personality the next start draws, #1724).
+   * Reads the start from the session and takes a fitting ticket at hand. Without one, live starts and signed-in career
+   * starts wait for the ticket or bracket request in flight (a tournament asks now), bounded by `LOCAL_TICKET_DEADLINE_MS`. Other starts go ahead
+   * now. After waiting, `resume` reads the session again and takes the arrived ticket only if it still fits; it never waits.
    */
-  take(req: LocalTicketRequest, next?: LocalTicketRequest): MatchTicketGrant | null;
-  /**
-   * Asks for the server bracket of a tournament run of `players` entrants; resolves to its id, or null (guest, no client, the
-   * backoff window, no answer in time, a refusal). A failure backs off like a failed ticket.
-   * Never rejects, nothing is shown.
-   */
-  openBracket(format: TournamentFormat, players: number): Promise<string | null>;
-  /** Fetches a ticket now for a start that follows later (the next tournament match), unless a fitting one waits or a request runs. */
-  prime(req: LocalTicketRequest): void;
-  /**
-   * A match start (#1540): takes the ticket at hand when one fits, as `take` does. Without one, a live start waits for the ticket
-   * or bracket request in flight (a tournament asks now); the wait ends when none is in flight or at the one deadline of this
-   * start, `LOCAL_TICKET_DEADLINE_MS`, whichever comes first. Any other start goes ahead now.
-   */
-  start(snap: StartSnapshot): StartAnswer;
-  /** The start whose wait ended: takes the ticket that arrived if it fits, else goes ahead without one. Never waits. */
-  startAfterWait(snap: StartSnapshot): StartNow;
+  start(s: Session, seat: SeatOf, live: () => boolean): StartAnswer;
   /**
    * The tournament plan shows the next match: fetch its ticket now, so the start takes it without waiting. A run without a server
    * bracket opens one first (#1497, never waited for) and keeps it on the run only if that run is still the running one when the
    * reply arrives; then the first ticket is primed. Without the bracket the run plays unverified, as without an account.
    */
   primeTournament(s: Session, seat: SeatOf): void;
-  /** True when the last attempt to get a ticket failed for being offline (no answer in time, a network error); a successful issue clears it. */
-  offline(): boolean;
-  /**
-   * Null when no ticket or bracket request is in flight; else a promise that resolves once none is (each request is bounded by
-   * the deadline). A live start without a fitting ticket waits on it (#1540). Uploads and registrations do not count.
-   */
-  pending(): Promise<void> | null;
   /** Fire and forget: uploads the finished match's log and logs the verdict. A log the server did not take goes to `unsent`. */
   ended(end: MatchTicketEnd): void;
   /**
@@ -130,8 +104,6 @@ export interface LocalTickets {
    * settle it yet; a refusal is final. Resolves when done; never rejects, nothing is shown.
    */
   register(reg: TournamentRegistration): Promise<void>;
-  /** Resolves once no request or upload is in flight (tests). */
-  flush(): Promise<void>;
 }
 
 export interface LocalTicketsDeps {
@@ -165,9 +137,9 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   let lastFailure: TicketFailure | null = null;
   let ticketGeneration = 0;
   const taken = new Map<string, Taken>();
-  const inFlight = new Set<Promise<void>>(), uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
-  const track = (run: Promise<void>, into?: Set<Promise<void>>): void => {
-    for (const set of into ? [inFlight, into] : [inFlight]) { set.add(run); void run.finally(() => set.delete(run)); }
+  const uploads = new Set<Promise<void>>(), requests = new Set<Promise<void>>();
+  const track = (run: Promise<void>, into: Set<Promise<void>>): void => {
+    into.add(run); void run.finally(() => into.delete(run));
   };
   const wait = (ms: number) => new Promise<void>(resolve => { timers.set(resolve, ms); });
   /** The claim of both sides a ticket asked now would carry. Side 1 counts only when it holds a profile. */
@@ -319,31 +291,25 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (req) prime(req);
   }
   return {
-    wanted,
-    take,
-    prime,
-    openBracket,
-    pending,
-    start(snap) {
-      const req = snap.req;
+    start(s, seat, live) {
+      const snap = startSnapshot(s, seat, live), req = snap.req;
       const verifyCareer = req?.career !== undefined && wanted(req.mode);
       if (!snap.ticketing || (!snap.live && !verifyCareer) || (req && spare && fits(spare, req))) return startNow(snap);
       // Live starts and signed-in career starts wait for a fitting ticket (#1920, #2401), since career progress needs verification
       // even in shadow economy. A take would ask for `next` (another personality draw),
-      // which `startAfterWait` drops. The take after the wait asks for `next`.
+      // which the continuation would drop. The take after the wait asks for `next`.
       // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
       const other = requests.size > 0;
       if (req && !other) fetchNext(req);
       const idle = pending();
       const generation = ticketGeneration;
-      return idle ? { kind: 'wait', until: bounded(req && other ? ownTicket(req, idle, generation) : idle), cancel() {
+      return idle ? { kind: 'wait', until: bounded(req && other ? ownTicket(req, idle, generation) : idle),
+        resume: () => startNow(startSnapshot(s, seat, live)), cancel() {
         if (generation !== ticketGeneration) return;
         ticketGeneration++; spare = null;
       } } : startNow(snap);
     },
-    startAfterWait: startNow,
     primeTournament,
-    offline: () => wasOffline,
     ended(end) {
       const t = taken.get(end.id); taken.delete(end.id);
       const run = upload(end, t).catch((e: unknown) => { log.warn(`match ticket ${end.id}: ${String(e)}`); });
@@ -352,9 +318,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     register(reg) {
       if (!client) return Promise.resolve();
       const run = sendRegistration(client, reg).catch((e: unknown) => { log.warn(`tournament registration: ${String(e)}`); });
-      track(run);
       return run;
     },
-    async flush() { while (inFlight.size > 0) await Promise.all([...inFlight]); },
   };
 }

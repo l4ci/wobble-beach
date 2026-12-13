@@ -1506,14 +1506,14 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
     generateBot: () => ({ name: 'Bot', skin: { id: 'bumps', parts: [] } }),
   };
   const facade = createSessionFacade({ app: r.app, deps: () => deps, game: G, tickets, navigation: () => ({ changed: noop }), rerollAfterQuit: noop, afterMainMenu: noop });
-  facade.startMatch(); await tickets.flush();
-  // Shadow career admission now waits for its first fitting ticket; wait for the real start rather than forcing a rematch.
+  facade.startMatch();
+  // Shadow career admission waits for its first fitting ticket; wait for the real start rather than forcing a rematch.
   await vi.waitFor(() => expect(S.ticketLog?.id).toBe('career'));
   S.match.score = [15, 0]; r.recordProfileGame(0, ST); S.match.phase = 'over';
   const before = structuredClone(S.stats[p.id]!);
   const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
   tickets.ended({ id: 'career', frames: [[idle, idle]], checksum: 1 });
-  if (route !== 'direct') { await tickets.flush(); await queue.drain(); }
+  if (route !== 'direct') { await new Promise(resolve => setTimeout(resolve, 0)); await queue.drain(); }
   expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(0);
   expect(queue.pending(p.id)).toBe(0);
   facade.startOrRestart();
@@ -1521,9 +1521,9 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
   expect(requested.at(-1)).toBe(CAREER_OPPONENTS[0]!.id);
   accepted = true; serverStep = 1;
   if (route === 'direct') finish(verdict);
-  await tickets.flush(); await queue.drain();
+  await new Promise(resolve => setTimeout(resolve, 0)); await queue.drain();
   expect(await r.repo.loadStats(p.id)).toEqual({ ...before, careerStep: 1 });
-  S.match.phase = 'over'; facade.startOrRestart(); await tickets.flush();
+  S.match.phase = 'over'; facade.startOrRestart(); await new Promise(resolve => setTimeout(resolve, 0));
   expect(requested.at(-1)).toBe(CAREER_OPPONENTS[1]!.id);
   expect(refused).toEqual([]);
 });

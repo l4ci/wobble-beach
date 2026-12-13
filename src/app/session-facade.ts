@@ -5,7 +5,7 @@ import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
-import { startSnapshot, type LocalTickets, type StartNow } from './local-tickets';
+import type { LocalTickets, StartNow } from './local-tickets';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -69,8 +69,6 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   };
   /** The profile id on a side for a ticket request: in a tournament the upcoming bracket match's (`seatProfile`). */
   const seat = (i: Side): string | null => (d.seatProfile ? d.seatProfile(i) : d.deps().profileOf(i))?.id ?? null;
-  /** What the match the session would start now does about its ticket, read once; without tickets it goes ahead as without an account. */
-  const snapshot = () => startSnapshot(app.session, seat, () => !!d.live?.());
   /** The start's deps with the ticket it plays on. A start that pays nothing (offline or live, without a ticket) says so (`offlineStart`). */
   const depsFor = (now: StartNow | null): SessionDeps => {
     const base = d.deps();
@@ -129,10 +127,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     });
   };
   const start = (run: (deps: SessionDeps) => void): void => withView(() => withParts(() => {
-    const tickets = d.tickets, answer = tickets ? tickets.start(snapshot()) : null;
+    const tickets = d.tickets, answer = tickets ? tickets.start(app.session, seat, () => !!d.live?.()) : null;
     if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
     // `until` never rejects; a rejection would still end the wait and start
-    const after = (): void => run(depsFor(tickets!.startAfterWait(snapshot())));
+    const after = (): void => run(depsFor(answer.resume()));
     hold(answer.until, after, after, answer.cancel);
   }));
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };

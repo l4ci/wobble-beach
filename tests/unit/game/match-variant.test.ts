@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { weeklyEventAt } from '@wobble/shared/protocol';
+import { describe, expect, it, vi } from 'vitest';
+import { weeklyEventAt, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { prepareBotIdentities, ruleInputs } from '../../../src/game/session';
@@ -10,7 +10,8 @@ import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { CAREER } from '../../../src/data/career';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { careerRuleInputs } from '../../../src/profile/career';
-import { startSnapshot } from '../../../src/app/local-tickets';
+import { createLocalTickets } from '../../../src/app/local-tickets';
+import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { seededRng } from '../../../src/sim/rng';
 import { t } from '../../../src/i18n';
 
@@ -23,7 +24,19 @@ function session() {
 const event = weeklyEventAt(1767571200000), opponent = CAREER[1].opponents[0];
 const draw = ['wall', 'sprinter'] as const;
 const generate = () => ({ name: 'Random Bot', skin: { id: 'bumps', parts: [] } });
-const ticket = (app: ReturnType<typeof session>) => startSnapshot(app.session, () => 'p1', () => true).req;
+const ticket = (app: ReturnType<typeof session>) => {
+  let requested: MatchTicketRequest | null = null;
+  const client: TicketClient = {
+    usable: () => true,
+    issue: async req => { requested = req; return { ok: false, status: 400, error: 'refused', reason: null, retryAfterMs: null }; },
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+  };
+  const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
+  createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account', log: { info() {}, warn() {} } })
+    .start(app.session, () => 'p1', () => false);
+  expect(requested).not.toBeNull();
+  return requested as MatchTicketRequest | null;
+};
 
 describe('match variant: one field', () => {
   it('holds at most one variant: selecting one replaces the other', () => {
