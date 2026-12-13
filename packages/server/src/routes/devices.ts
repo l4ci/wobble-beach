@@ -1,12 +1,12 @@
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { AuthBudgets } from '../http/auth-budgets';
 import { AuthError } from '../http/auth';
 import { clientKey, registrationNetworkKey } from '../client-ip';
 import { DEVICE_REGISTRATIONS_PER_NETWORK_PER_DAY, type Limits } from '../config';
 
-export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecret }: AppDeps, limits: Limits): void {
+export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecret }: DepsOf<'hashSecret' | 'newSecret', 'createDevice'>, limits: Limits): void {
   const dayMs = 86_400_000;
   // Skip only untracked network budgets at capacity; address and device caps still apply.
   const networks = new AuthBudgets(10_000, 'skip-new');

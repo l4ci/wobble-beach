@@ -1,6 +1,6 @@
 import { ROUTES, normalizedEmail } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthStore } from '../auth-store';
 import { requestedMailLang, type Mailer } from '../mailer';
@@ -14,7 +14,7 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
 function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
-export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
+export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const hash = deps.hashSecret;
   /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */

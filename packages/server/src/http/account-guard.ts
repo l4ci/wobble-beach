@@ -1,7 +1,7 @@
 import { ROUTES } from '@wobble/shared';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { clientKey } from '../client-ip';
 import { loadAuthPolicy } from '../auth-config';
 import type { AuthSession } from '../auth-store';
@@ -30,7 +30,7 @@ declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuar
 const HOUR = 3600000, DAY = 86400000;
 
 /** Decorates `app.accountGuard` and adds the session check of mutating requests. Register it before any route. */
-export function registerAccountGuard(app: FastifyInstance, deps: AppDeps): void {
+export function registerAccountGuard(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'deviceBySecretHash'>): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const addressBudgets = new AuthBudgets(policy.mailAddressBucketCapacity, 'skip-new');

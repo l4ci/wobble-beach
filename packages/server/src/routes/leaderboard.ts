@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, isBoardCountry, type LeaderboardMe, type LeaderboardReply, type LeaderboardRow } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { authenticate, bearer, cookieSecret } from '../http/auth';
 import { clientKey } from '../client-ip';
 import { leaderboardReader, type LeaderboardReader } from '../leaderboard';
@@ -41,7 +41,7 @@ const guestCountry = (query: unknown): string | null => {
  * guest spends `LEADERBOARD_GUEST_PER_MINUTE` reads a minute per address (429 with `Retry-After` beyond). A request that carries
  * either credential stays the signed-in read and its 401.
  */
-export function leaderboardRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
+export function leaderboardRoutes(app: FastifyInstance, deps: DepsOf<'leaderboard' | 'hashSecret', 'accounts' | 'leaderboard'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
   const board = leaderboardReader(deps.store.leaderboard, undefined, deps.leaderboard);
   const guestBudget = app.createRateLimit({ max: LEADERBOARD_GUEST_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `leaderboard-guest:${clientKey(req.ip)}` });
   app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {

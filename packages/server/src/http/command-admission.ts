@@ -1,8 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { AuthBudgets } from './auth-budgets';
-import { AuthError, authenticate } from './auth';
+import { AuthError, authenticate, type AuthenticateDeps } from './auth';
 
 const MINUTE = 60_000, HOUR = 3_600_000;
 /** Buckets of one route family's admission: every family keeps its own table. */
@@ -19,7 +18,7 @@ export type AdmitCommand = (req: FastifyRequest, reply: FastifyReply, budget: Co
  * the command's budget. The body check stays the handler's, after admission, with its own 400 code. A refusal is thrown so the
  * error handler answers it as it answers the account guard's own 429. Budgets of different families never share a bucket.
  */
-export function commandAdmission(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>, capacity = COMMAND_BUDGET_BUCKETS): AdmitCommand {
+export function commandAdmission(app: FastifyInstance, deps: AuthenticateDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>, capacity = COMMAND_BUDGET_BUCKETS): AdmitCommand {
   const budgets = new AuthBudgets(capacity);
   return async (req, reply, { family, perMinute, perHour }) => {
     reply.header('Cache-Control', 'no-store');
