@@ -25,6 +25,13 @@ export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKe
     + `<div class="row"><button id="${id}-cancel" data-i18n="screens.common.cancel"></button><button id="${id}-go" class="danger" disabled data-i18n="${goKey}"></button></div></div>`;
 }
 
+/** Markup of an inline confirm row: the red trigger, then a hidden cancel and a hidden, disabled go button beside it (the go label comes from the countdown). Wire it with `setupConfirm(id, goKey, …)` without `box`. `triggerClass` adds classes to the trigger only. */
+export function confirmButtons(id: string, labelKey: TextKey, triggerClass = ''): string {
+  return `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}">${esc(t(labelKey))}</button>`
+    + `<button id="${id}-cancel" class="btn" hidden>${esc(t('screens.common.cancel'))}</button>`
+    + `<button id="${id}-go" class="btn danger" hidden disabled></button>`;
+}
+
 export function resetConfirmIdle(id: string): void {
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
   const { box, onToggle } = confirmOpts[id] ?? {};
