@@ -162,7 +162,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   let lastText = '';
   let deleteOpened = false;
   let emailInvalid = false;
-  const code = mountLoginCode('account-code', raw => { void ctx.account?.actions.submitCode(raw); });
+  const code = mountLoginCode('account-code', raw => { void signInWithCode(raw); });
   let wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
     const account = ctx.account;
@@ -260,6 +260,12 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     else if (action === 'refresh') { void account.actions.refresh(); void account.saves?.actions.refresh(); }
     else if (action === 'resolve') account.openConflict?.();
   });
+  async function signInWithCode(raw: string): Promise<void> {
+    const account = ctx.account;
+    if (!account) return;
+    await account.actions.submitCode(raw);
+    if (account.view.session && account.view.status === 'idle') await pickSoleProfileSave(account.saves);
+  }
   /** The link's confirm is the one click: when the account save is the only one with a profile it is chosen right away. */
   async function confirmLink(account: AccountUi): Promise<void> {
     await account.actions.confirm();

@@ -592,6 +592,16 @@ const onboardingCase: LibraryCase = {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     } },
     { state: 'resend-refused', selector: '#ob-login-status', text: () => t('screens.onboard.waitSeconds', { seconds: 30 }) },
+    ...(['error', 'unavailable'] as const).map(status => ({
+      state: `request-${status}`, selector: '#ob-login-status', text: () => `${t(`account.status.${status}`)} ${t(`account.status.${status}.hint`)}`,
+      also: '#ob-login-form:not([hidden]) #ob-login-send:not(:disabled)',
+      act: async () => {
+        endOnboardingWait();
+        const account = setupApi().ctx.account!;
+        account.actions.requestLink = async () => { Object.assign(account.view, { status }); };
+        await sendOnboardingMail();
+      },
+    })),
     // Last, as its request stays open: the send button reads "Sending…" and is disabled while the request runs (#2312).
     { state: 'mail-sending', selector: '#ob-login-send:disabled', text: () => t('account.sending'), act: () => {
       endOnboardingWait();   // the address of the states before still waits; this one sends

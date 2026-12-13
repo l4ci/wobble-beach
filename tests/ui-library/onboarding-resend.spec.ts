@@ -10,3 +10,12 @@ test('the resend-ready state restores the frame clock and keeps the resend enabl
   await page.waitForTimeout(1500);   // past the next whole-second tick of the cooldown
   await expect(page.locator('#ob-resend')).toBeEnabled();
 });
+
+for (const locale of ['de', 'en'] as const) for (const status of ['error', 'unavailable'] as const) {
+  test(`onboarding request-${status} shows its hint in ${locale} (#2236)`, async ({ page }) => {
+    await openVerifiedFrame(page, 'onboarding', `request-${status}`, 'noon', { locale });
+    await expect(page.locator('#ob-login-form')).toBeVisible();
+    await expect(page.locator('#ob-email')).toHaveValue('a@b.test');
+    await expect(page.locator('#ob-login-send')).toBeEnabled();
+  });
+}
