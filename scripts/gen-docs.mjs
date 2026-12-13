@@ -223,6 +223,26 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
   const base = (o) => ({ mode: '2p', custom: R.CUSTOM_DEFAULT, turbo: false, setsMode: 1, ...o });
   const preset = (label, r) => [label, R.speedFactor(r), R.effTarget(r), R.effSets(r), yesNo(R.effDeuce(r)), R.gravK(r), R.effBallR(r), R.effMaxTouches(r)];
   const cd = R.CUSTOM_DEFAULT, cc = R.CUSTOM_CHOICES;
+  /** One row per custom field: [field, label, value format]; the guard fails the run when a field has no row. */
+  const customRows = [
+    ['speed', 'Speed factor'],
+    ['sets', 'Sets'],
+    ['points', 'Target points'],
+    ['deuce', `Deuce (${C.DEUCE_MARGIN}-point lead)`, yesNo],
+    ['gravity', 'Gravity factor'],
+    ['ball', 'Ball size (radius factor)'],
+    ['touches', `Touches/side (${C.TOUCHES_UNLIMITED} = unlimited)`],
+    ['net', 'Net height factor'],
+    ['bounce', 'Ball bounce (post-contact speed factor; walls/net never add speed)'],
+    ['blob', 'Wobble size factor'],
+    ['golden', 'Golden Point (one point wins set, ignores target/deuce)', yesNo],
+    ['time', 'Set time limit, seconds (0 = none)'],
+    ['catchup', `Catch-up (leader runs ${C.CATCHUP_STEP * 100} % slower per point ahead, cap ${C.CATCHUP_MAX * 100} %)`, yesNo],
+    ['speedup', `Rally speed (each touch adds ${C.RALLY_STEP * 100} %, cap ${C.RALLY_MAX} times speed; resets on serve)`, yesNo],
+    ['jump', 'Jump power (both Wobbles\' takeoff speed factor)'],
+  ];
+  const unlisted = Object.keys(cc).filter(k => !customRows.some(([f]) => f === k));
+  if (unlisted.length) throw new Error(`presets.md: no Custom mode row for field(s) ${unlisted.join(', ')}`);
   out['presets.md'] = page(
     'Rule presets',
     'Standard, Turbo and set formats apply to matches, tournaments and online rooms. Custom remains separate.',
@@ -241,23 +261,7 @@ function build({ C, D, R, E, A, I, X, B, LR, Y, K, CS, W, t }) {
     '## Set break',
     `Between sets, the announcement names the winner and completed set number. After ${R.SET_BREAK_ENTRANCE_TICKS} entrance ticks it stays still for ${R.SET_BREAK_READ_SECONDS} active seconds, including Turbo/Custom speed, then starts the next set automatically. Pause/online waits freeze the remainder. The final set goes to match results.`,
     '## Custom mode: defaults and choices',
-    table(['Option', 'Default', 'Choices'], [
-      ['Speed factor', cd.speed, cc.speed.join(', ')],
-      ['Sets', cd.sets, cc.sets.join(', ')],
-      ['Target points', cd.points, cc.points.join(', ')],
-      [`Deuce (${C.DEUCE_MARGIN}-point lead)`, yesNo(cd.deuce), cc.deuce.map(yesNo).join(', ')],
-      ['Gravity factor', cd.gravity, cc.gravity.join(', ')],
-      ['Ball size (radius factor)', cd.ball, cc.ball.join(', ')],
-      [`Touches/side (${C.TOUCHES_UNLIMITED} = unlimited)`, cd.touches, cc.touches.join(', ')],
-      ['Net height factor', cd.net, cc.net.join(', ')],
-      ['Ball bounce (post-contact speed factor; walls/net never add speed)', cd.bounce, cc.bounce.join(', ')],
-      ['Wobble size factor', cd.blob, cc.blob.join(', ')],
-      ['Golden Point (one point wins set, ignores target/deuce)', yesNo(cd.golden), cc.golden.map(yesNo).join(', ')],
-      ['Set time limit, seconds (0 = none)', cd.time, cc.time.join(', ')],
-      [`Catch-up (leader runs ${C.CATCHUP_STEP * 100} % slower per point ahead, cap ${C.CATCHUP_MAX * 100} %)`, yesNo(cd.catchup), cc.catchup.map(yesNo).join(', ')],
-      [`Rally speed (each touch adds ${C.RALLY_STEP * 100} %, cap ${C.RALLY_MAX} times speed; resets on serve)`, yesNo(cd.speedup), cc.speedup.map(yesNo).join(', ')],
-      ['Jump power (both Wobbles\' takeoff speed factor)', cd.jump, cc.jump.join(', ')],
-    ]),
+    table(['Option', 'Default', 'Choices'], customRows.map(([k, label, fmt = v => v]) => [label, fmt(cd[k]), cc[k].map(fmt).join(', ')])),
     'Time limits count ticks only while the ball is live. Finish the current rally after expiry; the leader wins the set, or the next point breaks a tie.',
     'Rally speed affects only the ball: each contact exits 5 % faster than the preceding rally contact (first-contact baseline), capped at double speed to prevent tunnelling through Wobbles/net. Serves reset the counter; faster hits never count as smashes. Jump power scales both Wobbles\' takeoff speed (0.75 = low hop, 1.25 = moon jump); low jumps still allow serves/blocks. Bots adjust jump timing to power.',
     'Golden Point/time-limit matches count as short Custom: no streak change or tournament prize, prorated match XP. Golden Point pays no set extra; time-limit match XP/set extra use points reached.',

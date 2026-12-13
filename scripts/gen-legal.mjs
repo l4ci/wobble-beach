@@ -2,7 +2,8 @@
 // Text: src/i18n/legal/de.ts (binding) and en.ts; markup: legalPageHtml in src/ui/legal/pages.ts; style:
 // src/styles/legal.css, inlined. No script: the pages work without JavaScript and need no CSP hash.
 // Run: pnpm gen:legal writes; pnpm gen:legal --check fails when a page drifts (part of pnpm check).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { writeOrCheck } from './generated-files.mjs';
 import { LEGAL_PAGES, legalAlternates, legalPageHtml, legalTitle } from '../src/ui/legal/pages.ts';
 
 const ORIGIN = 'https://wobble-beach.gg';
@@ -27,11 +28,4 @@ ${css}
 };
 
 const pages = Object.values(LEGAL_PAGES).flatMap(byKind => Object.values(byKind));
-const fileOf = page => `public${page.path}index.html`;
-if (process.argv.includes('--check')) {
-  const stale = pages.filter(page => { try { return readFileSync(fileOf(page), 'utf8') !== html(page); } catch { return true; } });
-  if (stale.length) { console.error(`${stale.map(fileOf).join(', ')} stale: run pnpm gen:legal`); process.exit(1); }
-  console.log('legal pages are up to date');
-} else {
-  for (const page of pages) { mkdirSync(`public${page.path}`, { recursive: true }); writeFileSync(fileOf(page), html(page)); }
-}
+writeOrCheck(Object.fromEntries(pages.map(page => [`public${page.path}index.html`, html(page)])), 'legal pages are', 'pnpm gen:legal');
