@@ -1,10 +1,36 @@
 import { wire as appWire } from '../../src/app/wiring';
+import { buildMatch as appBuildMatch, type MatchGroup } from '../../src/app/wire/match';
 import type { AppCore } from '../../src/app/core';
-import type { MatchStats } from '../../src/sim/types';
+import type { InputFrame, MatchStats } from '../../src/sim/types';
+import { selectCareer } from '../../src/game/career';
+import { tickGame } from '../../src/game/session';
+
+let match: MatchGroup;
+let manualTicks = false;
+
+/** Captures the production match ports in this test build, including ticket admission and result upload. */
+export function buildMatch(h: Parameters<typeof appBuildMatch>[0]): MatchGroup {
+  match = appBuildMatch(h);
+  return match;
+}
 
 const stats: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
-const harness = ({ host: { S, accountCloud }, profiles: { recordProfileGame } }: AppCore) => ({
+const harness = ({ host: { app, S, accountCloud }, profiles: { recordProfileGame } }: AppCore) => ({
   holdMatch() { S.match.phase = 'paused'; },
+  startCareer(opponent: string) {
+    manualTicks = true; // Input frames below own the clock, so rAF cannot add unrecorded inputs.
+    selectCareer(S, opponent);
+    match.session.startMatch();
+  },
+  careerReady() { return S.ticketLog !== null; },
+  /** Legal inputs through the real game-over/upload path; the server must independently accept the resulting log. */
+  async playCareer(frames: readonly (readonly [InputFrame, InputFrame])[]) {
+    if (!S.ticketLog) throw new Error('Career match started without a ticket');
+    for (const pair of frames) tickGame(app, { rng: match.deps.rng, controls: () => pair, updateDecor() {}, sinks: match.sinks });
+    if (S.match.phase !== 'over') throw new Error('Career inputs did not finish the match');
+    await accountCloud?.repo.capture();
+    return { ...structuredClone(S.stats[S.profile!.id]!), careerGold: S.lastAwards[0]?.careerGold ?? 0 };
+  },
   /** `career`: the career opponent the bot match plays (#1725); none plays an ordinary bot match. */
   async complete(winner: 0 | 1, career: string | null = null) {
     // Each call is a new match (`newGame` advances the identity), so a second call settles too.
@@ -29,6 +55,7 @@ export type AccountMatchTest = ReturnType<typeof harness>;
  * the real app with this `wire`, which publishes the harness on the core bootstrap built, then wires as usual.
  */
 export function wire(core: AppCore): ReturnType<typeof appWire> {
+  const wired = appWire(core);
   Object.assign(window, { accountMatchTest: harness(core) });
-  return appWire(core);
+  return { ...wired, step() { if (!manualTicks) wired.step(); } };
 }
