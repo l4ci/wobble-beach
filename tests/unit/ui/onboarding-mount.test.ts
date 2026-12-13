@@ -208,6 +208,27 @@ describe('onboarding mount', () => {
       expect(d.get('ob-login-form').hidden).toBe(false);
       expect(d.get('ob-mail').hidden).toBe(true);
     });
+    it.each(['error', 'unavailable'] as const)('shows a request-link %s hint on the form and after a resend (#2236)', async status => {
+      vi.useFakeTimers();
+      try {
+        const view = { status: 'idle' as AccountView['status'], session: null };
+        const requestLink = vi.fn(async () => { view.status = status; });
+        const { d, screen } = mounted({ view, actions: { requestLink, submitCode: vi.fn(async () => {}) } });
+        d.get('ob-login').fire('click'); email(d, 'me@example.com'); submit(d);
+        await vi.advanceTimersByTimeAsync(0);
+        const expected = `${t(`account.status.${status}`)} ${t(`account.status.${status}.hint`)}`;
+        expect(d.get('ob-login-status').textContent).toBe(expected);
+        expect(d.get('ob-login-form').hidden).toBe(false);
+        screen.render();
+        expect(d.get('ob-login-status').textContent).toBe(expected);
+        requestLink.mockImplementation(async () => { view.status = 'sent'; });
+        submit(d); await vi.advanceTimersByTimeAsync(60_000);
+        requestLink.mockImplementation(async () => { view.status = status; });
+        d.get('ob-resend').fire('click'); await vi.advanceTimersByTimeAsync(0);
+        expect(d.get('ob-login-status').textContent).toBe(expected);
+        expect(d.get('ob-mail').hidden).toBe(false);
+      } finally { vi.useRealTimers(); }
+    });
     describe('mail view: sending state, resend and a changed address (#2312)', () => {
       /** A link request that stays open until the test settles it, so the running state can be read. */
       function pendingLogin() {
