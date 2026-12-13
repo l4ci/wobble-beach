@@ -288,7 +288,7 @@ describe('reconnect (AC-4, AC-5)', () => {
     expect(phase(a)).toBe('playing');
     const before = d.heard.map(h => h.repeats);
     // Each side says where it is a second time: the other one resends what it already sent.
-    for (const p of d.peers) { const o = p.app.session.online; o.channel!.send({ t: 'sync', match: o.seed, next: o.runner!.ticks, verified: o.runner!.verifiedThrough }); }
+    for (const p of d.peers) { const o = p.app.session.online; o.channel!.send({ t: 'sync', match: o.seed, next: o.runner!.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner!.verifiedThrough }); }
     d.step(30);
     expect(d.heard[0].repeats).toBeGreaterThan(before[0]);
     expect(d.heard[1].repeats).toBeGreaterThan(before[1]);

@@ -38,10 +38,8 @@ const TABLE: Record<string, { ok: object; bad: object[] }> = {
   netPong: { ok: { n: 1 }, bad: [{ n: null }] },
   accept: { ok: {}, bad: [] },
   start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [] },   // the handshake checks delay and prediction
-  pause: { ok: { reason: 'menu' }, bad: [{ reason: 'x' }] },
-  resume: { ok: {}, bad: [] },
-  leave: { ok: { match: 7, lapsed: true }, bad: [{ match: 7, lapsed: 'yes' }] },
-  sync: { ok: { match: 7, next: 10, remoteNext: 0, verified: -1, pause: null }, bad: [{ match: 7, next: '10' }, { match: 7, next: 1.5 }, { match: 7, next: 10, verified: -2 }, { match: 7, next: 10, pause: 'x' }] },
+  leave: { ok: { match: 7 }, bad: [{}, { match: -1 }] },
+  sync: { ok: { match: 7, next: 10, remoteNext: 0, verified: -1 }, bad: [{ match: 7, next: '10', remoteNext: 0, verified: -1 }, { match: 7, next: 1.5, remoteNext: 0, verified: -1 }, { match: 7, next: 10, remoteNext: 0, verified: -2 }, { next: 10, remoteNext: 0, verified: -1 }, { match: 7, next: 10, verified: -1 }, { match: 7, next: 10, remoteNext: 0 }] },
 };
 
 describe('parseNetMsg', () => {
@@ -57,6 +55,9 @@ describe('parseNetMsg', () => {
       expect(parseNetMsg(JSON.parse(JSON.stringify(msg)))).toEqual(msg);
     }
     for (const deadlines of [[-1, null], [NaN, null], [null, Infinity]]) expect(parseNetMsg({ t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines })).toBeNull();
+  });
+  it('rejects the variants no same-build peer sends (pause, resume)', () => {
+    for (const v of [{ t: 'pause', reason: 'menu' }, { t: 'resume' }]) expect(parseNetMsg(v)).toBeNull();
   });
   it('rejects anything that is no known message', () => {
     for (const v of [null, undefined, 7, 'input', [], {}, { t: 7 }, { t: 'nope' }, { t: 'constructor' }, { t: '__proto__' }]) expect(parseNetMsg(v)).toBeNull();
