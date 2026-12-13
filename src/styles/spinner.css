@@ -33,4 +33,3 @@
 
 .ws-wait-content{position:relative}
 #start-wait-cancel{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:20px;cursor:pointer}
-#start-wait-cancel:focus{outline:3px solid #fff;outline-offset:3px}

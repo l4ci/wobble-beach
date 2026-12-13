@@ -2,6 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { screenMeta } from '../../src/config/screens';
+import { focusMark } from '../support/focus-mark';
 
 // The shared card frame (#1112): the beach-board panel, its ribbon title and the inner scroll.
 // Values come from the approved mockup docs/design/2026-11-15-overlay-game-feel.html.
@@ -161,14 +162,14 @@ for (const viewport of ['844x390', '320x480']) {
   });
 }
 
-// The #menu .cv focus rule in match-setup.css has the same specificity as the X's own ring and loads later, so it used to win with 3px.
+// The #menu .cv focus rule in match-setup.css once outranked the X's own ring; since #2321 the X recolours its border and has no ring.
 for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'news'].includes(n))) {
-  test(`${name}: the focused close X keeps the 2px ring offset`, async ({ page }) => {
+  test(`${name}: the focused close X recolours its border, no ring`, async ({ page }) => {
     const frame = await open(page, id, '1280x800');
     const x = frame.locator('#cardwrap .cv:not([hidden]) .pclose');
     await x.focus();
-    const ring = await x.evaluate(el => { const css = getComputedStyle(el); return { matches: el.matches(':focus-visible'), width: css.outlineWidth, offset: css.outlineOffset }; });
-    expect(ring).toEqual({ matches: true, width: '3px', offset: '2px' });
+    expect(await x.evaluate(el => el.matches(':focus-visible'))).toBe(true);
+    expect(await focusMark(x)).toBe('edge');
   });
 }
 

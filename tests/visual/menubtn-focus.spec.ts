@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { focusMark } from '../support/focus-mark';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
@@ -9,7 +10,7 @@ async function boot(page: Page) {
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
 }
-const ring = (page: Page) => page.locator('#menubtn').evaluate(el => getComputedStyle(el).outlineStyle);
+const ring = (page: Page) => focusMark(page.locator('#menubtn'));
 
 async function startMatch(page: Page) {
   await boot(page);
@@ -37,7 +38,7 @@ test('menu button opened by pointer shows no ring when Esc closes the pause menu
   expect(await ring(page)).toBe('none');
 });
 
-test('menu button keeps its keyboard ring @desktop', async ({ page, browserName }) => {
+test('menu button keeps its keyboard focus mark @desktop', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'WebKit does not Tab onto buttons by default');
   await startMatch(page);
   // In a match the menu button is the only focusable control: one Tab from the page reaches it. Tabbing past it
@@ -46,5 +47,5 @@ test('menu button keeps its keyboard ring @desktop', async ({ page, browserName 
   await page.keyboard.press('Tab');
   await expect(page.locator('#menubtn')).toBeFocused();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
-  expect(await ring(page)).toBe('solid');
+  expect(await ring(page)).toBe('edge');
 });

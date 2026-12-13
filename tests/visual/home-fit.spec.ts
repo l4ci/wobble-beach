@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { focusMark } from '../support/focus-mark';
 
 /**
  * #1126 / #1096: the Lobby home fits every size without scrolling, cut-off entries or overlap.
@@ -163,17 +164,17 @@ test('home: a hidden entry closes up and Spielen stays centred; the wobble canva
   expect(right.x - (go.x + go.width), 'achievements hug Spielen').toBeLessThanOrEqual(8);
 });
 
-test('home: Tab reaches every entry and the focus ring shows @desktop', async ({ page, browserName }) => {
+test('home: Tab reaches every entry and the focus mark shows @desktop', async ({ page, browserName }) => {
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';   // WebKit tabs to buttons only with Alt
   await openHome(page, 844, 390);
-  const seen = new Set<string>(), outlines = new Map<string, string>();
+  const seen = new Set<string>(), marks = new Map<string, string>();
   await page.keyboard.press(tab);
   for (let i = 0; i < 30; i++) {
-    const info = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? { id: el.id || el.dataset.quick || '', outline: getComputedStyle(el).outlineStyle } : null; });
-    if (info?.id) { seen.add(info.id); outlines.set(info.id, info.outline); }
+    const id = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? el.id || el.dataset.quick || '' : ''; });
+    if (id) { seen.add(id); marks.set(id, await focusMark(page.locator(':focus'))); }
     await page.keyboard.press(tab);
   }
-  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(outlines.get(id), `${id} focus ring`).not.toBe('none'); }
+  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
 });
 
 

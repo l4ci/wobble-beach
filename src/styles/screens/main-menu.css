@@ -58,14 +58,13 @@
   /* The settings cog of #app-controls sits at the right edge; the gold chip (controls.css) clears it and opens wardrobe New. */
   .home-top .gold-chip{margin-right:calc(var(--ctl-h) + 8px);cursor:pointer}
   .home-top .gold-chip small{font-size:.7em;font-weight:600;opacity:.75}
-  .home-top .gold-chip:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .home-rail{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(var(--home-top) + var(--ctl-h) + 14px);display:flex;flex-direction:column;gap:8px}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
   .home-icon:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   /* Focus ring of the mockup (section H): ink with a white edge, so it reads on the sky, the sand and the cream bar alike; keyboard and gamepad (#menu.kb) share it. */
-  #menu :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus-visible,#menu.kb :is(.home-icon,.home-nav-side>button,.home-quick button,.home-go):focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
-  #menu .home-go:focus-visible,#menu.kb .home-go:focus{outline-offset:3px;box-shadow:0 0 0 2px #fff,0 6px 0 var(--ink)}
+  /* The dock buttons have no border: they keep the ink ring (#2321). */
+  #menu .home-nav-side>button:focus-visible,#menu.kb .home-nav-side>button:focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .news-badge{top:-8px;right:-8px}
   /* The nudge hangs under the profile chip and points up at it. */
@@ -152,7 +151,6 @@ button.weekend-bonus,:is(.home-quick,.mode-heading) > button.weekend-bonus{posit
   box-shadow:0 3px 0 var(--ink);transform:rotate(5deg);transition:transform .08s,box-shadow .08s}
 :is(.home-quick,.mode-heading) > button.weekend-bonus:active{transform:rotate(5deg) translateY(2px);box-shadow:0 1px 0 var(--ink)}
 @media (hover:hover){:is(.home-quick,.mode-heading) > button.weekend-bonus:hover{background:#ffe066}}
-.mode-heading > button.weekend-bonus:focus-visible,#menu.kb .mode-heading > button.weekend-bonus:focus{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
 /* Home: just above the right end of the event chip (its own row on phones, the middle cell of the one-row quick play). */
 .home-quick > button.weekend-bonus{grid-column:1/-1;grid-row:1/2;right:8px;bottom:calc(100% + 8px)}
 @media (min-width:601px){.home-quick > button.weekend-bonus{grid-column:2/3;right:4px}}

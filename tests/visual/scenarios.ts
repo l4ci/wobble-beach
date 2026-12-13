@@ -593,7 +593,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats', 'address') },
   // English (#150): browser language en-US, against its own reference images
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
-  // The ring is the stylesheet's `.focus` helper: programmatic focus after a mouse click would not match :focus-visible.
+  // The focus mark (magenta border, #2321) comes from the stylesheet's `.focus` helper: programmatic focus after a mouse click would not match :focus-visible.
   { name: 'settings-switch-focus', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => {
     await click(page, '#settings-button'); await tick(page, 2);
     await page.evaluate(() => document.querySelector('#c-purist .swt')!.classList.add('focus'));
