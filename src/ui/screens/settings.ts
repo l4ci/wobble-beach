@@ -231,7 +231,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('settings-tilt-status').textContent = '';
     if (participants) {
       const target = settingsFrom, mode = s.mode, match = s.tour.cur;
-      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
+      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true });   // participants: two people at this device
       for (const side of [0, 1] as const) {
         const profile = ctx.query.profileAt(side);
         renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions, s.bindings);

@@ -93,7 +93,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
 
   const saveAndRender = (): void => { a.saveSettings(); renderStep2(); };
 
-  const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
+  const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
   function renderStep2(): void {
     // Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same setting.

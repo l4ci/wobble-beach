@@ -16,7 +16,8 @@ export type KeySet = 'wasd' | 'arrows';
 export function devOf(env: DeviceEnv, i: number): Device {
   if (!env.isBot(i) && env.pad?.(i)) return 'gamepad';
   const d = env.devs[i];
-  // Touch instead of tilt only on denied permission; two tilt sides keep tilt (match setup blocks the local co-op conflict)
+  // Touch instead of tilt only on denied permission. Two people at one device (2p, tournament) never start on tilt:
+  // match setup, the tournament overlay and newGame refuse it as `tilt-local` (#2439), so no fallback is needed here.
   return d === 'tilt' && env.tiltDenied?.() ? 'touch' : d;
 }
 /** Live source eligibility; explicit two-player assignments retain their own devices. */

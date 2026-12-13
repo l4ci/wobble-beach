@@ -4,6 +4,7 @@ import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentOverlay, type TournamentOverlayPorts } from '../../../src/ui/screens/tournament-overlay';
 import { fakeDom } from './fake-dom';
+import { t } from '../../../src/i18n';
 
 vi.mock('../../../src/ui/device', () => ({ menuBtn: { classList: { remove: () => {} } } }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
@@ -42,6 +43,18 @@ describe('tournament overlay mount', () => {
     expect(p.show).toHaveBeenCalledWith('tour');
     expect(d.get('t-bracket').innerHTML).toContain('Ann');
     expect((d.get('t-go') as unknown as { disabled: boolean }).disabled).toBe(false);
+  });
+  // #2439: a saved bracket with tilt for one of two people opens blocked, as local two-player does, and keeps the choice.
+  it('a saved tilt side shows the tilt-local conflict and does not start', () => {
+    const d = dom(), p = ports();
+    p.tour.players[0].device = 'tilt';
+    (p.ctx as unknown as { hasTilt: boolean }).hasTilt = true;
+    mountTournamentOverlay(p.ctx).show();
+    expect(d.get('t-input-conflict').textContent).toBe(t('screens.input.conflict.tilt-local'));
+    expect((d.get('t-go') as unknown as { disabled: boolean }).disabled).toBe(true);
+    d.get('t-go').onclick!();
+    expect(p.newGame).not.toHaveBeenCalled();
+    expect(p.tour.players.map(pl => pl.device)).toEqual(['tilt', 'arrows']);
   });
   it('start leaves the overlay and starts the game', () => {
     const d = dom(), p = ports();
