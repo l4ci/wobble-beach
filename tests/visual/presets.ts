@@ -105,10 +105,10 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap:rot', 'sunglasses', 'headband', 'santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'],
   }),
-  /** Owned holiday sets remain visible independently of the acquisition calendar (#2251, #2291). */
+  /** Owned patterned sets remain visible independently of the acquisition calendar (#2251, #2291). */
   playerPatternSets: withProfile('bot', {
     ...profile,
-    inventory: ['bumps', 'plain', 'sunglasses', ...COSMETIC_SETS.filter(set => ['leprechaun', 'easterbunny', 'gingerbread'].includes(set.id)).flatMap(set => set.items)],
+    inventory: ['bumps', 'plain', 'sunglasses', ...COSMETIC_SETS.filter(set => ['leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe'].includes(set.id)).flatMap(set => set.items)],
   }),
   playerInventory: withProfile('bot', {
     ...profile,

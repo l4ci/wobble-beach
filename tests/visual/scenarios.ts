@@ -1526,7 +1526,7 @@ const botWinAwards = async (page: Page) => {
   await expect(page.locator('#gameover .awline.streak')).toBeVisible();
 };
 SCENARIOS.push(
-  ...(['leprechaun', 'easterbunny', 'gingerbread'] as const).map((id): Scenario => ({
+  ...(['leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe'] as const).map((id): Scenario => ({
     ...cropOf('wardrobe-showcase-sets-desktop', `set-card-${id}`, `#inv-grid .inv-set[data-set="${id}"] canvas`),
     preset: 'playerPatternSets',
   })),

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 test('patterned set thumbnails verify at card and detail size', async ({ page }) => {
-  for (const state of ['leprechaun', 'easterbunny', 'gingerbread']) {
+  for (const state of ['leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe']) {
     await openVerifiedFrame(page, 'canvas-set-thumbnails', state);
     const canvases = page.locator(`canvas[data-set="${state}"][data-drawn="true"]`);
     await expect(canvases).toHaveCount(2);
