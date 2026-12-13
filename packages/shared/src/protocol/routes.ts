@@ -5,7 +5,7 @@ import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityW
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
-import { isPublicProfile } from './profile';
+import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from './profile';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
@@ -86,6 +86,8 @@ export const ROUTES = {
   matchResult: { method: 'POST', path: '/account/matches/tickets/:id/result', req: isMatchSubmission, res: isMatchVerdict },
   matchCheckpoint: { method: 'POST', path: '/account/matches/tickets/:id/checkpoint', req: isMatchCheckpoint },
   matchStatus: { method: 'GET', path: '/account/matches/tickets/:id', res: isMatchTicketStatus },
+  /** Whether the other seat's hello public id belongs to that seat's account (#2370); only then does a replay link its name. */
+  matchPublicId: { method: 'POST', path: '/account/matches/tickets/:id/public-id', req: isMatchPublicIdCheck, res: isMatchPublicIdVerdict },
   /** A single-use pass for the signal socket's ranked queue (#1330); the account proves itself here, the socket carries no account. */
   matchRankedPass: { method: 'POST', path: '/account/matches/ranked', req: isMatchRankedPassRequest, res: isMatchRankedPass },
   /** Server quests (#1345), shadow: the W01 visit event of a profile; registered with the match routes (`MATCH_VERIFY=1`). */

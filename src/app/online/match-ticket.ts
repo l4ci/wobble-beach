@@ -1,6 +1,6 @@
 import {
   ROUTES, MATCH_CHECKPOINT_STRIDE, MATCH_ERROR_CODES, isMatchSeatRating,
-  type MatchCheckpoint, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentBracket, type TournamentBracketRequest, type TournamentRegistration, type TournamentRegistrationReply,
+  type MatchCheckpoint, type MatchJoinRequest, type MatchPublicIdCheck, type MatchPublicIdVerdict, type MatchRankedPass, type MatchRankedPassRequest, type MatchSubmission, type MatchTicket, type MatchTicketRequest, type MatchTicketStatus, type MatchVerdict, type TournamentBracket, type TournamentBracketRequest, type TournamentRegistration, type TournamentRegistrationReply,
 } from '@wobble/shared/protocol';
 import { CHECKPOINT_STRIDES } from '../../config/net';
 import { createMatchChain } from '../../net/match-chain';
@@ -29,6 +29,8 @@ export interface TicketClient {
   /** 200 accepted, 202 pending and 422 rejected all carry a verdict. */
   submit(id: string, s: MatchSubmission): Promise<Reply<MatchVerdict>>;
   status(id: string): Promise<Reply<MatchTicketStatus>>;
+  /** Whether the other seat's hello public id is the public id of that seat's account (#2370). */
+  publicId(id: string, check: MatchPublicIdCheck): Promise<Reply<MatchPublicIdVerdict>>;
   /** The podium of a won local tournament (#1346 AC-7): `200 booked | already`; `409 unsettled` is a try again later, `422 refused` is final. */
   register(reg: TournamentRegistration): Promise<Reply<TournamentRegistrationReply>>;
   /** The server bracket of a local tournament (#1497): its tournament tickets name the id, and the podium books once per bracket. */
@@ -62,6 +64,7 @@ export function createTicketClient(deps: { api: AccountRequests }): TicketClient
     checkpoint: (id, cp) => call(ROUTES.matchCheckpoint, { id }, cp, null),
     submit: (id, s) => call(ROUTES.matchResult, { id }, s, ROUTES.matchResult.res, true),
     status: id => call(ROUTES.matchStatus, { id }, undefined, ROUTES.matchStatus.res),
+    publicId: (id, check) => call(ROUTES.matchPublicId, { id }, check, ROUTES.matchPublicId.res),
     register: reg => call(ROUTES.tournamentRegistration, {}, reg, ROUTES.tournamentRegistration.res),
     bracket: (req, opts) => call(ROUTES.tournamentBracket, {}, req, ROUTES.tournamentBracket.res, false, opts?.signal),
   };

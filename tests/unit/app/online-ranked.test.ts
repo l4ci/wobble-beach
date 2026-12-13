@@ -32,6 +32,7 @@ function fakeTickets(over: Partial<TicketClient> = {}) {
     checkpoint: vi.fn(() => Promise.resolve(ok(null, 204))),
     submit: vi.fn(() => Promise.resolve(ok({ status: 'pending' as const }, 202))),
     status: vi.fn(() => Promise.resolve(ok({ status: 'open' as const, verdict: { status: 'pending' as const } }))),
+    publicId: vi.fn(() => Promise.resolve(ok({ confirmed: false }))),
     register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
     bracket: vi.fn(() => Promise.resolve(ok({ bracketId: 'br-1', format: 'single' as const, players: 4 }))),
     ...over,

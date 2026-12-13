@@ -68,6 +68,18 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
   };
 }
 
+/**
+ * The log with the other side's public id kept only when it is `confirmed` (#2370): the hello id is that side's own claim, and only
+ * an id the server confirmed for the other seat's account may link its name in a replay. The own side's id is this device's own.
+ */
+export function withPeerPublicId(log: OnlineLog, confirmed: string | null): OnlineLog {
+  const peer = log.side === 0 ? 1 : 0, claim = log.cosmetics[peer].publicId;
+  if (claim === undefined || claim === confirmed) return log;
+  const cosmetics: OnlineLog['cosmetics'] = [{ ...log.cosmetics[0] }, { ...log.cosmetics[1] }];
+  delete cosmetics[peer].publicId;
+  return { ...log, cosmetics };
+}
+
 /** Convert only a normally settled duel; rebuild point marks from the confirmed input stream. */
 export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.build}-${log.seed}-${log.end.checksum}`, createdAt: 0 }): ReplayDoc | null {
   if (log.end.reason !== 'over') return null;
