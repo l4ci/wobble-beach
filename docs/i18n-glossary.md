@@ -88,7 +88,7 @@ Informal **tu**, concise verbs on buttons and playful, familiar gaming language.
 
 Informal **ty**, usually implied by the verb, with direct buttons and a friendly gaming voice. Use **mecz**, **wymiana** (rally), **zagrywka** (serve, reserved), **set**, **piłka meczowa**, **błąd**, **odbicie** (ball contact) and **atak** (smash). The default four-touch fault is **cztery odbicia**; custom rules can change the limit. Currency is **złoto**, the wardrobe is **Szatnia**, a quest is a **zadanie**, a tournament is a **turniej**, and an online room is a **pokój**. Keep the brand, technical codes and saved colour ids unchanged. Shouts stay upper case; adapt puns instead of copying German word order.
 
-Polish normally needs `one`, `few` and `many` for integer counts (and `other` for fractions). The current `{n|one|other}` formatter cannot express those distinctions. This catalogue keeps the existing two-slot syntax and uses count-neutral labels or unit abbreviations. Plural slots stay empty (`{n||}`) or hold no count noun. A future formatter extension should name the plural categories explicitly and retain the existing two-slot behaviour; it needs its own design and tests before translations depend on it.
+Polish integer counts use `{n|one|few|many}`: `1` selects `one`, `2–4` and `22–24` select `few`, and `0`, `5–21` and `25` select `many`, following `Intl.PluralRules`. Fill every slot, even when two forms share a spelling (for example `dzień|dni|dni`). The third slot also handles any category other than `one` and `few`; these messages count whole items and do not provide fractional forms. Existing `{n|one|other}` messages in the other languages retain their two-form behaviour.
 
 ### Turkish (tr)
 

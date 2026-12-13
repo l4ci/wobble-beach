@@ -160,12 +160,12 @@ const inviteCases: LibraryCase[] = [
   ], inviteMount(inviteView([]), { purist: true })),
   inviteCase('profile-invite-toast', 'reward toast', 'At the next signed-in visit after a payout, a toast says how many invitations paid gold; a tap opens the invite tab (the app opens it only in an idle menu). Purist suppresses the toast.', [
     { state: 'reward', selector: '#toast.show .achtoast .tt', text: () => t('referral.toast') },
-    { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 2 }) },
+    { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 5 }) },
     { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-item') },
   ], async fixture => {
     const [{ toast }, { referralRewardToast }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/screens/referral')]);
     const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', referral: inviteView([INVITE_ROWS.paid]) });
-    toast(referralRewardToast(2, () => { fixture.emit({ name: 'referrals.open' }); profile.reopen('invite'); }, () => true));
+    toast(referralRewardToast(5, () => { fixture.emit({ name: 'referrals.open' }); profile.reopen('invite'); }, () => true));
   }),
 ];
 
