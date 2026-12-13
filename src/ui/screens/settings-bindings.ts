@@ -27,11 +27,16 @@ export interface SettingsBindingsHandle {
   cancel(): void;
 }
 
+/** Where a capture listens for keys and focus loss. */
+export type BindingKeySource = Pick<Window, 'addEventListener' | 'removeEventListener'>;
+
 /**
  * `visible`: the editor is on screen (Settings open on the Input tab); pad events redraw only then.
  * `changed`: the table was replaced (the screen redraws what shows keys, e.g. the reaction hint).
+ * `keys`: the game captures on the global window (`globalThis`); the UI library passes one frame cell, so a capture there takes only the
+ * keys pressed inside that cell and the rest of the catalogue frame keeps its keyboard.
  */
-export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPorts, visible: () => boolean, changed: () => void): SettingsBindingsHandle {
+export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPorts, visible: () => boolean, changed: () => void, keys: BindingKeySource = globalThis): SettingsBindingsHandle {
   const model: BindingEditorModel = { set: 'wasd', bindings: ctx.session.bindings, pad: ctx.bindingPad.state(), phase: { kind: 'idle' } };
   /** Ends the running capture: key listener and pad capture. */
   let stopCapture: (() => void) | null = null;
@@ -70,12 +75,12 @@ export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPo
     if (swallowed.size === 0) releaseKeys();
   }
   /** Without focus no release arrives: forget the swallowed keys. */
-  function releaseKeys(): void { swallowed.clear(); removeEventListener('keyup', onKeyUp, true); removeEventListener('blur', releaseKeys); }
+  function releaseKeys(): void { swallowed.clear(); keys.removeEventListener('keyup', onKeyUp, true); keys.removeEventListener('blur', releaseKeys); }
   function onKeyDown(e: KeyboardEvent): void {
     e.preventDefault(); e.stopImmediatePropagation();
     // The Enter that opened the row may repeat; a repeat is never a choice, and its release belongs to the menu.
     if (e.repeat || !e.code) return;
-    if (swallowed.size === 0) { addEventListener('keyup', onKeyUp, true); addEventListener('blur', releaseKeys); }
+    if (swallowed.size === 0) { keys.addEventListener('keyup', onKeyUp, true); keys.addEventListener('blur', releaseKeys); }
     swallowed.add(e.code);
     if (e.code === 'Escape') { cancel(); return; }
     if (model.set !== 'pad') choose(e.code);
@@ -89,11 +94,11 @@ export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPo
       const stopPad = ctx.bindingPad.capture(index => choose(index), cancel);
       stopCapture = () => { stopPad(); stopKeys(); };
     } else stopCapture = stopKeys;
-    addEventListener('keydown', onKeyDown, true);
-    addEventListener('blur', cancel);
+    keys.addEventListener('keydown', onKeyDown, true);
+    keys.addEventListener('blur', cancel);
     setPhase({ kind: 'capture', action });
   }
-  function stopKeys(): void { removeEventListener('keydown', onKeyDown, true); removeEventListener('blur', cancel); }
+  function stopKeys(): void { keys.removeEventListener('keydown', onKeyDown, true); keys.removeEventListener('blur', cancel); }
   function endCapture(): void { const stop = stopCapture; stopCapture = null; stop?.(); }
 
   function choose(value: string | number): void {

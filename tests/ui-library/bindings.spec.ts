@@ -77,6 +77,25 @@ test('a row starts capture, Cancel returns focus to it, and the Gamepad tab show
   await expect(cell.locator('[data-focus-id="row:jump"] .keycap')).toHaveText('A');
 });
 
+// Each cell runs the production owner (#2268); its capture listens on its own cell, never the whole frame.
+test('keys keep working beside the capturing cells: Tab moves focus, Escape cancels only its own cell', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await navigateCase(page, 'settings-input-bindings', { frame: true, query: '&locale=en&verify=off' });
+  const cell = (state: string) => page.locator(`[data-state="${state}"]`);
+  await expect(cell('capture-key').locator('[role=status]')).toContainText('Press a key');
+  await expect(cell('capture-pad').locator('[role=status]')).toContainText('Press a button');
+  await cell('keyboard-focus').locator('[data-focus-id="row:jump"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(cell('keyboard-focus').locator('[data-focus-id="row:jump2"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(cell('keyboard-focus').locator('[role=status]')).toContainText('Press a key');
+  await page.keyboard.press('Escape');
+  await expect(cell('keyboard-focus').locator('[role=status]')).toBeEmpty();
+  await expect(cell('capture-key').locator('[role=status]')).toContainText('Press a key');
+  await expect(cell('capture-pad').locator('[role=status]')).toContainText('Press a button');
+  await expect(cell('capture-key').locator('.bind-warn')).toHaveCount(0);
+});
+
 test('Swap in the conflict state applies the previewed result', async ({ page }) => {
   await open(page, 'conflict', 'en', VIEWPORTS[0], false);
   const cell = page.locator('[data-state="conflict"]');
