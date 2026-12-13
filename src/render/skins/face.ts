@@ -1,5 +1,5 @@
 import type { FaceKind } from '../../game/faces';
-import type { EyeStyle, PartFrame } from './types';
+import type { EyeStyle, MouthCombo, PartFrame } from './types';
 
 /** The existing adapter provides the expression type for the eye renderers. */
 export type { FaceKind };
@@ -19,14 +19,14 @@ export const MOUTH_ANCHOR_Y = 12;
 
 /**
  * Upper mouth edge of the expression in part coordinates (origin mouth anchor) at distance x from the mouth centre.
- * Tusks hang exactly on this line; the shapes must match mouth() below.
+ * Tusks hang exactly on this line; the shapes must match mouth() below (noTeeth = the `noTeeth` combination).
  */
-export function mouthTopY(kind: FaceKind, x: number, fangs = false): number {
+export function mouthTopY(kind: FaceKind, x: number, noTeeth = false): number {
   const bow = (end: number, mid: number, hw: number) => { const t = (x + hw) / (2 * hw), u = t * (1 - t); return end + 2 * u * (mid - end); };
   switch (kind) {
     case 'neutral': return bow(14, 19, 5) - MOUTH_ANCHOR_Y;
     case 'lost': return bow(18, 13, 5) - MOUTH_ANCHOR_Y;
-    case 'jump': { const rx = fangs ? 6.5 : 3.2; return 16 - 4 * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) - MOUTH_ANCHOR_Y; }
+    case 'jump': { const rx = noTeeth ? 6.5 : 3.2; return 16 - 4 * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) - MOUTH_ANCHOR_Y; }
     case 'smash': return 14 - MOUTH_ANCHOR_Y;
     case 'cheer': return 12 - MOUTH_ANCHOR_Y;
   }
@@ -68,31 +68,19 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
   ctx.restore();
 }
 
-/**
- * Mouth parts (anchor mouth) replace the matching piece of the expression mouth, so nothing is doubled
- * or stacked: tongue replaces the cheer tongue, tusks replace the smash teeth,
- * parts in CLOSED_MOUTH (lollipop etc.) keep the mouth closed. Without a part every
- * expression stays unchanged.
- */
-const CLOSED_MOUTH: ReadonlySet<string> = new Set([
-  'lollipop',
-  'pipe',
-  'snorkel',
-]);
-
-function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
-  // The sparse piped smile replaces the mouth; open expression mouths would show through its icing.
-  if (worn === 'icingsmile') return;
-  if (worn !== undefined && CLOSED_MOUTH.has(worn) && kind !== 'lost') kind = 'neutral';
+/** Draws the expression mouth, combined with the worn mouth part as the part declares (`SkinPart.mouth`). */
+function mouth(ctx: Ctx, kind: FaceKind, ink: string, combo?: MouthCombo): void {
+  if (combo === 'hidden') return;
+  if (combo === 'closed' && kind !== 'lost') kind = 'neutral';
   switch (kind) {
     case 'neutral':
       ctx.beginPath(); ctx.moveTo(-5, 14); ctx.quadraticCurveTo(0, 19, 5, 14); line(ctx, ink, 2);
       break;
     case 'jump':
-      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.ellipse(0, 16, worn === 'fangs' ? 6.5 : 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.ellipse(0, 16, combo === 'noTeeth' ? 6.5 : 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
       break;
     case 'smash':
-      if (worn === 'fangs') { ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6); break; }
+      if (combo === 'noTeeth') { ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6); break; }
       ctx.fillStyle = TEETH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6);
       ctx.beginPath(); ctx.moveTo(-3, 14); ctx.lineTo(-3, 19); ctx.moveTo(3, 14); ctx.lineTo(3, 19); line(ctx, ink, 1);
       break;
@@ -101,7 +89,7 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
       break;
     case 'cheer':
       ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-7, 12); ctx.quadraticCurveTo(0, 24, 7, 12); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.4);
-      if (worn === 'tongue') break;
+      if (combo === 'noTongue') break;
       ctx.fillStyle = TONGUE; ctx.beginPath(); ctx.moveTo(-5, 17); ctx.quadraticCurveTo(0, 22, 5, 17); ctx.fill();
       break;
   }
@@ -110,9 +98,9 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
 /**
  * Face in the undeformed context at the eye-line anchor. The eyes look in screen direction
  * f.gaze; the head tilt f.rot is cancelled out for that. idx is not needed because the set
- * is symmetric and the anchor already holds the facing side. mouthPart is the part id in slot mouth.
+ * is symmetric and the anchor already holds the facing side. mouth is the combination the worn mouth part declares.
  */
-export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle, mouthPart?: string): void {
+export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle, mouthCombo?: MouthCombo): void {
   const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;
   ctx.save();
   ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
@@ -123,6 +111,6 @@ export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, e
       ctx.restore();
     }
   } else for (const s of [-1, 1]) eye(ctx, kind, s, gx, gy, f);
-  mouth(ctx, kind, f.palette.line, mouthPart);
+  mouth(ctx, kind, f.palette.line, mouthCombo);
   ctx.restore();
 }
