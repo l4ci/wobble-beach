@@ -71,6 +71,31 @@ docker compose -f deploy/docker-compose.yml exec api node dist/account-role.mjs 
 # Undo: same command with player; role changes revoke all sessions.
 ```
 
+## Parked match settlements
+
+PostgreSQL parks a ticket after 10 failed closing transactions caused by ticket errors (#2364). Requests and the sweep share the persistent counter. Lock conflicts and statement timeouts still retry without consuming this budget; connection, resource and shutdown faults still fail the sweep as a whole. A fault swallowed by a shadow savepoint is not a failed closing. These fault rules are unchanged.
+
+The transition logs one `sweep-gave-up` JSON line with `ticket`, `failures` and `code`, including when requests reach the limit without a sweep. Restarting does not emit it again. The ticket stays open with its evidence and pending result intact; it books no partial gold. Sweep selection excludes it, and requests that would write it receive 503 `cloud-unavailable`. Restart, expiry and a new canonical version do not trigger another attempt. The record goes away with its ticket during the existing account purge.
+
+Find parked tickets in the database even if the transition log has rotated (read-only):
+
+```sql
+SELECT id, settlement_failures, settlement_fault_code, settlement_parked_at
+FROM match_tickets
+WHERE settlement_parked_at IS NOT NULL
+ORDER BY settlement_parked_at, id;
+```
+
+`settlement_parked_at` is epoch milliseconds. Inspect the fault code and repair the underlying problem before releasing a specific ticket. Release is an explicit operator action, never an automatic response to restart:
+
+```sql
+UPDATE match_tickets
+SET settlement_failures = 0, settlement_fault_code = NULL, settlement_parked_at = NULL
+WHERE id = '<ticket-id>' AND status = 'open' AND settlement_parked_at IS NOT NULL;
+```
+
+The next due sweep or seat request uses the normal settlement transaction and its existing exactly-once receipts. Release does not itself settle, pay or discard the ticket. Inspect the result after that attempt. If the canonical version has changed, the existing version rule may void the released ticket instead of settling it. A failure while storing the counter logs `settlement-failure-record-failed` with the ticket and fault code, preserves the original error and leaves the ticket available for retry; restore database writes before relying on the retry bound. Older API images ignore parking, so keep traffic stopped if rolling back this behavior while parked tickets exist.
+
 ## Economy reconciliation report
 
 `economy-report` compares, per profile, the change in the account save since a baseline with the ledger rows the server has booked since: gold, XP, items (`inventory`, count of new items against purchases), `goldEarned` and `rewardLevel`. The comparison window starts with the first `--baseline` run; another `--baseline` run keeps every stored row and only adds new profiles. Commands in `/srv/wobble-beach/repo` (`node dist/economy-report.mjs [--baseline] [--json]`):
