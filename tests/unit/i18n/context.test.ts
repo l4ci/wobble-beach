@@ -12,8 +12,11 @@ const catalogues = Object.entries(import.meta.glob<Record<string, Record<string,
   '../../../src/i18n/lang/*/index.ts', { eager: true },
 )).map(([path, module]) => { const code = path.split('/').at(-2)!; return [code, module[code]] as const; });
 
-// Text a player sees: no tags, the longer plural form, no placeholders.
-const visible = (text: string): string => text.replace(/<[^>]*>/g, '').replace(/\{(\w+)\|([^{}|]*)\|([^{}|]*)\}/g, (_, _name: string, one: string, other: string) => one.length > other.length ? one : other).replace(/\{\w+\}/g, '');
+// Text a player sees: no tags, the longest plural form, no placeholders.
+// Plurals have two forms `{n|one|other}` or three `{n|one|few|many}` (see `fill` in src/i18n/index.ts).
+const visible = (text: string): string => text.replace(/<[^>]*>/g, '')
+  .replace(/\{\w+((?:\|[^{}|]*){2,3})\}/g, (_, forms: string) => forms.slice(1).split('|').reduce((a, b) => b.length > a.length ? b : a))
+  .replace(/\{\w+\}/g, '');
 const texts = (value: Msg | undefined): readonly string[] => typeof value === 'string' ? [value] : value ?? [];
 /** Smallest advisory length limit named in a context description, or undefined. */
 function lengthLimit(description: string): number | undefined {
@@ -25,7 +28,8 @@ function overLimit(code: string, catalogue: Record<string, Msg>, contexts: Recor
   return Object.entries(contexts).flatMap(([key, description]) => {
     const limit = lengthLimit(description);
     if (limit === undefined) return [];
-    const length = Math.max(0, ...texts(catalogue[key]).map(v => visible(v).length));
+    if (catalogue[key] === undefined) return [`${code} ${key}: missing value`];
+    const length = Math.max(...texts(catalogue[key]).map(v => visible(v).length));
     return length > limit ? [`${code} ${key}: limit ${limit}, current ${length}`] : [];
   });
 }
@@ -89,10 +93,24 @@ describe('context length limits in every language (warning only)', () => {
       list: 'List entries, max 5.', plain: 'A sentence without any limit.',
     })).toEqual(['xx long: limit 10, current 12', 'xx list: limit 5, current 12']);
   });
+  it('counts only the longest plural form, with two or three forms', () => {
+    const limit = { two: 'Label, under 12 characters.', three: 'Label, under 12 characters.' };
+    expect(overLimit('xx', { two: '{n} {n|Ziel|Zielen}', three: '{n} {n|gol|gole|goli}' }, limit)).toEqual([]);
+    expect(overLimit('xx', { two: 'Noch {n|ein Ziel|zehn Ziele}', three: 'Jeszcze {n|cel|cele|celów}' }, { two: 'Label, under 10 characters.', three: 'Label, under 10 characters.' }))
+      .toEqual(['xx two: limit 10, current 15', 'xx three: limit 10, current 13']);
+  });
+  it('reports a missing value', () => {
+    expect(overLimit('xx', {}, { gone: 'Label, under 10 characters.' })).toEqual(['xx gone: missing value']);
+  });
   it('lists the values over their advisory limit for all languages', () => {
     expect(catalogues.map(([code]) => code)).toEqual(expect.arrayContaining(['de', 'en']));
     const findings = catalogues.flatMap(([code, catalogue]) => overLimit(code, catalogue, context));
-    if (findings.length) console.warn(`[i18n] ${findings.length} values over their advisory length limit:\n${findings.join('\n')}`);
+    if (!findings.length) return;
+    const perLanguage = catalogues.map(([code]) => [code, findings.filter(f => f.startsWith(`${code} `)).length] as const)
+      .filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([code, count]) => `${code} ${count}`);
+    // One summary line on stderr: Vitest hides console output of passing tests, but not stderr writes.
+    process.stderr.write(`[i18n] ${findings.length} values over their advisory length limit (${perLanguage.join(', ')}); full list with --silent=false\n`);
+    console.warn(`[i18n] values over their advisory length limit:\n${findings.join('\n')}`);
   });
 });
 
