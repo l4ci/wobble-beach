@@ -1,6 +1,6 @@
 import { reconcileClaimGold } from '../profile/claim-reconciliation';
 import { DIFF } from '../config/difficulty';
-import { guestCloudHeld } from './account-root';
+import { AccountRepository } from './account-repository';
 import { KEYS } from './keys';
 import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
@@ -598,7 +598,7 @@ export class SyncingRepository implements LockableSaveRepository {
    * the push carries the union to every device. Stamp and hash proofs are the ordinary save path's.
    */
   private async saveUnion(server: SyncDoc, merged: ProfileStats, winner: ProfileStats): Promise<boolean> {
-    if (this.flow.suspended || guestCloudHeld(this.meta)) return false;
+    if (this.flow.suspended || AccountRepository.guestCloudHeld(this.meta)) return false;
     this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
     const parsed = parseDocKey(server.key);
     if (parsed?.kind !== 'stats') return false;
@@ -617,7 +617,7 @@ export class SyncingRepository implements LockableSaveRepository {
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
-    if (this.flow.suspended || guestCloudHeld(this.meta)) return false;
+    if (this.flow.suspended || AccountRepository.guestCloudHeld(this.meta)) return false;
     const current = local.raw;
     if (current === 'error') return false;
     const parsed = parseDocKey(doc.key);

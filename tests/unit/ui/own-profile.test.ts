@@ -44,13 +44,14 @@ describe('home profile pill (#2325 T4)', () => {
 });
 
 describe('own profile card leaderboard read (#2325 T4)', () => {
-  const ports = (signedIn: boolean, boardProfileId: string | null) => {
+  const ports = (signedIn: boolean, boardProfileId: string | null, options: { purist?: boolean; accountOff?: boolean; noReferral?: boolean } = {}) => {
     const refresh = vi.fn(() => Promise.resolve());
     const ctx = {
       router: { show: vi.fn() }, home: { to: vi.fn() },
       session: { profile: { id: 'p', name: 'Ada', skin: { id: 'blob', parts: [] }, color: 'orange', ball: 'beach' }, stats: { p: newProfileStats() } },
-      query: { features: { progression: true } }, actions: { showProfile: vi.fn(), showStats: vi.fn() },
-      account: { view: { session: signedIn ? { email: 'a@b.c' } : null } },
+      query: { features: { progression: !options.purist } }, actions: { showProfile: vi.fn(), showStats: vi.fn() },
+      account: { view: { enabled: !options.accountOff, session: signedIn ? { email: 'a@b.c' } : null } },
+      referrals: options.noReferral ? undefined : { view: () => ({ status: 'loading', reply: null }), refresh: async () => {} },
       board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: () => null },
       leaderboard: { view: () => ({ status: 'idle', reply: null }), refresh },
     } as unknown as OwnProfilePorts;
@@ -70,5 +71,35 @@ describe('own profile card leaderboard read (#2325 T4)', () => {
     const d = dom(), { ctx, refresh } = ports(true, 'p');
     mountOwnProfile(d.root, ctx).open();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+  it('offers signed-in players Invite friends and requests the invite tab with the card as opener', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    mountOwnProfile(d.root, ctx).open();
+    expect(d.get('me-invite').hidden).toBe(false);
+    d.get('me-invite').click();
+    expect(ctx.actions.showProfile).toHaveBeenCalledWith('card', 'invite');
+  });
+  it.each([
+    ['guest', false, {}],
+    ['Purist', true, { purist: true }],
+    ['account service off', true, { accountOff: true }],
+    ['referral service absent', true, { noReferral: true }],
+  ] as const)('hides Invite friends for %s and ignores activation', (_name, signedIn, options) => {
+    const d = dom(), { ctx } = ports(signedIn, 'p', options);
+    mountOwnProfile(d.root, ctx).open();
+    expect(d.get('me-invite').hidden).toBe(true);
+    d.get('me-invite').click();
+    expect(ctx.actions.showProfile).not.toHaveBeenCalled();
+  });
+  it('rejects a stale invite click after sign-out and hides the action on render', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    const screen = mountOwnProfile(d.root, ctx);
+    screen.open();
+    expect(d.get('me-invite').hidden).toBe(false);
+    Object.assign(ctx.account!.view, { session: null });
+    d.get('me-invite').click();
+    expect(ctx.actions.showProfile).not.toHaveBeenCalled();
+    screen.render();
+    expect(d.get('me-invite').hidden).toBe(true);
   });
 });

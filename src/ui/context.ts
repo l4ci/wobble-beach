@@ -17,6 +17,7 @@ import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
+import type { ProfileTab } from './screens/profile';
 import type { ItemSlot } from '../data/items';
 import type { CosmeticSet } from '../data/cosmetic-sets';
 import type { CareerPorts } from './screens/career-model';
@@ -125,7 +126,7 @@ export interface UiActions {
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
-  showProfile(from: ProfileFrom): void;
+  showProfile(from: ProfileFrom, tab?: ProfileTab): void;
   /** The own profile card (#2325 T4), opened by the home profile pill. */
   showOwnProfile(): void;
   /** Quests as a card view; Close returns to `from` and focuses `opener`. */
