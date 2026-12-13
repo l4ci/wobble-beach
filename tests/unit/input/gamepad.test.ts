@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sample } from '../../../src/input/sample';
 import { createGamepad } from '../../../src/input/gamepad';
-import { newPlayerInput, newReactionIntent, type InputHost } from '../../../src/input/types';
+import { newReactionIntent, newSourceInputs, type InputHost } from '../../../src/input/types';
 import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 
 afterEach(() => vi.useRealTimers());
@@ -28,10 +28,10 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
     bindings: () => bindings,
   } as unknown as InputHost;
   const bindings = opts.bindings ?? cloneBindings(DEFAULT_BINDINGS);
-  const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
+  const sources = newSourceInputs(), inputs = sources.gamepad;
   const reactions: [ReturnType<typeof newReactionIntent>, ReturnType<typeof newReactionIntent>] = [newReactionIntent(), newReactionIntent()];
   const onActive = vi.fn();
-  const g = createGamepad({ host, inputs, reactions }, () => pads as unknown as Gamepad[], onActive);
+  const g = createGamepad({ host, sources, reactions }, () => pads as unknown as Gamepad[], onActive);
   return { g, inputs, reactions, host, pauseGame, menuAction, padPress, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
 }
 

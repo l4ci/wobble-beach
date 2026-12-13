@@ -52,7 +52,7 @@ export function tiltAxis(angleDeg: number, neutralDeg: number, fullDeg = TILT_FU
 }
 
 export function createTilt(
-  core: Pick<InputCore, 'host' | 'inputs' | 'sources'>,
+  core: Pick<InputCore, 'host' | 'sources'>,
   source: TiltSource,
   onPermission: (s: TiltPermission) => void = () => {},
 ): TiltAdapter {
@@ -88,7 +88,7 @@ export function createTilt(
     lastPhase = phase;
     if (perm !== 'granted' || host.menuOpen()) return;
     for (let i = 0; i < 2; i++) {
-      if (!usesTilt(host.env, i)) { if (core.sources) inputs[i].axis = 0; continue; }
+      if (!usesTilt(host.env, i)) { inputs[i].axis = 0; continue; }
       inputs[i].axis = angle === null || neutral === null ? 0 : tiltAxis(angle, neutral, tiltFullDeg(host.tiltSensitivity()));
     }
   }
