@@ -1,4 +1,5 @@
 import { effectiveBotLevel } from '../game/weekly-event';
+import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
@@ -451,10 +452,21 @@ export function createProfileService(d: ProfileServiceDeps) {
     return previewRunningGame(st, side, match, S.pausedFrom);
   }
 
+  /** A verified finished win is a lower bound, as on the server; no second match settlement or reward. */
+  function recordVerifiedCareerWin(profileId: string, opponentId: string): boolean {
+    const p = profileById(profileId), index = careerIndex(opponentId);
+    if (!p || index < 0) return false;
+    const st = statsOf(p), step = Math.max(st.careerStep ?? 0, index + 1);
+    if (step === (st.careerStep ?? 0)) return false;
+    st.careerStep = step;
+    saveStatsOf(profileId);
+    return true;
+  }
+
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */
   function careerOf(): CareerContext | undefined {
     const o = careerMatch(S);
-    return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false } : {}) } : undefined;
+    return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false, careerProgress: false } : {}) } : undefined;
   }
 
   function recordProfileGame(winIdx: number, ms: MatchStats): void {
@@ -503,6 +515,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
     equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
-    trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
+    recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
 }

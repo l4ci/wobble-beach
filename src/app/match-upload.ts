@@ -1,4 +1,4 @@
-import type { MatchSubmission, MatchVerdict, TournamentRegistrationReply } from '@wobble/shared/protocol';
+import type { MatchSubmission, MatchVerdict, TournamentRegistrationReply, VerifiedResult } from '@wobble/shared/protocol';
 import type { InputLog } from '../sim/replay';
 import { encodeInputBody } from '../storage/input-body';
 import type { Reply } from './online/match-ticket';
@@ -9,7 +9,7 @@ import type { Reply } from './online/match-ticket';
  * - `booked`: the server accepted the log (200 accepted).
  * - `stored`: the server holds a log of this ticket and the verdict is still to come: 202 pending, or 409 `ticket-used`
  *   (an earlier send was stored). The seat and the queue read the ticket's status for the verdict; the local tickets read
- *   nothing more.
+ *   nothing more except for career tickets, whose queued status confirms progress.
  * - `transient`: the server never took the log: no reply (status 0, signed out included), busy (429) or failing (5xx). A
  *   later send may land: the seat and the local tickets hand it to the result queue, the queue keeps it.
  * - `final`: no later send can change it: a rejected verdict, void, expired, unjoined, not found, a bad reply or any other
@@ -42,3 +42,6 @@ export function registrationOutcome(r: Reply<TournamentRegistrationReply>): Regi
 export function matchSubmission(end: { frames: InputLog['frames']; checksum: number }): MatchSubmission {
   return { length: end.frames.length, body: encodeInputBody(end.frames), checksum: end.checksum >>> 0 };
 }
+
+/** Career tickets count only a completed win by the human seat, matching the server's career rule. */
+export const verifiedCareerWin = (result: VerifiedResult): boolean => result.winner === 0 && result.ending === undefined;
