@@ -1,8 +1,8 @@
-import { clipPlayerName } from '@wobble/shared/protocol';
+import { clipPlayerName, CUSTOM_KEYS, isCustomChoice } from '@wobble/shared/protocol';
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
 import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME, VIEW_ZOOM_MIN } from '../config/constants';
-import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
+import { CUSTOM_DEFAULT, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
 import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings } from '../config/bindings';
 import { validValue, validateBindings } from '../profile/bindings-rules';
@@ -118,7 +118,13 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
     out.playCounts[mode] = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : 0;
   }
   if (st.tourFormat === 'double' || st.tourFormat === 'single') out.tourFormat = st.tourFormat;
-  if (st.custom && typeof st.custom === 'object') out.custom = Object.assign({}, CUSTOM_DEFAULT, st.custom) as CustomRules;
+  if (st.custom && typeof st.custom === 'object') {
+    out.custom = { ...CUSTOM_DEFAULT };
+    if (typeof st.custom.on === 'boolean') out.custom.on = st.custom.on;
+    for (const k of CUSTOM_KEYS) {
+      if (isCustomChoice(k, st.custom[k])) (out.custom as Record<string, unknown>)[k] = st.custom[k];
+    }
+  }
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
   else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
   // legacy 2552: coopUseProfile === false assigns nothing, so coopProf keeps its default
