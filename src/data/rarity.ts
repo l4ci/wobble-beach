@@ -10,6 +10,11 @@ export const RARITIES = {
 } as const;
 export type Rarity = keyof typeof RARITIES;
 
+/** Minimum player level for a new purchase of each permanent rarity. */
+export const RARITY_LEVEL: Readonly<Record<Rarity, number>> = { pebble: 1, shell: 10, starfish: 20, pearl: 30 };
+
+const SEASONAL_IDS: ReadonlySet<string> = new Set(COSMETICS.filter(record => record.season !== undefined).flatMap(recordItemIds));
+
 /** Tier of every item id, from the records: a variant takes its own tier when the record names one, else its part's. */
 const RARITY_BY_ID = new Map<string, Rarity>(COSMETICS.flatMap(record => recordItemIds(record).flatMap(id => {
   const variant = id.split(':')[1];
@@ -20,6 +25,12 @@ const RARITY_BY_ID = new Map<string, Rarity>(COSMETICS.flatMap(record => recordI
 /** Pure metadata lookup by item id: no inventory migration or financial side effect. Unknown and unsold IDs have no rarity. */
 export function rarityOf(id: string): Rarity | null {
   return RARITY_BY_ID.get(id) ?? null;
+}
+
+/** Seasonal and unrated items have no purchase gate. Derive exemptions from records to avoid an items/rarity cycle. */
+export function gateLevelOf(id: string): number | null {
+  const rarity = rarityOf(id);
+  return rarity === null || SEASONAL_IDS.has(id) ? null : RARITY_LEVEL[rarity];
 }
 
 export type ColorTier = 1 | 2 | 3 | 4 | 5;
