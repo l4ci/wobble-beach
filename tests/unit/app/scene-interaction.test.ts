@@ -6,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { NET_X, NET_TOP } from '../../../src/config/constants';
 import type { Daytime } from '../../../src/data/daytime';
 import { postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
-import { hitTestScene } from '../../../src/fx/scene';
+import { hitTestBlob, hitTestMenuBall, hitTestSun, sceneHits } from '../../../src/fx/scene';
 
 vi.mock('../../../src/audio/sfx', async importOriginal => ({
   ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
@@ -14,7 +14,7 @@ vi.mock('../../../src/audio/sfx', async importOriginal => ({
 }));
 vi.mock('../../../src/fx/scene', async importOriginal => {
   const scene = await importOriginal<typeof import('../../../src/fx/scene')>();
-  return { ...scene, hitTestScene: vi.fn(scene.hitTestScene) };
+  return { ...scene, sceneHits: vi.fn(scene.sceneHits), hitTestSun: vi.fn(scene.hitTestSun), hitTestMenuBall: vi.fn(scene.hitTestMenuBall), hitTestBlob: vi.fn(scene.hitTestBlob) };
 });
 
 const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string; postVisible?: boolean } = {}) => {
@@ -85,11 +85,34 @@ describe('sceneClick', () => {
   it('one click runs one scene hit test for its secret and its effect (#2225)', () => {
     vi.mocked(postKnock).mockClear();
     const { s, secret } = mk();
-    vi.mocked(hitTestScene).mockClear();
+    vi.mocked(sceneHits).mockClear();
     s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
-    expect(hitTestScene).toHaveBeenCalledOnce();
+    expect(sceneHits).toHaveBeenCalledOnce();
     expect(secret).toHaveBeenCalledExactlyOnceWith('post');
     expect(postKnock).toHaveBeenCalledExactlyOnceWith();
+  });
+  it('the night sun secret and the menu reroll take no extra hit test (#2225 AC-2)', () => {
+    const fxState = createFxState(), secret = vi.fn(), rerollPicks = vi.fn(() => true);
+    const scene = createSceneInteraction({
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: true } as never, fxState, rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'night', purist: false },
+      match: { phase: 'play', ball: { x: 0, y: 0 } }, blobs: [], clouds: [], menuOpen: () => false, secret,
+    });
+    for (const f of [sceneHits, hitTestSun, hitTestMenuBall, hitTestBlob]) vi.mocked(f).mockClear();
+    scene.sceneClick(660, 110, { ground: false });
+    expect(secret).toHaveBeenCalledExactlyOnceWith('sun');
+    expect(fxState.sunFlash).toBe(0);
+    expect(sceneHits).toHaveBeenCalledOnce(); expect(hitTestSun).not.toHaveBeenCalled();   // only inside the one pass (module-internal calls bypass the spy)
+    const menu = createSceneInteraction({
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false },
+      match: { phase: 'menu', ball: { x: 0, y: 0 } }, blobs: [{ x: 300, y: 400 }], clouds: [],
+      menuOpen: () => true, secret, menuBallAt: () => ({ ball: { x: 100, y: 350 } }), rerollPicks,
+    });
+    for (const f of [sceneHits, hitTestSun, hitTestMenuBall, hitTestBlob]) vi.mocked(f).mockClear();
+    menu.sceneClick(400, 400 - 31, { ground: true, menu: true });
+    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
+    expect(sceneHits).toHaveBeenCalledOnce(); expect(hitTestMenuBall).not.toHaveBeenCalled(); expect(hitTestBlob).not.toHaveBeenCalled();
   });
   it('a click on the net post counts the secret "post"', () => {
     const { s, secret } = mk();

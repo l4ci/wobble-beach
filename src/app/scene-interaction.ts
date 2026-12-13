@@ -3,7 +3,6 @@ import type { FxFlags, Profile } from '../config/types';
 import type { Daytime } from '../data/daytime';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
-import { hitTestBlob, hitTestMenuBall, hitTestSun, type SceneHit } from '../fx/scene';
 import { sceneFx, sceneHit, type SceneFxEnv } from '../fx/scene-fx';
 import type { Cloud } from '../fx/clouds';
 import type { FxState } from '../fx/state';
@@ -48,21 +47,6 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
   /** Sun of the current time of day as a click target (undefined at night). */
   const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
   const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
-  function reroll(canvasX: number, canvasY: number): void {
-    const placement = d.menuBallAt?.(); if (!placement || !d.rerollPicks) return;
-    const t = placement.transform ?? d.view;
-    if (hitTestMenuBall((canvasX - t.ox) / t.s, (canvasY - t.oy) / t.s, placement.ball, BALL_R0)) { d.rerollPicks(['ball']); return; }
-    const [wx, wy] = world(canvasX, canvasY);
-    if (d.blobs[0] && hitTestBlob(wx, wy, { ...d.blobs[0], x: HOME_BLOB_X })) d.rerollPicks(['color']);   // the home shows the wobble in the middle (#1126)
-  }
-  function countSecret(wx: number, wy: number, sun: { x: number; y: number } | undefined, env: SceneFxEnv, hit: SceneHit | null): void {
-    if (!d.session.profile || d.menuOpen()) return;
-    // legacy: the old test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check:
-    // at night the effects skip the sun, but the secret still counts the legacy sun position
-    const target = !sun && d.fx.sun && hitTestSun(wx, wy, undefined, d.view.y0) ? 'sun' : hit?.target;
-    if (!target || (target === 'ball' && env.menuBall)) return;   // the resting menu ball is no dead ball
-    d.secret(target === 'ball' ? 'deadball' : target);   // the net post's knock sound comes from sceneFx
-  }
   function fxEnv(sun: { x: number; y: number } | undefined, pointerType: string): SceneFxEnv {
     const placement = d.menuBallAt?.(), transform = placement?.transform ?? d.view;
     // The home prop has its own stationary transform, including its smaller scale (#1126).
@@ -73,18 +57,22 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
     } : undefined;
     // Home draws only blob 0, centred; other menus and matches keep their existing targets.
     const blobs = placement ? d.blobs.slice(0, 1).map(b => ({ ...b, x: HOME_BLOB_X })) : d.blobs;
-    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+    // legacy: the old secret test `sunHit() !== null` was always true (undefined, never null); behaviour stays, hence no night check:
+    // at night the effects skip the sun, but the secret still counts the legacy sun spot
+    return { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, secretSun: !sun && d.fx.sun, postVisible: d.postVisible?.(), netTop: d.netTop?.(), menuBall, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
       visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
         ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
       phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs, clouds: d.clouds };
   }
   return {
     sceneClick(canvasX, canvasY, { ground, pointerType = 'mouse', menu = false }) {
-      if (menu) reroll(canvasX, canvasY);
-      const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
-      const env = fxEnv(sun, pointerType), hit = sceneHit(d.fxState, env, wx, wy);
-      if (!menu) countSecret(wx, wy, sun, env, hit);
-      sceneFx(d.fxState, d.rng, env, wx, wy, ground, hit);
+      const [wx, wy] = world(canvasX, canvasY);
+      const env = fxEnv(sunHit(), pointerType), hits = sceneHit(d.fxState, env, wx, wy);
+      if (menu) {
+        // Home shows only blob 0, in the middle (#1126), and `env.blobs` matches it whenever the menu ball shows.
+        if (env.menuBall && d.rerollPicks) { if (hits.menuBall) d.rerollPicks(['ball']); else if (hits.blob) d.rerollPicks(['color']); }
+      } else if (hits.secret && d.session.profile && !d.menuOpen()) d.secret(hits.secret === 'ball' ? 'deadball' : hits.secret);   // the net post's knock sound comes from sceneFx
+      sceneFx(d.fxState, d.rng, env, wx, wy, ground, hits);
     },
   };
 }

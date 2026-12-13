@@ -5,7 +5,7 @@ import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
 import { GIMMICKS } from './gimmicks/table';
 import type { GimmickClick, GimmickDef, GimmickType } from './gimmicks/types';
-import { hitTestBlob, hitTestScene, type SceneEnv, type SceneHit } from './scene';
+import { sceneHits, type SceneEnv, type SceneHits } from './scene';
 import { rnd, type FxState } from './state';
 
 export interface SceneFxEnv {
@@ -20,6 +20,7 @@ export interface SceneFxEnv {
   postVisible?: boolean;
   netTop?: number;
   menuBall?: SceneEnv['menuBall'];
+  secretSun?: boolean;
   phase: string;
   ball: { x: number; y: number };
   ballR: number;
@@ -27,9 +28,10 @@ export interface SceneFxEnv {
   clouds: readonly Cloud[];
 }
 
-/** The scene hit test for one click: the targets that take the click before any gimmick, cloud or ground effect. */
-export function sceneHit(st: FxState, env: SceneFxEnv, wx: number, wy: number): SceneHit | null {
-  return hitTestScene(wx, wy, { sunOn: env.fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+/** The scene hit test for one click (`sceneHits`), over the gimmicks in `st`. */
+export function sceneHit(st: FxState, env: SceneFxEnv, wx: number, wy: number): SceneHits {
+  return sceneHits(wx, wy, { sunOn: env.fx.sun, sunPos: env.sunPos, secretSun: env.secretSun, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, blobs: env.blobs,
+    viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
 }
 
 /** True when a live gimmick took the click: its kind's `onClick` from the gimmick table, in list order, thin targets last. */
@@ -43,19 +45,20 @@ function clickGimmicks(st: FxState, c: GimmickClick): boolean {
   return false;
 }
 
-// Click effects in the scene: sand puffs, water splashes; purely cosmetic. `hit` is the click's scene hit test, when the caller already ran it.
-export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean, hit: SceneHit | null = sceneHit(st, env, wx, wy)): void {
+// Click effects in the scene: sand puffs, water splashes; purely cosmetic. `hits` is the click's scene hit test, when the caller already ran it.
+export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean, hits: SceneHits = sceneHit(st, env, wx, wy)): void {
   const { fx } = env;
   const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
   const touch = env.pointerType === 'touch';
   // Sun, visible net post (sceneClick counts the achievement), dead ball / turtle / fish: own click targets, no sand/water effect over them
+  const hit = hits.effect;
   if (hit) {
     if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
     else if (hit.target === 'post') postKnock();
     return;
   }
   // Blobs and outer posts: no click-through to sand/water
-  if (env.blobs.some(b => hitTestBlob(wx, wy, b))) return;
+  if (hits.blob) return;
   if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
   // Pennants on the outer posts
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
