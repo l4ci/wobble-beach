@@ -502,6 +502,30 @@ export const canvasPatterns: LibraryCase = {
   },
 };
 
+/** The three set cards whose body patterns match the game (#2251, #2291). */
+export const canvasSetThumbnails: LibraryCase = {
+  ...decl('canvas-set-thumbnails'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · patterned set thumbnails', group: 'Canvas',
+  description: 'Leprechaun, Easter bunny and Gingerbread set thumbnails at their native 64px card size and at 128px for inspection. Each uses the production set renderer, including its body pattern, wearables and set ball.',
+  sources: [{ file: 'src/render/skins/thumbnail.ts', symbol: 'drawSetThumb' }, { file: 'src/render/skins/figure.ts', symbol: 'drawFigure' }],
+  owners: ['blob'], capabilities: 'Canonical set renderer and loadouts; neutral pose.',
+  expectations: ['leprechaun', 'easterbunny', 'gingerbread'].map(state => ({ state, selector: `canvas[data-set="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawSetThumb }, { cosmeticSetById }, { PALETTES }, { loadSkinParts }, { setLoadoutIds }] = await Promise.all([
+      import('../../../src/render/skins/thumbnail'), import('../../../src/data/cosmetic-sets'), import('../../../src/data/colors'),
+      import('../../../src/render/skins/registry'), import('../../../src/profile/cosmetic-sets'),
+    ]);
+    const sets = ['leprechaun', 'easterbunny', 'gingerbread'].map(id => cosmeticSetById(id)!);
+    await loadSkinParts(sets.map(set => ({ id: 'bumps', parts: setLoadoutIds(set).parts })));
+    const grid = sheet('Set thumbnails · card size and detail');
+    for (const set of sets) for (const size of [64, 128]) {
+      const { canvas, paint } = figure(grid, 'set', `${set.id} · ${size}px`, size, size);
+      canvas.dataset.set = set.id;
+      drawSetThumb(paint, size, set.items, PALETTES.Orange);
+      drawn(canvas);
+    }
+  },
+};
+
 const BEARD_PARTS = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 const BEARD_SIZES = ['beard-thumbnail', 'beard-court', 'beard-large'] as const;
 async function mountBeards(parts: readonly string[], title: string) {
@@ -697,7 +721,7 @@ export const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

@@ -1,12 +1,10 @@
 import { drawBall } from '../ball';
 import { BALL_STYLES } from '../ball-styles';
-import { drawSnowTexture } from '../snow';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
 import { PALETTES, type Palette } from '../../data/colors';
 import { itemById } from '../../data/items';
-import { drawPartPass, PART_ORDER } from './part-pass';
-import { buildBodyPath } from './body';
-import { drawFace, frontEyeCenter } from './face';
+import { drawFigure } from './figure';
+import { frontEyeCenter } from './face';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem, resolveSkin } from './registry';
@@ -44,13 +42,9 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   const k = size / windowSize;
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-cx, -cy);
-  const body = { g: NEUTRAL, shape: headShape, x: 0, y: 0 };
-  if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
-  buildBodyPath(ctx, NEUTRAL, headShape);
-  ctx.fillStyle = palette.base; ctx.fill();
-  ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-  drawFace(ctx, frames['eye-line'], 'neutral', 0, eyesForItem(itemId), part?.anchor === 'mouth' ? part.id : undefined);
-  if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
+  drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames,
+    skin: { headShape, parts: part ? [part] : [], eyes: eyesForItem(itemId) }, face: 'neutral', idx: 0,
+    bodyStyle: { kind: 'flat', space: 'neutral' } });
   ctx.restore();
 }
 
@@ -70,16 +64,13 @@ export function drawSetThumb(ctx: CanvasRenderingContext2D, size: number, itemId
   }
   // Leave the lower-right corner clear for the set ball, without changing wearable-only crops.
   if (loadout.ball) x1 += 32;
-  const k = size / Math.max(x1 - x0, y1 - y0), body = { g: NEUTRAL, shape: skin.headShape, x: 0, y: 0 };
+  const k = size / Math.max(x1 - x0, y1 - y0);
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-  for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
-  buildBodyPath(ctx, NEUTRAL, skin.headShape);
-  ctx.fillStyle = palette.base; ctx.fill();
-  if (loadout.color && palette.material === 'snow') { ctx.save(); ctx.clip(); drawSnowTexture(ctx); ctx.restore(); }
-  ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-  drawFace(ctx, frames['eye-line'], 'neutral', 0, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.id);
-  for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
+  // The three holiday pattern previews are intentional; other set bodies retain their approved flat paint.
+  const patterned = loadout.color && ['clover', 'easteregg', 'gingerbread'].includes(palette.pattern ?? '');
+  drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames, skin, face: 'neutral', idx: 0,
+    bodyStyle: patterned ? { kind: 'shaded' } : { kind: 'flat', space: 'neutral', snow: !!loadout.color && palette.material === 'snow' } });
   ctx.restore();
   if (loadout.ball) {
     drawBall(ctx, { x: size * 54 / 64, y: size * 54 / 64, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, size / 8, null, BALL_STYLES[loadout.ball]);
