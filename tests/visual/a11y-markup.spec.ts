@@ -4,6 +4,7 @@ import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
 import { expectBooted } from './wait-for-state';
+import { focusMark } from '../support/focus-mark';
 
 // Accessibility markup of the production build (#831, #833, #836, #837, #839, #841). No pixels are compared.
 const BUILD = '/dist/index.html';
@@ -71,21 +72,72 @@ test('the match canvas is an image with a name and zoom is locked while it is th
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', /viewport-fit=cover/);
 });
 
-test('keyboard focus ring on a card control reaches 3:1 against the card (#835) @desktop', async ({ page }) => {
+/** Keyboard focus on one control: its border (or a tab's inner edge) before and with focus, its outline and its own fill. */
+async function focusLook(page: Page, selector: string): Promise<{ outline: string; rest: string; focused: string; fill: string; token: string }> {
+  return page.evaluate(sel => {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el) throw new Error(`no control ${sel}`);
+    const tab = el.getAttribute('role') === 'tab', edgeOf = el.classList.contains('inv-main') ? el.parentElement! : el;
+    const edge = (): string => tab ? (getComputedStyle(el).boxShadow.match(/rgba?\([^)]+\)/)?.[0] ?? 'none') : getComputedStyle(edgeOf).borderTopColor;
+    if (document.activeElement === el) el.blur();
+    const rest = tab ? getComputedStyle(el.parentElement!).borderTopColor : edge();
+    el.focus();
+    return { outline: getComputedStyle(el).outlineStyle, rest, focused: edge(), fill: getComputedStyle(edgeOf).backgroundColor,
+      token: getComputedStyle(document.documentElement).getPropertyValue('--focus').trim() };
+  }, selector);
+}
+
+const hex = (css: string): string => '#' + parseColor(css).map(v => v.toString(16).padStart(2, '0')).join('');
+
+/** One focus colour on the control's own border, no outline ring, 3:1 against the unfocused border and a plain own fill (#2321, #835). */
+function expectFocusEdge(look: Awaited<ReturnType<typeof focusLook>>, name: string): void {
+  expect(look.outline, `${name}: no outline ring`).toBe('none');
+  expect(hex(look.focused), `${name}: border in the focus colour`).toBe(look.token);
+  expect(contrast(parseColor(look.focused), parseColor(look.rest)), `${name}: against the unfocused border`).toBeGreaterThanOrEqual(3);
+  if (!look.fill.startsWith('rgba') || !/,\s*0\)$/.test(look.fill)) expect(contrast(parseColor(look.focused), parseColor(look.fill)), `${name}: against its own fill`).toBeGreaterThanOrEqual(3);
+}
+
+test('keyboard focus recolours the border of card controls in one focus colour (#2321 #835) @desktop', async ({ page }) => {
   await home(page);
   await page.click('#settings-button');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await page.click('#settings-tab-input'); // the first chip lives on the Input tab
+  // A click picks a chip but adds no focus mark (AC-6).
+  const picked = page.locator('#m-settings .chip:not(.on)').first();
+  await picked.click();
+  expect(await focusMark(picked), 'click: no focus mark').toBe('none');
   // A key press first, so a script focus counts as keyboard focus (:focus-visible); Safari's Tab skips buttons by default.
   await page.keyboard.press('Tab');
-  await page.evaluate(() => document.querySelector<HTMLElement>('#m-settings .chip')!.focus());
-  const ring = await page.evaluate(() => {
-    const el = document.activeElement as HTMLElement, s = getComputedStyle(el);
-    return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, card: getComputedStyle(el.closest('.cv')!).backgroundColor };
+  for (const sel of ['#m-settings .chip:not(.on)', '#m-settings [role=tab][aria-selected=false]', '#m-settings .pclose'])
+    expectFocusEdge(await focusLook(page, sel), sel);
+  await page.click('#settings-tab-general');
+  await page.keyboard.press('Tab');
+  expectFocusEdge(await focusLook(page, '#settings-credits'), 'button');
+  // A text link has no border: it keeps a visible outline (AC-5).
+  await page.click('#settings-credits');
+  await page.keyboard.press('Tab');
+  const link = await page.evaluate(() => { const a = document.querySelector<HTMLElement>('#m-credits a[href]')!; a.focus(); return getComputedStyle(a).outlineStyle; });
+  expect(link).toBe('solid');
+});
+
+test('home and wardrobe: focus recolours the border, a worn tile keeps its halo (#2321) @desktop', async ({ page }) => {
+  await home(page);
+  // A key press first, so a script focus counts as keyboard focus.
+  await page.keyboard.press('Tab');
+  expectFocusEdge(await focusLook(page, '#m-profile1'), 'profile pill');
+  expectFocusEdge(await focusLook(page, '#m-playbig'), 'play button');
+  await page.click('#m-inv1');
+  // The Balls tab holds a worn tile. A DOM click: a pointer click on the tab timed out under the frozen clock.
+  await page.locator('[data-chip="ball"]').evaluate(b => (b as HTMLElement).click());
+  await expect(page.locator('#inv-grid .inv-tile.on')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  expectFocusEdge(await focusLook(page, '#inv-grid .inv-tile:not(.on,.picked) > .inv-main'), 'wardrobe tile');
+  const worn = await page.evaluate(() => {
+    const b = document.querySelector<HTMLElement>('#inv-grid .inv-tile.on > .inv-main')!; b.focus();
+    const t = getComputedStyle(b.parentElement!); return { border: t.borderTopColor, halo: t.boxShadow };
   });
-  expect(ring.style).toBe('solid');
-  expect(ring.width).toBeGreaterThanOrEqual(3);
-  expect(contrast(parseColor(ring.color), parseColor(ring.card))).toBeGreaterThanOrEqual(3);
+  expect(hex(worn.border), 'worn tile with focus: focus border').toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--focus').trim()));
+  expect(worn.halo, 'worn tile with focus: blue halo stays').toContain('rgb(39, 117, 214)');
 });
 
 test('onboarding: one visible h1 and a named dialog on every view (#891 #933) @desktop @mobile', async ({ page }) => {

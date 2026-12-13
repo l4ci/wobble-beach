@@ -53,7 +53,7 @@ export const caseDecls = [
   kase('wardrobe-snowman-owned', 'snow-marker', 'snowman-owned'),
   kase('wardrobe-snowman-hidden', 'snowman-hidden'),
   kase('wardrobe-colors', ...COLORS.map(colorTierState)),
-  kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random'),
+  kase('wardrobe-tile-states', 'tile-worn', 'tile-owned', 'tile-locked', 'tile-random', 'tile-focus', 'tile-worn-focus'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),

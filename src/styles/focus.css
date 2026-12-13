@@ -1,0 +1,17 @@
+/* Focus (#2321): a bordered control shows keyboard and pad focus by recolouring its own border to --focus, with no extra
+   ring. Magenta is 3.5:1 on the ink border, 4.3:1 on white and 3.4:1 on sand (maintainer decision on #2321: AC-4 is measured
+   against the ink border and the control's own fill, not the sky behind). It differs from the blue of worn and picked
+   tiles, the sun of the active tab and primary button, and the error red. The triggers stay as before: :focus-visible,
+   the menu keyboard and pad (#menu.kb, also for the tournament overlay #tour), and the catalog's .focus helper; a click or tap adds no mark. Controls without a
+   border (text links, the home dock buttons, the quick bar, range sliders, colour swatches) keep their outline. The generic menu outlines in
+   screens/match-setup.css skip this list: keep both lists the same. */
+#menu :where(.btn,.actions button,.chip,.dd-btn,.swt,.helpbtn,.pclose,.gold-chip,.pfpill,.home-icon,.home-quick button,.home-go,.modebtn,.mode-career,.ach-claim,.bind-row,.dzbox .row button,.event-foot button,.weekend-bonus,#weekly-event-toggle,.osurl :is(input,button),select,input:not([type=range],[type=checkbox],[type=radio]),.tabrow [role=tab],.inv-main):is(:focus-visible,.focus),
+#menu.kb :where(.btn,.actions button,.chip,.dd-btn,.swt,.helpbtn,.pclose,.gold-chip,.pfpill,.home-icon,.home-quick button,.home-go,.modebtn,.mode-career,.ach-claim,.bind-row,.dzbox .row button,.event-foot button,.weekend-bonus,#weekly-event-toggle,.osurl :is(input,button),select,input:not([type=range],[type=checkbox],[type=radio]),.tabrow [role=tab],.inv-main):focus,
+body:has(#menu.kb) #tour :where(.btn,.actions button,.chip,.dd-btn,.swt,.helpbtn,.pclose,.gold-chip,.pfpill,.home-icon,.home-quick button,.home-go,.modebtn,.mode-career,.ach-claim,.bind-row,.dzbox .row button,.event-foot button,.weekend-bonus,#weekly-event-toggle,.osurl :is(input,button),select,input:not([type=range],[type=checkbox],[type=radio]),.tabrow [role=tab],.inv-main):focus,
+:is(#app-controls > button,#offline-indicator):focus-visible,body:has(#menu.kb) :is(#app-controls > button,#offline-indicator):focus,
+#start-wait-cancel:focus{outline:none;border-color:var(--focus)}
+/* A tab has no border of its own inside the tab row: the focused tab draws its edge on the inside. */
+#menu .tabrow [role=tab]:is(:focus-visible,.focus),#menu.kb .tabrow [role=tab]:focus{box-shadow:inset 0 0 0 var(--edge-w) var(--focus)}
+/* A wardrobe tile wears the border; its button inside takes the focus. Worn and picked keep their blue halo, so a worn tile
+   with focus shows both. */
+.inv-tile:has(> .inv-main:is(:focus-visible,.focus)),#menu.kb .inv-tile:has(> .inv-main:focus){border-color:var(--focus)}

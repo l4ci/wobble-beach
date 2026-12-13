@@ -95,7 +95,7 @@ test('the long list stays inside a phone in landscape and scrolls', async ({ pag
 test('every declared state verifies with verification on', async ({ page }) => {
   await open(page, '1280x800', true);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  await expect(page.locator('[data-status="pass"]')).toHaveCount(8);
+  await expect(page.locator('[data-status="pass"]')).toHaveCount(9);
 });
 
 test('the closed control is 32px high and draws the select chevron from the shared property', async ({ page }) => {

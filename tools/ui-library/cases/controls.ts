@@ -214,8 +214,8 @@ export const controls: LibraryCase[] = [
   },
   {
     ...decl('dropdown'), group: 'Controls', presentation: 'atom', atomLayout: 'single-sheet', owners: ['m-settings'],
-    title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label / with icons',
-    description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler. With an icon per option (#1204) the closed control shows icon, name and chevron, and every row shows icon and name; the current row carries a check. Text-only options render as before.',
+    title: 'Dropdown · 32px closed / open / selected / disabled / long list / long label / with icons / focus',
+    description: 'Real dropdown() from the production factory and controls.css, one per state. The closed control is 32px high (--ctl-h) and draws the select chevron (--select-chevron). The open states are driven through the production click handler; Enter, Space, arrows, Home, End, typing, Escape and Tab run through the production key handler. With an icon per option (#1204) the closed control shows icon, name and chevron, and every row shows icon and name; the current row carries a check. Text-only options render as before. Focus uses the stylesheet’s `.focus` helper: the border takes the magenta focus colour, no ring (#2321).',
     sources: [{ file: 'src/ui/components/dropdown.ts', symbol: 'dropdown', selector: '.dd-btn' }],
 
     capabilities: 'Native button focus and pointer; select-only combobox (role="combobox", aria-expanded, aria-activedescendant) with a role="listbox" popup that is fixed to the viewport and scrolls in the room left.',
@@ -228,6 +228,7 @@ export const controls: LibraryCase[] = [
       { state: 'long-label', selector: '[data-state="long-label"] .dd-btn .dd-val', act: closeDropdowns },
       { state: 'with-icons', selector: '[data-state="with-icons"] .dd.dd-icons .dd-btn .dd-val .dd-ic[data-icon="device:gamepad"] svg', act: closeDropdowns },
       { state: 'with-icons-open', selector: '[data-state="with-icons-open"] .dd-btn[aria-expanded="true"]', also: '[data-state="with-icons-open"] .dd-list:not([hidden]) [role="option"][aria-selected="true"] .dd-check:not([hidden])', act: () => { closeDropdowns(); openDropdown('with-icons-open'); } },
+      { state: 'focus', selector: '[data-state="focus"] .dd-btn.focus[aria-expanded="false"]', act: closeDropdowns },
     ],
     async mount({ card, emit }) {
       const { dropdown } = await import('../../../src/ui/components/dropdown');
@@ -239,24 +240,25 @@ export const controls: LibraryCase[] = [
       const long = Array.from({ length: 30 }, (_, i) => ({ value: `o${i}`, label: `Option ${i + 1}` }));
       const longLabels = [{ value: 'a', label: 'Ein sehr langer Name, der nicht in die Auswahl passt und gekürzt werden muss' }, ...short];
       const withIcons: DropdownOption<string>[] = (['keyboard', 'gamepad', 'touch', 'mouse', 'tilt'] as const).map(d => ({ value: d, label: { keyboard: 'Tastatur', gamepad: 'Gamepad', touch: 'Touch', mouse: 'Maus', tilt: 'Neigen' }[d], icon: { id: `device:${d}`, registry: devices } }));
-      const add = (state: string, options: DropdownOption<string>[], value: string, disabled = false): void => {
+      const add = (state: string, options: DropdownOption<string>[], value: string, disabled = false, helper = ''): void => {
         const cell = document.createElement('div'); cell.dataset.state = state;
         Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', maxWidth: '260px' });
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
         const host = document.createElement('div');
         const draw = (v: string): void => { dropdown(host, options, v, next => { emit({ name: 'dropdown.pick', value: next }); v = next; }, { ariaLabel: state, disabled }); };
         draw(value);
+        if (helper) host.querySelector('.dd-btn')!.classList.add(helper);
         cell.append(host, label); grid.append(cell);
       };
       add('closed', short, 'de'); add('open', short, 'en'); add('selected', short, 'de'); add('disabled', short, 'en', true);
       add('long-list', long, 'o3'); add('long-label', longLabels, 'a');
-      add('with-icons', withIcons, 'gamepad'); add('with-icons-open', withIcons, 'touch');
+      add('with-icons', withIcons, 'gamepad'); add('with-icons-open', withIcons, 'touch'); add('focus', short, 'de', false, 'focus');
     },
   },
   {
     ...decl('controls-compact'), group: 'Controls', presentation: 'atom', owners: ['m-settings', 'm-profile'], cellHeight: 360,
-    title: 'Compact controls · every control 32px, 8px gaps (#1114)',
-    description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target.',
+    title: 'Compact controls · every control 32px, 8px gaps (#1114) · focus (#2321)',
+    description: 'Button, primary, danger, disabled, chip, tab row, switch, help button, range, swatch, ball chip, number input and a long German label, drawn by the production factories and controls.css. Each is 32px high; the painted box is the touch target. The focus row puts the stylesheet’s `.focus` helper on a button, a primary button, a chip, a selected chip, a text input, the help button and the close X: each border takes the one magenta focus colour, with no ring.',
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }, { file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }, { file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow' }],
 
     capabilities: 'Native browser keyboard and pointer.',
@@ -269,6 +271,7 @@ export const controls: LibraryCase[] = [
       { state: 'long-label', selector: '[data-state="long-label"] .btn', text: 'Einstellungen' },
       { state: 'select', selector: '[data-state="select"] select' }, { state: 'select-focus', selector: '[data-state="select-focus"] select.focus' },
       { state: 'select-long', selector: '[data-state="select-long"] select' }, { state: 'select-320', selector: '[data-state="select-320"] select' },
+      ...['.btn.focus:not(.primary)', '.btn.primary.focus', '.chip.focus:not(.on)', '.chip.on.focus', 'input[type="text"].focus', '.helpbtn.focus', '.pclose.focus'].map(sel => ({ state: 'focus', selector: `[data-state="focus"] ${sel}` })),
     ],
     async mount({ card }) {
       const [{ chips }, { toggleSwitch }, { tabRow }, { mountRangeNumber }] = await Promise.all([
@@ -283,6 +286,12 @@ export const controls: LibraryCase[] = [
       };
       const markup = (host: HTMLElement, html: string): void => { host.innerHTML = html; };
       cell('buttons', host => markup(host, '<button class="btn" type="button">Button</button><button class="btn primary" type="button">Primary</button><button class="btn danger" type="button">Danger</button><button class="btn" type="button" disabled>Disabled</button>'));
+      cell('focus', host => {
+        markup(host, '<button class="btn focus" type="button">Button</button><button class="btn primary focus" type="button">Primary</button><input class="focus" type="text" aria-label="Name" value="Wobbler" size="10"><button class="helpbtn focus" type="button" aria-label="Hilfe">?</button><button class="pclose focus" type="button" aria-label="Schließen" style="position:static">Schließen</button>');
+        const group = document.createElement('div'); group.className = 'chips'; host.append(group);
+        chips(group, [{ value: 1, label: 'Eins' }, { value: 2, label: 'Zwei' }], 2, () => {});
+        for (const chip of group.querySelectorAll('.chip')) chip.classList.add('focus');
+      });
       cell('chips', host => { const group = document.createElement('div'); group.className = 'chips'; host.append(group); chips(group, [{ value: 1, label: 'Eins' }, { value: 2, label: 'Zwei' }, { value: 3, label: 'Drei' }], 2, () => {}); });
       cell('tabs', host => { const row = document.createElement('div'); host.append(row); tabRow(row, [{ id: 'a', label: 'Profil' }, { id: 'b', label: 'Konto' }], 'a', () => {}); });
       cell('switch', host => { for (const on of [true, false]) { const slot = document.createElement('span'); host.append(slot); toggleSwitch(slot, on, () => {}); } });

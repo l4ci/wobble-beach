@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
 import { openPlay } from './menu-entry';
+import { focusMark } from '../support/focus-mark';
 
 type PadWindow = Window & { menuPad: { connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] } };
 async function boot(page: Page) {
@@ -52,7 +53,7 @@ test('B in settings returns to the main menu @desktop', async ({ page }) => {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-playbig')).toBeVisible();
   await expect(page.locator('#settings-button')).toBeFocused();
-  await expect(page.locator('#settings-button')).toHaveCSS('outline-style', 'solid');
+  expect(await focusMark(page.locator('#settings-button'))).toBe('edge');
 });
 
 test('zoom bar (#1559): pad left/right step the slider, B cancels back to Settings without saving @desktop', async ({ page }) => {
@@ -186,7 +187,7 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
   await expect(page.locator('#t-go')).toBeEnabled();
   await tap(page, 13);
   await expect(page.locator('#t-go')).toBeFocused();
-  await expect(page.locator('#t-go')).not.toHaveCSS('outline-style', 'none');
+  expect(await focusMark(page.locator('#t-go'))).toBe('edge');
   await tap(page, 0);
   await expect(page.locator('#tour')).toHaveClass(/\bhidden\b/);
 });
