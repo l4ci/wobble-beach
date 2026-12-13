@@ -1,5 +1,14 @@
+import { createSessionFacade } from '../../../src/app/session-facade';
+import { createLocalTickets } from '../../../src/app/local-tickets';
+import { createServerEconomy } from '../../../src/app/server-economy';
+import type { TicketClient, Reply } from '../../../src/app/online/match-ticket';
+import type { MatchVerdict } from '@wobble/shared/protocol';
+import { careerIndex } from '../../../src/data/career';
+import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
+import { selectCareer } from '../../../src/game/career';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { clearMatchVariant } from '../../../src/game/match-variant';
 import { createFxState } from '../../../src/fx/state';
 import * as features from '../../../src/profile/features';
@@ -46,7 +55,7 @@ import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../
 import { stepMatch } from '../../../src/sim/match';
 
 /** Fresh host, session and repository for each test, so no test depends on state an earlier one left behind. */
-function hostFixture() {
+function hostFixture(signedIn = false) {
   const hostRng = seededRng(1);
   const app = createAppState({ createFxState, rng: hostRng });
   const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
@@ -59,7 +68,7 @@ function hostFixture() {
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
     quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
-    economy: economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }),
+    economy: { ...economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }), careerGoldOnServer: () => signedIn },
   });
   return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, profileService, ...profileService };
 }
@@ -1468,4 +1477,102 @@ describe('rarity unlock result notifications', () => {
     expect(S.stats[p.id].xp).toBe(0);
     S.purist = false;
   });
+});
+
+it('holds a signed-in unverified career win at the current opponent in the saved stats', async () => {
+  const r = hostFixture(true);
+  const p = r.createProfile({ name: 'Career', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  r.S.mode = 'bot'; selectCareer(r.S, CAREER_OPPONENTS[0]!.id);
+  r.S.match.score = [15, 0]; r.S.match.playSeconds = 120;
+  r.recordProfileGame(0, ST);
+  expect(r.S.stats[p.id]!.careerStep ?? 0).toBe(0);
+  expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(0);
+});
+
+// Remote replies are controlled; profile persistence, ticket capture, retries and restart snapshots are real collaborators.
+it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win before the next start snapshots its opponent', async route => {
+  const r = hostFixture(true), S = r.S;
+  const p = r.createProfile({ name: 'Career', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  selectCareer(S, CAREER_OPPONENTS[0]!.id);
+  let serverStep = 0, accepted = false, finish!: (reply: Reply<MatchVerdict>) => void;
+  const requested: string[] = [], refused: string[] = [];
+  const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-24', weekly: '2026-11-23' } };
+  const verdict: Reply<MatchVerdict> = { ok: true, status: 200, body: { status: 'accepted', result: {
+    ticketId: 'career', mode: 'bot', version: CANONICAL_VERSION, winner: 0, ticks: 90, checksum: 1,
+    score: [15, 0], sets: [1, 0], setScores: [[15, 0]], smashes: [0, 0], playSeconds: 1,
+  } } };
+  const client: TicketClient = {
+    usable: () => true,
+    issue: async req => {
+      requested.push(req.career!);
+      if (careerIndex(req.career!) > serverStep) { refused.push(req.career!); return { ok: false, status: 400, error: 'career-locked', reason: null, retryAfterMs: null }; }
+      return { ok: true, status: 201, body: { id: 'career', side: 0, mode: 'bot', seed: 42, initialFrame: req.initialFrame ?? 0,
+        version: CANONICAL_VERSION, expiresAt: 10000, declared, rules: { ...req.rules, level: req.level ?? 0 }, career: req.career } };
+    },
+    submit: async () => accepted ? verdict : route === 'direct' ? new Promise(resolve => { finish = resolve; })
+      : route === 'pending' ? { ok: true, status: 202, body: { status: 'pending' } }
+      : { ok: false, status: 503, error: 'busy', reason: null, retryAfterMs: null },
+    status: async () => ({ ok: true, status: 200, body: accepted && verdict.ok ? { status: 'settled', verdict: verdict.body } : { status: 'open', verdict: { status: 'pending' } } }),
+    join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
+  };
+  const map = new Map<string, string>();
+  const { queue } = createServerEconomy({ kv: { get: k => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: k => { map.delete(k); } },
+    api: { usable: () => true, send: async () => ({ kind: 'failed', status: 0, body: null, retryAfterMs: null }) }, online: () => true, newRequestId: () => 'req', client,
+    session: () => ({ accountId: 'account', csrfToken: 'csrf' }), now: () => 0, schedule: () => {}, changed: () => {},
+    notBooked: () => { throw new Error('shadow career must not show a reward refusal'); }, careerWon: r.recordVerifiedCareerWin,
+  });
+  const tickets = createLocalTickets({ client, now: () => 0, declared: () => declared, account: () => 'account',
+    careerWon: r.recordVerifiedCareerWin,
+    unsent: e => queue.enqueue({ ...e, participants: e.participants.map(({ profileId }) => ({ profileId, estimate: { gold: 30, xp: 20 } })) }),
+    log: { info: () => {}, warn: () => {} },
+  });
+  const noop = () => {};
+  const deps: G.SessionDeps = { rng: r.hostRng, profileOf: r.profileAt, burstConfetti: noop, buzz: noop, tourRecord: noop,
+    recordProfileGame: r.recordProfileGame, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    generateBot: () => ({ name: 'Bot', skin: { id: 'bumps', parts: [] } }),
+  };
+  const facade = createSessionFacade({ app: r.app, deps: () => deps, game: G, tickets, navigation: () => ({ changed: noop }), rerollAfterQuit: noop, afterMainMenu: noop });
+  facade.startMatch(); await tickets.flush();
+  S.match.phase = 'over'; facade.startOrRestart(); await tickets.flush();
+  expect(S.ticketLog?.id).toBe('career');
+  S.match.score = [15, 0]; r.recordProfileGame(0, ST); S.match.phase = 'over';
+  const before = structuredClone(S.stats[p.id]!);
+  const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+  tickets.ended({ id: 'career', frames: [[idle, idle]], checksum: 1 });
+  if (route !== 'direct') { await tickets.flush(); await queue.drain(); }
+  expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(0);
+  expect(queue.pending(p.id)).toBe(0);
+  facade.startOrRestart();
+  // While the verdict waits, the next match must still be admitted at opponent zero.
+  expect(requested.at(-1)).toBe(CAREER_OPPONENTS[0]!.id);
+  accepted = true; serverStep = 1;
+  if (route === 'direct') finish(verdict);
+  await tickets.flush(); await queue.drain();
+  expect(await r.repo.loadStats(p.id)).toEqual({ ...before, careerStep: 1 });
+  S.match.phase = 'over'; facade.startOrRestart(); await tickets.flush();
+  expect(requested.at(-1)).toBe(CAREER_OPPONENTS[1]!.id);
+  expect(refused).toEqual([]);
+});
+
+it('verified career confirmations only raise an existing original profile and never settle or reward it twice', async () => {
+  const r = hostFixture(true);
+  const p = r.createProfile({ name: 'Original', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  const other = r.createProfile({ name: 'Other', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  const before = structuredClone(r.S.stats[p.id]);
+  r.recordVerifiedCareerWin(p.id, CAREER_OPPONENTS[2]!.id);
+  r.recordVerifiedCareerWin(p.id, CAREER_OPPONENTS[0]!.id);
+  r.recordVerifiedCareerWin(p.id, CAREER_OPPONENTS[2]!.id);
+  expect(await r.repo.loadStats(p.id)).toEqual({ ...before, careerStep: 3 });
+  expect(r.S.stats[other.id]!.careerStep ?? 0).toBe(0);
+  r.profileActions.switchTo(p.id); r.profileActions.deleteActive();
+  r.recordVerifiedCareerWin(p.id, CAREER_OPPONENTS[3]!.id);
+  expect(r.S.stats[p.id]).toBeUndefined();
+});
+
+it.each([false, true])('local career settlement preserves guest wins and losses (won=%s)', async won => {
+  const r = hostFixture();
+  const p = r.createProfile({ name: 'Guest', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof r.createProfile>[0]);
+  selectCareer(r.S, CAREER_OPPONENTS[0]!.id);
+  r.recordProfileGame(won ? 0 : 1, ST);
+  expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(won ? 1 : 0);
 });

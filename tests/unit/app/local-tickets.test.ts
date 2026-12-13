@@ -1,10 +1,12 @@
+import { selectCareer } from '../../../src/game/career';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { describe, expect, it, vi } from 'vitest';
 import type { MatchVerdict, MatchTicket, TournamentBracket, TournamentBracketRequest, TournamentRegistrationReply } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
 import * as G from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import { createSessionFacade } from '../../../src/app/session-facade';
-import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type UnsentLocal } from '../../../src/app/local-tickets';
+import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS, REGISTER_RETRY_MS, type LocalTickets, type LocalTicketRequest, type UnsentLocal } from '../../../src/app/local-tickets';
 import { createServerEconomy } from '../../../src/app/server-economy';
 import { readResultQueue } from '../../../src/storage/account-economy';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
@@ -51,8 +53,8 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), offlineStart = vi.fn();
-  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled });
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn();
+  const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
     rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
@@ -70,7 +72,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -896,3 +898,40 @@ describe('a live start waits for its ticket (#1540)', () => {
   });
 });
 
+
+describe('career ticket confirmations', () => {
+  const first = CAREER_OPPONENTS[0]!.id;
+  async function career(submit: () => Promise<Reply<MatchVerdict>>) {
+    const r = rig({ submit, issue: async req => {
+      const q = req as LocalTicketRequest;
+      return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level, ...(q.personality ? { personality: [q.personality[0], q.personality[1]] } : {}) } }) };
+    } }); r.setProfile('original'); selectCareer(r.s, first);
+    start(r); await tick(); rematch(r); await r.tickets.flush();
+    // The session has already moved to another profile and opponent when this upload completes.
+    r.setProfile('other'); selectCareer(r.s, CAREER_OPPONENTS[1]!.id);
+    return r;
+  }
+  const accepted = (winner: 0 | 1 = 0, ending?: 'afk') => ({ ok: true, status: 200, body: { status: 'accepted', result: { winner, ticks: 1, ...(ending ? { ending } : {}) } } }) as Reply<MatchVerdict>;
+  it('uses the original profile and opponent once, even after the session changed', async () => {
+    const r = await career(async () => accepted());
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    expect(r.careerWon.mock.calls).toEqual([['original', first]]);
+  });
+  it.each([accepted(1), accepted(0, 'afk'), { ok: true, status: 200, body: { status: 'rejected', reason: 'checksum' } } as Reply<MatchVerdict>])('does not confirm a loss, early ending or rejection (%j)', async reply => {
+    const r = await career(async () => reply);
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    expect(r.careerWon).not.toHaveBeenCalled();
+  });
+  it('fences a different signed-in account', async () => {
+    const r = await career(async () => accepted()); r.setAccount('other-account');
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    expect(r.careerWon).not.toHaveBeenCalled();
+  });
+  it.each([{ ok: true, status: 202, body: { status: 'pending' } } as Reply<MatchVerdict>, failure(409, 'ticket-used')])('queues stored career logs for status polling (%j)', async reply => {
+    const r = await career(async () => reply);
+    r.tickets.ended({ id: 't1', frames: idleFrames, checksum: 7 }); await r.tickets.flush();
+    expect(r.careerWon).not.toHaveBeenCalled();
+    expect(r.unsent).toHaveBeenCalledWith(expect.objectContaining({ state: 'pending', career: { profileId: 'original', opponentId: first } }));
+  });
+});

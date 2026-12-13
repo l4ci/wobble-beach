@@ -29,8 +29,9 @@ it('constructs an independent account group, retaining a consumed grant without 
   vi.stubGlobal('history', { state: null, replaceState });
   vi.stubGlobal('document', { hidden: false, addEventListener() {} });
   const visits = { visits: { registered: vi.fn(), matchStart() {}, matchEnd() {} } };
-  const menuScreens = { mainMenu: { render: vi.fn() } };
+  const menuScreens = { mainMenu: { el: { hidden: true }, render: vi.fn() }, modeSelect: { el: { hidden: true }, render() {} } };
   const profileScreens = {
+    career: { el: { hidden: true }, render() {} },
     profileScreen: { renderAccount: vi.fn(), renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render: vi.fn() },
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
@@ -65,8 +66,9 @@ it('binds the later views before identity activation and resumes a deferred admi
   const registered = vi.fn();
   const group = buildAccount({ core, visits: { visits: { registered, matchStart() {}, matchEnd() {} } }, menuScreens: menuScreens.ref, profileScreens: profileScreens.ref });
   const renderMenu = vi.fn(), renderAccount = vi.fn();
-  menuScreens.bind({ mainMenu: { render: renderMenu } });
+  menuScreens.bind({ mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } });
   profileScreens.bind({
+    career: { el: { hidden: true }, render() {} },
     profileScreen: { renderAccount, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
     leaderboardScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render() {} },
@@ -102,8 +104,9 @@ it('passes the current UI language to each login email request', async () => {
   const group = buildAccount({
     core,
     visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } },
-    menuScreens: { mainMenu: { render() {} } },
+    menuScreens: { mainMenu: { el: { hidden: true }, render() {} }, modeSelect: { el: { hidden: true }, render() {} } },
     profileScreens: {
+      career: { el: { hidden: true }, render() {} },
       profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
       leaderboardScreen: { el: { hidden: true }, render() {} },
       replays: { el: { hidden: true }, render() {} },
@@ -121,7 +124,7 @@ it('passes the current UI language to each login email request', async () => {
   } finally { setLang('de'); }
 });
 
-it('repaints the visible wardrobe when the economy connection changes (#2296)', () => {
+it('repaints visible account surfaces on connectivity and career confirmation', () => {
   vi.useFakeTimers();
   vi.stubEnv('VITE_API_ORIGIN', '/api');
   vi.stubGlobal('location', new URL('https://game.test/'));
@@ -131,17 +134,24 @@ it('repaints the visible wardrobe when the economy connection changes (#2296)', 
   vi.stubGlobal('window', { addEventListener: (event: string, handler: () => void) => listeners.set(event, handler) });
   const inventory = { el: { hidden: false }, render: vi.fn() };
   const profileScreens = {
+    career: { el: { hidden: false }, render: vi.fn() },
     profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
     leaderboardScreen: { el: { hidden: true }, render() {} }, replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     inventory,
     statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
-  const wiredCore = { ...core, profiles: { refreshProfileButton: vi.fn() } } as unknown as AppCore;
-  buildAccount({ core: wiredCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { render() {} } }, profileScreens });
+  const wiredCore = { ...core, profiles: { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(() => true) } } as unknown as AppCore;
+  const group = buildAccount({ core: wiredCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render() {} }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
   expect(listeners.has('offline')).toBe(true);
   listeners.get('offline')!();
   expect(inventory.render).toHaveBeenCalledOnce();
+  group.careerWon('original', 'sunny');
+  expect(wiredCore.profiles.recordVerifiedCareerWin).toHaveBeenCalledWith('original', 'sunny');
+  expect(profileScreens.career.render).toHaveBeenCalledOnce();
+  profileScreens.career.el.hidden = true;
+  group.careerWon('original', 'sunny');
+  expect(profileScreens.career.render).toHaveBeenCalledOnce();
   inventory.el.hidden = true;
   listeners.get('offline')!();
   expect(inventory.render).toHaveBeenCalledOnce();

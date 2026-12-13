@@ -31,7 +31,7 @@ describe('settleGame with a career opponent', () => {
     expect(st.gold).toBe(plain.gold + first.firstWinGold);
     expect(st.goldEarned).toBe(plain.goldEarned! + first.firstWinGold);
   });
-  it('a signed-in account (careerGold false): the step rises, neither the stats nor the card claim the gold only the server books', () => {
+  it('careerGold false alone keeps progression while suppressing gold for server settlement', () => {
     const st = newProfileStats(), plain = newProfileStats();
     const { view } = settleGame(st, game(), { ...ctx(first.id), careerGold: false });
     settleGame(plain, game(), ctx());
