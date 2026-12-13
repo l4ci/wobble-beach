@@ -761,6 +761,12 @@ describe('request deadline state boundary', () => {
     expect(c.cloud.view.status).toBe(status);
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
   });
+  it.each(['origin', 'csrf'])('shows a save 403 %s as a failed sync, not as device-bound', async (error) => {
+    const s = server(); const c = await linked(s);
+    s.answer.mockResolvedValueOnce(replyOf(403, { error }));
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('error');
+  });
   it('idles at a slow poll, honors 429 Retry-After, backs off on errors and still syncs local changes promptly', async () => {
     const s = server(); const c = await linked(s);
     await c.cloud.refresh();

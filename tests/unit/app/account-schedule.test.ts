@@ -119,6 +119,9 @@ describe('account schedule: refresh failure status', () => {
     [{ kind: 'api' as const, status: 409 }, 'error'],
     [{ kind: 'api' as const, status: 401 }, 'signed-out'],
     [{ kind: 'api' as const, status: 403 }, 'device-bound'],
+    [{ kind: 'api' as const, status: 403, code: 'origin' }, 'error'],
+    [{ kind: 'api' as const, status: 403, code: 'csrf' }, 'error'],
+    [{ kind: 'api' as const, status: 403, code: 'forbidden' }, 'device-bound'],
     [{ kind: 'api' as const, status: 429 }, 'rate-limited'],
     [{ kind: 'api' as const, status: 500 }, 'error'],
   ])('%j gives %s', (failure, status) => { expect(refreshFailureStatus(failure)).toBe(status); });
