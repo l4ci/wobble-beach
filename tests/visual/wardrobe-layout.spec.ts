@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 for (const locale of ['de-DE', 'en-US']) {
@@ -10,7 +10,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: PRESETS.playerGold, clock: new Date('2026-12-01T12:00:00Z') });
+        await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: new Date('2026-12-01T12:00:00Z') });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const layout = await page.evaluate(() => {
@@ -88,7 +88,7 @@ async function itemBounds(page: Page, color = [214, 47, 63]) {
 for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]]) {
   test(`Body preview stays clear through purchase and rotation ${width}x${height} @desktop`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, () => {
+    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' }, () => {
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
       profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
       profiles[0].skin.parts = [];
@@ -158,7 +158,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
   test(`tall headwear stays in the free scene ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await seedPage(page, { preset: PRESETS.playerHats, clock: 'deterministic' });
+    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerHats), clock: 'deterministic' });
     await page.goto('/dist/index.html?wbdebug=1');
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));

@@ -199,6 +199,11 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
   await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]')).toHaveCount(0);
   await frame.locator('#inv-rarity-help .helpbtn').click();
+  await expect(frame.locator('.rarity-filter input[role="switch"]')).toHaveCount(4);
+  await expect(frame.locator('.rarity-filter input:checked')).toHaveCount(1);
+  await expect(frame.locator('.rarity-filter small:not([hidden])')).toHaveText(['ab Level 10', 'ab Level 20', 'ab Level 30']);
+  for (const rarity of ['shell', 'starfish', 'pearl']) await expect(frame.locator(`.rarity-filter [data-rarity="${rarity}"] small`)).toHaveCount(1);
+  await expect(frame.locator('#inv-grid')).not.toContainText('ab Level');
   const pearl = frame.locator('input[data-filter-rarity="pearl"]');
   await expect(pearl).not.toBeChecked();
   await expect(frame.locator('.rarity-filter [data-rarity="pearl"] small')).toHaveText('ab Level 30');
