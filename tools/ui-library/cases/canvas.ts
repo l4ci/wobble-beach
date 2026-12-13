@@ -4,9 +4,11 @@ import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
 import type { SeasonId } from '../../../src/data/seasons';
 import type { FaceKind } from '../../../src/game/faces';
-import type { Scene } from '../../../src/render/draw';
+import type { Decor, Scene } from '../../../src/render/draw';
 import type { View } from '../../../src/render/view';
+import type { BallState } from '../../../src/sim/types';
 import { W, H } from '../../../src/config/constants';
+import { createFxState } from '../../../src/fx/state';
 import { PATTERN_IDS } from '../obligations';
 
 /** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
@@ -35,6 +37,10 @@ const drawn = (canvas: HTMLCanvasElement): void => { canvas.dataset.drawn = 'tru
 /** A View covering the whole court at one fixed scale. */
 const fullView = (scale: number): View => ({ s: scale, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 });
 const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false } as const;
+/** Empty production fx state of a frozen scene, without clouds or glitter. */
+const sceneDecor = (sandTex: HTMLCanvasElement): Decor => ({ ...createFxState(), clouds: [], glitter: [], sandTex });
+/** The resting ball a menu-phase figure gets; it looks at `look`, so the ball only fills the field. */
+const RESTING_BALL: BallState = { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false };
 
 /**
  * A settled production match on #c: drawFrame() with drawHUD() (score 8:6, best of 3, sets 1:1), the in-match toolbar and the
@@ -68,7 +74,7 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
     showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
     rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
     fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
-    decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+    decor: sceneDecor(createSandTexture(seededRng(490))),
     ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
   };
   mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
@@ -143,7 +149,7 @@ export const canvasHudLive: LibraryCase = {
         streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3,
           ...(state === 'time-left' || state === 'time-next-point' ? { timeLimit: 120 * 60 } : {}), ...(state === 'time-left' || state === 'catch-up' || state === 'dark-player' ? { catchUp: true } : {}), ...(state === 'speed-up' ? { speedUp: true } : {}) }, fx: { ...BACKDROP_FX },
-        decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+        decor: sceneDecor(createSandTexture(seededRng(490))),
         hudSafeTop: state === 'ball-safe-area' ? 30 : 0,
         ballStyle: BALL_STYLES[state.startsWith('ball-') ? 'ball:present' : 'ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
       };
@@ -258,8 +264,8 @@ export const canvasSeasons: LibraryCase = {
   capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
   expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
   async mount() {
-    const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { createFxState }, { isNight }, sand] = await Promise.all([
-      import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/fx/state'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
+    const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { isNight }, sand] = await Promise.all([
+      import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
     ]);
     const grid = sheet('Seasons'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
     const night = (season: SeasonId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
@@ -365,8 +371,7 @@ export const canvasMonocle: LibraryCase = {
       const { canvas, paint } = figure(grid, 'monocle', `${eyes}-${idx}`, 180, 200);
       paint.setTransform(1.5, 0, 0, 1.5, 90, 180);
       drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
-        look: { x: idx === 0 ? 100 : -100, y: -70 },
-        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        look: { x: idx === 0 ? 100 : -100, y: -70 }, ball: RESTING_BALL,
         skin: resolveSkin({ id: ['bumps', 'plain', 'spiky'][i % 3],
           parts: [...(eyes === 'default' ? [] : [eyes]), ['monocle', 'monocle:silber', 'monocle:roségold'][i % 3], 'leatherbelt'] }) });
       drawn(canvas);
@@ -406,8 +411,7 @@ export const canvasGold: LibraryCase = {
           paint.translate(canvas.width / 2, canvas.height - 8); paint.scale(scale, scale);
           const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
           const env = { shadow: null, frame: 0, phase: 'menu' as const, face: 'neutral' as const, palette,
-            colorEffects: !surface.endsWith('purist'), look: { x: 200, y: -70 },
-            ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+            colorEffects: !surface.endsWith('purist'), look: { x: 200, y: -70 }, ball: RESTING_BALL,
             skin: resolveSkin({ id: 'bumps', parts: surface.includes('-face-') ? [GOLD_FACE_PARTS[surface.split('-face-')[1]]] : [] }) };
           drawBlob(paint, blob, 0, env);
         }
@@ -465,8 +469,7 @@ export const canvasWinter: LibraryCase = {
       const { canvas, paint } = figure(grid, 'winter', state, 160, 260);
       paint.translate(80, 244); paint.scale(1.45, 1.45);
       drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
-        colorEffects: !state.endsWith('purist'), look: { x: idx === 0 ? 150 : -150, y: -70 },
-        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        colorEffects: !state.endsWith('purist'), look: { x: idx === 0 ? 150 : -150, y: -70 }, ball: RESTING_BALL,
         skin: resolveSkin({ id: head, parts: looks[state] }) });
       drawn(canvas);
     }
@@ -494,7 +497,7 @@ export const canvasPatterns: LibraryCase = {
         const { canvas, paint } = figure(grid, 'pattern', state, 160, 260);
         paint.translate(80, 244); paint.scale(1.45, 1.45);
         drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, colorEffects: effects,
-          look: { x: idx === 0 ? 150 : -150, y: -70 }, ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+          look: { x: idx === 0 ? 150 : -150, y: -70 }, ball: RESTING_BALL,
           skin: resolveSkin({ id: head, parts: [] }) });
         drawn(canvas);
       }
@@ -545,8 +548,7 @@ async function mountBeards(parts: readonly string[], title: string) {
       Object.assign(blob.cos, SHEET_STATES[(headIndex + faceIndex + idx) % SHEET_STATES.length], { wobT: 0 });
       paint.translate(canvas.width / 2, canvas.height - 8); paint.scale(zoom, zoom);
       drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face, palette,
-        look: { x: idx === 0 ? 100 : -100, y: -70 },
-        ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+        look: { x: idx === 0 ? 100 : -100, y: -70 }, ball: RESTING_BALL,
         skin: resolveSkin({ id: head, parts: [part] }) });
       drawn(canvas);
     }
@@ -579,11 +581,11 @@ export const canvasInterpolation: LibraryCase = {
   expectations: INTERPOLATION_STATES.map(state => ({ state, selector: `canvas[data-interpolation="${state}"][data-drawn="true"]` })),
   async mount() {
     const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
-      { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { interpolateMatch, snapshotPositions }, { createDecorInterpolator, createTickBlend }, { updateParticles }, { createFxState }, { applyCamera, setFit, view }, { updateConfetti }, { createClouds, updateClouds }] = await Promise.all([
+      { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { interpolateMatch, snapshotPositions }, { createDecorInterpolator, createTickBlend }, { updateParticles }, { applyCamera, setFit, view }, { updateConfetti }, { createClouds, updateClouds }] = await Promise.all([
       import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
       import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/skins/registry'),
       import('../../../src/render/ball-styles'), import('../../../src/render/interpolate'), import('../../../src/render/interpolate-decor'),
-      import('../../../src/fx/particles'), import('../../../src/fx/state'), import('../../../src/render/view'),
+      import('../../../src/fx/particles'), import('../../../src/render/view'),
       import('../../../src/fx/confetti'), import('../../../src/fx/clouds'),
     ]);
     const grid = sheet('One tick · previous / halfway / current');
@@ -599,7 +601,7 @@ export const canvasInterpolation: LibraryCase = {
       showLevel: false, streak: undefined, rng: seededRng(490), trailIntensity: 0,
       rules: { mode: '2p', ballR: 28, sets: 1, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
       fx: { ...BACKDROP_FX },
-      decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+      decor: sceneDecor(createSandTexture(seededRng(490))),
       ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     };
     const fx = createFxState();
@@ -711,8 +713,7 @@ export const canvasLooseParts: LibraryCase = {
         const blob = mkBlob(0, palette.base, palette.shade, ''); blob.y = 0;
         paint.setTransform(1.4, 0, 0, 1.4, idx === 0 ? 90 : 230, 200);
         drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
-          look: { x: facing * 150, y: -70 },
-          ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+          look: { x: facing * 150, y: -70 }, ball: RESTING_BALL,
           skin, ...(state === 'rest' ? {} : { swing: swingAt(s, 1) }) });
       }
       paint.setTransform(1, 0, 0, 1, 0, 0);
