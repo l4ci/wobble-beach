@@ -1,6 +1,7 @@
 import { ROUTES, knownQuery, type AccountSave, type AccountSaveCandidates } from '@wobble/shared/protocol';
 import { AccountRepository, resolveSaves } from '../storage/account-repository';
-import { accountCloudState, accountDeviceToken, currentAccountDeviceToken, hasAccountDevice, pendingAccountSelection, collectionsEqual, type AccountPosition, type LocalCapture } from '../storage/account-root';
+import type { AccountPosition, LocalCapture } from '../storage/account-root';
+import { collectionsEqual } from '../storage/account-data';
 import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { Cloud } from './cloud';
@@ -76,7 +77,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   // Bound to the session and device secret this cloud holds, which can differ from the stored one (a new device's secret).
   const api = d.requests({ identity: () => session, deviceToken: () => token });
   const repo = new AccountRepository({ guest: d.guest.repo, kv: d.kv, exclusive: d.exclusive, genId: d.genId, onWrite: () => { arm(300); } });
-  try { if (accountCloudState(d.kv).disabled) status = 'disabled'; } catch { status = 'local-error'; }
+  try { if (repo.cloudState().disabled) status = 'disabled'; } catch { status = 'local-error'; }
   const view: AccountSaveView = {
     get scope() { return repo.scope; }, get epoch() { return repo.epoch; }, get busy() { return busy; },
     get status() { return status; }, get conflict() { return conflict; },
@@ -101,21 +102,21 @@ export function createAccountCloud(d: Deps): AccountCloud {
   /** Which timer and backoff rules apply is decided in `account-schedule.ts`; this runs the effects through the injected scheduler. */
   function arm(ms = IDLE_MS): void {
     if (!session || holdFailed) return;
-    try { if (accountCloudState(d.kv).disabled && !reactivating) return; } catch { status = 'local-error'; changed(); return; }
+    try { if (repo.cloudState().disabled && !reactivating) return; } catch { status = 'local-error'; changed(); return; }
     const next = schedule.arm(sched, { ms, now: Date.now(), hidden: d.hidden?.() === true, pendingPush: pendingPush() });
     sched = next.state;
     for (const fx of next.effects) d.schedule(fx.delayMs, () => { const due = schedule.fire(sched, fx.id); sched = due.state; if (due.refresh) void refresh(); });
   }
   function pendingPush(): boolean { try { return repo.state()?.dirty === true; } catch { return true; } }
   function resume(): void { const next = schedule.resume(sched); sched = next.state; if (next.armNow) arm(0); }
-  function valid(c: number, scope: string | null, epoch: number): boolean { try { return c === connection && scope === repo.scope && epoch === repo.epoch && (!accountCloudState(d.kv).disabled || reactivating); } catch { return false; } }
+  function valid(c: number, scope: string | null, epoch: number): boolean { try { return c === connection && scope === repo.scope && epoch === repo.epoch && (!repo.cloudState().disabled || reactivating); } catch { return false; } }
   async function hold(): Promise<void> {
     await d.guest.pause();
     try { await repo.hold(); holdFailed = false; }
     catch { holdFailed = true; status = 'local-error'; changed(); }
   }
   function deviceSecret(): string | null {
-    try { return currentAccountDeviceToken(d.kv); } catch { return null; }
+    try { return repo.currentDeviceToken(); } catch { return null; }
   }
   async function prepareDeletion(): Promise<boolean> {
     reactivating = false;
@@ -195,7 +196,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     return remote;
   }
   async function notify(reason: 'explicit' | 'incoming' | 'scope'): Promise<void> {
-    const scope = repo.scope, epoch = repo.epoch, generation = pendingAccountSelection(d.kv)?.local.generation ?? repo.state()?.generation;
+    const scope = repo.scope, epoch = repo.epoch, generation = repo.pendingSelection()?.local.generation ?? repo.state()?.generation;
     const acknowledged = await d.onCollectionChanged(reason);
     if (reason === 'incoming' && acknowledged === true) repo.acknowledgeHydration(scope, epoch, generation);
   }
@@ -203,36 +204,36 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (session?.accountId === next?.accountId && session?.csrfToken === next?.csrfToken) return;
     connection++; session = next; token = null; reactivating = false; closeConflict();
     if (!next) {
-      status = accountCloudState(d.kv).disabled ? 'disabled' : 'signed-out';
-      if (repo.scope !== null || accountCloudState(d.kv).holdGuest) await hold();
+      status = repo.cloudState().disabled ? 'disabled' : 'signed-out';
+      if (repo.scope !== null || repo.cloudState().holdGuest) await hold();
       changed();
       return;
     }
     await hold();
     if (holdFailed) return;
-    if (accountCloudState(d.kv).disabled) { status = 'disabled'; changed(); return; }
-    token = accountDeviceToken(d.kv, next.accountId);
+    if (repo.cloudState().disabled) { status = 'disabled'; changed(); return; }
+    token = repo.deviceToken(next.accountId);
     if (!token) { status = 'device-bound'; changed(); return; }
     if (busy) { rerun = true; return; }
     await refresh();
   }
   function canSignOut(): boolean {
-    try { return !pendingAccountSelection(d.kv); } catch { return false; }
+    try { return !repo.pendingSelection(); } catch { return false; }
   }
   /** Only confirmed identity loss or explicit logout may discard account-scoped data. */
   async function signOut(): Promise<void> {
     if (!canSignOut()) return;
     connection++; session = null; token = null; reactivating = false; closeConflict();
-    if (repo.scope !== null || accountCloudState(d.kv).holdGuest) await d.guest.pause();
+    if (repo.scope !== null || repo.cloudState().holdGuest) await d.guest.pause();
     const previousScope = repo.scope;
     if (!(await repo.signOut())) { status = 'local-error'; changed(); return; }
-    status = accountCloudState(d.kv).disabled ? 'disabled' : 'signed-out'; changed();
+    status = repo.cloudState().disabled ? 'disabled' : 'signed-out'; changed();
     if (previousScope !== repo.scope) await notify('scope');
   }
   async function refresh(): Promise<void> {
     if (busy) { rerun = true; return; }
     if (!session || !token || holdFailed) return;
-    if (accountCloudState(d.kv).disabled && !reactivating) { status = 'disabled'; changed(); return; }
+    if (repo.cloudState().disabled && !reactivating) { status = 'disabled'; changed(); return; }
     busy = true; const c = connection; const scope = repo.scope, epoch = repo.epoch;
     let failed: Error | null = null, retried = false;
     changed();
@@ -247,7 +248,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       const local = await repo.capture();
       if (!valid(c, scope, epoch)) return;
       const state = repo.state();
-      const recovery = pendingAccountSelection(d.kv);
+      const recovery = repo.pendingSelection();
       if (recovery?.accountId === session.accountId) {
         const decision = resolveSaves(recovery.local.collection, recovery.other, true);
         if (decision !== 'conflict' && remote.account && !collectionsEqual(remote.account.collection, recovery.local.collection) && !collectionsEqual(remote.account.collection, recovery.other ?? [])) {
@@ -265,7 +266,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       // Stale results of other tabs come first; each one is settled on this device before the account pair.
       const tab = state?.conflicts[0];
       if (state && tab) { openConflict({ kind: 'tab', id: tab.id, generation: state.generation, connection: c }, { local: { source: 'local', collection: state.collection }, other: { source: 'tab', collection: tab.collection } }); return; }
-      if (scope === null && hasAccountDevice(d.kv, session.accountId) && remote.device.linked && remote.account) {
+      if (scope === null && repo.hasDevice(session.accountId) && remote.device.linked && remote.account) {
         // Only guest progress made since this device linked or signed out is asked about; an unchanged guest save yields to the account.
         const relink = resolveSaves(local.collection, remote.account.collection, repo.guestChangedSince(session.accountId, local.collection));
         if (relink === 'conflict') { openConflict({ kind: 'account', remote, local, connection: c }, { local: { source: 'local', collection: local.collection }, other: { source: 'account', collection: remote.account.collection } }); return; }
@@ -333,7 +334,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
    */
   async function resolve(keep: 'local' | 'other'): Promise<void> {
     if (busy || !session || !token || !pending || pending.connection !== connection) return;
-    if (accountCloudState(d.kv).disabled && !reactivating) return;
+    if (repo.cloudState().disabled && !reactivating) return;
     const p = pending, c = connection, scope = repo.scope, epoch = repo.epoch;
     busy = true; changed();
     try {
@@ -373,13 +374,13 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (reply.kind !== 'ok') throw new Error('device registration');
       if (!ROUTES.deviceCreate.res(reply.body)) throw new Error('device response');
       const secret = reply.body.secret;
-      if (c === connection) { token = secret; reactivating = accountCloudState(d.kv).disabled; }
+      if (c === connection) { token = secret; reactivating = repo.cloudState().disabled; }
     } catch { if (c === connection) status = 'error'; }
     finally { busy = false; changed(); }
     if (c === connection && token) await refresh();
   }
   return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, refresh, resolve, newDevice,
     guestImportNote: () => economyNote.live && economyNote.connection === connection,
-    start: async () => { if (holdFailed) return; const root = accountCloudState(d.kv); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
+    start: async () => { if (holdFailed) return; const root = repo.cloudState(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };
 }
