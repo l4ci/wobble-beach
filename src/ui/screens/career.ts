@@ -1,5 +1,5 @@
 import type { SessionQuery, SessionView } from '../context';
-import type { HomeReturn, ScreenRouter } from '../router';
+import { ORIGIN_HOME, type HomeReturn, type ScreenRouter } from '../router';
 import { $, esc } from '../dom';
 import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
@@ -9,7 +9,7 @@ import { t, type TextKey } from '../../i18n';
 import type { CareerOpponent } from '../../data/career';
 import { careerRuleInputs, careerState, type CareerSlot } from '../../profile/career';
 import { ruleChanges } from '../components/rule-pills';
-import { CAREER_LOOK_COLOR, lookOf, type CareerPorts } from './career-model';
+import { CAREER_LOOK_COLOR, lookOf, type CareerOrigin, type CareerPorts } from './career-model';
 import { CAREER_DEF } from './defs';
 
 /**
@@ -66,9 +66,11 @@ export function careerHtml(step: number, playable: boolean): string {
   return `${note}${done}${leagues}`;
 }
 
-export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHandle & { open(): void } {
+export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHandle & Pick<CareerPorts, 'open'> {
   const el = insertCard(root, CAREER_DEF.id, HTML), list = $('career-list'), s = ctx.session;
   let shown = '';
+  // The home quick play row opens the screen too (#2408); a direct address keeps the play screen, where its entry sits.
+  let from: CareerOrigin = 'play';
   function render(): void {
     // Purist: the screen is never shown; a visible one (Purist switched on elsewhere) returns to the play screen.
     if (!ctx.query.features.career && !el.hidden) { ctx.home.to('m-sub'); return; }
@@ -81,13 +83,14 @@ export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHa
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-career]')?.dataset.career;
     if (id) ctx.career?.start(id);
   });
-  // The entry sits on the play screen; Back without a history step returns there.
-  $('career-back').addEventListener('click', () => ctx.home.to('m-sub'));
+  // Back without a history step returns to the screen that opened the career.
+  $('career-back').addEventListener('click', () => ctx.home.to(ORIGIN_HOME[from]));
   applyI18n(el); render();
   return {
     el, def: CAREER_DEF, render,
-    open: () => {
+    open: (origin = 'play') => {
       if (!ctx.query.features.career) return;
+      from = origin;
       ctx.router.show('m-career'); render();
       // A later league opens on the next opponent, not on the beaten ones above it.
       list.querySelector('[data-state="next"]')?.scrollIntoView({ block: 'nearest' });

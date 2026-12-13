@@ -2,14 +2,21 @@ import { t } from '../../i18n';
 import { COLORS } from '../../data/colors';
 import { CAREER_OPPONENTS, type CareerOpponent } from '../../data/career';
 import { careerState } from '../../profile/career';
+import type { CardOrigin } from '../router';
 
 /**
  * What the play screen's career entry needs from the career (#1725), apart from the career screen, which loads when first
  * opened (#2089).
  */
 
-/** Starts a career match (the app checks the profile's progress and Purist again and refuses) and opens the career screen. */
-export interface CareerPorts { start(opponentId: string): void; open(): void }
+/** Where the career screen was opened from: its Back lands on that home screen (#2408). */
+export type CareerOrigin = Extract<CardOrigin, 'menu' | 'play'>;
+
+/**
+ * Starts a career match (the app checks the profile's progress and Purist again and refuses) and opens the career screen;
+ * `from` defaults to the play screen.
+ */
+export interface CareerPorts { start(opponentId: string): void; open(from?: CareerOrigin): void }
 
 /** One fixed body colour for every opponent's look: the thumbs compare looks, not colours. */
 export const CAREER_LOOK_COLOR = COLORS.Blau[0];
