@@ -172,7 +172,7 @@ export interface ProfilePorts extends AccountPorts {
   referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
-  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile' | 'saveSettings'>;
   profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
   query: Pick<SessionQuery, 'features' | 'phase'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
@@ -234,6 +234,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
           toast(t('screens.profile.toastNew', { name: np.name }));
         } else ctx.profileActions.switchTo(v);
         resetConfirmIdle('pf-del');
+        a.saveSettings(); renderProfile();
       });
     }
     const groups = profileActionGroups(pfTab, canSwitch);

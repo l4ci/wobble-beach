@@ -1,7 +1,6 @@
 import { $ } from './dom';
 import { screenMeta, type ScreenId } from '../config/screens';
 import type { ScreenRouter } from './router';
-import type { ScreenHandle } from './screens/types';
 
 /** What Esc does in a view: click the view's Back button (in the pause, the X that resumes) or nothing. */
 export type BackStep = { click: string } | null;
@@ -24,29 +23,6 @@ export function menuBack(d: { router: ScreenRouter; tourDone(): boolean }): void
   if (own) { const root = document.getElementById(id!); if (root) own(root)?.click(); return; }
   const step = backStep(id, d.tourDone());
   if (step) $(step.click).click();
-}
-
-export type ChipOwner = 'tour' | 'onboarding' | 'profile' | 'tournamentSetup' | 'settings' | 'onlineLobby' | 'matchSetup';
-
-/** Which view owns a chip container (and must be redrawn after the click). */
-export function chipOwner(el: { closest(sel: string): unknown }): ChipOwner {
-  if (el.closest('#tour')) return 'tour';
-  if (el.closest('#m-onboard')) return 'onboarding';
-  if (el.closest('#m-profile')) return 'profile';
-  if (el.closest('#m-tour')) return 'tournamentSetup';
-  if (el.closest('#m-settings')) return 'settings';
-  if (el.closest('#m-online')) return 'onlineLobby';
-  return 'matchSetup';
-}
-
-export interface ChipScreens {
-  onboarding: ScreenHandle; profile: ScreenHandle; tournamentSetup: ScreenHandle; settings: ScreenHandle; onlineLobby: ScreenHandle; matchSetup: ScreenHandle;
-}
-
-/** After a chip click (after onPick): redraw the owning view. The tournament overlay redraws itself. */
-export function redrawAfterChipPick(screens: ChipScreens, el: { closest(sel: string): unknown }): void {
-  const owner = chipOwner(el);
-  if (owner !== 'tour') screens[owner].render();
 }
 
 /**

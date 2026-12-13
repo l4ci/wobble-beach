@@ -203,7 +203,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     title();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: browserCountry() });
     $<HTMLInputElement>('ob-name').value = d.name;
-    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
+    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => { d.color = v; ctx.actions.saveSettings(); renderOnboard(); });
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();

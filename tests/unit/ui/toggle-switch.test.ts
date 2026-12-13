@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { configureChips } from '../../../src/ui/components/chips';
 import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
 import { setLang } from '../../../src/i18n';
 
-afterEach(() => { vi.unstubAllGlobals(); setLang('de'); configureChips({ afterPick() {} }); });
+afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
 interface N {
   className: string; textContent: string; innerHTML: string; disabled: boolean; type: string; children: N[];
@@ -23,10 +22,9 @@ function node(): N {
 }
 function mount(checked: boolean, opts?: { labelledBy?: string; disabled?: boolean }) {
   vi.stubGlobal('document', { createElement: node });
-  const host = node(), onChange = vi.fn(), afterPick = vi.fn();
-  configureChips({ afterPick });
+  const host = node(), onChange = vi.fn();
   const b = toggleSwitch(host as unknown as HTMLElement, checked, onChange, opts) as unknown as N;
-  return { host, b, onChange, afterPick, txt: () => b.children[1].textContent };
+  return { host, b, onChange, txt: () => b.children[1].textContent };
 }
 
 describe('toggleSwitch', () => {
@@ -43,14 +41,13 @@ describe('toggleSwitch', () => {
     expect(mount(true).txt()).toBe('On');
     expect(mount(false).txt()).toBe('Off');
   });
-  it('a click flips the state, calls onChange once and runs the after-pick hook with the host', () => {
+  it('a click flips the state and calls only onChange once', () => {
     const f = mount(false);
     f.b.fire('click');
     expect(f.onChange).toHaveBeenCalledTimes(1);
     expect(f.onChange).toHaveBeenCalledWith(true);
     expect(f.b.attr('aria-checked')).toBe('true');
     expect(f.txt()).toBe('An');
-    expect(f.afterPick).toHaveBeenCalledWith(f.host);
     f.b.fire('click');
     expect(f.onChange).toHaveBeenLastCalledWith(false);
   });

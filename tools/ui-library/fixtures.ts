@@ -55,8 +55,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
     // The binding editor's table stays in this frame; the save always succeeds.
     saveBindings: async value => { session.bindings = value; emit('settings.bindings.save'); return true; },
-    setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
-    setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
+    setPurist: value => { session.purist = value; emit('settings.purist', value); emit('settings.save'); },
+    setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; emit('settings.save'); setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),

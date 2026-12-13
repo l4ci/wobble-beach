@@ -29,12 +29,6 @@ export function disableChip(b: HTMLButtonElement, o: ChipOption<unknown>): void 
   else b.disabled = true;
 }
 
-// Set once by app.js: runs after every click AFTER onPick (saveSettings + redraw the matching view)
-let afterPick: (el: HTMLElement) => void = () => {};
-export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
-/** The after-pick hook for controls that are not chips (the toggle switch). */
-export function runAfterPick(el: HTMLElement): void { afterPick(el); }
-
 /** Keep a rule pick in place while its owner synchronously rebuilds the controls (including the host in the online lobby). */
 export function preserveControlPosition(el: HTMLElement, button: HTMLButtonElement, pick: () => void): void {
   const index = [...el.querySelectorAll('button')].indexOf(button);
@@ -51,6 +45,7 @@ export function preserveControlPosition(el: HTMLElement, button: HTMLButtonEleme
   for (const { node, top, left } of offsets) { node.scrollTop = top; node.scrollLeft = left; }
 }
 
+/** A pick calls this row's callback once; the owner saves and redraws through that callback. */
 export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean, preservePosition = false): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {
@@ -60,7 +55,7 @@ export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[
     // A locked row (the pause, a running bracket) keeps its chips focusable for reading but never picks: pointer-events:none stops only the mouse.
     b.addEventListener('click', () => {
       if (locked) return;
-      const pick = (): void => { onPick(o.value); afterPick(el); };
+      const pick = (): void => { onPick(o.value); };
       if (preservePosition) preserveControlPosition(el, b, pick); else pick();
     });
     el.appendChild(b);

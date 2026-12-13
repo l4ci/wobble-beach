@@ -25,7 +25,7 @@ export function deviceSelectionChips(el: HTMLElement, ctx: { actions: Pick<UiAct
         if (current() && visiblePicker(el) && el.contains(b) && intents.get(el) === intent) set(option.value);
       };
       if (option.value === 'tilt') {
-        // Keep the user gesture for iOS; do not run the generic chips afterPick before resolution.
+        // Keep the user gesture for iOS; commit only after permission resolves.
         try { void Promise.resolve(ctx.actions.requestTilt()).then(ok => { if (ok) commit(); }).catch(() => {}); }
         catch { /* A failed permission request leaves the previous assignment usable. */ }
       } else commit();

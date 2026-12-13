@@ -115,6 +115,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     return host?.id ? { host: host.id, index: [...host.querySelectorAll('button')].indexOf(active) } : null;
   }
 
+  const saveAndRender = (): void => { ctx.actions.saveSettings(); renderTourSetup(); };
   let renderVersion = 0;
   function renderTourSetup(): void {
     renderVersion++;
@@ -123,7 +124,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
     // Rules (#1667): the one Custom set of the solo setup; with Custom on, its pill line stands in for Sets and Tempo.
     const custom = s.custom;
-    chips($('t-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => custom.on = v);
+    chips($('t-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => { custom.on = v; saveAndRender(); });
     $('t-sets-row').style.display = custom.on ? 'none' : ''; $('t-speed-row').style.display = custom.on ? 'none' : '';
     const pills = $('t-pills');
     pills.hidden = !custom.on;
@@ -136,12 +137,12 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-noprize').textContent = hint ?? '';
     if (custom.on) {
       const spot = focusSpot();
-      renderCustomRuleControls('tcu-', custom, false);
+      renderCustomRuleControls('tcu-', custom, false, saveAndRender);
       if (spot) document.getElementById(spot.host)?.querySelectorAll<HTMLElement>('button')[spot.index]?.focus();
     } else rules.close(false);
-    dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => s.setsMode = v, { labelledBy: 't-sets-label' });
-    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
-    chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
+    dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, { labelledBy: 't-sets-label' });
+    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); });
+    chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => { tour.format = v; saveAndRender(); });
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players, poolOf);
     tour.players.forEach((pl, i) => {
@@ -157,7 +158,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
         onEdit: p === s.profile ? () => ctx.actions.showProfile('tour') : null,
         onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); },
         name: pl.name, onName: v => { if (v) { pl.name = v; ctx.actions.saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); ctx.actions.saveSettings(); renderTourSetup(); },
-        colors, color: pl.color, onColor: v => { pl.color = v; },
+        colors, color: pl.color, onColor: v => { pl.color = v; saveAndRender(); },
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
         onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = pp; dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); },
         devOpts, device: selected, onDevice: pickDevice,
@@ -178,7 +179,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
                 if (ok && !el.hidden && renderVersion === version && tour.players[i] === pl) pickDevice(value);
               }).catch(() => {});
             } catch { renderTourSetup(); }
-          }, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input'), afterPick: false });
+          }, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input') });
           picker.querySelectorAll<HTMLElement>('[role=option]').forEach((row, index) => { if (devOpts[index].tip) row.title = devOpts[index].tip; });
         },
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); } : null
