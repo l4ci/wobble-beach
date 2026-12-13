@@ -79,6 +79,45 @@ describe('t / tList', () => {
       expect(t(k, { n: 2, m: 0 })).toBe('2 games, 0 wins');
     } finally { delete (de as Record<string, unknown>)['test.plural']; delete (en as Record<string, unknown>)['test.plural']; }
   });
+  it('renders five Polish referrals with the many form', async () => {
+    await loadLang('pl'); setLang('pl');
+    expect(t('referral.toastSub', { n: 5 })).toBe('5 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.');
+  });
+  it.each([
+    [0, '0 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [1, '1 zaproszenie dało ci złoto. Dotknij, aby zobaczyć.'],
+    [2, '2 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
+    [3, '3 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
+    [4, '4 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
+    [11, '11 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [12, '12 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [14, '14 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [21, '21 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [22, '22 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
+    [25, '25 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [101, '101 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [102, '102 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
+    [112, '112 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+  ] as const)('uses Polish plural boundaries for %i referrals', async (n, expected) => {
+    await loadLang('pl'); setLang('pl');
+    expect(t('referral.toastSub', { n })).toBe(expected);
+  });
+  it('keeps two-form compatibility alongside three forms, missing parameters and other categories', async () => {
+    await loadLang('pl'); setLang('pl');
+    const pl = await catalogue('pl');
+    const key = 'test.plural-compatibility' as never;
+    pl[key] = '{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}';
+    try {
+      expect(t(key, { n: 1 })).toBe('1: one / singular; {m|one|few|remaining}');
+      expect(t(key, { n: 2 })).toBe('2: few / plural; {m|one|few|remaining}');
+      expect(t(key, { n: '5' })).toBe('5: remaining / plural; {m|one|few|remaining}');
+      // Fractions select Polish `other`; the optional third form is the remaining-category fallback.
+      expect(t(key, { n: 1.5 })).toBe('1.5: remaining / plural; {m|one|few|remaining}');
+      expect(t(key, { m: 22 })).toBe('{n}: {n|one|few|remaining} / {n|singular|plural}; few');
+      expect(t(key, {})).toBe('{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}');
+      expect(t(key)).toBe('{n}: {n|one|few|remaining} / {n|singular|plural}; {m|one|few|remaining}');
+    } finally { delete pl[key]; }
+  });
   it('uses singular in the real counted messages', () => {
     setLang('en');
     expect(t('hud.stats.longest', { n: 1 })).toBe('Longest rally: 1 touch');
@@ -178,8 +217,13 @@ describe('dictionary parity', () => {
       const texts = (m: string | readonly string[]) => typeof m === 'string' ? [m] : m;
       for (const [i, text] of texts(d).entries()) {
         const translation = texts(e)[i];
-        const plurals = (s: string) => [...s.matchAll(/\{(\w+)\|[^{}]*\}/g)].map(m => [m[1], m[0].split('|').length]);
-        expect(plurals(translation), `${k}: plural syntax`).toEqual(plurals(text));
+        const plurals = (s: string) => [...s.matchAll(/\{(\w+)\|([^{}]*)\}/g)];
+        expect(plurals(translation).map(m => m[1]), `${k}: plural occurrence order`).toEqual(plurals(text).map(m => m[1]));
+        for (const match of plurals(translation)) {
+          const forms = match[2].split('|');
+          expect(forms.length, `${k}: plural arity`).toBe(code === 'pl' ? 3 : 2);
+          if (code === 'pl') expect(forms.every(form => form.trim() !== ''), `${k}: Polish plural forms are filled`).toBe(true);
+        }
         const tags = (s: string) => s.match(/<[^>]*>/g) ?? [];
         expect(tags(translation), `${k}: markup`).toEqual(tags(text));
       }
@@ -197,15 +241,50 @@ it.each([['es', ['0 misiones pendientes', '1 misión pendiente', '2 misiones pen
 
 it.each([
   ['fr', ['0 quête restante', '1 quête restante', '2 quêtes restantes']],
-  ['pl', ['Otwarte zadania: 0', 'Otwarte zadania: 1', 'Otwarte zadania: 2']],
+  ['pl', ['0 otwartych zadań', '1 otwarte zadanie', '2 otwarte zadania']],
 ] as const)('renders counted quests in unpublished %s', async (lang, expected) => {
   await loadLang(lang); setLang(lang);
   expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
 });
 
-it.each([0, 1, 2, 5, 12, 22, 25])('renders Polish count labels without a false plural at %i', async n => {
+it.each([
+  [0, 'odbić', 'profili', 'meczów', 'wygranych'],
+  [1, 'odbicie', 'profil', 'mecz', 'wygrana'],
+  [2, 'odbicia', 'profile', 'mecze', 'wygrane'],
+  [5, 'odbić', 'profili', 'meczów', 'wygranych'],
+  [12, 'odbić', 'profili', 'meczów', 'wygranych'],
+  [22, 'odbicia', 'profile', 'mecze', 'wygrane'],
+  [25, 'odbić', 'profili', 'meczów', 'wygranych'],
+] as const)('inflects Polish count labels at %i', async (n, touches, profiles, games, wins) => {
   await loadLang('pl'); setLang('pl');
-  expect(t('hud.stats.longest', { n })).toBe(`Najdłuższa wymiana – odbicia: ${n}`);
+  expect(t('hud.stats.longest', { n })).toBe(`Najdłuższa wymiana: ${n} ${touches}`);
   expect(t('account.save.summary', { count: n, names: 'Ada', games: n, wins: n, xp: 5, best: 1, career: 3, careerMax: 20 }))
-    .toBe(`Profile: ${n}: Ada · mecze: ${n} · wygrane: ${n} · 5 XP · najlepsza seria: 1 · etap kariery 3/20`);
+    .toBe(`${n} ${profiles}: Ada · ${n} ${games} · ${n} ${wins} · 5 XP · najlepsza seria: 1 · etap kariery 3/20`);
+});
+
+it.each([
+  [1, '1 otwarte zadanie', '1 nagroda do odebrania', 'Gracze: 4 · 1 mecz', 'Zagraj 1 mecz w trybie Turbo i ukończ go bez poddania się.'],
+  [2, '2 otwarte zadania', '2 nagrody do odebrania', 'Gracze: 4 · 2 mecze', 'Zagraj 2 mecze w trybie Turbo i ukończ je bez poddania się.'],
+  [5, '5 otwartych zadań', '5 nagród do odebrania', 'Gracze: 4 · 5 meczów', 'Zagraj 5 meczów w trybie Turbo i ukończ je bez poddania się.'],
+] as const)('inflects Polish quests, rewards and tournament games at %i', async (n, open, claim, tournament, turbo) => {
+  await loadLang('pl'); setLang('pl');
+  expect(t('quests.openCount', { n })).toBe(open);
+  expect(t('quests.claimCount', { n })).toBe(claim);
+  expect(t('screens.ach.openClaims', { n })).toBe(claim);
+  expect(t('menu.tour.doneSub', { n: 4, games: n })).toBe(tournament);
+  expect(t('quests.help.D08', { n })).toBe(turbo);
+});
+
+it('inflects Polish event time units independently', async () => {
+  await loadLang('pl'); setLang('pl');
+  expect(t('event.remainingDays', { days: 1, hours: 2 })).toBe('Do końca: 1 dzień i 2 godziny');
+  expect(t('event.remainingDays', { days: 2, hours: 1 })).toBe('Do końca: 2 dni i 1 godzina');
+  expect(t('event.remainingDays', { days: 5, hours: 12 })).toBe('Do końca: 5 dni i 12 godzin');
+  expect(t('event.remainingHours', { hours: 22, minutes: 25 })).toBe('Do końca: 22 godziny i 25 minut');
+  expect(t('event.remainingHours', { hours: 5, minutes: 1 })).toBe('Do końca: 5 godzin i 1 minuta');
+  expect(t('event.remainingMinutes', { minutes: 2 })).toBe('Do końca: 2 minuty');
+  expect(t('event.remainingMinutes', { minutes: 12 })).toBe('Do końca: 12 minut');
+  expect(t('event.bannerDays', { days: 1 })).toBe('1 dzień');
+  expect(t('event.bannerDays', { days: 22 })).toBe('22 dni');
+  expect(t('event.bannerDays', { days: 25 })).toBe('25 dni');
 });

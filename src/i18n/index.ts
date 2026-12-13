@@ -83,17 +83,19 @@ function lookup(key: string): Msg | undefined {
   return m;
 }
 
-/** `{name}` → value; `{name|one|more}` → word form by the number `name` (plural category `one` of the active language, else the second). */
+/** `{name}` → value; two forms select `one`/other; three forms select `one`/`few`/remaining categories (Polish integer `many`). */
 function fill(text: string, p?: Params): string {
   if (!p) return text;
-  return text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g, (m, k: string, one?: string, other?: string) => {
+  return text.replace(/\{(\w+)(?:\|([^|{}]*)\|([^|{}]*)(?:\|([^|{}]*))?)?\}/g, (m, k: string, one?: string, other?: string, many?: string) => {
     if (!(k in p)) return m;
     if (one === undefined) return String(p[k]);
-    return new Intl.PluralRules(current).select(Number(p[k])) === 'one' ? one : other!;
+    const category = new Intl.PluralRules(current).select(Number(p[k]));
+    if (category === 'one') return one;
+    return many === undefined || category === 'few' ? other! : many;
   });
 }
 
-/** Text for the key in the active language; `{name}` is filled from `params`, `{name|one|more}` picks the word form for the number. Unknown key → the key itself (visible instead of a crash). */
+/** Text for the key in the active language; `{name}` is filled from `params`, `{name|one|other}` or `{name|one|few|many}` picks the word form for the number. Unknown key → the key itself (visible instead of a crash). */
 export function t(key: TextKey, params?: Params): string {
   const m = lookup(key);
   return typeof m === 'string' ? fill(m, params) : key;
