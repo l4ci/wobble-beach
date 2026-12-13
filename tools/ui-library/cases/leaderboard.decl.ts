@@ -41,5 +41,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}own-profile.ts`, 'control:button#me-edit', 'edit profile button', ['public', 'guest'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-stats', 'all statistics button', ['public', 'guest'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-share', 'share link button', ['public', 'private'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-invite', 'invite friends button', ['public', 'private', 'guest', 'purist'], ['own-profile']),
   at(`${U}own-profile.ts`, 'control:button#me-visibility', 'visibility button', ['private'], ['own-profile']),
 ];
