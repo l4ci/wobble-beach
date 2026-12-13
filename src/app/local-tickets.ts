@@ -89,7 +89,7 @@ export interface LocalTickets {
    * Reads the start from the session and takes a fitting ticket at hand. Without one, live starts and signed-in bot starts (including career)
    * wait for the ticket or bracket request in flight (a tournament asks now), bounded by `LOCAL_TICKET_DEADLINE_MS`. Other starts go ahead
    * now. After waiting, `resume` reads the session again and takes the arrived ticket only if it still fits; it never waits.
-   * A signed-in bot start without a fitting ticket is blocked and must show its refusal notice.
+   * Without a fitting ticket, signed-in bots refuse with a notice; regular bot practice can still use the known offline fallback.
    */
   start(s: Session, seat: SeatOf, live: () => boolean): StartAnswer;
   /**
@@ -248,12 +248,14 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (requests.size === 0) return null;
     return (async () => { while (requests.size > 0) await Promise.all([...requests]); })();
   }
-  /** Signed-in bot results need a ticket, including career progress before economy cutover. Guests keep synchronous starts. */
+  /** Seated signed-in bots wait for verification, including before economy cutover. Offline fallback is decided at admission. */
   const verifiedBot = (snap: StartSnapshot): boolean => snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && !!client?.usable() && deps.account() !== null;
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
-    const needsTicket = verifiedBot(snap);
+    // Regular bot practice remains available after a known network failure or disabled verification. Career progress still
+    // needs a ticket; an explicit refusal (especially 429) must never be treated as offline practice.
+    const needsTicket = verifiedBot(snap) && (snap.req?.career !== undefined || !(lastFailure?.offline || lastFailure?.status === 404));
     const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy' };
     // Taking asks ahead. A refused start must not spend another request on a match that never opened.
     if (needsTicket && (!spare || !snap.req || !fits(spare, snap.req))) return blocked;

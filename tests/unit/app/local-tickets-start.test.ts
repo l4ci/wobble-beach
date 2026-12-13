@@ -51,7 +51,7 @@ function rig(opts: { usable?: boolean } = {}) {
   const answer = async (id = 't1') => { answers.shift()!({ ok: true, status: 201, body: ticketFor(asked[answered++]!, id) }); await tick(); };
   const s = session();
   const start = (live = true) => tickets.start(s, seat, () => live);
-  const prime = () => { start(false); }; // a local start requests the next match's spare
+  const prime = () => { start(false); }; // request a ticket without consuming the start continuation
   return { s, start, prime, tickets, timers, asked, answers, brackets, answer, advance: (ms: number) => { now += ms; } };
 }
 /** Whether `p` has settled by now. */
@@ -88,13 +88,20 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     expect(r.asked).toHaveLength(2);
   });
 
-  it('a start that is not live never waits: it asks for the rematch ticket and goes ahead', () => {
-    const r = rig();
-    expect(r.start(false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+  it('a signed-in bot start waits for verification before economy cutover too, while a guest stays synchronous', async () => {
+    const r = rig(), start = r.start(false);
+    expect(start.kind).toBe('wait');
+    if (start.kind !== 'wait') throw new Error('expected ticket wait');
     expect(r.asked).toHaveLength(1);
+    await r.answer();
+    await start.until;
+    expect(start.resume()).toMatchObject({ kind: 'now', ticket: { id: 't1' }, unpaid: false });
+    const guest = rig({ usable: false });
+    expect(guest.start(false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    expect(guest.asked).toHaveLength(0);
   });
 
-  it('a live start with nothing in flight goes ahead at once and pays nothing: a guest, guests only, the backoff', async () => {
+  it('guests keep their no-ticket fallback while a signed-in bot start in backoff is blocked', async () => {
     const guest = rig({ usable: false });
     expect(guest.start()).toEqual({ kind: 'now', ticket: null, unpaid: true });
     const guests = rig();
@@ -102,18 +109,18 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     expect(guest.asked.length + guests.asked.length).toBe(0);
     const refused = rig();
     refused.prime(); refused.answers.shift()!(failure(429, 'too-many-tickets')); await tick();
-    expect(refused.start(), 'in the backoff').toEqual({ kind: 'now', ticket: null, unpaid: true });
+    expect(refused.start(), 'in the backoff').toEqual({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'too-many-tickets' });
     expect(refused.asked).toHaveLength(1);
   });
 
-  it('after an offline failure a start with a request pays nothing even when not live; without a request it pays as ever', async () => {
+  it('after an offline failure a regular bot can practice unpaid even when not live; a guests-only 2p start pays as ever', async () => {
     const r = rig();
     r.prime(); r.answers.shift()!(failure(0, 'network')); await tick();
     expect(r.start(false)).toEqual({ kind: 'now', ticket: null, unpaid: true });
     expect(r.tickets.start(session('2p'), () => null, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
   });
 
-  it('a wait ends at the deadline without an answer; the start pays nothing and the late answer is never used', async () => {
+  it('a wait ends at the deadline without an answer; regular bot practice is unpaid and the late answer is never used', async () => {
     const r = rig();
     const a = r.start();
     if (a.kind !== 'wait') throw new Error('expected a waiting start');
@@ -270,6 +277,8 @@ describe('a match start and its ticket, from a session (#1540)', () => {
   it.each(['rules', 'seat', 'live'] as const)('resume reads changed %s instead of using an obsolete start snapshot', async change => {
     const r = rig();
     let profile = 'p0', live = true;
+    // 2p retains the unpaid fallback; a signed-in bot needs verification in either economy mode.
+    if (change === 'live') r.s.mode = '2p';
     const a = r.tickets.start(r.s, side => side === 0 ? profile : null, () => live);
     if (a.kind !== 'wait') throw new Error('expected a waiting start');
     await r.answer('obsolete');
@@ -277,8 +286,20 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     if (change === 'seat') profile = 'p-new';
     else r.s.turbo = true;
     if (change === 'live') live = false;
-    expect(a.resume()).toEqual({ kind: 'now', ticket: null, unpaid: live });
-    expect(r.asked[1]).toMatchObject({ profileId: profile, rules: { turbo: r.s.turbo } });
+    if (change === 'live') {
+      expect(a.resume()).toEqual({ kind: 'now', ticket: null, unpaid: false });
+      expect(r.asked[1]).toMatchObject({ profiles: [profile, null], rules: { turbo: true } });
+    } else {
+      expect(a.resume()).toEqual({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'verifier-busy' });
+      expect(r.asked, 'a blocked continuation must not prefetch').toHaveLength(1);
+      const retry = r.tickets.start(r.s, side => side === 0 ? profile : null, () => live);
+      expect(retry.kind).toBe('wait');
+      if (retry.kind !== 'wait') throw new Error('expected fresh ticket wait');
+      expect(r.asked[1]).toMatchObject({ profileId: profile, rules: { turbo: r.s.turbo } });
+      await r.answer('fresh');
+      await retry.until;
+      expect(retry.resume()).toMatchObject({ ticket: { id: 'fresh' }, unpaid: false });
+    }
   });
 
 });

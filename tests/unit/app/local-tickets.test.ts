@@ -788,6 +788,21 @@ describe('the server bracket of a tournament run (#1497)', () => {
 });
 
 describe('a live start waits for its ticket (#1540)', () => {
+  it('#2440 blocks a signed-in career start after a network failure instead of playing unpaid practice', async () => {
+    const r = rig({ issue: async () => failure(0, 'network') });
+    r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch();
+    expect(r.facade.starting()).toBe(true);
+    await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.startRefused).toHaveBeenCalledWith('network');
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    expect(r.facade.starting()).toBe(false);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests, 'the outage backoff applies to career retries too').toHaveLength(1);
+  });
+
   it.each(['shadow-bot', 'live-bot', 'career'])('#2440 refuses a throttled signed-in %s start and retries after the server delay', async mode => {
     const career = mode === 'career';
     let refused = true;
