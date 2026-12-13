@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { isVisitMessage, ROUTES } from '../../packages/shared/src/protocol';
 import { expectBooted } from './wait-for-state';
+import { stubApi } from '../support/cloud-api';
 
 // The standard pixel build (`dist`) has no VITE_API_ORIGIN, so the visit tracker is off there. The cloud build (`dist-cloud`,
 // VITE_API_ORIGIN=/api) turns it on; this spec runs that build against a mocked API.
@@ -15,12 +16,11 @@ async function boot(page: Page, build: 'dist' | 'dist-cloud', visitReachable = t
     (navigator as { sendBeacon: unknown }).sendBeacon = (_url: string, data: Blob) => { void data.text().then(t => { (window as unknown as { __beacons: string[] }).__beacons.push(t); }); return true; };
     (window as unknown as { __beacons: string[] }).__beacons = [];
   });
-  await page.route('**/api/**', route => {
-    const url = new URL(route.request().url());
-    if (url.pathname === VISIT_PATH) { bodies.push(route.request().postData() ?? ''); return visitReachable ? route.fulfill({ status: 204 }) : route.abort(); }
-    other.push(url.pathname);
-    return route.fulfill({ status: url.pathname === '/api/account' ? 401 : 503, json: {} });
-  });
+  await stubApi(page, { rest: 503, answer: (route, path, request) => {
+    if (path === VISIT_PATH) { bodies.push(request.postData() ?? ''); return visitReachable ? route.fulfill({ status: 204 }) : route.abort(); }
+    other.push(path);
+    return undefined;
+  } });
   await page.goto(`/${build}/index.html`);
   await expectBooted(page);
   return { bodies, other, beacons: () => page.evaluate(() => (window as unknown as { __beacons: string[] }).__beacons) };

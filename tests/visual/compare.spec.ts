@@ -4,6 +4,7 @@ import { checkControlSizes } from './control-size-lib';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 import { waitForRealFrames } from './wait-for-state';
+import { isRefusedApiReply } from '../support/cloud-api';
 
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
 
@@ -22,8 +23,7 @@ async function screenshot(page: Page, errors: string[], s: Scenario, url: string
   await finishAnimations(page); // so text is rasterised at its final position
   await waitForRealFrames(page, 3); // real frames, not time: let the compositor rasterise the final state
   // The browser logs the guest's expected 401 replies as resource errors; nothing else is tolerated.
-  const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(e);
-  expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);
+  expect(errors.filter(e => !(s.cloud && isRefusedApiReply(e))), `${s.name} ${url}`).toEqual([]);
   const shot = s.crop
     ? await page.locator(s.crop).first().screenshot({ animations: 'allow', caret: 'hide' })
     : await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });

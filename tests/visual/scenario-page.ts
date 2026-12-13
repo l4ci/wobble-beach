@@ -3,6 +3,7 @@ import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import type { Scenario } from './scenarios';
 import { bootPage } from './boot-page';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 const BUILD = '/dist/index.html';
 /** Build with the account API origin (`pnpm build:cloud`), for scenarios that show account UI. */
@@ -31,9 +32,7 @@ export async function openScenario(browser: Browser, info: TestInfo, s: Scenario
   });
   try {
     // A guest without a session: every API call answers like a signed-out account (no network, no flake).
-    if (s.cloud) await context.route('**/api/**', (route) => s.signedIn && new URL(route.request().url()).pathname === '/api/account'
-      ? route.fulfill({ json: { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } })
-      : route.fulfill({ status: 401, json: {} }));
+    if (s.cloud) await stubApi(context, { session: s.signedIn ? sessionJson() : null });
     await s.routes?.(context);
     const page = await context.newPage();
     const errors = collectErrors(page);

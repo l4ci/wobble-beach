@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, cloud: boolean) {
   await seedPage(page, { preset: PRESETS.player });
@@ -24,14 +25,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     test.use({ locale });
     test('Account state badge on the profile pill tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }, info) => {
       let signedIn = false;
-      const session = { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' };
-      await page.route('**/api/**', route => {
-        const path = new URL(route.request().url()).pathname;
+      const session = sessionJson();
+      await stubApi(page, { session: () => signedIn ? session : null, rest: 503, answer: (route, path) => {
         if (path === '/api/account/confirm') { signedIn = true; return route.fulfill({ json: session }); }
         if (path === '/api/account/logout') { signedIn = false; return route.fulfill({ status: 204 }); }
-        if (path === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? session : {} });
-        return route.fulfill({ status: 503, json: {} });
-      });
+        return undefined;
+      } });
       await boot(page, true);
       const button = page.locator('#m-profile1');
       const guestSuffix = locale === 'de-DE' ? 'nicht angemeldet' : 'not logged in';

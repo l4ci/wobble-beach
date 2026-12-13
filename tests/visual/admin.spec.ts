@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
 import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
+import { stubApi } from '../support/cloud-api';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
@@ -33,14 +34,11 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
   await seedPage(page, { preset: PRESETS.player, clear: true }, ({ lang }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!); settings.lang = lang; localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { lang });
-  await page.route('**/api/**', async route => {
-    const path = new URL(route.request().url()).pathname; hits.push(path);
-    if (path === '/api/account/logout') { admin = null; await route.fulfill({ status: 204 }); return; }
-    if (path === '/api/account') {
-      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : accountJson(admin) }); return;
-    }
+  await stubApi(page, { session: () => admin === null ? null : accountJson(admin), rest: 200, answer: (route, path) => {
+    hits.push(path);
+    if (path === '/api/account/logout') { admin = null; return route.fulfill({ status: 204 }); }
     if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
-      await route.fulfill({ json: { name: 'Ada <Beach>', country: 'DE', level: 1, rating: null, provisional: false, rank: null, look: null, stats: { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 } } }); return;
+      return route.fulfill({ json: { name: 'Ada <Beach>', country: 'DE', level: 1, rating: null, provisional: false, rank: null, look: null, stats: { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 } } });
     }
     if (path === '/api/admin/accounts') {
       const accounts = [
@@ -48,11 +46,11 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
         { accountId: '00000000-0000-4000-8000-000000000002', lastOnlineAt: null, ...(publishedNames ? { name: 'Hidden Bea', publicId: 'BBBBBBBBBBBBBBBBBBBBBB', hidden: true } : {}) },
         ...(publishedNames ? [{ accountId: '00000000-0000-4000-8000-000000000003', lastOnlineAt: null }] : []),
       ];
-      await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts, nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} }); return;
+      return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { asOf: stats.asOf, accounts, nextCursor: new URL(route.request().url()).searchParams.has('cursor') ? null : 'next-page' } : {} });
     }
-    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} }); return; }
-    await route.fulfill({ status: 200, json: {} });
-  });
+    if (path === '/api/admin/stats') return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} });
+    return undefined;
+  } });
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });

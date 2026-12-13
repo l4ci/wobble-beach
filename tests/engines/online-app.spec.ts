@@ -9,6 +9,7 @@ import { expect, type Browser, type BrowserContext, type BrowserContextOptions, 
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
+import { isGuestAccountReply, stubApi } from '../support/cloud-api';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { signalingUrl, test } from './signaling';
 import {
@@ -46,19 +47,10 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
   const page = await context.newPage();   // the texts below are German: a context made by hand gets none of the project's `use` options (locale, viewport), but the trace option below covers it
-  const errors: string[] = build === 'dist-cloud' ? [] : collectErrors(page);
-  if (build === 'dist-cloud') {
-    page.on('pageerror', error => errors.push(`pageerror: ${error.stack ?? error.message}`));
-    page.on('console', message => {
-      // The guest identity query intentionally returns 401; retain every other console error.
-      const guest401 = message.location().url.endsWith('/api/account') && message.text().includes('401');
-      if (message.type() === 'error' && !guest401) errors.push(`console.error: ${message.text()}`);
-    });
-    // Keep the real Account screen enabled while these peers remain local guests.
-    await page.route('**/api/**', route => route.fulfill({
-      status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
-    }));
-  }
+  // The guest identity query intentionally returns 401; every other console error counts.
+  const errors = collectErrors(page, build === 'dist-cloud' ? isGuestAccountReply : undefined);
+  // Keep the real Account screen enabled while these peers remain local guests.
+  if (build === 'dist-cloud') await stubApi(page, { rest: 200 });
   await beforeLoad?.(page);
   await page.goto(appUrl(build));
   await page.evaluate(() => localStorage.clear());
