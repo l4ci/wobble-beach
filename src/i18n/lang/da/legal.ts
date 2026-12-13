@@ -1,6 +1,8 @@
-// Imprint and privacy links (#1378). No imports: scripts/gen-legal.mjs loads the de and en files directly in Node.
+// Imprint and privacy links (#1378). Type imports only: scripts/gen-legal.mjs loads the de and en files directly in Node, which strips them.
+import type { deLegal } from '../de/legal';
+import type { Msg } from '../../types';
 export const daLegal = {
   'legal.imprint': 'Impressum',
   'legal.privacy': 'Privatliv',
   'legal.notice': 'Engelsk oversættelse. Den tyske version er gældende.',
-} as const;
+} as const satisfies Record<keyof typeof deLegal, Msg>;

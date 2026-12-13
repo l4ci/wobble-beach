@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MODE_ICON_IDS, MODE_ICON_PATHS, modeIcon } from '../../../src/ui/components/mode-icons';
 import { de } from '../../../src/i18n/lang/de';
 import { en } from '../../../src/i18n/lang/en';
+import type { Msg } from '../../../src/i18n/types';
 
 describe('mode icons', () => {
   it('has one icon per mode plus the Custom rules marker', () => {
@@ -19,7 +20,7 @@ describe('mode icons', () => {
     }
   });
   it('keeps emoji out of every mode label, in German and English', () => {
-    for (const lang of [de, en] as Record<string, string>[]) {
+    for (const lang of [de, en] as Record<string, Msg>[]) {
       for (const key of ['menu.main.quickBot', 'menu.main.quickTour', 'menu.main.online']) {
         expect(lang[key], key).not.toMatch(/\p{Extended_Pictographic}/u);
       }

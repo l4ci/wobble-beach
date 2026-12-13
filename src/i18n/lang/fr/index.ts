@@ -13,4 +13,4 @@ import { frData } from './data';
 import { frMeta } from './meta';
 import { frOnline } from './online';
 
-export const fr: Record<MsgKey, Msg> = { ...frQuests, ...frCareer, ...frWeeklyEvent, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal };
+export const fr = { ...frQuests, ...frCareer, ...frWeeklyEvent, ...frMeta, ...frMenu, ...frScreens, ...frGame, ...frData, ...frOnline, ...frAccount, ...frAdmin, ...frLegal } satisfies Record<MsgKey, Msg>;

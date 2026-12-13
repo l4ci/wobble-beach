@@ -10,6 +10,7 @@ import { deGame } from './game';
 import { deData } from './data';
 import { deMeta } from './meta';
 import { deOnline } from './online';
+import type { Msg } from '../../types';
 
 /** German is the source language: its keys define `MsgKey`; every other language must cover them fully. */
-export const de = { ...deQuests, ...deCareer, ...deWeeklyEvent, ...deMeta, ...deMenu, ...deScreens, ...deGame, ...deData, ...deOnline, ...deAccount, ...deAdmin, ...deLegal } as const;
+export const de = { ...deQuests, ...deCareer, ...deWeeklyEvent, ...deMeta, ...deMenu, ...deScreens, ...deGame, ...deData, ...deOnline, ...deAccount, ...deAdmin, ...deLegal } as const satisfies Record<string, Msg>;

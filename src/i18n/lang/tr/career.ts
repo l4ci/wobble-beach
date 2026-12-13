@@ -1,3 +1,5 @@
+import type { deCareer } from '../de/career';
+import type { Msg } from '../../types';
 export const trCareer = {
   'career.opponent.sunny': "Sunny",
   'career.opponent.remy': "Şef Remy",
@@ -36,4 +38,4 @@ export const trCareer = {
   'screens.career.entryNext': "Sıradaki: {name}",
   'screens.career.entryDone': "Tamamlandı",
   'screens.go.careerGold': "{name} karşısında ilk galibiyet: +{n} altın",
-};
+} satisfies Record<keyof typeof deCareer, Msg>;

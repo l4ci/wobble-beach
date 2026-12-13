@@ -1,4 +1,6 @@
 // Los códigos de país son identificadores estables; solo se traducen los nombres.
+import type { deCountries } from '../de/countries';
+import type { Msg } from '../../types';
 export const esCountries = {
   'country.DE': 'Alemania',
   'country.AT': 'Austria',
@@ -34,4 +36,4 @@ export const esCountries = {
   'country.NZ': 'Nueva Zelanda',
   'country.ZA': 'Sudáfrica',
   'country.XX': 'Prefiero no decirlo',
-} as const;
+} as const satisfies Record<keyof typeof deCountries, Msg>;

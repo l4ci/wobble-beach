@@ -1,3 +1,4 @@
+import type { Msg } from '../../types';
 export const deAdmin = {
   'admin.tab.home': 'Start',
   'admin.tab.statistics': 'Statistik',
@@ -119,4 +120,4 @@ export const deAdmin = {
   "admin.bots.name.lobber": "Lobber",
   "admin.bots.name.trickster": "Trickser",
   "admin.bots.name.sprinter": "Sprinter",
-} as const;
+} as const satisfies Record<string, Msg>;

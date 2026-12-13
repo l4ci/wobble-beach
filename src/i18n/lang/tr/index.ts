@@ -13,4 +13,4 @@ import { trData } from './data';
 import { trMeta } from './meta';
 import { trOnline } from './online';
 
-export const tr: Record<MsgKey, Msg> = { ...trQuests, ...trCareer, ...trWeeklyEvent, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal };
+export const tr = { ...trQuests, ...trCareer, ...trWeeklyEvent, ...trMeta, ...trMenu, ...trScreens, ...trGame, ...trData, ...trOnline, ...trAccount, ...trAdmin, ...trLegal } satisfies Record<MsgKey, Msg>;

@@ -13,4 +13,4 @@ import { esData } from './data';
 import { esMeta } from './meta';
 import { esOnline } from './online';
 
-export const es: Record<MsgKey, Msg> = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal };
+export const es = { ...esQuests, ...esCareer, ...esWeeklyEvent, ...esMeta, ...esMenu, ...esScreens, ...esGame, ...esData, ...esOnline, ...esAccount, ...esAdmin, ...esLegal } satisfies Record<MsgKey, Msg>;

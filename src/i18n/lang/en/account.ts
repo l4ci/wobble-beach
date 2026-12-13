@@ -1,3 +1,5 @@
+import type { deAccount } from '../de/account';
+import type { Msg } from '../../types';
 export const enAccount = {
   "account.title": "Account",
   "account.pill.signedIn": "logged in",
@@ -122,4 +124,4 @@ export const enAccount = {
   "referral.offer.bodyNameless": "Accept the invitation? You both get {gold} gold if you accept.",
   "referral.offer.accept": "Accept",
   "referral.offer.decline": "Decline",
-} as const;
+} as const satisfies Record<keyof typeof deAccount, Msg>;
