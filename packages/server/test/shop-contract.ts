@@ -72,7 +72,7 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
       expect(await s.purchase(f.proof, f.device, buy({ quoteVersion: CATALOGUE_VERSION + 1 }))).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
       for (const itemId of ['nosuchitem', 'bumps', 'crown:gold', 'color:Orange']) expect(await s.purchase(f.proof, f.device, buy({ itemId }))).toEqual({ kind: 'not-for-sale' });
       expect(await s.purchase(f.proof, f.device, buy({ profileId: 'ghost' }))).toEqual({ kind: 'unknown-profile' });
-      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'spacesuit' }))).toEqual({ kind: 'short', missing: catalogueItem('spacesuit')!.price - 100 });
+      expect(await s.purchase(f.proof, f.device, buy({ itemId: 'spacesuit' }))).toEqual({ kind: 'level', level: 30 });
       expect(await s.purchase(f.proof, f.device, buy({ itemId: WITCH }))).toEqual({ kind: 'out-of-season' });
       expect(await l.balance(me, 'p1')).toEqual(before);
       expect(await l.entries(me)).toHaveLength(entries);

@@ -17,14 +17,14 @@ const CAP = 'cap:rot', ELF = cosmeticSetById('elf')!, QUEST_GOLD = 30;
 const GAMES = ACH.find(a => a.id === 'games')!;
 
 /** An in-memory server economy of one profile: books what the routes book and refuses what they refuse. */
-function fakeServer(start: { gold: number; owned?: string[] }) {
+function fakeServer(start: { gold: number; owned?: string[]; xp?: number }) {
   const book = { gold: start.gold, owned: [...(start.owned ?? [])], claimed: new Set<string>(), quests: new Set<string>() };
   let mode: EconomyMode = 'live';
   const sent: EconomyCommand[] = [];
   const refused = (error: string): CommandResult => ({ kind: 'refused', error });
   const svc: ServerEconomy = {
     mode: () => mode, signedIn: () => true,
-    view: () => (mode === 'local' ? null : { gold: book.gold, xp: 0, owned: [...book.owned], goldEarned: 0, rewardStreak: 0, rewardLevel: 1, economyVersion: 0 } as never),
+    view: () => (mode === 'local' ? null : { gold: book.gold, xp: start.xp ?? 0, owned: [...book.owned], goldEarned: 0, rewardStreak: 0, rewardLevel: 1, economyVersion: 0 } as never),
     visit: async () => undefined,
     quests: () => undefined,
     async command(cmd) {
@@ -70,7 +70,7 @@ interface Rig {
 }
 
 /** A port on one profile with `gold` and `owned` items held where the adapter keeps them. */
-function rig(kind: 'local' | 'server', start: { gold: number; owned?: string[]; stats?: Partial<ProfileStats> }): Rig & { server: ReturnType<typeof fakeServer> | null } {
+function rig(kind: 'local' | 'server', start: { gold: number; owned?: string[]; stats?: Partial<ProfileStats>; xp?: number }): Rig & { server: ReturnType<typeof fakeServer> | null } {
   const p = { id: 'p1', name: 'Shopper', inventory: kind === 'local' ? [...(start.owned ?? [])] : [] } as unknown as Profile;
   const st: ProfileStats = { ...newProfileStats(), ...start.stats, gold: kind === 'local' ? start.gold : 500 };
   const claimQuest = vi.fn(async (_id: string, _i: string, o?: { unpaid?: boolean }) => (o?.unpaid ? 0 : QUEST_GOLD));
@@ -206,5 +206,20 @@ describe('economy port, server adapter only', () => {
     expect(port.awardsLocally('p1')).toBe(true);
     expect(port.view('p1')).toBeNull();
     expect(port.quests('p1')).toBeUndefined();
+  });
+});
+
+
+describe('live purchase XP source', () => {
+  it('refuses using server XP even when local XP has reached the gate', async () => {
+    const r = rig('server', { gold: 5000, xp: 8099, stats: { xp: 84100 } });
+    expect(await r.port.buyItem(r.p, 'cap:lila')).toMatchObject({ kind: 'refused', status: { kind: 'level', level: 10 } });
+    expect(r.server!.sent).toEqual([]);
+  });
+  it('permits using server XP even when local XP is below the gate', async () => {
+    const r = rig('server', { gold: 5000, xp: 8100, stats: { xp: 0 } });
+    expect(await r.port.buyItem(r.p, 'cap:lila')).toMatchObject({ kind: 'bought' });
+    expect(r.server!.sent).toHaveLength(1);
+    expect(r.st.xp).toBe(0);
   });
 });

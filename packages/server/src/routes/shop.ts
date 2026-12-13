@@ -15,6 +15,7 @@ const setReplyOf = (p: SetPurchase): ShopSetPurchaseReply => ({ requestId: p.req
 function refusal(res: Exclude<PurchaseResult, { kind: 'ok' }>): [number, object] {
   switch (res.kind) {
     case 'stale': return [409, { error: 'stale-quote', version: res.version }];
+    case 'level': return [409, { error: 'level', level: res.level }];
     case 'short': return [409, { error: 'short', missing: res.missing }];
     case 'not-for-sale': case 'unknown-profile': return [400, { error: res.kind }];
     case 'out-of-season': case 'owned': case 'request-reused': return [409, { error: res.kind }];

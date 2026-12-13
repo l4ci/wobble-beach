@@ -61,7 +61,7 @@ export type EconomyMode = 'local' | 'live' | 'offline';
 /** `refused`: the server said no, with its `error` (`version` of a stale quote, `missing` gold of a short one). `offline`: not sent, or lost on the way: the same command may be sent again. `failed`: not booked, no news why. */
 export type CommandResult =
   | { kind: 'ok'; reply: CommandReply }
-  | { kind: 'refused'; error: string; version?: number; missing?: number }
+  | { kind: 'refused'; error: string; version?: number; missing?: number; level?: number }
   | { kind: 'offline' } | { kind: 'failed' } | { kind: 'busy' };
 export interface EconomyDeps {
   kv: KeyValueStore;
@@ -246,11 +246,12 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
           return { kind: 'ok', reply };
         }
         if (res.status === 0) return { kind: 'offline' };
-        const body = res.body as { error?: unknown; version?: unknown; missing?: unknown } | null | undefined;
+        const body = res.body as { error?: unknown; version?: unknown; missing?: unknown; level?: unknown } | null | undefined;
         if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429 && typeof body?.error === 'string') {
           forget();
           return {
             kind: 'refused', error: body.error,
+            ...(typeof body.level === 'number' ? { level: body.level } : {}),
             ...(typeof body.version === 'number' ? { version: body.version } : {}), ...(typeof body.missing === 'number' ? { missing: body.missing } : {}),
           };
         }

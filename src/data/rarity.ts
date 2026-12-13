@@ -1,4 +1,5 @@
 import { COSMETICS, recordItemIds } from './cosmetic-records';
+import type { CosmeticSet } from './cosmetic-sets';
 import type { ItemSlot } from './items';
 
 /** Shop price bands, in steps of 10 gold. Gold is the fixed 1000-gold exception. */
@@ -31,6 +32,12 @@ export function rarityOf(id: string): Rarity | null {
 export function gateLevelOf(id: string): number | null {
   const rarity = rarityOf(id);
   return rarity === null || SEASONAL_IDS.has(id) ? null : RARITY_LEVEL[rarity];
+}
+
+/** A set requires its rarest non-seasonal member, including members already owned. */
+export function setGateLevel(set: Pick<CosmeticSet, 'items'>): number | null {
+  const gates = set.items.map(gateLevelOf).filter((level): level is number => level !== null);
+  return gates.length ? Math.max(...gates) : null;
 }
 
 export type ColorTier = 1 | 2 | 3 | 4 | 5;
