@@ -774,6 +774,21 @@ describe('the server bracket of a tournament run (#1497)', () => {
 });
 
 describe('a live start waits for its ticket (#1540)', () => {
+  it('a signed-in career start waits for a fitting ticket in shadow economy (#2401)', async () => {
+    const r = rig({ issue: async req => {
+      const q = req as LocalTicketRequest;
+      return { ok: true, status: 201, body: ticketFor(r.app, { career: q.career, rules: { ...q.rules, mode: 'bot', level: q.level } }) };
+    } }); r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch();
+    expect(r.s.matchIdentity, 'career progress needs a server-verifiable match before economy cutover too').toBe(0);
+    expect(r.waits).toEqual([true]);
+    await tick();
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog?.id).toBe('t1');
+    expect(r.requests[0]).toHaveProperty('career', 'sunny');
+    expect(r.waits).toEqual([true, false]);
+  });
+
   /** A ticket answer the test hands out by hand. */
   function deferred() {
     const answers: ((reply: Reply<MatchTicket>) => void)[] = [];

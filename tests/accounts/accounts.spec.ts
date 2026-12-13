@@ -12,6 +12,10 @@ import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
 import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
+import { driveLog } from '../fixtures/conformance/conformance';
+import { replayToFinish } from '../../src/sim/replay';
+import type { MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
+import { tickHz } from '../../packages/server/src/match-endings';
 
 const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
@@ -23,24 +27,30 @@ let guestStore: ReturnType<typeof memoryStore>;
 let api: Awaited<ReturnType<typeof buildApp>>;
 let journalDirectory: string;
 let authOffset: number;
+let matchOffset: number;
 const requests: { method: string; path: string }[] = [];
+type Harness = import('./match-harness').AccountMatchTest;
+const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
 
 test.beforeEach(async () => {
   mail.length = 0;
   codes.length = 0;
   requests.length = 0;
   authOffset = 0;
+  matchOffset = 0;
   journalDirectory = await mkdtemp(join(tmpdir(), 'wobble-browser-journal-w2-'));
   const journalPath = join(journalDirectory, 'journal.jsonl');
   await initializeDeletionJournal(journalPath);
   const deletion = { deletion: { journalPath } };
-  const { store, auth } = memoryWorld();
+  const { store, auth } = memoryWorld(() => Date.now() + matchOffset);
   guestStore = store;
   api = await buildApp({
     ...deletion,
+    // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
+    ...(test.info().title === '1725 career step syncs to a second device' ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => randomBytes(32).toString('base64url'),
-    now: () => Date.now() + authOffset,
+    now: () => Date.now() + authOffset + matchOffset,
     auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
@@ -903,8 +913,6 @@ test('936 sign-in with guest progress opens the popup; a failed choice keeps bot
 test('936 a conflict that arises during a match waits for the menu', async ({ browser }) => {
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
-  type Harness = import('./match-harness').AccountMatchTest;
-  const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
   try {
     const first = await a.newPage(), second = await b.newPage();
     await profile(first, 'Account A', true);
@@ -1016,12 +1024,35 @@ test('1725 career step syncs to a second device', async ({ browser }) => {
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
     await account(first);
     await confirmLink(first, await requestLink(first, 'career-sync@example.test'));
-    await holdCareer(first);
-    const plain = await completeCareer(first, 0, null), won = await completeCareer(first, 0, 'sunny');
-    expect(won.careerStep).toBe(1);
+    const plain = await accountStats(first);
+    // Hold the real server verdict: a local win must not advance before that reply reaches the app.
+    let verdict: MatchVerdict | null = null;
+    let releaseVerdict!: () => void;
+    const heldVerdict = new Promise<void>(resolve => { releaseVerdict = resolve; });
+    await first.route('**/api/account/matches/tickets/*/result', async route => {
+      const reply = await route.fetch();
+      verdict = await reply.json() as MatchVerdict;
+      await heldVerdict;
+      await route.fulfill({ response: reply });
+    });
+    const issued = first.waitForResponse(r => r.url().endsWith('/api/account/matches/tickets') && r.request().method() === 'POST');
+    await harness(first, h => h.startCareer('sunny'));
+    const ticket = await (await issued).json() as MatchTicket;
+    expect(ticket.career).toBe('sunny');
+    await expect.poll(() => harness(first, h => h.careerReady())).toBe(true);
+    const log = driveLog(ticket.seed, ticket.rules, [2, null], undefined, ticket.initialFrame);
+    expect(replayToFinish(log).winner).toBe(0);
+    // Account for the accelerated match on both server clocks; keep its real too-fast check and re-simulation enabled.
+    matchOffset += Math.ceil(log.frames.length / tickHz(ticket.rules) * 1000) + 1_000;
+    const won = await first.evaluate(frames =>
+      (window as unknown as { accountMatchTest: import('./match-harness').AccountMatchTest }).accountMatchTest.playCareer(frames), log.frames);
+    expect(won.careerStep ?? 0).toBe(0);
     // Signed in: the first-win gold is the server's to book; the device neither pays nor shows it.
     expect(won.careerGold).toBe(0);
-    expect(won.wins).toBe(plain.wins + 1);
+    expect(won.wins).toBe((plain?.wins ?? 0) + 1);
+    await expect.poll(() => verdict).toMatchObject({ status: 'accepted', result: { winner: 0 } });
+    releaseVerdict();
+    await expect.poll(() => accountStats(first)).toMatchObject({ careerStep: 1 });
     await toMenu(first);
     await expect.poll(async () => (await accountStats(first))?.careerStep).toBe(1);
     const second = await b.newPage();
