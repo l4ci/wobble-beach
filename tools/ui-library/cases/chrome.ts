@@ -2,6 +2,7 @@ import { decl } from './chrome.decl';
 export { order } from './chrome.decl';
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
 import type { GameAwardView } from '../../../src/profile/economy';
+import type { ProfileStats } from '../../../src/config/types';
 import type { UiContext } from '../../../src/ui/context';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
@@ -266,18 +267,25 @@ const rotateHint: LibraryCase = {
 let rotate: import('../../../src/ui/components/rotate-hint').RotateHintHandle | null = null;
 
 // ---------------------------------------------------------------- Game over
-/** A real GameAwardView: awardFor() prices the result, streakAward() adds the streak extra, exactly like the profile service. */
-async function awardView(name: string, xpBefore: number, won: boolean, streak?: number): Promise<GameAwardView> {
-  const { awardFor } = await import('../../../src/profile/economy');
-  const { streakAward } = await import('../../../src/profile/reward-streak');
-  const base = awardFor({
-    winner: won ? 0 : 1, side: 0, sets: won ? [2, 1] : [1, 2], setScores: [[15, 9], [11, 15], [15, 12]], smashes: [3, 1], target: 15, pointsToWin: 15, mode: 'bot', botLevel: 1,
-  });
-  const boosted = streak ? streakAward(base, streak) : null, award = boosted?.award ?? base;
-  return {
-    name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: xpBefore + award.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1,
-    ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
+/**
+ * A real GameAwardView from settleGame(), like the profile service: awardFor() prices a full bot game (level 1) and settle adds
+ * the streak and the gold factor. A won game ends on win `streak` (default 1, a first win). The profile has its first-win gold,
+ * level gold and milestone items paid already, so a state that shows them adds them itself.
+ */
+async function awardView(name: string, xpBefore: number, won: boolean, streak = 1): Promise<GameAwardView> {
+  const [{ awardFor, milestoneItemsUpTo }, { settleGame }, { newProfileStats }] = await Promise.all([
+    import('../../../src/profile/economy'), import('../../../src/profile/settle'), import('../../../src/profile/model'),
+  ]);
+  const winner: 0 | 1 = won ? 0 : 1, sets: [number, number] = won ? [2, 1] : [1, 2], setScores = [[15, 9], [11, 15], [15, 12]] as const, smashes: [number, number] = [3, 1];
+  const base = awardFor({ winner, side: 0, sets, setScores, smashes, target: 15, pointsToWin: 15, mode: 'bot', botLevel: 1 });
+  const st: ProfileStats = { ...newProfileStats(), xp: xpBefore, rewardStreak: won ? streak - 1 : 0, rewardLevel: Number.MAX_SAFE_INTEGER, firstWinGold: true };
+  const result = {
+    winner, score: [15, 12] as [number, number], sets, stats: { longest: 4, rally: 4, smashes, faults: [0, 1] as [number, number], touches: [40, 38] as [number, number] },
+    maxDeficit: [4, 4] as [number, number], playSeconds: 300, level: 1, mode: 'bot' as const, turbo: false, setsMode: 3,
   };
+  const { view } = settleGame(st, { kind: 'game', name, side: 0, result, base, full: true }, { hour: 12, inventory: milestoneItemsUpTo(Number.MAX_SAFE_INTEGER) });
+  if (!view) throw new Error('settleGame paid no award for a played game');
+  return view;
 }
 interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore']; maxSets?: number }
 /** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
@@ -336,7 +344,7 @@ const gameOverButtons: LibraryCase = {
 };
 const gameOverAwards: LibraryCase = {
   ...overMeta, ...decl('game-over-awards'), title: 'Game over · award cards',
-  description: `XP and gold cards from real awardFor()/streakAward() results, each a light card on the result board's sand with the side's name and colour: one or two sides (side by side from 640px), a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
+  description: `XP and gold cards from real settleGame() results, each a light card on the result board's sand with the side's name and colour: one or two sides (side by side from 640px), a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
 
   obligations: ['The animated bar fill is a Web Animations timeline; the catalog asserts its end state, not the motion.'], capabilities: 'Real award presenter over the Game over overlay.',
   expectations: [
