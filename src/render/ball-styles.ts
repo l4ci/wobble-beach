@@ -1,4 +1,5 @@
 import type { BallId } from '../config/balls';
+import { drawBall } from './ball';
 /** Drawing of one ball; its display name lives with the id (`ballKey` in `ui/text-keys`). */
 export interface BallStyle {
   /** Rotating decoration drawn over the shaded ball; may leave the circle by up to `overlayExtent` ball radii. */
@@ -144,7 +145,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
     } },
   'ball:logo': { draw: (ctx, R) => {                   // menu-logo panels: src/ui/components/logo.ts BALL_PANELS
       // The SVG's circle (50,50), radius 44 fills the existing render radius.
-      // Keep its exact panel/seam coordinates; game shading stays in drawBall/ballThumb.
+      // Keep its exact panel/seam coordinates; game and thumbnail shading stays in drawBall.
       ctx.save(); ctx.scale(R / 44, R / 44); ctx.translate(-50, -50);
       ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 88, 88);
       ctx.fillStyle = '#ffd21f';
@@ -378,12 +379,7 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
 export function ballThumb(style: BallStyle, size = 64): string {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d')!;
-  const h = size / 2, R = h - 4;
-  g.save(); g.translate(h, h); g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip(); g.rotate(0.4);
-  style.draw(g, R);
-  g.restore();
-  const sh = g.createRadialGradient(h - 10, h - 10, 3, h, h, R); sh.addColorStop(0, 'rgba(255,255,255,.45)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.3)');
-  g.fillStyle = sh; g.beginPath(); g.arc(h, h, R, 0, Math.PI * 2); g.fill();
-  if (style.overlay) { g.translate(h, h); g.rotate(0.4); style.overlay(g, R); }
+  const h = size / 2;
+  drawBall(g, { x: h, y: h, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, h - 4, null, style);
   return c.toDataURL();
 }

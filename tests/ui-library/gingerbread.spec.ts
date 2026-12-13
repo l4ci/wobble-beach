@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
+test('patterned set thumbnails verify at card and detail size', async ({ page }) => {
+  for (const state of ['leprechaun', 'easterbunny', 'gingerbread']) {
+    await openVerifiedFrame(page, 'canvas-set-thumbnails', state);
+    const canvases = page.locator(`canvas[data-set="${state}"][data-drawn="true"]`);
+    await expect(canvases).toHaveCount(2);
+    for (const [index, size] of [64, 128].entries()) {
+      await expect(canvases.nth(index)).toHaveAttribute('width', String(size));
+      expect(await canvases.nth(index).evaluate(element => {
+        const canvas = element as HTMLCanvasElement;
+        return canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 3 && value > 0);
+      })).toBe(true);
+    }
+  }
+  await page.locator('#canvas-specimens').screenshot({ path: test.info().outputPath('set-thumbnails.png') });
+});
+
 test('Gingerbread set previews its real items on cookie and Orange in both directions and all head shapes', async ({ page }) => {
   await openVerifiedFrame(page, 'canvas-winter', 'gingerbread');
   for (const state of ['gingerbread', 'gingerbread-orange']) {

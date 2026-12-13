@@ -40,9 +40,11 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
     seatProfile: i => (i === 0 ? profile : null) as never, ...(tickets ? { tickets } : {}),
     openCareer: () => { opened.career++; }, matchStarted: () => { opened.started++; } });
   /** Plays a career match against `index` and ends it with the step the settlement left. */
-  const played = (index: number, stepAfter: number): void => {
+  const played = async (index: number, stepAfter: number): Promise<void> => {
     selectCareer(s, CAREER_OPPONENTS[index]!.id);
+    const before = opened.started;
     facade.startMatch();
+    await vi.waitFor(() => expect(opened.started).toBe(before + 1));
     s.stats.p1!.careerStep = stepAfter;
     s.match.phase = 'over';
   };
@@ -50,9 +52,9 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
 }
 
 describe('career "New round" (#1836)', () => {
-  it('after a win that raises the step, starts the new next opponent with its rules, level and look', () => {
+  it('after a win that raises the step, starts the new next opponent with its rules, level and look', async () => {
     const r = rig();
-    r.played(0, 1);
+    await r.played(0, 1);
     r.facade.startOrRestart();
     const next = CAREER_OPPONENTS[1]!;
     expect(careerMatch(r.s)?.id).toBe(next.id);
@@ -61,26 +63,26 @@ describe('career "New round" (#1836)', () => {
     expect(r.s.botIdentities[1]?.name).toBe(t(next.nameKey));
   });
 
-  it('after a loss, plays the same next opponent again', () => {
+  it('after a loss, plays the same next opponent again', async () => {
     const r = rig();
-    r.played(1, 1);
+    await r.played(1, 1);
     r.facade.startOrRestart();
     expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[1]!.id);
   });
 
-  it('after a win over an already beaten opponent, starts the current next opponent', () => {
+  it('after a win over an already beaten opponent, starts the current next opponent', async () => {
     const r = rig();
-    r.played(0, 3);
+    await r.played(0, 3);
     r.facade.startOrRestart();
     expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[3]!.id);
     expect(r.s.botIdentities[1]?.name).toBe(t(CAREER_OPPONENTS[3]!.nameKey));
   });
 
   // #1852: a complete career has no next opponent; New round opens the career screen and starts nothing.
-  it('after the last opponent is beaten, opens the career screen and starts no match or ticket', () => {
+  it('after the last opponent is beaten, opens the career screen and starts no match or ticket', async () => {
     const requests: Record<string, unknown>[] = [];
     const r = rig({ requests }), last = CAREER_LENGTH - 1;
-    r.played(last, CAREER_LENGTH);
+    await r.played(last, CAREER_LENGTH);
     const asked = requests.length, started = r.opened.started, identity = r.s.matchIdentity;
     r.facade.startOrRestart();
     expect(r.opened.career).toBe(1);
@@ -91,9 +93,9 @@ describe('career "New round" (#1836)', () => {
     expect(careerMatch(r.s)).toBeNull();
   });
 
-  it('before the career is complete, never opens the career screen', () => {
+  it('before the career is complete, never opens the career screen', async () => {
     const r = rig();
-    r.played(CAREER_LENGTH - 1, CAREER_LENGTH - 1);
+    await r.played(CAREER_LENGTH - 1, CAREER_LENGTH - 1);
     r.facade.startOrRestart();
     expect(r.opened.career).toBe(0);
     expect(careerMatch(r.s)?.id).toBe(CAREER_OPPONENTS[CAREER_LENGTH - 1]!.id);
@@ -102,7 +104,7 @@ describe('career "New round" (#1836)', () => {
   it('asks the ticket for the new opponent, not the one just played', async () => {
     const requests: Record<string, unknown>[] = [];
     const r = rig({ requests });
-    r.played(0, 1);
+    await r.played(0, 1);
     expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[0]!.id);
     await new Promise(resolve => setTimeout(resolve, 0));
     r.facade.startOrRestart();

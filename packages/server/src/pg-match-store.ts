@@ -15,7 +15,8 @@ import { liveAccount } from './pg-read-fence';
 import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
-import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, sweepFailures, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
+import { CloudUnavailableError } from './store';
+import { admitIssue, issuedRow, rankedIssueTicket, type IssueGuest, type IssueResult, type NewTicket, anonymousDeclared, checkpointPatch, commitStep, idleOf, logSweepSkip, sweepFault, sweepFaultCode, SWEEP_MAX_FAILURES, underLock, declaredCopy, joinStep, refreshStep, seatOf, statusPatch, versionStep, type MatchStore, type StoredTicket, type TicketPatch } from './match-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 export interface Row {
@@ -74,6 +75,12 @@ async function load(client: Client, id: string, lock: boolean): Promise<StoredTi
   return res.rows[0] ? rowTicket(res.rows[0]) : null;
 }
 
+/** Called under the ticket lock, after the caller's admission checks and before any mutation. */
+async function assertNotParked(client: Client, id: string): Promise<void> {
+  if ((await client.query('SELECT 1 FROM match_tickets WHERE id=$1 AND settlement_parked_at IS NOT NULL', [id])).rowCount)
+    throw new CloudUnavailableError();
+}
+
 /** `holdsProfile` of `account-save-view` on the account's stored collection, in SQL. Read inside the caller's account transaction. */
 export async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
   const res = await client.query<{ ok: boolean }>(
@@ -112,13 +119,44 @@ export async function deleteAccountMatches(client: Client, accountId: string): P
  * Steps to run once the transaction commits: log lines (a rolled-back settlement logs nothing, and its retry logs once) and the
  * invite reward's payout (#1703), each a transaction of its own after the settlement's.
  */
-type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; isLive: EconomyReader };
+type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; isLive: EconomyReader; closing?: { id: string; at: number } };
+
+/** Record only after the failed closing has rolled back and released its locks. Both requests and sweeps use this budget. */
+async function recordClosingFailure(pool: pg.Pool, closing: { id: string; at: number }, error: unknown): Promise<void> {
+  const code = sweepFaultCode(error);
+  const parked = await withAccountRowsTransaction(pool, async client => {
+    // The usual account -> ticket order also excludes an account purge. Never revive or park a concurrently closed ticket.
+    if (!(await lockTicket(client, closing.id))) return false;
+    const updated = await client.query<{ settlement_failures: number }>(
+      `UPDATE match_tickets SET settlement_failures=settlement_failures+1, settlement_fault_code=$2,
+        settlement_parked_at=CASE WHEN settlement_failures+1 >= $3 THEN $4::bigint ELSE NULL END
+        WHERE id=$1 AND status='open' AND settlement_parked_at IS NULL
+          AND ${liveAccount('match_tickets.account_id')} AND ${liveAccount('match_tickets.opponent_account_id')}
+        RETURNING settlement_failures`,
+      [closing.id, code, SWEEP_MAX_FAILURES, closing.at]);
+    return updated.rows[0]?.settlement_failures === SWEEP_MAX_FAILURES;
+  });
+  // Only the transaction that changed the durable state emits this line. Restarts and later requests stay quiet.
+  if (parked) console.error(JSON.stringify({ event: 'sweep-gave-up', ticket: closing.id, failures: SWEEP_MAX_FAILURES, code }));
+}
 /**
  * Runs one transaction (`run`) with its after-commit list; the steps run only when it resolved, i.e. committed, in order.
  * `booked`: the step a settlement's booking adds (`AfterBooked`).
  */
-async function committed<T>(run: (after: AfterCommit) => Promise<T>, isLive: EconomyReader, booked?: AfterBooked): Promise<T> {
-  const after: AfterCommit = Object.assign([], { booked, isLive }), out = await run(after);
+async function committed<T>(pool: pg.Pool, run: (after: AfterCommit) => Promise<T>, isLive: EconomyReader, booked?: AfterBooked): Promise<T> {
+  const after: AfterCommit = Object.assign([], { booked, isLive });
+  let out: T;
+  try { out = await run(after); }
+  catch (e) {
+    if (after.closing && sweepFault(e) === 'count') {
+      try { await recordClosingFailure(pool, after.closing, e); }
+      catch (recordError) {
+        // A broken database may also refuse the counter write. Keep the original request error, but make this gap visible.
+        console.error(JSON.stringify({ event: 'settlement-failure-record-failed', ticket: after.closing.id, code: sweepFaultCode(recordError) }));
+      }
+    }
+    throw e;
+  }
   for (const step of after) await step();
   return out;
 }
@@ -138,6 +176,9 @@ export type AfterBooked = (accountIds: readonly string[], at: number) => Promise
  * logged after COMMIT (`after`). `idle`: the local two-player sides a commit re-simulated.
  */
 async function writePatch(client: Client, after: AfterCommit, t: StoredTicket, p: TicketPatch, now: number, lim: EndingLimits, idle: readonly [boolean, boolean] | null = null): Promise<void> {
+  // The caller holds the ticket row. A parked closing keeps all evidence: no presence, expiry or version write releases it.
+  await assertNotParked(client, t.id);
+  if (p.status) after.closing = { id: t.id, at: now };
   let openedAt: number | null = null;
   if (p.status === 'settled' && p.result) {
     // Same table lock as a balance insert: wait for an opening in flight, then keep the epoch stable for every effect.
@@ -203,7 +244,11 @@ async function persistPatch(client: Client, t: StoredTicket, p: TicketPatch, now
   const put = (column: string, value: unknown, cast = ''): void => { values.push(value); sets.push(`${column}=$${values.length}${cast}`); };
   const json = (v: unknown): string | null => (v === null ? null : JSON.stringify(v));
   if (p.digest) put(p.seat === 0 ? 'digest0' : 'digest1', p.digest);
-  if (p.status) put('status', p.status);
+  if (p.status) {
+    put('status', p.status);
+    put('settlement_failures', 0);
+    put('settlement_fault_code', null);
+  }
   if (p.reason) put('reason', p.reason);
   if (p.detail) put('detail', json(p.detail), '::jsonb');
   if (p.pending) put('pending', json(p.pending), '::jsonb');
@@ -260,9 +305,8 @@ async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen:
 
 /** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
 export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?: AfterBooked): MatchStore {
-  const failures = sweepFailures();
   // Career gold asks the store's reader with this settlement transaction's epoch query (#1725).
-  const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(run, isLive, afterBooked);
+  const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(pool, run, isLive, afterBooked);
   return {
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, client => issueIn(client, proof.accountId, t, maxOpen));
@@ -278,6 +322,7 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
         }
         if (step.kind !== 'bind') return step;
         if (input.profileId !== null && !(await holdsProfile(client, proof.accountId, input.profileId))) return { kind: 'unknown-profile' as const };
+        await assertNotParked(client, id);
         const d = declaredCopy(input.declared);
         await client.query('UPDATE match_tickets SET opponent_account_id=$2, opponent_profile_id=$3, opponent_declared_loadout=$4, opponent_declared_quest_period=$5, joined_at=$6 WHERE id=$1 AND opponent_account_id IS NULL',
           [id, proof.accountId, input.profileId, JSON.stringify(d.loadout), JSON.stringify(d.questPeriod), input.now]);
@@ -341,19 +386,23 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
     },
     async settleDue(now, max, serverVersion, endings = DEFAULT_ENDINGS, clock) {
       // Tickets with a seat inside a pending account deletion are left out of the selection (the `settleDue` contract), so they
-      // never starve the others; so are the tickets the sweep gave up (`sweepFailures`). Order: `sweepOrder` of the memory twin.
+      // never starve the others; so are parked tickets, including after a restart. Order: `sweepOrder` of the memory twin.
       const due = await pool.query<{ id: string }>(
         `SELECT t.id FROM match_tickets t WHERE t.status='open' AND t.due_at IS NOT NULL AND t.due_at<=$1
           AND ${liveAccount('t.account_id')} AND ${liveAccount('t.opponent_account_id')}
-          AND t.id <> ALL($3::text[])
-          ORDER BY t.due_at, t.id COLLATE "C" LIMIT $2`, [now, max, failures.givenUp()]);
+          AND t.settlement_parked_at IS NULL
+          ORDER BY t.due_at, t.id COLLATE "C" LIMIT $2`, [now, max]);
       // One ticket's failed settlement (rolled back, the ticket stays open) never stops the run unless `sweepFault` says it is not
-      // the ticket's; `failures.skipped` logs, counts or rethrows it, as on memory.
+      // the ticket's. `commit` recorded any ticket fault durably after rollback; this loop only reports the skipped attempt.
       let n = 0;
       for (const { id } of due.rows) {
         try {
-          if (await commit(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) { n++; failures.settled(id); }
-        } catch (e) { failures.skipped(id, e); }
+          if (await commit(after => settleOne(pool, after, id, now, serverVersion, endings, clock))) n++;
+        } catch (e) {
+          const fault = sweepFault(e);
+          if (fault === 'fail') throw e;
+          logSweepSkip(id, e, fault === 'retry');
+        }
       }
       return n;
     },
@@ -370,6 +419,8 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
  */
 async function settleOne(pool: pg.Pool, after: AfterCommit, id: string, now: number, serverVersion: string, lim: EndingLimits, clock?: () => number): Promise<boolean> {
   return withTransaction(pool, async client => {
+    // Keep the existing sweep guarantee for faults before writePatch too (for example malformed stored evidence).
+    after.closing = { id, at: now };
     const seats = await client.query<{ account_id: string | null; opponent_account_id: string | null }>('SELECT account_id, opponent_account_id FROM match_tickets WHERE id=$1', [id]);
     const row = seats.rows[0];
     if (!row) return false;

@@ -1506,9 +1506,9 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
     generateBot: () => ({ name: 'Bot', skin: { id: 'bumps', parts: [] } }),
   };
   const facade = createSessionFacade({ app: r.app, deps: () => deps, game: G, tickets, navigation: () => ({ changed: noop }), rerollAfterQuit: noop, afterMainMenu: noop });
-  facade.startMatch(); await new Promise(resolve => setTimeout(resolve, 0));
-  S.match.phase = 'over'; facade.startOrRestart(); await new Promise(resolve => setTimeout(resolve, 0));
-  expect(S.ticketLog?.id).toBe('career');
+  facade.startMatch();
+  // Shadow career admission waits for its first fitting ticket; wait for the real start rather than forcing a rematch.
+  await vi.waitFor(() => expect(S.ticketLog?.id).toBe('career'));
   S.match.score = [15, 0]; r.recordProfileGame(0, ST); S.match.phase = 'over';
   const before = structuredClone(S.stats[p.id]!);
   const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };

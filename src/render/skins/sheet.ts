@@ -3,6 +3,7 @@ import { colorOfItem, ITEMS, type Item } from '../../data/items';
 import { mkBlob } from '../../sim/blob';
 import { drawBlob } from '../blob';
 import { drawPartPass, type PartBody } from './part-pass';
+import { drawFigure } from './figure';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
@@ -71,16 +72,9 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   // Full deflection while running forward: the loose piece trails to the back of either facing (#2302).
   if (part && swing) frames[part.anchor].swing = { a: frames[part.anchor].facing * SWING_FULL.a, b: frames[part.anchor].facing * SWING_FULL.b };
   const headShape = part?.headShape ?? HEAD_SHAPES[shapeId];
-  const body = { g, shape: headShape, x: 0, y: 0 };
-  if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
-  ctx.save();
-  ctx.scale(g.sx * g.shr, g.sy * g.shr);
-  buildBodyPath(ctx, g, headShape);
-  ctx.fillStyle = palette.base; ctx.fill();
-  ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.restore();
-  drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined, part?.anchor === 'mouth' ? part.id : undefined);
-  if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
+  drawFigure(ctx, { g, x: 0, y: 0, palette, frames,
+    skin: { headShape, parts: part ? [part] : [], eyes: item ? eyesForItem(item.id) : undefined }, face: kind, idx,
+    bodyStyle: { kind: 'flat', space: 'body' } });
   if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();
 }

@@ -22,6 +22,8 @@ The seven `impact-*` scenarios capture real fixed-tick player, ground, wall and 
 
 `loose-parts-mid-jump` dresses both players with loose parts (hair, scarf, capes, pendant, hat tip) and ticks them 12 fixed ticks into a jump toward each other, so the render-side swing (#2302) is caught mid-motion.
 
+`set-card-leprechaun`, `set-card-easterbunny` and `set-card-gingerbread` crop the real wardrobe set thumbnails with the sets owned, so their availability is independent of the sale calendar. They cover the three approved patterned body previews (#2251, #2291), in Chromium and WebKit. The UI-library case `canvas-set-thumbnails` shows each at card and detail size.
+
 The `wobble-hair-a` through `wobble-hair-h` scenarios cover all 15 hairstyles on game
 blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
 `inventory-tablet-hair` captures the wardrobe tiles. Run these checks with

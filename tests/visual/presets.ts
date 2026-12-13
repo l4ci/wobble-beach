@@ -2,6 +2,7 @@
 // Legacy global ballChoice values are retained as input and ignored by current equipment.
 
 import { NEWS, type NewsEntry } from '../../src/data/news';
+import { COSMETIC_SETS } from '../../src/data/cosmetic-sets';
 
 /**
  * The news badge in the menu shows the unread posts. A new entry in `src/data/news.ts` must not move the references, so
@@ -103,6 +104,11 @@ export const PRESETS: Record<string, Record<string, string>> = {
     ...profile,
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap:rot', 'sunglasses', 'headband', 'santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'sandcastlehat', 'bucketspadebelt', 'color:Sand', 'ball:beach'],
+  }),
+  /** Owned holiday sets remain visible independently of the acquisition calendar (#2251, #2291). */
+  playerPatternSets: withProfile('bot', {
+    ...profile,
+    inventory: ['bumps', 'plain', 'sunglasses', ...COSMETIC_SETS.filter(set => ['leprechaun', 'easterbunny', 'gingerbread'].includes(set.id)).flatMap(set => set.items)],
   }),
   playerInventory: withProfile('bot', {
     ...profile,
