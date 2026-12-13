@@ -1,6 +1,6 @@
 import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection, type SaveEconomy } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
 import { economyLive } from '../economy-cutover';
 import { namedProfileIds } from '../account-save-view';
@@ -9,7 +9,7 @@ import { authenticate } from '../http/auth';
 import { QuotaError } from '../store';
 const revision=(value:unknown):value is number=>Number.isSafeInteger(value)&&Number(value)>=0;
 type ViewOf=(profileId:string)=>ProfileView;
-export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
+export function accountSavesRoutes(app:FastifyInstance,deps:DepsOf<'accountLimits'|'hashSecret','accounts'|'economy'|'cutover'|'ledger'|'achievements'|'matches'>,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
  const limits=deps.accountLimits??DEFAULT_ACCOUNT_SAVE_LIMITS;
  const options={bodyLimit:ACCOUNT_BODY_BYTES,config:{rateLimit:false,surface:'saves' as const}};
  const run=async(req:FastifyRequest,action:(proof:AccountProof,device:string)=>Promise<unknown>):Promise<unknown>=>{

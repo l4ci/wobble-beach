@@ -1,12 +1,12 @@
 import { ADMIN_BOT_MIN_MATCHES, ROUTES, type AdminStats } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { parseAdminAccountCursor } from '../admin-accounts';
 import { AuthError } from '../http/auth';
 import { growthDays } from '../admin-store';
 
 /** Every read uses the same live account guard and budget as /account. */
-export function adminRoutes(app: FastifyInstance, deps: AppDeps, roomStats: (now: number) => Promise<NonNullable<AdminStats['rooms']>>, trackingStats: (now: number) => Promise<NonNullable<AdminStats['tracking']>>): void {
+export function adminRoutes(app: FastifyInstance, deps: DepsOf<'auth', 'admin'>, roomStats: (now: number) => Promise<NonNullable<AdminStats['rooms']>>, trackingStats: (now: number) => Promise<NonNullable<AdminStats['tracking']>>): void {
   app.get<{ Querystring: { cursor?: string } }>(ROUTES.adminAccounts.path, { config: { rateLimit: false } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     const session = await app.accountGuard.requireSession(req);

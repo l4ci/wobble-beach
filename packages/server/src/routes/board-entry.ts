@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ROUTES, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite, type BoardCountryLocked, type BoardEntry } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { CountryLockedError } from '../board-entry-store';
 import { ownedItems, ownedLook } from '../profile-look';
@@ -12,7 +12,7 @@ import { authenticate } from '../http/auth';
  */
 const allow=(e:BoardEntry,publicId:string|null):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,visibility:e.visibility,countryChangeAt:e.countryChangeAt,look:e.look?{skin:e.look.skin,parts:[...e.look.parts],color:e.look.color,ball:e.look.ball}:null,...(e.profileId!==null&&publicId!==null?{publicId}:{})});
 
-export function boardEntryRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
+export function boardEntryRoutes(app:FastifyInstance,deps:DepsOf<'hashSecret','accounts'|'boardEntries'|'ledger'|'publicProfiles'>,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
   const store=deps.store.boardEntries;
   // 2 KiB: a look of 16 part ids of up to 48 characters fits beside the name (#2325 T2).
   const options={bodyLimit:2048,config:{rateLimit:false as const,surface:'board' as const}};

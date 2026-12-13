@@ -1,8 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AccountSaveError } from '../account-save-store';
 import { CloudDeletedError, CloudUnavailableError, QuotaError } from '../store';
-import { AuthError, type Surface, revokedBearerCheck } from './auth';
-import type { AppDeps } from '../app';
+import { AuthError, type BearerDeps, type Surface, revokedBearerCheck } from './auth';
 
 declare module 'fastify' { interface FastifyContextConfig { surface?: Surface } }
 
@@ -45,7 +44,7 @@ export function errorReply(error: unknown, surface: Surface | null = null): Erro
 }
 
 /** The app's single error handler. Routes throw domain errors and name their family in `config.surface`. */
-export function errorHandler(deps: Pick<AppDeps, 'store' | 'hashSecret'>) {
+export function errorHandler(deps: BearerDeps) {
   return async (error: unknown, req: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const surface = req.routeOptions.config?.surface ?? null;
     let out: ErrorReply | null;

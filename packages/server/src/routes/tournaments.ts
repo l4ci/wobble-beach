@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ROUTES, isTournamentBracketRequest, isTournamentRegistration, type TournamentBracket, type TournamentRegistrationReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { commandAdmission } from '../http/command-admission';
 
 /**
@@ -18,7 +18,7 @@ export const TOURNAMENT_BODY_LIMIT = 8192;
  * name it), and the winner registers the complete path it played; the server books the podium gold in the shadow ledger, once per
  * bracket. Registered with the match routes only (`MATCH_VERIFY=1`): the ledger is dark without them.
  */
-export function tournamentRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function tournamentRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: TournamentLimits = { ...DEFAULT_TOURNAMENT_LIMITS, ...cfg.tournaments };

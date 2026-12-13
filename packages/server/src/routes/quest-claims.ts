@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { QUEST_CLAIM_BODY_LIMIT, ROUTES, isQuestClaimRequest, type QuestClaimReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import type { QuestClaim } from '../quest-ledger';
 import { commandAdmission } from '../http/command-admission';
 import { DEFAULT_CLAIM_LIMITS, type ClaimLimits } from './achievements';
@@ -12,7 +12,7 @@ const replyOf = (c: QuestClaim): QuestClaimReply => ({ requestId: c.requestId, p
  * (#1409) books a tier, with the same budgets (own buckets) and the same answers. Registered with the match routes only
  * (`MATCH_VERIFY=1`): the ledger is dark without them.
  */
-export function questClaimRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function questClaimRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'quests'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: ClaimLimits = { ...DEFAULT_CLAIM_LIMITS, ...cfg.claims };

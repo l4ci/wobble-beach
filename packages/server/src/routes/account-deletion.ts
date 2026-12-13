@@ -1,6 +1,6 @@
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { DeletionPendingError, fileDeletionJournal, type DeletionHooks } from '../deletion-store';
 import { CloudUnavailableError } from '../store';
@@ -8,7 +8,7 @@ import { cookieSecret } from '../http/auth';
 import { describeError } from '../error-log';
 import { requestedMailLang } from '../mailer';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; onUncertain?:()=>void }
-export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClosed:()=>void):void {
+export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'deletion'|'hashSecret'|'newSecret','deletions'>,failClosed:()=>void):void {
  const proofOf=async(req:FastifyRequest):Promise<AccountProof>=>{
   const session=await app.accountGuard.requireSession(req);
   return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:app.now};

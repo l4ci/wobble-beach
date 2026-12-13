@@ -1,6 +1,6 @@
 import { ROUTES, SYNC_FUTURE_SKEW_MS, previousSavePath, gateLevelItems, UNKNOWN_DEVICE, decodeStats, growthStep, validateCurrentDoc, type PushResult } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import type { Limits } from '../config';
 import { AuthError } from '../http/auth';
 import type { GrowthGuard, SyncDoc } from '../store';
@@ -8,7 +8,7 @@ import type { GrowthGuard, SyncDoc } from '../store';
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
 
-export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function syncRoutes(app: FastifyInstance, { store }: DepsOf<never, 'upsert' | 'current' | 'since'>, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const now = app.now;
   // `surface: 'device'` names the status table of the linked-guest denial (409 account-linked). No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
   // Served under the current and the previous prefix alike; app.ts answers the previous one 426 while the economy is live.
