@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import type { BoardEntry, BoardEntryWrite, BoardVisibility } from '@wobble/shared';
-import { BOARD_COUNTRY_CHANGE_MS, boardName } from '@wobble/shared';
+import { BOARD_COUNTRY_CHANGE_MS, boardName, visibilityOf } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 
 /**
  * The account's public board entry (#1342). The visibility (#2325 T3) is written only by `setVisibility`, never by `publish`. It is
- * stored as the `hidden` column (`private`): two values need no second column until `friends` (#2326) brings a third.
+ * stored in the `visibility` column (#2326) with `hidden` beside it (true for `friends` and `private`), so every `NOT hidden` reader
+ * keeps a Friends profile off the board too.
  */
 export interface BoardEntryStore {
   /** No row reads as an all-null, public entry with chosen=false. */
@@ -22,9 +23,9 @@ export interface BoardEntryStore {
   /** Called inside the account-deletion transaction/fence. */
   deleteAllForAccount(accountId:string):Promise<void>;
 }
-/** The entry's visibility fields from the stored `hidden` flag: `hidden` stays on the wire for clients from before #2325 T3. */
-export const visibilityFields=(hidden:boolean):Pick<BoardEntry,'hidden'|'visibility'>=>({hidden,visibility:hidden?'private':'public'});
-export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,...visibilityFields(false),countryChangeAt:null,look:null});
+/** The entry's visibility fields: `hidden` (true unless public) stays on the wire for clients from before #2325 T3. */
+export const visibilityFields=(visibility:BoardVisibility):Pick<BoardEntry,'hidden'|'visibility'>=>({hidden:visibility!=='public',visibility});
+export const emptyBoardEntry=():BoardEntry=>({profileId:null,name:null,country:null,chosen:false,...visibilityFields('public'),countryChangeAt:null,look:null});
 /** A publish that changes the country inside the lock (#1699); the route answers 409 `country-locked` with the date. */
 export class CountryLockedError extends Error {
   readonly code='country-locked';
@@ -74,14 +75,14 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
       return guard(proof, device, async () => {
         const prior=rows.get(proof.accountId),now=proof.now();
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?.hidden??false),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?visibilityOf(prior):'public'),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
         touch(proof.accountId,now);return reply(proof);
       });
     },
     async setVisibility(proof,device,visibility){
       return guard(proof, device, () => {
-        rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),...visibilityFields(visibility==='private')});
+        rows.set(proof.accountId,{...(rows.get(proof.accountId)??emptyBoardEntry()),...visibilityFields(visibility)});
         touch(proof.accountId,proof.now());return reply(proof);
       });
     },

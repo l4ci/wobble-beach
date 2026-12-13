@@ -58,7 +58,7 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       await publish(f, a, 'Ann', 'NL', 'prof-a');
       await seeds.xp(f, a.proof.accountId, 'prof-a', 1234);
       await seeds.xp(f, a.proof.accountId, 'prof-other', 99_999);
-      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, name: 'Ann', country: 'NL', xp: 1234, rating: null, look: null, stats: NO_STATS });
+      expect(await f.store.publicProfiles.read(await idOf(f, a))).toEqual({ accountId: a.proof.accountId, visibility: 'public', name: 'Ann', country: 'NL', xp: 1234, rating: null, look: null, stats: NO_STATS });
       await seeds.rating(f, a.proof.accountId, 1180, 7);
       expect(await f.store.publicProfiles.read(await idOf(f, a))).toMatchObject({ xp: 1234, rating: { rating: 1180, games: 7 } });
     });
@@ -126,10 +126,10 @@ export function publicProfileContract(name: string, make: () => Promise<Harness>
       await publish(f, dan, 'dan');
       const profiles = publicProfileReader(f.store.publicProfiles, leaderboardReader(f.store.leaderboard, 0), 0);
       const now = f.proof.now();
-      expect((await profiles.read(now, await idOf(f, ann)))?.rank).toBe(1);
-      expect((await profiles.read(now, await idOf(f, ben)))?.rank).toBe(2);
-      expect((await profiles.read(now, await idOf(f, cid)))?.rank).toBe(2);
-      expect(await profiles.read(now, await idOf(f, dan))).toMatchObject({ rank: null, rating: null, provisional: false });
+      expect((await profiles.read(now, await idOf(f, ann)))?.profile.rank).toBe(1);
+      expect((await profiles.read(now, await idOf(f, ben)))?.profile.rank).toBe(2);
+      expect((await profiles.read(now, await idOf(f, cid)))?.profile.rank).toBe(2);
+      expect((await profiles.read(now, await idOf(f, dan)))?.profile).toMatchObject({ rank: null, rating: null, provisional: false });
     });
   });
 }
