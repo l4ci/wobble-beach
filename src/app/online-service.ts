@@ -10,7 +10,7 @@ import type { OnlineRating } from '../config/online-view';
 import { RANKED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
 import type { SessionDeps } from '../game/session';
-import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
+import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
@@ -32,6 +32,7 @@ import { createEventSession, type EventAttempt } from './online/event-session';
 import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
 import { createSeatTickets } from './online/seat-tickets';
+import { createPeerPublicId } from './online/peer-public-id';
 import type { QueuedResult } from '../storage/account-economy';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
@@ -213,6 +214,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     void p.then(v => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(null); });
   });
   const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), declared, log: seatLog });
+  /** The other seat's hello public id, confirmed on this match's ticket (#2370); the replay links only a confirmed one. */
+  const peerPublicId = createPeerPublicId(tickets);
   /** The guest joins the host's ticket before `welcome`, so the join precedes `start` (the server bounds checkpoints from the join). */
   async function admitTicket(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
     g.run(r => { r.ticket = null; });
@@ -424,6 +427,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.pinned = l.remoteFingerprint; });
     const seat = seatFor(g, result, side);
     const ticket = seat?.ticket;
+    void peerPublicId.check(ticket?.id ?? null, result.cosmetics[side === 0 ? 1 : 0].publicId);
     const weekendFactor = ticket ? ticket.weekendFactor ?? 1 : weekendBonusAt(events.now()).factor;
     match.start({ weekendFactor, result, side, channel: l.channel, build: d.build(), now: d.now, present: () => signal.state === 'member', peerGone: () => signal.peerGone, ...(seat ? { verify: seat } : {}) });
     announceMatch();   // running: the server holds a lost seat from now on
@@ -717,7 +721,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       recordedRunner = o.runner;
       try {
         const log = onlineMatchLog(app);
-        const doc = log && replayFromOnlineLog(log, d.replay.meta());
+        const doc = log && replayFromOnlineLog(withPeerPublicId(log, peerPublicId.confirmed()), d.replay.meta());
         if (doc) d.replay.save(doc);
       } catch (error) { console.warn('Replay recording failed', error); }
     },

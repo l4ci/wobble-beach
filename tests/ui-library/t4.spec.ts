@@ -317,7 +317,7 @@ test('frame sandbox allows form handlers but the CSP still blocks real form navi
 
 test('995 admin account paging uses the production action and UUIDs fit a narrow screen', async ({ page }) => {
   const frame = await openCase(page, 'admin-accounts', `${pristine}&width=390`);
-  await expect(frame.locator('[data-account-row]')).toHaveCount(2);
+  await expect(frame.locator('[data-account-row]')).toHaveCount(3);
   await expect(frame.locator('#admin-account-list')).not.toContainText('@');
   await frame.locator('#admin-accounts-next').click();
   await event(page, 'admin.loadAccounts: "fixture-cursor"');

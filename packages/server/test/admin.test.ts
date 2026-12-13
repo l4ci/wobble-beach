@@ -168,3 +168,22 @@ describe('2159 bot matches per UTC day, personality and level', () => {
     expect(r.json()).toMatchObject({ accounts: { total: 1 }, growth: { window: 'utc-days' } });
   });
 });
+
+it('2374 exposes published account names only to a confirmed admin without private payloads', async () => {
+  const f = await fixture(), admin = await f.login('admin@example.com', true), user = await f.login('player@example.com');
+  const proof = { accountId: user.accountId, sessionHash: hash('player@example.com:session'), now: f.now };
+  const device = await f.store.createDevice('player-device');
+  await f.store.boardEntries.publish(proof, device, { profileId: 'published', name: 'Published Ada', country: 'DE', chosen: false });
+  const response = await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } });
+  expect(response.statusCode).toBe(200);
+  expect(response.headers['cache-control']).toBe('no-store');
+  expect(response.json().accounts.find((a: { accountId: string }) => a.accountId === user.accountId)).toEqual({
+    accountId: user.accountId, lastOnlineAt: null, deviceCount: 0, name: 'Published Ada', publicId: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), hidden: false,
+  });
+  expect(response.body).not.toMatch(/email|example.com|deviceId|profileId|collection|csrf|sessionHash/);
+  for (const cookie of [undefined, user.cookie]) {
+    const denied = await f.app.inject({ url: '/admin/accounts', headers: cookie ? { cookie } : {} });
+    expect(denied.statusCode).toBe(cookie ? 403 : 401);
+    expect(denied.body).not.toContain('Published Ada');
+  }
+});

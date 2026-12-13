@@ -157,7 +157,7 @@ export const plMenu = {
   'menu.tour.winnersBracket': "Drabinka zwycięzców",
   'menu.tour.losersBracket': "Drabinka przegranych · druga szansa",
   'menu.tour.done': "Koniec turnieju",
-  'menu.tour.doneSub': "Gracze: {n} · mecze: {games}{games||}",
+  'menu.tour.doneSub': "Gracze: {n} · {games} {games|mecz|mecze|meczów}",
   'menu.tour.nowSub': "{label} · mecz {n}",
   'menu.tour.stats': "Statystyki",
   'menu.tour.col.player': "Gracz",

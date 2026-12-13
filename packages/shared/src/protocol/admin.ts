@@ -1,3 +1,5 @@
+import { boardName } from './board';
+import { isPublicId } from './profile';
 import type { AdminAccounts, AdminBotDay, AdminStats } from '../../admin';
 
 /** The fields the admin screen reads unconditionally; `rooms` is optional on the wire. */
@@ -35,6 +37,8 @@ export const isAdminAccounts = (v: unknown): v is AdminAccounts => {
   const s = v as Partial<AdminAccounts> | null;
   return !!s && isAdminTimestamp(s.asOf) && Array.isArray(s.accounts) && s.accounts.length <= 50
     && s.accounts.every(a => !!a && isAdminAccountId(a.accountId) && (a.lastOnlineAt === null || isAdminTimestamp(a.lastOnlineAt))
-      && (a.deviceCount === undefined || (Number.isSafeInteger(a.deviceCount) && a.deviceCount >= 0)))
+      && (a.deviceCount === undefined || (Number.isSafeInteger(a.deviceCount) && a.deviceCount >= 0))
+      && ((a.name === undefined && a.publicId === undefined && a.hidden === undefined)
+        || (boardName(a.name) !== null && isPublicId(a.publicId) && typeof a.hidden === 'boolean')))
     && (s.nextCursor === null || (typeof s.nextCursor === 'string' && s.nextCursor.length > 0 && s.nextCursor.length <= 100));
 };

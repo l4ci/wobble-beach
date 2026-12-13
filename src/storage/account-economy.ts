@@ -11,9 +11,10 @@ import { parseQuestState } from './quest-codec';
 export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number; quests?: QuestState | null }
 export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>> }
 export interface ResultParticipant { profileId: string; estimate: { gold: number; xp: number } }
+export interface CareerConfirmation { profileId: string; opponentId: string }
 export interface QueuedResult {
   accountId: string; ticketId: string; submission: MatchSubmission; expiresAt: number;
-  participants: ResultParticipant[]; state: 'queued' | 'pending';
+  participants: ResultParticipant[]; state: 'queued' | 'pending'; career?: CareerConfirmation;
 }
 export interface ResultQueue { version: 1; entries: QueuedResult[] }
 
@@ -69,6 +70,8 @@ function queued(v: unknown): QueuedResult | null {
     || new Set(participants.map(p => p.profileId)).size !== participants.length) return null;
   return {
     accountId: v.accountId, ticketId: v.ticketId, submission: { length: v.submission.length, body: v.submission.body, checksum: v.submission.checksum },
+    ...(isObj(v.career) && typeof v.career.profileId === 'string' && typeof v.career.opponentId === 'string'
+      && v.career.opponentId !== '' && participants.some(p => isObj(v.career) && p.profileId === v.career.profileId) ? { career: { profileId: v.career.profileId, opponentId: v.career.opponentId } } : {}),
     expiresAt: v.expiresAt, participants: participants.map(p => ({ profileId: p.profileId, estimate: { gold: p.estimate.gold, xp: p.estimate.xp } })), state: v.state,
   };
 }

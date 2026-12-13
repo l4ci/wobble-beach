@@ -4,7 +4,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { onlineMatch } from '../../../src/game/online-match';
-import { onlineMatchLog, replayFromOnlineLog, type OnlineLog } from '../../../src/game/online-log';
+import { onlineMatchLog, replayFromOnlineLog, withPeerPublicId, type OnlineLog } from '../../../src/game/online-log';
 import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -272,6 +272,24 @@ describe('finished online replays (#380)', () => {
     // The doc's keys are the replay fields only: no account id, profile id or e-mail rides along.
     expect(Object.keys(linked!).sort()).toEqual([...Object.keys(plain!), 'publicIds'].sort());
     expect(JSON.stringify(linked)).not.toMatch(/account|profileId|email|@/i);
+  });
+
+  it('2370 AC-2: a hello public id the server did not confirm never links the other name; the own id stays', () => {
+    const own = 'AbCdEfGhIjKlMnOpQrSt_-', foreign = 'ZyXwVuTsRqPoNmLkJiHg-_';
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    // Each side claims an id; side 1's is a stranger's. No ticket, so the server confirms nothing.
+    const hs = result(SHORT, { cosmetics: [{ ...cos('Hanna', 'Orange'), publicId: own }, { ...cos('Gus', 'Blau'), publicId: foreign }] });
+    const peers = [peer(0, link, hs), peer(1, link, hs)];
+    play(link, peers, ended);
+    for (const p of peers) p.recordReplay();
+    expect(peers[0]!.replays.list()[0]!.publicIds).toEqual([own, null]);
+    expect(peers[1]!.replays.list()[0]!.publicIds).toEqual([null, foreign]);
+    // The pure step: the other side's id is kept only when it is the confirmed one.
+    const log = logOf(peers[0]!);
+    expect(withPeerPublicId(log, null).cosmetics.map(c => c.publicId)).toEqual([own, undefined]);
+    expect(withPeerPublicId(log, own).cosmetics.map(c => c.publicId), 'a confirmation of another id').toEqual([own, undefined]);
+    expect(withPeerPublicId(log, foreign).cosmetics.map(c => c.publicId)).toEqual([own, foreign]);
+    expect(log.cosmetics[1].publicId, 'the log itself is unchanged').toBe(foreign);
   });
 
   it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {

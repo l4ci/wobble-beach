@@ -42,6 +42,7 @@ function fakeTickets(over: Partial<TicketClient> = {}) {
     status: vi.fn(() => Promise.resolve(ok({ status: 'open' as const, verdict: { status: 'pending' as const } }))),
     register: vi.fn(() => Promise.resolve(ok({ status: 'booked' as const }))),
     bracket: vi.fn(() => Promise.resolve(ok({ bracketId: 'br-1', format: 'single' as const, players: 4 }))),
+    publicId: vi.fn(() => Promise.resolve(ok({ confirmed: true }))),
     ...over,
   } satisfies TicketClient;
 }
@@ -255,6 +256,22 @@ describe('guest: joins before welcome', () => {
     seats.at(-1)!.onUnsent!({ length: 1, body: 'AA', checksum: 0 });
     expect(unsent).toHaveBeenCalledTimes(1);
     expect(unsent.mock.calls[0]![0], 'expected the account captured at seat creation').toMatchObject({ accountId: 'acc-A', participants: [expect.objectContaining({ profileId: 'p1' })], ticketId: 'T1' });
+  });
+
+  it('2370 asks the server about the host\'s hello public id on the seat\'s ticket, and never without a ticket', async () => {
+    const publicId = 'AbCdEfGhIjKlMnOpQrSt_-';
+    const tickets = fakeTickets(), t = setup(tickets);
+    const link = await guestHello(t, { ticket: 'T1', cosmetics: { ...HOST_COSMETICS, publicId } });
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(tickets.publicId).toHaveBeenCalledWith('T1', { publicId });
+    const untracked = fakeTickets({ usable: vi.fn(() => false) }), u = setup(untracked);
+    const plain = await guestHello(u, { ticket: 'T1', cosmetics: { ...HOST_COSMETICS, publicId } });
+    plain.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(u.app.session.online.phase).toBe('playing');
+    expect(untracked.publicId).not.toHaveBeenCalled();
   });
 
   it('a seat that began signed out queues nothing', async () => {

@@ -306,6 +306,34 @@ describe('"Konto" conflict action', () => {
 });
 
 describe('sign-in code field in the Konto tab', () => {
+  it.each(['ready', 'conflict', 'error'] as const)('connects after a good code and leaves the resulting %s save state to the normal UI (#2236)', async status => {
+    const view = { ...guest, status: 'sent' as AccountView['status'] };
+    const saves = saveView('device-bound');
+    let finish = (): void => {};
+    const newDevice = vi.fn(async () => { Object.assign(saves, { status }); });
+    const d = dom(), c = context(view, { view: saves, actions: { newDevice } });
+    c.actions.submitCode.mockImplementation(() => new Promise<void>(resolve => {
+      finish = () => { Object.assign(view, signedIn); resolve(); };
+    }));
+    const tab = mountAccountTab(d.root, c.ctx); tab.render();
+    d.get('account-code').value = '123456'; d.get('account-code-form').fire('submit');
+    expect(newDevice).not.toHaveBeenCalled();
+    finish();
+    await vi.waitFor(() => expect(newDevice).toHaveBeenCalledOnce());
+    tab.render();
+    expect(d.get('account-status').innerHTML).not.toContain('data-action="connect"');
+    expect(d.get('account-status').innerHTML).toContain(t(status === 'ready' ? 'account.status.synced' : status === 'conflict' ? 'account.status.conflict' : 'account.status.saveError'));
+  });
+  it.each(['wrong-code', 'code-locked', 'code-expired', 'rate-limited', 'unavailable', 'error', 'idle'] as const)('does not connect a device after an unsuccessful code (%s, #2236)', async status => {
+    const view = { ...guest, status: 'sent' as AccountView['status'] };
+    const newDevice = vi.fn(async () => {});
+    const d = dom(), c = context(view, { view: saveView('device-bound'), actions: { newDevice } });
+    c.actions.submitCode.mockImplementation(async () => { view.status = status; });
+    mountAccountTab(d.root, c.ctx).render();
+    d.get('account-code').value = '000000'; d.get('account-code-form').fire('submit');
+    await c.actions.submitCode.mock.results[0].value;
+    expect(newDevice).not.toHaveBeenCalled();
+  });
   it('is offered only while a mail is on its way and a code can still be tried', () => {
     const open = (view: AccountView) => kontoModel(view, undefined).showCode;
     expect(open({ ...guest, status: 'sent' })).toBe(true);

@@ -256,7 +256,8 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       startWait(email, account?.view.retryAfterMs ?? RESEND_COOLDOWN_S * 1000, sent, true);
     } else {
       // Not sent: keep the view (the form, or the mail view after a resend) so the player can try again, and say why.
-      setStatus(() => t(accountStatusKey(status === 'unavailable' ? status : 'error')));
+      const id = status === 'unavailable' ? status : 'error';
+      setStatus(() => `${t(accountStatusKey(id))} ${t(accountStatusHintKey(id))}`);
     }
   }
   /** The check-your-mail view for the address the mail went to. */

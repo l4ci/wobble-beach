@@ -1,7 +1,8 @@
+import type { VerifiedResult } from '@wobble/shared/protocol';
 import { readResultQueue, resultQueueSize, writeResultQueue, type QueuedResult } from '../storage/account-economy';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { TicketClient } from './online/match-ticket';
-import { uploadOutcome, type UploadOutcome } from './match-upload';
+import { uploadOutcome, verifiedCareerWin, type UploadOutcome } from './match-upload';
 
 /** Match results the server has not taken yet (#1346 T4): a finished match whose upload failed is sent later, from here. */
 export interface ResultQueue {
@@ -11,7 +12,7 @@ export interface ResultQueue {
    * (its account's places are full, the bytes are full of its own, or the store refused the write) gets one direct send; only
    * when that fails is it reported through `onNotBooked`, never lost silently.
    */
-  enqueue(e: Omit<QueuedResult, 'state'>): void;
+  enqueue(e: Omit<QueuedResult, 'state'> & { state?: QueuedResult['state'] }): void;
   /** Sends the signed-in account's results, one at a time; a call while a drain runs joins it. Never rejects. */
   drain(): Promise<void>;
   /** The gold estimate of the signed-in account's waiting results of one profile. */
@@ -27,6 +28,8 @@ export interface ResultQueueDeps {
   schedule(ms: number, fn: () => void): void;
   /** The server booked the result of this profile. */
   onBooked(profileId: string): void;
+  /** Accepted finished career win, after account and participant fencing. */
+  careerWon?(profileId: string, opponentId: string): void;
   /** The result will never be booked (rejected, void, expired, refused, or not storable on this device): the entry is gone. */
   onNotBooked(entry: QueuedResult): void;
 }
@@ -40,6 +43,7 @@ export const MAX_QUEUE_BYTES = 2_000_000;
 
 /** What one entry did in one pass: gone for good (booked or not), moved to `pending`, or left as it is. */
 type Step = 'booked' | 'dropped' | 'pending' | 'keep';
+type Attempt = { step: Step; result?: VerifiedResult };
 /** The queue's step per upload outcome (`match-upload.ts`): a transient failure waits for the next pass, a final one is gone. */
 const QUEUE_STEP: Record<UploadOutcome, Step> = { booked: 'booked', stored: 'pending', transient: 'keep', final: 'dropped' };
 
@@ -50,17 +54,25 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   const mine = (e: QueuedResult): boolean => e.accountId === deps.account();
 
   /** A queued entry: send the log. A stored log (pending, or `ticket-used`) leaves only its verdict to read. */
-  async function submit(e: QueuedResult): Promise<Step> {
-    return QUEUE_STEP[uploadOutcome(await client.submit(e.ticketId, e.submission))];
+  async function submit(e: QueuedResult): Promise<Attempt> {
+    const reply = await client.submit(e.ticketId, e.submission);
+    return { step: QUEUE_STEP[uploadOutcome(reply)], ...(reply.ok && reply.body.status === 'accepted' ? { result: reply.body.result } : {}) };
   }
   /** A pending entry: the log is stored, read how the ticket closed. */
-  async function read(e: QueuedResult): Promise<Step> {
+  async function read(e: QueuedResult): Promise<Attempt> {
     const r = await client.status(e.ticketId);
-    if (!r.ok) return 'keep';
+    if (!r.ok) return { step: 'keep' };
     const s = r.body;
-    if (s.status === 'open') return 'keep';
-    if (s.status === 'settled') return s.verdict.status === 'accepted' ? 'booked' : 'dropped';
-    return 'dropped';   // rejected, void, expired
+    if (s.status === 'open') return { step: 'keep' };
+    if (s.status === 'settled' && s.verdict.status === 'accepted') return { step: 'booked', result: s.verdict.result };
+    return { step: 'dropped' };   // rejected, void, expired
+  }
+
+  function confirmCareer(e: QueuedResult, result: VerifiedResult | undefined): void {
+    const career = e.career;
+    if (career && result && verifiedCareerWin(result) && e.participants.some(p => p.profileId === career.profileId)) {
+      deps.careerWon?.(career.profileId, career.opponentId);
+    }
   }
 
   function replace(e: QueuedResult, state: 'queued' | 'pending' | null): void {
@@ -83,7 +95,7 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       if (!e) continue;
       if (!mine(e)) continue;   // another account's results wait for that account
       if (deps.now() >= e.expiresAt) { replace(e, null); deps.onNotBooked(e); progress = true; continue; }
-      const step = await (e.state === 'queued' ? submit(e) : read(e));
+      const { step, result } = await (e.state === 'queued' ? submit(e) : read(e));
       if (!mine(e)) continue;   // the account changed while the request ran: the answer is still true, nothing else is touched
       if (step === 'keep') continue;
       progress = true;
@@ -92,7 +104,8 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       const current = readResultQueue(kv).entries.find(x => same(x, e));
       if (!current) continue;
       replace(current, null);
-      if (step === 'booked') current.participants.forEach(p => deps.onBooked(p.profileId)); else deps.onNotBooked(current);
+      if (step === 'booked') { confirmCareer(current, result); current.participants.forEach(p => deps.onBooked(p.profileId)); }
+      else deps.onNotBooked(current);
     }
     if (progress) delay = RETRY_FIRST_MS;
     if (readResultQueue(kv).entries.some(mine) && !timerSet) {
@@ -137,17 +150,21 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
   function lastTry(entry: QueuedResult): void {
     directEntries.add(entry);
     direct = direct.then(async () => {
-      const step: Step = mine(entry) && entry.participants.length ? await submit(entry).catch((): Step => 'keep') : 'dropped';
+      const { step: outcome, result }: Attempt = mine(entry) && entry.participants.length ? await (entry.state === 'pending' ? read(entry) : submit(entry)).catch((): Attempt => ({ step: 'keep' })) : { step: 'dropped' };
+      const step = entry.state === 'pending' && outcome === 'keep' ? 'pending' : outcome;
       directEntries.delete(entry);
       if (!entry.participants.length) return;
-      if ((step === 'booked' || step === 'pending') && mine(entry)) entry.participants.forEach(p => deps.onBooked(p.profileId));
+      if ((step === 'booked' || step === 'pending') && mine(entry)) {
+        if (step === 'booked') confirmCareer(entry, result);
+        entry.participants.forEach(p => deps.onBooked(p.profileId));
+      }
       else if (step !== 'booked' && step !== 'pending') deps.onNotBooked(entry);
     });
   }
 
   return {
     enqueue(e) {
-      const entry: QueuedResult = { ...e, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: 'queued' };
+      const entry: QueuedResult = { ...e, participants: e.participants.filter((p, i, all) => all.findIndex(x => x.profileId === p.profileId) === i), state: e.state ?? 'queued' };
       if (!entry.participants.length) return;
       const q = readResultQueue(kv);
       if (q.entries.some(x => same(x, entry)) || [...directEntries].some(x => same(x, entry))) return;

@@ -1,4 +1,5 @@
-import { VISIT_MODES, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
+import { VISIT_MODES, type AdminAccounts, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
+import { isPublicId } from '@wobble/shared/protocol';
 import type { AdminUi } from '../contracts/admin';
 import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
@@ -169,7 +170,7 @@ function trackingFigures(tracking: AdminStats['tracking'], period: 7 | 30, chart
 function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: boolean): string {
   if (!rooms) return `<section class="sect"><h3>${esc(t('admin.rooms'))}</h3><p>${esc(t('admin.unavailable'))}</p></section>`;
   const cell = (value: number | null) => value === null ? '—' : value.toLocaleString(getLang());
-  const rows = rooms.days.map(day => `<tr><th scope="row" style="text-align:left;font-weight:normal">${esc(day.day)}</th><td>${esc(cell(day.code))}</td><td>${esc(cell(day.quick))}</td><td style="overflow-wrap:anywhere">${esc(t(`admin.rooms.day.${day.coverage}`))}</td></tr>`).join('');
+  const rows = rooms.days.map(day => `<tr><th scope="row">${esc(day.day)}</th><td>${esc(cell(day.code))}</td><td>${esc(cell(day.quick))}</td><td>${esc(t(`admin.rooms.day.${day.coverage}`))}</td></tr>`).join('');
   return `<section class="sect"><h3>${esc(t('admin.rooms'))}</h3>
     <dl class="admin-tiles">${adminTile(t('admin.rooms.current'), number(rooms.current))}</dl>
     <p>${esc(t('admin.rooms.hint'))}</p>
@@ -177,10 +178,10 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
     <p>${esc(rooms.since ? t('admin.rooms.since', { time: new Date(rooms.since).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : t('admin.rooms.noSince'))}</p>
     <p>${esc(t(`admin.rooms.coverage.${rooms.coverage}`))}</p>
     <button id="admin-rooms-switch" class="btn" type="button">${esc(t(asTable ? 'admin.chart.showChart' : 'admin.chart.showTable'))}</button>
-    ${asTable ? `<table style="width:100%;table-layout:fixed;font-size:13px;border-spacing:0 6px;font-variant-numeric:tabular-nums">
-      <caption style="text-align:left">${esc(t('admin.rooms.caption'))}</caption>
-      <thead><tr><th scope="col" style="text-align:left;width:32%">${esc(t('admin.rooms.day'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.code'))}</th><th scope="col" style="width:14%">${esc(t('admin.rooms.quick'))}</th><th scope="col" style="width:40%">${esc(t('admin.rooms.status'))}</th></tr></thead>
-      <tbody style="text-align:center">${rows}</tbody>
+    ${asTable ? `<table class="admin-rooms-table">
+      <caption>${esc(t('admin.rooms.caption'))}</caption>
+      <thead><tr><th scope="col">${esc(t('admin.rooms.day'))}</th><th scope="col">${esc(t('admin.rooms.code'))}</th><th scope="col">${esc(t('admin.rooms.quick'))}</th><th scope="col">${esc(t('admin.rooms.status'))}</th></tr></thead>
+      <tbody>${rows}</tbody>
     </table>` : charts.map(c => chartCard(c)).join('')}
   </section>`;
 }
@@ -189,6 +190,14 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
 export interface AdminPorts {
   router: Pick<ScreenRouter, 'show'>;
   admin?: AdminUi;
+}
+
+/** No link for a hidden entry; absent fields keep the older UUID/time row. */
+function accountName(a: AdminAccounts['accounts'][number]): string {
+  if (a.name === undefined) return '';
+  const name = a.hidden === false && isPublicId(a.publicId)
+    ? `<a href="#/p/${a.publicId}">${esc(a.name)}</a>` : esc(a.name);
+  return `<dd data-account-name>${name}${a.hidden ? ` <small data-account-hidden>(${esc(t('admin.accountList.hidden'))})</small>` : ''}</dd>`;
 }
 
 export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
@@ -227,7 +236,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const page = allowed ? view.accounts : null;
     const accountStatus = allowed ? view.accountsStatus : 'denied';
     $('admin-accounts').hidden = tab !== 'accounts';
-    $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt><dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
+    $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt>${accountName(a)}<dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
     $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
     $('admin-accounts-status').textContent = !allowed ? t('admin.denied') : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
     $('admin-accounts-asof').textContent = page ? t('admin.accountList.asOf', { time: new Date(page.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
