@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 const NOW = new Date('2026-11-05T12:00:00');
 const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
@@ -21,10 +22,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
     Object.assign(settings, { purist, accountNudgeLastShown: last });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { xp, games, purist, last });
-  await page.route('**/api/**', route => {
-    if (new URL(route.request().url()).pathname === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });
-    return route.fulfill({ status: 503, json: {} });
-  });
+  await stubApi(page, { session: signedIn ? sessionJson() : null, rest: 503 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expectBooted(page);

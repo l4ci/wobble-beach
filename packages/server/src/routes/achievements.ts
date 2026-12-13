@@ -5,7 +5,7 @@ import { clientKey } from '../client-ip';
 import { ECONOMY_READS_PER_MINUTE, ECONOMY_RATE_WINDOW } from '../config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ACHIEVEMENT_CLAIM_BODY_LIMIT, ROUTES, isAchievementClaimRequest, type AchievementClaimReply } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { authenticate } from '../http/auth';
 import type { Claim } from '../achievement-claims';
 import { commandAdmission } from '../http/command-admission';
@@ -20,7 +20,7 @@ const replyOf = (c: Claim): AchievementClaimReply => ({ requestId: c.requestId, 
  * The achievement claim command (#1409): one tier booked in the shadow ledger with the shared table's gold. Registered with the
  * match routes only (`MATCH_VERIFY=1`): the ledger is dark without them.
  */
-export function achievementRoutes(app: FastifyInstance, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function achievementRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'hashSecret', 'accounts' | 'achievements' | 'matches' | 'economy' | 'cutover' | 'ledger'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   const cfg = deps.matches;
   if (!cfg?.enabled) return;
   const limits: ClaimLimits = { ...DEFAULT_CLAIM_LIMITS, ...cfg.claims };

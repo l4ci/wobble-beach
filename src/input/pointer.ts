@@ -17,8 +17,8 @@ export const look = { x: 400, y: 200 };
 export function attachPointer(core: InputCore, st: Sticks): void {
   const { host, sides } = core;
   const inputs = sourceInputs(core, 'touch'), mouseInputs = sourceInputs(core, 'mouse'), tiltInputs = sourceInputs(core, 'tilt');
-  const mouseSides = core.sources ? [mkSide(), mkSide()] : sides;
-  const tiltSides = core.sources ? [mkSide(), mkSide()] : sides;
+  const mouseSides = [mkSide(), mkSide()];
+  const tiltSides = [mkSide(), mkSide()];
   /** Mouse reaction menu: the right button holds it open, the movement aims it (pointer-lock deltas, else the offset from the press). */
   const reacts = core.reactions, AIM_PX = 60;
   let rightOwner = -1, rightOx = 0, rightOy = 0;
@@ -40,10 +40,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (!mouseInputs[si].jump) mouseInputs[si].jumpPressed = true;
     mouseInputs[si].jump = true; st.jumpFx(x, y);
   }
-  if (core.resetSource) {
-    core.resetSource.mouse = () => { rightUp(true); for (const side of mouseSides) { side.extra.clear(); side.dragId = null; } };
-    core.resetSource.tilt = () => { for (const side of tiltSides) side.extra.clear(); };
-  }
+  core.resetSource.mouse = () => { rightUp(true); for (const side of mouseSides) { side.extra.clear(); side.dragId = null; } };
+  core.resetSource.tilt = () => { for (const side of tiltSides) side.extra.clear(); };
   const { canvas } = host;
   const { stickMove, beginStick, stickRelease, pressJump, jumpFx } = st;
   const twoHumans = () => host.env.twoHumans();

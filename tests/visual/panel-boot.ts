@@ -3,11 +3,12 @@ import { PRESETS } from './presets';
 import { bootPage, seedPage } from './boot-page';
 import { finishAnimations } from './scenarios';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';
+import { sessionJson, stubApi } from '../support/cloud-api';
 
 // Boot helpers of the panel specs (panel-transition, panel-exits) and the admin session mock shared with admin.spec.ts.
 
 /** The answer of `/api/account` for a signed-in account. */
-export const accountJson = (isAdmin: boolean) => ({ accountId: 'server-account', isAdmin, email: 'p@example.com', csrfToken: 'csrf' });
+export const accountJson = (isAdmin: boolean) => sessionJson({ accountId: 'server-account', isAdmin });
 
 /** The real game with a stored profile, animations on. */
 export async function boot(page: Page, preset: Record<string, string> = PRESETS.player) {
@@ -19,12 +20,8 @@ export async function boot(page: Page, preset: Record<string, string> = PRESETS.
 /** The admin card needs the cloud build and an admin session; its statistics fail on purpose, the card itself still opens. */
 export async function bootAdmin(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: new Date('2026-11-16T12:00:00Z') });
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/account') return route.fulfill({ json: accountJson(true) });
-    if (path.startsWith('/api/admin/')) return route.fulfill({ status: 500, json: {} });
-    return route.fulfill({ status: 200, json: {} });
-  });
+  await stubApi(page, { session: accountJson(true), rest: 200,
+    answer: (route, path) => path.startsWith('/api/admin/') ? route.fulfill({ status: 500, json: {} }) : undefined });
   await page.goto('/dist-cloud/index.html');
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   await finishAnimations(page);

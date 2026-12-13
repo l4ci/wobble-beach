@@ -97,7 +97,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         selectCareer(S, id);
         h.match.session.startMatch();
       },
-      open: () => h.profileScreens.career.open(),
+      open: from => h.profileScreens.career.open(from),
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,

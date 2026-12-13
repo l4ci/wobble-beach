@@ -123,7 +123,7 @@ export interface MainMenuPorts {
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
-  /** Starts the next career opponent from the quick play row (#1839); absent, the row never offers Career. */
+  /** Opens the career screen from the quick play row (#1839, #2408) and starts the first match; absent, the row never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
   account?: AccountUi;
@@ -273,7 +273,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // A mode chip clicks its tile on the play screen. Online has no tile: the chip opens the play screen on its Online card's Quick-Match and starts no search.
   el.querySelectorAll<HTMLElement>('.home-quick [data-quick]').forEach(b => b.addEventListener('click', () => {
     // render() after show() focuses the target for pointer input too; the delayed keyboard refocus reads it through `primary`.
-    if (b.dataset.quick === 'career') { playCareer(); return; }
+    // Career opens the career screen with the ladder and the next opponent; its Play starts the match (#2408).
+    if (b.dataset.quick === 'career') { ctx.career?.open('menu'); return; }
     if (b.dataset.quick === 'online') { ctx.screens.modeSelect.returnFocus?.('oc-quick'); openPlay(); ctx.screens.modeSelect.render(); return; }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
@@ -295,7 +296,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
     icon.setAttribute('aria-label', label);
   }
-  /** The Career card's next opponent (#1839); without a profile or with the ladder done there is none, so the career screen opens. */
+  /** The next career opponent for a new player's first PLAY (#2160); without a profile or with the ladder done there is none, so the career screen opens. */
   function playCareer(): void {
     const p = ctx.session.profile, next = p ? careerState(ctx.session.stats[p.id]?.careerStep ?? 0).next : null;
     if (next) ctx.career?.start(next.id); else ctx.career?.open();

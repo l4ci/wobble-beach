@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTilt, tiltAngle, tiltAxis, tiltFullDeg, type TiltSource } from '../../../src/input/tilt';
-import { newPlayerInput, type InputHost } from '../../../src/input/types';
+import { newSourceInputs, type InputHost } from '../../../src/input/types';
 import type { Device } from '../../../src/config/types';
 
 describe('tiltAxis', () => {
@@ -46,12 +46,12 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   let onFocus: () => void = () => {};
   const devs = opts.devs ?? ['tilt', 'auto'];
   const host = {
-    env: { devs, isBot: (i: number) => !opts.tournament && i === 1, twoHumans: () => !!opts.tournament, localCoop: () => false },
+    env: { devs, isBot: (i: number) => !opts.tournament && i === 1, twoHumans: () => !!opts.tournament },
     tiltSensitivity: () => sensitivity,
     menuOpen: () => false,
     phase: () => phase,
   } as unknown as InputHost;
-  const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
+  const sources = newSourceInputs(), inputs = sources.tilt;
   const answer = opts.permission === 'granted' || opts.permission === 'denied' ? opts.permission : null;
   const requestPermission = answer ? vi.fn(async () => answer) : undefined;
   const source: TiltSource = {
@@ -62,9 +62,9 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
     requestPermission,
   };
   const states: string[] = [];
-  const t = createTilt({ host, inputs }, source, s => states.push(s));
+  const t = createTilt({ host, sources }, source, s => states.push(s));
   return {
-    t, inputs, states, requestPermission,
+    t, inputs, sources, states, requestPermission,
     setSensitivity: (v: number) => { sensitivity = v; },
     angle: (beta: number) => onEvent({ beta, gamma: 0 }),
     setPhase: (p: string) => { phase = p; },
@@ -90,9 +90,10 @@ describe('createTilt', () => {
   });
   it('poll leaves sides without a tilt device alone', () => {
     const s = setup({ devs: ['wasd', 'tilt'], phase: 'play' });
-    s.inputs[0].axis = 0.4;            // e.g. touch stick/keyboard
+    s.sources.wasd[0].axis = 0.4;      // the keyboard writes its own source
     s.angle(0); s.angle(30); s.t.poll();
-    expect(s.inputs[0].axis).toBe(0.4);
+    expect(s.sources.wasd[0].axis).toBe(0.4);
+    expect(s.inputs[0].axis).toBe(0);
     expect(s.t.has(0)).toBe(false);
   });
   it('a phase change to countdown sets the neutral pose to the current pose', () => {
@@ -190,16 +191,17 @@ describe('createTilt', () => {
     s.raw(0, 20); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
   });
-  it('tournament: the sensor drives only the tilt side, on a conflict only side 1', () => {
+  it('tournament: the sensor drives only the tilt side; two tilt sides keep tilt like production', () => {
     const s = setup({ devs: ['touch', 'tilt'], phase: 'play', tournament: true });
-    s.inputs[0].axis = 0.4;
+    s.sources.touch[0].axis = 0.4;
     s.angle(0); s.angle(30); s.t.poll();
-    expect(s.inputs[0].axis).toBe(0.4);
+    expect(s.sources.touch[0].axis).toBe(0.4);
+    expect(s.inputs[0].axis).toBe(0);
     expect(s.inputs[1].axis).toBe(1);
     const c = setup({ devs: ['tilt', 'tilt'], phase: 'play', tournament: true });
     c.angle(0); c.angle(30); c.t.poll();
     expect(c.inputs[0].axis).toBe(1);
-    expect(c.inputs[1].axis).toBe(0);
+    expect(c.inputs[1].axis).toBe(1);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { ROUTES } from '@wobble/shared';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { clientKey } from '../client-ip';
 import { publicProfileReader, type RankSource } from '../public-profile';
 import { LEADERBOARD_GUEST_PER_MINUTE } from './leaderboard';
@@ -17,7 +17,7 @@ const NOT_FOUND = { error: 'not-found' } as const;
  * the same cached read. `no-store`, like the board: the server keeps the 30 s cache, so a hidden or deleted profile leaves every
  * client within it.
  */
-export function publicProfileRoutes(app: FastifyInstance, deps: AppDeps, board: RankSource): void {
+export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<never, 'publicProfiles'>, board: RankSource): void {
   const profiles = publicProfileReader(deps.store.publicProfiles, board);
   const budget = app.createRateLimit({ max: PUBLIC_PROFILE_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `profile:${clientKey(req.ip)}` });
   app.get<{ Params: { publicId: string } }>(ROUTES.publicProfile.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {

@@ -792,7 +792,8 @@ test('compact popups show during a remote pause but stay deferred during a live 
 });
 
 // Result board (#1204 T6, mockup C `S.resultBot`): one card sits on the narrow 520px board and fills the body column.
-// It holds three rows (name with colour, level pill, +XP/+Gold), 118px today; 124 leaves room for font metrics only.
+// It holds four rows (name with colour, streak, +XP/+Gold, level pill), 142px today; 148 leaves room for font metrics only.
+// The streak row is there because the case settles a won full bot game through settleGame(), and a first win ends on streak 1 (#2270).
 test('measure match-end reward card dimensions', async ({ page }) => {
   await navigateCase(page, 'game-over-awards', { frame: true, query: '&state=one-award' });
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
@@ -805,7 +806,7 @@ test('measure match-end reward card dimensions', async ({ page }) => {
   }));
   expect(m.board).toBeLessThanOrEqual(520);
   expect(Math.abs(m.card.width - m.column)).toBeLessThanOrEqual(1);
-  expect(m.card.height).toBeLessThanOrEqual(124);
+  expect(m.card.height).toBeLessThanOrEqual(148);
 });
 
 test('compact popups catalog states all verify', async ({ page }) => {

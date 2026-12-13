@@ -7,9 +7,7 @@ export interface DeviceEnv {
   selection?(i: number): readonly Exclude<Device, 'auto'>[];
   isBot(i: number): boolean;
   twoHumans(): boolean;
-  /** Compatibility for legacy hosts without selections: shared sensor becomes touch. */
-  localCoop?(): boolean;
-  /** Assigned gamepad; only legacy hosts use it as an exclusive overlay. */
+  /** Assigned gamepad; an exclusive overlay for two humans, solo selections keep their independent sources. */
   pad?(i: number): boolean;
   tiltDenied?(): boolean;
 }
@@ -18,11 +16,8 @@ export type KeySet = 'wasd' | 'arrows';
 export function devOf(env: DeviceEnv, i: number): Device {
   if (!env.isBot(i) && env.pad?.(i)) return 'gamepad';
   const d = env.devs[i];
-  if (d !== 'tilt') return d;
-  // Touch instead of tilt: local 2-player mode (one sensor), denied permission, or side 2 beside a tilt side 1 (tournament)
-  if (env.tiltDenied?.()) return 'touch';
-  if (env.selection) return d;
-  return env.localCoop?.() || (i === 1 && env.devs[0] === 'tilt' && !env.isBot(0)) ? 'touch' : d;
+  // Touch instead of tilt only on denied permission; two tilt sides keep tilt (match setup blocks the local co-op conflict)
+  return d === 'tilt' && env.tiltDenied?.() ? 'touch' : d;
 }
 /** Live source eligibility; explicit two-player assignments retain their own devices. */
 export function usesSource(env: DeviceEnv, i: number, source: Exclude<Device, 'auto'>): boolean {

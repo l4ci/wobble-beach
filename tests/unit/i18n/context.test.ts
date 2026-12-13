@@ -5,6 +5,34 @@ import { en } from '../../../src/i18n/lang/en';
 import { context } from '../../../src/i18n/context';
 import { COSMETICS } from '../../../src/data/cosmetic-records';
 import { itemContexts } from '../../../src/i18n/context/screens';
+import type { Msg } from '../../../src/i18n/types';
+
+// Every catalogue, published or not, so a new language is checked without editing this file.
+const catalogues = Object.entries(import.meta.glob<Record<string, Record<string, Msg>>>(
+  '../../../src/i18n/lang/*/index.ts', { eager: true },
+)).map(([path, module]) => { const code = path.split('/').at(-2)!; return [code, module[code]] as const; });
+
+// Text a player sees: no tags, the longest plural form, no placeholders.
+// Plurals have two forms `{n|one|other}` or three `{n|one|few|many}` (see `fill` in src/i18n/index.ts).
+const visible = (text: string): string => text.replace(/<[^>]*>/g, '')
+  .replace(/\{\w+((?:\|[^{}|]*){2,3})\}/g, (_, forms: string) => forms.slice(1).split('|').reduce((a, b) => b.length > a.length ? b : a))
+  .replace(/\{\w+\}/g, '');
+const texts = (value: Msg | undefined): readonly string[] => typeof value === 'string' ? [value] : value ?? [];
+/** Smallest advisory length limit named in a context description, or undefined. */
+function lengthLimit(description: string): number | undefined {
+  const all = [...description.matchAll(/(?:under|max(?:imum)?)\s*[:~]?\s*(\d+)\b|(?:up to|limit)\s*[:~]?\s*(\d+) characters/gi)].map(m => Number(m[1] ?? m[2]));
+  return all.length ? Math.min(...all) : undefined;
+}
+/** Values longer than their context's advisory limit, one line each. */
+function overLimit(code: string, catalogue: Record<string, Msg>, contexts: Record<string, string>): string[] {
+  return Object.entries(contexts).flatMap(([key, description]) => {
+    const limit = lengthLimit(description);
+    if (limit === undefined) return [];
+    if (catalogue[key] === undefined) return [`${code} ${key}: missing value`];
+    const length = Math.max(...texts(catalogue[key]).map(v => visible(v).length));
+    return length > limit ? [`${code} ${key}: limit ${limit}, current ${length}`] : [];
+  });
+}
 
 describe('translation context', () => {
   it('covers every German key and nothing else', () => {
@@ -37,15 +65,7 @@ describe('translation context', () => {
     expect(context['screens.cosmeticSet.icecream']).toContain('person who sells ice cream');
   });
   it('does not recommend a limit shorter than the current German or English text', () => {
-    const violations: string[] = [];
-    const visible = (text: string): string => text.replace(/<[^>]*>/g, '').replace(/\{(\w+)\|([^{}|]*)\|([^{}|]*)\}/g, (_, _name: string, one: string, other: string) => one.length > other.length ? one : other).replace(/\{\w+\}/g, '');
-    for (const [key, description] of Object.entries(context)) {
-      const all = [...description.matchAll(/(?:under|max(?:imum)?)\s*[:~]?\s*(\d+)\b|(?:up to|limit)\s*[:~]?\s*(\d+) characters/gi)].map(m => Number(m[1] ?? m[2]));
-      if (!all.length) continue;
-      const text = [de[key as keyof typeof de], en[key as keyof typeof en]].flatMap(v => typeof v === 'string' ? [v] : [...v]);
-      const length = Math.max(...text.map(v => visible(v).length));
-      if (Math.min(...all) < length) violations.push(`${key}: limit ${Math.min(...all)}, current ${length}`);
-    }
+    const violations = [...overLimit('de', de, context), ...overLimit('en', en, context)];
     expect(violations.join('; ')).toBe('');
   });
   it('keeps the source placeholders in the translator context', () => {
@@ -62,6 +82,35 @@ describe('translation context', () => {
   it('is a real sentence for each key, not a stub', () => {
     const thin = Object.entries(context).filter(([, c]) => c.trim().length < 25).map(([k]) => k);
     expect(thin).toEqual([]);
+  });
+});
+
+// Warning only (maintainer ruling on #2275): overlong translations are shortened in batches.
+describe('context length limits in every language (warning only)', () => {
+  it('finds values over the smallest named limit', () => {
+    expect(overLimit('xx', { short: 'Kurz', long: 'Viel zu lang', list: ['ok', 'auch zu lang'], plain: 'No limit here' }, {
+      short: 'Button label, under 10 characters.', long: 'Button label, under 10 characters.',
+      list: 'List entries, max 5.', plain: 'A sentence without any limit.',
+    })).toEqual(['xx long: limit 10, current 12', 'xx list: limit 5, current 12']);
+  });
+  it('counts only the longest plural form, with two or three forms', () => {
+    const limit = { two: 'Label, under 12 characters.', three: 'Label, under 12 characters.' };
+    expect(overLimit('xx', { two: '{n} {n|Ziel|Zielen}', three: '{n} {n|gol|gole|goli}' }, limit)).toEqual([]);
+    expect(overLimit('xx', { two: 'Noch {n|ein Ziel|zehn Ziele}', three: 'Jeszcze {n|cel|cele|celów}' }, { two: 'Label, under 10 characters.', three: 'Label, under 10 characters.' }))
+      .toEqual(['xx two: limit 10, current 15', 'xx three: limit 10, current 13']);
+  });
+  it('reports a missing value', () => {
+    expect(overLimit('xx', {}, { gone: 'Label, under 10 characters.' })).toEqual(['xx gone: missing value']);
+  });
+  it('lists the values over their advisory limit for all languages', () => {
+    expect(catalogues.map(([code]) => code)).toEqual(expect.arrayContaining(['de', 'en']));
+    const findings = catalogues.flatMap(([code, catalogue]) => overLimit(code, catalogue, context));
+    if (!findings.length) return;
+    const perLanguage = catalogues.map(([code]) => [code, findings.filter(f => f.startsWith(`${code} `)).length] as const)
+      .filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([code, count]) => `${code} ${count}`);
+    // One summary line on stderr: Vitest hides console output of passing tests, but not stderr writes.
+    process.stderr.write(`[i18n] ${findings.length} values over their advisory length limit (${perLanguage.join(', ')}); full list with --silent=false\n`);
+    console.warn(`[i18n] values over their advisory length limit:\n${findings.join('\n')}`);
   });
 });
 

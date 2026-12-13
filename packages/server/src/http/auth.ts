@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { AppDeps } from '../app';
+import type { DepsOf } from '../app';
 import { AccountSaveError, type AccountProof } from '../account-save-store';
 
 /** The route family an error is read in (see `errorReply`). */
@@ -10,7 +10,10 @@ export class AuthError extends Error {
   constructor(readonly status: number, readonly code: string, readonly headers?: Record<string, string>) { super(code); }
 }
 
-type Deps = Pick<AppDeps, 'store' | 'hashSecret'>;
+/** What a bearer lookup reads. */
+export type BearerDeps = DepsOf<'hashSecret', 'deviceBySecretHash'>;
+/** What `authenticate` reads. */
+export type AuthenticateDeps = DepsOf<'hashSecret', 'accounts'>;
 const COOKIE = 'wobble_session';
 export const SESSION_COOKIE = COOKIE;
 export const LOGIN_COOKIE = '__Secure-wobble_login';
@@ -33,7 +36,7 @@ export function bearer(req: FastifyRequest): string | null {
  * The device behind a request's bearer secret, looked up once per request (the rate-limit key generator and the
  * handlers share the result).
  */
-export function deviceLookup({ store, hashSecret }: Deps): (req: FastifyRequest) => Promise<string | null> {
+export function deviceLookup({ store, hashSecret }: BearerDeps): (req: FastifyRequest) => Promise<string | null> {
   const cache = new WeakMap<FastifyRequest, Promise<string | null>>();
   return req => {
     let hit = cache.get(req);
@@ -47,13 +50,13 @@ export function deviceLookup({ store, hashSecret }: Deps): (req: FastifyRequest)
 }
 
 /** A refused account call still looks the bearer's device up: a deleted cloud answers 410 before the 401. */
-export async function revokedBearerCheck(req: FastifyRequest, { store, hashSecret }: Deps): Promise<void> {
+export async function revokedBearerCheck(req: FastifyRequest, { store, hashSecret }: BearerDeps): Promise<void> {
   const secret = bearer(req);
   if (secret) await store.deviceBySecretHash(hashSecret(secret));
 }
 
 /** Device (bearer) plus live session (cookie): the proof every account-bound route acts under. Throws `AuthError`. */
-export async function authenticate(app: FastifyInstance, req: FastifyRequest, deps: AppDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Promise<{ proof: AccountProof; device: string }> {
+export async function authenticate(app: FastifyInstance, req: FastifyRequest, deps: AuthenticateDeps, deviceOf: (req: FastifyRequest) => Promise<string | null>): Promise<{ proof: AccountProof; device: string }> {
   const device = await deviceOf(req);
   const session = await app.accountGuard.requireSession(req);
   if (!device) throw new AuthError(401, 'unauthorized');
