@@ -1,12 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { ConsoleMessage, Page } from '@playwright/test';
 
-/** Collects uncaught page errors and console errors (minus the lines `ignore` accepts); attach before `page.goto`. */
-export function collectErrors(page: Page, ignore?: (line: string) => boolean): string[] {
+/** Collects uncaught page errors and console errors (minus the messages `ignore` accepts); attach before `page.goto`. */
+export function collectErrors(page: Page, ignore?: (message: ConsoleMessage) => boolean): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.stack ?? e.message}`));
   page.on('console', (m) => {
-    const line = `console.error: ${m.text()}`;
-    if (m.type() === 'error' && !ignore?.(line)) errors.push(line);
+    if (m.type() === 'error' && !ignore?.(m)) errors.push(`console.error: ${m.text()}`);
   });
   return errors;
 }

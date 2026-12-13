@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Request, Route } from '@playwright/test';
+import type { BrowserContext, ConsoleMessage, Page, Request, Route } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -38,7 +38,9 @@ export async function stubApi(target: Page | BrowserContext, { session = null, a
 }
 
 /** The console line a browser logs for a refused API reply (the guest's 401, a stubbed 503); every other console error counts. */
-export const isRefusedApiReply = (line: string): boolean => /^console\.error: Failed to load resource: .* (401|503)\b/.test(line);
+export const isRefusedApiReply = (line: string): boolean => /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(line);
+/** The console error of the guest's 401 from `/api/account` only; a refused reply from any other URL still counts. */
+export const isGuestAccountReply = (message: ConsoleMessage): boolean => message.location().url.endsWith('/api/account') && message.text().includes('401');
 
 type Api = Pick<Awaited<ReturnType<typeof buildApp>>, 'inject'>;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
