@@ -53,6 +53,3 @@ export function growthStep(base: GrowthBase | null, next: ProfileStats, now: num
   if (elapsed >= DAY_MS) return { at: now, gold: next.gold, xp: next.xp, earned };
   return { at: base.at, gold: Math.min(base.gold, next.gold), xp: Math.min(base.xp, next.xp), earned: Math.min(base.earned, earned) };
 }
-
-/** Baseline for a save the user adopts on purpose (account `select`): only the absolute ceilings apply, so an honest save is never refused for what it holds. */
-export const adoptBase = (next: ProfileStats, now: number): GrowthBase | null => growthStep(null, next, now);
