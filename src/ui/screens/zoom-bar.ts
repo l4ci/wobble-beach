@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { ViewZoomUi } from '../contracts/view-zoom';
 import type { ScreenDef } from '../router';
 import { $ } from '../dom';
@@ -6,7 +7,7 @@ import { t } from '../../i18n';
 import { CONTROL_BAR_HOST, controlBarHtml } from '../components/control-bar';
 import { insertScreen, type ScreenHandle } from './types';
 
-export const ZOOM_BAR_DEF: ScreenDef = { id: 'm-zoom', group: 'menu', primary: 'zoom-slider' };
+export const ZOOM_BAR_DEF: ScreenDef = screenDef('m-zoom');
 /** Slider step: whole percent. */
 const STEP = 0.01;
 const HTML = `<section id="m-zoom" class="${CONTROL_BAR_HOST}" hidden role="dialog" aria-labelledby="zoom-title">

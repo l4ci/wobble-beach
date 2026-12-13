@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -31,7 +32,7 @@ const HTML = `<div id="m-online" class="cv" hidden>
     </div>
   </div>`;
 
-export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-create' };
+export const ONLINE_LOBBY_DEF: ScreenDef = screenDef('m-online');
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {

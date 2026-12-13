@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { EconomyPorts } from '../contracts/economy';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -79,7 +80,7 @@ export function playerTitle(progression: boolean): string {
   return progression ? '' : t('screens.title.player');
 }
 
-export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
+export const PROFILE_DEF: ScreenDef = screenDef('m-profile');
 
 /** Native options (plain country names) plus a drawn preview of the selected flag; the select's own text says the country, so the preview is decoration. */
 export function renderCountrySelect(sel: HTMLSelectElement, value: string, preview?: HTMLElement): void {

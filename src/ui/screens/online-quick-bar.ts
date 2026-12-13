@@ -1,3 +1,4 @@
+import { screenDef } from './defs';
 import { formatSeconds } from '../../config/display-format';
 import type { OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
@@ -77,7 +78,7 @@ export function mountOnlineQuickBar(ctx: OnlineQuickBarPorts): ScreenHandle {
   el.querySelector('#oq-cancel')!.addEventListener('click', () => ctx.actions.online.leave());
   let shownDock = '', shownLeft = '', shownBottom = '';
   return {
-    el, def: { id: 'online-quick-bar', group: 'overlay' },
+    el, def: screenDef('online-quick-bar'),
     /** Per frame: only writes what changed. */
     render() {
       const m = quickBarModel(ctx.session.mode, ctx.query.online, performance.now());

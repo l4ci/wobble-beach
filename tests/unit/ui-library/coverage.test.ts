@@ -75,6 +75,10 @@ describe('library-first module coverage', () => {
 });
 
 describe('AST candidate scan reads producers, not file names', () => {
+  it('keeps canonical screen definitions visible to catalog coverage', () => {
+    expect(keys(scanCandidates(SCREEN, `export const DEMO_DEF: ScreenDef = screenDef('m-demo');`)))
+      .toEqual([`${SCREEN}#screen:m-demo`]);
+  });
   it('finds screen ids, template controls, state union members and registry items', () => {
     expect(keys(scanCandidates(SCREEN, SOURCE))).toEqual([
       `${SCREEN}#control:button#demo-delete`, `${SCREEN}#control:button#demo-save`,

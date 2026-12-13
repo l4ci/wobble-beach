@@ -16,7 +16,7 @@ import { editorPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { ShopTabId } from '../../profile/shop';
-import { screenMeta, type ScreenId } from '../../config/screens';
+import { screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 import { isPublicId } from '@wobble/shared/protocol';
 
@@ -74,21 +74,24 @@ export function createScreenRoutes(d: RouteDeps) {
   const paused = () => matchLiveness(s).paused;
   const hasMatch = () => matchLiveness(s).present;
   const profilePath: Record<ProfileTab, string> = { settings: '/profile', account: '/profile/account', invite: '/profile/invite' };
+  const dynamicRoutes: Record<DynamicScreenRoute, () => string> = {
+    mode: () => `/play/${modeName(s.mode)}`,
+    profile: () => profilePath[d.profile.tab()],
+    stats: () => d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats',
+    pause: () => `${matchRoute()}/pause`,
+    missing: () => missing,
+    news: () => { const news = d.news.current(); return news ? `/news/${news}` : ''; },
+    player: () => { const player = d.player.current(); return player ? `/p/${player}` : ''; },
+  };
   function route(): string {
     if (d.menu.menuOpen()) {
       const id = d.router.visible();
-      if (id === 'm-step2') return `/play/${modeName(s.mode)}`;
-      if (id === 'm-profile') return profilePath[d.profile.tab()];
-      if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
-      if (id === 'm-pause') return `${matchRoute()}/pause`;
-      if (id === 'm-notfound') return missing;
-      if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
-      if (id === 'm-player') { const player = d.player.current(); return player ? `/p/${player}` : ''; }
-      const path = id ? screenMeta(id).path : undefined;
-      if (path !== undefined) return path;
+      const meta = id ? screenMeta(id) : undefined;
+      if (meta?.route) return dynamicRoutes[meta.route]();
+      if (meta?.path !== undefined) return meta.path;
     }
     if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
-    return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
+    return s.match.phase === 'tourney' ? screenPath('tour') : !s.profile ? screenPath('m-onboard') : '';
   }
   function render(id: ScreenId): void {
     d.screenHandles.get(id)?.render();
@@ -112,8 +115,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (d.leave.route(previous, path) && (route() === path || (hasMatch() && path === matchRoute()))) return;
     if (!s.profile) { d.menu.openMenu('start'); return; }
     if (!path) { show('m-step1'); if (previous === 'm-quests-screen') d.focusQuests('menu'); return; }
-    if (path === '/onboarding') { show('m-step1'); return; }
-    if (path === '/settings') {
+    if (path === screenPath('m-onboard')) { show('m-step1'); return; }
+    if (path === screenPath('m-settings')) {
       if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
@@ -121,8 +124,8 @@ export function createScreenRoutes(d: RouteDeps) {
       }
       return;
     }
-    if (path === '/play') { show('m-sub'); return; }
-    if (path === '/play/online/status') {
+    if (path === screenPath('m-sub')) { show('m-sub'); return; }
+    if (path === screenPath('m-online-status')) {
       if (onlineView(s).conn.phase !== 'idle') { d.menu.showContainer(); d.onlineStatus.open(returning ? 'history' : 'address'); }
       else { show('m-online'); d.notice(t('screens.navigation.sessionExpired')); }
       return;
@@ -144,7 +147,7 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.profile.show(previous === 'm-me' ? 'card' : 'step1', tab);
       return;
     }
-    if (path === '/me') { d.menu.showContainer(); d.ownProfile.open(); return; }
+    if (path === screenPath('m-me')) { d.menu.showContainer(); d.ownProfile.open(); return; }
     if (path === '/profile/stats' || path === '/profile/achievements') {
       if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
@@ -157,7 +160,7 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.stats.show(from, tab);
       return;
     }
-    if (path === '/quests') {
+    if (path === screenPath('m-quests-screen')) {
       if (!visibleFeatures(s).quests) { unavailable(); return; }
       const from = hasMatch() && paused() ? 'pause' : 'menu', back = returning;
       d.whenMounted('m-quests-screen', () => {
@@ -166,7 +169,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     // Old shop addresses canonicalize to /inventory through route(), like /account above.
-    if (path === '/inventory' || path === '/shop') {
+    if (path === screenPath('m-inventory') || path === '/shop') {
       if (visibleFeatures(s).inventory) {
         d.menu.showContainer();
         if (path === '/shop') d.openWardrobe({ tab: d.wardrobeStartTab() });
@@ -174,16 +177,16 @@ export function createScreenRoutes(d: RouteDeps) {
       } else unavailable();
       return;
     }
-    if (path === '/replays' || path === '/replays/view') {
+    if (path === screenPath('m-replays') || path === screenPath('m-replay-viewer')) {
       if (!visibleFeatures(s).replays) { unavailable(); return; }
-      if (path === '/replays/view' && s.replayPlayer) { show('m-replay-viewer'); return; }
+      if (path === screenPath('m-replay-viewer') && s.replayPlayer) { show('m-replay-viewer'); return; }
       d.menu.showContainer(); d.openReplays();
       if (path.endsWith('/view')) d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
-    if (path === '/credits') { show('m-credits'); return; }
+    if (path === screenPath('m-credits')) { show('m-credits'); return; }
     // Purist hides the career (#1725): its address leads to the play screen, where its entry would be.
-    if (path === '/career') { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }
+    if (path === screenPath('m-career')) { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }
     if (path.startsWith('/news/')) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);
@@ -198,17 +201,17 @@ export function createScreenRoutes(d: RouteDeps) {
       else notFound(path);
       return;
     }
-    if (path === '/leaderboard') {
+    if (path === screenPath('m-leaderboard')) {
       // Back from a player profile keeps the leaderboard's own opener, so its Back still returns there.
       const from = previous === 'm-player' ? d.leaderboardFrom() : previous === 'm-profile' ? 'profile' : previous === 'm-sub' ? 'play' : 'direct';
       if (d.accountEnabled()) { d.menu.showContainer(); d.openLeaderboard(from); } else unavailable();
       return;
     }
-    if (path === '/admin') {
+    if (path === screenPath('m-admin')) {
       if (d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); } else unavailable();
       return;
     }
-    if (path === '/tournament') {
+    if (path === screenPath('tour')) {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); render('tour'); }
       else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
       return;
@@ -231,11 +234,11 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!m.present || !m.live) return false;
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
-    if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
+    if (path === screenPath('m-settings') || (editorPath(path) && d.settings.target())) return false;
     // Stats over the paused match is the same kind of detour.
     if ((path === '/profile/stats' || path === '/profile/achievements') && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
     // Quests is a detour over the pause list; other departures still use Leave/Stay.
-    if (path === '/quests' && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
+    if (path === screenPath('m-quests-screen') && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);
