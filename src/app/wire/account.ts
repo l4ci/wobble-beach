@@ -40,6 +40,8 @@ const newRequestId = (): string => crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g
 export type AccountLinks = ReturnType<typeof takeAccountLinks>;
 
 export interface AccountGroup {
+  /** Apply a verified win and refresh visible career entry points. */
+  careerWon(profileId: string, opponentId: string): void;
   accountLinks: AccountLinks;
   identity: ReturnType<typeof createIdentity>;
   accountNudge: ReturnType<typeof createAccountNudge>;
@@ -72,8 +74,9 @@ export interface AccountGroup {
 interface AccountInputs {
   core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
-  menuScreens: { mainMenu: { render(): void } };
+  menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
   profileScreens: {
+    career: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     profileScreen: { renderAccount(): void; renderBoard(): void; renderHead(): void; renderInvite(): void; reopen(tab: 'invite'): void };
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
@@ -121,6 +124,12 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // A sign-in drops an open offer: an account takes no invite code.
   identity.subscribe(who => { if (who) referralOffer.decline(); });
   if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); });
+  const careerWon = (profileId: string, opponentId: string): void => {
+    if (!h.core.profiles.recordVerifiedCareerWin(profileId, opponentId)) return;
+    for (const screen of [h.profileScreens.career, h.menuScreens.modeSelect, h.menuScreens.mainMenu]) {
+      if (!screen.el.hidden) screen.render();
+    }
+  };
   /** The own card (#2325 T4) shows the board's share state, rank and rating: repaint it while it is on show. */
   const renderOwnCard = (): void => { if (!h.profileScreens.ownProfileScreen.el.hidden) h.profileScreens.ownProfileScreen.render(); };
   const board = createBoardEntry({
@@ -201,6 +210,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed,
       notBooked: () => toast(t('screens.menu.resultNotBooked')),
+      careerWon,
     });
     economy = svc; resultQueue = queue;
     h.core.connectServer({ economy: svc, queue });
@@ -224,7 +234,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
   });
   identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
-  return { accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */

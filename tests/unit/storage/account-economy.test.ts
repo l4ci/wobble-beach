@@ -131,3 +131,13 @@ describe('economy commands', () => {
     expect(writeEconomyCommands(kv, { version: 1, entries: [entry] })).toBe(false);
   });
 });
+
+it('round-trips optional career context and ignores invalid context without losing a retryable log', () => {
+  const kv = memory(), career = { profileId: 'p1', opponentId: 'sunny' };
+  writeResultQueue(kv, { version: 1, entries: [entry({ career, state: 'pending' })] });
+  expect(readResultQueue(kv).entries).toEqual([entry({ career, state: 'pending' })]);
+  for (const invalid of [{ profileId: 'other', opponentId: 'sunny' }, { profileId: 'p1', opponentId: 7 }, null]) {
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{ ...entry(), career: invalid }] }));
+    expect(readResultQueue(kv).entries).toEqual([entry()]);
+  }
+});
