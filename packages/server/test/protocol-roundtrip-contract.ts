@@ -85,7 +85,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     });
     it('derives the cloud-readiness paths from the table', () => {
       for (const r of [ROUTES.deviceCreate, ROUTES.syncPush, ROUTES.syncPull, ROUTES.accountSavesRead, ROUTES.accountSavesWrite, ROUTES.adminStats, ROUTES.replayShare]) expect(isCloudPath(r.path), r.path).toBe(true);
-      for (const p of ['/account', '/account/login', '/ice', '/connect-failures', '/signal', '/replays/abc']) expect(isCloudPath(p), p).toBe(p.startsWith('/account'));
+      for (const p of ['/account', '/account/login', '/connect-failures', '/signal', '/replays/abc']) expect(isCloudPath(p), p).toBe(p.startsWith('/account'));
     });
     it('client transport round-trips device, push (with invalid) and pull against the app', async () => {
       const f = via(await server());
@@ -204,14 +204,10 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
       const written = await call(ROUTES.accountSavesWrite, { collection: second, revision: selected.revision });
       expect(written.revision).toBe(selected.revision + 1);
     });
-    it('anonymous ice discovery remains STUN-only with TURN configured', async () => {
-      const app = await buildApp({ store: (await backend()).store, hashSecret: hash, newSecret: () => 'x', turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
-      apps.push(app);
-      const response = await via(app)(ROUTES.ice.path, { method: ROUTES.ice.method });
-      expect(response.status).toBe(200);
-      const body: unknown = await response.json();
-      expect(ROUTES.ice.res(body)).toBe(true);
-      expect(body).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 300 });
+    it('serves no ICE discovery route: the client uses its static STUN list and signalled TURN', async () => {
+      const app = await server({ turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
+      expect(Object.values(ROUTES).map((r): string => r.path)).not.toContain('/ice');
+      expect((await via(app)('/ice')).status).toBe(404);
     });
     it('account replays and shares', async () => {
       const s = await accountServer();

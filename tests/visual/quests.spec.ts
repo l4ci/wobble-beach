@@ -403,7 +403,6 @@ test('pad B closes quests and restores the opener @desktop', async ({ page }) =>
 /** A quick search left running behind a bot match (Quests opened over its pause list), then the home screen: the pill shows the search is alive (#2307 AC-3). */
 async function backgroundSearchHome(page: Page) {
   await seedPage(page, { preset: PRESETS.player });
-  await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
   await page.routeWebSocket(/.*/, () => {});   // a held signalling socket: the search stays waiting
   await page.clock.install();
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);

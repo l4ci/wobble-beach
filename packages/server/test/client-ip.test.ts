@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { clientKey, parseTrustProxy } from '../src/client-ip';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
-import { ICE_REQUESTS_PER_MINUTE_PER_IP as LIMIT } from '../src/config';
+import { DEFAULT_LIMITS } from '../src/config';
+
+// GET /preview is anonymous, answers 200 and is budgeted per client address alone.
+const LIMIT = DEFAULT_LIMITS.previewPerMinutePerIp;
 
 describe('clientKey', () => {
   it('keys a request without a socket address (injected) as unknown instead of throwing', () => {
@@ -34,32 +37,32 @@ describe('parseTrustProxy', () => {
 
 describe('per-IP budgets behind a proxy', () => {
   const make = (trustProxy: string[]) => buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x', turn: { urls: [], secret: '' }, trustProxy });
-  const ice = (app: Awaited<ReturnType<typeof make>>, remoteAddress: string, xff?: string) =>
-    app.inject({ method: 'GET', url: '/ice', remoteAddress, ...(xff ? { headers: { 'x-forwarded-for': xff } } : {}) });
+  const probe = (app: Awaited<ReturnType<typeof make>>, remoteAddress: string, xff?: string) =>
+    app.inject({ method: 'GET', url: '/preview', remoteAddress, ...(xff ? { headers: { 'x-forwarded-for': xff } } : {}) });
 
   it('keys on the nearest untrusted entry for a peer inside the CIDR', async () => {
     const app = await make(['10.0.0.0/8']);
     try {
-      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '10.0.0.2', 'forged-a-' + i + ', 203.0.113.9')).statusCode).toBe(200);
-      expect((await ice(app, '10.0.0.2', 'forged-z, 203.0.113.9')).statusCode).toBe(429);
-      expect((await ice(app, '10.0.0.2', '203.0.113.10')).statusCode).toBe(200);
+      for (let i = 0; i < LIMIT; i++) expect((await probe(app, '10.0.0.2', 'forged-a-' + i + ', 203.0.113.9')).statusCode).toBe(200);
+      expect((await probe(app, '10.0.0.2', 'forged-z, 203.0.113.9')).statusCode).toBe(429);
+      expect((await probe(app, '10.0.0.2', '203.0.113.10')).statusCode).toBe(200);
     } finally { await app.close(); }
   });
 
   it('ignores X-Forwarded-For from a peer outside the CIDR', async () => {
     const app = await make(['10.0.0.0/8']);
     try {
-      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '192.0.2.5', `203.0.113.${i}`)).statusCode).toBe(200);
-      expect((await ice(app, '192.0.2.5', '203.0.113.200')).statusCode).toBe(429);
+      for (let i = 0; i < LIMIT; i++) expect((await probe(app, '192.0.2.5', `203.0.113.${i}`)).statusCode).toBe(200);
+      expect((await probe(app, '192.0.2.5', '203.0.113.200')).statusCode).toBe(429);
     } finally { await app.close(); }
   });
 
   it('charges a second address of the same /64 to the same budget', async () => {
     const app = await make([]);
     try {
-      for (let i = 0; i < LIMIT; i++) expect((await ice(app, '2001:db8:1:1::1')).statusCode).toBe(200);
-      expect((await ice(app, '2001:db8:1:1::2')).statusCode).toBe(429);
-      expect((await ice(app, '2001:db8:1:2::1')).statusCode).toBe(200);
+      for (let i = 0; i < LIMIT; i++) expect((await probe(app, '2001:db8:1:1::1')).statusCode).toBe(200);
+      expect((await probe(app, '2001:db8:1:1::2')).statusCode).toBe(429);
+      expect((await probe(app, '2001:db8:1:2::1')).statusCode).toBe(200);
     } finally { await app.close(); }
   });
 });

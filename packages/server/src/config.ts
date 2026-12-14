@@ -115,11 +115,6 @@ export const TURN_ADDRESS_WINDOW_MS = 60 * 60_000;
 /** Pairing alone must persist this long; a server-relayed signal establishes an early handshake. */
 export const TURN_PAIR_MIN_MS = 10_000;
 
-/**
- * Per-IP budget for the anonymous STUN-only discovery route, independent of signaling and sync limits.
- */
-export const ICE_REQUESTS_PER_MINUTE_PER_IP = 6;
-export const ICE_RATE_WINDOW = '1 minute';
 /** Economy reads (#1346) per minute per address: a client reads at start, sign-in, profile switch and after a match. */
 export const ECONOMY_READS_PER_MINUTE = 30;
 export const ECONOMY_RATE_WINDOW = '1 minute';

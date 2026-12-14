@@ -50,7 +50,7 @@ export interface ConnectCommon {
   onPlaylist?(playlist: WeeklyEventDescriptor | null, serverTime?: number): void;
   signaling: Signaling;
   iceServers: readonly IceServer[];
-  iceServerSource?: 'api' | 'signal' | 'fallback';
+  iceServerSource?: 'signal' | 'fallback';
   /** Page-session cache: survives retries and new sockets; the server still authorizes every new seat. */
   turn?: { ice?: readonly IceServer[] };
   /** Stale callbacks must not change the shared cache or open a replacement connection. */

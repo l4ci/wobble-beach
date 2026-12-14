@@ -98,7 +98,6 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
       await setViewport(page, { width: 1280, height: 800 });
       // Hold the signaling connection before a response so the room's waiting state is stable.
       if (screen === 'room') {
-        await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
         await page.routeWebSocket(/.*/, () => {});
       }
       if (screen === 'modes') await openModes(page);

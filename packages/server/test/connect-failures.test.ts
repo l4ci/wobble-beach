@@ -139,6 +139,8 @@ it('accepts a bounded identifier-free ICE summary and rejects oversized or arbit
     expect(log).toHaveBeenLastCalledWith(JSON.stringify({ event: 'connect-failure', ...maximal }));
     expect((await send(iceServers + 'x')).statusCode).toBe(400);
     expect((await send('turn:relay.example credential=secret')).statusCode).toBe(400);
+    // The removed GET /ice was the only 'api' source; servers come from the static list or signalling.
+    expect((await send('stun x1, turn x1 (api); relay local 0, remote 0')).statusCode).toBe(400);
     expect(log).toHaveBeenCalledTimes(1);
   } finally { await a.close(); }
 });
