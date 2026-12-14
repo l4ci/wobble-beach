@@ -10,7 +10,8 @@ import { buildUiContext } from './wire/ui-context';
 import { mountMenuScreens, mountProfileScreens, mountMatchScreens } from './wire/screens';
 import { buildMenu } from './wire/menu';
 import { buildInput } from './wire/input';
-import { buildNavigation, bindNavigationEvents, createDestinationState } from './navigation/wire';
+import { buildNavigation, bindNavigationEvents } from './navigation/wire';
+import { createDestinations } from './navigation/destinations';
 import { late } from './late';
 import type { MenuScreens, ProfileScreens, MatchScreens } from './wire/screens';
 import type { MenuGroup } from './wire/menu';
@@ -63,7 +64,7 @@ export function wire(core: AppCore): Wired {
   const account = buildAccount({
     core, visits, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
-  const dest = createDestinationState(account.accountLinks);
+  const dest = createDestinations(account.accountLinks);
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
   const online = onlineSlot.bind(buildOnline({
     core, match, input: inputSlot.ref, menu: menuSlot.ref,
@@ -100,14 +101,15 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => { h.frame.step(); audio.frame(); },
     openRoomLink: () => { h.navigation.start(); },
-    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, dest, navigation: match.navigation }),
+    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeAdmin: navigation.resumeAdmin }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },
     prepareCollectionReload: () => {
       // Explicit collection choices keep their established return home; a deferred link wins.
-      const url = new URL(h.dest.pendingDestination?.url ?? location.href);
-      if (!h.dest.pendingDestination && h.router.visible() === 'm-profile' && h.profileScreen.tab() === 'account') url.hash = '';
+      const pending = h.dest.view.pendingDestination;
+      const url = new URL(pending?.url ?? location.href);
+      if (!pending && h.router.visible() === 'm-profile' && h.profileScreen.tab() === 'account') url.hash = '';
       history.replaceState(history.state, '', url);
     },
     fpsVisible: () => fpsOverlayVisible(h.menu.menuOpen(), h.router.visible()),

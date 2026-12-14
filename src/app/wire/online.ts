@@ -15,7 +15,8 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { MatchScreens, MenuScreens } from './screens';
 import { allSkinPartsLoaded, loadAllSkinParts } from '../../render/skins/registry';
-import type { NavigationGroup, DestinationState } from '../navigation/wire';
+import type { NavigationGroup } from '../navigation/wire';
+import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 
@@ -34,7 +35,7 @@ interface OnlineInputs {
   matchScreens: Pick<MatchScreens, 'showControlHint'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
-  destination: { dest: DestinationState };
+  destination: { dest: Destinations };
   account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'rating' | 'board'>;
 }
 
@@ -105,5 +106,5 @@ function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eve
     set: r => onlineMatch(h.core.host.app).setReach(r),
     changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); },
   });
-  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const viaLink = v || h.destination.dest.offeredRoom === c; h.destination.dest.offeredRoom = null; svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
+  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const { dest } = h.destination; const viaLink = v || dest.view.offeredRoom === c; dest.dispatch({ kind: 'offer-dropped' }); svc().join(c, viaLink); }, quick: playlist => svc().quick(playlist), ranked: () => svc().ranked(), start: () => svc().start(), rematch: playlist => svc().rematch(playlist), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
 }

@@ -8,10 +8,8 @@ import { joinRoomLink, showAfterReplayLink } from '../../../src/app/navigation/w
 describe('online status open sites in navigation', () => {
   it('a room link opens the board as a lobby search, then joins through the link', () => {
     const calls: string[] = [];
-    const dest = { offeredRoom: 'ABCD' as string | null };
-    joinRoomLink({ dest, onlineStatus: { open: how => calls.push(`open:${how}`) }, join: (code, viaLink) => calls.push(`join:${code}:${viaLink}`) }, 'ABCD');
+    joinRoomLink({ onlineStatus: { open: how => calls.push(`open:${how}`) }, join: (code, viaLink) => calls.push(`join:${code}:${viaLink}`) }, 'ABCD');
     expect(calls).toEqual(['open:lobby', 'join:ABCD:true']);
-    expect(dest.offeredRoom).toBeNull();
   });
 
   function replayLink(phase: string, leaves = false) {

@@ -47,7 +47,7 @@ import { evidenceOf } from '../game/online-terminal';
 import { createAfkSettlement } from './afk-settlement';
 import { createSettlement, type CareerContext, type SeatResult } from './settlement';
 import { refusalMessage } from './purchase-refusal';
-import { isMatchLive, isMatchPresent } from '../sim/phase-class';
+import { isMatchLive } from '../sim/phase-class';
 import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
 import type { Host } from './host';
 import type { Persistence } from './persistence';
@@ -59,7 +59,6 @@ const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRn
 export const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
 /** Maps a result that is a promise only when the server answers; a local one stays synchronous. */
 const after = <T, R>(x: T | Promise<T>, f: (x: T) => R): R | Promise<R> => (x instanceof Promise ? x.then(f) : f(x));
-export interface ProfileCloseInputs { pendingDestination: boolean; hasProfile: boolean; settingsTarget: boolean; }
 
 export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
@@ -217,20 +216,6 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses. */
   function refreshMenuBlobColor(): void {
     if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); }
-  }
-  /** Where a profile Close goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the profile's opener. */
-  function profileCloseTarget(c: ProfileCloseInputs): 'destination' | 'onboarding' | 'settings' | 'opener' {
-    if (c.pendingDestination) return 'destination';
-    if (!c.hasProfile) return 'onboarding';
-    return c.settingsTarget || S.match.phase !== 'menu' ? 'settings' : 'opener';
-  }
-  /** True while a profile Close ends in the profile's own opener: no link, profile present, no Settings target, menu phase. */
-  function profileClosesToMenuOpener(c: ProfileCloseInputs): boolean {
-    return profileCloseTarget(c) === 'opener';
-  }
-  /** An account link (login, deletion) opens Settings first unless the menu or bracket already shows; a live or finished match needs it as the way back. */
-  function accountLinkShowsSettings(): boolean {
-    return !S.attract && isMatchPresent(S.match.phase);   // the attract match (#1240) is no match to return to
   }
   function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
   function setProfileDevice(device: Profile['device']): void {
@@ -526,7 +511,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   return {
     inputSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
-    refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, setProfileCountry, setProfileDevice,
+    refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
     recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
