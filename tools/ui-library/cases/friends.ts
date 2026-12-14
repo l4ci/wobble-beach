@@ -1,7 +1,7 @@
 import { decl } from './friends.decl';
 export { order } from './friends.decl';
 import type { FixtureContext, LibraryCase } from '../types';
-import type { FriendPlayer, FriendsReply } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { screenModel } from '../screen-fixture';
 import { specimen } from '../scaffold';
@@ -26,6 +26,10 @@ const FULL: FriendsReply = {
   allowRequests: true,
 };
 const EMPTY: FriendsReply = { friends: [], incoming: [], outgoing: [], allowRequests: true };
+/** The received list at its most: older requests wait on the server (no outgoing, so the line ends the list). */
+const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQUESTS_IN_LIST_MAX }, (_, i) => ({
+  player: player(`Player ${i + 1}`, `Many${String(i).padStart(18, '0')}`, 'DE', 1 + (i % 40), null), at: Date.parse('2026-12-01T10:00:00Z') - i * 60_000,
+})) };
 
 /** The mounted friends screen: the view its fixture port returns and the screen's render. */
 let live: { view: Mutable<FriendsView>; render(): void } | null = null;
@@ -66,7 +70,7 @@ const friendsCase: LibraryCase = {
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:first-child .fr-level', text: key('screens.profile.level', { level: 12 }) },
     { state: 'friends-list', selector: `#fr-body button[data-act="remove"][data-id="${ADA.publicId}"]`, role: 'button', text: key('screens.friends.remove') },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:nth-child(3) .fr-avatar:empty', absent: '#fr-retry' },
-    { state: 'remove-confirm', selector: `#fr-body button.danger[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: () => click(`#fr-body button[data-act="remove"][data-id="${ADA.publicId}"]`) },
+    { state: 'remove-confirm', selector: `#fr-body button.danger[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: async () => { await set('ready', FULL)(); click(`#fr-body button[data-act="remove"][data-id="${ADA.publicId}"]`); } },
     { state: 'remove-confirm', selector: `#fr-body button[data-act="remove-cancel"][data-id="${ADA.publicId}"]`, text: key('screens.common.cancel') },
     { state: 'requests', selector: '#fr-tab-requests[aria-selected="true"]', act: set('ready', FULL, 'requests') },
     { state: 'requests', selector: '#fr-body .fr-head:first-of-type', text: key('screens.friends.incoming') },
@@ -74,6 +78,7 @@ const friendsCase: LibraryCase = {
     { state: 'requests', selector: `#fr-body button[data-act="decline"][data-id="${BO.publicId}"]`, text: key('screens.friends.decline') },
     { state: 'requests', selector: `#fr-body button[data-act="withdraw"][data-id="${JUNO.publicId}"]`, text: key('screens.friends.withdraw') },
     { state: 'requests-empty', selector: '#fr-body .fr-status', text: key('screens.friends.requestsEmpty'), absent: '#fr-body .lb-row', act: set('ready', EMPTY, 'requests') },
+    { state: 'requests-full', selector: '#fr-body .fr-list + .fr-more', text: key('screens.friends.moreRequests'), act: set('ready', MANY, 'requests') },
     { state: 'friends-empty', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row', act: set('ready', EMPTY) },
     { state: 'loading', selector: '#fr-body[aria-busy="true"] .fr-status[role="status"]', text: key('screens.friends.loading'), act: set('loading', null) },
     { state: 'offline', selector: '#fr-body .fr-status', text: key('screens.friends.error'), act: set('error', null) },
