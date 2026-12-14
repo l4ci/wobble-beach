@@ -4,8 +4,9 @@ import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
-import { screenModel, demoProfile } from '../screen-fixture';
+import { economyPorts, screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
+import { mountHomeMenu, showToolbar } from '../case-setup';
 import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
 import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questLineRow } from '../../../src/ui/components/quests';
@@ -45,7 +46,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const [{ mountQuestList }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'home-badges', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
-  if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
+  if (phase === 'claim-offline') ctx.economy = economyPorts(ctx.session, { mode: () => 'offline' });
   if (isEventPhase(phase)) {
     period = 'weekly';
     (ctx as typeof ctx & { now?: () => number }).now = () => phase === 'event-ended' ? EVENT_NOW.ended : EVENT_NOW.open;
@@ -190,18 +191,17 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   document.addEventListener('quest-fixture-language', () => { void ctx.actions.setLanguage('en'); });
   ctx.actions.showQuests = (from, opener) => surface.open(from, opener);
   if (screen) {
-    const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
-    ctx.router.register(handle.def, handle.el);
+    const handle = screen === 'home' ? mountHomeMenu(ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
+    if (screen !== 'home') ctx.router.register(handle.def, handle.el);
     ctx.router.show(handle.def.id);
     handle.render();
     if (screen === 'home' && ctx.session.profile) (await import('../../../src/ui/screens/profile')).updateProfileButton(ctx.session.profile, 1450);
-    const { mountAppControls } = await import('../../../src/ui/components/app-controls');
-    const toolbar = mountAppControls(document.body, ctx);
+    // The toolbar only moves #menubtn into itself, so the classes may be set before it mounts.
     const menuButton = document.getElementById('menubtn')!;
     menuButton.classList.toggle('hidden', screen === 'home');
     menuButton.classList.toggle('in-match', screen === 'pause');
     menuButton.classList.toggle('is-close', screen === 'pause');
-    toolbar.update({ visible: true });
+    showToolbar(ctx);
     if (screen === 'home') {
       const { createMenuBrand } = await import('../../../src/ui/components/menu-brand');
       createMenuBrand(document.getElementById('m-brand')!, document.getElementById('menu')!).show('m-step1');
@@ -250,7 +250,7 @@ function eventExpectations(phase: string): LibraryCase['expectations'] {
         : [{ state: phase, selector: `${row} .quest-gold`, text: () => t('quests.ended'), absent: `${row} [data-quest-claim]` }];
 }
 
-export const questCases: LibraryCase[] = [
+const questCases: LibraryCase[] = [
   { ...decl('quests-icons'), title: 'Quests · icons by goal unit', group: 'Controls', presentation: 'atom', cellHeight: 520, sources: [...sources, { file: 'src/ui/components/quest-icons.ts', symbol: 'QUEST_ICONS / questIcon' }], owners: ['quests'], description: 'One real quest row per goal unit, so each icon shows with its quest type, plus the fallback icon. Decoration only: hidden from screen readers.', capabilities: NOTE, expectations: Object.keys(QUEST_ICONS).map(name => ({ state: name, selector: `.quest-ico[data-quest-icon="${name}"][aria-hidden="true"] svg` })), mount: fixture => mountIcons(fixture) },
 
   ...['badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map((state): LibraryCase => ({

@@ -8,7 +8,7 @@ import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminAccounts, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
-import { screenModel, type ScreenOptions } from './screen-fixture';
+import { adminPorts, screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
 
 export type OnlineOverride = Omit<Partial<Writable<OnlineView>>, 'conn'> & { conn?: Partial<Writable<OnlineView['conn']>> };
@@ -126,7 +126,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     openConflict: () => emit('account.openConflict'),
   };
   const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };
-  ctx.admin = { get view() { return adminView; }, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), open: () => emit('admin.open') };
+  ctx.admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];
   const flags = options.replayFlags ?? {};
@@ -161,7 +161,6 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'),
   };
-  Object.assign(ctx.actions, { exitToMenu: () => emit('match.exitToMenu') });
   return {
     ctx: ctx as UiContext, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
     flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },

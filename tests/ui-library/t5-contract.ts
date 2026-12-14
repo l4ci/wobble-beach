@@ -3,8 +3,8 @@
  * its canvas case, and the chrome owner files t5-contract.test.ts requires to be scanned with no open static gap.
  * declared-states.spec.ts verifies every declared state from the case declarations.
  */
-export const DAYTIME_IDS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'] as const;
-export const SEASON_IDS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'] as const;
+export { DAYTIMES as DAYTIME_IDS } from '../../src/data/daytime';
+export { SEASON_IDS } from '../../src/data/seasons';
 export const FACE_KINDS = ['neutral', 'jump', 'smash', 'lost', 'cheer'] as const;
 
 /** Files whose scanned candidates must be fully mapped by the chrome cases. */

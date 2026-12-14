@@ -37,8 +37,8 @@ export function visitStoreContract(name: string, make: () => Promise<VisitFixtur
         const result = await store.stats(NOW);
         expect(result.periods).toEqual([
           { days: 7, from: '2026-10-28T12:00:00.000Z', to: '2026-11-04T12:00:00.000Z', visits: 2, directVisits: 1, referrers: [{ host: 'search.example', visits: 1 }], matches: { solo: 1, '2p': 0, bots: 1, tournament: 1, online: 0 }, registrations: 0 },
-          { days: 30, from: '2026-10-05T12:00:00.000Z', to: '2026-11-04T12:00:00.000Z', visits: 4, directVisits: 1, referrers: [{ host: 'search.example', visits: 2 }, { host: 'direct', visits: 1 }], matches: { solo: 1, '2p': 0, bots: 1, tournament: 1, online: 1 }, registrations: 1 },
-        ]);
+          { days: 30, from: '2026-10-05T12:00:00.000Z', to: '2026-11-04T12:00:00.000Z', visits: 4, directVisits: 1, referrers: [{ host: 'search.example', visits: 2 }, { host: 'direct', visits: 1 }], matches: { solo: 1, '2p': 0, bots: 1, tournament: 1, online: 1 }, registrations: 0 },
+        ]); // a `registered` event is visit context: the admin route counts registrations from accounts (#2488)
         await store.rollUp(NOW);
         expect(await store.stats(NOW)).toEqual(result);
       });
@@ -81,7 +81,7 @@ export function visitStoreContract(name: string, make: () => Promise<VisitFixtur
         const daily = (await store.stats(NOW)).daily!;
         expect(daily.since).toBe(new Date(first - DAY).toISOString().slice(0, 10));
         expect(daily.days).toHaveLength(30);
-        expect(daily.days.map(flat).slice(-2)).toEqual([[1, 0, 1], [1, 1, 0]]);
+        expect(daily.days.map(flat).slice(-2)).toEqual([[1, 0, 0], [1, 1, 0]]); // `registered` counts nothing here (#2488)
         expect(daily.days[29]!.matches).toEqual({ solo: 0, '2p': 0, bots: 1, tournament: 0, online: 0 });
         expect(daily.days[28]!.matches).toEqual({ solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 });
         expect(flat(daily.days[0]!)).toEqual([1, 1, 0]);

@@ -1,6 +1,7 @@
 import { decl } from './account.decl';
 export { order } from './account.decl';
-import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
+import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminStats } from '@wobble/shared';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
@@ -8,8 +9,6 @@ import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
 const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
 const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.', 'The frame denies clipboard writes: the copy button shows the failure toast; exact text and successful copying are pinned in tests/unit/ui/account.test.ts.'];
@@ -319,7 +318,7 @@ const adminCases: LibraryCase[] = [
   ]),
 ];
 
-export const accountAdmin: LibraryCase[] = [...accountCases, ...adminCases];
+const accountAdmin: LibraryCase[] = [...accountCases, ...adminCases];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = accountAdmin;

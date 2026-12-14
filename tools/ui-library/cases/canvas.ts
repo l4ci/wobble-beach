@@ -10,6 +10,7 @@ import type { BallState } from '../../../src/sim/types';
 import { W, H } from '../../../src/config/constants';
 import { createFxState } from '../../../src/fx/state';
 import { PATTERN_IDS } from '../obligations';
+import { showToolbar } from '../case-setup';
 
 /** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
 function sheet(title: string): HTMLElement {
@@ -49,16 +50,16 @@ const RESTING_BALL: BallState = { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -
 export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number; scene: Scene }> {
   const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
     { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
-    { mountAppControls }, { settingsFixture }] = await Promise.all([
+    { settingsFixture }] = await Promise.all([
     import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
     import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/view'),
     import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
-    import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
+    import('../../../src/ui/components/match-status'), import('../fixtures'),
   ]);
   const ctx = ports ?? settingsFixture(fixture, 'default').ctx;
   // Same compact menu control as a running match.
   document.getElementById('menubtn')!.classList.add('in-match');
-  const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });
+  const toolbar = showToolbar(ctx);
   document.getElementById('menu')!.classList.add('hidden');
   const target = document.getElementById('c');
   if (!(target instanceof HTMLCanvasElement)) throw new Error('Production scaffold is missing canvas #c');
@@ -104,7 +105,7 @@ const hudBase: LibraryCase[] = [{
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
 const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'] as const;
-export const canvasHudLive: LibraryCase = {
+const canvasHudLive: LibraryCase = {
   ...decl('canvas-hud-live'), title: 'Canvas · HUD announcements, messages, ball indicator', group: 'Canvas',
   description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line, the score pulse, the time left of a time limit (with the catch-up handicap under the leader, and the next-point line at a level score; the speed-up of a long rally) the dark player colours Schwarz and Navy in their readable text tint (names, score pulse, catch-up line and callout, #1838) and the off-screen ball preview inside a full white circle joined to a 35% caret whose tip touches the view edge, readable phone minimums, height below and a safe-area example. The indicator overlays the score at the top edge.',
   sources: [
@@ -164,7 +165,7 @@ export const canvasHudLive: LibraryCase = {
 
 // ---------------------------------------------------------------- Daytime, season and face atoms
 const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
-export const canvasDaytimes: LibraryCase = {
+const canvasDaytimes: LibraryCase = {
   ...decl('canvas-daytimes'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every daytime backdrop', group: 'Canvas',
   description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
   sources: [{ file: 'src/config/sky.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
@@ -184,7 +185,7 @@ export const canvasDaytimes: LibraryCase = {
 };
 
 const CRAB_VARIANTS = ['red', 'blue', 'purple', 'olive', 'gold'] as const;
-export const canvasCrabs: LibraryCase = {
+const canvasCrabs: LibraryCase = {
   ...decl('canvas-crabs'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · crab colour variants', group: 'Canvas',
   description: 'Every crab colour at rest and scared, plus the unchanged New Year party crab. Uses the production sand renderer.',
   sources: [{ file: 'src/render/gimmicks/crab.ts', symbol: 'drawCrab' }],
@@ -208,7 +209,7 @@ export const canvasCrabs: LibraryCase = {
   },
 };
 
-export const canvasJellyfish: LibraryCase = {
+const canvasJellyfish: LibraryCase = {
   ...decl('canvas-jellyfish'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · jellyfish by day and night', group: 'Canvas',
   description: 'The production jellyfish renderer at beach scale and 3× detail, in both lighting states and two bob phases.',
   sources: [{ file: 'src/render/gimmicks/jellyfish.ts', symbol: 'drawJellyfish' }],
@@ -231,7 +232,7 @@ export const canvasJellyfish: LibraryCase = {
   },
 };
 
-export const canvasOctopus: LibraryCase = {
+const canvasOctopus: LibraryCase = {
   ...decl('canvas-octopus'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · waving octopus arm', group: 'Canvas',
   description: 'The production octopus arm rising, waving, sinking naturally and retreating after a tap. Beach scale and 3× detail.',
   sources: [{ file: 'src/render/gimmicks/octopus.ts', symbol: 'drawOctopus' }],
@@ -256,7 +257,7 @@ export const canvasOctopus: LibraryCase = {
 };
 
 const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
-export const canvasSeasons: LibraryCase = {
+const canvasSeasons: LibraryCase = {
   ...decl('canvas-seasons'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
   sources: [{ file: 'src/config/sky.ts', symbol: 'SeasonId / SEASON_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
@@ -294,7 +295,7 @@ export const canvasSeasons: LibraryCase = {
 
 // Beach decorations use the canonical renderers before they are wired into the game.
 const BEACH_STATES = ['urchin', 'sand-dollar', 'hermit-walking', 'hermit-retracting', 'hermit-hidden', 'hermit-peeking', 'hermit-resumed', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'];
-export const canvasBeach: LibraryCase = {
+const canvasBeach: LibraryCase = {
   ...decl('canvas-beach'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · sand creatures and shells', group: 'Canvas',
   description: 'Still shells, rounded lavender urchins, sand dollars, a walking and hiding hermit crab, the clam opening with and without a pearl, and a slowly turning starfish with an arm wiggle at court scale. Uses the production sand renderer and seeded fx placement.',
   sources: [{ file: 'src/render/gimmicks/hermitCrab.ts', symbol: 'drawHermitCrab' }, { file: 'src/render/shells.ts', symbol: 'drawShells' }, { file: 'src/render/gimmicks/clam.ts', symbol: 'drawClam' }, { file: 'src/render/gimmicks/starfish.ts', symbol: 'drawStarfish' }],
@@ -325,7 +326,7 @@ export const canvasBeach: LibraryCase = {
 };
 
 const FACE_IDS: readonly FaceKind[] = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
-export const canvasFaces: LibraryCase = {
+const canvasFaces: LibraryCase = {
   ...decl('canvas-faces'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every face expression', group: 'Canvas',
   description: 'The five face expressions recorded per frame in replays (neutral, jump, smash, lost, cheer), drawn by the real drawBlob() and face renderer on the default skin, one per kind on a white sheet.',
   sources: [{ file: 'src/storage/replay-codec.ts', symbol: 'ReplayFace.kind' }, { file: 'src/game/faces.ts', symbol: 'FaceKind' }, { file: 'src/render/skins/face.ts', symbol: 'drawFace' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
@@ -351,7 +352,7 @@ export const canvasFaces: LibraryCase = {
 // Monocle fit is shown with the production renderer before it is used in game scenes.
 const MONOCLE_FACES = ['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops'] as const;
 const MONOCLE_STATES = MONOCLE_FACES.flatMap(eyes => [0, 1].map(idx => `${eyes}-${idx}`));
-export const canvasMonocle: LibraryCase = {
+const canvasMonocle: LibraryCase = {
   ...decl('canvas-monocle'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · monocle fit across faces', group: 'Canvas',
   description: 'The real blob and monocle renderer on every eye family, both directions, three head shapes and varied body deformations. Includes an orange cyclops and red paired eyes with a belt.',
   sources: [{ file: 'src/render/skins/parts/monocle.ts', symbol: 'monocle' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
@@ -382,7 +383,7 @@ export const canvasMonocle: LibraryCase = {
 const GOLD_FACE_PARTS: Record<string, string> = { tongue: 'tongue:lila', fangs: 'fangs:grau', whistle: 'whistle', sunglasses: 'sunglasses', buttoneyes: 'buttoneyes', sleepyeyes: 'sleepyeyes' };
 const GOLD_SURFACES = ['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...Object.keys(GOLD_FACE_PARTS).flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])];
 const GOLD_STATES = GOLD_SURFACES.flatMap(state => [state, `${state}-small`]);
-export const canvasGold: LibraryCase = {
+const canvasGold: LibraryCase = {
   ...decl('canvas-gold'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · gold and yellow', group: 'Canvas',
   description: 'Gold and yellow bodies and level items, drawn by the production match and wardrobe thumbnail renderers; plain colours in Purist mode. Each Gold / Yellow pair appears at phone and desktop scale, including dark tongue/fangs, whistle, sunglasses and alternate eyes for face readability.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
@@ -445,7 +446,7 @@ const canvasPresentBall: LibraryCase = {
 };
 
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;
-export const canvasWinter: LibraryCase = {
+const canvasWinter: LibraryCase = {
   ...decl('canvas-winter'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
   description: 'Santa, elf and reindeer pieces plus the snowman material, coal eyes and carrot nose. Gingerbread icing and candy pieces on cookie and Orange show the Christmas set together. Side-facing, silhouette-fitted white Santa beard is costume fur independent of hair dye; the mouth opening leaves existing moustaches visible. Both directions, all head shapes, and a plain Purist snowman use production rendering.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
@@ -478,7 +479,7 @@ export const canvasWinter: LibraryCase = {
 
 /** Pattern skins (#1273): `reference` is plain Orange; then one state per pattern id, drawn with the colour that wears it. */
 const PATTERN_STATES: readonly string[] = ['reference', ...PATTERN_IDS];
-export const canvasPatterns: LibraryCase = {
+const canvasPatterns: LibraryCase = {
   ...decl('canvas-patterns'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · pattern skins', group: 'Canvas',
   description: 'Patterned body colours: each pattern on all three head shapes (rest, squash, stretch), both directions, then the Purist base. The pattern deforms with the body, follows the lean, mirrors per side and keeps the face clear; shade band, gloss and outline stay on top.',
   sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/patterns/draw.ts', symbol: 'drawPattern' }],
@@ -506,7 +507,7 @@ export const canvasPatterns: LibraryCase = {
 };
 
 /** The set cards whose body patterns match the game (#2251, #2291, #2398). */
-export const canvasSetThumbnails: LibraryCase = {
+const canvasSetThumbnails: LibraryCase = {
   ...decl('canvas-set-thumbnails'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · patterned set thumbnails', group: 'Canvas',
   description: 'Leprechaun, Easter bunny, Gingerbread, Frog and Giraffe set thumbnails at their native 64px card size and at 128px for inspection. Each uses the production set renderer, including its body pattern, wearables and set ball.',
   sources: [{ file: 'src/render/skins/thumbnail.ts', symbol: 'drawSetThumb' }, { file: 'src/render/skins/figure.ts', symbol: 'drawFigure' }],
@@ -555,7 +556,7 @@ async function mountBeards(parts: readonly string[], title: string) {
   }
 }
 
-export const canvasSantaBeard: LibraryCase = {
+const canvasSantaBeard: LibraryCase = {
   ...decl('canvas-santa-beard'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · full Santa beard', group: 'Canvas',
   description: 'The full white Santa beard in the real 64px wardrobe thumbnail and on court/large figures, across all heads, expressions and facings. The fur shifts and tilts with facing, remains inside the figure silhouette, and covers the lower face while leaving an expression opening.',
   sources: [{ file: 'src/render/skins/parts/santabeard.ts', symbol: 'santabeard' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/thumbnail.ts', symbol: 'drawItemThumb' }],
@@ -564,7 +565,7 @@ export const canvasSantaBeard: LibraryCase = {
   mount: () => mountBeards(['santabeard'], 'Santa beard · wardrobe, court and large preview'),
 };
 
-export const canvasBeards: LibraryCase = {
+const canvasBeards: LibraryCase = {
   ...canvasSantaBeard,
   ...decl('canvas-beards'), title: 'Canvas · side-facing beards',
   description: 'All five moustaches shift and tilt toward the face direction and stay inside the actual figure silhouette. Canonical wardrobe thumbnails and court/large figures show every expression, head and facing.',
@@ -573,7 +574,7 @@ export const canvasBeards: LibraryCase = {
 };
 
 const INTERPOLATION_STATES = ['previous', 'half-tick', 'current'] as const;
-export const canvasInterpolation: LibraryCase = {
+const canvasInterpolation: LibraryCase = {
   ...decl('canvas-interpolation'), title: 'Canvas · between fixed ticks', group: 'Canvas',
   description: 'Rotation, deformation, particles, confetti, puffs, ripples, waves and camera at the previous, half-tick and current presentation of one tick, using the canonical match interpolator and renderer. The sim stays at the current tick; the frozen-clock path uses current.',
   sources: [{ file: 'src/render/interpolate.ts', symbol: 'interpolateMatch' }, { file: 'src/render/draw.ts', symbol: 'drawFrame' }, { file: 'src/render/interpolate-decor.ts', symbol: 'createDecorInterpolator / createTickBlend' }],
@@ -631,7 +632,7 @@ export const canvasInterpolation: LibraryCase = {
   },
 };
 
-export const canvasSmashShake: LibraryCase = {
+const canvasSmashShake: LibraryCase = {
   ...decl('canvas-smash-shake'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · smash shake', group: 'Canvas',
   description: 'Fixed-tick production court shake: normal hit, smash, reduced motion and recovered. The background stays covered and the HUD stays fixed.',
   sources: [{ file: 'src/render/draw.ts', symbol: 'drawFrame' }, { file: 'src/fx/impact-motion.ts', symbol: 'createImpactMotion' }],
@@ -655,7 +656,7 @@ export const canvasSmashShake: LibraryCase = {
   },
 };
 
-export const canvasBallImpact: LibraryCase = {
+const canvasBallImpact: LibraryCase = {
   ...decl('canvas-ball-impact'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · ball contact', group: 'Canvas',
   description: 'Production ball renderer with area-preserving fixed-tick impact deformation, spin, skin overlay and shadow.',
   sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/fx/impact-motion.ts', symbol: 'createImpactMotion' }],
@@ -686,7 +687,7 @@ export const canvasBallImpact: LibraryCase = {
 
 /** Loose-part swing (#2302); each state steps the swing with [ticks, dx, dy] runs, dx multiplied by the blob's facing. */
 const LOOSE_STATES = ['rest', 'run-forward', 'run-back', 'rise', 'fall', 'settled'] as const;
-export const canvasLooseParts: LibraryCase = {
+const canvasLooseParts: LibraryCase = {
   ...decl('canvas-loose-parts'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · loose parts swing', group: 'Canvas',
   description: 'The scarf tail swings with movement: real drawBlob() and swing spring, facing right and left. Rest has no swing; run forward and back, rise and fall are stepped fixed ticks; settled is a run followed by 30 still ticks.',
   sources: [{ file: 'src/render/skins/swing-spring.ts', symbol: 'stepSwing' }, { file: 'src/render/skins/parts/scarf.ts', symbol: 'scarf' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],

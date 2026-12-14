@@ -2,9 +2,9 @@ import { t } from '../../../src/i18n';
 import { decl } from './weekend-bonus.decl';
 export { order } from './weekend-bonus.decl';
 import type { LibraryCase } from '../types';
-import { screenModel } from '../screen-fixture';
+import { screenModel, weeklyEventPorts } from '../screen-fixture';
 import { serviceModel } from '../net-fixture';
-import { weeklyEventAt } from '@wobble/shared/protocol';
+import { mountHomeMenu } from '../case-setup';
 
 const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active', 'open', 'inactive', 'purist'].map(state => ({
   ...decl(`weekend-bonus-${screen}-${state}`), title: `Weekend Bonus · ${screen} · ${state}`, group: 'Screens',
@@ -17,12 +17,11 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
   async mount(fixture) {
     const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true, purist: state === 'purist' }) : await screenModel(fixture, { profile: true, purist: state === 'purist' });
     let clock = Date.parse(state === 'inactive' ? '2026-11-30T00:00:00Z' : '2026-11-29T12:00:00Z');
-    model.ctx.weeklyEvent = { now: () => clock, checkOnline: async () => weeklyEventAt(clock), startBot: () => {}, quick: () => {}, host: () => {} };
+    model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
     const root = document.getElementById('menu')!;
-    const handle = screen === 'home'
-      ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(root, model.ctx)
-      : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
-    model.ctx.router.register(handle.def, handle.el); model.ctx.router.show(handle.def.id); handle.render();
+    const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
+    if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);
+    model.ctx.router.show(handle.def.id); handle.render();
     window.__weekendBonusFixture = { advance: ms => { clock += ms; } };
     if (state === 'open') document.querySelector<HTMLButtonElement>('.weekend-bonus')!.click();
   },

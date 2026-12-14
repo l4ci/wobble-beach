@@ -11,7 +11,17 @@ import { applyI18n } from '../../src/ui/i18n-dom';
 import * as bindingsModule from '../../src/ui/screens/settings-bindings';
 import type { SettingsBindingsModule } from '../../src/ui/screens/settings';
 import type { LazyPart } from '../../src/ui/screens/types';
+import type { AdminUi, AdminView } from '../../src/ui/contracts/admin';
 import type { FixtureContext } from './types';
+
+/** The admin port over a fixture view: every call emits `admin.<call>` and changes nothing. */
+export function adminPorts(fixture: FixtureContext, view: AdminView): AdminUi {
+  const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
+  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), open: () => emit('admin.open') };
+}
+
+/** An admin view that is allowed and has read nothing yet; fresh per call, so no two mounts share one view object. */
+export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' });
 
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 
@@ -81,7 +91,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
       bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
-      ...(variant === 'admin' ? { admin: { view: { allowed: true, status: 'idle' as const, stats: null, accounts: null, accountsStatus: 'idle' as const }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') } } : {}),
+      ...(variant === 'admin' ? { admin: adminPorts(fixture, idleAdminView()) } : {}),
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },
     rerender: next => { render = next; },

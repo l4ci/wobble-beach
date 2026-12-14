@@ -1,5 +1,7 @@
 import type { Lang } from '../../src/i18n';
 
+/** Drops `readonly` from every key, so a fixture can patch a view in place. */
+export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 export interface SourceRef { file: string; symbol: string; selector?: string }
 export interface FixtureEvent { name: string; value?: unknown }
 export interface FixtureContext {

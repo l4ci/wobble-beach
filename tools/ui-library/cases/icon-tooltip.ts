@@ -11,7 +11,7 @@ const close = () => {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 };
 
-export const iconTooltip: LibraryCase = {
+const iconTooltip: LibraryCase = {
   ...decl('icon-tooltip'), group: 'Controls', presentation: 'atom', cellHeight: 240,
   title: 'Icon tooltip · hover / focus / locked / touch / beside',
   description: 'Production tooltip with a plain specimen trigger. Immediate mouse hover and keyboard focus; Escape and touch dismiss. Text follows the catalog locale. The right-hand pair is a vertical rail: its tooltip opens beside the icon so the neighbour stays reachable (#1322).',

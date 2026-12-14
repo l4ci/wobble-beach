@@ -7,6 +7,7 @@ import type { TextKey } from '../../../src/i18n';
 import { keyLabel } from '../../../src/config/binding-labels';
 import type { BindSet } from '../../../src/config/bindings';
 import { specimen } from '../scaffold';
+import { showToolbar } from '../case-setup';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
@@ -65,8 +66,8 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots. Bindings: real key capture in the frame (Escape cancels), the save always succeeds, no pad (the gamepad set is locked).',
   async mount(fixture) {
-    const [{ mountSettings }, { mountAppControls }, { settingsFixture, settingsBindings }] = await Promise.all([
-      import('../../../src/ui/screens/settings'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
+    const [{ mountSettings }, { settingsFixture, settingsBindings }] = await Promise.all([
+      import('../../../src/ui/screens/settings'), import('../fixtures'),
     ]);
     const model = settingsFixture(fixture, variant === 'eight-languages' || variant === 'locale-review' || variant === 'purist' ? 'default' : variant);
     if (variant === 'purist') model.ctx.session.purist = true;   // Purist: the Gimmicks switch shows off and disabled
@@ -85,8 +86,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     const settings = mountSettings(fixture.card, { ...model.ctx, languageChoices }, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
-    const toolbar = mountAppControls(document.body, model.ctx);
-    toolbar.update({ visible: true });
+    showToolbar(model.ctx);
     settings.show(variant === 'paused-participants'
       ? { kind: 'pause', profileIdentity: null, mode: '2p', matchIdentity: 1, runner: null, roomCode: '' }
       : { kind: 'screen', screen: 'm-step1', profileIdentity: null });

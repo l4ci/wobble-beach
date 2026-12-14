@@ -114,7 +114,7 @@ const achievementEmoji: Readonly<Record<string, string>> = {
 };
 const files = ['device', 'rule', 'cosmetic', 'mark', 'reaction', 'flag', 'achievement'];
 
-export const iconSet: LibraryCase = {
+const iconSet: LibraryCase = {
   ...decl('icon-set'), title: 'Icon set · approval contact sheet', group: 'Controls',
   presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, owners: ['icon-set'],
   description: 'Approved inventory drawings beside their source emoji, at 16 / 24 / 32 CSS px on sand and day surfaces. This slice establishes shared adapters; screen integration remains in slices 2–5. Achievement drawings are reused.',

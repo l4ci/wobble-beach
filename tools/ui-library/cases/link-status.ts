@@ -5,6 +5,7 @@ import type { LibraryCase } from '../types';
 import type { LinkView } from '../../../src/ui/components/link-status';
 import { LINK_WAIT_NOTICE_MS } from '../../../src/ui/components/link-status';
 import { serviceModel } from '../net-fixture';
+import { economyPorts } from '../screen-fixture';
 import { t, type TextKey } from '../../../src/i18n';
 
 const LIVE: LinkView = { active: true, rttMs: 48, jitterMs: 4, waiting: false, waitMs: 0, waitPhases: 0 };
@@ -34,7 +35,7 @@ export const catalogCases: LibraryCase[] = [{
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'online', matchPhase: 'play' });
     let offline = false;
-    svc.ctx.economy = { shown: () => null, mode: () => (offline ? 'offline' : 'live') };
+    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => (offline ? 'offline' : 'live') });
     const backdrop = await (await import('./canvas')).mountMatchBackdrop(fixture, svc.ctx);
     const [{ mountLinkStatus }, { scoreBlockBox }, { view: fitView }] = await Promise.all([
       import('../../../src/ui/components/link-status'), import('../../../src/render/hud'), import('../../../src/render/view'),
