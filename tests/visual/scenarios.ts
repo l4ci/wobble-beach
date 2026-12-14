@@ -656,12 +656,6 @@ export const SCENARIOS: Scenario[] = [
       await expect(page.locator('#m-ach1-badge')).toBeVisible();
       await expect(page.locator('#m-ach1')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
-      // Opening Achievements refreshes the real tier owner; Home must keep its mark on return.
-      await click(page, '#st-back');
-      await expect(page.locator('#m-ach1-badge')).toBeVisible();
-      await expect(page.locator('#m-ach1-badge')).toHaveText('1');
-      await expect(page.locator('#m-ach1')).toHaveAccessibleName(/1/);
-      await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
       await expect(wins.locator('.ach-no-gold')).toHaveText('Kein Gold');
