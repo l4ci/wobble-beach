@@ -31,6 +31,9 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,ra
    const write2={...write,look:{...look,parts:[...look.parts],face:'face-a'} as typeof look};
    expect(await b.publish(f.proof,f.device,write2)).toEqual({...stored,look});
    write2.look.parts.push('hat-b');
+   const read=await b.read(f.proof,f.device);expect(read).toEqual({...stored,look});
+   // A read hands out its own copy: changing it does not change the store.
+   read.look!.parts.push('hat-c');
    expect(await b.read(f.proof,f.device)).toEqual({...stored,look});
    expect(await b.publish(f.proof,f.device,write)).toEqual(stored);
   });

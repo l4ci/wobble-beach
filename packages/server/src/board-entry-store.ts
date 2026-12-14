@@ -71,7 +71,8 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
   // Drawn with the account's first row, like the PostgreSQL column default, and kept for the row's life.
   const publicIds=new Map<string,string>();
   const touch=(accountId:string,now:number)=>{updatedAt.set(accountId,now);if(!publicIds.has(accountId))publicIds.set(accountId,newPublicId());};
-  const reply=(proof:AccountProof):BoardEntry=>({...(rows.get(proof.accountId)??emptyBoardEntry()),countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now())});
+  // The reply is the caller's own copy: the look goes through copyLook, like the PostgreSQL read through storedLook (#2472).
+  const reply=(proof:AccountProof):BoardEntry=>{const row=rows.get(proof.accountId)??emptyBoardEntry();return {...row,countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now()),look:copyLook(row.look)};};
   return {
     async read(proof,device){
       return guard(proof, device, () => {
