@@ -13,3 +13,15 @@ export function envInt(
   }
   return n;
 }
+
+/** One `envInt` per key of `defaults`, read from that key's env name in `names`, in `names` order, with that key's range. */
+export function envInts<K extends string>(
+  env: Readonly<Record<string, string | undefined>>,
+  names: Readonly<Record<K, string>>,
+  defaults: Readonly<Record<K, number>>,
+  range: (key: K) => { min: number; max: number },
+): Record<K, number> {
+  const out = { ...defaults } as Record<K, number>;
+  for (const key of Object.keys(names) as K[]) out[key] = envInt(env, names[key], { ...range(key), fallback: defaults[key] });
+  return out;
+}

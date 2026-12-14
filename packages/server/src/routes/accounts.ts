@@ -1,11 +1,11 @@
-import { ROUTES, normalizedEmail } from '@wobble/shared';
+import { ROUTES, isLoginCode, normalizedEmail } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DepsOf } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthStore } from '../auth-store';
 import { requestedMailLang, type Mailer } from '../mailer';
 import { timingSafeEqual } from 'node:crypto';
-import { isLoginCode, newLoginCode } from '../login-code';
+import { newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer;
   /** Refused by `buildApp`: the server clock is `AppDeps.now` (#1506). */
