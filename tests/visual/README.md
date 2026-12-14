@@ -69,6 +69,8 @@ separate invocations; builds, diagnostic cleanup and reference updates belong to
 
 Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag, fails on page or console errors.
 
+`home-achievement-rewards.spec.ts` reuses the server-backed achievement scenario and checks that the Home claim mark survives opening Achievements, refreshing its tiers and returning, in desktop/mobile Chromium and WebKit. It exercises navigation independently of reference captures.
+
 `heron.spec.ts` bundles the real sky renderer in memory and checks a full flap cycle in both flight
 directions at each project's in-game scale. It measures torso coverage and connected silhouette pixels,
 then compares four representative poses per direction against `heron-poses-<project>.png` using the same

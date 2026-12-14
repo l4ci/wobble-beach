@@ -39,7 +39,13 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
-  if (rewards) showHomeRewards = value => { rewards.tiers = value; menu.render(); };
+  if (rewards) showHomeRewards = value => {
+    rewards.tiers = value;
+    // Like the production economy changed callback, invalidate tiers before repainting the new facts.
+    const profile = model.ctx.session.profile;
+    if (profile) model.ctx.achievementRewards?.load(profile.id, 'reset');
+    menu.render();
+  };
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
@@ -67,7 +73,8 @@ const homeCases: LibraryCase[] = [
       { profile: true, openClaims: true }, [
         { state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' },
         { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '1' },
-        ...['claims-pending', 'claims-unpaid'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
+        // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
+        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
       ]),
     async mount(fixture) { await mountHome(fixture, { profile: true, openClaims: true }, false, false, { tiers: undefined }); },
   },

@@ -43,6 +43,7 @@ export const plScreens = {
   'screens.menu.offlineNoReward': 'Offline: ten mecz nie przyniesie nagrody',
   "screens.menu.ticketVersionMismatch": "Nowa wersja gry: odśwież, aby zdobywać nagrody",
   "screens.menu.ticketRefused": "Mecz niezweryfikowany: bez nagrody",
+  "screens.menu.ticketWait": "Weryfikacja wstrzymana: poczekaj {seconds} s",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: mecze nie przynoszą nagród",
   'screens.common.color': "Kolor",

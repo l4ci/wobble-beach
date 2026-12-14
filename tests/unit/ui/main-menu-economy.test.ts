@@ -9,10 +9,11 @@ import { newProfileStats } from '../../../src/profile/model';
 import { createAchievementRewards, type AchievementRewardSource } from '../../../src/app/achievement-rewards';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
+  const observers: (() => void)[] = [];
   let html = '';
   function node() {
     const classes = new Set<string>(), attrs = new Map<string, string>();
@@ -24,8 +25,8 @@ function dom() {
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
-  vi.stubGlobal('MutationObserver', class { observe() {} });
-  return { get, html: () => html, root: node() as unknown as HTMLElement };
+  vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
+  return { get, html: () => html, root: node() as unknown as HTMLElement, mutated: () => { for (const cb of observers) cb(); } };
 }
 
 // #1346 T4: the home gold chip shows the server's gold while its economy is live, and a note for results not booked yet.
@@ -90,6 +91,43 @@ function expectNoClaims(m: ReturnType<typeof rewardMenu>) {
 }
 
 describe('1871 achievement badge with server rewards', () => {
+  it('2440 ignores visibility mutations that leave the menu hidden, as synchronous layout probes do', () => {
+    const shown = vi.fn(() => null);
+    const m = mount({ shown }, { accountNudge: { due: false, shown() {} } });
+    shown.mockClear();
+    // The layout probe restores hidden before MutationObserver delivery; class writes can also preserve visibility.
+    m.d.mutated(); m.d.mutated();
+    expect(shown).not.toHaveBeenCalled();
+    m.d.get('m-step1').hidden = false;
+    m.d.root.hidden = false;
+    m.d.mutated();
+    expect(shown).toHaveBeenCalledOnce();
+  });
+  it('2440 reads once across five idle minutes of background menu renders, even while hidden', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn(async () => paidWins), m = rewardMenu(read);
+    await settleRewards();
+    // Account/economy notifications and visibility observers can render the home while any other screen is open.
+    for (let second = 1; second <= 300; second++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      m.handle.render();
+      await settleRewards();
+    }
+    console.info(`2440 idle achievements reads over 300s: ${read.mock.calls.length}`);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('2440 caps failed reads at six over the inclusive five-minute idle window', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn(async () => null), m = rewardMenu(read, () => 'offline');
+    await settleRewards();
+    for (let second = 1; second <= 300; second++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      m.handle.render(); await settleRewards();
+    }
+    console.info(`2440 failed idle achievements reads over 300s: ${read.mock.calls.length}`);
+    expect(read).toHaveBeenCalledTimes(6);
+  });
   it('counts only rows with a server-backed claim and uses that count in the accessible name', async () => {
     const m = rewardMenu(async () => paidWins);
     await settleRewards();
@@ -107,6 +145,28 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m);
   });
 
+  it('keeps the home claim mark current when an economy change invalidates cached tiers', async () => {
+    const pending = pendingRewards();
+    const read = vi.fn<AchievementRewardSource['read']>().mockResolvedValueOnce(paidWins).mockImplementation(() => pending.promise);
+    const m = rewardMenu(read);
+    await settleRewards();
+    expect(m.d.get('m-ach1-badge').textContent).toBe('1');
+    expect(m.d.get('m-ach1-badge').hidden).toBe(false);
+    // The production economy changed callback invalidates the owner, then renders Home.
+    m.ctx.achievementRewards!.load('p', 'reset');
+    m.handle.render();
+    expectNoClaims(m);
+    m.handle.render(); m.handle.render();
+    expect(read).toHaveBeenCalledTimes(2);
+    pending.resolve({ tiers: { games: 1, wins: 1 }, payableTiers: { games: 4, wins: 4 } });
+    await settleRewards();
+    expect(m.d.get('m-ach1-badge').hidden).toBe(false);
+    expect(m.d.get('m-ach1-badge').textContent).toBe('2');
+    expect(m.d.get('m-ach1').attrs.get('aria-label')).toContain(t('screens.ach.openClaims', { n: 2 }));
+    m.handle.render(); await settleRewards();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('hides the badge for unpaid tiers and after all server-backed tiers are claimed', async () => {
     let rewards = paidWins;
     const m = rewardMenu(async () => rewards);
@@ -116,17 +176,23 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m); // games and wins tier 2 remain locally open
     rewards = { tiers: {}, payableTiers: {} };
     m.st.achClaims = {};
+    m.ctx.achievementRewards!.load('p', 'reset');
     m.handle.render(); await settleRewards();
     expectNoClaims(m);
   });
 
-  it('refreshes tiers when the menu renders again, including after an unknown read', async () => {
+  it('refreshes tiers on an economy change after an unknown read has backed off', async () => {
+    vi.useFakeTimers();
     let rewards: AchievementRewardTiers | null = null;
     const m = rewardMenu(async () => rewards);
     await settleRewards(); expectNoClaims(m);
     rewards = paidWins; m.handle.render(); await settleRewards();
+    expectNoClaims(m);
+    await vi.advanceTimersByTimeAsync(60_000);
+    m.ctx.achievementRewards!.load('p', 'reset'); await settleRewards();
     expect(m.d.get('m-ach1-badge').textContent).toBe('1');
     rewards = { tiers: { games: 1, wins: 2 }, payableTiers: { games: 4, wins: 4 } };
+    m.ctx.achievementRewards!.load('p', 'reset');
     m.handle.render(); await settleRewards();
     expect(m.d.get('m-ach1-badge').textContent).toBe('2');
   });
