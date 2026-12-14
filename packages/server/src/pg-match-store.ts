@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
-import { withAccountTransaction, withAccountsTransaction, withAccountRowsTransaction } from './pg-account-transaction';
+import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, epochOpenIn, lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
@@ -124,7 +124,7 @@ type AfterCommit = (() => void | Promise<void>)[] & { booked?: AfterBooked; isLi
 /** Record only after the failed closing has rolled back and released its locks. Both requests and sweeps use this budget. */
 async function recordClosingFailure(pool: pg.Pool, closing: { id: string; at: number }, error: unknown): Promise<void> {
   const code = sweepFaultCode(error);
-  const parked = await withAccountRowsTransaction(pool, async client => {
+  const parked = await withTransaction(pool, async client => {
     // The usual account -> ticket order also excludes an account purge. Never revive or park a concurrently closed ticket.
     if (!(await lockTicket(client, closing.id))) return false;
     const updated = await client.query<{ settlement_failures: number }>(
@@ -336,7 +336,7 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
     },
     voidOpen(id, now) {
       // The void line is logged after COMMIT, like every other closing (#1331).
-      return commit(after => withAccountRowsTransaction(pool, async client => {
+      return commit(after => withTransaction(pool, async client => {
         // `load` locks both seat accounts before the ticket, just like a request's write.
         const t = await load(client, id, true);
         const open = !!t && t.status === 'open';

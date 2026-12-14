@@ -1225,6 +1225,16 @@ describe('online service: the match code comes before the transport (#2088)', ()
     link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
     expect(t.app.session.online.phase).toBe('playing');
   });
+  it('an attempt left while its code loads does not proceed: no transport opens for it (#2203)', async () => {
+    let arrive!: () => void;
+    const t = setup(undefined, undefined, undefined, () => new Promise<void>(resolve => { arrive = resolve; }));
+    t.svc.join('ABCD');
+    await flush();
+    t.svc.leave();
+    arrive(); await flush();
+    expect(t.attempts).toHaveLength(0);
+    expect(t.app.session.online.conn.phase).toBe('idle');
+  });
   it('a failed load ends the attempt through the connect failure, before any transport opens', async () => {
     const t = setup(undefined, undefined, undefined, () => Promise.reject(new TypeError('Importing a module script failed.')));
     t.svc.quick();

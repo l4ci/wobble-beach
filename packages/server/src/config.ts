@@ -1,4 +1,4 @@
-import { envInt } from './env-int';
+import { envInt, envInts } from './env-int';
 
 /** Server limits. Defaults per the #10 plan; every value is overridable via env. */
 export interface Limits {
@@ -163,12 +163,8 @@ export function loadSignalBuildIds(env: Readonly<Record<string, string | undefin
 }
 
 export function loadLimits(env: Readonly<Record<string, string | undefined>>): Limits {
-  const out = { ...DEFAULT_LIMITS };
-  for (const k of Object.keys(ENV_NAMES) as (keyof Limits)[]) {
-    // These limits have no upper bound; retain that range while tightening the notation.
-    out[k] = envInt(env, ENV_NAMES[k], { min: 1, max: Infinity, fallback: DEFAULT_LIMITS[k] });
-  }
-  return out;
+  // These limits have no upper bound; retain that range while tightening the notation.
+  return envInts(env, ENV_NAMES, DEFAULT_LIMITS, () => ({ min: 1, max: Infinity }));
 }
 
 /** Postgres pool bounds. Conservative defaults; every value is overridable via env (see docs/deploy.md). */
@@ -193,11 +189,7 @@ const POOL_ENV_NAMES: Record<keyof PoolConfig, string> = {
 };
 
 export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>): PoolConfig {
-  const out = { ...DEFAULT_POOL_CONFIG };
-  for (const k of Object.keys(POOL_ENV_NAMES) as (keyof PoolConfig)[]) {
-    out[k] = envInt(env, POOL_ENV_NAMES[k], { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_POOL_CONFIG[k] });
-  }
-  return out;
+  return envInts(env, POOL_ENV_NAMES, DEFAULT_POOL_CONFIG, () => ({ min: 1, max: Number.MAX_SAFE_INTEGER }));
 }
 
 /**
@@ -220,11 +212,7 @@ const LEADERBOARD_ENV_NAMES: Record<keyof LeaderboardConfig, string> = {
   activeDays: 'LEADERBOARD_ACTIVE_DAYS', countryThreshold: 'LEADERBOARD_COUNTRY_THRESHOLD', continentThreshold: 'LEADERBOARD_CONTINENT_THRESHOLD',
 };
 export function loadLeaderboardConfig(env: Readonly<Record<string, string | undefined>>): LeaderboardConfig {
-  const out = { ...DEFAULT_LEADERBOARD_CONFIG };
-  for (const k of Object.keys(LEADERBOARD_ENV_NAMES) as (keyof LeaderboardConfig)[]) {
-    out[k] = envInt(env, LEADERBOARD_ENV_NAMES[k], { min: k === 'activeDays' ? 1 : 0, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_LEADERBOARD_CONFIG[k] });
-  }
-  return out;
+  return envInts(env, LEADERBOARD_ENV_NAMES, DEFAULT_LEADERBOARD_CONFIG, k => ({ min: k === 'activeDays' ? 1 : 0, max: Number.MAX_SAFE_INTEGER }));
 }
 
 /**
@@ -236,9 +224,5 @@ export interface ReferralConfig { gold: number; games: number; ttlDays: number }
 export const DEFAULT_REFERRAL_CONFIG: ReferralConfig = { gold: 200, games: 3, ttlDays: 30 };
 const REFERRAL_ENV_NAMES: Record<keyof ReferralConfig, string> = { gold: 'REFERRAL_GOLD', games: 'REFERRAL_GAMES', ttlDays: 'REFERRAL_TTL_DAYS' };
 export function loadReferralConfig(env: Readonly<Record<string, string | undefined>>): ReferralConfig {
-  const out = { ...DEFAULT_REFERRAL_CONFIG };
-  for (const k of Object.keys(REFERRAL_ENV_NAMES) as (keyof ReferralConfig)[]) {
-    out[k] = envInt(env, REFERRAL_ENV_NAMES[k], { min: 1, max: Number.MAX_SAFE_INTEGER, fallback: DEFAULT_REFERRAL_CONFIG[k] });
-  }
-  return out;
+  return envInts(env, REFERRAL_ENV_NAMES, DEFAULT_REFERRAL_CONFIG, () => ({ min: 1, max: Number.MAX_SAFE_INTEGER }));
 }

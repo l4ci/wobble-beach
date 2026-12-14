@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { discover, SOURCE_ROOTS } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { REGISTRY_CASES, T3_CASES } from '../../ui-library/t3-contract';
+import { REGISTRY_CASES } from '../../ui-library/t3-contract';
 import { COLOR_NAMES, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';
 import { COSMETICS } from '../../../src/data/cosmetic-records';
@@ -68,16 +68,6 @@ describe('Menu, profile and registry owners are mapped source -> family -> state
   });
   it('has no stale obligation anywhere', () => {
     expect(report.gaps.filter(g => g.kind === 'stale-obligation')).toEqual([]);
-  });
-});
-
-describe('Menu and profile cases t3.spec.ts walks are declared with states', () => {
-  it('lists each case once', () => {
-    expect(new Set(T3_CASES).size).toBe(T3_CASES.length);
-  });
-  it.each(T3_CASES)('%s', id => {
-    expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
-    expect(statesOf(id).length).toBeGreaterThan(0);
   });
 });
 

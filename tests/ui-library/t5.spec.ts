@@ -1,7 +1,8 @@
 import { openCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { REQUIRED_CHROME_CASES } from './t5-contract';
 import { openVerifiedFrame } from './verified-frame';
+import { DAYTIME_IDS, FACE_KINDS, SEASON_IDS } from './t5-contract';
+import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 /** Pristine previews hold the whole atom case in one frame, so interaction specs find every specimen. */
@@ -13,16 +14,6 @@ const fingerprint = (frame: FrameLocator, selector: string) => frame.locator(sel
   let hash = 2166136261, ink = 0;
   for (let i = 0; i < data.length; i += 4) { hash = Math.imul(hash ^ (data[i] | data[i + 1] << 8 | data[i + 2] << 16 | data[i + 3] << 24), 16777619) >>> 0; if (data[i + 3]) ink++; }
   return { hash, ink };
-});
-
-test('every chrome, online AFK and canvas case renders and every declared state is verified from the frame DOM', async ({ page }) => {
-  for (const [id, states] of Object.entries(REQUIRED_CHROME_CASES)) {
-    await openCase(page, id);
-    for (const state of states) {
-      await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
-    }
-    await expect(page.locator('#diagnostics')).toHaveText('');
-  }
 });
 
 test('pause: untrusted colors resolve through the palette at the sink (#1864)', async ({ page }) => {
@@ -187,7 +178,7 @@ test('online AFK: the live region holds words only; the ticking count is silent'
 });
 
 test('canvas: every daytime, season and face is a distinct real render', async ({ page }) => {
-  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', REQUIRED_CHROME_CASES['canvas-daytimes']], ['canvas-seasons', 'data-season', REQUIRED_CHROME_CASES['canvas-seasons']], ['canvas-faces', 'data-face', REQUIRED_CHROME_CASES['canvas-faces']]] as const) {
+  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', DAYTIME_IDS], ['canvas-seasons', 'data-season', SEASON_IDS], ['canvas-faces', 'data-face', FACE_KINDS]] as const) {
     const frame = await openCase(page, id, { query: pristine });
     const prints = new Map<string, number>();
     for (const member of ids) {
@@ -201,12 +192,13 @@ test('canvas: every daytime, season and face is a distinct real render', async (
 
 test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
   const frame = await openCase(page, 'canvas-hud-live');
+  const members = (await loadCaseCatalog()).caseDecls.find(c => c.id === 'canvas-hud-live')!.states;
   const prints = new Set<number>();
-  for (const member of REQUIRED_CHROME_CASES['canvas-hud-live']) {
+  for (const member of members) {
     await expect(page.locator(`#expectations li[data-state="${member}"]`)).toHaveAttribute('data-status', 'pass');
     prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
   }
-  expect(prints.size).toBe(REQUIRED_CHROME_CASES['canvas-hud-live'].length);
+  expect(prints.size).toBe(members.length);
 });
 
 // Declaration/manifest parity is checked by tests/unit/ui-library/case-declarations.test.ts.

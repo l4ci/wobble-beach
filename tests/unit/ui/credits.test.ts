@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountCredits, type CreditsPorts } from '../../../src/ui/screens/credits';
 import { stubDom } from '../../support/dom-stub';
+import { t } from '../../../src/i18n';
 
 afterEach(() => vi.unstubAllGlobals());
 function ports(profile: CreditsPorts['session']['profile'], stats: CreditsPorts['session']['stats'] = {}) {
@@ -26,4 +27,18 @@ it('close returns to the menu start card', () => {
   mountCredits(d.root, p.ctx);
   d.get('m-credits-back').fire('click');
   expect(p.to).toHaveBeenCalledExactlyOnceWith('m-step1');
+});
+// #2405: every outside link in the credits has the Homage look, a bold name and a link icon after it.
+it.each([
+  ['m-credits-dev', [['Volker', 'https://volkerotto.net', 'screens.credits.linkVolker'], ['rota', 'https://github.com/l4ci/rota', 'screens.credits.linkRota']]],
+  ['m-credits-music', [['Marco Conti', 'https://pixabay.com/users/velariomusic-54515099/', 'screens.credits.linkConti'], ['Pixabay', 'https://pixabay.com/music/', 'screens.credits.linkPixabay']]],
+] as const)('%s shows bold names, each followed by a link icon to the same address', (id, links) => {
+  const d = stubDom();
+  mountCredits(d.root, ports(null).ctx);
+  const html = d.get(id).innerHTML;
+  for (const [name, href, label] of links) {
+    expect(t(label)).not.toBe(label);
+    expect(html).toContain(`<b>${name}</b><a class="link-icon" href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${t(label)}">`);
+  }
+  expect(html.replace(/<a class="link-icon"/g, '')).not.toContain('<a ');
 });

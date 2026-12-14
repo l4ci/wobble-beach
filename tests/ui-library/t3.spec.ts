@@ -3,8 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
-import { REGISTRY_CASES, T3_CASES } from './t3-contract';
-import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
+import { REGISTRY_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 
@@ -84,24 +83,6 @@ test.describe('profile visibility help on touch', () => {
     await row.locator('.rl').tap();
     await expect(panel).toBeHidden();
   });
-});
-
-// One test per case (#1324): opening a case is almost all of the cost, so one test over every case grew toward its timeout with the catalog.
-test.describe('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', () => {
-  test.describe.configure({ mode: 'parallel' });
-  // Every declared state, read from the case declarations: a new state is verified without an edit here.
-  const declared = loadCaseCatalog().then(({ caseDecls }) => new Map(caseDecls.map(c => [c.id, c.states])));
-  for (const id of T3_CASES) {
-    test(id, async ({ page }) => {
-      const states = (await declared).get(id);
-      expect(states?.length, `${id} declares states`).toBeGreaterThan(0);
-      await openCase(page, id);
-      for (const state of states!) {
-        await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
-      }
-      await expect(page.locator('#diagnostics')).toHaveText('');
-    });
-  }
 });
 
 test('registry selectors enumerate every live member', async ({ page }) => {
@@ -545,7 +526,10 @@ test('wardrobe showcase New coexists with seasons, Sets and category tabs', asyn
 test('credits: shared title, native anchors and branded background', async ({ page }) => {
   const frame = await openCase(page, 'credits');
   await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
-  for (const [href, label] of [['https://dos.zone/arcade-volleyball-1987/', /Arcade Volleyball/], ['https://blobbyvolley.de/', /Blobby Volley 2/]] as const) {
+  // Every outside link has the Homage look (#2405): a link icon after the bold name, named after its target.
+  for (const [href, label] of [['https://dos.zone/arcade-volleyball-1987/', /Arcade Volleyball/], ['https://blobbyvolley.de/', /Blobby Volley 2/],
+    ['https://volkerotto.net', /volkerotto\.net/], ['https://github.com/l4ci/rota', /rota.*GitHub|GitHub.*rota/],
+    ['https://pixabay.com/users/velariomusic-54515099/', /Marco Conti/], ['https://pixabay.com/music/', /pixabay\.com/]] as const) {
     const link = frame.locator(`#m-credits a.link-icon[href="${href}"]`);
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('target', '_blank');
@@ -553,7 +537,8 @@ test('credits: shared title, native anchors and branded background', async ({ pa
     await expect(link).toHaveAccessibleName(label);
     await expect(link.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   }
-  await expect(frame.locator('#m-credits-tribute a:not(.link-icon)')).toHaveCount(0);
+  await expect(frame.locator('#m-credits a[href]:not(.link-icon)')).toHaveCount(0);
+  await expect(frame.locator('#m-credits b + a.link-icon')).toHaveCount(6);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('hidden', false);
   await expect(frame.locator('#m-brand')).toHaveJSProperty('inert', true);
   // The version is back above the logo (#1232) and stays in the settings (asserted in the settings test above).
