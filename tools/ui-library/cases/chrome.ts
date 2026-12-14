@@ -7,6 +7,7 @@ import type { UiContext } from '../../../src/ui/context';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
 import { settingsFixture } from '../fixtures';
+import { mountHomeMenu, showToolbar } from '../case-setup';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
@@ -380,9 +381,7 @@ const menuButton: LibraryCase = {
     { state: 'hidden', selector: '#menubtn.hidden', act: () => buttonClasses('hidden') },
   ],
   async mount(fixture) {
-    const [{ mountAppControls }] = await Promise.all([import('../../../src/ui/components/app-controls')]);
-    const { ctx } = settingsFixture(fixture, 'default');
-    mountAppControls(document.body, ctx).update({ visible: true });
+    showToolbar(settingsFixture(fixture, 'default').ctx);
     hideMenu();
   },
 };
@@ -583,11 +582,10 @@ const menuBrand: LibraryCase = {
     { state: 'hidden', selector: '#m-brand[hidden]', act: () => brandCtl!.show('m-pause') },
   ],
   async mount(fixture) {
-    const [{ mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/main-menu'), import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
+    const [{ createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
     ]);
-    const menu = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(menu.def, menu.el);
+    const menu = mountHomeMenu(model.ctx, menuRoot());
     model.ctx.router.show('m-step1');
     menu.render();
     brandCtl = createMenuBrand(document.getElementById('m-brand')!, menuRoot());

@@ -15,6 +15,7 @@ import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { economyPorts, screenModel, type ScreenOptions } from '../screen-fixture';
+import { mountHomeMenu } from '../case-setup';
 
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
@@ -323,9 +324,7 @@ const wardrobeShowcases: LibraryCase[] = [
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), ...options })]);
   if (withHome) {
-    const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
-    const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    mountHomeMenu(model.ctx);
   }
   // #1346: the server owns this profile's economy; the screen only reads the mode and the server's gold.
   const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;

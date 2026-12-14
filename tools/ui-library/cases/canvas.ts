@@ -10,6 +10,7 @@ import type { BallState } from '../../../src/sim/types';
 import { W, H } from '../../../src/config/constants';
 import { createFxState } from '../../../src/fx/state';
 import { PATTERN_IDS } from '../obligations';
+import { showToolbar } from '../case-setup';
 
 /** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
 function sheet(title: string): HTMLElement {
@@ -49,16 +50,16 @@ const RESTING_BALL: BallState = { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -
 export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import('../../../src/ui/context').UiContext): Promise<{ toolbar: ReturnType<typeof import('../../../src/ui/components/app-controls').mountAppControls>; sets: number; scene: Scene }> {
   const [{ drawFrame }, { createSandTexture }, { createHud }, { newMatchState }, { seededRng },
     { resize, view }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }, { mountMatchStatus },
-    { mountAppControls }, { settingsFixture }] = await Promise.all([
+    { settingsFixture }] = await Promise.all([
     import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'),
     import('../../../src/sim/match'), import('../../../src/sim/rng'), import('../../../src/render/view'),
     import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
-    import('../../../src/ui/components/match-status'), import('../../../src/ui/components/app-controls'), import('../fixtures'),
+    import('../../../src/ui/components/match-status'), import('../fixtures'),
   ]);
   const ctx = ports ?? settingsFixture(fixture, 'default').ctx;
   // Same compact menu control as a running match.
   document.getElementById('menubtn')!.classList.add('in-match');
-  const toolbar = mountAppControls(document.body, ctx); toolbar.update({ visible: true });
+  const toolbar = showToolbar(ctx);
   document.getElementById('menu')!.classList.add('hidden');
   const target = document.getElementById('c');
   if (!(target instanceof HTMLCanvasElement)) throw new Error('Production scaffold is missing canvas #c');

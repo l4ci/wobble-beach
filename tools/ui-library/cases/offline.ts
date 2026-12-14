@@ -5,7 +5,7 @@ import type { LibraryCase } from '../types';
 import type { OnlineReach } from '../../../src/config/online-view';
 import { serviceModel } from '../net-fixture';
 import { economyPorts } from '../screen-fixture';
-import { mountAppControls } from '../../../src/ui/components/app-controls';
+import { mountHomeMenu, showToolbar } from '../case-setup';
 
 type Mode = 'local' | 'live' | 'offline';
 /** `pending`: the first economy read of the signed-in account has not answered yet, with no network error (`offline` mode, `offline()` false). */
@@ -34,15 +34,14 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'bot', matchPhase: where === 'home' ? 'menu' : where === 'result' ? 'over' : 'play' });
     let mode: Mode = 'offline', waiting = false;
     svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting });
-    let toolbar: ReturnType<typeof mountAppControls>;
+    let toolbar: ReturnType<typeof showToolbar>;
     if (where === 'home') {
-      const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
-      const home = mountMainMenu(document.getElementById('menu')!, svc.ctx);
-      svc.ctx.router.register(home.def, home.el); svc.ctx.router.show('m-step1'); home.render();
+      const home = mountHomeMenu(svc.ctx);
+      svc.ctx.router.show('m-step1'); home.render();
       const { updateProfileButton } = await import('../../../src/ui/screens/profile');
       updateProfileButton(svc.ctx.session.profile!, 1450);
       document.getElementById('menubtn')!.classList.add('hidden');
-      toolbar = mountAppControls(document.body, svc.ctx);
+      toolbar = showToolbar(svc.ctx);
     } else {
       const backdrop = await (await import('./canvas')).mountMatchBackdrop(fixture, svc.ctx);
       toolbar = backdrop.toolbar;

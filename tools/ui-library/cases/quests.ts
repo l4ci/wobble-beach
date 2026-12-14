@@ -6,6 +6,7 @@ import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
 import { economyPorts, screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
+import { mountHomeMenu, showToolbar } from '../case-setup';
 import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
 import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questLineRow } from '../../../src/ui/components/quests';
@@ -190,18 +191,17 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   document.addEventListener('quest-fixture-language', () => { void ctx.actions.setLanguage('en'); });
   ctx.actions.showQuests = (from, opener) => surface.open(from, opener);
   if (screen) {
-    const handle = screen === 'home' ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(document.getElementById('menu')!, ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
-    ctx.router.register(handle.def, handle.el);
+    const handle = screen === 'home' ? mountHomeMenu(ctx) : (await import('../../../src/ui/screens/pause')).mountPause(document.getElementById('menu')!, ctx);
+    if (screen !== 'home') ctx.router.register(handle.def, handle.el);
     ctx.router.show(handle.def.id);
     handle.render();
     if (screen === 'home' && ctx.session.profile) (await import('../../../src/ui/screens/profile')).updateProfileButton(ctx.session.profile, 1450);
-    const { mountAppControls } = await import('../../../src/ui/components/app-controls');
-    const toolbar = mountAppControls(document.body, ctx);
+    // The toolbar only moves #menubtn into itself, so the classes may be set before it mounts.
     const menuButton = document.getElementById('menubtn')!;
     menuButton.classList.toggle('hidden', screen === 'home');
     menuButton.classList.toggle('in-match', screen === 'pause');
     menuButton.classList.toggle('is-close', screen === 'pause');
-    toolbar.update({ visible: true });
+    showToolbar(ctx);
     if (screen === 'home') {
       const { createMenuBrand } = await import('../../../src/ui/components/menu-brand');
       createMenuBrand(document.getElementById('m-brand')!, document.getElementById('menu')!).show('m-step1');

@@ -4,6 +4,7 @@ export { order } from './weekend-bonus.decl';
 import type { LibraryCase } from '../types';
 import { screenModel, weeklyEventPorts } from '../screen-fixture';
 import { serviceModel } from '../net-fixture';
+import { mountHomeMenu } from '../case-setup';
 
 const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active', 'open', 'inactive', 'purist'].map(state => ({
   ...decl(`weekend-bonus-${screen}-${state}`), title: `Weekend Bonus · ${screen} · ${state}`, group: 'Screens',
@@ -18,10 +19,9 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
     let clock = Date.parse(state === 'inactive' ? '2026-11-30T00:00:00Z' : '2026-11-29T12:00:00Z');
     model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
     const root = document.getElementById('menu')!;
-    const handle = screen === 'home'
-      ? (await import('../../../src/ui/screens/main-menu')).mountMainMenu(root, model.ctx)
-      : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
-    model.ctx.router.register(handle.def, handle.el); model.ctx.router.show(handle.def.id); handle.render();
+    const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
+    if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);
+    model.ctx.router.show(handle.def.id); handle.render();
     window.__weekendBonusFixture = { advance: ms => { clock += ms; } };
     if (state === 'open') document.querySelector<HTMLButtonElement>('.weekend-bonus')!.click();
   },

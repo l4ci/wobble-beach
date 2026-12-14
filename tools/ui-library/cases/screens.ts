@@ -12,6 +12,7 @@ import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } f
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
+import { mountHomeMenu, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
@@ -27,8 +28,8 @@ const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are
 /** The friends view of the mounted home case (#2326) and its render; a state adds requests to the view. */
 let homeFriends: { view: { reply: FriendsView['reply'] } | null; render(): void } = { view: null, render() {} };
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }): Promise<ScreenRouter> {
-  const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
-    import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
+  const [{ updateProfileButton }, model] = await Promise.all([
+    import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
@@ -41,7 +42,8 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     const { createAchievementRewards } = await import('../../../src/app/achievement-rewards');
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
-  const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
+  // Registers on model.ctx.router: the spread keeps the same router object.
+  const menu = mountHomeMenu({ ...model.ctx, actions }, menuRoot());
   homeFriends = { view: options.friends ?? null, render: () => menu.render() };
   if (rewards) showHomeRewards = value => {
     rewards.tiers = value;
@@ -50,7 +52,6 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     if (profile) model.ctx.achievementRewards?.load(profile.id, 'reset');
     menu.render();
   };
-  model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
   const now = Date.now;
@@ -109,11 +110,10 @@ const homeCases: LibraryCase[] = [
     ],
     async mount(fixture) {
       const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0, career: 0 } } });
-      const { mountAppControls } = await import('../../../src/ui/components/app-controls');
       const model = await screenModel(fixture, { profile: true });
       // The home has no match to return to; the app hides the menu button here.
       document.getElementById('menubtn')!.classList.add('hidden');
-      mountAppControls(document.body, model.ctx).update({ visible: true });
+      showToolbar(model.ctx);
       const keyboard = createMenuKeyboard(menuRoot(), router);
       menuRoot().addEventListener('fixture-pad-history-event', () => { menuRoot().querySelector<HTMLElement>('[data-quick="tournament"]')!.focus(); keyboard.menuAction('right'); });
       menuRoot().addEventListener('fixture-pad-history-most', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
@@ -229,8 +229,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   modes.render();
   // As in the game: no match to return to, so the menu button hides and the shared gear sits left of the Back X (#2309).
   document.getElementById('menubtn')!.classList.add('hidden');
-  const { mountAppControls } = await import('../../../src/ui/components/app-controls');
-  mountAppControls(document.body, model.ctx).update({ visible: true });
+  showToolbar(model.ctx);
   if (event === 'long-name') {
     // The widest countdown differs by language (de "23 Std." is wider than "6 Tage"): measure each form in the real banner and keep the widest.
     await document.fonts.ready;
@@ -627,12 +626,11 @@ const onboardingCase: LibraryCase = {
     } },
   ],
   async mount(fixture) {
-    const [{ mountOnboarding }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/onboarding'), import('../../../src/ui/screens/main-menu'),
+    const [{ mountOnboarding }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/onboarding'),
       import('../../../src/ui/components/menu-brand'), screenModel(fixture, { tilt: true, account: 'signed-out' }),
     ]);
-    const home = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    const home = mountHomeMenu(model.ctx, menuRoot());
     home.render();
     // Permission stays pending until the denied step; the draft selection must not change meanwhile.
     model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
@@ -674,12 +672,11 @@ const creditsCase: LibraryCase = {
     { state: 'default', selector: '#m-brand .logo[role="img"]' },
   ],
   async mount(fixture) {
-    const [{ mountCredits }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/credits'), import('../../../src/ui/screens/main-menu'),
+    const [{ mountCredits }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/credits'),
       import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
     ]);
-    const home = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    const home = mountHomeMenu(model.ctx, menuRoot());
     const credits = mountCredits(cardRoot(), model.ctx);
     model.ctx.router.register(credits.def, credits.el);
     const brand = createMenuBrand(document.getElementById('m-brand')!, menuRoot());
