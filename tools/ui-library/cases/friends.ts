@@ -19,10 +19,12 @@ const MALIK = player('Malik', 'MalikPublicId000000001', 'TR', 31, { skin: 'round
 const JUNO = player('Juno', 'JunoPublicId0000000003', 'XX', 4, null);
 const BO = player('Bo', 'BoPublicId000000000004', 'AT', 7, { skin: 'round', parts: [], color: 'Blau', ball: 'ball:swirl' });
 const KENJI = player('Kenji Watanabe-Lindqvist', 'KenjiPublicId000000005', 'JP', 19, { skin: 'spiky', parts: [], color: 'Grün', ball: 'ball:swirl' });
+const LEA = player('Lea', 'LeaPublicId00000000006', 'FR', 9, { skin: 'round', parts: ['antlers'], color: 'Rot', ball: 'ball:swirl' });
 const FULL: FriendsReply = {
   friends: [ADA, MALIK, JUNO],
   incoming: [{ player: BO, at: Date.parse('2026-12-12T10:00:00Z') }, { player: KENJI, at: Date.parse('2026-12-11T10:00:00Z') }],
-  outgoing: [{ player: JUNO, at: Date.parse('2026-12-10T10:00:00Z') }],
+  // A sent request with a drawn look and one without (#2493: the wobble stays inside the round frame in both lists).
+  outgoing: [{ player: JUNO, at: Date.parse('2026-12-10T10:00:00Z') }, { player: LEA, at: Date.parse('2026-12-09T10:00:00Z') }],
   allowRequests: true,
 };
 const EMPTY: FriendsReply = { friends: [], incoming: [], outgoing: [], allowRequests: true };

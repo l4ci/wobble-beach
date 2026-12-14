@@ -9,7 +9,8 @@
 .fr-head{margin:12px 0 0;color:var(--ink);font-size:14px;font-weight:700}
 .lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto auto;padding:4px 10px}
 .fr-avatar{display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--panel-light);border:2px solid var(--panel-line);box-sizing:border-box}
-.fr-look{display:block;width:100%;height:100%}
+/* base.css fixes every canvas over the screen (the court): the look is a static picture inside the frame that hands touch on (#2493). */
+.fr-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
 .fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
 .fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
