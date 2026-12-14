@@ -721,10 +721,14 @@ export const ctxScreens = {
   'screens.credits.tribute': 'Paragraph in the credits with HTML: bold game titles, names and years. The placeholders {arcade} and {blobby} are replaced by small link icons placed right after the game title; keep both exactly and in that place. Keep all tags unchanged, do not translate game titles or names, translate only the prose. States that this is independent and uses no code, art, sounds or names of the originals. Max ~520 characters.',
   'screens.credits.linkArcade': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Arcade Volleyball" in the credits; the icon opens dos.zone in a new tab. Keep the site name and the new-tab hint, max ~60 characters.',
   'screens.credits.linkBlobby': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Blobby Volley 2" in the credits; the icon opens blobbyvolley.de in a new tab. Keep the site name and the new-tab hint, max ~70 characters.',
+  'screens.credits.linkVolker': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Volker" in the credits; the icon opens Volker\'s website volkerotto.net in a new tab. Say where it leads and that it opens a new tab.',
+  'screens.credits.linkRota': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "rota" in the credits; the icon opens the rota project on GitHub in a new tab. Say where it leads and that it opens a new tab.',
+  'screens.credits.linkConti': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Marco Conti" in the credits; the icon opens Marco Conti\'s page on Pixabay in a new tab. Say where it leads and that it opens a new tab.',
+  'screens.credits.linkPixabay': 'Accessible name (aria label and tooltip, not visible text) of a small link icon after "Pixabay" in the credits; the icon opens the Pixabay music library in a new tab. Say where it leads and that it opens a new tab.',
   'screens.credits.devTitle': 'Heading of the credits section about the developer. One word, max ~16 characters.',
-  'screens.credits.dev': 'Credits line with HTML links: made by Volker with the tool rota and AI. Keep the tags, the names "Volker" and "rota" untranslated. Max ~100 characters.',
+  'screens.credits.dev': 'Credits line: made by Volker with the tool rota and AI. {volker} is replaced by the bold name "Volker", {rota} by the bold name "rota", each followed by a small link icon; keep both placeholders. Max ~100 characters.',
   'screens.credits.musicTitle': 'Heading of the credits section that names the music. One word, max ~16 characters.',
-  'screens.credits.music': 'Credits line naming the menu music track. {author} is replaced by the linked name "Marco Conti", {source} by the linked site name "Pixabay"; keep both placeholders, never translate the names. Max ~60 characters.',
+  'screens.credits.music': 'Credits line naming the menu music track. {author} is replaced by the bold name "Marco Conti", {source} by the bold site name "Pixabay", each followed by a small link icon; keep both placeholders, never translate the names. Max ~60 characters.',
 
   // ----- game end -----
   'screens.go.plan': 'Button on the game-over screen that returns to the tournament schedule (fixture list). Max ~18 characters.',
