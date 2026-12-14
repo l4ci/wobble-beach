@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FriendPlayer, FriendsReply } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { t } from '../../../src/i18n';
@@ -59,6 +59,12 @@ describe('2326 friends body', () => {
     expect(html).toContain(`data-act="decline" data-id="${B}"`);
     expect(html).toContain(`data-act="withdraw" data-id="${C}"`);
     expect(html).not.toContain(t('screens.friends.requestsEmpty'));
+  });
+  it('a full list of received requests says that more wait', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ player: p(`P${i}`, `P${String(i).padStart(21, '0')}`), at: i }));
+    const full = friendsBody(ready(reply({ incoming: rows(FRIEND_REQUESTS_IN_LIST_MAX) })), 'requests');
+    expect(full).toContain(`<p class="fr-status fr-more">${t('screens.friends.moreRequests')}</p>`);
+    expect(friendsBody(ready(reply({ incoming: rows(FRIEND_REQUESTS_IN_LIST_MAX - 1) })), 'requests')).not.toContain('fr-more');
   });
   it('a pending public id disables its buttons', () => {
     const html = friendsBody(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }] }), [B]), 'requests');

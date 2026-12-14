@@ -266,6 +266,7 @@ export const esScreens = {
   "screens.friends.signin": "Inicia sesión para tener amigos.",
   "screens.friends.empty": "Aún no tienes amigos. Abre el perfil de un jugador y toca Añadir amigo.",
   "screens.friends.requestsEmpty": "No hay solicitudes abiertas.",
+  "screens.friends.moreRequests": "Hay más solicitudes esperando. Responde a estas para verlas.",
   "screens.friends.incoming": "Recibidas",
   "screens.friends.outgoing": "Enviadas",
   "screens.friends.remove": "Quitar",

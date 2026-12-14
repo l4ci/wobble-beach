@@ -266,6 +266,7 @@ export const daScreens = {
   "screens.friends.signin": "Log ind for at have venner.",
   "screens.friends.empty": "Ingen venner endnu. Åbn en spillers profil og tryk på Tilføj ven.",
   "screens.friends.requestsEmpty": "Ingen åbne anmodninger.",
+  "screens.friends.moreRequests": "Flere anmodninger venter. Besvar disse for at se dem.",
   "screens.friends.incoming": "Modtaget",
   "screens.friends.outgoing": "Sendt",
   "screens.friends.remove": "Fjern",

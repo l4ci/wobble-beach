@@ -265,6 +265,7 @@ export const itScreens = {
   "screens.friends.signin": "Accedi per avere amici.",
   "screens.friends.empty": "Ancora nessun amico. Apri il profilo di un giocatore e tocca Aggiungi amico.",
   "screens.friends.requestsEmpty": "Nessuna richiesta aperta.",
+  "screens.friends.moreRequests": "Altre richieste sono in attesa. Rispondi a queste per vederle.",
   "screens.friends.incoming": "Ricevute",
   "screens.friends.outgoing": "Inviate",
   "screens.friends.remove": "Rimuovi",

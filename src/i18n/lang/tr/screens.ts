@@ -266,6 +266,7 @@ export const trScreens = {
   "screens.friends.signin": "Arkadaşın olması için giriş yap.",
   "screens.friends.empty": "Henüz arkadaşın yok. Bir oyuncunun profilini aç ve Arkadaş ekle'ye dokun.",
   "screens.friends.requestsEmpty": "Açık istek yok.",
+  "screens.friends.moreRequests": "Bekleyen başka istekler var. Onları görmek için bunları yanıtla.",
   "screens.friends.incoming": "Gelen",
   "screens.friends.outgoing": "Gönderilen",
   "screens.friends.remove": "Kaldır",

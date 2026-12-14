@@ -276,6 +276,7 @@ export const plScreens = {
   "screens.friends.signin": "Zaloguj się, aby mieć znajomych.",
   "screens.friends.empty": "Nie masz jeszcze znajomych. Otwórz profil gracza i dotknij Dodaj znajomego.",
   "screens.friends.requestsEmpty": "Brak otwartych zaproszeń.",
+  "screens.friends.moreRequests": "Czekają kolejne zaproszenia. Odpowiedz na te, aby je zobaczyć.",
   "screens.friends.incoming": "Otrzymane",
   "screens.friends.outgoing": "Wysłane",
   "screens.friends.remove": "Usuń",

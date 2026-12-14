@@ -276,6 +276,7 @@ export const enScreens = {
   "screens.friends.signin": "Sign in to have friends.",
   "screens.friends.empty": "No friends yet. Open a player's profile and tap Add friend.",
   "screens.friends.requestsEmpty": "No open requests.",
+  "screens.friends.moreRequests": "More requests are waiting. Answer these to see them.",
   "screens.friends.incoming": "Received",
   "screens.friends.outgoing": "Sent",
   "screens.friends.remove": "Remove",

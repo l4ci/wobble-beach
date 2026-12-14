@@ -1,4 +1,4 @@
-import type { FriendPlayer } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { AccountUi } from '../contracts/account';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
@@ -76,6 +76,8 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
   return head
     + section('screens.friends.incoming', reply.incoming.map(r => friendRow(r.player,
       actButton('accept', r.player.publicId, 'screens.friends.accept', busy(r.player.publicId), ' primary') + actButton('decline', r.player.publicId, 'screens.friends.decline', busy(r.player.publicId)))))
+    // The list holds the newest received requests only; older ones show once these are answered.
+    + (reply.incoming.length >= FRIEND_REQUESTS_IN_LIST_MAX ? `<p class="fr-status fr-more">${esc(t('screens.friends.moreRequests'))}</p>` : '')
     + section('screens.friends.outgoing', reply.outgoing.map(r => friendRow(r.player, actButton('withdraw', r.player.publicId, 'screens.friends.withdraw', busy(r.player.publicId)))));
 }
 

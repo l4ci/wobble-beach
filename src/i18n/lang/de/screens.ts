@@ -275,6 +275,7 @@ export const deScreens = {
   "screens.friends.signin": "Melde dich an, um Freunde zu haben.",
   "screens.friends.empty": "Noch keine Freunde. Öffne ein Spielerprofil und tippe auf Freund hinzufügen.",
   "screens.friends.requestsEmpty": "Keine offenen Anfragen.",
+  "screens.friends.moreRequests": "Weitere Anfragen warten. Beantworte diese, um sie zu sehen.",
   "screens.friends.incoming": "Erhalten",
   "screens.friends.outgoing": "Gesendet",
   "screens.friends.remove": "Entfernen",

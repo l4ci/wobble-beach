@@ -505,6 +505,7 @@ export const ctxScreens = {
   'screens.friends.signin': "Line on the friends screen without an account (guests cannot have friends). Max ~50 characters.",
   'screens.friends.empty': "Empty Friends tab. \"Add friend\" must match screens.friends.add. Max ~80 characters.",
   'screens.friends.requestsEmpty': "Empty Requests tab: nothing received and nothing sent. Max ~40 characters.",
+  'screens.friends.moreRequests': "Requests tab, under the received requests when the list shows its most (100): older requests wait and appear once these are answered. Max ~70 characters.",
   'screens.friends.incoming': "Heading above the friend requests other players sent to the player. One word, max ~16 characters.",
   'screens.friends.outgoing': "Heading above the friend requests the player sent and that wait for an answer. One word, max ~16 characters.",
   'screens.friends.remove': "Button in a friend's row that ends the friendship (asks first). One word, max ~12 characters.",

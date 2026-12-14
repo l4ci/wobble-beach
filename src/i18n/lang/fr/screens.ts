@@ -266,6 +266,7 @@ export const frScreens = {
   "screens.friends.signin": "Connecte-toi pour avoir des amis.",
   "screens.friends.empty": "Pas encore d'amis. Ouvre le profil d'un joueur et appuie sur Ajouter un ami.",
   "screens.friends.requestsEmpty": "Aucune demande en cours.",
+  "screens.friends.moreRequests": "D'autres demandes attendent. Réponds à celles-ci pour les voir.",
   "screens.friends.incoming": "Reçues",
   "screens.friends.outgoing": "Envoyées",
   "screens.friends.remove": "Retirer",
