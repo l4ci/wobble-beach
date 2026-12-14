@@ -3,6 +3,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 type Mat = [number, number, number, number, number, number];
 const mul = (m: Mat, [a, b, c, d, e, f]: Mat): Mat =>
@@ -27,14 +28,17 @@ export function drawPart(id: string, f: PartFrame) {
     quadraticCurveTo: (a, b, c, d) => { at(a, b); at(c, d); },
     bezierCurveTo: (a, b, c, d, e, g) => { at(a, b); at(c, d); at(e, g); },
   };
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => {
-      if (op === 'createLinearGradient' || op === 'createRadialGradient') return () => ({ addColorStop: () => {} });
-      if (op === 'measureText') return () => ({ width: 0 });
-      return (...a: unknown[]) => { log.push(`${op}(${a.map((v) => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`); ops[op]?.(...(a as number[])); };
+  // Gradients and text metrics answer but stay out of the log; every other call is logged, then applied to the matrix.
+  const unlogged = new Set(['createLinearGradient', 'createRadialGradient', 'measureText']);
+  const { ctx } = recordingCanvas({ keepState: false,
+    handlers: {
+      ...ops,
+      createLinearGradient: () => ({ addColorStop: () => {} }), createRadialGradient: () => ({ addColorStop: () => {} }),
+      measureText: () => ({ width: 0 }),
     },
-    set: (_t, prop: string, v: unknown) => { log.push(`${prop}=${String(v)}`); return true; },
-  }) as unknown as CanvasRenderingContext2D;
+    onCall: (op, a) => { if (!unlogged.has(op)) log.push(`${op}(${a.map((v) => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`); },
+    onSet: (prop, v) => { log.push(`${prop}=${String(v)}`); },
+  });
   PARTS[id].drawBehind?.(ctx, f);
   PARTS[id].draw(ctx, f);
   return { log, pts };

@@ -6,22 +6,19 @@ import { deScreens } from '../../../src/i18n/lang/de/screens';
 import { enScreens } from '../../../src/i18n/lang/en/screens';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** New mouth parts that are not hair mustaches (own lip colours). */
 const MOUTH_PARTS = ['lipstick', 'biggrin'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, tint?: PartFrame['tint']) {
-  const calls: string[] = [];
   const colors: string[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...args: unknown[]) => { calls.push(`${op}(${args.join(',')})`); },
-    set: (_t, prop: string, v: unknown) => {
-      if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
-      if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
-      return true;
-    },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false, onSet: (prop, v) => {
+    if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
+    if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
+  } });
   draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1, tint });
+  const calls = methods.map(({ op, args }) => `${op}(${args.join(',')})`);
   return { calls, colors };
 }
 

@@ -1,5 +1,13 @@
 import { vi } from 'vitest';
 
+/** The one DOM double for unit tests (node has no DOM): ui, render and fx tests replace `document` only through here. */
+
+/** Stub the global `document` with the given members and return them. Tests keep their own element fakes and pass only what the code under test reads. */
+export function stubDocument<T extends object>(doc: T): T {
+  vi.stubGlobal('document', doc);
+  return doc;
+}
+
 /** Minimal id-keyed DOM double for mount tests: nodes exist once their id appears in inserted markup (or on first lookup). */
 export function fakeDom() {
   type Fire = (event: string, ev?: unknown) => void;
@@ -25,6 +33,6 @@ export function fakeDom() {
     return self;
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { getElementById: get, querySelector: () => null, createElement: node, documentElement: get(':root') });
+  stubDocument({ getElementById: get, querySelector: () => null, createElement: node, documentElement: get(':root') });
   return { get, root: node() as unknown as HTMLElement };
 }

@@ -73,15 +73,15 @@ describe('a signed-in bot match on a server ticket', () => {
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: winner => gameOver(state, winner, s.match.stats, deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
 
-    // A shadow start fetches the ticket for the next match without waiting.
+    // The first signed-in shadow match waits for its own ticket, just like a live match.
     const first = tickets.start(s, i => i === 0 ? 'p1' : null, () => false);
-    expect(first).toMatchObject({ kind: 'now', ticket: null });
+    expect(first.kind).toBe('wait');
+    if (first.kind !== 'wait') throw new Error('expected ticket wait');
     s.match.frame = 5000;
-    const ready = tickets.start(s, i => i === 0 ? 'p1' : null, () => true);
-    expect(ready.kind).toBe('wait');
-    if (ready.kind !== 'wait') throw new Error('expected ticket wait');
-    await ready.until;
-    const grant = ready.resume().ticket;
+    await first.until;
+    const start = first.resume();
+    expect(start.blocked).not.toBe(true);
+    const grant = start.ticket;
     expect(grant).not.toBeNull();
     expect(grant).toMatchObject({ initialFrame: 4321 });
     newGame(state, { ...deps, ticket: grant });

@@ -4,6 +4,7 @@ import { buildBodyPath } from '../../../src/render/skins/body';
 import { blobGeometry } from '../../../src/render/skins/geometry';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { SHEET_STATES } from '../../../src/render/skins/sheet';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 type Point = readonly [number, number];
 const cross = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -13,7 +14,7 @@ function contour() {
   const points: Point[] = [];
   let closed = false;
   const last = () => points[points.length - 1];
-  const ctx = {
+  const state = {
     beginPath() { points.length = 0; },
     arc(x: number, y: number, r: number, a: number, b: number) {
       for (let i = 0; i <= 80; i++) points.push([x + r * Math.cos(a + (b - a) * i / 80), y + r * Math.sin(a + (b - a) * i / 80)]);
@@ -27,7 +28,8 @@ function contour() {
       for (let i = 1; i <= 40; i++) { const t = i / 40, u = 1 - t; points.push([u ** 3 * sx + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * x, u ** 3 * sy + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * y]); }
     },
     closePath() { closed = true; points.push(points[0]); },
-  } as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state, strict: true });
   return { ctx, points, isClosed: () => closed };
 }
 
@@ -46,7 +48,7 @@ describe('spiky contour', () => {
 
   it('joins each spike root tangentially to the circular arc', () => {
     let endAngle = 0, endpoint: Point = [0, 0], curve = 0;
-    const ctx = {
+    const state = {
       arc(x: number, y: number, r: number, _a: number, b: number) { endAngle = b; endpoint = [x + r * Math.cos(b), y + r * Math.sin(b)]; },
       bezierCurveTo(ax: number, ay: number, bx: number, by: number, x: number, y: number) {
         if (curve++ % 2 === 0) {
@@ -61,7 +63,8 @@ describe('spiky contour', () => {
         }
         endpoint = [x, y];
       },
-    } as unknown as CanvasRenderingContext2D;
+    };
+    const { ctx } = recordingCanvas({ state, strict: true });
     HEAD_SHAPES.spiky.arc(ctx, 0, 0, 23);
     expect(curve).toBe(10);
   });
@@ -71,10 +74,8 @@ type Call = { op: 'moveTo' | 'lineTo' | 'arc' | 'quadraticCurveTo'; args: number
 
 /** Records the path calls and tracks the current endpoint. */
 function record(shape: keyof typeof HEAD_SHAPES, ux = 3, uy = -70, r = BLOB_R_UP) {
-  const calls: Call[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...args: number[]) => { calls.push({ op: op as Call['op'], args }); },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
+  const calls = methods as Call[];
   HEAD_SHAPES[shape].arc(ctx, ux, uy, r);
   const endOf = (c: Call): [number, number] => c.op === 'arc'
     ? [c.args[0] + Math.cos(c.args[4]) * c.args[2], c.args[1] + Math.sin(c.args[4]) * c.args[2]]

@@ -27,7 +27,7 @@ import { clearReason, clearZoom, showReason, showZoom, tickHud, syncSetAnnouncem
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
-export { applyCustomRules, bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, resetMatchHud, ruleInputs, speedFactor, twoHumans } from './match-rules';
+export { bothNamed, customRulesOn, deviceLost, effCustom, effSets, effTarget, isBot, matchConfig, nameOf, ruleInputs, speedFactor, twoHumans } from './match-rules';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 import { effectiveBotLevel } from './weekly-event';

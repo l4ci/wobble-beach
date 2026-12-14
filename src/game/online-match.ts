@@ -20,7 +20,7 @@ import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
 import { showZoom } from './hud-state';
-import { applyCustomRules, isLive, matchConfig, resetMatchHud } from './match-rules';
+import { isLive, matchConfig, resetMatchHud } from './match-rules';
 export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
 import { visibleFeatures } from '../profile/features';
@@ -142,6 +142,10 @@ function clearPause(o: Session['online']): void {
 
 /** The one writer of `connectionAlive`: the transport link is open. */
 function setLink(o: Session['online'], alive: boolean): void { o.connectionAlive = alive; }
+/** Tells the peer where this side is (`sync`), so it sends what this side lacks. */
+function sendSync(o: Session['online']): void {
+  if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
+}
 
 /** Derives the phase from who is paused and whether the link is there. */
 function refreshPhase(o: Session['online']): void {
@@ -221,7 +225,7 @@ function linkRestored(app: AppState, channel: Channel): void {
   o.channel.swap(channel); setLink(o, true);
   o.control?.reconnect();
   if (o.endReason === 'over') o.channel.send({ t: 'settled', match: o.seed });
-  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
+  sendSync(o);
 }
 
 function receive(app: AppState, msg: NetMsg): void {
@@ -381,7 +385,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     reconnected: () => {
       o.reconnectSince = null; refreshPhase(o);
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
-      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
+      sendSync(o);
     },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
     send: msg => o.channel?.send(msg),
@@ -399,7 +403,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   });
   o.stopControl = line.onMessage(msg => receive(app, msg));
 
-  resetMatchHud(app); applyCustomRules(app);
+  resetMatchHud(app);
   const colors = onlineColors(o.cosmetics);
   for (const i of [0, 1] as const) { s.resolvedColor[i] = colors[i]; [s.match.blobs[i].color, s.match.blobs[i].light] = COLORS[colors[i]]; }
   resetFaces(s.faces); resetCamera(s.camera);
@@ -421,7 +425,6 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
     held: () => o.phase !== 'playing' || !o.control?.playing || afkHolds(o.afkProtocol, o.runner?.confirmedTicks ?? null),
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by `tick` before every runner tick
-    frozen: () => s.match.phase === 'over',
     onInputs: (tick, inputs) => {
       afkDispatch(o, { t: 'inputs', tick, pair: inputs });
       // The ticket's chain takes the ticks that ran the sim: a frozen tick after the game over is no part of the log.

@@ -3,7 +3,7 @@ import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
 import { createDebugSession } from '../debug-session';
-import { createDebugApi } from '../debug-hook';
+import { coreDebugMembers, createDebugApi } from '../debug-hook';
 import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
 import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
@@ -130,8 +130,9 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const session = createSessionFacade({
     tickets, seatProfile, live: liveSeat,
-    // D6: a match that starts offline earns nothing once the server owns the economy; said only for a profile whose economy is live.
-    offlineStart: refusal => { if (liveSeat()) toastMatchStart(refusal); },
+    // Signed-in bot practice during an outage pays nothing, including in shadow economy.
+    offlineStart: refusal => { if (liveSeat() || (S.mode === 'bot' && h.account.identity.view.session)) toastMatchStart(refusal); },
+    startRefused: (refusal, retryInMs) => toastMatchStart(refusal, true, retryInMs),
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
@@ -147,13 +148,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }),
   });
   const debug = createDebugSession(location.search);
-  const deps = createDeps({ ...h, debug, fxRng, tickets });
+  const deps = createDeps({ ...h, debug, fxRng, tickets, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
   return { matchAdmissionSlot, careerScreenSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets> }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -166,7 +167,10 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),
-    buzz, recordProfileGame, recordBotWatchTime,
+    buzz, recordBotWatchTime,
+    recordProfileGame: (winner, ms) => {
+      if (S.mode === 'bot' && h.unpaid()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
+    },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
     tourRecord: (winIdx, ms) => { tourRecord(winIdx, ms); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
@@ -216,5 +220,5 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
     spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
-  debug.attach({ core: h.core });
+  debug.attach(coreDebugMembers(h.core));
 }

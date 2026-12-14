@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { drawHudLayer } from '../../../src/render/hud';
-import { setViewTransform, type HudScene } from '../../../src/render/hud';
-import { applyCamera, courtZoomFloor, hudView, setCourtZoom, setFit, view } from '../../../src/render/view';
+import type { HudScene } from '../../../src/render/hud';
+import { applyCamera, courtZoomFloor, hudView, setCourtZoom, setFit, setViewTransform, view } from '../../../src/render/view';
 import { createHud } from '../../../src/game/hud-state';
 import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
 import { H, W } from '../../../src/config/constants';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const IDENTITY = { x: W / 2, y: H / 2, zoom: 1, ax: 0.5, ay: 0.5 };
 afterEach(() => { setCourtZoom(1); applyCamera(IDENTITY); });
@@ -29,7 +30,7 @@ function recorder() {
     measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
     fillText(t: string, x: number, y: number) { texts.push({ text: t, x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5], size: (parseFloat(this.font) || 0) * m[0] }); },
   };
-  const ctx = new Proxy(target, { get(o, key) { return Reflect.get(o, key) ?? (() => {}); } }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ state: target });
   return { ctx, texts };
 }
 

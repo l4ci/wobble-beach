@@ -205,7 +205,7 @@ test('a mouse drag acts on the same field position at Default and at 50% @deskto
     await p.mouse.move(v.ox + 330 * v.s, v.oy + 420 * v.s);
     await p.mouse.down();
     await p.evaluate(() => window.__tick(40));
-    const x = await p.evaluate(() => window.__wbDebug!.core!.host.S.match.blobs[0].x);
+    const x = await p.evaluate(() => window.__wbDebug!.session().match.blobs[0].x);
     await p.mouse.up();
     if (p !== page) await p.close();
     return x;

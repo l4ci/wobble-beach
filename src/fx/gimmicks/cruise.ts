@@ -1,3 +1,4 @@
+import { shipHorn } from '../../audio/sfx';
 import { rnd } from '../state';
 import type { GimmickDef } from './types';
 
@@ -10,6 +11,11 @@ export const cruise = {
   preempt: g => {
     if (!g.sinking) return false;
     if (++g.sinking.elapsed >= 150) g.done = true;
+    return true;
+  },
+  onClick: (g, c) => {
+    if (!(Math.abs(c.x - g.x) < 95 && c.y > g.y - 50 && c.y < g.y + 12)) return false;
+    if (!g.sinking) { g.sinking = { elapsed: 0 }; shipHorn(); }
     return true;
   },
 } satisfies GimmickDef<'cruise'>;

@@ -1,19 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
-const server = await createServer({
-  configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('monocle'), strictPort: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
-await server.listen();
-const browser = await chromium.launch();
-after(async () => { await browser.close(); await server.close(); });
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('monocle') });
+after(close);
 const page = await browser.newPage();
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.goto(`${origin}/scripts/asset-item.html`);
 await page.waitForFunction(() => window.__ready === true);
 
 test('monocle rims surround the actual front eye and leave it visible across faces and deformations', async () => {

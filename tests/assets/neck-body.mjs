@@ -5,8 +5,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from '
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer } from 'vite';
-import { chromium } from '@playwright/test';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 const fixture = new URL('../fixtures/neck-body-before.json', import.meta.url);
 const capture = process.argv.includes('--capture-base');
@@ -16,14 +15,11 @@ const refreshDrawings = process.argv.includes('--refresh-drawings');
 assert.ok(!refreshDrawings || baseRef, '--refresh-drawings requires an explicit unchanged base ref');
 const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `neck-body-base-${process.env.ROTA_DB_SUFFIX ?? 'test'}-`))) : undefined;
 if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html'], { maxBuffer: 16 * 1024 * 1024 }) });
-const server = await createServer({ root: baseRoot, configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 20400), strictPort: true, hmr: false, watch: null,
-}, optimizeDeps: { noDiscovery: true, entries: [] } });
-const browser = await chromium.launch();
+let boot;
 try {
-  await server.listen();
-  const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  boot = await bootAssetBrowser({ root: baseRoot });
+  const page = await boot.browser.newPage();
+  await page.goto(`${boot.origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async () => {
     const { ITEMS } = await import('/src/data/items.ts');
@@ -125,7 +121,6 @@ try {
     console.log(`Fit boxes: ${JSON.stringify(result.boxes)}; all variants fit both directions.`);
   }
 } finally {
-  await browser.close();
-  await server.close();
+  await boot?.close();
   if (baseRoot) rmSync(baseRoot, { recursive: true, force: true });
 }

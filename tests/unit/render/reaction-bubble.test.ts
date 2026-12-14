@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeFakeCtx } from './fake-ctx';
+import { makeFakeCtx } from '../fx/recording-canvas';
 
 // #1107 slice 5: the bubble draws the reaction's drawing, never an emoji in a system font.
 // #1460: a drawing decodes on first request only; each decoded SVG image costs every main-thread task time.

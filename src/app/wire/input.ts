@@ -81,8 +81,6 @@ export function buildInput(h: InputInputs): InputGroup {
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.routing.tiltDenied)(state); },
     sceneClick: h.routing.scene.sceneClick,
-    sceneFxAt: h.routing.scene.sceneFxAt,
-    menuSceneClick: h.routing.scene.menuSceneClick,
   });
   const settingsUi = createSettingsUi({
     app, router: h.routing.router, home: h.routing.home, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,

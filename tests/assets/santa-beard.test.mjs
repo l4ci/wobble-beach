@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
-const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: assetPort('santa-beard'), strictPort: true, hmr: false, watch: null,
-}, optimizeDeps: { noDiscovery: true, entries: [] } });
-await server.listen();
-const browser = await chromium.launch();
-after(async () => { await browser.close(); await server.close(); });
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('santa-beard') });
+after(close);
 const page = await browser.newPage();
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.goto(`${origin}/scripts/asset-item.html`);
 await page.waitForFunction(() => window.__ready === true);
 test('Santa beard is wide, long and full at court, inventory and large preview sizes', async () => {
   const measurements = await page.evaluate(async () => {

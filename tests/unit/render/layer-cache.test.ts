@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bandRect, LayerCache } from '../../../src/render/layer-cache';
-import { makeFakeCtx, type FakeCtx } from './fake-ctx';
+import { makeFakeCtx, type FakeCtx } from '../fx/recording-canvas';
 
 type Args = Parameters<LayerCache['draw']>;
 const draw = (cache: LayerCache, t: FakeCtx, key: Args[1], rect: Args[2], paint: Args[3]) => cache.draw(t.ctx, key, rect, paint, t.transform);

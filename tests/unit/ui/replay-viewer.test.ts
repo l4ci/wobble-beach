@@ -4,6 +4,7 @@ import type { UiContext } from '../../../src/ui/context';
 import type { ReplayViewerUi } from '../../../src/ui/contracts/replay';
 import { backStep } from '../../../src/ui/menu-nav';
 import { replayFixture } from '../../support/replay-fixture';
+import { stubDocument } from './fake-dom';
 
 /** The screen markup as inserted, for structure checks the id-only fake DOM cannot answer. */
 let markup = '';
@@ -29,7 +30,7 @@ function setup() {
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   let visibilityChanged = () => {};
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { visibilityChanged = cb; } observe() {} });
-  vi.stubGlobal('document', { getElementById: get, createElement: node });
+  stubDocument({ getElementById: get, createElement: node });
   vi.stubGlobal('window', { addEventListener: (name: string, fn: Listener) => global.set(name, fn) });
   const { doc } = replayFixture();
   const view = { tick: 900, length: doc.length, playing: true, loading: false, doc };

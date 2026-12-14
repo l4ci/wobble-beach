@@ -28,11 +28,6 @@ export interface RunnerOptions {
   onEvents?: (events: SimEvent[], confirmedTick: number) => void;
   /** Called once, with `lockstep.desyncAt`. */
   onDesync: (tick: number) => void;
-  /**
-   * True once the match is decided: the runner then keeps exchanging frames and checksums tick by tick but no longer
-   * steps the sim, so the final state is compared at the next checkpoint without drawing from `rng`.
-   */
-  frozen?: () => boolean;
   /** True while this side must not sample or run (pause, lost link): nothing is sampled, so the other side waits in the lockstep. */
   held?: () => boolean;
 }
@@ -58,7 +53,7 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
   const diagnostics = createDiagnostics(channel, now, matchId);
   let next = 0;
@@ -86,7 +81,9 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
     reportDesync();
   });
 
-  const isFrozen = (): boolean => match.phase === 'over' || (frozen?.() ?? false);
+  // Once the match is decided the runner keeps exchanging frames and checksums tick by tick but no longer steps the sim,
+  // so the final state is compared at the next checkpoint without drawing from `rng`.
+  const isFrozen = (): boolean => match.phase === 'over';
 
   function confirm(): void {
     while (confirmed < next && lockstep.state !== 'desync' && !held?.()) {

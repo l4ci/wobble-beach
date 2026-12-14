@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 // #676: mouth parts against the expression mouth. Nothing may be drawn twice or hidden.
-const server = await createServer({
-  configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('mouth-parts'), strictPort: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
-await server.listen();
-const browser = await chromium.launch();
-after(async () => { await browser.close(); await server.close(); });
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('mouth-parts') });
+after(close);
 const page = await browser.newPage();
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.goto(`${origin}/scripts/asset-item.html`);
 await page.waitForFunction(() => window.__ready === true);
 
 test('mouth parts combine with every expression without doubling', async () => {
@@ -42,7 +35,7 @@ test('mouth parts combine with every expression without doubling', async () => {
     // The worn part's own `mouth` declaration, as drawFigure passes it (#2253).
     const face = (kind, facing, mouthPart) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), frame(facing, kind), kind, facing === 1 ? 0 : 1, undefined, mouthPart === undefined ? undefined : PARTS[mouthPart]?.mouth);
+      drawFace(cv.getContext('2d'), frame(facing, kind), kind, undefined, mouthPart === undefined ? undefined : PARTS[mouthPart]?.mouth);
       return cv;
     };
     const composed = (kind, facing, id) => {

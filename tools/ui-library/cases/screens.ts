@@ -39,7 +39,13 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
-  if (rewards) showHomeRewards = value => { rewards.tiers = value; menu.render(); };
+  if (rewards) showHomeRewards = value => {
+    rewards.tiers = value;
+    // Like the production economy changed callback, invalidate tiers before repainting the new facts.
+    const profile = model.ctx.session.profile;
+    if (profile) model.ctx.achievementRewards?.load(profile.id, 'reset');
+    menu.render();
+  };
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
@@ -67,7 +73,8 @@ const homeCases: LibraryCase[] = [
       { profile: true, openClaims: true }, [
         { state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' },
         { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '1' },
-        ...['claims-pending', 'claims-unpaid'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
+        // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
+        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
       ]),
     async mount(fixture) { await mountHome(fixture, { profile: true, openClaims: true }, false, false, { tiers: undefined }); },
   },
@@ -472,7 +479,7 @@ const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
   ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
   description: `Two, four and eight players, long names and open rule/input dropdowns on the production board. The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
-  sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
+  sources: [src('tournament-setup.ts', 'mountTournamentSetup / drawTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [

@@ -6,6 +6,7 @@ import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
+import { stubDocument } from './fake-dom';
 
 
 /** Minimal event/element tree for the setup screen, without a browser or canvas. */
@@ -44,7 +45,7 @@ function setupDom() {
       }
     },
   });
-  vi.stubGlobal('document', {
+  stubDocument({
     getElementById: (id: string) => nodes.get(id),
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
     querySelectorAll: () => [],

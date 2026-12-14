@@ -34,7 +34,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   if (env.swing) for (const f of Object.values(frames)) f.swing = env.swing;
   // A sized wobble scales about its foot point, so body, face and every cosmetic follow without knowing the size
   if (k !== 1) { ctx.save(); ctx.translate(b.x, b.y); ctx.scale(k, k); ctx.translate(-b.x, -b.y); }
-  drawFigure(ctx, { g, x: b.x, y: b.y, palette, frames, skin, face: env.face, idx,
+  drawFigure(ctx, { g, x: b.x, y: b.y, palette, frames, skin, face: env.face,
     bodyStyle: { kind: 'shaded', colorEffects: env.colorEffects } });
   if (k !== 1) ctx.restore();
 }

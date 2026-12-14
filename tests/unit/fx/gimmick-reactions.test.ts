@@ -4,6 +4,7 @@ import { reactToLanding, updateGimmicks, type Gimmick } from '../../../src/fx/gi
 import { sceneFx } from '../../../src/fx/scene-fx';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
+import { recordingCanvas } from './recording-canvas';
 
 describe('direct castle reaction', () => {
   it('collapses once through a scene hit and preserves landing cleanup', () => {
@@ -81,16 +82,13 @@ it('starts ship sinking once, stops travel and removes it after 150 ticks', () =
 
 it('paints two clipped sinking ship pieces without changing state', async () => {
   const { drawSeaGimmicks } = await import('../../../src/render/gimmicks');
-  const calls: { name: string; args: number[] }[] = [];
-  const ctx = new Proxy({}, {
-    get: (_target, name) => (...args: number[]) => calls.push({ name: String(name), args }),
-    set: () => true
-  }) as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
+  const calls = methods as { op: string; args: number[] }[];
   const ship: Gimmick = { type: 'cruise', x: 250, y: 446, dir: 1, t: 20, done: false, v: .2, sinking: { elapsed: 60 } };
   const before = JSON.stringify(ship);
   drawSeaGimmicks(ctx, [ship], true);
-  expect(calls.filter(c => c.name === 'rotate')).toHaveLength(2);
-  expect(calls.filter(c => c.name === 'clip')).toHaveLength(3);
+  expect(calls.filter(c => c.op === 'rotate')).toHaveLength(2);
+  expect(calls.filter(c => c.op === 'clip')).toHaveLength(3);
   expect(JSON.stringify(ship)).toBe(before);
 });
 
@@ -221,24 +219,21 @@ it('draws cut halves with a gap at the saved cut and leaves the boat on the wate
     clouds: []
   };
   sceneFx(st, rng, env, p.x, p.y, false);
-  const calls: { name: string; args: number[] }[] = [];
-  const ctx = new Proxy({}, {
-    get: (_target, name) => (...args: number[]) => calls.push({ name: String(name), args }),
-    set: () => true
-  }) as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
+  const calls = methods as { op: string; args: number[] }[];
   drawSkyGimmicks(ctx, [kite], 'black', rng, true);
-  const curves = calls.filter(c => c.name === 'quadraticCurveTo');
+  const curves = calls.filter(c => c.op === 'quadraticCurveTo');
   expect(curves).toHaveLength(2);
   expect(Math.hypot(curves[0].args[2] - p.x, curves[0].args[3] - p.y)).toBeCloseTo(3, 5);
-  const lowerStart = calls.filter(c => c.name === 'moveTo')[1].args;
+  const lowerStart = calls.filter(c => c.op === 'moveTo')[1].args;
   expect(Math.hypot(lowerStart[0] - p.x, lowerStart[1] - p.y)).toBeCloseTo(3, 5);
   for (let i = 0; i < 30; i++)
     updateGimmicks(st, rng, { fx: env.fx, view: { x0: 0, x1: 800, y0: 0 } });
   calls.length = 0;
   const before = JSON.stringify(kite);
   drawKiteBoats(ctx, [kite], true);
-  expect(calls.find(c => c.name === 'translate')?.args[0]).toBeCloseTo(310 + 18);
-  expect(calls.find(c => c.name === 'translate')?.args[1]).toBeGreaterThan(445);
+  expect(calls.find(c => c.op === 'translate')?.args[0]).toBeCloseTo(310 + 18);
+  expect(calls.find(c => c.op === 'translate')?.args[1]).toBeGreaterThan(445);
   expect(JSON.stringify(kite)).toBe(before);
   calls.length = 0;
   drawKiteBoats(ctx, [kite], false);
@@ -248,11 +243,7 @@ it('draws cut halves with a gap at the saved cut and leaves the boat on the wate
 it('preserves every idle kite and cruise canvas command from baseline 181658f', async () => {
   const { createHash } = await import('node:crypto');
   const { drawSkyGimmicks, drawKiteBoats, drawSeaGimmicks } = await import('../../../src/render/gimmicks');
-  const calls: unknown[][] = [];
-  const ctx = new Proxy({}, {
-    get: (_target, name) => (...args: unknown[]) => calls.push([name, ...args]),
-    set: (_target, name, value) => { calls.push([name, value]); return true; }
-  }) as CanvasRenderingContext2D;
+  const { ctx, raw: calls } = recordingCanvas({ keepState: false });
   const rng = { next: () => .5 };
   // Hashes captured from git show 181658f:src/render/gimmicks.ts; full commands include property writes and unrounded coordinates.
   for (const dir of [-1, 1])

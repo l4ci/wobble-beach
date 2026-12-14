@@ -39,6 +39,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * the economy is live for a seated profile (`live`): the match pays nothing. `refusal` names a final server refusal, if any.
    */
   offlineStart?(refusal?: string): void;
+  /** A signed-in bot start has no ticket: keep its current screen and name the refusal or remaining wait. */
+  startRefused?(refusal: string, retryInMs?: number): void;
   /** The server's economy is live for a profile seated in the match that would start now (#1540). Absent: never. */
   live?(): boolean;
   /** A live start waits for its ticket (true) or stopped waiting (false); the host blocks input meanwhile (#1540). */
@@ -59,6 +61,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   partsFailed?(retry: () => void): void;
 }) {
   const { app, game } = d;
+  let unpaidIdentity: number | null = null;
   const announce = (replace = true): void => d.navigation().changed(replace);
   /** `game/session` bumps `matchIdentity` for every new match; a resume, an input conflict or an online no-op leaves it. */
   const tracked = <T>(run: () => T, how: 'new' | 'rematch' = 'new'): T => {
@@ -128,9 +131,19 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   };
   const start = (run: (deps: SessionDeps) => void): void => withView(() => withParts(() => {
     const tickets = d.tickets, answer = tickets ? tickets.start(app.session, seat, () => !!d.live?.()) : null;
-    if (answer?.kind !== 'wait') { run(depsFor(answer)); return; }
-    // `until` never rejects; a rejection would still end the wait and start
-    const after = (): void => run(depsFor(answer.resume()));
+    const proceed = (now: StartNow | null): void => {
+      if (now?.blocked) {
+        const refusal = now.refusal ?? 'verifier-busy';
+        if (now.retryInMs) d.startRefused?.(refusal, now.retryInMs); else d.startRefused?.(refusal);
+        return;
+      }
+      const before = app.session.matchIdentity;
+      run(depsFor(now));
+      if (app.session.matchIdentity !== before) unpaidIdentity = now?.unpaid ? app.session.matchIdentity : null;
+    };
+    if (answer?.kind !== 'wait') { proceed(answer); return; }
+    // `until` never rejects; a rejection still ends the wait and checks admission.
+    const after = (): void => proceed(answer.resume());
     hold(answer.until, after, after, answer.cancel);
   }));
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
@@ -172,6 +185,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
     starting(): boolean { return waiting !== null; },
+    /** Reward suppression belongs only to the match admitted without a ticket. */
+    unpaid(): boolean { return unpaidIdentity === app.session.matchIdentity; },
     /** Drops a waiting start: nothing starts when its ticket arrives (browser back, #1540). */
     cancelStart(): void { endWait(); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */

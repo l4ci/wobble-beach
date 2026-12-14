@@ -4,6 +4,7 @@ import { bodyTransformPoint } from '../../../src/render/skins/body-transform';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 // Independent Canvas matrix recorder: observe drawn world points, not frame fields.
 function points(id: string, f: PartFrame) {
@@ -13,16 +14,15 @@ function points(id: string, f: PartFrame) {
     const [A, B, C, D, E, F] = m;
     m = [A*a+C*b, B*a+D*b, A*c+C*d, B*c+D*d, A*e+C*v+E, B*e+D*v+F];
   };
-  const ctx = new Proxy({}, {
-    get: (_, op: string) => (...args: number[]) => {
+  const { ctx } = recordingCanvas({ keepState: false, onCall: (op, a) => {
+      const args = a as number[];
       if (op === 'save') stack.push([...m]);
       if (op === 'restore') m = stack.pop()!;
       if (op === 'translate') multiply([1, 0, 0, 1, ...args]);
       if (op === 'scale') multiply([args[0], 0, 0, args[1], 0, 0]);
       if (op === 'rotate') { const c = Math.cos(args[0]), s = Math.sin(args[0]); multiply([c, s, -s, c, 0, 0]); }
       if (op === 'arc' || op === 'rect') out.push([m[0]*args[0]+m[2]*args[1]+m[4], m[1]*args[0]+m[3]*args[1]+m[5]]);
-    }, set: () => true,
-  }) as unknown as CanvasRenderingContext2D;
+    } });
   PARTS[id].draw(ctx, f);
   return out;
 }

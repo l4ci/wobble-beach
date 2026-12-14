@@ -6,16 +6,12 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PNG } from 'pngjs';
-import { createServer } from 'vite';
 import { itemImageFilename, itemImageMarkdownPath } from '../../scripts/item-image-paths.mjs';
 import { assetPort } from './asset-port.mjs';
+import { createModuleServer } from '../../scripts/asset-boot.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const server = await createServer({
-  root, configFile: false, logLevel: 'error',
-  server: { middlewareMode: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
+const server = await createModuleServer({ root });
 let items;
 try {
   const { ITEMS } = await server.ssrLoadModule('/src/data/items.ts');

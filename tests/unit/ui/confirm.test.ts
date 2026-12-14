@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmButtons, dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
+import { stubDocument } from './fake-dom';
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -12,7 +13,7 @@ function dom() {
       focus: () => { focused = id; } };
   }
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node(id)); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get });
+  stubDocument({ getElementById: get });
   return { get, focused: () => focused };
 }
 

@@ -25,7 +25,7 @@ function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { t
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selection, isBot: (i: number) => !two && i === 1, twoHumans: () => two },
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', touchLayout: () => ({ fixed: false, autoHide: false }), tiltSensitivity: () => 5,
-    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
+    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo',
     reactionsOn: () => opts.reactionsOn ?? true,
     bindings: () => bindings,
   } as unknown as InputHost;

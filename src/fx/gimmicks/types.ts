@@ -19,6 +19,24 @@ export interface GimmickEnv {
 /** What a kind's tick may touch besides its own gimmick. */
 export interface GimmickStep { st: FxState; rng: Rng; fx: GimmickEnv['fx']; view: GimmickEnv['view'] }
 
+/** One pointer click on the scene, as a kind's `onClick` sees it (world coordinates). */
+export interface GimmickClick {
+  st: FxState;
+  rng: Rng;
+  fx: Pick<FxFlags, 'sea' | 'particles'>;
+  x: number;
+  y: number;
+  /** CSS pixels per world unit, including camera zoom. */
+  scale: number;
+  /** Extra hit margin in world units: wider for touch. */
+  pad: number;
+  touch: boolean;
+  /** Visible world rectangle, when the host knows it. */
+  visibleBounds?: { x0: number; x1: number; y0: number; y1: number };
+  /** True when the click lies closer than `r` to (x, y). */
+  near(x: number, y: number, r: number): boolean;
+}
+
 /** Fields of a fresh gimmick that are already drawn: kind, direction, entry x. */
 export type SpawnBase<K extends GimmickType> = { type: K; dir: number; t: number; x: number; done: boolean };
 
@@ -40,4 +58,8 @@ export interface GimmickDef<K extends GimmickType> {
   speed?(g: GimmickOf<K>): number;
   /** Kind-specific tick after the shared x step and before the off-screen check. */
   advance?(g: GimmickOf<K>, c: GimmickStep): void;
+  /** Hit test and reaction for a click; true takes the click (no later gimmick, cloud or ground effect). Only live gimmicks are asked. */
+  onClick?(g: GimmickOf<K>, c: GimmickClick): boolean;
+  /** Asked only after every other kind's `onClick` missed: thin targets (kite strings) yield to gimmick bodies. */
+  clickAfterBodies?: true;
 }
