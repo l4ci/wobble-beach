@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { drawHudLayer } from '../../../src/render/hud';
-import { setViewTransform, type HudScene } from '../../../src/render/hud';
-import { applyCamera, courtZoomFloor, hudView, setCourtZoom, setFit, view } from '../../../src/render/view';
+import type { HudScene } from '../../../src/render/hud';
+import { applyCamera, courtZoomFloor, hudView, setCourtZoom, setFit, setViewTransform, view } from '../../../src/render/view';
 import { createHud } from '../../../src/game/hud-state';
 import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';

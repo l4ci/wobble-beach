@@ -191,10 +191,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       }
     }
   }
-  /** Achievements with claimable gold (#1406, #1871), capped by the same server tiers as the rows; every menu render reads them again. */
+  /** Achievements with claimable gold (#1406, #1871). Redraws reuse the tiers; account/economy events invalidate them. */
   function renderAchClaims(refresh = true): void {
     const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
-    if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id, 'refresh');
+    if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
     const reply = profile ? ctx.achievementRewards?.tiers(profile.id) : undefined;
     const tiers = reply === undefined ? undefined : reply?.tiers ?? null;
     const n = profile && st && ctx.query.features.progression ? openClaimCount(st, ownedCounts(profile.inventory), tiers) : 0;
@@ -250,7 +250,13 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   });
   // The router also hides panels without rendering them (hide/hideAll); closing the menu hides its container.
   if (ctx.accountNudge) {
-    const visibility = new MutationObserver(() => render());
+    let wasVisible = visible();
+    const visibility = new MutationObserver(() => {
+      const shown = visible();
+      // Geometry probes restore hidden synchronously; class writes can also preserve visibility.
+      if (shown === wasVisible) return;
+      wasVisible = shown; render();
+    });
     visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
     visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
   }

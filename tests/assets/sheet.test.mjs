@@ -1,21 +1,15 @@
 // Native Canvas contract checks for the contact-sheet pipeline; no screenshot tolerance.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
-import { chromium } from '@playwright/test';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 import { PNG } from 'pngjs';
 import { writeSheetResult } from '../../scripts/asset-sheet-report.mjs';
 
-const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: assetPort('sheet'), strictPort: true, hmr: false, watch: null,
-}, optimizeDeps: { noDiscovery: true, entries: [] } });
-let browser;
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('sheet') });
 try {
-  await server.listen();
-  browser = await chromium.launch();
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`);
+  await page.goto(`${origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(async () => {
     const { PARTS } = await import('/src/render/skins/registry.ts');
@@ -93,4 +87,4 @@ try {
   for (const name of ['face', 'weakColor']) assert.equal(writeSheetResult(result.diagnostics[name], `tmp/asset-sheets/fixture-${name}.png`, warningOutput), 1, `${name}: CLI exit 1`);
   assert.ok(!result.roundeyes.issues.some(i => i.messages.some(m => /Mirror/.test(m))), 'round eyes must mirror their actual alpha contour in every expression');
   console.log(JSON.stringify(summary));
-} finally { await browser?.close(); await server.close(); }
+} finally { await close(); }

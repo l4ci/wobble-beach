@@ -263,12 +263,12 @@ describe('stepped', () => {
       const rng = seededRng(LOG.seed);
       const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
       restartMatch(match, cfg, rng);
-      let frozen = false;
       const runner = createRunner({ maxPredictionTicks: 0,
         match, cfg, rng, channel: link.ends[side], lockstep: createLockstep({ side, delay: 2, checksumEvery: 30 }),
-        sampleLocal: () => IDLE, onDesync() {}, frozen: () => frozen,
+        sampleLocal: () => IDLE, onDesync() {},
       });
-      return { runner, freeze: () => { frozen = true; } };
+      // A decided match freezes the runner: it keeps ticking but no longer steps the sim.
+      return { runner, freeze: () => { match.phase = 'over'; } };
     });
     const run = (n: number) => { for (let i = 0; i < n * 4; i++) { link.advance(); for (const p of peers) p.runner.tick(); } };
     run(50);

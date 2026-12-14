@@ -2,21 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 // Real Canvas pixels, separate from the screenshot matrix and its tolerance.
-const server = await createServer({
-  configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('eyes'), strictPort: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
-await server.listen();
-const browser = await chromium.launch();
-after(async () => { await browser.close(); await server.close(); });
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('eyes') });
+after(close);
 const page = await browser.newPage();
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.goto(`${origin}/scripts/asset-item.html`);
 await page.waitForFunction(() => window.__ready === true);
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/standard-faces.json', import.meta.url), 'utf8'));
 const hash = pixels => createHash('sha256').update(Buffer.from(pixels)).digest('hex');
@@ -29,7 +22,7 @@ test('all five unselected faces remain exactly identical to pre-eyes pixels', as
     for (const kind of ['neutral', 'jump', 'smash', 'lost', 'cheer']) for (const facing of [1, -1]) {
       const cv = document.createElement('canvas'); cv.width = cv.height = 96;
       const ctx = cv.getContext('2d');
-      drawFace(ctx, { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Orange, gaze: facing === 1 ? 0 : Math.PI, facing }, kind, facing === 1 ? 0 : 1);
+      drawFace(ctx, { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Orange, gaze: facing === 1 ? 0 : Math.PI, facing }, kind);
       result[`${kind}:${facing}`] = Array.from(ctx.getImageData(0, 0, 96, 96).data);
     }
     return result;
@@ -57,7 +50,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
     const palette = PALETTES.Orange;
     const face = (kind, facing, gaze, eyes) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, facing === 1 ? 0 : 1, eyes);
+      drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, eyes);
       return cv;
     };
     const parts = ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes'];

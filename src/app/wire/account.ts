@@ -199,6 +199,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     const session = () => identity.view.session;
     // The numbers or the connection changed: every screen that shows them or disables a button for them repaints while open.
     const changed = (): void => {
+      // Settlements and claims change server eligibility too. Ordinary menu redraws only reuse these tiers (#2440).
+      if (S.profile) achievementRewards?.load(S.profile.id, 'reset');
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
       for (const screen of [h.profileScreens.inventory, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
       // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.

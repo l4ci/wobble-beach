@@ -21,6 +21,7 @@ const failed = (status: number, why = 'refused'): Promise<IssueOutcome> => Promi
 function setup(over: Partial<TicketIssuer> | null = {}, usable = true) {
   const issuer = over === null ? null : {
     wanted: vi.fn(() => true),
+    retryInMs: () => 0,
     issue: vi.fn(() => issued(ticket(0))),
     join: vi.fn(() => issued(ticket(1))),
     bracket: vi.fn(),

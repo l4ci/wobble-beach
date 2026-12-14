@@ -6,18 +6,23 @@ import { seededRng } from '../../../src/sim/rng';
 import { NET_X, NET_TOP } from '../../../src/config/constants';
 import type { Daytime } from '../../../src/data/daytime';
 import { postKnock, sandCrunch, splash } from '../../../src/audio/sfx';
+import { hitTestBlob, hitTestMenuBall, hitTestSun, sceneHits } from '../../../src/fx/scene';
 
 vi.mock('../../../src/audio/sfx', async importOriginal => ({
   ...await importOriginal<typeof import('../../../src/audio/sfx')>(),
   postKnock: vi.fn(), sandCrunch: vi.fn(), splash: vi.fn(),
 }));
+vi.mock('../../../src/fx/scene', async importOriginal => {
+  const scene = await importOriginal<typeof import('../../../src/fx/scene')>();
+  return { ...scene, sceneHits: vi.fn(scene.sceneHits), hitTestSun: vi.fn(scene.hitTestSun), hitTestMenuBall: vi.fn(scene.hitTestMenuBall), hitTestBlob: vi.fn(scene.hitTestBlob) };
+});
 
 const mk = (over: { profile?: object | null; menuOpen?: boolean; phase?: string; postVisible?: boolean } = {}) => {
   const secret = vi.fn();
   const s = createSceneInteraction({
     view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
     session: { profile: (over.profile === undefined ? {} : over.profile) as never, ballR: 20, daytime: 'noon', purist: false },
-    match: { phase: over.phase ?? 'rally', ball: { x: 100, y: 100 } }, blobs: [], gimmicks: [], clouds: [],
+    match: { phase: over.phase ?? 'rally', ball: { x: 100, y: 100 } }, blobs: [], clouds: [],
     menuOpen: () => over.menuOpen ?? false, secret,
     postVisible: () => over.postVisible ?? true,
   });
@@ -28,8 +33,7 @@ describe('sceneClick', () => {
   it('does not play the hidden home pole sound or count its secret (#1557 AC-1)', () => {
     vi.mocked(postKnock).mockClear();
     const { s, secret } = mk({ phase: 'menu', menuOpen: true, postVisible: false });
-    s.sceneFxAt(NET_X, NET_TOP + 20, true);
-    s.sceneClick(NET_X, NET_TOP + 20);
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
     expect(postKnock).not.toHaveBeenCalled();
     expect(secret).not.toHaveBeenCalled();
   });
@@ -37,22 +41,19 @@ describe('sceneClick', () => {
     vi.mocked(postKnock).mockClear();
     const view = { postVisible: false };
     const { s, secret } = mk(view);
-    s.sceneFxAt(NET_X, NET_TOP + 20, true);
-    s.sceneClick(NET_X, NET_TOP + 20);
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
     expect(postKnock).not.toHaveBeenCalled();
     expect(secret).not.toHaveBeenCalled();
 
     view.postVisible = true;
-    s.sceneFxAt(NET_X, NET_TOP + 20, true);
-    s.sceneClick(NET_X, NET_TOP + 20);
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
     expect(postKnock).toHaveBeenCalledExactlyOnceWith();
     expect(secret).toHaveBeenCalledExactlyOnceWith('post');
   });
   it('still plays a visible pole sound behind an open menu without counting a secret (#1557 AC-2)', () => {
     vi.mocked(postKnock).mockClear();
     const { s, secret } = mk({ phase: 'menu', menuOpen: true });
-    s.sceneFxAt(NET_X, NET_TOP + 20, true);
-    s.sceneClick(NET_X, NET_TOP + 20);
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
     expect(postKnock).toHaveBeenCalledExactlyOnceWith();
     expect(secret).not.toHaveBeenCalled();
   });
@@ -61,35 +62,66 @@ describe('sceneClick', () => {
     const session = { profile: {} as never, ballR: 20, daytime: 'dusk' as Daytime, purist: true };
     const scene = createSceneInteraction({
       view: { ox: 10, oy: 20, s: 2, y0: -100 }, fx: { sun: true } as never, fxState, rng: seededRng(1), session,
-      match: { phase: 'play', ball: { x: 100, y: 100 } }, blobs: [], gimmicks: [], clouds: [], menuOpen: () => false, secret,
+      match: { phase: 'play', ball: { x: 100, y: 100 } }, blobs: [], clouds: [], menuOpen: () => false, secret,
     });
     // Noon sun is at world (660, 25) with this camera; dusk sun remains down at (690, 420).
-    scene.sceneClick(1330, 70);
+    scene.sceneClick(1330, 70, { ground: false });
     expect(secret).toHaveBeenCalledWith('sun');
     for (const daytime of ['dusk', 'night'] as const) {
       session.daytime = daytime; fxState.sunFlash = 0;
-      secret.mockClear(); scene.sceneClick(1330, 70);
+      secret.mockClear(); scene.sceneClick(1330, 70, { ground: false });
       expect(secret).toHaveBeenCalledWith('sun');
-      scene.sceneFxAt(1330, 70, false);
       expect(fxState.sunFlash).toBe(30);
     }
     session.purist = false; fxState.sunFlash = 0;
-    scene.sceneFxAt(1330, 70, false);
+    secret.mockClear(); scene.sceneClick(1330, 70, { ground: false });
     expect(fxState.sunFlash).toBe(0);
+    expect(secret).toHaveBeenCalledWith('sun');   // legacy: the secret still counts the old sun spot at night
     session.daytime = 'dusk'; secret.mockClear();
-    scene.sceneClick(1390, 860);
+    scene.sceneClick(1390, 860, { ground: false });
     expect(secret).toHaveBeenCalledWith('sun');
-    scene.sceneFxAt(1390, 860, false);
     expect(fxState.sunFlash).toBe(30);
+  });
+  it('one click runs one scene hit test for its secret and its effect (#2225)', () => {
+    vi.mocked(postKnock).mockClear();
+    const { s, secret } = mk();
+    vi.mocked(sceneHits).mockClear();
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
+    expect(sceneHits).toHaveBeenCalledOnce();
+    expect(secret).toHaveBeenCalledExactlyOnceWith('post');
+    expect(postKnock).toHaveBeenCalledExactlyOnceWith();
+  });
+  it('the night sun secret and the menu reroll take no extra hit test (#2225 AC-2)', () => {
+    const fxState = createFxState(), secret = vi.fn(), rerollPicks = vi.fn(() => true);
+    const scene = createSceneInteraction({
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: true } as never, fxState, rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'night', purist: false },
+      match: { phase: 'play', ball: { x: 0, y: 0 } }, blobs: [], clouds: [], menuOpen: () => false, secret,
+    });
+    for (const f of [sceneHits, hitTestSun, hitTestMenuBall, hitTestBlob]) vi.mocked(f).mockClear();
+    scene.sceneClick(660, 110, { ground: false });
+    expect(secret).toHaveBeenCalledExactlyOnceWith('sun');
+    expect(fxState.sunFlash).toBe(0);
+    expect(sceneHits).toHaveBeenCalledOnce(); expect(hitTestSun).not.toHaveBeenCalled();   // only inside the one pass (module-internal calls bypass the spy)
+    const menu = createSceneInteraction({
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false },
+      match: { phase: 'menu', ball: { x: 0, y: 0 } }, blobs: [{ x: 300, y: 400 }], clouds: [],
+      menuOpen: () => true, secret, menuBallAt: () => ({ ball: { x: 100, y: 350 } }), rerollPicks,
+    });
+    for (const f of [sceneHits, hitTestSun, hitTestMenuBall, hitTestBlob]) vi.mocked(f).mockClear();
+    menu.sceneClick(400, 400 - 31, { ground: true, menu: true });
+    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
+    expect(sceneHits).toHaveBeenCalledOnce(); expect(hitTestMenuBall).not.toHaveBeenCalled(); expect(hitTestBlob).not.toHaveBeenCalled();
   });
   it('a click on the net post counts the secret "post"', () => {
     const { s, secret } = mk();
-    s.sceneClick(NET_X, NET_TOP + 20);
+    s.sceneClick(NET_X, NET_TOP + 20, { ground: true });
     expect(secret).toHaveBeenCalledWith('post');
   });
   it('a dead ball counts as "deadball"', () => {
     const { s, secret } = mk({ phase: 'point' });
-    s.sceneClick(100, 100);
+    s.sceneClick(100, 100, { ground: true });
     expect(secret).toHaveBeenCalledWith('deadball');
   });
   it.each([
@@ -98,7 +130,7 @@ describe('sceneClick', () => {
     ['no hit', {}, 5],
   ])('%s does nothing', (_n, o, x) => {
     const { s, secret } = mk(o);
-    s.sceneClick(x, NET_TOP + 20);
+    s.sceneClick(x, NET_TOP + 20, { ground: true });
     expect(secret).not.toHaveBeenCalled();
   });
 });
@@ -198,49 +230,49 @@ describe('painted kite string interaction', () => {
     const scene = createSceneInteraction({ view,
       fx: { gimmicks: true, particles: false, sea: true, sun: false, clouds: false, shadows: false, fps: false },
       fxState, rng: seededRng(9), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
-      match: { phase: 'menu', ball: { x: 50, y: 50 } }, blobs: [], gimmicks: fxState.gimmicks,
+      match: { phase: 'menu', ball: { x: 50, y: 50 } }, blobs: [],
       clouds: [], menuOpen: () => true, secret,
     });
     // Independently evaluated B(.5) for (590,130), (500,310), (400,438).
     const cx = view.ox + 497.5 * view.s + 9, cy = view.oy + 297 * view.s;
-    scene.sceneFxAt(cx, cy, true, 'mouse');
+    scene.sceneClick(cx, cy, { ground: true, pointerType: 'mouse' });
     expect(kite).not.toHaveProperty('cut');
-    scene.sceneFxAt(cx, cy, true, 'touch');
+    scene.sceneClick(cx, cy, { ground: true, pointerType: 'touch' });
     expect(kite).toHaveProperty('cut');
     expect(secret).not.toHaveBeenCalled();
     setFit(800, 600, 1);
   });
 });
 
-describe('menuSceneClick (#577)', () => {
+describe('menu sceneClick (#577)', () => {
   const mkMenu = (placement: { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined) => {
     const rerollPicks = vi.fn(() => true);
     const s = createSceneInteraction({
       view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
       session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false },
-      match: { phase: 'menu', ball: { x: 0, y: 0 } }, blobs: [{ x: 300, y: 400 }], gimmicks: [], clouds: [],
+      match: { phase: 'menu', ball: { x: 0, y: 0 } }, blobs: [{ x: 300, y: 400 }], clouds: [],
       menuOpen: () => true, secret: vi.fn(), menuBallAt: () => placement, rerollPicks,
     });
     return { s, rerollPicks };
   };
   it('rerolls the ball when the menu ball is hit, in the ball placement transform', () => {
     const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 }, transform: { s: 2, ox: 10, oy: 20 } });
-    s.menuSceneClick(10 + 100 * 2, 20 + 350 * 2);
+    s.sceneClick(10 + 100 * 2, 20 + 350 * 2, { ground: true, menu: true });
     expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['ball']);
   });
   it('rerolls the colour when blob 0 is hit, where the home shows it: in the middle of the field (#1126)', () => {
     const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 } });
-    s.menuSceneClick(400, 400 - 31);
+    s.sceneClick(400, 400 - 31, { ground: true, menu: true });
     expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
   });
   it('does not hit the sim position of blob 0 while the home draws it in the middle', () => {
     const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 } });
-    s.menuSceneClick(300, 400 - 31);
+    s.sceneClick(300, 400 - 31, { ground: true, menu: true });
     expect(rerollPicks).not.toHaveBeenCalled();
   });
   it('does nothing on empty sand or when the menu shows no ball', () => {
-    const a = mkMenu({ ball: { x: 100, y: 350 } }); a.s.menuSceneClick(700, 100);
-    const b = mkMenu(undefined); b.s.menuSceneClick(100, 350);
+    const a = mkMenu({ ball: { x: 100, y: 350 } }); a.s.sceneClick(700, 100, { ground: true, menu: true });
+    const b = mkMenu(undefined); b.s.sceneClick(100, 350, { ground: true, menu: true });
     expect(a.rerollPicks).not.toHaveBeenCalled(); expect(b.rerollPicks).not.toHaveBeenCalled();
   });
 });
@@ -257,11 +289,11 @@ describe('home scene ground occlusion (#1574)', () => {
       fx: { sun: false, sea: true, particles: true, gimmicks: false, clouds: false, shadows: false, fps: false },
       fxState, rng: seededRng(1), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
       match: { get phase() { return state.phase; }, ball: { x: 650, y: 490 } },
-      blobs: [{ x: 200, y: 500 }, { x: 600, y: 500 }], gimmicks: [], clouds: [],
+      blobs: [{ x: 200, y: 500 }, { x: 600, y: 500 }], clouds: [],
       menuOpen: () => state.phase === 'menu', secret: vi.fn(), postVisible: () => !state.home,
       menuBallAt: () => state.home ? placement : undefined,
     });
-    const click = (x: number, y: number) => scene.sceneFxAt(view.ox + x * view.s, view.oy + y * view.s, true);
+    const click = (x: number, y: number) => scene.sceneClick(view.ox + x * view.s, view.oy + y * view.s, { ground: true });
     return { scene, click, fxState, state, placement, view };
   };
   it.each([1, 1.8, 2.4])('blocks water and sand behind the drawn home wobble at camera scale %s', s => {
@@ -274,8 +306,8 @@ describe('home scene ground occlusion (#1574)', () => {
   });
   it('blocks the menu ball through its own transform and follows live placement', () => {
     const f = fixture();
-    const clickBall = () => f.scene.sceneFxAt(f.placement.transform.ox + f.placement.ball.x * f.placement.transform.s,
-      f.placement.transform.oy + f.placement.ball.y * f.placement.transform.s, true);
+    const clickBall = () => f.scene.sceneClick(f.placement.transform.ox + f.placement.ball.x * f.placement.transform.s,
+      f.placement.transform.oy + f.placement.ball.y * f.placement.transform.s, { ground: true });
     // Put the painted ball over sand in the camera's coordinates.
     f.placement.transform.oy = f.view.oy + 490 * f.view.s - f.placement.ball.y * f.placement.transform.s;
     clickBall();
@@ -290,9 +322,9 @@ describe('home scene ground occlusion (#1574)', () => {
     const x = t.ox + f.placement.ball.x * t.s, y = f.view.oy + 490 * f.view.s;
     t.oy = y - f.placement.ball.y * t.s;
     // Painted radius is 19.6 CSS px; the existing halo ends at 25.2 CSS px.
-    f.scene.sceneFxAt(x + 19, y, true);
+    f.scene.sceneClick(x + 19, y, { ground: true });
     expect(f.fxState.particles).toEqual([]); expect(sandCrunch).not.toHaveBeenCalled();
-    f.scene.sceneFxAt(x + 26, y, true);
+    f.scene.sceneClick(x + 26, y, { ground: true });
     expect(sandCrunch).toHaveBeenCalledExactlyOnceWith();
     expect(f.fxState.particles.length).toBeGreaterThan(0);
   });

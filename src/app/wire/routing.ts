@@ -66,7 +66,7 @@ interface RoutingInputs {
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
 export function buildRouting(h: RoutingInputs): RoutingGroup {
-  const { app, S, canvas, devs, fx, fxState, match, blobs, gimmicks, CLOUDS } = h.core.host;
+  const { app, S, canvas, devs, fx, fxState, match, blobs, CLOUDS } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { profileAt, secret, refreshProfileButton, rerollRandomPicks } = h.core.profiles;
   // Read by onShow but built later: an early access throws instead of silently doing nothing.
@@ -98,7 +98,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   router.onShow = id => onShow(callbacks, id);
   router.transition = withPanelClose;
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion, home: homeCamera.target });
-  const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
+  const scene = createSceneInteraction({ view, fx, fxState, rng: h.match.fxRng, session: S, match, blobs, clouds: CLOUDS, menuOpen: () => h.menu.menu.menuOpen(), secret,
     postVisible: () => !(match.phase === 'menu' && router.visible() === 'm-step1'),
     netTop: () => match.phase === 'menu' ? NET_TOP : netTop(ruleInputs(S)),
     menuBallAt: () => menuBallVisible(match.phase, router.visible()) ? menuSceneLayout.ball('m-step1', HOME_BLOB_X) : undefined, rerollPicks: rerollRandomPicks });

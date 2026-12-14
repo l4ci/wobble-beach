@@ -1,22 +1,17 @@
 // Real silhouette intersections and painted cloth, independent of the edge solver (#323).
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'vite';
-import { chromium } from '@playwright/test';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 const capture = process.argv.includes('--capture-base');
 const pixelReference = process.argv.find(arg => arg.startsWith('--match-wrap-pixels='))?.slice('--match-wrap-pixels='.length);
 const hashWrapPixels = process.argv.includes('--hash-wrap-pixels') || Boolean(pixelReference);
 const report = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
 const fixture = new URL('../fixtures/wrap-edges-before.json', import.meta.url);
-const server = await createServer({ configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null,
-}, optimizeDeps: { noDiscovery: true, entries: [] } });
-const browser = await chromium.launch();
+const { browser, origin, close } = await bootAssetBrowser();
 try {
-  await server.listen();
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.goto(`${origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async hashWrapPixels => {
     const { ITEMS } = await import('/src/data/items.ts');
@@ -112,4 +107,4 @@ try {
     assert.deepEqual(result.badAnchors, [], 'anchors must straddle the actual Canvas body boundary');
     assert.equal(result.anchorCount, 2, 'body exposes left/right silhouette edge anchors');
   }
-} finally { await browser.close(); await server.close(); }
+} finally { await close(); }
