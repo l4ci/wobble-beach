@@ -94,6 +94,26 @@ export interface DebugApi {
   quests?: Pick<Quests['quests'], 'replace' | 'activate' | 'claim'>;
 }
 
+/** What the core contributes to the hook; the members read `core` on each call, not once at install. */
+export interface DebugCore {
+  host: { repo: Pick<SaveRepository, 'saveStats'> };
+  profiles: Pick<ProfileService, 'recordProfileGame'>;
+  quests: { quests: Pick<Quests['quests'], 'replace' | 'activate' | 'claim'> };
+}
+
+/** The named members wiring attaches once the core is built (`debug.attach`); the hook never carries the core itself. */
+export function coreDebugMembers(core: DebugCore): Pick<DebugApi, 'saveStats' | 'recordProfileGame' | 'quests'> {
+  return {
+    saveStats: (id, stats) => core.host.repo.saveStats(id, stats),
+    recordProfileGame: (winIdx, stats) => core.profiles.recordProfileGame(winIdx, stats),
+    quests: {
+      replace: () => core.quests.quests.replace(),
+      activate: (...args) => core.quests.quests.activate(...args),
+      claim: (...args) => core.quests.quests.claim(...args),
+    },
+  };
+}
+
 export function createDebugApi(
   session: Session,
   setBuild: (id: string | null) => void = () => {},

@@ -3,7 +3,7 @@ import { createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
 import { createDebugSession } from '../debug-session';
-import { createDebugApi } from '../debug-hook';
+import { coreDebugMembers, createDebugApi } from '../debug-hook';
 import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
 import { createLocalTickets } from '../local-tickets';
 import { podiumClaim } from '../tournament-podium';
@@ -216,15 +216,5 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
     spawnGimmick(fxState, mathRng, { fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
-  const { core } = h;
-  debug.attach({
-    // Reads the core on each call, not once at install.
-    saveStats: (id, stats) => core.host.repo.saveStats(id, stats),
-    recordProfileGame: (winIdx, stats) => core.profiles.recordProfileGame(winIdx, stats),
-    quests: {
-      replace: () => core.quests.quests.replace(),
-      activate: (...args) => core.quests.quests.activate(...args),
-      claim: (...args) => core.quests.quests.claim(...args),
-    },
-  });
+  debug.attach(coreDebugMembers(h.core));
 }
