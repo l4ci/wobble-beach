@@ -114,8 +114,8 @@ const HTML = boardHtml({
       <p class="onote" id="oe-note" hidden></p>
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
       <div class="rating" id="oe-rating" hidden></div>
-      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>
-      <div class="awards"></div>`,
+      <div class="awards"></div>
+      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>`,
   foot: `<button type="button" class="btn primary" id="oe-rematch"></button>
       <button type="button" class="btn primary" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
       <div class="left"><button type="button" class="btn" id="oe-leave" data-i18n="online.end.leave"></button></div>`,
