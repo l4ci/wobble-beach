@@ -104,12 +104,16 @@ Before acting on work that touches a topic listed in `## Project Knowledge`, `##
 
 Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches these topics:
 
-- Build & Tooling
+- Build & Tooling: Generated files and builds
+- Build & Tooling: Lint, types and module resolution
+- Build & Tooling: Worktrees, ports and environment
 - Glossary
 - Rounds: Gates & review: Reviews
 - Rounds: Gates & review: Landing and PR bodies
 - Rounds: Gates & review: Gate runs and proof
-- Rounds: Orchestration
+- Rounds: Orchestration: Planning and assignment
+- Rounds: Orchestration: Worker relays and panes
+- Rounds: Orchestration: Landing, wind-down and waits
 - UI & CSS: Layout and CSS specificity
 - UI & CSS: Text and fonts
 - UI & CSS: Help tips, panels and data reads
@@ -128,10 +132,14 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Storage & Sync: Quests
 - Storage & Sync: Save schema and local writes
 - Storage & Sync: Account sync and identity
-- Testing: Running the suites
-- Testing: Browser spec traps: Timing and load
+- Testing: Running the suites: Targeted runs and coverage
+- Testing: Running the suites: Ports, builds and leftover processes
+- Testing: Running the suites: Test code, databases and flakes
+- Testing: Browser spec traps: Timing and load: Boot, clocks and load
+- Testing: Browser spec traps: Timing and load: Animations and focus
 - Testing: Browser spec traps: Accounts and live harness
-- Testing: Browser spec traps: Input and assertions
+- Testing: Browser spec traps: Input and assertions: Pointer and dropdown input
+- Testing: Browser spec traps: Input and assertions: Fixtures and assertions
 - Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks
 - Testing: Fixtures & catalog cases: Frame and spec harness: Frames and measuring
 - Testing: Fixtures & catalog cases: Fixture data and content
