@@ -3,11 +3,11 @@ import type { AccountSession } from '../ui/contracts/account';
 import type { BoardCountryLockedRejection, BoardView } from '../ui/contracts/board';
 import type { Profile } from '../config/types';
 import { profileLook } from '../profile/model';
-import type { AccountRequests } from './account-request';
+import type { AccountReply, AccountRequests } from './account-request';
 
 export interface BoardEntryDeps {
-  /** Sends the entry routes with the account's session and device secret. */
-  api: AccountRequests;
+  /** Sends the entry routes with the account's session and device secret; null without an account API (no session either). */
+  api: AccountRequests | null;
   session(): AccountSession | null;
   /** The account the local collection belongs to (`accountCloud.view.scope`); the entry is only published once it is the signed-in account. */
   scope(): string | null;
@@ -74,7 +74,8 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
     && (JSON.stringify(confirmed.look ?? null) === lookKey(b) || publishedLook === lookKey(b));
 
   async function call(route: { method: string; path: string }, body?: unknown): Promise<BoardEntry> {
-    const r = await deps.api.send(route, { body, errorBody: route === ROUTES.boardEntryWrite });
+    // Without an account API there is no session, which the adapter would answer `signed-out` as well.
+    const r: AccountReply = deps.api ? await deps.api.send(route, { body, errorBody: route === ROUTES.boardEntryWrite }) : { kind: 'signed-out' };
     if (r.kind === 'signed-out') throw new Error('no account device');
     if (r.kind === 'failed' && r.status === 409 && isBoardCountryLocked(r.body)) throw new BoardCountryLockedError(r.body.countryChangeAt);
     if (r.kind !== 'ok') throw new BoardRequestError(r.status);
