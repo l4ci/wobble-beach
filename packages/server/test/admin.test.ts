@@ -13,8 +13,8 @@ async function fixture(visits?: VisitStore, sessionLimit = '100') {
   let time=Date.UTC(2026,10,3);let ready=true;
   const { store, auth } = memoryWorld();
   const policy=loadAuthPolicy({AUTH_SESSION_PER_IP:'100',AUTH_SESSION_PER_SESSION:sessionLimit});
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,now:()=>time,auth:{store:auth,policy}});
-  apps.push(app);
+  const build=async()=>{const app=await buildApp({store,hashSecret:hash,newSecret:()=> 'unused',cloudReady:()=>ready,visits: visits ? { store: visits } : undefined,now:()=>time,auth:{store:auth,policy}});apps.push(app);return app;};
+  const app=await build();
   async function login(email:string,admin=false) {
     const token=email+':link';const secret=email+':session';
     await auth.issue({hash:token,email,accountId:null,expiresAt:time+10000,requestHash:'r'},time);
@@ -26,7 +26,7 @@ async function fixture(visits?: VisitStore, sessionLimit = '100') {
     }
     return {cookie:`wobble_session=${secret}`,accountId:account.accountId};
   }
-  return {app,store,auth,login,now:()=>time,advance:(n:number)=>{time+=n;},ready:(value:boolean)=>{ready=value;}};
+  return {app,store,auth,login,build,now:()=>time,advance:(n:number)=>{time+=n;},ready:(value:boolean)=>{ready=value;}};
 }
 describe('224 authorized aggregates',()=>{
   it('serves aggregate counts only to a live admin, without caching private responses',async()=>{
@@ -73,8 +73,8 @@ it('949 returns current visitors and rolling visit/event totals through the guar
   expect(tracking).toMatchObject({
     coverage: 'recorded', live: { windowSeconds: 60, visitors: 1, matches: { total: 1, solo: 1, tournament: 0, online: 0 } },
     periods: [
-      { days: 7, visits: 1, referrers: [{ host: 'search.example', visits: 1 }], matches: { solo: 1 }, registrations: 0 },
-      { days: 30, visits: 1, matches: { solo: 1 }, registrations: 0 },
+      { days: 7, visits: 1, referrers: [{ host: 'search.example', visits: 1 }], matches: { solo: 1 }, registrations: 1 },
+      { days: 30, visits: 1, matches: { solo: 1 }, registrations: 1 },
     ],
   });
 });
@@ -186,4 +186,23 @@ it('2374 exposes published account names only to a confirmed admin without priva
     expect(denied.statusCode).toBe(cookie ? 403 : 401);
     expect(denied.body).not.toContain('Published Ada');
   }
+});
+
+it('2488 counts a registration at first activation, with no client message, and agrees with new accounts', async () => {
+  const DAY = 86_400_000, visits = memoryVisitStore(), f = await fixture(visits);
+  // Every login path (link confirm and code) activates through `auth.store.redeem`, the one shared point used here.
+  await f.login('early@example.com');
+  f.advance(10 * DAY);
+  await f.login('player@example.com'); await f.login('player@example.com'); // a second sign-in is no registration
+  // A client `registered` event without an activation is visit context only, never a registration.
+  await visits.persist({ visits: [{ id: 'v', startedAt: f.now(), referrerHost: null, landingPath: '/' }], seen: [], events: [{ visitId: 'v', seq: 1, at: f.now(), kind: 'registered', mode: null }] });
+  const admin = await f.login('admin@example.com', true);
+  // A restart between the activation and any client message: a new app over the same stores, no `/visit` call at all.
+  await f.app.close(); const app = await f.build();
+  const body = (await app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } })).json();
+  const period = (days: number) => body.tracking.periods.find((p: { days: number }) => p.days === days).registrations;
+  console.info('2488 measurement', JSON.stringify({ new7Days: body.accounts.new7Days, registrations7: period(7), new30Days: body.accounts.new30Days, registrations30: period(30) }));
+  expect(body.accounts).toMatchObject({ new7Days: 2, new30Days: 3 });
+  expect([period(7), period(30)]).toEqual([2, 3]);
+  expect(body.tracking.daily.days.map((d: { registrations: number }) => d.registrations)).toEqual(body.growth.days.map((d: { accounts: number }) => d.accounts));
 });
