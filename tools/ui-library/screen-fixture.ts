@@ -13,8 +13,13 @@ import { ownedCounts } from '../../src/data/achievements';
 import { achTiers, claimAchievement } from '../../src/profile/achievements';
 import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { settingsFixture } from './fixtures';
-import type { FixtureContext } from './types';
+import type { EconomyPorts } from '../../src/ui/contracts/economy';
+import type { WeeklyEventPorts } from '../../src/ui/contracts/weekly-event';
+import type { CareerPorts } from '../../src/ui/screens/career-model';
+import type { SessionView } from '../../src/ui/context';
+import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { adminPorts, idleAdminView, settingsFixture } from './fixtures';
+import type { FixtureContext, Mutable } from './types';
 
 export interface ScreenOptions {
   profile?: boolean;
@@ -71,7 +76,30 @@ export const demoStats = (gold: number, xp = 1450): ProfileStats => ({
   shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, goldEarned: gold, xp,
 });
 
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+export { adminPorts };
+
+/** All four economy ports, as production wires them; `offline` defaults to the active profile's `offline` mode (the toolbar's fallback). */
+export function economyPorts(session: Pick<SessionView, 'profile'>, ports: Partial<EconomyPorts> = {}): Required<EconomyPorts> {
+  const mode = ports.mode ?? ((): 'local' => 'local');
+  return {
+    shown: ports.shown ?? (() => null), mode, busy: ports.busy ?? (() => false),
+    offline: ports.offline ?? (() => { const p = session.profile; return !!p && mode(p.id) === 'offline'; }),
+  };
+}
+
+/** The weekly event port over a fixture clock; the starts emit `event.bot` (`{ event, level }`), `event.quick` and `event.host`. */
+export function weeklyEventPorts(fixture: FixtureContext, now: () => number, checkOnline: () => Promise<WeeklyEventDescriptor> = () => Promise.resolve(weeklyEventAt(now()))): WeeklyEventPorts {
+  return {
+    now, checkOnline,
+    startBot: (event, level) => fixture.emit({ name: 'event.bot', value: { event, level } }),
+    quick: event => fixture.emit({ name: 'event.quick', value: event }), host: event => fixture.emit({ name: 'event.host', value: event }),
+  };
+}
+
+/** The career port: `start` emits `career.start` with the opponent id, `open` emits `career.open` with its origin. */
+export function careerPorts(fixture: FixtureContext): CareerPorts {
+  return { start: id => fixture.emit({ name: 'career.start', value: id }), open: from => fixture.emit({ name: 'career.open', value: from }) };
+}
 
 /** Marks every reached tier as claimed (#1406), so a case without `openClaims` shows neither claim buttons nor a badge. */
 export function settleClaims(stats: ProfileStats, profile: Profile): void {
@@ -94,7 +122,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
-  if (profile && options.economy) { const live = options.economy; ctx.economy = { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }; }
+  if (profile && options.economy) { const live = options.economy; ctx.economy = economyPorts(session, { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }); }
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
@@ -109,18 +137,20 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     showQuests: event('quests.show'), showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'),
     openInventory: event('inventory.open'), openWardrobe: event('wardrobe.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
-    resumeGame: event('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
+    resumeGame: () => emit('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
+    newGame: () => emit('match.newGame'), newRound: () => emit('round.new'), exitToMenu: () => emit('match.exitToMenu'), leaveTournament: () => emit('tournament.leave'),
     applyModeDefaults: () => emit('mode.pick', session.mode),
-    buyItem: (id: string): boolean => {
-      const p = session.profile, st = p ? session.stats[p.id] : null;
-      emit('profile.buy', id);
-      return !!p && !!st && !p.inventory.includes(id) && st.gold > 0;
-    },
   });
   // Production always supplies the canonical sets list and purchase/equipment ports.
-  const [{ COSMETIC_SETS }, { buySet, setBuyStatus }, { equipSet }] = await Promise.all([
+  const [{ COSMETIC_SETS }, { buy, buyStatus, buySet, setBuyStatus }, { equipSet }] = await Promise.all([
     import('../../src/data/cosmetic-sets'), import('../../src/profile/shop'), import('../../src/profile/inventory'),
   ]);
+  // The real shop rule on the fixture profile, like the set purchase below.
+  actions.buyItem = id => {
+    const p = session.profile, stats = p && session.stats[p.id], seasons = ctx.query.itemSeasons?.() ?? [];
+    if (!p || !stats || buyStatus(p, stats, id, seasons).kind !== 'buyable') return false;
+    buy(p, stats, id, seasons); emit('profile.buy', id); return true;
+  };
   ctx.sets = { list: COSMETIC_SETS, buySet(id) {
     const p = session.profile, stats = p && session.stats[p.id];
     const set = COSMETIC_SETS.find(set => set.id === id), seasons = ctx.query.itemSeasons?.() ?? [];
@@ -216,9 +246,9 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
-    ctx.weeklyEvent = { now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)), startBot: () => {}, quick: () => {}, host: () => {} };
+    ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
   }
-  if (options.admin) ctx.admin = { view: { allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, open: () => emit('admin.open') };
+  if (options.admin) ctx.admin = adminPorts(fixture, idleAdminView());
   return model;
 }
 

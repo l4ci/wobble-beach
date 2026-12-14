@@ -5,7 +5,7 @@ import { ruleChanges } from '../../../src/ui/components/rule-pills';
 import { caseDecls, decl } from './career.decl';
 export { order } from './career.decl';
 import type { LibraryCase } from '../types';
-import { screenModel } from '../screen-fixture';
+import { careerPorts, screenModel } from '../screen-fixture';
 
 /** The step of each state: a fresh career, the middle of league 2, league 1 done, every opponent beaten. */
 const STEP: Readonly<Record<string, number>> = { fresh: 0, 'mid-league': 7, 'league-complete': 5, complete: CAREER_LENGTH };
@@ -39,7 +39,7 @@ export const catalogCases: LibraryCase[] = caseDecls.map(({ id, states: [state] 
       const [{ mountCareer }, model] = await Promise.all([import('../../../src/ui/screens/career'), screenModel(fixture, { profile: true })]);
       const p = model.ctx.session.profile!;
       model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, ...(step ? { careerStep: step } : {}) };
-      model.ctx.career = { start: opponentId => fixture.emit({ name: 'career.start', value: opponentId }), open: () => fixture.emit({ name: 'career.open', value: null }) };
+      model.ctx.career = careerPorts(fixture);
       const handle = mountCareer(document.getElementById('cardwrap')!, model.ctx);
       model.ctx.router.register(handle.def, handle.el);
       handle.open();

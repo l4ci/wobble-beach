@@ -3,22 +3,20 @@ import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, I
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
-import { referralDate } from '../../../src/ui/screens/referral';
+import { referralDate, referralRewardToast } from '../../../src/ui/screens/referral';
 import { itemLabel } from '../../../src/ui/item-label';
 import type { InventoryTab } from '../../../src/ui/contracts/inventory';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './profile.decl';
-import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, Mutable, StateExpectation } from '../types';
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
-import { screenModel, type ScreenOptions } from '../screen-fixture';
+import { economyPorts, screenModel, type ScreenOptions } from '../screen-fixture';
+import { cardRoot, mountHomeMenu, PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
 
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
-const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Profile
 async function mountProfileHandle(fixture: FixtureContext, tab: 'settings' | 'account' | 'invite', options: ScreenOptions = {}) {
@@ -39,7 +37,6 @@ const profileObligations = ['The setup, tournament and paused origins of the pro
 const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
 /** The mounted friend-requests case (#2326): its friends view (the fixture port returns it) and the board group's render. */
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 let friendRequests: { view: Mutable<FriendsView>; render(): void } | null = null;
 
 // The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
@@ -183,7 +180,7 @@ const inviteCases: LibraryCase[] = [
     { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 5 }) },
     { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-item') },
   ], async fixture => {
-    const [{ toast }, { referralRewardToast }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/screens/referral')]);
+    const { toast } = await import('../../../src/ui/components/toast');
     const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', referral: inviteView([INVITE_ROWS.paid]) });
     toast(referralRewardToast(5, () => { fixture.emit({ name: 'referrals.open' }); profile.reopen('invite'); }, () => true));
   }),
@@ -253,16 +250,12 @@ const wardrobeNew: LibraryCase = {
     { state: 'worn', selector: '#inv-grid .inv-tile.on:has([data-part="shellnecklace"])', act: () => { click('#inv-grid [data-part="shellnecklace"]'); click('#inv-buy'); } },
   ],
   async mount(fixture) {
-    const [{ mountInventory }, { buy, buyStatus }, { equip }, model] = await Promise.all([
-      import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
+    const [{ mountInventory }, { equip }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'shellnecklace'], skinParts: [], gold: 500 }),
     ]);
-    const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
+    const p = model.ctx.session.profile!;
     const screen = mountInventory(cardRoot(), { ...model.ctx,
-      actions: { ...model.ctx.actions, buyItem(id) {
-        if (buyStatus(p, stats, id).kind !== 'buyable') return false;
-        buy(p, stats, id); fixture.emit({ name: 'profile.buy', value: id }); return true;
-      } },
       profileActions: { ...model.ctx.profileActions, equip(id) { p.skin = equip(p, id); fixture.emit({ name: 'profile.equip', value: id }); } },
     });
     model.ctx.router.register(screen.def, screen.el);
@@ -271,35 +264,23 @@ const wardrobeNew: LibraryCase = {
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
 async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
-  const [{ mountInventory }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }, model] = await Promise.all([
-    import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
+  const [{ mountInventory }, { equip, equipBall }, { colorOfItem }, model] = await Promise.all([
+    import('../../../src/ui/screens/inventory'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
     screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
+  // The default buy and set ports read the seasons from the model's query.
+  Object.assign(model.ctx.query, { itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 });
+  const { live } = options;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
-    ...options.live ? { economy: { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => options.live!.mode, busy: () => options.live!.busy ?? false } } : {},
-    query: { ...model.ctx.query, itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 },
-    actions: { ...model.ctx.actions, buyItem(id) {
-      if (buyStatus(p, stats, id, options.seasons).kind !== 'buyable') return false;
-      buy(p, stats, id, options.seasons); fixture.emit({ name: 'profile.buy', value: id }); return true;
-    } },
+    ...live ? { economy: economyPorts(model.ctx.session, { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } : {},
     profileActions: { ...model.ctx.profileActions, equip(id) {
       const color = colorOfItem(id);
       if (color) { p.color = color; delete p.colorRandom; }
       else if (id.startsWith('ball:')) { p.ball = equipBall(p, id); delete p.ballRandom; }
       else p.skin = equip(p, id);
       fixture.emit({ name: 'profile.equip', value: id });
-    } },
-    sets: { list: COSMETIC_SETS, buySet(id) {
-      const set = COSMETIC_SETS.find(set => set.id === id)!;
-      if (setBuyStatus(p, stats, set, options.seasons).kind !== 'buyable') return false;
-      buySet(p, stats, id, options.seasons); fixture.emit({ name: 'profile.buySet', value: id }); return true;
-    }, equipSet(id) {
-      const loadout = equipSet(p, id); p.skin = loadout.skin;
-      if (loadout.color) { p.color = loadout.color; delete p.colorRandom; }
-      if (loadout.ball) { p.ball = loadout.ball; delete p.ballRandom; }
-      fixture.emit({ name: 'profile.equipSet', value: id });
     } },
   });
   model.ctx.router.register(screen.def, screen.el);
@@ -339,13 +320,11 @@ const wardrobeShowcases: LibraryCase[] = [
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), ...options })]);
   if (withHome) {
-    const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
-    const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    mountHomeMenu(model.ctx);
   }
   // #1346: the server owns this profile's economy; the screen only reads the mode and the server's gold.
   const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;
-  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: { shown: () => ({ gold, xp: live.xp ?? options.xp ?? thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : model.ctx);
+  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: economyPorts(model.ctx.session, { shown: () => ({ gold, xp: live.xp ?? options.xp ?? thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } : model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
   if (withHome) {
     model.ctx.actions.openInventory = () => inventory.show();
@@ -614,19 +593,14 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
     ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-foot:not([hidden])' }]
     : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-foot:not([hidden])' }],
   async mount(fixture) {
-    const [{ mountInventory }, { activeSeasons }, { buy, buyStatus }, { equipBall }, model] = await Promise.all([
-      import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
+    const [{ mountInventory }, { activeSeasons }, { equipBall }, model] = await Promise.all([
+      import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/inventory'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
     ]);
     const seasons = activeSeasons(2026, state === 'in-season' ? 12 : 7, 1);
     const p = model.ctx.session.profile!;
+    Object.assign(model.ctx.query, { itemSeasons: () => seasons });
     const inventory = mountInventory(cardRoot(), { ...model.ctx,
-      query: { ...model.ctx.query, itemSeasons: () => seasons },
-      actions: { ...model.ctx.actions, buyItem(id) {
-        const stats = model.ctx.session.stats[p.id];
-        if (buyStatus(p, stats, id, seasons).kind !== 'buyable') return false;
-        buy(p, stats, id, seasons); fixture.emit({ name: 'profile.buy', value: id }); return true;
-      } },
       profileActions: { ...model.ctx.profileActions, equip(id) {
         p.ball = equipBall(p, id); delete p.ballRandom; fixture.emit({ name: 'profile.equip', value: id });
       } },
@@ -653,9 +627,8 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', ...(state === 'owned' ? ['color:Schneemann'] : [])], gold: 500 }),
     ]);
-    const screen = mountInventory(cardRoot(), { ...model.ctx,
-      query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, 7, 1) },
-    });
+    Object.assign(model.ctx.query, { itemSeasons: () => activeSeasons(2026, 7, 1) });
+    const screen = mountInventory(cardRoot(), model.ctx);
     model.ctx.router.register(screen.def, screen.el); screen.show();
     click('#inv-cats [data-chip="color"]');
     if (state === 'owned') click('#inv-grid .inv-main[data-part="Schneemann"]');
@@ -737,8 +710,8 @@ const wardrobeSetCases: LibraryCase[] = [
     async mount(fixture) {
       const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: [], gold: 500 })]);
       const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
+      Object.assign(model.ctx.query, { itemSeasons: () => [] });
       const screen = mountInventory(cardRoot(), { ...model.ctx,
-        query: { ...model.ctx.query, itemSeasons: () => [] },
         sets: { list: [{ ...chef, items: ['bumps'] }], equipSet() { throw new Error('Pricing specimen has no equipment action'); } },
       });
       model.ctx.router.register(screen.def, screen.el); screen.show({ tab: 'sets' });
@@ -835,10 +808,10 @@ const itemBarCase: LibraryCase = {
     const p = model.ctx.session.profile!;
     p.color = 'Pfirsich'; p.ball = 'ball:panels';
     const seasons = activeSeasons(2026, 10, 20);
-    const economy = { shown: () => null, mode: () => itemBar?.mode ?? 'local' };
-    const query = { ...model.ctx.query, itemSeasons: () => seasons, itemSeasonRemaining: () => 3 * 86400000 };
+    const economy = economyPorts(model.ctx.session, { mode: () => itemBar?.mode ?? 'local' });
+    Object.assign(model.ctx.query, { itemSeasons: () => seasons, itemSeasonRemaining: () => 3 * 86400000 });
     const newest = new Set(featuredShop(seasons, BAR_NEW_RELEASE).newest?.items.map(i => i.id));
-    const inventory = mountInventory(cardRoot(), { ...model.ctx, query, economy, newUpTo: BAR_NEW_RELEASE });
+    const inventory = mountInventory(cardRoot(), { ...model.ctx, economy, newUpTo: BAR_NEW_RELEASE });
     model.ctx.router.register(inventory.def, inventory.el);
     itemBar = { inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
       chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), showcaseTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };

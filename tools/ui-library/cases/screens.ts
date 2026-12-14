@@ -1,8 +1,8 @@
 import { decl } from './screens.decl';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
-import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
-import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import type { LibraryCase, StateExpectation, FixtureContext } from '../types';
+import { careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
@@ -12,36 +12,34 @@ import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } f
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
+import { cardRoot, mountHomeMenu, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
-const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `${U}${file}`, symbol, selector });
 const key = (target: EventTarget, name: string): void => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); };
-const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
 /** The friends view of the mounted home case (#2326) and its render; a state adds requests to the view. */
 let homeFriends: { view: { reply: FriendsView['reply'] } | null; render(): void } = { view: null, render() {} };
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }): Promise<ScreenRouter> {
-  const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
-    import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
+  const [{ updateProfileButton }, model] = await Promise.all([
+    import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
   // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839) and opens the screen from home (#2408).
-  model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: from => fixture.emit({ name: 'career.open', value: from }) };
+  model.ctx.career ??= careerPorts(fixture);
   if (rewards) {
     const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
-    model.ctx.economy = { shown: () => null, mode };
+    model.ctx.economy = economyPorts(model.ctx.session, { mode });
     // The production owner of the tiers over an in-memory read (#1950).
     const { createAchievementRewards } = await import('../../../src/app/achievement-rewards');
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
-  const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
+  // Registers on model.ctx.router: the spread keeps the same router object.
+  const menu = mountHomeMenu({ ...model.ctx, actions }, menuRoot());
   homeFriends = { view: options.friends ?? null, render: () => menu.render() };
   if (rewards) showHomeRewards = value => {
     rewards.tiers = value;
@@ -50,7 +48,6 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     if (profile) model.ctx.achievementRewards?.load(profile.id, 'reset');
     menu.render();
   };
-  model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
   const now = Date.now;
@@ -109,11 +106,10 @@ const homeCases: LibraryCase[] = [
     ],
     async mount(fixture) {
       const router = await mountHome(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'tournament', playCounts: { bot: 0, online: 0, '2p': 4, tournament: 2, bots: 0, event: 0, career: 0 } } });
-      const { mountAppControls } = await import('../../../src/ui/components/app-controls');
       const model = await screenModel(fixture, { profile: true });
       // The home has no match to return to; the app hides the menu button here.
       document.getElementById('menubtn')!.classList.add('hidden');
-      mountAppControls(document.body, model.ctx).update({ visible: true });
+      showToolbar(model.ctx);
       const keyboard = createMenuKeyboard(menuRoot(), router);
       menuRoot().addEventListener('fixture-pad-history-event', () => { menuRoot().querySelector<HTMLElement>('[data-quick="tournament"]')!.focus(); keyboard.menuAction('right'); });
       menuRoot().addEventListener('fixture-pad-history-most', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
@@ -217,16 +213,12 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   // The service model gives the Online card its online view and emitting online actions.
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
-  model.ctx.career = { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
+  model.ctx.career = careerPorts(fixture);
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
   if (event) {
-    model.ctx.weeklyEvent = {
-      now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)),
-      startBot: (e, level) => fixture.emit({ name: 'event.bot', value: { event: e, level } }),
-      quick: e => fixture.emit({ name: 'event.quick', value: e }), host: e => fixture.emit({ name: 'event.host', value: e }),
-    };
+    model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
   }
   const modes = mountModeSelect(menuRoot(), model.ctx);
   model.ctx.router.register(modes.def, modes.el);
@@ -234,8 +226,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   modes.render();
   // As in the game: no match to return to, so the menu button hides and the shared gear sits left of the Back X (#2309).
   document.getElementById('menubtn')!.classList.add('hidden');
-  const { mountAppControls } = await import('../../../src/ui/components/app-controls');
-  mountAppControls(document.body, model.ctx).update({ visible: true });
+  showToolbar(model.ctx);
   if (event === 'long-name') {
     // The widest countdown differs by language (de "23 Std." is wider than "6 Tage"): measure each form in the real banner and keep the widest.
     await document.fonts.ready;
@@ -632,12 +623,11 @@ const onboardingCase: LibraryCase = {
     } },
   ],
   async mount(fixture) {
-    const [{ mountOnboarding }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/onboarding'), import('../../../src/ui/screens/main-menu'),
+    const [{ mountOnboarding }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/onboarding'),
       import('../../../src/ui/components/menu-brand'), screenModel(fixture, { tilt: true, account: 'signed-out' }),
     ]);
-    const home = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    const home = mountHomeMenu(model.ctx, menuRoot());
     home.render();
     // Permission stays pending until the denied step; the draft selection must not change meanwhile.
     model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
@@ -679,12 +669,11 @@ const creditsCase: LibraryCase = {
     { state: 'default', selector: '#m-brand .logo[role="img"]' },
   ],
   async mount(fixture) {
-    const [{ mountCredits }, { mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/credits'), import('../../../src/ui/screens/main-menu'),
+    const [{ mountCredits }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/credits'),
       import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
     ]);
-    const home = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(home.def, home.el);
+    const home = mountHomeMenu(model.ctx, menuRoot());
     const credits = mountCredits(cardRoot(), model.ctx);
     model.ctx.router.register(credits.def, credits.el);
     const brand = createMenuBrand(document.getElementById('m-brand')!, menuRoot());

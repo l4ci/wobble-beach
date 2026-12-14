@@ -1,12 +1,13 @@
 import { decl } from './online.decl';
 export { order } from './online.decl';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import type { LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
+import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
@@ -18,7 +19,6 @@ import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
@@ -317,27 +317,24 @@ async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], optio
     }
   } else if (backdrop === 'card') {
     // A menu card with its title ribbon: the card starts under the pill while it shows (#1719).
-    const [{ mountSettings }, { settingsFixture, settingsBindings }, { mountAppControls }] = await Promise.all([
-      import('../../../src/ui/screens/settings'), import('../fixtures'), import('../../../src/ui/components/app-controls'),
+    const [{ mountSettings }, { settingsFixture, settingsBindings }] = await Promise.all([
+      import('../../../src/ui/screens/settings'), import('../fixtures'),
     ]);
     const model = settingsFixture(fixture, 'default');
     const settings = mountSettings(fixture.card, model.ctx, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);
     model.rerender(settings.render);
-    mountAppControls(document.body, model.ctx).update({ visible: true });
+    showToolbar(model.ctx);
     settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
   } else {
-    const [{ mountMainMenu }, { updateProfileButton }, { mountAppControls }] = await Promise.all([
-      import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), import('../../../src/ui/components/app-controls'),
-    ]);
-    const home = mountMainMenu(menuRoot(), svc.ctx);
-    svc.ctx.router.register(home.def, home.el);
+    const { updateProfileButton } = await import('../../../src/ui/screens/profile');
+    const home = mountHomeMenu(svc.ctx, menuRoot());
     svc.ctx.router.show('m-step1');
     if (svc.ctx.session.profile) updateProfileButton(svc.ctx.session.profile, 1450);
     home.render();
     // The home has no match to return to; the app hides the menu button here and shows the settings.
     document.getElementById('menubtn')!.classList.add('hidden');
-    mountAppControls(document.body, svc.ctx).update({ visible: true });
+    showToolbar(svc.ctx);
   }
   const bar = barMod.mountOnlineQuickBar({ ...svc.ctx, scoreBox });
   const render = (): void => bar.render();

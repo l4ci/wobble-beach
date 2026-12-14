@@ -3,6 +3,7 @@ import { decl } from './foundations.decl';
 export { order } from './foundations.decl';
 import type { FixtureContext, LibraryCase, SourceRef } from '../types';
 import { specimen } from '../scaffold';
+import { showToolbar } from '../case-setup';
 import { MODE_ICON_IDS, modeIcon } from '../../../src/ui/components/mode-icons';
 import { t } from '../../../src/i18n';
 
@@ -118,12 +119,12 @@ export const foundations: LibraryCase[] = [
       { state: 'named-mark', selector: '#library-specimen svg[role="img"]', attribute: ['aria-label', 'Info'] },
     ],
     async mount(fixture) {
-      const [{ mountAppControls }, { settingsFixture }, { icon }, { registry: marks }] = await Promise.all([
-        import('../../../src/ui/components/app-controls'), import('../fixtures'), import('../../../src/ui/components/icon'), import('../../../src/render/icons/mark-registry'),
+      const [{ settingsFixture }, { icon }, { registry: marks }] = await Promise.all([
+        import('../fixtures'), import('../../../src/ui/components/icon'), import('../../../src/render/icons/mark-registry'),
       ]);
       const root = specimen(fixture.card, 'Icons');
       html(root, `<div class="row"><span class="ink-dark" style="display:inline-flex;width:32px;height:32px;padding:4px;border-radius:8px;background:#20324f;color:#fff7e0">${icon('mark:lock', marks).replace('<svg ', '<svg width="24" height="24" ')}</span><span class="ink-named" style="display:inline-flex;width:32px;height:32px;padding:4px">${icon('mark:info', marks, { label: 'Info' })}</span></div>`);
-      mountAppControls(document.body, settingsFixture(fixture, 'default').ctx).update({ visible: true });
+      showToolbar(settingsFixture(fixture, 'default').ctx);
     },
   }),
   foundation('mode-icons', {

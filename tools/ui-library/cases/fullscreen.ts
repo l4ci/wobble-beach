@@ -3,7 +3,7 @@ export { order } from './fullscreen.decl';
 import { t } from '../../../src/i18n';
 import type { LibraryCase } from '../types';
 
-export const fullscreenCases: LibraryCase[] = [{
+const fullscreenCases: LibraryCase[] = [{
   ...decl('settings-fullscreen'), title: 'Settings · fullscreen', group: 'Screens', owners: ['m-settings'],
   description: 'Production Display tab with supported, active, unsupported and standalone fullscreen ports. Browser changes notify the same live subscription as Escape in the app.',
   sources: [{ file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#r-fullscreen' }],

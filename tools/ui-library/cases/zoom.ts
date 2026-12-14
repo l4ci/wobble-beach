@@ -110,7 +110,7 @@ const controlBar: LibraryCase = {
   },
 };
 
-export const zoomCases: LibraryCase[] = [settingsZoom, zoomBar, controlBar];
+const zoomCases: LibraryCase[] = [settingsZoom, zoomBar, controlBar];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = zoomCases;

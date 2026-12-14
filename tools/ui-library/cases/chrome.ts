@@ -1,12 +1,13 @@
 import { decl } from './chrome.decl';
 export { order } from './chrome.decl';
-import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, Mutable, SourceRef, StateExpectation } from '../types';
 import type { GameAwardView } from '../../../src/profile/economy';
 import type { ProfileStats } from '../../../src/config/types';
 import type { UiContext } from '../../../src/ui/context';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { screenModel, tourPlayers } from '../screen-fixture';
 import { settingsFixture } from '../fixtures';
+import { mountHomeMenu, PORTS_NOTE as NOTE, showToolbar } from '../case-setup';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { t, type TextKey } from '../../../src/i18n';
@@ -22,22 +23,11 @@ const key = (path: TextKey, params?: Record<string, string | number>) => () => t
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file, symbol, selector });
 const U = 'src/ui/screens/', C = 'src/ui/components/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
-const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 /** The mounted case's context and re-render hook, so a state act can mutate the fixture view and repaint. */
 let live: { ctx: UiContext; render(): void } | null = null;
 const cur = (): NonNullable<typeof live> => { if (!live) throw new Error('No chrome case is mounted'); return live; };
 /** During a match the production menu layer carries `.hidden`; without it #menu would sit over the overlays. */
 const hideMenu = (): void => menuRoot().classList.add('hidden');
-const emitter = (fixture: FixtureContext) => (name: string, value?: unknown): void => fixture.emit({ name, value });
-/** Ports that the base fixtures leave unsupported but these overlays call. */
-function wire(ctx: UiContext, fixture: FixtureContext): void {
-  const emit = emitter(fixture);
-  Object.assign(ctx.actions as Mutable<UiContext['actions']>, {
-    leaveTournament: () => emit('tournament.leave'), newGame: () => emit('match.newGame'),
-    newRound: () => emit('round.new'), exitToMenu: () => emit('match.exitToMenu'), resumeGame: () => emit('match.resume'),
-  });
-}
 
 // ---------------------------------------------------------------- Pause
 type Participant = UiContext['query']['matchOverview']['participants'][number];
@@ -57,7 +47,6 @@ const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExp
 };
 async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
   const [{ mountPause }, svc] = await Promise.all([import('../../../src/ui/screens/pause'), serviceModel(fixture, { paused: true, ...options })]);
-  wire(svc.ctx, fixture);
   const handle = mountPause(menuRoot(), svc.ctx);
   svc.ctx.router.register(handle.def, handle.el);
   svc.ctx.router.show('m-pause');
@@ -123,7 +112,6 @@ async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<v
     screenModel(fixture, { profile: true }),
   ]);
   const { ctx } = model;
-  wire(ctx, fixture);
   const tour = ctx.session.tour;
   tour.format = spec.format ?? 'single';
   tour.players = tourPlayers(spec.names, 'p-ada');
@@ -302,7 +290,6 @@ const setGameOver = (spec: GameOverSpec) => (): void => {
 };
 async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): Promise<void> {
   const [{ mountGameOver }, model] = await Promise.all([import('../../../src/ui/screens/game-over'), screenModel(fixture, { profile: true })]);
-  wire(model.ctx, fixture);
   hideMenu();
   const handle = mountGameOver(model.ctx);
   live = { ctx: model.ctx, render: () => handle.render() };
@@ -392,9 +379,7 @@ const menuButton: LibraryCase = {
     { state: 'hidden', selector: '#menubtn.hidden', act: () => buttonClasses('hidden') },
   ],
   async mount(fixture) {
-    const [{ mountAppControls }] = await Promise.all([import('../../../src/ui/components/app-controls')]);
-    const { ctx } = settingsFixture(fixture, 'default');
-    mountAppControls(document.body, ctx).update({ visible: true });
+    showToolbar(settingsFixture(fixture, 'default').ctx);
     hideMenu();
   },
 };
@@ -595,11 +580,10 @@ const menuBrand: LibraryCase = {
     { state: 'hidden', selector: '#m-brand[hidden]', act: () => brandCtl!.show('m-pause') },
   ],
   async mount(fixture) {
-    const [{ mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
-      import('../../../src/ui/screens/main-menu'), import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
+    const [{ createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
     ]);
-    const menu = mountMainMenu(menuRoot(), model.ctx);
-    model.ctx.router.register(menu.def, menu.el);
+    const menu = mountHomeMenu(model.ctx, menuRoot());
     model.ctx.router.show('m-step1');
     menu.render();
     brandCtl = createMenuBrand(document.getElementById('m-brand')!, menuRoot());

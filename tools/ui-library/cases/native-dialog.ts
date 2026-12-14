@@ -9,7 +9,7 @@ const answered = (value: string): void => { document.documentElement.dataset.dia
 /** Opens from the opener, so each state starts with the opener holding the focus. */
 const openDialog = (): void => { if (!el<HTMLDialogElement>('native-dialog').open) el('native-dialog-opener').click(); };
 
-export const nativeDialogCases: LibraryCase[] = [{
+const nativeDialogCases: LibraryCase[] = [{
   ...decl('native-dialog'), presentation: 'atom', cellHeight: 360, title: 'Native dialog · open, dismissed, focus return', group: 'Feedback', owners: ['global'],
   description: 'The one module behind the fullscreen offer, the referral offer and the navigation-leave question, on a beach board: the given button takes the focus, keys stay inside, and Escape or a press and release both on the dim ask the owner to dismiss. Closing gives the focus back to the opener. Each offer adds only its content and its answer.',
   sources: [{ file: 'src/ui/components/native-dialog.ts', symbol: 'nativeDialog', selector: '#native-dialog' }],
