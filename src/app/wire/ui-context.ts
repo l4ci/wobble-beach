@@ -23,7 +23,7 @@ import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
 import type { Bindings } from '../../config/bindings';
-import type { DestinationState } from '../navigation/wire';
+import type { Destinations } from '../navigation/destinations';
 import { firstMatchDue } from '../../profile/play-history';
 
 export interface UiContextGroup {
@@ -34,7 +34,7 @@ export interface UiContextGroup {
 
 interface UiContextInputs {
   core: AppCore;
-  destination: { dest: DestinationState };
+  destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
@@ -82,7 +82,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       offerContext: () => {
         const online = onlineView(S);
         return {
-          url: h.destination.dest.pendingDestination?.url ?? location.href,
+          url: h.destination.dest.view.pendingDestination?.url ?? location.href,
           onlineFlow: online.conn.phase !== 'idle' || online.phase !== 'idle',
           firstMatch: firstMatchDue(S),
         };

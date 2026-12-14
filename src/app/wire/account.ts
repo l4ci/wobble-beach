@@ -28,8 +28,6 @@ import { referralRewardToast } from '../../ui/screens/referral';
 import { visibleFeatures } from '../../profile/features';
 import { createSaveConflictGate } from '../save-conflict-gate';
 import type { VisitGroup } from './visits';
-import type { DestinationState } from '../navigation/wire';
-import type { createUrlNavigation } from '../navigation/url-navigation';
 import type { AppCore } from '../core';
 import { createAchievementRewards } from '../achievement-rewards';
 
@@ -93,8 +91,8 @@ interface AccountInputs {
 interface AccountStartInputs {
   core: AppCore;
   mainMenu: { render(): void };
-  dest: DestinationState;
-  navigation: Pick<ReturnType<typeof createUrlNavigation>, 'resume'>;
+  /** Opens an Admin entry held until the account is known. */
+  resumeAdmin(): void;
 }
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
@@ -265,5 +263,5 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   // The account is known: results left from an earlier visit go out and the active profile's economy is read.
   void group.resultQueue?.drain();
   if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
-  if (h.dest.pendingAdmin) { const url = h.dest.pendingAdmin; h.dest.pendingAdmin = null; history.replaceState(history.state, '', url); h.navigation.resume(); }
+  h.resumeAdmin();
 }

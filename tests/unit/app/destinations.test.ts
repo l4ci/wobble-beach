@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
+
+const NONE: AccountLinks = { login: null, deletion: null, hint: null };
+const at = (rest = '') => `https://wobble.test/${rest}`;
+const idle = { phase: 'idle', code: '', quick: false } as const;
+const waiting = (code = 'ABCD', quick = false) => ({ phase: 'waiting', code, quick }) as const;
+const base: NavFacts = {
+  href: at(), hasProfile: true, accountEnabled: true, accountReady: true, conn: idle, runnerLive: false,
+  visible: 'm-step1', route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
+  from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
+};
+const doc = { version: 1 } as unknown as ReplayDoc;
+const state = (over: { -readonly [K in keyof DestinationState]?: DestinationState[K] } = {}): DestinationState => ({ ...initDestinations(NONE), ...over });
+const step = (s: DestinationState, e: NavEvent, f: Partial<NavFacts> = {}) => stepDestination(s, e, { ...base, ...f });
+const intake = (url: string, source: 'initial' | 'history' = 'history', links = NONE) => ({ kind: 'intake', url, source, links }) as const;
+const apply = (url: string, source: 'initial' | 'history' = 'history') => ({ kind: 'apply', url, source }) as const;
+const back = (button: string) => ({ kind: 'back', button }) as const;
+const kinds = (effects: NavEffect[]) => effects.map(fx => fx.do);
+
+describe('link intake', () => {
+  it('lets a plain address through untouched and forgets the boot links', () => {
+    const r = step(state({ initialLinks: { login: 'boot', deletion: null, hint: null } }), intake(at('#/settings')));
+    expect(r).toMatchObject({ proceed: true, effects: [] });
+    expect(r.state.initialLinks).toEqual(NONE);
+  });
+  it('drops the room a lobby Back left in the address before anything else reads it', () => {
+    const r = step(state({ discardRoomOnBack: true }), intake(at('?room=ABCD#/settings')), { hasProfile: false });
+    expect(r.effects).toEqual([{ do: 'clear-room-address' }]);
+    expect(r.state.discardRoomOnBack).toBe(false);
+    expect(r.state.pendingDestination).toEqual({ url: at('#/settings'), source: 'history' });
+  });
+  it('an email link opens the Account tab, keeps only the sanitized destination and hands the token to the account', () => {
+    const links = { login: 'tok', deletion: null, hint: 'h' };
+    const r = step(state({ pendingSharedReplay: doc }), intake(at(), 'history', links), { route: '/settings' });
+    expect(r.proceed).toBe(false);
+    expect(r.effects).toEqual([{ do: 'cancel-leave' }, { do: 'hold-replay-links' }, { do: 'hold-cloud' }, { do: 'receive-links', links }, { do: 'show-account-tab' }]);
+    expect(r.state.pendingDestination).toEqual({ url: at('#/settings'), source: 'history', returnToOrigin: true });
+    expect(r.state.pendingSharedReplay).toBeNull();
+    expect(JSON.stringify(r.state)).not.toContain('tok');
+  });
+  it('a deletion link over a present match shows Settings first; the attract match is no match', () => {
+    const links = { login: null, deletion: 'del', hint: null };
+    expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'play' }).effects)).toContain('show-settings');
+    expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'over' }).effects)).toContain('show-settings');
+    for (const matchPhase of ['menu', 'tourney']) expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase }).effects)).not.toContain('show-settings');
+    expect(kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'play', attract: true }).effects)).not.toContain('show-settings');
+    const order = kinds(step(state(), intake(at(), 'history', links), { matchPhase: 'play' }).effects);
+    expect(order.slice(-2)).toEqual(['show-settings', 'show-account-tab']);
+  });
+  it('a different room code in the address stays an invitation; the own room is the origin', () => {
+    const links = { login: 'tok', deletion: null, hint: null };
+    expect(step(state(), intake(at('?room=WXYZ'), 'history', links)).state.pendingDestination).toEqual({ url: at('?room=WXYZ#/play/online'), source: 'history', returnToOrigin: false });
+    expect(step(state(), intake(at('?room=ABCD'), 'history', links), { conn: waiting(), route: '/settings' }).state.pendingDestination)
+      .toEqual({ url: at('?room=ABCD#/settings'), source: 'history', returnToOrigin: true });
+  });
+  it('the boot intake reads the boot links, goes home and receives no token twice', () => {
+    const r = step(state({ initialLinks: { login: 'boot', deletion: null, hint: null } }), intake(at(), 'initial'), { route: '/settings' });
+    expect(r.proceed).toBe(false);
+    expect(r.state.pendingDestination).toEqual({ url: at(), source: 'initial', returnToOrigin: false });
+    expect(kinds(r.effects)).not.toContain('receive-links');
+  });
+  it('keeps a screen route the link names, and an earlier deferred destination', () => {
+    const links = { login: 'tok', deletion: null, hint: null };
+    expect(step(state(), intake(at('#/quests'), 'history', links)).state.pendingDestination).toEqual({ url: at('#/quests'), source: 'history', returnToOrigin: false });
+    const kept = { url: at('#/me'), source: 'initial' as const };
+    expect(step(state({ pendingDestination: kept }), intake(at(), 'history', links)).state.pendingDestination).toBe(kept);
+  });
+  it('reads the destination after the replay token is held back', () => {
+    const r = step(state(), intake(at('#/play&replay=r1'), 'history', { login: 'tok', deletion: null, hint: null }), { route: '/settings' });
+    expect(r.state.pendingDestination).toEqual({ url: at('#/settings'), source: 'history', returnToOrigin: true });
+  });
+  it('ignores account links while the account is off', () => {
+    const r = step(state(), intake(at(), 'history', { login: 'tok', deletion: null, hint: null }), { accountEnabled: false });
+    expect(r).toMatchObject({ proceed: true, effects: [] });
+  });
+  it('opens a replay link (boot token first) and stops the intake', () => {
+    expect(step(state(), intake(at('#replay=r1'), 'initial'), { initialReplay: true })).toMatchObject({ proceed: false, effects: [{ do: 'open-replay-link', from: 'initial' }, { do: 'cancel-leave' }] });
+    expect(step(state(), intake(at('#replay=r1'))).effects).toEqual([{ do: 'open-replay-link', from: 'address' }, { do: 'cancel-leave' }]);
+    expect(step(state(), intake(at('#replay=r1')), { initialReplay: true }).effects[0]).toEqual({ do: 'open-replay-link', from: 'address' });
+  });
+  it('lets a verified shared replay reach its viewer even before a profile exists', () => {
+    expect(step(state({ pendingSharedReplay: doc }), intake(at('#/replays/view')), { hasProfile: false })).toMatchObject({ proceed: true, effects: [], state: { pendingDestination: null } });
+  });
+  it('holds the Admin entry until the account is ready', () => {
+    const r = step(state(), intake(at('#/admin')), { accountReady: false });
+    expect(r).toMatchObject({ proceed: false, effects: [], state: { pendingAdmin: at('#/admin') } });
+    expect(step(state(), intake(at('#/admin'))).proceed).toBe(true);
+    expect(step(state(), intake(at('?room=ABCD#/admin')), { accountReady: false }).state.pendingAdmin).toBeNull();
+  });
+  it('defers every destination but the onboarding until a profile exists', () => {
+    expect(step(state(), intake(at('#/quests')), { hasProfile: false }).state.pendingDestination).toEqual({ url: at('#/quests'), source: 'history' });
+    expect(step(state(), intake(at('#/onboarding')), { hasProfile: false }).state.pendingDestination).toBeNull();
+  });
+});
+
+describe('destination apply', () => {
+  it('opens a verified shared replay from the start menu, leaving any room', () => {
+    const r = step(state({ pendingSharedReplay: doc, offeredRoom: 'ABCD', pendingDestination: { url: at(), source: 'initial' } }), apply(at('#/replays/view')));
+    expect(r.effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'drop-online-service' }, { do: 'clear-room-address' }, { do: 'main-menu' }, { do: 'open-replay', doc }]);
+    expect(r.state).toMatchObject({ pendingSharedReplay: null, offeredRoom: null, pendingDestination: null });
+  });
+  it('routes with the resumed source once, and without a profile routes as is', () => {
+    const r = step(state({ resumedSource: 'initial', pendingSharedReplay: doc }), apply(at('#/quests')));
+    expect(r.effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'route', url: at('#/quests'), source: 'initial' }]);
+    expect(r.state).toMatchObject({ resumedSource: null, pendingSharedReplay: null });
+    expect(step(state(), apply(at('?room=ABCD')), { hasProfile: false }).effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'route', url: at('?room=ABCD'), source: 'history' }]);
+  });
+  it('joins a room link on first load from the lobby side', () => {
+    const r = step(state({ offeredRoom: 'ABCD' }), apply(at('?room=ABCD'), 'initial'));
+    expect(r.effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'join-room', code: 'ABCD' }]);
+    expect(r.state.offeredRoom).toBeNull();
+  });
+  it('leaves a pre-match room for an unrelated screen', () => {
+    const r = step(state({ offeredRoom: 'WXYZ' }), apply(at('#/profile')), { conn: waiting() });
+    expect(r.effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'leave-room' }, { do: 'route', url: at('#/profile'), source: 'history' }]);
+    expect(r.state.offeredRoom).toBeNull();
+  });
+  it('keeps the room for Settings, Account, status and Quests, and while a match runs', () => {
+    for (const p of ['/settings', '/account', '/profile/account', '/play/online/status', '/quests']) {
+      expect(kinds(step(state(), apply(at(`#${p}`)), { conn: waiting() }).effects)).not.toContain('leave-room');
+    }
+    expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), runnerLive: true }).effects)).not.toContain('leave-room');
+    expect(kinds(step(state(), apply(at('#/profile')), { conn: idle }).effects)).not.toContain('leave-room');
+  });
+  it('treats the step back from Quests to the list that opened it as no departure', () => {
+    for (const p of ['', '/match/bot/pause']) expect(kinds(step(state(), apply(at(`#${p}`)), { conn: waiting('WXYZ'), visible: 'm-quests-screen' }).effects)).not.toContain('leave-room');
+    expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), visible: 'm-quests-screen' }).effects)).toContain('leave-room');
+    expect(kinds(step(state(), apply(at('')), { conn: waiting('WXYZ'), visible: 'm-profile' }).effects)).toContain('leave-room');
+  });
+  it('offers a foreign room in the lobby', () => {
+    for (const hash of ['', '#/play/online', '#/match/online']) {
+      const r = step(state(), apply(at(`?room=ABCD${hash}`)));
+      expect(r.effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'route', url: at('?room=ABCD#/play/online'), source: 'history' }, { do: 'fill-room-code', code: 'ABCD' }]);
+      expect(r.state.offeredRoom).toBe('ABCD');
+    }
+  });
+  it('drops a foreign room from the address on another screen', () => {
+    expect(step(state(), apply(at('?room=ABCD#/settings'))).effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'clear-room-address' }, { do: 'route', url: at('?room=ABCD#/settings'), source: 'history' }]);
+  });
+  it('shows the own room on its status board; a quick seat, a failed or an idle link is no own room', () => {
+    for (const hash of ['', '#/play/online']) {
+      expect(step(state(), apply(at(`?room=ABCD${hash}`)), { conn: waiting() }).effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'route', url: at('?room=ABCD#/play/online/status'), source: 'history' }]);
+    }
+    for (const conn of [waiting('ABCD', true), { ...waiting(), phase: 'failed' } as const, waiting('WXYZ')]) {
+      expect(kinds(step(state(), apply(at('?room=ABCD')), { conn }).effects)).toContain('fill-room-code');
+    }
+  });
+  it('sends an unusable room code to the lobby with a notice', () => {
+    expect(step(state(), apply(at('?room=xx#/play'))).effects).toEqual([
+      { do: 'cancel-replay-links' }, { do: 'clear-room-address' }, { do: 'route', url: at('?room=xx#/play/online'), source: 'history' }, { do: 'notice', key: 'screens.navigation.unavailable' },
+    ]);
+  });
+  it('forgets an offered room after routing to an address without one', () => {
+    expect(step(state({ offeredRoom: 'ABCD' }), apply(at('#/quests'))).effects).toEqual([{ do: 'cancel-replay-links' }, { do: 'route', url: at('#/quests'), source: 'history' }, { do: 'forget-offer' }]);
+  });
+});
+
+describe('Back', () => {
+  const parentOf = (button: string, f: Partial<NavFacts> = {}, s = state()) => {
+    const fx = step(s, back(button), f).effects.at(-1);
+    return fx?.do === 'history-back' ? fx.parent : 'no history-back';
+  };
+  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me']] as const)('sends Profile Close from %s to the opener route', (profile, route) => {
+    expect(parentOf('pf-back', { from: { ...base.from, profile } })).toBe(route);
+  });
+  it('names the local match setup for two players', () => {
+    expect(parentOf('pf-back', { mode: '2p', from: { ...base.from, profile: 'step2' } })).toBe('/play/local');
+    expect(parentOf('st-back', { mode: '2p', from: { ...base.from, stats: 'pause' } })).toBe('/match/local/pause');
+  });
+  it('keeps one-step Back when a profile close rule applies', () => {
+    for (const f of [{ hasProfile: false }, { settingsTarget: true }, { matchPhase: 'play' }, { matchPhase: 'tourney' }]) expect(parentOf('pf-back', f)).toBeUndefined();
+  });
+  it.each([['pause', '/match/bot/pause'], ['home', ''], ['profile', '/profile'], ['card', '/me']])('sends Stats Close opened from %s to %s', (stats, route) => {
+    expect(parentOf('st-back', { from: { ...base.from, stats } })).toBe(route);
+  });
+  it.each([['play', '/play'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {
+    expect(parentOf('lb-back', { from: { ...base.from, leaderboard } })).toBe(route);
+  });
+  it('sends news Close home and other Backs one step', () => {
+    expect(parentOf('m-news-back')).toBe('');
+    expect(step(state({ discardRoomOnBack: true }), back('ol-back')).effects).toEqual([{ do: 'history-back', parent: undefined, fallback: 'click' }]);
+  });
+  it('Back from the status board leaves the room and drops it from the address for good', () => {
+    const r = step(state({ offeredRoom: 'ABCD', pendingDestination: { url: at(), source: 'initial' } }), back('os-back'));
+    expect(r.effects).toEqual([{ do: 'leave-room' }, { do: 'clear-room-address' }, { do: 'history-back', parent: undefined, fallback: 'click' }]);
+    expect(r.state).toMatchObject({ offeredRoom: null, pendingDestination: null, discardRoomOnBack: true });
+  });
+  it('profile Close over a same-tab email link walks back to the origin entry', () => {
+    const r = step(state({ pendingDestination: { url: at('#/settings'), source: 'history', returnToOrigin: true } }), back('pf-back'));
+    expect(r.effects).toEqual([{ do: 'history-back', fallback: 'close-profile' }]);
+    expect(r.state.pendingDestination).toBeNull();
+  });
+  it('profile Close over another deferred link resumes it', () => {
+    const r = step(state({ pendingDestination: { url: at('#/quests'), source: 'initial' } }), back('pf-back'));
+    expect(r.effects).toEqual([{ do: 'leave-profile' }, { do: 'drop-first-match' }, { do: 'replace-address', url: at('#/quests') }, { do: 'resume' }]);
+  });
+  it('the fallback of a click Back keeps the room in the address', () => {
+    expect(stepDestination(state({ discardRoomOnBack: true }), { kind: 'back-fallback' }).state.discardRoomOnBack).toBe(false);
+  });
+});
+
+describe('profile close and resume', () => {
+  const close = (s: DestinationState, f: Partial<NavFacts> = {}) => step(s, { kind: 'close-profile' }, f);
+  it('orders link, onboarding, Settings (target or live match), opener', () => {
+    expect(kinds(close(state({ pendingDestination: { url: at(), source: 'initial' } }), { hasProfile: false }).effects)).toEqual(['leave-profile', 'show-start']);
+    expect(close(state(), { hasProfile: false }).effects).toEqual([{ do: 'leave-profile' }, { do: 'show-onboarding' }]);
+    expect(close(state(), { settingsTarget: true }).effects).toEqual([{ do: 'leave-profile' }, { do: 'settings-back' }]);
+    expect(close(state(), { matchPhase: 'play' }).effects).toEqual([{ do: 'leave-profile' }, { do: 'settings-back' }]);
+    expect(close(state()).effects).toEqual([{ do: 'close-profile' }]);
+  });
+  it('without a profile a waiting boot replay wins over the start menu', () => {
+    const r = close(state({ pendingDestination: { url: at(), source: 'initial' } }), { hasProfile: false, initialReplay: true });
+    expect(r.effects).toEqual([{ do: 'leave-profile' }, { do: 'open-replay-link', from: 'initial' }]);
+    expect(r.state.pendingDestination).toBeNull();
+    expect(close(state({ pendingDestination: { url: at(), source: 'initial' } }), { hasProfile: false }).state.pendingDestination).not.toBeNull();
+  });
+  it('finished onboarding resumes the deferred link; a link replaces the first match, a plain start keeps it', () => {
+    const resume = (url: string) => step(state({ pendingDestination: { url, source: 'history' } }), { kind: 'profile-ready' });
+    expect(resume(at('?room=ABCD')).effects).toEqual([{ do: 'drop-first-match' }, { do: 'replace-address', url: at('?room=ABCD') }, { do: 'resume' }]);
+    for (const url of [at(), at('#'), at('#/')]) expect(kinds(resume(url).effects)).toEqual(['replace-address', 'resume']);
+    expect(resume(at('#/quests')).state).toMatchObject({ pendingDestination: null, resumedSource: 'history' });
+    expect(step(state({ pendingDestination: { url: at(), source: 'history' } }), { kind: 'profile-ready' }, { hasProfile: false }).effects).toEqual([]);
+    expect(step(state(), { kind: 'profile-ready' }).effects).toEqual([]);
+  });
+});
+
+describe('other events', () => {
+  it('a ready account opens the held Admin entry', () => {
+    const r = step(state({ pendingAdmin: at('#/admin') }), { kind: 'account-ready' });
+    expect(r.effects).toEqual([{ do: 'replace-address', url: at('#/admin') }, { do: 'resume' }]);
+    expect(r.state.pendingAdmin).toBeNull();
+    expect(step(state(), { kind: 'account-ready' }).effects).toEqual([]);
+  });
+  it('a verified shared replay replaces the address with the viewer and takes the intake', () => {
+    const r = step(state(), { kind: 'shared-replay', doc }, { href: at('?room=ABCD#/quests') });
+    expect(r.effects).toEqual([{ do: 'replace-address', url: at('?room=ABCD#/replays/view') }, { do: 'intake' }]);
+    expect(r.state.pendingSharedReplay).toBe(doc);
+    expect(replayViewerUrl(at('#/x')).href).toBe(at('#/replays/view'));
+  });
+  it('quiet events', () => {
+    expect(stepDestination(state({ pendingAdmin: at('#/admin') }), { kind: 'user-acted' }).state.pendingAdmin).toBeNull();
+    expect(stepDestination(state({ offeredRoom: 'ABCD' }), { kind: 'offer-dropped' }).state.offeredRoom).toBeNull();
+    expect(stepDestination(state({ pendingSharedReplay: doc }), { kind: 'leave-declined' }).state.pendingSharedReplay).toBeNull();
+    const r = stepDestination(state({ offeredRoom: 'ABCD', pendingDestination: { url: at(), source: 'initial' } }), { kind: 'leave-accepted' });
+    expect(r.effects).toEqual([{ do: 'leave-room' }, { do: 'main-menu' }]);
+    expect(r.state).toMatchObject({ offeredRoom: null, pendingDestination: null });
+  });
+  it('the address shows the deferred link room, else the offered one', () => {
+    expect(addressRoom(state({ offeredRoom: 'WXYZ' }))).toBe('WXYZ');
+    expect(addressRoom(state({ offeredRoom: 'WXYZ', pendingDestination: { url: at('?room=ABCD'), source: 'initial' } }))).toBe('ABCD');
+    expect(addressRoom(state({ offeredRoom: 'WXYZ', pendingDestination: { url: at(), source: 'initial' } }))).toBeNull();
+  });
+});
+
+describe('dispatch', () => {
+  it('commits the state, then runs effects strictly in order: the address replace comes before the resume', () => {
+    const d = createDestinations(NONE);
+    d.dispatch(intake(at('#/quests')), { ...base, hasProfile: false }, () => {});
+    const seen: string[] = [];
+    d.dispatch({ kind: 'profile-ready' }, base, fx => {
+      seen.push(fx.do);
+      if (fx.do === 'resume') expect(d.view).toMatchObject({ pendingDestination: null, resumedSource: 'history' });
+    });
+    expect(seen).toEqual(['drop-first-match', 'replace-address', 'resume']);
+  });
+  it('an effect may dispatch again and the outer effects continue after it', () => {
+    const d = createDestinations(NONE);
+    const seen: string[] = [];
+    d.dispatch(back('os-back'), base, fx => {
+      seen.push(fx.do);
+      if (fx.do === 'history-back') d.dispatch({ kind: 'back-fallback' });
+    });
+    expect(seen).toEqual(['leave-room', 'clear-room-address', 'history-back']);
+    expect(d.view.discardRoomOnBack).toBe(false);
+  });
+});

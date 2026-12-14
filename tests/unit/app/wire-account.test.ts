@@ -80,16 +80,11 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(group.adminService.view.allowed).toBe(true);
   expect(replayService.signedIn()).toBe(true);
   expect(renderAccount).toHaveBeenCalled();
-  const resume = vi.fn();
-  const dest = {
-    pendingDestination: null, offeredRoom: null, pendingAdmin: 'https://game.test/#/admin',
-    discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks: group.accountLinks,
-  };
-  await startAccount(group, { core, mainMenu: { render: renderMenu }, dest, navigation: { resume } });
+  // A held Admin entry opens once the account is known (the rule itself: destinations.test.ts, account-ready).
+  const resumeAdmin = vi.fn(() => { expect(group.account.ready).toBe(true); });
+  await startAccount(group, { core, mainMenu: { render: renderMenu }, resumeAdmin });
   expect(group.account.ready).toBe(true);
-  expect(dest.pendingAdmin).toBeNull();
-  expect(replaceState).toHaveBeenLastCalledWith(null, '', 'https://game.test/#/admin');
-  expect(resume).toHaveBeenCalledOnce();
+  expect(resumeAdmin).toHaveBeenCalledOnce();
   expect(registered).toHaveBeenCalledOnce();
 });
 

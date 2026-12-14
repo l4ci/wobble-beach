@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUrlNavigation } from '../../../src/app/navigation/url-navigation';
-import { closeParent } from '../../../src/app/close-parent';
+import { initDestinations, stepDestination, type NavFacts } from '../../../src/app/navigation/destinations';
 import { createSetLanguage } from '../../../src/app/language';
 import { getLang, setLang } from '../../../src/i18n';
 
@@ -305,28 +305,21 @@ describe('route parsing and history transactions', () => {
   });
 });
 
-describe('closeParent', () => {
-  const base = { statsFrom: 'home', profileFrom: 'step1' as const, leaderboardFrom: 'direct' as const, matchSetupRoute: '/play/bot', pauseRoute: '/match/bot/pause', profileClosesToOpener: true };
-  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament'], ['card', '/me']] as const)('sends Profile Close from %s to the opener route', (profileFrom, route) => {
-    expect(closeParent({ ...base, button: 'pf-back', profileFrom })).toBe(route);
-  });
-  it('sends Stats Close from the pause list back to the pause route, whatever chip is open', () => {
-    expect(closeParent({ ...base, button: 'st-back', statsFrom: 'pause' })).toBe('/match/bot/pause');
-    expect(closeParent({ ...base, button: 'st-back', statsFrom: 'home' })).toBe('');
-  });
-  it('sends Stats Close opened from the own card back to the card (#2325 T4)', () => {
-    expect(closeParent({ ...base, button: 'st-back', statsFrom: 'card' })).toBe('/me');
-  });
-  it.each([['play', '/play'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s (#1388, #1426; undefined = one step back onto the profile entry)', (leaderboardFrom, route) => {
-    expect(closeParent({ ...base, button: 'lb-back', leaderboardFrom })).toBe(route);
-  });
-  it('keeps one-step Back when a profile close rule applies', () => {
-    expect(closeParent({ ...base, button: 'pf-back', profileClosesToOpener: false })).toBeUndefined();
-  });
+/** The Back rules themselves are tables in destinations.test.ts; here the profile parent drives the history walk. */
+describe('profile Close parent', () => {
+  const facts: NavFacts = {
+    href: 'https://wobble.test/', hasProfile: true, accountEnabled: true, accountReady: true, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
+    visible: 'm-profile', route: '/profile', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
+    from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
+  };
+  const profileParent = (): string | undefined => {
+    const fx = stepDestination(initDestinations({ login: null, deletion: null, hint: null }), { kind: 'back', button: 'pf-back' }, facts).effects.at(-1);
+    return fx?.do === 'history-back' ? fx.parent : undefined;
+  };
   it('leaves the overlay in one Close after Profil/Konto switches', () => {
     const f = fixture(); f.visit(''); f.visit('#/profile'); f.visit('#/profile/account'); f.visit('#/profile'); f.visit('#/profile/account');
     const fallback = vi.fn(), count = f.stack.length;
-    f.nav.back(fallback, closeParent({ ...base, button: 'pf-back' })); f.flush(f.nav);
+    f.nav.back(fallback, profileParent()); f.flush(f.nav);
     expect(new URL(f.location.href).hash).toBe('');
     expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
     expect(fallback).not.toHaveBeenCalled();

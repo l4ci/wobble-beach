@@ -15,12 +15,18 @@ export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<His
 }
 /** Public replay links are consumed tokens, independent of screen routes and account grants. */
 export function takeReplayLink(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): string | null {
-  const url = new URL(page.href), hash = new URLSearchParams(url.hash.slice(1));
+  const link = splitReplayLink(page.href);
+  if (!link) return null;
+  history.replaceState(history.state ?? null, '', link.address);
+  return link.token;
+}
+/** A public replay token and the address without it (path, query, fragment), or null when the address carries none. */
+export function splitReplayLink(href: string): { token: string; address: string } | null {
+  const url = new URL(href), hash = new URLSearchParams(url.hash.slice(1));
   if (!hash.has('replay')) return null;
   const token = hash.get('replay')!;
   hash.delete('replay'); url.hash = hash.toString();
-  history.replaceState(history.state ?? null, '', `${url.pathname}${url.search}${url.hash}`);
-  return token;
+  return { token, address: `${url.pathname}${url.search}${url.hash}` };
 }
 
 /** True when a save reply says the server owns the economy: the save choice then says guest gold and items are not imported. */

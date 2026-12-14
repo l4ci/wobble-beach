@@ -53,6 +53,8 @@ export function bindReplayLinks(d: Deps) {
       initial = token; generation++;
       return true;
     },
+    /** A token captured at boot (or held by `capture`) still waits to open. */
+    waiting(): boolean { return initial !== null; },
     // Keep a captured boot token available while an account link takes precedence.
     cancel(discardInitial = false): void { generation++; if (discardInitial) initial = null; },
   });
