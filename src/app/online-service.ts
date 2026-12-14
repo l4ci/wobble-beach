@@ -38,6 +38,7 @@ import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { estimateFor } from './settlement';
+import { startGate } from './start-gate';
 import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -373,12 +374,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
-    const go = (certificate?: RTCCertificate): Promise<PeerLink> => g.isCurrent()
-      ? start(d.iceServers, certificate) : Promise.reject(new ConnectError('signaling-closed'));
     // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-    const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.();
-    if (!code && !parts) return cert ? cert.then(c => go(c ?? undefined)) : go();
-    return Promise.all([code, parts, cert]).then(([, , c]) => go(c ?? undefined));
+    const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
+    return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
+      run: c => { try { resolve(start(d.iceServers, c ?? undefined)); } catch (e) { reject(e); } },
+      failed: reject,
+      superseded: () => reject(new ConnectError('signaling-closed')),
+    }));
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {

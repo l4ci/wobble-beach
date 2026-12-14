@@ -267,7 +267,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
       if(fenced(memberships.get(deviceId)))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
-      const mine = rows.get(deviceId)!;
+      // A device expired after this request authenticated is gone, as in Postgres: 410, not a TypeError (500).
+      const mine = rows.get(deviceId);
+      if(!mine)throw new CloudDeletedError();
       const limits = quota && { limits: quota, totals: { count: mine.size, bytes: [...mine.values()].reduce((n, r) => n + docBytes(r.doc), 0) } };
       // Throws QuotaError before any write, so a refused push stores none of it.
       const { result, writes } = planPush(docs, k => { const r = mine.get(k); return r && { doc: r.doc, base: r.base ?? null }; }, limits, guard);
@@ -283,7 +285,9 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
       if(fenced(memberships.get(deviceId)))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
-      const hits = [...rows.get(deviceId)!.values()].filter(r => r.seq > cursor).sort((a, b) => a.seq - b.seq).slice(0, limit);
+      const mine = rows.get(deviceId);
+      if(!mine)throw new CloudDeletedError();
+      const hits = [...mine.values()].filter(r => r.seq > cursor).sort((a, b) => a.seq - b.seq).slice(0, limit);
       return { docs: hits.map(r => storedDoc(r.doc)), cursor: hits.length ? hits[hits.length - 1]!.seq : cursor };
     },
   };

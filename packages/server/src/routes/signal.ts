@@ -32,6 +32,8 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
   const joins = createBudget(clock.now, { messages: limits.signalJoinsPerMinute, bytes: Infinity });
   const joinsPerIp = createBudget(clock.now, { messages: limits.signalJoinsPerMinutePerIp, bytes: Infinity });
+  // A well-formed build id, and one of SIGNAL_BUILD_IDS when that is set: the rule for every queue entry (quick, ranked).
+  const buildAllowed = (build: string): boolean => CLIENT_BUILD_ID.test(build) && (!clock.buildIds || clock.buildIds.includes(build));
   /** Waiting ranked host member -> the pass entry it redeemed; dropped when it pairs, leaves, closes or expires. */
   const waitingRanked = new Map<Member, RankedEntry>();
   let nextConnection = 0;
@@ -138,7 +140,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'quick': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
+          if (!buildAllowed(msg.build)) { fail('bad-request'); break; }
           const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
@@ -147,7 +149,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'ranked': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
-          if (!CLIENT_BUILD_ID.test(msg.build) || (clock.buildIds && !clock.buildIds.includes(msg.build))) { fail('bad-request'); break; }
+          if (!buildAllowed(msg.build)) { fail('bad-request'); break; }
           const entry = ranked?.redeem(msg.pass);
           if (!ranked || !entry) { fail('ranked-pass'); break; }
           enqueueRanked(ranked, member, msg.build, entry, msg.turnUser);

@@ -6,6 +6,7 @@ import type { Profile } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import type { LocalTickets, StartNow } from './local-tickets';
+import { startGate } from './start-gate';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -93,15 +94,12 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const hold = (until: Promise<unknown>, then: () => void, onFail: () => void = () => {}, cancel?: () => void): void => {
     const token = {}, before = sessionKey();
     waiting = token; releaseWait = cancel; d.startWait?.(true);
-    const finish = (ok: boolean): void => {
-      if (waiting !== token) return;   // cancelled meanwhile
-      const moved = sessionKey() !== before;
-      if (!moved) releaseWait = undefined;
-      endWait();
-      if (moved) return;   // the session moved on (an online match opened): this start is void
-      if (ok) then(); else onFail();
-    };
-    void until.then(() => finish(true), () => finish(false));
+    const goes = (next: () => void) => (): void => { releaseWait = undefined; endWait(); next(); };
+    // Current: not cancelled meanwhile and no other match or phase entered (`sessionKey`).
+    startGate(() => waiting === token && sessionKey() === before)(until, {
+      run: goes(then), failed: goes(onFail),
+      superseded: () => { if (waiting === token) endWait(); },   // the session moved on (an online match opened): release, start nothing
+    });
   };
   /**
    * Runs `run` once the skin parts a match may draw are loaded (#2091); at once when they are. A failed load starts nothing
