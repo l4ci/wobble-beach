@@ -609,9 +609,16 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
         localStorage.setItem('bv.stats.' + profile.id, JSON.stringify({ gold: 350, goldEarned: 350 }));
       }
     }, { profile: oldProfile() });
+    // A slow boot, as in a loaded gate (#2456): the pill gets its text while the start menu is still hidden.
+    const cdp = await a.newCDPSession(first);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
     await first.goto('/');
     await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
-    await account(first); await confirmLink(first, await requestLink(first, 'ball-upgrade@example.test'));
+    // The fullscreen offer opens with the start menu; before it shows, dismissFullscreenOffer reads 'inactive' and returns.
+    await expect(first.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await account(first);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await confirmLink(first, await requestLink(first, 'ball-upgrade@example.test'));
     await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
     const session = await (await a.request.get(origin + '/api/account')).json();
     const token = await first.evaluate(() => {
