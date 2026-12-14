@@ -60,6 +60,10 @@ describe('2325 T4 ownShare', () => {
   it('a private board profile shows the private state instead of a dead link', () => {
     expect(ownShare(true, board(view({ visibility: 'private' })), 'p1')).toEqual({ state: 'private' });
   });
+  it('2326 a friends-only board profile shares its link (friends can open it) with the friends note', () => {
+    expect(ownShare(true, board(view({ visibility: 'friends' })), 'p1')).toEqual({ state: 'friends', publicId: 'Pq3xV9sLm2Rt8Kd4Hw6Ny1' });
+    expect(ownShare(true, board(view({ visibility: 'friends' }), null), 'p1')).toEqual({ state: 'none' });
+  });
   it('another profile, a board that is not ready, or no known public id offers nothing', () => {
     expect(ownShare(true, board(view()), 'p2')).toEqual({ state: 'none' });
     expect(ownShare(true, board(view({ status: 'loading' })), 'p1')).toEqual({ state: 'none' });

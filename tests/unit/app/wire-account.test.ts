@@ -33,7 +33,7 @@ it('constructs an independent account group, retaining a consumed grant without 
   const profileScreens = {
     career: { el: { hidden: true }, render() {} },
     profileScreen: { renderAccount: vi.fn(), renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render: vi.fn() },
-    leaderboardScreen: { el: { hidden: true }, render() {} },
+    leaderboardScreen: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
@@ -70,7 +70,7 @@ it('binds the later views before identity activation and resumes a deferred admi
   profileScreens.bind({
     career: { el: { hidden: true }, render() {} },
     profileScreen: { renderAccount, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
-    leaderboardScreen: { el: { hidden: true }, render() {} },
+    leaderboardScreen: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
@@ -108,7 +108,7 @@ it('passes the current UI language to each login email request', async () => {
     profileScreens: {
       career: { el: { hidden: true }, render() {} },
       profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
-      leaderboardScreen: { el: { hidden: true }, render() {} },
+      leaderboardScreen: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
       inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
@@ -136,7 +136,7 @@ it('repaints visible account surfaces on connectivity and career confirmation', 
   const profileScreens = {
     career: { el: { hidden: false }, render: vi.fn() },
     profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
-    leaderboardScreen: { el: { hidden: true }, render() {} }, replays: { el: { hidden: true }, render() {} },
+    leaderboardScreen: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {} }, replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     inventory,
     statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },

@@ -58,7 +58,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     setPurist: value => { session.purist = value; emit('settings.purist', value); emit('settings.save'); },
     setLanguage: async value => { const changed = value !== getLang(); await loadLang(value); session.lang = value; emit('settings.save'); setLang(value); applyI18n(document); emit('settings.language', value); render(); return changed; },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
-    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from),
+    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from), openFriends: () => emit('friends.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),

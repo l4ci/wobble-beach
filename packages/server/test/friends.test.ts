@@ -1,0 +1,168 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { InjectOptions } from 'fastify';
+import { ROUTES, isFriendsOnlyProfile, isFriendsReply, isPublicProfile, routePath, type BoardEntry, type FriendsReply, type LeaderboardReply } from '@wobble/shared';
+import { memoryWorld } from '../src/memory-world';
+import { buildApp, type AppDeps } from '../src/app';
+import type { MemoryRatings } from '../src/rating';
+import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
+import { authDeps, login, type Account } from './match-http';
+
+describe('2326 friends routes, Friends profiles and the board', () => {
+  const closers: (() => Promise<void>)[] = [];
+  afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+  /** ann, ben, cid and dan, all published and rated; `bare` is signed in without an entry. */
+  async function world() {
+    let now = 1_000_000;
+    const { store, auth: authStore } = memoryWorld();
+    const auth = authDeps(authStore, () => now);
+    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    closers.push(() => app.close());
+    const seeded = store.ratings as typeof store.ratings & MemoryRatings;
+    const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;
+    const who: Record<string, Account> = {}, ids: Record<string, string> = {};
+    for (const [i, name] of ['ann', 'ben', 'cid', 'dan', 'bare'].entries()) {
+      const a = await login(app, store, auth.token, name);
+      const accountId = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
+      who[name] = a;
+      if (name === 'bare') continue;
+      seeded.seed(accountId, { rating: 1500 - 10 * i, games: 12 }, now);
+      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country: 'DE', chosen: false } })).statusCode).toBe(200);
+      ids[name] = entries.publicIdOf(accountId)!;
+    }
+    const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, as?: string, payload?: unknown) => {
+      const opts: InjectOptions = { method, url, ...(as ? { headers: who[as]!.headers } : {}), ...(payload === undefined ? {} : { payload: payload as object }) };
+      return app.inject(opts);
+    };
+    const send = (as: string, to: string) => call('POST', ROUTES.friendRequestSend.path, as, { publicId: ids[to] ?? to });
+    const accept = (as: string, from: string) => call('POST', routePath(ROUTES.friendRequestAccept.path, { publicId: ids[from]! }), as);
+    const list = async (as: string) => { const r = await call('GET', ROUTES.friendsRead.path, as); expect(r.statusCode).toBe(200); return r.json<FriendsReply>(); };
+    const visibility = (as: string, v: string) => call('PUT', ROUTES.boardEntryVisibility.path, as, { visibility: v });
+    const profile = (of: string, as?: string) => call('GET', routePath(ROUTES.publicProfile.path, { publicId: ids[of]! }), as);
+    return { app, store, ids, call, send, accept, list, visibility, profile, advance: (ms: number) => { now += ms; } };
+  }
+
+  it('AC-1 AC-2 a request from a profile, accepted by the receiver: both lists show the other', async () => {
+    const w = await world();
+    const sent = await w.send('ann', 'ben');
+    expect(sent.statusCode).toBe(200);
+    expect(sent.json()).toEqual({ result: 'sent' });
+    expect(sent.headers['cache-control']).toBe('no-store');
+    const incoming = await w.list('ben');
+    expect(isFriendsReply(incoming)).toBe(true);
+    expect(incoming.incoming.map(r => r.player.name)).toEqual(['Board ann']);
+    // The sender cannot accept for the receiver.
+    expect((await w.accept('ann', 'ben')).statusCode).toBe(404);
+    const accepted = await w.accept('ben', 'ann');
+    expect(accepted.statusCode).toBe(204);
+    expect((await w.list('ann')).friends.map(p => p.name)).toEqual(['Board ben']);
+    expect((await w.list('ben')).friends.map(p => p.name)).toEqual(['Board ann']);
+    // Nothing of an account id leaves the server.
+    const body = (await w.call('GET', ROUTES.friendsRead.path, 'ann')).body;
+    expect(body).not.toMatch(/@/);
+    expect(body).not.toContain('prof-');
+  });
+
+  it('answers refusals as `{ error }` with the documented statuses', async () => {
+    const w = await world();
+    const refusal = async (res: Awaited<ReturnType<typeof w.send>>, status: number, error: string) => { expect(res.statusCode, error).toBe(status); expect(res.json()).toEqual({ error }); };
+    await refusal(await w.send('ann', 'ann'), 400, 'self');
+    await refusal(await w.send('ann', 'A'.repeat(22)), 404, 'not-found');
+    await refusal(await w.send('bare', 'ann'), 409, 'no-entry');
+    expect((await w.send('ann', 'ben')).statusCode).toBe(200);
+    await refusal(await w.send('ann', 'ben'), 409, 'already-requested');
+    await refusal(await w.call('DELETE', routePath(ROUTES.friendRemove.path, { publicId: w.ids.ben! }), 'ann'), 404, 'no-request');
+    expect((await w.call('POST', routePath(ROUTES.friendRequestDecline.path, { publicId: w.ids.ann! }), 'ben')).statusCode).toBe(204);
+    await refusal(await w.send('ann', 'ben'), 409, 'cooldown');
+    expect((await w.send('cid', 'dan')).statusCode).toBe(200);
+    expect((await w.call('DELETE', routePath(ROUTES.friendRequestWithdraw.path, { publicId: w.ids.dan! }), 'cid')).statusCode).toBe(204);
+    await refusal(await w.call('DELETE', routePath(ROUTES.friendRequestWithdraw.path, { publicId: w.ids.dan! }), 'cid'), 404, 'no-request');
+    // A malformed body or id, and no session.
+    expect((await w.call('POST', ROUTES.friendRequestSend.path, 'ann', { publicId: 'short' })).statusCode).toBe(400);
+    expect((await w.call('PUT', ROUTES.friendSettings.path, 'ann', { allowRequests: 'yes' })).statusCode).toBe(400);
+    expect((await w.call('GET', ROUTES.friendsRead.path)).statusCode).toBe(401);
+    expect((await w.call('POST', ROUTES.friendRequestSend.path, undefined, { publicId: w.ids.ben })).statusCode).toBe(401);
+  });
+
+  it('AC-5 with requests switched off a request reads exactly like an unknown id', async () => {
+    const w = await world();
+    expect((await w.call('PUT', ROUTES.friendSettings.path, 'ben', { allowRequests: false })).statusCode).toBe(204);
+    expect((await w.list('ben')).allowRequests).toBe(false);
+    const off = await w.send('ann', 'ben'), unknown = await w.send('ann', 'A'.repeat(22));
+    for (const res of [off, unknown]) expect(res.statusCode).toBe(404);
+    expect(off.body).toBe(unknown.body);
+    const headers = (r: typeof off) => Object.keys(r.headers).filter(k => k !== 'date').sort();
+    expect(headers(off)).toEqual(headers(unknown));
+  });
+
+  it('accepts `friends` as a visibility: hidden for old clients, off the leaderboard like a private profile', async () => {
+    const w = await world();
+    const set = await w.visibility('ben', 'friends');
+    expect(set.statusCode).toBe(200);
+    expect(set.json<BoardEntry>()).toMatchObject({ visibility: 'friends', hidden: true });
+    expect((await w.call('GET', ROUTES.boardEntryRead.path, 'ben')).json<BoardEntry>()).toMatchObject({ visibility: 'friends', hidden: true });
+    // A publish keeps it.
+    expect((await w.call('PUT', ROUTES.boardEntryWrite.path, 'ben', { profileId: 'prof-ben', name: 'Board ben', country: 'NL', chosen: false })).json<BoardEntry>()).toMatchObject({ visibility: 'friends', hidden: true });
+    expect((await w.visibility('cid', 'private')).statusCode).toBe(200);
+    w.advance(60_000);
+    const board = (await w.call('GET', ROUTES.leaderboard.path)).json<LeaderboardReply>();
+    expect(board.top.map(r => r.name)).toEqual(['Board ann', 'Board dan']);
+    expect((await w.call('GET', ROUTES.leaderboard.path, 'ben')).json<LeaderboardReply>().me).toMatchObject({ state: 'hidden' });
+  });
+
+  describe('a Friends profile', () => {
+    async function friendsOnly() {
+      const w = await world();
+      expect((await w.send('ann', 'ben')).statusCode).toBe(200);
+      expect((await w.accept('ben', 'ann')).statusCode).toBe(204);
+      expect((await w.visibility('ben', 'friends')).statusCode).toBe(200);
+      return w;
+    }
+
+    it('a non-friend sees the private page: the name and whether it can ask, never the profile', async () => {
+      const w = await friendsOnly();
+      const res = await w.profile('ben', 'cid');
+      expect(res.statusCode).toBe(403);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(isFriendsOnlyProfile(res.json())).toBe(true);
+      expect(res.json()).toEqual({ error: 'friends-only', name: 'Board ben', canRequest: true, relation: 'none' });
+      expect((await w.send('cid', 'ben')).statusCode).toBe(200);
+      expect((await w.profile('ben', 'cid')).json()).toEqual({ error: 'friends-only', name: 'Board ben', canRequest: false, relation: 'outgoing' });
+    });
+
+    it('a friend and the owner get the full profile with their relation', async () => {
+      const w = await friendsOnly();
+      const friend = await w.profile('ben', 'ann');
+      expect(friend.statusCode).toBe(200);
+      expect(isPublicProfile(friend.json())).toBe(true);
+      expect(friend.json()).toMatchObject({ name: 'Board ben', relation: 'friend', canRequest: false });
+      const owner = await w.profile('ben', 'ben');
+      expect(owner.statusCode).toBe(200);
+      expect(owner.json()).toMatchObject({ name: 'Board ben', relation: 'self', canRequest: false });
+    });
+
+    it('a read without a session gets the private page with canRequest false and no relation', async () => {
+      const w = await friendsOnly();
+      const res = await w.profile('ben');
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toEqual({ error: 'friends-only', name: 'Board ben', canRequest: false });
+    });
+
+    it('a private profile stays not found for a friend too', async () => {
+      const w = await friendsOnly();
+      expect((await w.visibility('ben', 'private')).statusCode).toBe(200);
+      const res = await w.profile('ben', 'ann');
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toEqual({ error: 'not-found' });
+    });
+  });
+
+  it('a public profile read with a session carries relation and canRequest; without one it carries neither', async () => {
+    const w = await world();
+    expect((await w.profile('dan', 'ann')).json()).toMatchObject({ name: 'Board dan', relation: 'none', canRequest: true });
+    expect((await w.profile('dan', 'bare')).json()).toMatchObject({ relation: 'none', canRequest: false });
+    const guest = (await w.profile('dan')).json<Record<string, unknown>>();
+    expect(guest).not.toHaveProperty('relation');
+    expect(guest).not.toHaveProperty('canRequest');
+  });
+});

@@ -1,0 +1,167 @@
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply } from '@wobble/shared';
+import { levelFor } from '@wobble/shared/match';
+import type { LedgerBalance } from './ledger';
+
+/**
+ * Friends (#2326): requests and friendships between accounts, named by the target's public id (#2325). Every command acts for
+ * the signed-in account `accountId` (the route has authenticated it) and answers a result or a `FriendError` refusal; nothing
+ * of a refused command is kept. `now` is the server clock (epoch ms): it stamps requests and answers and decides the cooldown.
+ *
+ * The rules, in the order both stores check them (`sendRule`): a send to oneself is `self`; a target that is unknown, has no
+ * published entry, is pending deletion or takes no requests is `not-found`, one reply for all; a sender without a published entry
+ * is `no-entry`; then `already-friends`, `already-requested`; a request the target had sent the sender meets this one and both
+ * become friends (`accepted`, limits as for an accept); then `cooldown` (the target declined this sender less than
+ * `FRIEND_DECLINE_COOLDOWN_MS` ago), `requests-limit`, `friends-limit` / `their-friends-limit`. An accept checks the friends limit
+ * of the actor (`friends-limit`) and the other side (`their-friends-limit`). An accepted or withdrawn request is gone; a declined
+ * one stays for the cooldown and a later request replaces it.
+ */
+export interface FriendsStore {
+  /** The account's friends (by name), open requests both ways (newest first; incoming the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and its own switch; players without a published entry are left out. */
+  list(accountId: string): Promise<FriendsReply>;
+  send(accountId: string, publicId: string, now: number): Promise<'sent' | 'accepted' | FriendError>;
+  accept(accountId: string, publicId: string, now: number): Promise<'ok' | FriendError>;
+  decline(accountId: string, publicId: string, now: number): Promise<'ok' | FriendError>;
+  withdraw(accountId: string, publicId: string): Promise<'ok' | FriendError>;
+  remove(accountId: string, publicId: string): Promise<'ok' | FriendError>;
+  /** The 'Allow friend requests' switch; a board entry row may exist before the first publish. */
+  setAllowRequests(accountId: string, allow: boolean, now: number): Promise<void>;
+  /** How `viewer` stands to `target` (account ids) and whether it may send a request now. */
+  relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean }>;
+}
+
+/** What a send finds, read under the pair's lock: the facts `sendRule` decides on. */
+export interface SendFacts {
+  /** The target's account; null for an unknown public id. */
+  target: string | null;
+  /** The target is published, live and takes requests. */
+  reachable: boolean;
+  senderPublished: boolean;
+  friends: boolean;
+  ownOpen: boolean;
+  theirOpen: boolean;
+  /** When the target declined the sender's last request; null if it never did. */
+  declinedAt: number | null;
+  outgoing: number;
+  senderFriends: number;
+  targetFriends: number;
+}
+
+/** The decision of a send: a refusal, `meet` (the target's open request turns into a friendship) or `request`. */
+export function sendRule(actor: string, f: SendFacts, now: number): FriendError | 'meet' | 'request' {
+  if (f.target === actor) return 'self';
+  if (f.target === null || !f.reachable) return 'not-found';
+  if (!f.senderPublished) return 'no-entry';
+  if (f.friends) return 'already-friends';
+  if (f.ownOpen) return 'already-requested';
+  const limit = friendsLimit(f.senderFriends, f.targetFriends);
+  if (f.theirOpen) return limit ?? 'meet';
+  if (inCooldown(f.declinedAt, now)) return 'cooldown';
+  if (f.outgoing >= FRIEND_REQUESTS_OUT_MAX) return 'requests-limit';
+  return limit ?? 'request';
+}
+/** The friends limit of a new friendship: the actor's first, then the other side's. */
+export const friendsLimit = (actorFriends: number, otherFriends: number): FriendError | null =>
+  actorFriends >= FRIENDS_MAX ? 'friends-limit' : otherFriends >= FRIENDS_MAX ? 'their-friends-limit' : null;
+export const inCooldown = (declinedAt: number | null, now: number): boolean => declinedAt !== null && now - declinedAt < FRIEND_DECLINE_COOLDOWN_MS;
+/** Whether `viewer` may send `target` a request now: `relation` none, the target takes requests, no cooldown, the viewer is published. */
+export const canRequest = (relation: FriendRelation, targetAllows: boolean, declinedAt: number | null, viewerPublished: boolean, now: number): boolean =>
+  relation === 'none' && targetAllows && !inCooldown(declinedAt, now) && viewerPublished;
+/** The order of the friends list: by name (code units), then public id. */
+export const byName = (a: FriendPlayer, b: FriendPlayer): number => a.name < b.name ? -1 : a.name > b.name ? 1 : a.publicId < b.publicId ? -1 : a.publicId > b.publicId ? 1 : 0;
+
+/** What the memory friends store reads from its sibling memory stores. */
+export interface MemoryFriendsSource {
+  entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
+  balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
+  fenced(accountId: string): boolean;
+}
+
+interface Request { state: 'open' | 'declined'; at: number; answeredAt: number | null }
+
+/** In-memory twin of `pgFriendsStore`. Every command runs to its end in one synchronous step after its reads, so two cannot interleave. */
+export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & { deleteAllForAccount(accountId: string): void } {
+  const pairs = new Set<string>();
+  /** `sender\0receiver` -> request. */
+  const requests = new Map<string, Request>();
+  /** Accounts that switched requests off; absent is on. */
+  const noRequests = new Set<string>();
+  const pairKey = (a: string, b: string) => a < b ? `${a}\0${b}` : `${b}\0${a}`;
+  const reqKey = (sender: string, receiver: string) => `${sender}\0${receiver}`;
+  const entryOf = (accountId: string) => { for (const [id, entry, , publicId] of source.entries()) if (id === accountId) return { entry, publicId }; return null; };
+  const byPublicId = (publicId: string): string | null => { for (const [id, , , p] of source.entries()) if (p === publicId) return id; return null; };
+  const published = (accountId: string) => { const e = entryOf(accountId)?.entry; return !!e && e.name !== null && !source.fenced(accountId); };
+  const friendsOf = (accountId: string): string[] => [...pairs].map(k => k.split('\0') as [string, string]).filter(p => p.includes(accountId)).map(([a, b]) => a === accountId ? b : a);
+  const open = (sender: string, receiver: string) => requests.get(reqKey(sender, receiver))?.state === 'open';
+  const outgoingOf = (accountId: string) => [...requests].filter(([k, r]) => r.state === 'open' && k.startsWith(`${accountId}\0`));
+  const befriend = (a: string, b: string) => { pairs.add(pairKey(a, b)); requests.delete(reqKey(a, b)); requests.delete(reqKey(b, a)); };
+  const player = async (accountId: string): Promise<FriendPlayer | null> => {
+    const found = entryOf(accountId);
+    if (!found || found.entry.name === null || found.entry.country === null || found.entry.profileId === null || source.fenced(accountId)) return null;
+    const { entry, publicId } = found;
+    const xp = (await source.balance(accountId, entry.profileId!))?.xp ?? 0;
+    return { publicId, name: entry.name!, country: entry.country!, level: levelFor(xp), look: entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null };
+  };
+  const rows = async (ids: [string, number][]) => (await Promise.all(ids.map(async ([id, at]) => { const p = await player(id); return p && { player: p, at }; })))
+    .filter(r => r !== null).sort((a, b) => b.at - a.at || (a.player.publicId < b.player.publicId ? -1 : 1));
+  const relationOf = (viewer: string, target: string): FriendRelation =>
+    viewer === target ? 'self' : pairs.has(pairKey(viewer, target)) ? 'friend' : open(viewer, target) ? 'outgoing' : open(target, viewer) ? 'incoming' : 'none';
+  /** The target of an answer to a request: any account with that public id. */
+  const other = (publicId: string) => byPublicId(publicId);
+  return {
+    async list(accountId) {
+      const friends = (await Promise.all(friendsOf(accountId).map(player))).filter(p => p !== null).sort(byName);
+      const incoming = [...requests].filter(([k, r]) => r.state === 'open' && k.endsWith(`\0${accountId}`)).map(([k, r]): [string, number] => [k.split('\0')[0]!, r.at]);
+      const outgoing = outgoingOf(accountId).map(([k, r]): [string, number] => [k.split('\0')[1]!, r.at]);
+      return { friends, incoming: (await rows(incoming)).slice(0, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId) };
+    },
+    async send(actor, publicId, now) {
+      const target = byPublicId(publicId);
+      const t = target ?? '';
+      const decided = sendRule(actor, {
+        target, reachable: target !== null && published(t) && !noRequests.has(t), senderPublished: published(actor),
+        friends: pairs.has(pairKey(actor, t)), ownOpen: open(actor, t), theirOpen: open(t, actor),
+        declinedAt: requests.get(reqKey(actor, t))?.answeredAt ?? null, outgoing: outgoingOf(actor).length,
+        senderFriends: friendsOf(actor).length, targetFriends: target === null ? 0 : friendsOf(t).length,
+      }, now);
+      if (decided === 'meet') { befriend(actor, t); return 'accepted'; }
+      if (decided === 'request') { requests.set(reqKey(actor, t), { state: 'open', at: now, answeredAt: null }); return 'sent'; }
+      return decided;
+    },
+    async accept(actor, publicId) {
+      const sender = other(publicId);
+      if (sender === null || !open(sender, actor)) return 'no-request';
+      const limit = friendsLimit(friendsOf(actor).length, friendsOf(sender).length);
+      if (limit) return limit;
+      befriend(actor, sender);
+      return 'ok';
+    },
+    async decline(actor, publicId, now) {
+      const sender = other(publicId);
+      if (sender === null || !open(sender, actor)) return 'no-request';
+      const r = requests.get(reqKey(sender, actor))!;
+      requests.set(reqKey(sender, actor), { ...r, state: 'declined', answeredAt: now });
+      return 'ok';
+    },
+    async withdraw(actor, publicId) {
+      const receiver = other(publicId);
+      if (receiver === null || !open(actor, receiver)) return 'no-request';
+      requests.delete(reqKey(actor, receiver));
+      return 'ok';
+    },
+    async remove(actor, publicId) {
+      const friend = other(publicId);
+      if (friend === null || !pairs.delete(pairKey(actor, friend))) return 'no-request';
+      return 'ok';
+    },
+    async setAllowRequests(accountId, allow) { if (allow) noRequests.delete(accountId); else noRequests.add(accountId); },
+    async relation(viewer, target, now) {
+      const relation = relationOf(viewer, target);
+      return { relation, canRequest: canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now) };
+    },
+    deleteAllForAccount(accountId) {
+      for (const k of [...pairs]) if (k.split('\0').includes(accountId)) pairs.delete(k);
+      for (const k of [...requests.keys()]) if (k.split('\0').includes(accountId)) requests.delete(k);
+      noRequests.delete(accountId);
+    },
+  };
+}

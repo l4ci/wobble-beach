@@ -52,9 +52,10 @@ export const BOARD_COUNTRY_CHANGE_MS = BOARD_COUNTRY_CHANGE_DAYS * 86_400_000;
 
 /**
  * Who sees the account's profile (#2325 T3): `public` shows it to anyone and lists the account on the leaderboard; `private`
- * answers visitors like an unknown id and keeps the account off the leaderboard (its rating stays). `friends` is reserved (#2326).
+ * answers visitors like an unknown id and keeps the account off the leaderboard (its rating stays). `friends` (#2326) shows the
+ * profile to the account's friends only and keeps it off the leaderboard like `private`; `hidden` is true for both.
  */
-export const BOARD_VISIBILITIES = ['public', 'private'] as const;
+export const BOARD_VISIBILITIES = ['public', 'friends', 'private'] as const;
 export type BoardVisibility = typeof BOARD_VISIBILITIES[number];
 export const isBoardVisibility: Check<BoardVisibility> = (v): v is BoardVisibility => (BOARD_VISIBILITIES as readonly unknown[]).includes(v);
 /**

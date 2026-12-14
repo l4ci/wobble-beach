@@ -1,4 +1,5 @@
 import { decl } from './screens.decl';
+import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
@@ -23,6 +24,8 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
+/** The friends view of the mounted home case (#2326) and its render; a state adds requests to the view. */
+let homeFriends: { view: { reply: FriendsView['reply'] } | null; render(): void } = { view: null, render() {} };
 async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false, brand = false, rewards?: { tiers: AchievementRewardTiers | null | undefined }): Promise<ScreenRouter> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
@@ -39,6 +42,7 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
   }
   const menu = mountMainMenu(menuRoot(), { ...model.ctx, actions });
+  homeFriends = { view: options.friends ?? null, render: () => menu.render() };
   if (rewards) showHomeRewards = value => {
     rewards.tiers = value;
     // Like the production economy changed callback, invalidate tiers before repainting the new facts.
@@ -182,6 +186,18 @@ const homeCases: LibraryCase[] = [
     ]),
   home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
      [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
+  // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
+  home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A guest\'s bar has no Friends tile (home-guest). The fixture friends port emits friends.poll on each render and friends.open on a click.',
+    { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [
+      { state: 'friends-tile', selector: '.home-nav-side:first-child #m-inv1 + #m-friends1:not([hidden]):not([aria-label]) .nav-label', text: () => t('menu.main.friends'), absent: '#m-friends1-badge:not([hidden])' },
+      { state: 'friends-requests', selector: '#m-friends1[aria-label] #m-friends1-badge:not([hidden])', text: '2', act: () => {
+        const view = homeFriends.view, reply = view?.reply;
+        if (!view || !reply) throw new Error('No home-friends case is mounted');
+        const request = (name: string, publicId: string) => ({ player: { publicId, name, country: 'DE', level: 3, look: null }, at: 1 });
+        Object.assign(view, { reply: { ...reply, incoming: [request('Bo', 'BoPublicId000000000004'), request('Kenji', 'KenjiPublicId000000005')] } });
+        homeFriends.render();
+      } },
+    ]),
 ];
 
 // ---------------------------------------------------------------- Mode select

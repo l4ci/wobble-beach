@@ -11,6 +11,7 @@ import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { readPublicProfile } from '../public-profile';
+import { createFriends, type FriendsService } from '../friends';
 import type { PublicProfilesUi } from '../../ui/contracts/public-profile';
 import { RATING_DEADLINE_MS, createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
@@ -49,6 +50,8 @@ export interface AccountGroup {
   leaderboard: LeaderboardService;
   /** Public player profiles (#2325), read without an account. */
   publicProfiles: PublicProfilesUi;
+  /** The signed-in account's friends and requests (#2326). */
+  friends: FriendsService;
   /** The own rating for the Ranked search (`GET /account/rating`). */
   rating: RatingCache;
   account: { ready: boolean };
@@ -79,6 +82,7 @@ interface AccountInputs {
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
     inventory: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -161,8 +165,18 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // A sign-in without a reload (same scope) publishes here; sync() stays off until the collection is the account's.
     board: who => { board.connect(who); void board.sync(); },
   });
+  // Friends (#2326): the list, the requests and the home tile's mark. Until a live connection exists (#2327) the requests are read
+  // when the list opens, on a home render (at most once a minute) and with every heartbeat.
+  const friends = createFriends({
+    api: http.origin === null ? null : api, signedIn: () => !!identity.view.session, now: () => Date.now(),
+    changed: () => {
+      h.menuScreens.mainMenu.render(); h.profileScreens.profileScreen.renderBoard();
+      if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
+    },
+  });
+  identity.subscribe(() => { friends.connect(); });
   const heartbeat = startHeartbeat({
-    send: () => identity.heartbeat(), signedIn: () => !!identity.view.session, visible: () => !document.hidden,
+    send: () => identity.heartbeat(), tick: () => { void friends.refresh({ background: true }); }, signedIn: () => !!identity.view.session, visible: () => !document.hidden,
     now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) heartbeat.shown(); });
@@ -235,7 +249,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
   });
   identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a pending admin link waits for it. */

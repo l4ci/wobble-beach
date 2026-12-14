@@ -40,5 +40,6 @@ export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');
 export const CAREER_DEF: ScreenDef = screenDef('m-career');
 export const PLAYER_DEF: ScreenDef = screenDef('m-player');
+export const FRIENDS_DEF: ScreenDef = screenDef('m-friends');
 export const NEWS_DEF: ScreenDef = screenDef('m-news');
 export const OWN_PROFILE_DEF: ScreenDef = screenDef('m-me');

@@ -31,6 +31,7 @@ import type { mountInventory } from '../../ui/screens/inventory';
 import type { mountAdmin } from '../../ui/screens/admin';
 import type { mountLeaderboard } from '../../ui/screens/leaderboard';
 import type { mountPlayer } from '../../ui/screens/player';
+import type { mountFriends } from '../../ui/screens/friends';
 import type { mountOwnProfile } from '../../ui/screens/own-profile';
 import type { mountReplays } from '../../ui/screens/replays';
 import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
@@ -55,7 +56,7 @@ import { createLazyScreens, type LazyScreens } from '../lazy-screen';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
+import { ADMIN_DEF, CAREER_DEF, CREDITS_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, NEWS_DEF, OWN_PROFILE_DEF, PLAYER_DEF, QUESTS_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, STATS_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import type { UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -127,6 +128,7 @@ export interface ProfileScreens {
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
   playerScreen: ReturnType<typeof mountPlayer>;
+  friendsScreen: ReturnType<typeof mountFriends>;
   ownProfileScreen: ReturnType<typeof mountOwnProfile>;
   openReplay(doc: ReplayDoc): void;
   /** The screens fetched when first opened (#1878): `when` defers a route's show until its screen is mounted. */
@@ -235,6 +237,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => { if (from === 'profile') profileScreen.reopen(); else uiCtx.home.back(from); })), { from: () => 'direct' }).handle;
   // Public player profile (#2325): opened from a leaderboard name or a `#/p/<id>` link; without an entry to step back onto, home.
   const playerScreen = lazy.screen(PLAYER_DEF, () => import('../../ui/screens/player').then(m => () => m.mountPlayer(cardwrap, uiCtx)), { current: () => null }).handle;
+  // The friends list (#2326): signed-in players only; the X returns home.
+  const friendsScreen = lazy.screen(FRIENDS_DEF, () => import('../../ui/screens/friends').then(m => () => m.mountFriends(cardwrap, uiCtx)), {}).handle;
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
     h.account.saveConflictGate.check();
@@ -242,7 +246,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, ownProfileScreen, openReplay, lazy };
+  return { onboarding, profileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openReplay, lazy };
 }
 
 async function playReplay(h: ProfileScreensInputs & Pick<ProfileScreens, 'replays' | 'replayViewer'>, doc: ReplayDoc): Promise<void> {

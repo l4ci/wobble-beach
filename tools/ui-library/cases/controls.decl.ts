@@ -11,7 +11,7 @@ export const caseDecls = [
   kase('device-options', 'unavailable-profile', 'unavailable-match', 'unavailable-tournament', 'available'),
   kase('controls-compact', 'buttons', 'focus', 'chips', 'tabs', 'switch', 'help-button', 'close-x', 'range-number', 'swatches', 'long-label', 'select', 'select-focus', 'select-long', 'select-320'),
   kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
-  kase('visibility-choice', 'public', 'private', 'locked', 'locale-en'),
+  kase('visibility-choice', 'public', 'friends', 'private', 'locked', 'locale-en'),
   kase('dropdown', 'closed', 'open', 'selected', 'disabled', 'long-list', 'long-label', 'with-icons', 'with-icons-open', 'focus'),
   kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('chip-row', 'first-active', 'second-active', 'scrolling', 'keyboard', 'narrow-320'),

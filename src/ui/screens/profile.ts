@@ -5,6 +5,8 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
+import type { FriendsUi, FriendsView } from '../contracts/friends';
+import { toggleSwitch } from '../components/toggle-switch';
 import { COLORS, playerTextColor } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
 import { levelProgress, nextMilestone, shownEconomy } from '../../profile/economy';
@@ -43,6 +45,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row" id="pf-board-headrow" hidden><span class="rl" data-i18n="screens.profile.boardTitle"></span></div>
         <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
         <div class="row tipped" id="pf-board-visrow" hidden><span class="rl" id="l-board-vis" data-i18n="screens.profile.visibility"></span><span id="pf-board-help"></span><span class="chips" id="pf-board-vis" role="group" aria-labelledby="l-board-vis"></span></div>
+        <div class="row" id="pf-friendsrow" hidden><span class="rl" id="l-friend-requests" data-i18n="screens.profile.allowRequests"></span><span id="pf-friend-requests"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="sect" data-sec="invite" id="pf-invite" hidden></div>
@@ -163,12 +166,23 @@ export interface ProfileHandle extends ScreenHandle {
   leave(): void;
 }
 
+/**
+ * The 'Allow friend requests' switch (#2326): shown for a signed-in account (the friends port is not `off`), on by default and
+ * locked until a reply names the saved value.
+ */
+export function allowRequestsState(view: FriendsView | undefined): { shown: boolean; on: boolean; locked: boolean } {
+  if (!view || view.status === 'off') return { shown: false, on: true, locked: true };
+  return view.reply ? { shown: true, on: view.reply.allowRequests, locked: false } : { shown: true, on: true, locked: true };
+}
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
   /** The server's numbers while its economy is live (#1346). */
   economy?: EconomyPorts;
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
+  /** 'Allow friend requests' (#2326); absent without the account service. */
+  friends?: Pick<FriendsUi, 'view' | 'setAllowRequests'>;
   /** Invite friends (#1703); absent without the account service. */
   referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
@@ -251,6 +265,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     const board = ctx.board, view = board?.view();
     const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
     for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-visrow']) $(id).hidden = !on;
+    renderFriendRequests(on);
     renderCountryLock(on ? lockedUntil(view!) : null);
     if (!board || !view || !on) return;
     const sel = $<HTMLSelectElement>('pf-board-profile');
@@ -259,6 +274,20 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     visibilityChoice($('pf-board-vis'), view.visibility, v => {
       void board.setVisibility(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
     }, view.status !== 'ready' || view.saving);
+  }
+  let shownRequests: string | null = null;
+  /** 'Allow friend requests' (#2326) under the visibility; the switch is rebuilt only on a change, so it keeps its focus. */
+  function renderFriendRequests(board: boolean): void {
+    const friends = ctx.friends, state = allowRequestsState(friends?.view());
+    const on = board && !!friends && state.shown;
+    $('pf-friendsrow').hidden = !on;
+    if (!on) { shownRequests = null; return; }
+    const key = `${state.on}|${state.locked}`;
+    if (shownRequests === key) return;
+    shownRequests = key;
+    toggleSwitch($('pf-friend-requests'), state.on, v => {
+      void friends.setAllowRequests(v).then(r => { if (!r.ok) toast(t('screens.profile.friendsError')); shownRequests = null; renderBoard(); });
+    }, { labelledBy: 'l-friend-requests', disabled: state.locked });
   }
   /** The end of the board country lock (#1699) while it runs, else null. */
   const lockedUntil = (view: { countryChangeAt: number | null }): number | null => view.countryChangeAt !== null && view.countryChangeAt > Date.now() ? view.countryChangeAt : null;

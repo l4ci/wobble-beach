@@ -26,6 +26,7 @@ export const caseDecls = [
   kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
   kase('online-turn-unavailable', 'relay-unavailable'),
   kase('online-end-ranked', 'ranked-again'),
+  kase('online-end-friend', 'add-friend', 'friend-sent', 'friend-refused', 'already-friends', 'request-out'),
   kase('online-end-departure', 'departure-win', 'departure-loss'),
   kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
   kase('online-end-reasons', 'over', 'desync', 'disconnected', 'abandoned', 'left', 'scoreless', 'simultaneous', 'forfeit', 'afk')
@@ -66,6 +67,8 @@ export const obligations: readonly Obligation[] = [
   at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost', 'ranked-no-rematch'], ['online-end']),
   at(E, 'control:button#oe-rematch', 'overlay button', ['ranked-again'], ['online-end-ranked']),
   at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
+  // Add friend (#2326) for an account opponent with a confirmed public id.
+  at(E, 'control:button#oe-friend', 'overlay button', ['add-friend', 'friend-sent', 'friend-refused', 'request-out'], ['online-end-friend']),
   at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
   at(E, 'state:OnlineEndResult.win', 'ribbon: win', ['rematch-available', 'ranked-rated', 'departure-win', 'scored-win'], ['online-end', 'online-end-departure', 'online-end-afk']),
   at(E, 'state:OnlineEndResult.loss', 'ribbon: loss', ['match-lost', 'departure-loss', 'scored-loss'], ['online-end', 'online-end-departure', 'online-end-afk']),

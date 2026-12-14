@@ -37,8 +37,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
       const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
-      // Wardrobe is the only left-hand dock entry; Replays sits in the top-right rail.
-      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:only-child')).toHaveCount(1);
+      // Wardrobe is the only visible left-hand dock entry for a guest (the Friends tile after it is signed-in only, #2326); Replays sits in the top-right rail.
+      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1[hidden]:last-child')).toHaveCount(1);
       await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
       await expect(page.locator('#m-step1 .home-rail > #m-news-icon + #m-replays1')).toBeVisible();
       await expect(button).toBeVisible();

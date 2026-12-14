@@ -70,6 +70,7 @@ foundation-motion per-state-atom
 foundation-range-number per-state-atom
 foundation-selection per-state-atom
 foundation-text per-state-atom
+friends composition
 fullscreen-offer per-state-atom
 game-over-awards composition
 game-over-buttons composition
@@ -80,6 +81,7 @@ home-account-signed-out composition
 home-ach-claims composition
 home-ach-claims-none composition
 home-event composition
+home-friends composition
 home-gold-pending composition
 home-guest composition
 home-history-empty composition
@@ -147,6 +149,7 @@ online-card-unreachable composition
 online-end composition
 online-end-afk composition
 online-end-departure composition
+online-end-friend composition
 online-end-ranked composition
 online-end-reasons composition
 online-event-bar composition
@@ -178,6 +181,8 @@ pause-online composition
 pause-overview composition
 pie-chart per-state-atom
 player composition
+player-friends composition
+player-row per-state-atom
 profile-board composition
 profile-board-country-locked composition
 profile-board-error composition
@@ -185,6 +190,7 @@ profile-board-hidden composition
 profile-board-loading composition
 profile-board-signed-out composition
 profile-delete-confirm composition
+profile-friend-requests composition
 profile-invite composition
 profile-invite-error composition
 profile-invite-loading composition

@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { FriendsReply } from '@wobble/shared/protocol';
+import { createFriends, FRIENDS_POLL_MIN_MS } from '../../../src/app/friends';
+import { memoryAccount, replyOf as reply, type SentRequest } from './memory-account';
+import type { AccountReply } from '../../../src/app/account-request';
+
+const ID = 'AbCdEfGhIjKlMnOpQrStUv';
+const player = (name: string, publicId = ID) => ({ publicId, name, country: 'DE', level: 7, look: null });
+const REPLY: FriendsReply = {
+  friends: [player('Ada')], incoming: [{ player: player('Bo', 'BoBoBoBoBoBoBoBoBoBoBo'), at: 5 }], outgoing: [], allowRequests: true,
+};
+
+function setup(answer: (s: SentRequest) => AccountReply | Promise<AccountReply> = () => reply(200, REPLY), opts: { signedIn?: boolean; api?: boolean } = {}) {
+  let signedIn = opts.signedIn ?? true, now = 1_000_000;
+  const m = memoryAccount(answer, () => signedIn);
+  const changed = vi.fn();
+  const svc = createFriends({ api: opts.api === false ? null : m.api, signedIn: () => signedIn, changed, now: () => now });
+  return { svc, sent: m.requests, changed, signOut: () => { signedIn = false; }, tick: (ms: number) => { now += ms; } };
+}
+
+describe('2326 friends service', () => {
+  it('is off without an account API or a session and sends nothing', async () => {
+    for (const s of [setup(undefined, { api: false }), setup(undefined, { signedIn: false })]) {
+      await s.svc.refresh();
+      expect(s.svc.view().status).toBe('off');
+      expect(s.svc.incoming()).toBe(0);
+      expect(s.sent).toEqual([]);
+    }
+  });
+  it('reads GET /account/friends: loading, then ready with the reply and the incoming count', async () => {
+    const s = setup();
+    const p = s.svc.refresh();
+    expect(s.svc.view().status).toBe('loading');
+    await p;
+    expect(s.svc.view()).toEqual({ status: 'ready', reply: REPLY, pending: [] });
+    expect(s.svc.incoming()).toBe(1);
+    expect(s.sent).toEqual([{ method: 'GET', path: '/account/friends', body: null }]);
+    expect(s.changed).toHaveBeenCalled();
+  });
+  it('a failed or invalid read is error; a background failure keeps the last reply', async () => {
+    let answer = reply(500);
+    const s = setup(() => answer);
+    await s.svc.refresh();
+    expect(s.svc.view().status).toBe('error');
+    answer = reply(200, REPLY); await s.svc.refresh();
+    answer = reply(200, { friends: 'x' }); await s.svc.refresh({ background: true });
+    expect(s.svc.view()).toMatchObject({ status: 'ready', reply: REPLY });
+  });
+  it('poll reads at most once per FRIENDS_POLL_MIN_MS and skips while a read is in flight', async () => {
+    const s = setup();
+    s.svc.poll(); s.svc.poll();
+    await vi.waitFor(() => expect(s.svc.view().status).toBe('ready'));
+    s.svc.poll();
+    expect(s.sent).toHaveLength(1);
+    s.tick(FRIENDS_POLL_MIN_MS);
+    s.svc.poll();
+    expect(s.sent).toHaveLength(2);
+  });
+  it('a reply after connect (identity change) is dropped', async () => {
+    let release: (r: AccountReply) => void = () => {};
+    const s = setup(() => new Promise<AccountReply>(r => { release = r; }));
+    const p = s.svc.refresh();
+    s.svc.connect();
+    release(reply(200, REPLY)); await p;
+    expect(s.svc.view().reply).toBeNull();
+  });
+  it('send posts the public id and answers sent or accepted, then reads the list again', async () => {
+    const s = setup(r => (r.method === 'POST' ? reply(200, { result: 'accepted' }) : reply(200, REPLY)));
+    expect(await s.svc.send(ID)).toEqual({ ok: true, result: 'accepted' });
+    expect(s.sent[0]).toEqual({ method: 'POST', path: '/account/friends/requests', body: { publicId: ID } });
+    await vi.waitFor(() => expect(s.sent.map(r => r.method)).toEqual(['POST', 'GET']));
+  });
+  it('maps a refusal body to its code and anything else to offline', async () => {
+    let answer = reply(409, { error: 'cooldown' });
+    const s = setup(() => answer);
+    expect(await s.svc.send(ID)).toEqual({ ok: false, error: 'cooldown' });
+    for (const r of [reply(0), reply(500), reply(409, { error: 'odd' }), reply(200, { result: 'maybe' })]) {
+      answer = r;
+      expect(await s.svc.send(ID), JSON.stringify(r)).toEqual({ ok: false, error: 'offline' });
+    }
+  });
+  it('accept, decline, withdraw, remove and the switch use their routes; the public id is pending meanwhile', async () => {
+    const s = setup(r => (r.method === 'GET' ? reply(200, REPLY) : reply(204, null)));
+    const p = s.svc.accept(ID);
+    expect(s.svc.view().pending).toEqual([ID]);
+    expect(await p).toEqual({ ok: true, result: 'done' });
+    expect(s.svc.view().pending).toEqual([]);
+    await s.svc.decline(ID); await s.svc.withdraw(ID); await s.svc.remove(ID);
+    expect(await s.svc.setAllowRequests(false)).toEqual({ ok: true, result: 'done' });
+    expect(s.sent.filter(r => r.method !== 'GET')).toEqual([
+      { method: 'POST', path: `/account/friends/requests/${ID}/accept`, body: null },
+      { method: 'POST', path: `/account/friends/requests/${ID}/decline`, body: null },
+      { method: 'DELETE', path: `/account/friends/requests/${ID}`, body: null },
+      { method: 'DELETE', path: `/account/friends/${ID}`, body: null },
+      { method: 'PUT', path: '/account/friends/settings', body: { allowRequests: false } },
+    ]);
+  });
+  it('an action while signed out is refused as offline and sends nothing', async () => {
+    const s = setup(undefined, { signedIn: false });
+    expect(await s.svc.send(ID)).toEqual({ ok: false, error: 'offline' });
+    expect(s.sent).toEqual([]);
+  });
+});

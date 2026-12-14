@@ -8,6 +8,7 @@ import { pgLedgerStore } from './pg-ledger';
 import { pgRatingStore } from './pg-rating';
 import { pgEndingCountStore } from './pg-ending-counts';
 import { pgLeaderboardStore } from './pg-leaderboard';
+import { pgFriendsStore } from './pg-friends';
 import { pgPublicProfileStore } from './pg-public-profile';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
@@ -63,6 +64,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}, config: Pick<M
     tournaments: pgTournamentStore(pool),
     cutover: pgEconomyCutover(pool),
     referrals,
+    friends: pgFriendsStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices, onCount) {

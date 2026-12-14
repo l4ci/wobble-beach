@@ -1,0 +1,64 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type FriendError, type FriendRefusal, type FriendRequestReply, type FriendsReply } from '@wobble/shared';
+import type { DepsOf } from '../app';
+import { commandAdmission, type CommandBudget } from '../http/command-admission';
+
+/** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
+export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
+export const FRIEND_READS_PER_MINUTE = 60, FRIEND_READS_PER_HOUR = 1200;
+
+/** The status of each refusal, as `FriendError` in the wire contract documents it. */
+export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
+  'not-found': 404, self: 400, 'already-friends': 409, 'already-requested': 409, cooldown: 409,
+  'friends-limit': 409, 'their-friends-limit': 409, 'requests-limit': 409, 'no-request': 404, 'no-entry': 409,
+};
+
+/** Field by field: only the contract's fields of a player row reach the reply, whatever the store row holds. */
+const wire = (r: FriendsReply): FriendsReply => {
+  const player = (p: FriendsReply['friends'][number]) => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: p.look && { skin: p.look.skin, parts: [...p.look.parts], color: p.look.color, ball: p.look.ball } });
+  const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
+  return { friends: r.friends.map(player), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
+};
+
+/**
+ * Friends (#2326): the signed-in account's list, requests by public id and their answers, removal and the 'Allow friend
+ * requests' switch. Every route runs `commandAdmission` first (no-store, session and device, one charge of its budget). A refusal
+ * is `{ error }` with the status of `FRIEND_ERROR_STATUS`; a malformed body is 400 `invalid-friend-request`, a malformed id in the
+ * path reads as no request (404 `no-request`) without a store call.
+ */
+export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+  const store = deps.store.friends;
+  const admit = commandAdmission(app, deps, deviceOf);
+  const command: CommandBudget = { family: 'f:c', perMinute: FRIEND_COMMANDS_PER_MINUTE, perHour: FRIEND_COMMANDS_PER_HOUR };
+  const read: CommandBudget = { family: 'f:r', perMinute: FRIEND_READS_PER_MINUTE, perHour: FRIEND_READS_PER_HOUR };
+  const options = { bodyLimit: 1024, config: { rateLimit: false as const, surface: 'board' as const } };
+  const refuse = (reply: FastifyReply, error: FriendError) => reply.code(FRIEND_ERROR_STATUS[error]).send({ error } satisfies FriendRefusal);
+  const done = (reply: FastifyReply, result: 'ok' | FriendError) => result === 'ok' ? reply.code(204).send() : refuse(reply, result);
+
+  app.get(ROUTES.friendsRead.path, options, async (req, reply) => {
+    const { proof } = await admit(req, reply, read);
+    return wire(await store.list(proof.accountId));
+  });
+  app.post(ROUTES.friendRequestSend.path, options, async (req, reply) => {
+    const { proof } = await admit(req, reply, command);
+    if (!isFriendRequestWrite(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });
+    const result = await store.send(proof.accountId, req.body.publicId, app.now());
+    return result === 'sent' || result === 'accepted' ? ({ result } satisfies FriendRequestReply) : refuse(reply, result);
+  });
+  /** A route on the pair (actor, `:publicId`). */
+  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
+    const { proof } = await admit(req, reply, command);
+    if (!isPublicId(req.params.publicId)) return refuse(reply, 'no-request');
+    return done(reply, await action(proof.accountId, req.params.publicId));
+  };
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now())));
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now())));
+  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRequestWithdraw.path, options, onPair((a, p) => store.withdraw(a, p)));
+  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRemove.path, options, onPair((a, p) => store.remove(a, p)));
+  app.put(ROUTES.friendSettings.path, options, async (req, reply) => {
+    const { proof } = await admit(req, reply, command);
+    if (!isFriendSettingsWrite(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });
+    await store.setAllowRequests(proof.accountId, req.body.allowRequests, app.now());
+    return reply.code(204).send();
+  });
+}

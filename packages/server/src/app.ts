@@ -29,6 +29,7 @@ import { shopRoutes, type ShopLimits } from './routes/shop';
 import { economyRoutes } from './routes/economy';
 import { achievementRoutes, type ClaimLimits } from './routes/achievements';
 import { questClaimRoutes } from './routes/quest-claims';
+import { friendsRoutes } from './routes/friends';
 import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
@@ -187,7 +188,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   referralRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
-  publicProfileRoutes(app, deps, board);
+  publicProfileRoutes(app, deps, board, deviceOf);
+  friendsRoutes(app, deps, deviceOf);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);

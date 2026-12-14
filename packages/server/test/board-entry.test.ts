@@ -125,9 +125,9 @@ describe('1342 board entry routes',()=>{
   expect((await f.get(f.headersB)).json()).toEqual(empty);
   expect((await f.show('public',f.headers2)).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
  });
- it('#2325 T3 refuses a visibility other than public or private (friends is reserved) and requires session, device and CSRF',async()=>{
+ it('#2325 T3 #2326 refuses a visibility other than public, friends or private and requires session, device and CSRF',async()=>{
   const f=await fixture();await f.show('private');
-  for(const v of ['friends','Public','',true,null,undefined]){const r=await f.show(v);expect(r.statusCode,String(v)).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
+  for(const v of ['Friends','Public','',true,null,undefined]){const r=await f.show(v);expect(r.statusCode,String(v)).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
   expect((await f.show('public',{...f.headers,'x-csrf-token':''})).statusCode).toBe(403);
   expect((await f.show('public',{...f.headers,authorization:'Bearer invalid'})).statusCode).toBe(401);
   expect((await f.get()).json().visibility).toBe('private');

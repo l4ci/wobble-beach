@@ -14,6 +14,7 @@ import type { TextKey } from '../../i18n';
 import { modeIcon } from '../components/mode-icons';
 import { mountIconTooltip } from '../components/icon-tooltip';
 import type { AccountUi } from '../contracts/account';
+import type { FriendsUi } from '../contracts/friends';
 import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
@@ -46,6 +47,7 @@ const NAV_ICONS = {
   wardrobe: ICON('<path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/>', '<path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/>'),
   play: ICON('<path class="ic-fill" style="fill:var(--ink)" d="m8 5 12 7-12 7z"/>', '<path d="m8 5 12 7-12 7z"/>'),
   quests: ICON('', '<path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>'),
+  friends: ICON('<circle class="ic-fill" style="fill:#2ecc71" cx="9" cy="8" r="3.5"/>', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 5.5 5"/>'),
   achievements: ICON('<path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/>', '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/>'),
 };
 
@@ -81,6 +83,7 @@ const HTML = `<div id="m-brand" hidden>
     <nav class="home-nav fly d2" data-i18n-aria-label="menu.main.nav">
       <div class="home-nav-side">
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
+      <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span></button>
       </div>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
@@ -119,7 +122,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openFriends' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
@@ -127,6 +130,8 @@ export interface MainMenuPorts {
   career?: CareerPorts;
   quests?: UiContext['quests'];
   account?: AccountUi;
+  /** The Friends tile and its request mark (#2326); absent without the account service. */
+  friends?: Pick<FriendsUi, 'incoming' | 'poll'>;
   accountNudge?: UiContext['accountNudge'];
   fullscreen?: UiContext['fullscreen'];
   referralOffer?: UiContext['referralOffer'];
@@ -284,6 +289,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
+  $('m-friends1').addEventListener('click', () => ctx.actions.openFriends());
   $('m-profile1').addEventListener('click', () => ctx.actions.showOwnProfile());
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   /** The unread badge on the news icon. */
@@ -324,6 +330,21 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     $('m-event-name').textContent = name;
     $('m-event-time').textContent = `${t('event.title')} · ${remaining}`;
     chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${remaining}`);
+  }
+  /**
+   * The Friends tile (#2326) in the left half of the bar, after the wardrobe: only for a signed-in player (a guest's bar is unchanged).
+   * Its mark counts the received requests; each render reads them again (the service reads at most once a minute).
+   */
+  function renderFriends(): void {
+    const tile = $('m-friends1'), friends = ctx.friends, on = !!friends && !!ctx.account?.view.session;
+    if (tile.hidden === on) tile.hidden = !on;
+    if (!on) return;
+    friends.poll();
+    const n = friends.incoming(), badge = $('m-friends1-badge'), text = n > 99 ? '99+' : String(n);
+    badge.hidden = n === 0;
+    if (badge.textContent !== text) badge.textContent = text;
+    if (n > 0) tile.setAttribute('aria-label', `${t('menu.main.friends')} · ${t('menu.main.friendRequests', { n })}`);
+    else tile.removeAttribute('aria-label');
   }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
@@ -374,6 +395,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     }
     renderAchClaims();
     renderQuests();
+    renderFriends();
     tooltips.forEach(tip => tip.refresh());
     syncOffer();
   }

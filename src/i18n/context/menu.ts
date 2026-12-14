@@ -54,6 +54,8 @@ export const ctxMenu = {
   'menu.main.replays': 'Main menu button that opens saved match replays. Keep under 14 characters.',
   'menu.main.nav': 'Accessible name of the bottom navigation bar on the home screen (Wardrobe, Shop, Play, Quests, Achievements). Two words.',
   'menu.main.achievements': 'Main menu button that opens the achievements list. Keep under 14 characters.',
+  'menu.main.friends': "Main menu button that opens the friends list (bottom bar, signed-in players only). Keep under 14 characters.",
+  'menu.main.friendRequests': "Accessible name suffix of the Friends button while {n} received friend requests wait. Plural forms as in the other {n|..} keys of the language.",
 
   // mode selection
   'menu.mode.title': 'Heading of the mode selection screen, phrased as a question. Keep under 30 characters.',

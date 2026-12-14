@@ -35,12 +35,12 @@ export interface UiContextGroup {
 interface UiContextInputs {
   core: AppCore;
   destination: { dest: DestinationState };
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
-  online: Pick<OnlineGroup, 'onlineActions' | 'eventNow'>;
+  online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen' | 'ownProfileScreen'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen' | 'friendsScreen' | 'ownProfileScreen'>;
   matchScreens: Pick<MatchScreens, 'gameOver'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
@@ -122,6 +122,9 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
     },
     publicProfiles: h.account.publicProfiles,
+    friends: h.account.friends,
+    // Add friend on the online end board (#2326): the opponent's public id the server confirmed for the match.
+    friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },
     rating: h.account.rating,
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh() },
     ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), busy: id => economy.busy(id) } } : {}),
@@ -185,6 +188,6 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
   return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
     showProfile: (from, tab) => h.profileScreens.profileScreen.show(from, tab), showOwnProfile: () => h.profileScreens.ownProfileScreen.open(), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
-    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+    openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.online.onlineActions };
 }

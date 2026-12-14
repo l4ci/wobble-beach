@@ -315,7 +315,8 @@ test.describe('home bottom bar touch geometry', () => {
       });
       const facts = await page.locator('.home-nav').evaluate(nav => {
         const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right, width: r.width }; };
-        const buttons = [...nav.querySelectorAll('button')].map(el => ({ id: el.id, ...box(el),
+        // The signed-in Friends tile (#2326) stays in the bar, hidden for this guest.
+        const buttons = [...nav.querySelectorAll('button:not([hidden])')].map(el => ({ id: el.id, ...box(el),
           hit: el.contains(document.elementFromPoint(el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
           label: box(el.querySelector('.nav-label') ?? el.querySelector('span:last-child')!),
           labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),

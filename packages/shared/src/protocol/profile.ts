@@ -1,5 +1,5 @@
 import { BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
-import { bool, int, nullable, obj, str, type Check } from './check';
+import { bool, int, lit, nullable, obj, opt, str, type Check } from './check';
 
 /**
  * The public id of an account's profile (#2325): 16 random bytes in base64url, 22 characters. It names the profile in its public
@@ -17,6 +17,14 @@ export interface MatchPublicIdCheck { publicId: string }
 export interface MatchPublicIdVerdict { confirmed: boolean }
 export const isMatchPublicIdCheck: Check<MatchPublicIdCheck> = obj<MatchPublicIdCheck>({ publicId: isPublicId });
 export const isMatchPublicIdVerdict: Check<MatchPublicIdVerdict> = obj<MatchPublicIdVerdict>({ confirmed: bool });
+
+/**
+ * How the signed-in viewer stands to a profile it reads (`GET /profiles/:publicId` with a session, #2326): `self`, `friend`, `outgoing`
+ * (the viewer asked), `incoming` (the profile asked the viewer), or `none`. Absent without a session.
+ */
+export const FRIEND_RELATIONS = ['self', 'friend', 'outgoing', 'incoming', 'none'] as const;
+export type FriendRelation = typeof FRIEND_RELATIONS[number];
+export const isFriendRelation: Check<FriendRelation> = lit(...FRIEND_RELATIONS);
 
 /**
  * The statistics of a public profile (#2325 T2): the server's own counts for the board profile, the frozen cutover baseline plus
@@ -48,10 +56,13 @@ export interface PublicProfile {
   rank: number | null;
   stats: PublicProfileStats;
   look: ProfileLook | null;
+  /** Only with a session (#2326): how the reader stands to this profile, and whether it can send a friend request now. */
+  relation?: FriendRelation;
+  canRequest?: boolean;
 }
 
 // The client puts these numbers into markup on the strength of this guard, as with the leaderboard (#1334).
 export const isPublicProfile: Check<PublicProfile> = obj<PublicProfile>({
   name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), rating: nullable(int()), provisional: bool, rank: nullable(int(1)),
-  stats: isPublicProfileStats, look: nullable(isProfileLook),
+  stats: isPublicProfileStats, look: nullable(isProfileLook), relation: opt(isFriendRelation), canRequest: opt(bool),
 });

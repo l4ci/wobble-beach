@@ -161,6 +161,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   recordReplay(): void;
   /** Test hook (`__wbDebug.online.exportLog`): after a match, saves its input log as a file; does nothing while there is none. */
   exportLog(): void;
+  /** The opponent's public id the server confirmed for the last match (#2370); null without one. Add friend uses it (#2326). */
+  peerPublicId(): string | null;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }
@@ -616,6 +618,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },
     dropLink() { attempts.current().run(r => r.link?.close()); },
+    peerPublicId: () => peerPublicId.confirmed(),
     retry() { lastStart?.(); },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);

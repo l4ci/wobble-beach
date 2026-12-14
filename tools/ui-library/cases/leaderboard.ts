@@ -126,7 +126,7 @@ export const leaderboardCases: LibraryCase[] = [
     sources, obligations, capabilities: 'Real leaderboard factory and visibility chips; the board entry port is the fixture one.',
      expectations: [
       { state: 'hidden', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meHidden', { rating: 1234 }), absent: '.lb-row.you' },
-      { state: 'hidden', selector: `${VIS} .chip.on:nth-child(2)[aria-pressed="true"]`, text: key('screens.profile.visibilityPrivate') },
+      { state: 'hidden', selector: `${VIS} .chip.on:nth-child(3)[aria-pressed="true"]`, text: key('screens.profile.visibilityPrivate') },
       { state: 'hidden', selector: '#lb-body .lb-me', absent: '.lb-me .lb-prov' },
       { state: 'hidden', selector: '#lb-vis-help .helpbtn', attribute: ['aria-expanded', 'false'] },
       { state: 'hide-help', selector: '#lb-vis-help .helppanel:not([hidden])', text: key('screens.profile.visibilityHint'), act: () => click('#lb-vis-help .helpbtn') },
@@ -227,7 +227,7 @@ async function mountOwnCase(fixture: FixtureContext): Promise<void> {
 }
 const ownCase: LibraryCase = {
   ...decl('own-profile'), title: 'Own profile · every state', group: 'Screens', owners: ['m-me'],
-  description: 'The player\'s own profile (#2325 T4), opened by the home profile pill: the card of the public page from local data (the wobble in the equipped look, name with flag, level and rank pills, the rating, six tiles), then Edit profile, All my statistics and, for a signed-in account, Share link. The tiles count this device\'s games while the public page shows the numbers the server counted, so a signed-in owner reads a line that says so. Private: the share action is disabled, a line says visitors cannot open the link and leads to the Public/Private choice. A guest has no public address and no share action. No matches yet: zeros and a dash for the win rate. Invite friends follows Share link and opens the invite tab for a signed-in player outside Purist. Purist: no level pill or invite action.',
+  description: 'The player\'s own profile (#2325 T4), opened by the home profile pill: the card of the public page from local data (the wobble in the equipped look, name with flag, level and rank pills, the rating, six tiles), then Edit profile, All my statistics and, for a signed-in account, Share link. The tiles count this device\'s games while the public page shows the numbers the server counted, so a signed-in owner reads a line that says so. Private: the share action is disabled, a line says visitors cannot open the link and leads to the visibility choice. Friends (#2326): the share action stays and the line says only friends can open the link. A guest has no public address and no share action. No matches yet: zeros and a dash for the win rate. Invite friends follows Share link and opens the invite tab for a signed-in player outside Purist. Purist: no level pill or invite action.',
   sources: [
     { file: 'src/ui/screens/own-profile.ts', symbol: 'mountOwnProfile / ownShare', selector: '#m-me' },
     { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard / ownCardModel', selector: '.pcard' },
@@ -248,6 +248,9 @@ const ownCase: LibraryCase = {
     { state: 'private', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.privateNote') },
     { state: 'private', selector: '#me-private #me-visibility', role: 'button', text: key('screens.ownProfile.visibility') },
     { state: 'private', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
+    // Friends (#2326): the link stays shareable (friends can open it); the line says who can.
+    { state: 'friends', selector: '#me-share:not([hidden]):not(:disabled)[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.board!.setVisibility('friends'); }) },
+    { state: 'friends', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.friendsNote') },
     { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden]), #m-me .pcard-rating', act: ownState(async o => { await o.model.ctx.board!.setVisibility('public'); o.guest = true; }) },
     { state: 'guest', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
     { state: 'guest', selector: '#me-edit', absent: '#me-invite:not([hidden])' },
@@ -259,4 +262,47 @@ const ownCase: LibraryCase = {
   ],
   mount: mountOwnCase,
 };
-export const catalogCases = [...leaderboardCases, playerCase, ownCase];
+// ---------------------------------------------------------------- Player profile and friends (#2326)
+/** The mounted friends-player case: what the read port answers next, its last read, and the friends port's next answer. */
+let friendPlayer: { answer: PublicProfileRead; last: Promise<unknown>; handle: { open(id: string): void } } | null = null;
+const openFriendRead = (answer: PublicProfileRead) => async (): Promise<void> => {
+  if (!friendPlayer) throw new Error('No player-friends case is mounted');
+  friendPlayer.answer = answer; friendPlayer.handle.open(PID.Ada);
+  await friendPlayer.last; await Promise.resolve();
+};
+const withRelation = (relation: NonNullable<PublicProfile['relation']>, canRequest = false): PublicProfileRead => ({ state: 'public', profile: { ...PLAYER_PROFILE, relation, canRequest } });
+async function mountPlayerFriendsCase(fixture: FixtureContext): Promise<void> {
+  const [{ mountPlayer }, model] = await Promise.all([import('../../../src/ui/screens/player'), screenModel(fixture, { account: 'signed-in' })]);
+  const state = { answer: withRelation('none', true), last: Promise.resolve() as Promise<unknown>, handle: { open: (_id: string) => {} } };
+  const read = (): Promise<PublicProfileRead> => { const p = Promise.resolve(state.answer); state.last = p; return p; };
+  const friends = {
+    send: async (id: string) => { fixture.emit({ name: 'friends.send', value: id }); return { ok: true, result: 'sent' } as const; },
+    accept: async (id: string) => { fixture.emit({ name: 'friends.accept', value: id }); return { ok: true, result: 'done' } as const; },
+  };
+  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, publicProfiles: { read }, friends });
+  model.ctx.router.register(handle.def, handle.el);
+  state.handle = handle; friendPlayer = state;
+  await openFriendRead(state.answer)();
+}
+const playerFriendsCase: LibraryCase = {
+  ...decl('player-friends'), title: 'Player profile · friend actions', group: 'Screens', owners: ['m-player'],
+  description: 'The friend action under a player\'s card (#2326) for a signed-in viewer, by how the viewer stands to the player: Add friend, Request sent (disabled) after a request, Accept for a request the player sent, and the Friends mark. A Friends profile of someone the viewer is not friends with shows the private card (name and "Private profile") with Add friend while requests are allowed. A guest and the own profile get no action. Production screen + fixture read and friends ports; requests are emitted as `friends.*` events.',
+  sources: [
+    { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer / playerFriendState / playerCardModel', selector: '#pl-friend' },
+    { file: 'src/ui/components/friend-action.ts', symbol: 'friendActionHtml', selector: '.fr-action' },
+  ],
+  obligations: ['The read with a session and the 403 friends-only mapping are covered by tests/unit/app/public-profile.test.ts; the action per relation by tests/unit/ui/player-friends.test.ts and tests/unit/ui/friend-action.test.ts.'],
+  capabilities: 'Real player screen factory, profile card and friend action; read and friends ports are the fixture ones.',
+  expectations: [
+    { state: 'add-friend', selector: '#pl-friend button.fr-action[data-friend="add"]:not(:disabled)', role: 'button', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="public"]' },
+    { state: 'request-sent', selector: '#pl-friend button.fr-action[data-friend="sent"]:disabled', text: key('screens.friends.sent'), act: () => click('#pl-friend button[data-friend="add"]') },
+    { state: 'accept-request', selector: '#pl-friend button.primary.fr-action[data-friend="accept"]', role: 'button', text: key('screens.friends.accept'), act: openFriendRead(withRelation('incoming')) },
+    { state: 'friends-mark', selector: '#pl-friend .fr-mark', text: key('screens.friends.mark'), absent: '#pl-friend button', act: openFriendRead(withRelation('friend')) },
+    { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#pl-friend button', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: false, relation: 'none' }) },
+    { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+    { state: 'friends-only-add', selector: '#pl-friend button.fr-action[data-friend="add"]', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="private"]', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: true, relation: 'none' }) },
+    { state: 'self', selector: '#m-player .pcard[data-state="public"]', absent: '#pl-friend > *', act: openFriendRead(withRelation('self')) },
+  ],
+  mount: mountPlayerFriendsCase,
+};
+export const catalogCases = [...leaderboardCases, playerCase, ownCase, playerFriendsCase];

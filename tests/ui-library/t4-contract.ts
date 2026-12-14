@@ -43,6 +43,7 @@ export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>>
   'online-pause-remote': ['menu', 'focus', 'held', 'can-end'],
   'online-end': ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice', 'ranked-no-rematch', 'ranked-rated'],
   'online-end-ranked': ['ranked-again'],
+  'online-end-friend': ['add-friend', 'friend-sent', 'friend-refused', 'already-friends', 'request-out'],
   'rating-change': ['gain', 'loss', 'first', 'provisional', 'pending', 'unrated', 'unknown'],
   'online-quick-bar': ['searching', 'found'],
   'online-quick-bar-home': ['searching', 'found'],

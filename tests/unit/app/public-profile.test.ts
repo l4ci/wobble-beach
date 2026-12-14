@@ -43,3 +43,27 @@ describe('2325 readPublicProfile', () => {
     expect(await readPublicProfile(port, ID)).toEqual({ state: 'offline' });
   });
 });
+
+describe('2326 readPublicProfile with a session', () => {
+  it('sends the session when signed in and keeps relation and canRequest', async () => {
+    const m = memoryAccount(() => reply(200, { ...PROFILE, relation: 'none', canRequest: true }));
+    expect(await readPublicProfile(m.api, ID)).toEqual({ state: 'public', profile: { ...PROFILE, relation: 'none', canRequest: true } });
+    expect(m.requests).toEqual([{ method: 'GET', path: `/profiles/${ID}`, body: null }]);
+  });
+  it('maps 403 friends-only to the friends-only read with name, canRequest and relation', async () => {
+    const m = memoryAccount(() => reply(403, { error: 'friends-only', name: 'Ada', canRequest: true, relation: 'none' }));
+    expect(await readPublicProfile(m.api, ID)).toEqual({ state: 'friends-only', name: 'Ada', canRequest: true, relation: 'none' });
+    const guest = memoryAccount(() => reply(403, { error: 'friends-only', name: 'Ada', canRequest: false }), () => false);
+    expect(await readPublicProfile(guest.api, ID)).toEqual({ state: 'friends-only', name: 'Ada', canRequest: false });
+  });
+  it('a 403 with an invalid body is offline', async () => {
+    for (const body of [{ error: 'friends-only' }, { error: 'friends-only', name: '', canRequest: true }, { error: 'other' }]) {
+      expect(await readPublicProfile(memoryAccount(() => reply(403, body)).api, ID), JSON.stringify(body)).toEqual({ state: 'offline' });
+    }
+  });
+  it('a refused session (401) reads the profile again without one', async () => {
+    const m = memoryAccount(s => (s.auth === 'public' ? reply(200, PROFILE) : reply(401)));
+    expect(await readPublicProfile(m.api, ID)).toEqual({ state: 'public', profile: PROFILE });
+    expect(m.requests.map(r => r.auth ?? 'session')).toEqual(['session', 'public']);
+  });
+});

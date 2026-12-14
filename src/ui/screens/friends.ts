@@ -1,0 +1,157 @@
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer } from '@wobble/shared/protocol';
+import type { HomeReturn, ScreenRouter } from '../router';
+import type { AccountUi } from '../contracts/account';
+import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
+import { tabRow, type TabSpec } from '../components/tab-row';
+import { closeButton } from '../components/close-button';
+import { playerRow } from '../components/player-row';
+import { friendRefusalText } from '../components/friend-action';
+import { toast } from '../components/toast';
+import { insertCard, type ScreenHandle } from './types';
+import { $, esc } from '../dom';
+import { applyI18n } from '../i18n-dom';
+import { t, type TextKey } from '../../i18n';
+import { FRIENDS_DEF } from './defs';
+import { drawProfileWobble } from '../../render/skins/item-image';
+
+const HTML = `<div id="m-friends" class="cv" hidden>
+  <div id="fr-tabs"></div>
+  <div id="fr-body" role="tabpanel"></div>
+  ${closeButton('fr-back', 'screens.common.close')}
+</div>`;
+export { FRIENDS_DEF } from './defs';
+
+export type FriendsTab = 'friends' | 'requests';
+
+/**
+ * One friend or request (#2326, layout A): the player's small wobble, flag, name and level in one line, then the row's action.
+ * The name links to the public profile and stretches over the row (CSS), so a tap anywhere but the action opens it.
+ */
+export function friendRow(p: FriendPlayer, action: string): string {
+  return playerRow({
+    name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row',
+    lead: `<span class="fr-avatar" aria-hidden="true">${p.look ? '<canvas class="fr-look"></canvas>' : ''}</span>`,
+    tail: `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span><span class="fr-act">${action}</span>`,
+  });
+}
+
+/** One action button of a row; `data-act` names the action, `data-id` the player. */
+const actButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string =>
+  `<button class="btn${cls} fr-btn" type="button" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
+
+/**
+ * The tabs (#2326): Friends and Requests; the Requests tab names the number of received requests while some wait.
+ */
+export function friendsTabs(view: FriendsView): TabSpec[] {
+  const n = view.reply?.incoming.length ?? 0;
+  return [
+    { id: 'friends', label: t('screens.friends.tabFriends'), controls: 'fr-body', elId: 'fr-tab-friends' },
+    { id: 'requests', label: n > 0 ? t('screens.friends.requestsCount', { n }) : t('screens.friends.requests'), controls: 'fr-body', elId: 'fr-tab-requests' },
+  ];
+}
+
+/**
+ * The body of the open tab: status line (off, loading, error with Retry), then the list. Friends: a row per friend with Remove
+ * (`confirming` turns that row's action into Really remove and Cancel). Requests: received ones with Accept and Decline, sent ones
+ * with Withdraw. Each tab has its empty line. A player with an action in flight has its buttons disabled.
+ */
+export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null): string {
+  const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
+  if (view.status === 'off') return status('screens.friends.signin');
+  const head = view.status === 'loading' && !view.reply ? status('screens.friends.loading')
+    : view.status === 'error' ? status('screens.friends.error') + `<button class="btn" id="fr-retry" type="button">${esc(t('screens.friends.retry'))}</button>`
+    : '';
+  const reply = view.reply;
+  if (!reply) return head;
+  const busy = (id: string): boolean => view.pending.includes(id);
+  const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
+  if (tab === 'friends') {
+    if (reply.friends.length === 0) return head + status('screens.friends.empty');
+    return head + list('screens.friends.tabFriends', reply.friends.map(p => friendRow(p, confirming === p.publicId
+      ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
+      : actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)))));
+  }
+  if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + status('screens.friends.requestsEmpty');
+  const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
+  return head
+    + section('screens.friends.incoming', reply.incoming.map(r => friendRow(r.player,
+      actButton('accept', r.player.publicId, 'screens.friends.accept', busy(r.player.publicId), ' primary') + actButton('decline', r.player.publicId, 'screens.friends.decline', busy(r.player.publicId)))))
+    // The list holds the newest received requests only; older ones show once these are answered.
+    + (reply.incoming.length >= FRIEND_REQUESTS_IN_LIST_MAX ? `<p class="fr-status fr-more">${esc(t('screens.friends.moreRequests'))}</p>` : '')
+    + section('screens.friends.outgoing', reply.outgoing.map(r => friendRow(r.player, actButton('withdraw', r.player.publicId, 'screens.friends.withdraw', busy(r.player.publicId)))));
+}
+
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface FriendsPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  home: Pick<HomeReturn, 'to'>;
+  account?: Pick<AccountUi, 'view'>;
+  friends?: FriendsUi;
+}
+export type FriendsHandle = ScreenHandle & {
+  /** Shows the list and reads it; a guest (no session) returns home instead. */
+  open(): void;
+};
+
+/**
+ * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
+ * lists when it opens; the service reads again after each action and with the heartbeat. Only a signed-in player reaches it.
+ */
+export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandle {
+  const el = insertCard(root, FRIENDS_DEF.id, HTML);
+  const body = $('fr-body');
+  let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
+  const view = (): FriendsView => ctx.friends?.view() ?? { status: 'off', reply: null, pending: [] };
+  function render(): void {
+    applyI18n(el);
+    if (!el.hidden) { const title = $('m-title'), text = t('screens.title.friends'); if (title.textContent !== text) title.textContent = text; }
+    const v = view();
+    const tabs = $('fr-tabs');
+    tabs.setAttribute('aria-label', t('screens.friends.tabs'));
+    tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
+    const html = friendsBody(v, tab, confirming);
+    // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
+    if (shown === html) return;
+    const hadFocus = body.contains(document.activeElement);
+    shown = html; body.innerHTML = html;
+    body.setAttribute('aria-busy', String(v.status === 'loading'));
+    const players = tab === 'friends' ? v.reply?.friends ?? [] : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
+    // The rows draw in list order; each wobble draws once its parts are loaded (`data-ready` then).
+    const canvases = [...body.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
+    players.filter(p => p.look).forEach((p, i) => {
+      const canvas = canvases[i];
+      if (canvas && p.look) drawProfileWobble(canvas, p.look).then(() => { canvas.dataset.ready = ''; }, () => {});
+    });
+    if (hadFocus && !body.contains(document.activeElement)) (body.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
+  }
+  async function run(id: string, action: (id: string) => Promise<FriendActionResult>): Promise<void> {
+    const result = await action(id);
+    if (!result.ok) toast(friendRefusalText(result.error));
+    render();
+  }
+  body.addEventListener('click', e => {
+    const target = e.target as Element | null;
+    if (target?.closest('#fr-retry')) { void ctx.friends?.refresh(); return; }
+    const button = target?.closest<HTMLButtonElement>('button[data-act]'), friends = ctx.friends;
+    if (!button || button.disabled || !friends) return;
+    const id = button.dataset.id ?? '';
+    switch (button.dataset.act) {
+      case 'remove': confirming = id; render(); return;
+      case 'remove-cancel': confirming = null; render(); return;
+      case 'remove-go': confirming = null; void run(id, friends.remove); return;
+      case 'accept': void run(id, async x => { const r = await friends.accept(x); if (r.ok) toast(t('screens.friends.toastAccepted')); return r; }); return;
+      case 'decline': void run(id, friends.decline); return;
+      case 'withdraw': void run(id, friends.withdraw); return;
+    }
+  });
+  function open(): void {
+    if (!ctx.account?.view.session) { ctx.home.to('m-step1'); return; }
+    confirming = null;
+    ctx.router.show(FRIENDS_DEF.id);
+    render();
+    void ctx.friends?.refresh();
+  }
+  $('fr-back').addEventListener('click', () => { confirming = null; ctx.home.to('m-step1'); });
+  render();
+  return { el, def: FRIENDS_DEF, render, open };
+}

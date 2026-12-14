@@ -15,7 +15,7 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   const card = { querySelector: () => ({ animate }) };
   // `animate` on the container times the board's reward sound (#2300); it never finishes here.
   const awards = { replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), lastElementChild: card, animate: vi.fn(() => ({ finished: new Promise(() => {}), cancel() {} })) };
-  const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': leave, '#oe-note': note, '#oe-newroom': newRoom, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': awards };
+  const nodes: Record<string, unknown> = { '#oe-rematch': rematch, '#oe-leave': leave, '#oe-note': note, '#oe-newroom': newRoom, '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': { hidden: true, dataset: {}, innerHTML: '' }, '.awards': awards };
   const element = {
     hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [],
     querySelector: (selector: string) => nodes[selector],

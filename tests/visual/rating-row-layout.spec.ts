@@ -7,6 +7,7 @@ import { frGame } from '../../src/i18n/lang/fr/game';
 import { itGame } from '../../src/i18n/lang/it/game';
 import { plGame } from '../../src/i18n/lang/pl/game';
 import { trGame } from '../../src/i18n/lang/tr/game';
+import { deScreens } from '../../src/i18n/lang/de/screens';
 import { PRESETS } from './presets';
 import { openScenario, buildUrl } from './scenario-page';
 import { SCENARIOS, finishAnimations } from './scenarios';
@@ -89,6 +90,44 @@ for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
         return { position: getComputedStyle(row).position, shown: !row.hidden, next: next.className };
       });
       expect(at).toEqual({ position: 'static', shown: true, next: 'awards' });
+    } finally {
+      await context.close();
+    }
+  });
+  // #2326: Add friend for an account opponent follows the awards. With its longest line beside it the row stays inside the board
+  // and the footer buttons stay visible. The scenario has no confirmed opponent, so the row is shown as the board writes it.
+  test(`ranked end: the Add friend row follows the awards inside the board at ${width}x${height} @desktop`, async ({ browser }, info) => {
+    const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked')!;
+    const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height } });
+    try {
+      await page.evaluate(({ add, note }) => {
+        window.__wbDebug!.session().online.rating = { kind: 'pending' } as never;
+        const row = document.querySelector<HTMLElement>('#oe-friend-row')!;
+        row.hidden = false; row.querySelector('#oe-friend')!.textContent = add; row.querySelector('#oe-friend-note')!.textContent = note;
+        window.__tick(2);
+      }, { add: deScreens['screens.friends.add'], note: deScreens['screens.friends.refusal.their-friends-limit'] });
+      const m = await page.evaluate(() => {
+        const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+        const row = document.querySelector<HTMLElement>('#oe-friend-row')!, board = row.closest('.board')!;
+        const buttons = [...board.querySelectorAll<HTMLElement>('.board-foot button')].filter(b => b.offsetParent !== null);
+        return {
+          previous: row.previousElementSibling!.className, shown: getComputedStyle(row).display !== 'none',
+          row: box(row), board: box(board), viewport: { width: innerWidth, height: innerHeight },
+          buttons: buttons.map(b => ({ id: b.id, ...box(b), hit: b.contains(document.elementFromPoint((box(b).left + box(b).right) / 2, (box(b).top + box(b).bottom) / 2)) })),
+        };
+      });
+      expect(m.previous, 'the row follows the awards').toBe('awards');
+      expect(m.shown).toBe(true);
+      expect(m.row.top, 'inside the board').toBeGreaterThanOrEqual(m.board.top);
+      expect(m.row.bottom, 'inside the board').toBeLessThanOrEqual(m.board.bottom);
+      expect(m.row.left).toBeGreaterThanOrEqual(m.board.left);
+      expect(m.row.right).toBeLessThanOrEqual(m.board.right);
+      expect(m.buttons.length, 'Nochmal Ranked and Verlassen').toBeGreaterThanOrEqual(2);
+      for (const b of m.buttons) {
+        expect(b.bottom, `${b.id} inside the screen`).toBeLessThanOrEqual(m.viewport.height);
+        expect(b.top, `${b.id} under the row`).toBeGreaterThanOrEqual(m.row.bottom);
+        expect(b.hit, `${b.id} can be tapped`).toBe(true);
+      }
     } finally {
       await context.close();
     }

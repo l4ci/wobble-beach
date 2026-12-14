@@ -82,9 +82,10 @@ describe('#1512 deletion coverage guard', () => {
     expect((await db.query("SELECT count(*)::int AS n FROM match_results WHERE ticket_id='cov-bystander'")).rows[0].n).toBe(1);
     // A shared row written before joined_at existed stays occupied after anonymisation too.
     expect((await db.query("SELECT joined_at FROM match_tickets WHERE id='cov-seat'")).rows[0].joined_at).toBe('1');
-    // The bystander keeps the shared ticket; it loses only the pair count they shared and the referral the
-    // account made of it (#1703); its own referral of the account stays, without the account.
-    const expected = new Map([...bystanderBefore].map(([table, n]) => [table, ['pair_endings', 'referrals'].includes(table) ? n - 1 : n]));
+    // The bystander keeps the shared ticket; it loses only the pair count they shared, the referral the account made of it
+    // (#1703; its own referral of the account stays, without the account), the friendship and both requests between them (#2326).
+    const lost: Record<string, number> = { pair_endings: 1, referrals: 1, friendships: 1, friend_requests: 2 };
+    const expected = new Map([...bystanderBefore].map(([table, n]) => [table, n - (lost[table] ?? 0)]));
     expect(await accountRows(db, f.bystander)).toEqual(expected);
     expect(await readDeletionJournal(f.path)).toEqual([{ accountId: f.id, deviceHashes: [hash('device-one')] }]);
   });

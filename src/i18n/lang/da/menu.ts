@@ -59,6 +59,8 @@ export const daMenu = {
   'menu.main.inventoryLockedToast': "Inventar: opret først en profil.",
   'menu.main.replays': "Replays",
   'menu.main.achievements': "Præstationer",
+  "menu.main.friends": "Venner",
+  "menu.main.friendRequests": "{n} {n|venneanmodning|venneanmodninger}",
   // mode choice
   'menu.mode.title': "Hvordan vil du spille?",
   'menu.mode.groupSolo': 'Alene',

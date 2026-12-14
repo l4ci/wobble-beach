@@ -24,6 +24,7 @@ export const ACCOUNT_OWNED = [
   { store: 'progress', pg: deleteAccountProgress },
   { store: 'tournaments', pg: 'cascade' },
   { store: 'referrals', pg: deleteAccountReferrals },
+  { store: 'friends', pg: 'cascade' },
 ] as const satisfies readonly { store: string; pg: PgAccountPurge | 'cascade' }[];
 
 export type AccountOwnedStore = (typeof ACCOUNT_OWNED)[number]['store'];

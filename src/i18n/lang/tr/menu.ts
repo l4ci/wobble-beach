@@ -56,6 +56,8 @@ export const trMenu = {
   "menu.main.inventoryLockedToast": "Envanter: önce profil oluştur.",
   "menu.main.replays": "Replay",
   "menu.main.achievements": "Başarılar",
+  "menu.main.friends": "Arkadaşlar",
+  "menu.main.friendRequests": "{n} arkadaşlık isteği{n||}",
   "menu.mode.title": "Nasıl oynuyorsun?",
   "menu.mode.groupSolo": "Tek başına",
   "menu.mode.groupLocal": "İki kişi tek cihazda",

@@ -1,23 +1,33 @@
-import { RATING_PROVISIONAL_GAMES, isPublicId, type BoardEntry, type ProfileLook, type PublicProfile, type PublicProfileStats } from '@wobble/shared';
+import { RATING_PROVISIONAL_GAMES, isPublicId, type BoardEntry, type BoardVisibility, type ProfileLook, type PublicProfile, type PublicProfileStats } from '@wobble/shared';
+import { visibilityOf } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { Rating } from './rating';
 import type { LedgerBalance } from './ledger';
 import { LEADERBOARD_CACHE_MS } from './leaderboard';
 import { publicStatsOf, type ProgressRow } from './achievement-progress';
+import { storedVisibility } from './board-entry-store';
 
 /**
- * The public profile (#2325): an account's board entry read by its random public id, without an account. One read of what the
+ * The public profile (#2325): an account's board entry read by its random public id, with or without an account. One read of what the
  * server holds itself: the entry's name, flag and stored look, the XP of the entry's profile (the ledger balance), the rating
- * and the statistics of the entry's profile (`publicStatsOf`, T2). A hidden
- * entry, an entry never published, an unknown id and an account whose deletion is pending all read as null, through the same
+ * and the statistics of the entry's profile (`publicStatsOf`, T2). A private
+ * entry (a Friends one reads with its visibility, #2326), an entry never published, an unknown id and an account whose deletion is pending all read as null, through the same
  * single read, so a caller cannot tell them apart. `accountId` never leaves the server: it finds the rank.
  */
-export interface PublicProfileRow { accountId: string; name: string; country: string; xp: number; rating: Rating | null; look: ProfileLook | null; stats: PublicProfileStats }
+export interface PublicProfileRow { accountId: string; visibility: ReadableVisibility; name: string; country: string; xp: number; rating: Rating | null; look: ProfileLook | null; stats: PublicProfileStats }
 export interface PublicProfileStore {
   read(publicId: string): Promise<PublicProfileRow | null>;
   /** The account's own public id (#2365), for its owner only; null without a board entry. Hidden or not. */
   publicIdOf(accountId: string): Promise<string | null>;
 }
+
+/** The visibility of a profile a read finds: a private one reads as none (#2326). */
+export type ReadableVisibility = Exclude<BoardVisibility, 'private'>;
+/**
+ * One read of a profile, as the reader keeps it for every caller: the wire profile, and what the route needs to decide per caller
+ * (#2326): whose it is and who may see it. `accountId` and `visibility` never reach the reply.
+ */
+export interface PublicProfileRead { accountId: string; visibility: ReadableVisibility; profile: PublicProfile }
 
 /** How long one read of a profile serves every caller: the board's window (#1411), so profile and board agree. */
 export const PUBLIC_PROFILE_CACHE_MS = LEADERBOARD_CACHE_MS;
@@ -41,13 +51,13 @@ const wire = (row: PublicProfileRow, rank: number | null): PublicProfile => ({
  * read. A failed read is not kept.
  */
 export function publicProfileReader(store: PublicProfileStore, board: RankSource, ttlMs = PUBLIC_PROFILE_CACHE_MS, maxEntries = PUBLIC_PROFILE_CACHE_MAX) {
-  let window: { at: number; byId: Map<string, Promise<PublicProfile | null>> } | null = null;
-  const fresh = async (now: number, publicId: string): Promise<PublicProfile | null> => {
+  let window: { at: number; byId: Map<string, Promise<PublicProfileRead | null>> } | null = null;
+  const fresh = async (now: number, publicId: string): Promise<PublicProfileRead | null> => {
     const row = await store.read(publicId);
-    return row && wire(row, await board.rankOf(now, row.accountId));
+    return row && { accountId: row.accountId, visibility: row.visibility, profile: wire(row, await board.rankOf(now, row.accountId)) };
   };
   return {
-    read(now: number, publicId: string): Promise<PublicProfile | null> {
+    read(now: number, publicId: string): Promise<PublicProfileRead | null> {
       if (!isPublicId(publicId)) return Promise.resolve(null);
       if (!window || now < window.at || now - window.at >= ttlMs) window = { at: now, byId: new Map() };
       const kept = window.byId.get(publicId);
@@ -80,11 +90,12 @@ export function memoryPublicProfileStore(source: MemoryProfileSource): PublicPro
     async read(publicId) {
       for (const [accountId, entry, , id] of source.entries()) {
         if (id !== publicId) continue;
-        if (entry.hidden || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
+        const visibility = storedVisibility(visibilityOf(entry), entry.hidden);
+        if (visibility === 'private' || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
         const rating = [...source.ratings()].find(([a]) => a === accountId)?.[1] ?? null;
         const xp = (await source.balance(accountId, entry.profileId))?.xp ?? 0;
         const look = entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null;
-        return { accountId, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games }, look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
+        return { accountId, visibility, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games }, look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
       }
       return null;
     },
