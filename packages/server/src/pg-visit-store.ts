@@ -48,10 +48,8 @@ export function pgVisitStore(pool: pg.Pool): VisitStore {
         UNION ALL SELECT p.days, 'visits', NULL, count(*), NULL FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days
         UNION ALL SELECT p.days, 'referrer', v.referrer_host, count(*), NULL FROM periods p JOIN recent_visits v ON v.started_at >= p.since GROUP BY p.days, v.referrer_host
         UNION ALL SELECT p.days, 'matches', e.mode, count(*), NULL FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'match-start' GROUP BY p.days, e.mode
-        UNION ALL SELECT p.days, 'registrations', NULL, count(*), NULL FROM periods p JOIN recent_events e ON e.at >= p.since WHERE e.kind = 'registered' GROUP BY p.days
         UNION ALL SELECT $6::int, 'referrer', referrer_host, count(*), started_at / 86400000 FROM recent_visits WHERE started_at >= $5 GROUP BY referrer_host, started_at / 86400000
-        UNION ALL SELECT $6::int, CASE kind WHEN 'registered' THEN 'registrations' ELSE 'matches' END, mode, count(*), at / 86400000
-          FROM recent_events WHERE at >= $5 AND kind IN ('match-start', 'registered') GROUP BY kind, mode, at / 86400000
+        UNION ALL SELECT $6::int, 'matches', mode, count(*), at / 86400000 FROM recent_events WHERE at >= $5 AND kind = 'match-start' GROUP BY mode, at / 86400000
         UNION ALL SELECT 0, 'since', (SELECT min(day) FROM visit_daily), 0, least(
           (SELECT min(started_at) FROM visits WHERE started_at <= $1), (SELECT min(at) FROM visit_events WHERE at <= $1)) / 86400000`,
       [now, now - 7 * DAY, now - 30 * DAY, now - VISIT_LIVE_WINDOW_MS, seriesStart(now), DAY_ROWS]);

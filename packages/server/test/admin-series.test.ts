@@ -13,8 +13,9 @@ const sum = (rows: number[][]) => rows.reduce((a, r) => a.map((n, i) => n + r[i]
 it('1630 serves 30 UTC days that reconcile with the rolling 7 and 30 day totals', async () => {
   const f = await adminFixture(NOW);
   const admin = await f.signIn('admin@example.com', true);
-  // One visit with a match of every mode and a registration at each moment. The two `tail` moments lie inside a
-  // rolling window and before the first UTC day of the same length.
+  // One visit with a match of every mode and a client `registered` event (ignored, #2488) at each moment. The two `tail`
+  // moments lie inside a rolling window and before the first UTC day of the same length. The one registration is the admin's
+  // first activation at NOW, read from the accounts table, so it has no tail.
   const moments = {
     now: NOW, firstOf7: TODAY - 6 * DAY, tail7: TODAY - 6 * DAY - 1,
     firstOf30: TODAY - 29 * DAY, tail30: TODAY - 29 * DAY - HOUR, outside: NOW - 30 * DAY - HOUR,
@@ -41,7 +42,7 @@ it('1630 serves 30 UTC days that reconcile with the rolling 7 and 30 day totals'
     const tail = tails[period.days]!;
     const difference = flat(period).map((total, i) => total - rows[i]!);
     console.info(`1630 ${period.days} days: rolling ${flat(period)} utc-days ${rows} difference ${difference}`);
-    expect(difference).toEqual([tail, tail, tail, ...VISIT_MODES.map(() => tail)]);
+    expect(difference).toEqual([tail, tail, 0, ...VISIT_MODES.map(() => tail)]);
   }
   // Nothing of the old response is gone.
   expect(Object.keys(body.tracking)).toEqual(expect.arrayContaining(['coverage', 'live', 'periods']));

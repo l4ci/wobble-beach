@@ -21,6 +21,20 @@ export const seriesStart = (now:number):number => (Math.floor(now / DAY_MS) - AD
 export const seriesDays = (now:number):string[] => Array.from({ length: ADMIN_SERIES_DAYS }, (_, i) => utcDay(seriesStart(now) + i * DAY_MS));
 export const utcDay = (at:number):string => new Date(at).toISOString().slice(0, 10);
 
+/**
+ * Registrations are first activations, read from the accounts table like `accounts.new7Days` and `growth` (#2488): one number,
+ * one source, the same rolling windows and UTC days. The client `registered` visit event is visit context only and never counts.
+ */
+export function withRegistrations(tracking:NonNullable<AdminStats['tracking']>, accounts:AdminStats['accounts'], perDay:Array<{ day:string; accounts:number }>):NonNullable<AdminStats['tracking']> {
+ if (tracking.coverage !== 'recorded') return tracking;
+ const windows = { 7: accounts.new7Days, 30: accounts.new30Days };
+ return {
+  ...tracking,
+  periods: tracking.periods.map(p => ({ ...p, registrations: windows[p.days] })),
+  ...(tracking.daily ? { daily: { ...tracking.daily, days: tracking.daily.days.map(d => ({ ...d, registrations: perDay.find(a => a.day === d.day)?.accounts ?? 0 })) } } : {}),
+ };
+}
+
 /** One row per day of the series, zeros where a store reported nothing. */
 export function growthDays(now:number, accounts:Array<{ day:string; accounts:number }>, devices:DeviceDay[]):AdminGrowthDay[] {
  return seriesDays(now).map(day => ({

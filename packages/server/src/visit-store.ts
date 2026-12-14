@@ -27,14 +27,17 @@ export type VisitStats = Extract<NonNullable<AdminStats['tracking']>, { coverage
 export interface VisitStatRow {
   /** 0: live; 7 or 30: a rolling window; `DAY_ROWS`: one UTC day, named by `day`. */
   days: number;
-  metric: 'visitors' | 'active' | 'visits' | 'referrer' | 'matches' | 'registrations';
+  metric: 'visitors' | 'active' | 'visits' | 'referrer' | 'matches';
   key: string | null;
   value: number;
   day?: string | null;
 }
 export const DAY_ROWS = -1;
 const modeCounts = (): Record<VisitMode, number> => ({ solo: 0, '2p': 0, bots: 0, tournament: 0, online: 0 });
-/** Both adapters return aggregates only; direct referrers stay null so a host named `direct` is distinct. */
+/**
+ * Both adapters return aggregates only; direct referrers stay null so a host named `direct` is distinct. `registrations` stay 0:
+ * the admin route fills them from the accounts table (`withRegistrations`, #2488), never from `registered` visit events.
+ */
 export function visitStatsFromRows(now: number, rows: VisitStatRow[], since: string | null): VisitStats {
   const days = seriesDays(now).map(day => ({ day, visits: 0, directVisits: 0, matches: modeCounts(), registrations: 0 }));
   const result: VisitStats = {
@@ -55,14 +58,12 @@ export function visitStatsFromRows(now: number, rows: VisitStatRow[], since: str
       if (!d) continue;
       // A day's visits arrive as `referrer` rows: their sum is the day's total, the null host is direct.
       if (r.metric === 'referrer') { d.visits += r.value; if (r.key === null) d.directVisits += r.value; }
-      if (r.metric === 'registrations') d.registrations += r.value;
       if (r.metric === 'matches' && mode) d.matches[mode] += r.value;
       continue;
     }
     const p = result.periods.find(p => p.days === r.days);
     if (!p) continue;
     if (r.metric === 'visits') p.visits += r.value;
-    if (r.metric === 'registrations') p.registrations += r.value;
     if (r.metric === 'matches' && mode) p.matches[mode] += r.value;
     if (r.metric === 'referrer') {
       if (r.key === null) p.directVisits += r.value;
@@ -127,14 +128,12 @@ export function memoryVisitStore(): MemoryVisitStore {
         for (const v of visits.values()) if (v.startedAt >= from && v.startedAt <= now) { add(days, 'visits'); add(days, 'referrer', v.referrerHost); }
         for (const e of events.values()) if (e.at >= from && e.at <= now) {
           if (e.kind === 'match-start') add(days, 'matches', e.mode);
-          if (e.kind === 'registered') add(days, 'registrations');
         }
       }
       const first = seriesStart(now);
       for (const v of visits.values()) if (v.startedAt >= first && v.startedAt <= now) add(DAY_ROWS, 'referrer', v.referrerHost, dayOf(v.startedAt));
       for (const e of events.values()) if (e.at >= first && e.at <= now) {
         if (e.kind === 'match-start') add(DAY_ROWS, 'matches', e.mode, dayOf(e.at));
-        if (e.kind === 'registered') add(DAY_ROWS, 'registrations', null, dayOf(e.at));
       }
       // Daily totals outlive the raw rows, so they can name an earlier first day.
       const recorded = [...[...daily.values()].map(r => r.day), ...[...visits.values()].map(v => v.startedAt).concat([...events.values()].map(e => e.at)).filter(at => at <= now).map(dayOf)];
