@@ -80,3 +80,18 @@ it('rejects a weekly row in a slot of the other gold tier and a week of any othe
   three.weekly.quests = three.weekly.quests.slice(0, 3);
   expect(parseQuestState(three)).toBeNull();
 });
+// #2490: a wear quest names the base item; an item owned in several colours is one candidate, so its colours do not raise its odds.
+it('assigns D06 a base item, one candidate per item whatever colours of it are owned', () => {
+  const colours = { ...inventory, items: ['bumps', 'cap', 'cap:gelb', 'cap:lila', 'cap:rot', 'headband:rot'] };
+  const bases = { ...inventory, items: ['bumps', 'cap', 'headband'] };
+  let drawn = 0;
+  for (let i = 0; i < 300; i++) {
+    const state = activate(`wear-${i}`, colours);
+    expect(state, `wear-${i}`).toEqual(activate(`wear-${i}`, bases));
+    for (const q of [...state.daily.quests, ...state.weekly.quests].filter(q => q.typeId === 'D06')) {
+      expect(['bumps', 'cap', 'headband']).toContain(q.params.item);
+      drawn++;
+    }
+  }
+  expect(drawn).toBeGreaterThan(10);
+});

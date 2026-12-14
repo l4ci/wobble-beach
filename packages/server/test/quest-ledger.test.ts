@@ -9,7 +9,7 @@ import type { StoredTicket } from '../src/match-store';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { questLedgerContract } from './quest-ledger-contract';
-import { ZONE, profileBody, statsBody } from './quest-fixtures';
+import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) on the memory store; the PostgreSQL half is quest-ledger.int.test.ts.
 questLedgerContract('memory', () => { const { store, auth } = memoryWorld(); return accountHarness(store, auth); });
@@ -54,6 +54,20 @@ describe('server quests: credit of one ticket', () => {
   it('counts the touches of a result that carries them and none of one verified before it did', () => {
     expect(touchesQuest(questCreditOf(null, ticketOf(pid), 0, result([7, 30]), docs(pid), 200)!.state)!.progress).toBe(7);
     expect(touchesQuest(questCreditOf(null, ticketOf(pid), 0, result(), docs(pid), 200)!.state)!.progress).toBe(0);
+  });
+
+  // AC-4 of #2490: a seat that wears another colour of the item a wear quest names counts on the server as on the client.
+  it('counts a wear quest for an item worn in another colour, as the client does', () => {
+    const owned = ['cap:rot'];
+    const wearing: MatchDeclared = { ...declared, loadout: { ...declared.loadout, parts: ['cap:rot'] } };
+    const ownDocs = (id: string) => questDocsOf([{ key: `profile:${id}`, body: profileBody(id, owned), updatedAt: 1 }, { key: `stats:${id}`, body: statsBody(id, ZONE, owned), updatedAt: 1 }], id);
+    const wearQuest = (s: QuestState) => s.daily.quests.find(q => q.typeId === 'D06' && q.params.item === 'cap');
+    const credit = (id: string) => questCreditOf(null, { ...ticketOf(id), declared: wearing }, 0, result(), ownDocs(id), 200);
+    const id = Array.from({ length: 600 }, (_, n) => `w${n}`).find(n => { const c = credit(n); return c && wearQuest(c.state); })!;
+    const server = wearQuest(credit(id)!.state)!;
+    expect(server.progress).toBe(1);
+    const client = questClient.settleAll(id, [{ issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared: wearing, result: result() }], owned);
+    expect(wearQuest(client.state)).toEqual(server);
   });
 
   it('reads the zone from the stored stats document and nothing else', () => {

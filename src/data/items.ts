@@ -97,6 +97,12 @@ const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 
+/** The base item of an item id, whatever its colour (`cap:rot` → `cap`); an id without a base item in the catalogue is its own base. */
+export const baseItemId = (id: string): string => {
+  const part = itemById(id)?.part;
+  return part !== undefined && BY_ID.has(part) ? part : id;
+};
+
 /** Player colour as a cosmetic item; colours never enter skin slots or the parts registry. */
 export type ColorItemId = `color:${ColorName}`;
 export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number; rarity?: Rarity; season?: SeasonId }
