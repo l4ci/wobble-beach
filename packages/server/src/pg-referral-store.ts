@@ -7,7 +7,7 @@ import { epochOpenIn, lockBalances, pgPostEntries } from './pg-ledger';
 import { lockReferral, lockSeatAccounts } from './pg-locks';
 import { PAID_ROW_SQL } from './ledger';
 import type { EconomyReader } from './economy-cutover';
-import { withAccountRowsTransaction } from './pg-account-transaction';
+import { withTransaction } from './pg-transaction';
 import { codeUnexpired, newReferralCode, referralReceipt, referralRequest, type PendingResult, type ReferralStore } from './referral-store';
 
 type Client = Pick<pg.PoolClient, 'query'>;
@@ -90,7 +90,7 @@ export function pgReferralStore(pool: pg.Pool, isLive: EconomyReader, config: Re
       return { name: row.name, gold: config.gold };
     },
     setPending(deviceId, code, at) {
-      return withAccountRowsTransaction(pool, async (client): Promise<PendingResult> => {
+      return withTransaction(pool, async (client): Promise<PendingResult> => {
         const d = (await client.query<{ account_id: string | null; referral_at: string | null }>('SELECT account_id, referral_at FROM devices WHERE id=$1 FOR UPDATE', [deviceId])).rows[0];
         if (!d) return 'unknown-device';
         if (d.account_id !== null) return 'not-a-guest';
@@ -104,7 +104,7 @@ export function pgReferralStore(pool: pg.Pool, isLive: EconomyReader, config: Re
       if (!(await isLive(() => epochOpenIn(pool)))) return false;
       const seen = (await pool.query<{ inviter_account_id: string }>('SELECT inviter_account_id FROM referrals WHERE invitee_account_id=$1 AND paid_at IS NULL', [invitee])).rows[0];
       if (!seen) return false;
-      return withAccountRowsTransaction(pool, async client => {
+      return withTransaction(pool, async client => {
         const accounts = [seen.inviter_account_id, invitee].sort();
         await lockSeatAccounts(client, accounts, 'key-share');
         if ((await client.query('SELECT 1 FROM pending_account_deletions WHERE account_id = ANY($1::uuid[])', [accounts])).rowCount) return false;

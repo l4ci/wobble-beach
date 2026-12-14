@@ -2,12 +2,9 @@ import nodemailer from 'nodemailer';
 import { detectLang, FALLBACK_LANG, type Lang } from '@wobble/shared/languages';
 import { MAIL_COPIES, type MailCopy } from './mail-copy';
 import { loadAuthPolicy } from './auth-config';
+import { escapeHtml } from '@wobble/shared/text';
 import { envInt } from './env-int';
 // Every dynamic value is escaped for both text and double-quoted HTML attributes.
-function escapeHtml(value: string): string {
-  const entities: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return value.replace(/[&<>"']/g, char => entities[char]!);
-}
 const BODY_FONT = "'Trebuchet MS',Verdana,Arial,sans-serif";
 const TITLE_FONT = "Impact,'Arial Black',sans-serif";
 const COPY_STYLE = `font:16px/1.5 ${BODY_FONT};color:#1d2340;text-align:center`;
