@@ -1,17 +1,9 @@
 import { rarityMetadata } from './rarity';
 import { t, type TextKey } from '../i18n';
 import { INK } from '../config/constants';
+import { COLOR_ORDER, type ColorName } from '../config/color-names';
 
-// Order = colour gradient (wardrobe, shop, random): red → orange → yellow → green → blue → violet → pink, neutrals last;
-// patterned colours follow. Seeded colour draws depend on this order. The name is stored, never the index.
-const COLOR_ORDER = [
-  'Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb', 'Oliv', 'Limette',
-  'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy', 'Lavendel', 'Lila', 'Beere', 'Magenta',
-  'Pink', 'Rosa', 'Weiß', 'Schneemann', 'Grau', 'Schwarz',
-  'Sonnenuntergang', 'Tarnfarbe', 'Zebra', 'Leopard', 'Pastellregenbogen', 'Giraffe', 'Kuh', 'Tiger', 'Dalmatiner',
-  'Frosch', 'Konfetti', 'Herzen', 'Kleeblatt', 'Ostereier', 'Skelett', 'Zombie', 'Lebkuchen', 'Raureif',
-] as const;
-export type ColorName = typeof COLOR_ORDER[number];
+export type { ColorName };
 
 /** Fallback colour for unknown or duplicate names (like `paletteFor`); independent of the display order. */
 export const DEFAULT_COLOR: ColorName = 'Orange';

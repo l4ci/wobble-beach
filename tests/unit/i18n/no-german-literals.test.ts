@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { SRC, sourceFiles } from '../../support/source-files';
 
 // Visible text comes from src/i18n. Heuristic: no umlaut or eszett and no typical German words in string literals.
-const SRC = join(process.cwd(), 'src');
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
-});
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 const LAYERS = ['ui', 'render', 'game', 'app', 'data', 'fx', 'audio', 'input', 'profile', 'tournament', 'config'];
 const WORDS = /(['"`>])[^'"`\n]*\b(Zurück|Spieler|Spiel|Einstellungen|Punkt|Punkte|Sieg|Willkommen|Weiter|Abbrechen|Speichern|Löschen|nicht|oder|und|Fehler|Neu|Ton|Aus|An)\b[^'"`\n]*\1/;
@@ -24,7 +20,7 @@ const germanLines = (rel: string): string[] => {
 };
 
 describe('no German literals outside the language layer', () => {
-  for (const layer of LAYERS) for (const f of files(join(SRC, layer))) {
+  for (const layer of LAYERS) for (const f of sourceFiles(join(SRC, layer))) {
     const rel = relative(SRC, f).replaceAll('\\', '/');
     it.skipIf(EXEMPT.has(rel))(rel, () => {
       expect(germanLines(rel).map(l => l.trim().slice(0, 120))).toEqual([]);

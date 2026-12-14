@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
+import { testApp } from './test-app';
 import { memoryRoomMetricsStore, type RoomMetricBatch, type RoomMetricsStore } from '../src/room-metrics-store';
 import { shutdown, shutdownAndExit } from '../src/shutdown';
 
@@ -12,7 +11,7 @@ describe('854 shutdown order', () => {
       read: now => inner.read(now),
       async persist(batch: RoomMetricBatch) { order.push(batch.closed ? 'persist closed' : 'persist'); await inner.persist(batch); },
     };
-    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x', metrics: { store, flushEveryMs: 100000 } });
+    const app = await testApp({ hashSecret: s => s, newSecret: () => 'x', metrics: { store, flushEveryMs: 100000 } });
     await app.ready();
     await shutdown(app, { end: async () => { order.push('pool end'); } });
     expect(order.at(-1)).toBe('pool end');
@@ -21,7 +20,7 @@ describe('854 shutdown order', () => {
   });
 
   it('a pool that never drains does not hold the shutdown past its bound', async () => {
-    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x' });
+    const app = await testApp({ hashSecret: s => s, newSecret: () => 'x' });
     const started = Date.now();
     await shutdown(app, { end: () => new Promise<void>(() => undefined) }, 50);
     expect(Date.now() - started).toBeLessThan(2000);
@@ -56,7 +55,7 @@ describe('854 shutdown order', () => {
   });
 
   it('sends a close frame to signaling clients on shutdown', async () => {
-    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x' });
+    const app = await testApp({ hashSecret: s => s, newSecret: () => 'x' });
     await app.ready();
     const ws = await app.injectWS('/signal');
     const closed = new Promise<number>(resolve => ws.on('close', code => resolve(code)));

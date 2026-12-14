@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { get as httpGet } from 'node:http';
 import { createRequire } from 'node:module';
@@ -6,9 +5,8 @@ import type { ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
-import { memoryStore } from '../src/memory-store';
 
 // Use the WebSocket implementation owned by the Fastify plugin, without a second runtime dependency.
 const require = createRequire(import.meta.url);
@@ -20,10 +18,8 @@ afterEach(async () => { await app?.close(); app = undefined; vi.useRealTimers();
 async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number; pingMs?: number; buildIds?: readonly string[] }, addressed = false, beforeReady?: (a: FastifyInstance) => void) {
   // The server clock rides in with the signalling options here; buildApp takes it as `now`.
   const { now, ...rooms } = signal ?? {};
-  app = await buildApp({
-    store: memoryStore(),
+  app = await testApp({
     now,
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
     signal: rooms,

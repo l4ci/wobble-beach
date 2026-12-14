@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi, type MockInstance } from 'vitest';
 import { newProfileStats, type AccountCollection } from '@wobble/shared';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { buildApp, type AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import type { AuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import type { LedgerBalance, LedgerEntry } from '../src/ledger';
@@ -36,7 +37,7 @@ async function fixture() {
   const appWith = async (live: boolean, epoch: CutoverEpoch | null | 'real' = OPEN): Promise<App> => {
     stub?.mockRestore(); stub = epoch === 'real' ? undefined : vi.spyOn(store.cutover, 'epoch').mockResolvedValue(epoch);
     store.economy.economyLive = live;
-    const app = await buildApp({ ...base, matches: { enabled: true, sweepMs: 0 } });
+    const app = await testApp({ ...base, matches: { enabled: true, sweepMs: 0 } });
     apps.push(app); return app;
   };
   const first = await appWith(false);

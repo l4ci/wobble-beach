@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { resimulate, type QuestState } from '@wobble/shared/match';
 import type { MatchDeclared, VerifiedResult } from '@wobble/shared';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { questCreditOf, questDocsOf } from '../src/quest-ledger';
 import type { StoredTicket } from '../src/match-store';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf } from './match-http';
@@ -22,7 +23,7 @@ describe('server quests: the verified result of a played log', () => {
     let now = 10_000_000;
     const { store, auth: authStore } = memoryWorld(() => now);
     const auth = authDeps(authStore, () => now), fx = fixtureOf('bot-hard-win');
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const a = await login(app, store, auth.token, 'quest-touches');
     const post = (url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

@@ -1,7 +1,7 @@
 import { memoryWorld } from '../src/memory-world';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { newProfileStats, normalizeCollection } from '@wobble/shared';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountSaveLimits } from '../src/account-save-store';
@@ -9,7 +9,7 @@ import { collection } from './account-saves-contract';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(accountLimits:Partial<AccountSaveLimits>={}) {
- const {store,auth}=memoryWorld();let token='';const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1]!.split('&')[0]!;}}}});
+ const {store,auth}=memoryWorld();let token='';const app=await testApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1]!.split('&')[0]!;}}}});
  const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}});
  const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
  const device=await store.createDevice(hash('device'));

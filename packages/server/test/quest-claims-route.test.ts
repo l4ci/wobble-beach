@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { authDeps, login, type Account } from './match-http';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 import type { QuestState } from '../../../src/config/quests';
@@ -22,7 +23,7 @@ async function setup(enabled = true, limits: { claimsPerMinute?: number } = {}) 
   let now = MONDAY;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, claims: limits } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, claims: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: CLAIMS, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   /** An account whose profile `pid` holds a finished W01 quest by the server's own visits (`finish: false` stops one day short). */

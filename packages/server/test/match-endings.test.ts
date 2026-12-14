@@ -3,7 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, decideAfk, startResimulation, type FramePair } from '@wobble/shared/match';
 import { decodeFrames, driveLog, IDLE } from '../../../tests/fixtures/conformance/conformance';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { MATCH_TICKET_TTL_MS } from '@wobble/shared';
 import { matchDigest } from '../src/match-digest';
 import { DEFAULT_ENDINGS, decide } from '../src/match-endings';
@@ -62,7 +63,7 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, tic
   let now = 10_000_000;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, ...matches } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, ...matches } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const get = (a: Account, url: string) => app.inject({ method: 'GET', url, headers: a.headers });
@@ -82,12 +83,12 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> = {}, tic
     status: (who: Account) => get(who, statusUrl(id)),
     /** The status read of another server on the same store: a deploy with another canonical version. */
     statusOn: async (version: string, who: Account) => {
-      const other = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, version } } as AppDeps);
+      const other = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0, version } } as AppDeps);
       closers.push(() => other.close());
       return other.inject({ method: 'GET', url: statusUrl(id), headers: who.headers });
     },
     disabled: async (sweepMs: number) => {
-      const off = await buildApp({ store, ...auth.deps, matches: { enabled: false, sweepMs } } as AppDeps);
+      const off = await testApp({ store, ...auth.deps, matches: { enabled: false, sweepMs } } as AppDeps);
       closers.push(() => off.close());
       return off;
     },

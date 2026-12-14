@@ -3,9 +3,9 @@ import { weeklyEventAt, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
-import { memoryStore } from '../src/memory-store';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
@@ -13,10 +13,8 @@ afterEach(async () => { await app?.close(); app = undefined; });
 async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }, metrics?: AppDeps['metrics']) {
   // The server clock rides in with the signalling options here; buildApp takes it as `now`.
   const { now, ...rooms } = signal ?? {};
-  app = await buildApp({
-    store: memoryStore(),
+  app = await testApp({
     now,
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
     signal: rooms,
@@ -282,7 +280,7 @@ it('224 room creation metrics count only successful allocations, with current ro
   await auth.setRole(account.accountId, true);
   await auth.issue({ hash: 'again', email: 'admin@example.com', accountId: account.accountId, expiresAt: time + 1000,requestHash:'r' }, time);
   await auth.redeem('again', session);
-  app = await buildApp({ store, hashSecret: hash, newSecret: () => 'unused', now: () => time, auth: { store: auth, policy: loadAuthPolicy({}) }, signal: { idleMs: 1000 } });
+  app = await testApp({ store, newSecret: () => 'unused', now: () => time, auth: { store: auth, policy: loadAuthPolicy({}) }, signal: { idleMs: 1000 } });
   await app.ready();
   const host = await connect(app), guest = await connect(app), quick = await connect(app), partner = await connect(app);
   host.send({ t: 'create' }); const room = await host.next() as { t: 'room'; code: string };

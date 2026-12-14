@@ -1,11 +1,11 @@
 import { memoryWorld } from '../src/memory-world';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isReferralInvitationReply, isReferralsReply } from '@wobble/shared';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { memoryLedgerStore } from '../src/ledger';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
@@ -26,7 +26,7 @@ async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
   let now = Date.UTC(2026, 10, 3), tickets = 0; const links: string[] = [];
   const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: { config } }, { economyLive: true });
   await store.cutover.open(now - 10_000);
-  const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), deletion: { journalPath }, now: () => now,
+  const app = await testApp({ store, deletion: { journalPath }, now: () => now,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });
   closers.push(async () => { await app.close(); await rm(dir, { recursive: true, force: true }); });
   /** A signed-in account whose requests carry the device `bearer` (created here, not linked). */

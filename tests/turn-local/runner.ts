@@ -1,9 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { chromium, type Browser } from '@playwright/test';
-import { buildApp } from '../../packages/server/src/app';
-import { memoryStore } from '../../packages/server/src/memory-store';
+import { testApp } from '../../packages/server/test/test-app';
 import type {} from './browser';
 
 async function main(): Promise<void> {
@@ -20,9 +19,7 @@ async function main(): Promise<void> {
   assert(expectedCredentials === 0 || expectedCredentials === 1);
   assert(!(baseline && direct));
   assert(process.env.TURN_TEST_SECRET);
-  const app = await buildApp({
-    store: memoryStore(),
-    hashSecret: secret => createHash('sha256').update(secret).digest('hex'),
+  const app = await testApp({
     newSecret: () => randomBytes(32).toString('base64url'),
     // Deliberately literal and local. Neither environment nor deployment config can select a production relay.
     turn: { urls: [`turn:203.0.113.2:${turnPort}?transport=udp`], secret: process.env.TURN_TEST_SECRET },
