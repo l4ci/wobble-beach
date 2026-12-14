@@ -176,3 +176,31 @@ it.each([
   });
   expect(refreshed.gold).toBe(0);
 });
+describe('wear quest D06: any colour of the named item counts (#2490)', () => {
+  /** Progress of a one-match D06 quest for `target` after a won bot match wearing `worn`. */
+  const progressWearing = (target: string, worn: string[]): number => {
+    const state = activateQuests(undefined, input).state;
+    state.daily.quests = [{ id: 'alice:wear', typeId: 'D06', slot: 'B', target: 1, gold: 10, progress: 0, distinct: [], params: { item: target } }];
+    state.weekly.quests = [];
+    const capture = captureQuestMatch(state, { ...matchInput, loadout: { ...matchInput.loadout, items: ['bumps', ...worn] } });
+    return settleQuestMatch(state, capture, outcome).state.daily.quests[0]!.progress;
+  };
+  it.each([
+    { target: 'cap', worn: 'cap', why: 'the named item itself' },
+    { target: 'cap', worn: 'cap:rot', why: 'AC-1: another colour of the named item' },
+    { target: 'cap', worn: 'cap:gold', why: 'the gold level colour of the named item' },
+    { target: 'cap:rot', worn: 'cap', why: 'AC-2: a stored variant target, worn as the base item' },
+    { target: 'cap:rot', worn: 'cap:gelb', why: 'AC-2: a stored variant target, worn in another colour' },
+    { target: 'cap:rot', worn: 'cap:rot', why: 'a stored variant target, worn in its own colour' },
+  ])('counts $worn for target $target ($why)', ({ target, worn }) => {
+    expect(progressWearing(target, [worn])).toBe(1);
+  });
+  it.each([
+    { target: 'cap', worn: ['headband:rot'] },
+    { target: 'cap:rot', worn: ['headband'] },
+    { target: 'headband', worn: ['cap', 'cap:rot'] },
+    { target: 'cap', worn: [] },
+  ])('AC-5: does not count $worn for target $target', ({ target, worn }) => {
+    expect(progressWearing(target, worn)).toBe(0);
+  });
+});

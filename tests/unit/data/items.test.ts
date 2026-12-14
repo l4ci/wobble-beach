@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 import { shopItems } from '../../../src/profile/shop';
-import { FREE_ITEMS, ITEMS, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
+import { FREE_ITEMS, ITEMS, baseItemId, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
 import { priceOf } from '../../../src/data/rarity';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
@@ -79,6 +79,16 @@ describe('one eyes item per skin', () => {
     const once = normSkinRef({ id: 'bumps', parts: ['roundeyes', 'cyclops'] });
     expect(normSkinRef(once)).toEqual(once);
     expect(normSkinRef({ id: 'bumps', parts: ['cyclops'] })).toEqual({ id: 'bumps', parts: ['cyclops'] });
+  });
+});
+
+describe('baseItemId', () => {
+  it('gives the base item of every colour and keeps base items and unknown ids', () => {
+    expect(baseItemId('cap:rot')).toBe('cap');
+    expect(baseItemId('cap:gold')).toBe('cap');
+    expect(baseItemId('cap')).toBe('cap');
+    expect(baseItemId('removed:rot')).toBe('removed:rot');
+    for (const item of ITEMS) expect(itemById(baseItemId(item.id)), item.id).toBeDefined();
   });
 });
 
