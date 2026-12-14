@@ -53,10 +53,31 @@ describe('manual input conflict start guard', () => {
     newGame(app, deps);
     expect(app.session.match).toEqual(before);
     expect(app.session.tour.players.map(p => p.device)).toEqual(['tilt', 'tilt']);
-    app.session.tour.cur!.b.device = 'touch';
+    app.session.tour.cur!.b.device = 'wasd';
+    app.session.tour.cur!.a.device = 'touch';
     newGame(app, deps);
     expect(app.session.match.phase).toBe('countdown');
-    expect(app.session.devs).toEqual(['tilt', 'touch']);
+    expect(app.session.devs).toEqual(['touch', 'wasd']);
+  });
+  // #2439: two people share the device in every tournament match, so one tilting side moves the other's screen.
+  it('a tournament refuses tilt on one side and keeps both choices', () => {
+    const { app, deps } = setup();
+    app.session.mode = 'tournament';
+    app.session.tour.players = ['A', 'B'].map(name => ({ name, color: 'Orange', device: 'touch', profileId: null, stats: newPlayerStats() }));
+    startRun(app.session.tour, deps.rng); nextMatch(app.session.tour);
+    app.session.tour.cur!.a.device = 'tilt';
+    const before = structuredClone(app.session.match);
+    newGame(app, deps);
+    expect(app.session.match).toEqual(before);
+    expect(deps.showInputAssignments).toHaveBeenCalledOnce();
+    expect([app.session.tour.cur!.a.device, app.session.tour.cur!.b.device]).toEqual(['tilt', 'touch']);
+  });
+  it('a match of one player against a bot still starts on tilt', () => {
+    const { app, deps } = setup();
+    app.session.mode = 'bot'; app.session.devs = ['tilt', 'auto'];
+    newGame(app, deps);
+    expect(app.session.match.phase).toBe('countdown');
+    expect(deps.showInputAssignments).not.toHaveBeenCalled();
   });
   it('requires two pads for two pad assignments and allows independent touch halves', () => {
     const { app, deps } = setup();

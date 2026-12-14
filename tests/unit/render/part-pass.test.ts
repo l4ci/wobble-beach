@@ -4,11 +4,12 @@ import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { drawPartPass } from '../../../src/render/skins/part-pass';
 import type { SkinPart } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 // Records the canvas calls in order; the part's own passes log a marker instead of drawing.
 function calls(pass: 'behind' | 'front'): string[] {
   const log: string[] = [];
-  const ctx = new Proxy({}, { get: (_, op: string) => () => { log.push(op); }, set: () => true }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ keepState: false, onCall: (op) => { log.push(op); } });
   const part: SkinPart = {
     id: 'probe', anchor: 'body', swatch: '#000000', clipToBody: true,
     drawBehind: () => { log.push('drawBehind'); }, draw: () => { log.push('draw'); },

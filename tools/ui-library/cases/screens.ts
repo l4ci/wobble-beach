@@ -495,7 +495,7 @@ const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
   ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
   description: `Two, four and eight players, long names and open rule/input dropdowns on the production board. The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
-  sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
+  sources: [src('tournament-setup.ts', 'mountTournamentSetup / drawTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [

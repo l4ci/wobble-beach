@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { mountMatchStatus, type MatchStatusView } from '../../../src/ui/components/match-status';
+import { stubDocument } from './fake-dom';
 
 /** Minimal DOM with observable text writes: detects repeated live-region mutations. */
 class Element {
@@ -31,7 +32,7 @@ const regions = () => ({
 beforeEach(() => {
   setLang('en');
   created = [];
-  vi.stubGlobal('document', { createElement: () => { const el = new Element(); created.push(el); return el; } });
+  stubDocument({ createElement: () => { const el = new Element(); created.push(el); return el; } });
   canvas = new Element();
   new Element().append(canvas);
   view = { identity: 1, active: true, maxSets: 5, score: [4, 7], sets: [0, 0], setScores: [], names: ['Alex <b>One</b>', 'Beatrice Full Name'], server: 0, over: false };

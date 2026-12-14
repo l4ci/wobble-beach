@@ -7,11 +7,11 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
+import { canAssignInput, effectivePairing } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
 import { setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc } from '../dom';
-import { chips } from '../components/chips';
+import { chips, keepControlFocus } from '../components/chips';
 import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { ownedColors } from '../../profile/colors';
 import { shownEconomy } from '../../profile/economy';
@@ -93,11 +93,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
 
   const saveAndRender = (): void => { a.saveSettings(); renderStep2(); };
 
-  const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
+  const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
-  function renderStep2(): void {
-    // Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same setting.
-    const focusHost = document.activeElement?.getAttribute('role') === 'combobox' ? document.activeElement.closest('.dd')?.parentElement?.id : null;
+  /** Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same control. */
+  function renderStep2(): void { keepControlFocus(el, drawStep2); }
+  function drawStep2(): void {
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn = s.mode === 'tournament' ? s.tour.cur : null;
     if (two && !tn) a.applyCoopProfiles();
@@ -228,13 +228,13 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(`screens.input.conflict.${conflict}`))}</span>` : '';
     $<HTMLButtonElement>('m-play').disabled = !!conflict;
     $('m-back').hidden = false; $('m-play').hidden = false;
-    if (focusHost && !el.hidden) document.getElementById(focusHost)?.querySelector<HTMLButtonElement>('[role=combobox]:not(:disabled)')?.focus();
   }
 
   // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.
   $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
   $('m-play').addEventListener('click', () => {
-    if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
+    const paused = ctx.query.menuMode === 'pause';
+    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv() })) { renderStep2(); return; }
     a.startMatch();
   });
   $('m-resume').addEventListener('click', () => a.resumeGame());

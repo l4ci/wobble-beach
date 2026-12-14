@@ -43,7 +43,7 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
     const stats = [lead(game['hud.stats.longest']), lead(game['hud.stats.smashFault'])];
     try {
       for (const [name, rating] of Object.entries(STATES)) {
-        await page.evaluate((r) => { window.__wbDebug!.core!.host.S.online.rating = r as never; window.__tick(2); }, rating);
+        await page.evaluate((r) => { window.__wbDebug!.session().online.rating = r as never; window.__tick(2); }, rating);
         await finishAnimations(page);
         const m = await page.evaluate(() => {
           const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
@@ -84,7 +84,7 @@ for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
     const scenario = SCENARIOS.find(s => s.name === 'online-end-ranked')!;
     const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height } });
     try {
-      await page.evaluate(() => { window.__wbDebug!.core!.host.S.online.rating = { kind: 'pending' } as never; window.__tick(2); });
+      await page.evaluate(() => { window.__wbDebug!.session().online.rating = { kind: 'pending' } as never; window.__tick(2); });
       const at = await page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('#oe-rating')!, next = row.nextElementSibling!;
         return { position: getComputedStyle(row).position, shown: !row.hidden, next: next.className };

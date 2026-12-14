@@ -3,23 +3,20 @@ import { PALETTES } from '../../../src/data/colors';
 import { ITEMS, itemById } from '../../../src/data/items';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const HATS = ['napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'] as const;
 /** Directed hats mirror via `facing`; the crown is symmetric and does not need it. */
 const DIRECTED = HATS.filter((h) => h !== 'crown');
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1, tint?: PartFrame['tint']) {
-  const calls: string[] = [];
   const colors: string[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...args: unknown[]) => { calls.push(`${op}(${args.join(',')})`); },
-    set: (_t, prop: string, v: unknown) => {
-      if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
-      if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
-      return true;
-    },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false, onSet: (prop, v) => {
+    if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
+    if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
+  } });
   draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing, tint });
+  const calls = methods.map(({ op, args }) => `${op}(${args.join(',')})`);
   return { calls, colors };
 }
 

@@ -672,8 +672,9 @@ for (const available of [true, false]) {
     await page.click('#p-settings');
     await shown(page, '#m-settings');
     await expect(tiltSlider(page)).toHaveCount(0);
-    if (available) await page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ }).click();
-    await check('8');
+    // #2439: a tournament match is two people at one device, so no side can pick tilt and no slider shows.
+    if (available) await expect(page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ })).toBeDisabled();
+    await expect(tiltSlider(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

@@ -19,7 +19,7 @@ import { uiSound } from '../../audio/ui-sounds';
 import { MAX_VOLUME } from '../../config/constants';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
-import { chips } from '../components/chips';
+import { chips, keepControlFocus } from '../components/chips';
 import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
@@ -175,18 +175,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     for (let n: HTMLElement | null = el; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight && getComputedStyle(n).overflowY !== 'visible') return n;
     return el;
   }
-  /** Redraws rebuild every control host: keep the scroll offset and put focus back on the same control. */
+  /** Redraws rebuild every control host: keep the scroll offset (also with nothing focused) and focus on the same control. */
   function renderSettingsKeepingPlace(): void {
     const box = scroller(), top = box.scrollTop;
-    const active = document.activeElement as HTMLElement | null;
-    const host = active && el.contains(active) ? active.closest<HTMLElement>('[id]:not(button)') : null;
-    const index = host && active ? [...host.querySelectorAll('button')].indexOf(active as HTMLButtonElement) : -1;
-    renderSettings();
-    if (!el.hidden) {
-      const again = host && index >= 0 ? host.isConnected ? host.querySelectorAll('button')[index] as HTMLElement | undefined : undefined : undefined;
-      if (again && document.activeElement !== again) again.focus({ preventScroll: true });
-      box.scrollTop = top;
-    }
+    keepControlFocus(el, renderSettings);
+    if (!el.hidden) box.scrollTop = top;
   }
   /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
   function renderTabs(): void {
@@ -231,7 +224,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('settings-tilt-status').textContent = '';
     if (participants) {
       const target = settingsFrom, mode = s.mode, match = s.tour.cur;
-      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
+      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true });   // participants: two people at this device
       for (const side of [0, 1] as const) {
         const profile = ctx.query.profileAt(side);
         renderReactionHint($('r-react-hint' + (side + 1)), $('c-react-hint' + (side + 1)), inputsOnly([s.devs[side]]), reactions, s.bindings);

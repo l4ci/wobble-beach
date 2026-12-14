@@ -3,6 +3,7 @@ import { mountModeSelect } from '../../../src/ui/screens/mode-select';
 import type { UiContext } from '../../../src/ui/context';
 import { COLORS } from '../../../src/data/colors';
 import { recordingCanvas } from '../fx/recording-canvas';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
@@ -25,7 +26,7 @@ function setup() {
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };
-  vi.stubGlobal('document', { getElementById: (id: string) => id === 'm-sub' ? el : get(id), createElement: () => card, documentElement: {} });
+  stubDocument({ getElementById: (id: string) => id === 'm-sub' ? el : get(id), createElement: () => card, documentElement: {} });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => COLORS[name === '--p' ? 'Gold' : 'Gelb'][0] }));
   const session = { purist: false, mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();

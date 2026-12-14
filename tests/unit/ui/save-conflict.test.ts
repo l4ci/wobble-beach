@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountSaveConflict } from '../../../src/ui/components/save-conflict';
 import { setLang } from '../../../src/i18n';
 import type { AccountSaveConflict, AccountSaveView } from '../../../src/ui/contracts/account';
+import { stubDocument } from './fake-dom';
 
 /**
  * A `<dialog>` double on the beach-board host: the root keeps the mounted shell, the dialog hands out its ribbon title,
@@ -48,7 +49,7 @@ beforeEach(() => {
   setLang('en');
   dialog = fakeDialog();
   root = fakeRoot(dialog);
-  vi.stubGlobal('document', { createElement: () => dialog, activeElement: null });
+  stubDocument({ createElement: () => dialog, activeElement: null });
 });
 afterEach(() => vi.unstubAllGlobals());
 

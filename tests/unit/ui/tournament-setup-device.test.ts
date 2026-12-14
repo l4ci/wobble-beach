@@ -7,11 +7,12 @@ import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { preferredInputs, type InputPreferences } from '../../../src/profile/input-selection';
 import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
+import { stubDocument } from './fake-dom';
 
 /** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
 function setup(tiltDenied: boolean, preferences: InputPreferences) {
   const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
-  vi.stubGlobal('document', { getElementById: element, createElement: element });
+  stubDocument({ getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: true };
@@ -85,7 +86,7 @@ class ElementFake {
 function renderedSetup() {
   const nodes = new Map<string, ElementFake>();
   const element = (id: string) => { if (!nodes.has(id)) nodes.set(id, new ElementFake()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: element, createElement: () => new ElementFake(), createTextNode: () => new ElementFake() });
+  stubDocument({ getElementById: element, createElement: () => new ElementFake(), createTextNode: () => new ElementFake() });
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
   let markup = '';
   const root = { querySelector: () => null, insertAdjacentHTML(_at: string, html: string) { markup += html; } } as unknown as HTMLElement;

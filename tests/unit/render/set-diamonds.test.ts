@@ -5,6 +5,7 @@ import { daytimeLook } from '../../../src/render/daytime';
 import { createHud } from '../../../src/game/hud-state';
 import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** Observe actual drawHUD calls, including canonical color and visible non-color identifiers. */
 function paint(history: [number, number][], maxSets = 3, predicted = false, displayNames: [string, string] = ['A', 'B'], sameColor = false) {
@@ -21,10 +22,11 @@ function paint(history: [number, number][], maxSets = 3, predicted = false, disp
   };
   const fills: string[] = [], texts: string[] = [], outlines: string[] = [];
   const ink: { text: string; x: number; y: number; font: string }[] = [];
-  const ctx = new Proxy({ font: '', fillStyle: '', strokeStyle: '', measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
+  const state = { font: '', fillStyle: '', strokeStyle: '', measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
     fill() { fills.push(this.fillStyle); }, stroke() { outlines.push(this.strokeStyle); },
     fillText(t: string, x: number, y: number) { texts.push(t); ink.push({ text: t, x, y, font: this.font }); },
-  }, { get(target, key) { return Reflect.get(target, key) ?? (() => {}); } }) as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state });
   drawHUD(ctx, s);
   return { fills, texts, outlines, ink };
 }

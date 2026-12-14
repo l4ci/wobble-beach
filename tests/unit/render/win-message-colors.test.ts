@@ -3,15 +3,17 @@ import { expect, it } from 'vitest';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { newMatchState } from '../../../src/sim/match';
 import { createHud, type ZoomFx } from '../../../src/game/hud-state';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 function paint(zoomFx: ZoomFx): Map<string, string> {
   const fills = new Map<string, string>();
-  const ctx = {
+  const state = {
     font: '', fillStyle: '', save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
     beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {},
     measureText(this: { font: string }, text: string) { return { width: text.length * 10, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { fillStyle: string }, text: string) { fills.set(text, this.fillStyle); },
-  } as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state, strict: true });
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']);
   match.phase = 'setend';
   const hud = createHud(); hud.zoomFx = zoomFx;

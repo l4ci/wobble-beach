@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderSlot, type SlotOpts } from '../../../src/ui/components/slot';
 import { t } from '../../../src/i18n';
+import { stubDocument } from './fake-dom';
 
 /** Element double that records attributes and children, enough for the guest slot. */
 class Fake {
@@ -22,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('guest slot dice button (#883)', () => {
   it('has the translated name and hides the drawn dice from assistive technology', () => {
-    vi.stubGlobal('document', { createElement: () => new Fake(), createTextNode: (text: string) => Object.assign(new Fake(), { textContent: text }) });
+    stubDocument({ createElement: () => new Fake(), createTextNode: (text: string) => Object.assign(new Fake(), { textContent: text }) });
     const slot = renderSlot({ label: 'P1', color: 'Orange', name: 'Zed', colors: [], onRnd() {}, onDetach() {}, onName() {}, onColor() {}, onAttach() {}, onDevice() {} } as SlotOpts<string>) as unknown as Fake;
     const row = slot.children[0], dice = row.children[1];
     expect(dice.attrs['aria-label']).toBe(t('screens.common.randomName'));

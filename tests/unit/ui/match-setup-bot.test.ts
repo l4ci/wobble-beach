@@ -1,11 +1,12 @@
 import { createFxState } from '../../../src/fx/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Profile } from '../../../src/config/types';
+import type { Device, Profile } from '../../../src/config/types';
 import { createAppState } from '../../../src/game/state';
 import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
+import { stubDocument } from './fake-dom';
 
 
 /** Minimal event/element tree for the setup screen, without a browser or canvas. */
@@ -44,7 +45,7 @@ function setupDom() {
       }
     },
   });
-  vi.stubGlobal('document', {
+  stubDocument({
     getElementById: (id: string) => nodes.get(id),
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
     querySelectorAll: () => [],
@@ -61,16 +62,17 @@ const owner = (): Profile => ({
   skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
 });
 
-function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots') {
+function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots' | 'tournament', devs: [Device, Device] = ['wasd', 'arrows']) {
+  const startMatch = vi.fn();
   const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
-  s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
+  s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
   const ctx = {
-    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
     query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
-    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
+    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch },
   } as unknown as UiContext;
-  mountMatchSetup(dom.root, ctx).render();
-  return { dom, s };
+  const screen = mountMatchSetup(dom.root, ctx); screen.render();
+  return { dom, s, startMatch, screen };
 }
 
 describe('match setup vs bot: no input and player row (#545)', () => {
@@ -87,5 +89,26 @@ describe('match setup vs bot: no input and player row (#545)', () => {
     const { dom } = mount(null, '2p');
     expect(dom.get('m-slots').hidden).toBe(false);
     expect(dom.get('m-input').style.display).toBe('none');
+  });
+  // #2439: two people share the device in a tournament match too, so tilt on one side blocks the start as in 2p.
+  it.each(['2p', 'tournament'] as const)('%s: tilt on one side shows the tilt-local conflict and disables play', mode => {
+    const { dom, s } = mount(null, mode, ['tilt', 'arrows']);
+    expect(dom.get('m-input-conflict').hidden).toBe(false);
+    expect(dom.get('m-play').disabled).toBe(true);
+    expect(s.devs).toEqual(['tilt', 'arrows']);
+  });
+  it.each(['2p', 'tournament'] as const)('%s: Play re-checks the devices it starts with', mode => {
+    const { dom, s, startMatch, screen } = mount(null, mode);
+    s.devs = ['tilt', 'arrows'];   // changed after the last render, e.g. by another screen
+    dom.get('m-play').click();
+    expect(startMatch).not.toHaveBeenCalled();
+    s.devs = ['wasd', 'arrows']; screen.render();
+    dom.get('m-play').click();
+    expect(startMatch).toHaveBeenCalledOnce();
+  });
+  it('vs bot: tilt shows no conflict', () => {
+    const { dom } = mount(null, 'bot', ['tilt', 'auto']);
+    expect(dom.get('m-input-conflict').hidden).toBe(true);
+    expect(dom.get('m-play').disabled).toBe(false);
   });
 });

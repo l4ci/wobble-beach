@@ -4,6 +4,7 @@ import { priceOf } from '../../../src/data/rarity';
 import { deScreens } from '../../../src/i18n/lang/de/screens';
 import { enScreens } from '../../../src/i18n/lang/en/screens';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 /** #676: three new mouth and three new neck parts. Slot, anchor, variants, names (de/en). */
 const NEW: ReadonlyArray<readonly [string, 'mouth' | 'neck', number]> = [
@@ -31,17 +32,15 @@ describe.each(NEW)('part %s', (id, slot, variants) => {
 function xs(id: string, facing: 1 | -1): number[] {
   const out: number[] = [];
   let tx = 0, sx = 1;
-  const ctx = new Proxy({}, {
-    get: (_t, k) => {
-      if (k === 'translate') return (x: number) => { tx += x * sx; };
-      if (k === 'scale') return (x: number) => { sx *= x; };
-      if (k === 'moveTo' || k === 'lineTo') return (x: number) => { out.push(tx + x * sx); };
-      if (k === 'rect') return (x: number, _y: number, w: number) => { out.push(tx + x * sx, tx + (x + w) * sx); };
-      if (k === 'arc' || k === 'ellipse') return (x: number, _y: number, r: number) => { out.push(tx + (x - r) * sx, tx + (x + r) * sx); };
-      return () => {};
-    },
-    set: () => true,
-  }) as unknown as CanvasRenderingContext2D;
+  const point = (x: number) => { out.push(tx + x * sx); };
+  const round = (x: number, _y: number, r: number) => { out.push(tx + (x - r) * sx, tx + (x + r) * sx); };
+  const { ctx } = recordingCanvas({ keepState: false, handlers: {
+    translate: (x: number) => { tx += x * sx; },
+    scale: (x: number) => { sx *= x; },
+    moveTo: point, lineTo: point,
+    rect: (x: number, _y: number, w: number) => { out.push(tx + x * sx, tx + (x + w) * sx); },
+    arc: round, ellipse: round,
+  } });
   const frame = { x: 0, y: 0, scale: 1, rot: 0, facing, palette: {}, gaze: 0 } as never;
   PARTS[id]!.draw(ctx, frame);
   return out.sort((a, b) => a - b);

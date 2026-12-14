@@ -153,12 +153,14 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
           v => { p.device = v; a.saveSettings(); renderTournament(); },
           () => !host.hidden && upcomingMatch(tour) === nm && tour.players[pid as number] === p);
       });
-      const conflict = inputConflict(shown, { ...ctx, gamepads: ctx.deviceEnv().gamepads });
+      // Every tournament match puts two people at this device: tilt on either side is the local co-op conflict.
+      const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true });
+      const conflict = inputConflict(shown, inputEnv());
       $('t-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
       go.textContent = t('menu.tour.startGame'); go.title = ''; go.disabled = conflict !== null;
       go.onclick = () => {
         const current = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
-        if (inputConflict(current, { ...ctx, gamepads: ctx.deviceEnv().gamepads })) { renderTournament(); return; }
+        if (inputConflict(current, inputEnv())) { renderTournament(); return; }
         nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
     }
     syncAsk();

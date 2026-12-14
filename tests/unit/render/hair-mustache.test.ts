@@ -4,6 +4,7 @@ import { ITEMS, itemById } from '../../../src/data/items';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import { LIONMANE_BASE } from '../../../src/render/skins/parts/lionmane';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const HAIR = [
   'shorthair',
@@ -25,17 +26,13 @@ const HAIR = [
 const MUSTACHES = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1, tint?: PartFrame['tint']) {
-  const calls: string[] = [];
   const colors: string[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...args: unknown[]) => { calls.push(`${op}(${args.join(',')})`); },
-    set: (_t, prop: string, v: unknown) => {
-      if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
-      if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
-      return true;
-    },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false, onSet: (prop, v) => {
+    if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt');
+    if (prop === 'fillStyle' || prop === 'strokeStyle') colors.push(String(v));
+  } });
   draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing, tint });
+  const calls = methods.map(({ op, args }) => `${op}(${args.join(',')})`);
   return { calls, colors };
 }
 
@@ -117,12 +114,12 @@ describe('mustache position', () => {
     for (const id of MUSTACHES) {
       expect(PARTS[id], id).toBeDefined();
       const ys: number[] = [];
-      const ctx = new Proxy({}, { get: (_t, op: string) => (...a: unknown[]) => {
+      const { ctx } = recordingCanvas({ keepState: false, onCall: (op, a) => {
         if (['moveTo', 'lineTo'].includes(op)) ys.push(a[1] as number);
         if (op === 'quadraticCurveTo') ys.push(a[3] as number);
         if (op === 'bezierCurveTo') ys.push(a[5] as number);
         if (op === 'ellipse') ys.push((a[1] as number) - (a[3] as number), (a[1] as number) + (a[3] as number));
-      }, set: () => true }) as unknown as CanvasRenderingContext2D;
+      } });
       PARTS[id].draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 });
       expect(Math.min(...ys), id).toBeGreaterThanOrEqual(-6);   // below the eyes
       expect(Math.max(...ys), id).toBeLessThanOrEqual(14);      // above the chin
@@ -142,11 +139,11 @@ describe('fantasy colours', () => {
 describe('hair under hats', () => {
   it('mohawk has no neck/side patches outside the cap crown', () => {
     const pts: Array<[number, number]> = [];
-    const ctx = new Proxy({}, { get: (_t, op: string) => (...a: unknown[]) => {
+    const { ctx } = recordingCanvas({ keepState: false, onCall: (op, a) => {
       if (op === 'moveTo' || op === 'lineTo') pts.push([a[0] as number, a[1] as number]);
       if (op === 'quadraticCurveTo') pts.push([a[2] as number, a[3] as number]);
       if (op === 'bezierCurveTo') pts.push([a[4] as number, a[5] as number]);
-    }, set: () => true }) as unknown as CanvasRenderingContext2D;
+    } });
     PARTS.mohawk.draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 });
     expect(pts.some(([x, y]) => Math.abs(x) >= 17 && y >= 8)).toBe(false);
   });

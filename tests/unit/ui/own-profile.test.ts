@@ -3,6 +3,7 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/profile-card', () => ({ ownCardModel: vi.fn(() => ({})), profileCard: vi.fn(() => '<section></section>') }));
@@ -21,7 +22,7 @@ function dom() {
       click() { for (const fn of listeners) fn(); } };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
+  stubDocument({ createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} });
   return { get, root: node() as unknown as HTMLElement };
 }

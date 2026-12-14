@@ -7,7 +7,7 @@ test.use({ locale: 'de-DE' });
 /** The live session through the debug hook (`?wbdebug=1`, test build). */
 async function state(page: Page) {
   return page.evaluate(() => {
-    const S = window.__wbDebug!.core!.host.S;
+    const S = window.__wbDebug!.session();
     return { attract: S.attract, mode: S.mode, phase: S.match.phase, frame: S.match.frame, identity: S.matchIdentity,
       bots: S.botIdentities.map(b => b?.name ?? null), recorder: S.replayRecorder !== null };
   });
@@ -38,7 +38,7 @@ test('a scoreless bot match runs behind the onboarding start and login views and
   expect((await state(page)).phase).not.toBe('paused');
 
   // The match ends without a result screen and restarts with new random bots.
-  await page.evaluate(() => { const m = window.__wbDebug!.core!.host.S.match; m.phase = 'over'; m.autoRestart = 1; });
+  await page.evaluate(() => { const m = window.__wbDebug!.session().match; m.phase = 'over'; m.autoRestart = 1; });
   await expect.poll(async () => (await state(page)).identity).toBeGreaterThan(first.identity);
   await expect(page.locator('#m-over')).toBeHidden();
   expect((await state(page)).bots).not.toEqual(first.bots);
@@ -64,5 +64,5 @@ test('Play now fades to the home scene; Back brings the match back; the profile 
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await expectBooted(page);
   expect(await state(page)).toMatchObject({ attract: null, mode: 'bot', phase: 'menu' });
-  expect(await page.evaluate(() => window.__wbDebug!.core!.host.S.profile !== null)).toBe(true);
+  expect(await page.evaluate(() => window.__wbDebug!.session().profile !== null)).toBe(true);
 });
