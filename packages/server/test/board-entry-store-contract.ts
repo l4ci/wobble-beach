@@ -24,6 +24,16 @@ export function boardEntryStoreContract(name:string,make:()=>Promise<Harness>,ra
    expect(await b.read(f.proof,f.device)).toEqual(stored);
    expect(await b.publish(f.proof,f.device,{...write,name:'Nora',chosen:true})).toEqual({...stored,name:'Nora',chosen:true});
   });
+  it('2472 keeps the same look fields: the four known ones, its own parts array, and none as none',async()=>{
+   const f=await make();const b=f.store.boardEntries;
+   const look={skin:'skin-a',parts:['hat-a'],color:'c1',ball:'ball-a'};
+   // A field the projection does not know (a later look field before its store change) is kept by neither store.
+   const write2={...write,look:{...look,parts:[...look.parts],face:'face-a'} as typeof look};
+   expect(await b.publish(f.proof,f.device,write2)).toEqual({...stored,look});
+   write2.look.parts.push('hat-b');
+   expect(await b.read(f.proof,f.device)).toEqual({...stored,look});
+   expect(await b.publish(f.proof,f.device,write)).toEqual(stored);
+  });
   it('setVisibility private then a publish from a second device of the same account stays private',async()=>{
    const f=await make();const b=f.store.boardEntries;const second=await f.store.createDevice('second');
    await b.publish(f.proof,f.device,write);expect(await b.setVisibility(f.proof,f.device, 'private')).toEqual({...stored,hidden:true,visibility:'private'});

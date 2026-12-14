@@ -6,6 +6,7 @@ import type { LedgerBalance } from './ledger';
 import { LEADERBOARD_CACHE_MS } from './leaderboard';
 import { publicStatsOf, type ProgressRow } from './achievement-progress';
 import { storedVisibility } from './board-entry-store';
+import { copyLook } from './look';
 
 /**
  * The public profile (#2325): an account's board entry read by its random public id, with or without an account. One read of what the
@@ -42,7 +43,7 @@ const wire = (row: PublicProfileRow, rank: number | null): PublicProfile => ({
   name: row.name, country: row.country, level: levelFor(row.xp), rating: row.rating?.rating ?? null,
   provisional: row.rating !== null && row.rating.games < RATING_PROVISIONAL_GAMES, rank,
   stats: { matches: row.stats.matches, wins: row.stats.wins, bestStreak: row.stats.bestStreak, onlineWins: row.stats.onlineWins, smashes: row.stats.smashes, seconds: row.stats.seconds },
-  look: row.look && { skin: row.look.skin, parts: [...row.look.parts], color: row.look.color, ball: row.look.ball },
+  look: copyLook(row.look),
 });
 
 /**
@@ -94,7 +95,7 @@ export function memoryPublicProfileStore(source: MemoryProfileSource): PublicPro
         if (visibility === 'private' || entry.name === null || entry.country === null || entry.profileId === null || source.fenced(accountId)) return null;
         const rating = [...source.ratings()].find(([a]) => a === accountId)?.[1] ?? null;
         const xp = (await source.balance(accountId, entry.profileId))?.xp ?? 0;
-        const look = entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null;
+        const look = copyLook(entry.look);
         return { accountId, visibility, name: entry.name, country: entry.country, xp, rating: rating && { rating: rating.rating, games: rating.games }, look, stats: publicStatsOf(source.progress(accountId, entry.profileId)) };
       }
       return null;
