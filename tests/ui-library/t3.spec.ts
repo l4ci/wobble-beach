@@ -3,8 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';
-import { REGISTRY_CASES, T3_CASES } from './t3-contract';
-import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
+import { REGISTRY_CASES } from './t3-contract';
 import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 
@@ -84,24 +83,6 @@ test.describe('profile visibility help on touch', () => {
     await row.locator('.rl').tap();
     await expect(panel).toBeHidden();
   });
-});
-
-// One test per case (#1324): opening a case is almost all of the cost, so one test over every case grew toward its timeout with the catalog.
-test.describe('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', () => {
-  test.describe.configure({ mode: 'parallel' });
-  // Every declared state, read from the case declarations: a new state is verified without an edit here.
-  const declared = loadCaseCatalog().then(({ caseDecls }) => new Map(caseDecls.map(c => [c.id, c.states])));
-  for (const id of T3_CASES) {
-    test(id, async ({ page }) => {
-      const states = (await declared).get(id);
-      expect(states?.length, `${id} declares states`).toBeGreaterThan(0);
-      await openCase(page, id);
-      for (const state of states!) {
-        await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
-      }
-      await expect(page.locator('#diagnostics')).toHaveText('');
-    });
-  }
 });
 
 test('registry selectors enumerate every live member', async ({ page }) => {

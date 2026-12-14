@@ -254,7 +254,7 @@ const overlayCases: LibraryCase[] = [
       { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
       { state: 'match-lost', ...title('online.end.title.loss'), act: () => patchOnline({ side: 1 }, { error: null }) },
       { state: 'match-lost', selector: '#online-end .go-score:not([hidden])' },
-      { state: 'aborted', ...title('online.end.title.void'), act: both(court('play'), () => patchOnline({ side: 0, endReason: 'disconnected', connectionAlive: false, message: t('online.msg.disconnected') })) },
+      { state: 'aborted', ...title('online.end.title.void'), act: both(court('play'), () => patchOnline({ side: 0, endReason: 'disconnected', connectionAlive: false, message: t('online.msg.disconnected') }, { policy: UNRATED })) },
       { state: 'aborted', selector: '#oe-newroom:not([hidden])', text: key('online.end.newRoom') },
       { state: 'aborted', selector: '#online-end .go-score[hidden]' },
       // Last state: tests/ui-library/rating-row-narrow.spec.ts measures the row after the verify run.
@@ -382,25 +382,25 @@ const quickBarCases: LibraryCase[] = [
 ];
 
 /** Every way a session ends, over a court the simulation already played out (fixture 2:1 for the local side): only a settled `over` counts it. */
-const ending = (endReason: string, message: string, rest: Record<string, unknown> = {}) => (): void =>
-  patchOnline({ endReason, message, forfeitWinner: null, afkEnd: null, connectionAlive: endReason === 'over', ...rest });
+const ending = (endReason: string, message: () => string, rest: Record<string, unknown> = {}) => (): void =>
+  patchOnline({ endReason, message: message(), forfeitWinner: null, afkEnd: null, connectionAlive: endReason === 'over', ...rest });
 const reasonOverlays: LibraryCase[] = [
   overlay('online-end-reasons', 'Online end · every end reason after the court reached over', 'The simulation reaches over before the deciding checkpoint is verified (#1652 review). Only a session that ended over counts the court result (Sieg!, set score); a desync, a lost link, an abandon or a give-up in that window drop it and the board reads Ungewertet with no set score. A pause forfeit and an agreed AFK end name their own winner.', ['end'],
     { ...played, online: { phase: 'ended', connectionAlive: true, endReason: 'over' } }, [
-      { state: 'over', ...title('online.end.title.win'), act: ending('over', '') },
+      { state: 'over', ...title('online.end.title.win'), act: ending('over', () => '') },
       { state: 'over', selector: '#online-end .go-score:not([hidden]) .go-sets', text: '2 : 1' },
-      { state: 'desync', ...title('online.end.title.void'), act: ending('desync', t('online.msg.desync', { tick: 900 })) },
+      { state: 'desync', ...title('online.end.title.void'), act: ending('desync', () => t('online.msg.desync', { tick: 900 })) },
       { state: 'desync', selector: '#online-end .go-score[hidden]' },
       { state: 'desync', selector: '#oe-note', text: () => t('online.msg.desync', { tick: 900 }) },
-      { state: 'disconnected', ...title('online.end.title.void'), act: ending('disconnected', t('online.msg.disconnected')) },
+      { state: 'disconnected', ...title('online.end.title.void'), act: ending('disconnected', () => t('online.msg.disconnected')) },
       { state: 'disconnected', selector: '#online-end .go-score[hidden]' },
-      { state: 'abandoned', ...title('online.end.title.void'), act: ending('abandoned', t('online.msg.abandoned')) },
-      { state: 'left', ...title('online.end.title.void'), act: ending('left', t('online.msg.left')) },
-      { state: 'scoreless', ...title('online.end.title.void'), act: ending('scoreless', t('online.msg.scoreless')) },
-      { state: 'simultaneous', ...title('online.end.title.void'), act: ending('simultaneous', t('online.msg.simultaneous')) },
-      { state: 'forfeit', ...title('online.end.title.win'), act: ending('forfeit', t('online.msg.forfeit', { name: 'Ada' }), { forfeitWinner: 0 }) },
+      { state: 'abandoned', ...title('online.end.title.void'), act: ending('abandoned', () => t('online.msg.abandoned')) },
+      { state: 'left', ...title('online.end.title.void'), act: ending('left', () => t('online.msg.left')) },
+      { state: 'scoreless', ...title('online.end.title.void'), act: ending('scoreless', () => t('online.msg.scoreless')) },
+      { state: 'simultaneous', ...title('online.end.title.void'), act: ending('simultaneous', () => t('online.msg.simultaneous')) },
+      { state: 'forfeit', ...title('online.end.title.win'), act: ending('forfeit', () => t('online.msg.forfeit', { name: 'Ada' }), { forfeitWinner: 0 }) },
       { state: 'forfeit', selector: '#online-end .go-score[hidden]' },
-      { state: 'afk', ...title('online.end.title.loss'), act: ending('afk', '', { afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 1], score: [6, 15] } }) },
+      { state: 'afk', ...title('online.end.title.loss'), act: ending('afk', () => '', { afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 1], score: [6, 15] } }) },
     ], 'online-end.ts'),
 ];
 const departureOverlays: LibraryCase[] = [
@@ -540,6 +540,9 @@ const rulePillsCase: LibraryCase = {
     { state: 'some-changed', selector: '[data-rules="some-changed"] .pill:nth-child(3).changed', text: key('menu.setup.to', { n: 21 }) },
     { state: 'some-changed', selector: '[data-rules="some-changed"] .pill:nth-child(2):not(.changed)' },
     { state: 'long-locale', selector: '[data-rules="long-locale"] .pill:nth-child(7).changed', text: 'Berührungen ∞' },
+    // Golden point drops points and lead, so the five remaining base pills come first, then the late rules in order.
+    { state: 'late-rules', selector: '[data-rules="late-rules"] .pill:nth-child(6).changed', text: key('menu.setup.golden') },
+    { state: 'late-rules', selector: '[data-rules="late-rules"] .pill:nth-child(10).changed', text: key('online.rule.jump', { n: 1.25 }) },
   ],
   async mount({ card }) {
     const [{ customRulePills, ruleChanges, rulePills }, { setLang }] = await Promise.all([import('../../../src/ui/components/rule-pills'), import('../../../src/i18n')]);
