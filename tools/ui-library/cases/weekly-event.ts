@@ -8,7 +8,7 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
 
-export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
+const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch'].map(state => ({
   ...decl(`weekly-event-${state}`), title: `Weekly event · ${state}`, group: 'Screens',
   description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
   sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],

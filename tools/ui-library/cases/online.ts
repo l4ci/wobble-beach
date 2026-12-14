@@ -1,13 +1,13 @@
 import { decl } from './online.decl';
 export { order } from './online.decl';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import type { LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
 import { specimen } from '../scaffold';
-import { mountHomeMenu, showToolbar } from '../case-setup';
+import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
@@ -19,7 +19,6 @@ import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);

@@ -1,7 +1,7 @@
 import { decl } from './screens.decl';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
-import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
+import type { LibraryCase, StateExpectation, FixtureContext } from '../types';
 import { careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
@@ -12,17 +12,13 @@ import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } f
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
-import { mountHomeMenu, showToolbar } from '../case-setup';
+import { cardRoot, mountHomeMenu, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 
-const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `${U}${file}`, symbol, selector });
 const key = (target: EventTarget, name: string): void => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); };
-const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
 /** The friends view of the mounted home case (#2326) and its render; a state adds requests to the view. */

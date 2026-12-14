@@ -1,4 +1,5 @@
 import type { UiContext } from '../../src/ui/context';
+import type { SourceRef } from './types';
 import { mountMainMenu } from '../../src/ui/screens/main-menu';
 import { mountAppControls } from '../../src/ui/components/app-controls';
 
@@ -19,3 +20,10 @@ export function showToolbar(ctx: UiContext): ReturnType<typeof mountAppControls>
   toolbar.update({ visible: true });
   return toolbar;
 }
+
+/** The card host (#cardwrap) the card screens mount into. */
+export const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
+/** A source reference to a production screen module under src/ui/screens/. */
+export const screenSrc = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
+/** The note of cases that run a production view over fixture ports. */
+export const PORTS_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';

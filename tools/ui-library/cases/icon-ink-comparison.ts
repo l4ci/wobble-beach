@@ -7,8 +7,8 @@ import { deviceIcon, deviceLabel } from '../../../src/ui/components/device-icons
 import { ruleLabel } from '../../../src/ui/components/rule-icons';
 import { icon } from '../../../src/ui/components/icon';
 
-export const ICON_INK_SURFACES = ['selected-chip', 'control-hint', 'night-panel'] as const;
-export const ICON_INK_TREATMENTS = ['a', 'b', 'c'] as const;
+const ICON_INK_SURFACES = ['selected-chip', 'control-hint', 'night-panel'] as const;
+const ICON_INK_TREATMENTS = ['a', 'b', 'c'] as const;
 export const ICON_INK_STATES = ICON_INK_SURFACES.flatMap(surface => ICON_INK_TREATMENTS.map(treatment => `${surface}-${treatment}`));
 export const ICON_INK_IDS = ['device:mouse', 'device:keyboard', 'rule:rocket', 'achievement:deadball'] as const;
 

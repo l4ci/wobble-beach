@@ -3,23 +3,20 @@ import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, I
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
-import { referralDate } from '../../../src/ui/screens/referral';
+import { referralDate, referralRewardToast } from '../../../src/ui/screens/referral';
 import { itemLabel } from '../../../src/ui/item-label';
 import type { InventoryTab } from '../../../src/ui/contracts/inventory';
 import type { InventoryHandle } from '../../../src/ui/screens/inventory';
 export { order } from './profile.decl';
-import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, Mutable, StateExpectation } from '../types';
 import { click, fastConfirm } from '../acts';
 import { t } from '../../../src/i18n';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { economyPorts, screenModel, type ScreenOptions } from '../screen-fixture';
-import { mountHomeMenu } from '../case-setup';
+import { cardRoot, mountHomeMenu, PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
 
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
-const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Profile
 async function mountProfileHandle(fixture: FixtureContext, tab: 'settings' | 'account' | 'invite', options: ScreenOptions = {}) {
@@ -40,7 +37,6 @@ const profileObligations = ['The setup, tournament and paused origins of the pro
 const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
 /** The mounted friend-requests case (#2326): its friends view (the fixture port returns it) and the board group's render. */
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 let friendRequests: { view: Mutable<FriendsView>; render(): void } | null = null;
 
 // The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
@@ -184,7 +180,7 @@ const inviteCases: LibraryCase[] = [
     { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 5 }) },
     { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-item') },
   ], async fixture => {
-    const [{ toast }, { referralRewardToast }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/screens/referral')]);
+    const { toast } = await import('../../../src/ui/components/toast');
     const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', referral: inviteView([INVITE_ROWS.paid]) });
     toast(referralRewardToast(5, () => { fixture.emit({ name: 'referrals.open' }); profile.reopen('invite'); }, () => true));
   }),

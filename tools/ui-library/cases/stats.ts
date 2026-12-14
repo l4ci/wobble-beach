@@ -1,6 +1,7 @@
 import { decl } from './stats.decl';
 export { order } from './stats.decl';
-import type { FixtureContext, LibraryCase, SourceRef } from '../types';
+import type { FixtureContext, LibraryCase } from '../types';
+import { PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
 import type { StatsFrom, StatsHandle, StatsTab } from '../../../src/ui/screens/stats';
 import { click } from '../acts';
 import { economyPorts, screenModel, settleClaims, type ScreenOptions } from '../screen-fixture';
@@ -14,8 +15,6 @@ import { STAT_GROUP_ICON, STAT_ICON, STAT_ICON_PATHS, STAT_IDS, type StatGroupId
 const GROUP_IDS = Object.keys(STAT_GROUP_ICON) as StatGroupId[];
 const ICON_IDS = Object.keys(STAT_ICON_PATHS) as (keyof typeof STAT_ICON_PATHS)[];
 
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
-const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/ui/components/stat-groups.ts', symbol: 'statGroupsHtml', selector: '.sg' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }, { file: 'src/styles/screens/stat-groups.css', symbol: '.sg / .stat', selector: '.sg' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
 const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, capabilities: 'Real stats factory; stats and achievements derive from the fixture profile (42 games, mixed tiers).' } as const;
 

@@ -5,7 +5,7 @@ import type { LibraryCase } from '../types';
 
 const NAME = 'Sunny Spiker', GOLD = 200;
 
-export const referralOfferCases: LibraryCase[] = [{
+const referralOfferCases: LibraryCase[] = [{
   ...decl('referral-offer'), presentation: 'atom', cellHeight: 360, title: 'Invitation · ask before storing', group: 'Feedback', owners: ['referral-offer'],
   description: 'Beach-board modal question for an invite link (#1806) with the inviter\'s leaderboard name or without one. Decline is the safe first focus; only Accept stores the code, Decline, Escape and an outside tap store nothing.',
   sources: [{ file: 'src/ui/components/referral-offer.ts', symbol: 'mountReferralOffer', selector: '#referral-offer' }],

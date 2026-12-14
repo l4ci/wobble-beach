@@ -1,6 +1,7 @@
 import { decl } from './replays.decl';
 export { order } from './replays.decl';
-import type { LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { LibraryCase, StateExpectation } from '../types';
+import { cardRoot, screenSrc as src } from '../case-setup';
 import type { ReplayDoc, ReplayVerdict } from '../../../src/storage/replay-codec';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click, fastConfirm, wait } from '../acts';
@@ -8,8 +9,6 @@ import { replayFixture } from '../../../tests/support/replay-fixture';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: valid in-memory replay documents; list, delete, open and share are controlled ports whose actions are captured as events. Playback itself is a controlled view, not a re-simulation.';
 

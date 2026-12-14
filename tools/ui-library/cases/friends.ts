@@ -1,6 +1,7 @@
 import { decl } from './friends.decl';
 export { order } from './friends.decl';
-import type { FixtureContext, LibraryCase } from '../types';
+import type { FixtureContext, LibraryCase, Mutable } from '../types';
+import { cardRoot } from '../case-setup';
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { screenModel } from '../screen-fixture';
@@ -9,8 +10,6 @@ import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** Public ids in the form of `isPublicId`; the looks are real catalogue parts, drawn by the game's wobble renderer. */
 const player = (name: string, publicId: string, country: string, level: number, look: FriendPlayer['look']): FriendPlayer => ({ publicId, name, country, level, look });

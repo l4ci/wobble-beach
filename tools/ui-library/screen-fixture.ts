@@ -18,8 +18,8 @@ import type { WeeklyEventPorts } from '../../src/ui/contracts/weekly-event';
 import type { CareerPorts } from '../../src/ui/screens/career-model';
 import type { SessionView } from '../../src/ui/context';
 import type { WeeklyEventDescriptor } from '@wobble/shared/protocol';
-import { adminPorts, settingsFixture } from './fixtures';
-import type { FixtureContext } from './types';
+import { adminPorts, idleAdminView, settingsFixture } from './fixtures';
+import type { FixtureContext, Mutable } from './types';
 
 export interface ScreenOptions {
   profile?: boolean;
@@ -75,8 +75,6 @@ export const demoStats = (gold: number, xp = 1450): ProfileStats => ({
   botWins: [9, 6, 3], tournaments: 3, tournamentWins: 1, seconds: 5400, bestStreak: 6, streak: 2, botWatchSeconds: 30,
   shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, goldEarned: gold, xp,
 });
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export { adminPorts };
 
@@ -250,7 +248,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const clock = Date.parse('2026-11-12T12:00:00Z');
     ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
   }
-  if (options.admin) ctx.admin = adminPorts(fixture, { allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' });
+  if (options.admin) ctx.admin = adminPorts(fixture, idleAdminView());
   return model;
 }
 

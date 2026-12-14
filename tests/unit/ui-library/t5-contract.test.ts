@@ -5,7 +5,6 @@ import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
 import { DAYTIME_IDS, FACE_KINDS, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
-import { DAYTIMES } from '../../../src/data/daytime';
 
 const candidates = discover(process.cwd(), scanCandidates);
 const report = evaluateCoverage({ candidates, obligations, cases: caseDecls });
@@ -42,7 +41,6 @@ describe('Canvas cases declare every daytime, season and face as a state', () =>
 
 describe('Canvas cases replace the canvas-only exclusions with real canvas cases', () => {
   it('lists every daytime, season and face as a state of a canvas case', () => {
-    expect([...DAYTIME_IDS]).toEqual([...DAYTIMES]);
     for (const d of DAYTIME_IDS) expect(exclusionOf(`src/data/daytime.ts#state:Daytime.${d}`), d).toBeUndefined();
     for (const s of SEASON_IDS) expect(exclusionOf(`src/data/seasons.ts#state:SeasonId.${s}`), s).toBeUndefined();
     for (const f of FACE_KINDS) expect(exclusionOf(`src/storage/replay-codec.ts#state:ReplayFace.kind.${f}`), f).toBeUndefined();

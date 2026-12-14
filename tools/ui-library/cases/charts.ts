@@ -158,5 +158,5 @@ const pieChartCase: LibraryCase = {
   },
 };
 
-export const chartCases: LibraryCase[] = [lineChartCase, pieChartCase];
+const chartCases: LibraryCase[] = [lineChartCase, pieChartCase];
 export const catalogCases = chartCases;

@@ -1,6 +1,7 @@
 import { decl } from './leaderboard.decl';
 export { order } from './leaderboard.decl';
-import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { FixtureContext, LibraryCase, Mutable, SourceRef, StateExpectation } from '../types';
+import { cardRoot } from '../case-setup';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } from '@wobble/shared/protocol';
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
@@ -9,7 +10,6 @@ import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
-const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'Production view + fixture ports: the leaderboard port returns a view the case sets per state, refresh and "Hide me" are emitted as events; nothing leaves the frame.';
 const sources: SourceRef[] = [
   { file: 'src/ui/screens/leaderboard.ts', symbol: 'mountLeaderboard / leaderboardBody / leaderboardRow / leaderboardMe', selector: '#m-leaderboard' },
@@ -17,7 +17,6 @@ const sources: SourceRef[] = [
 ];
 const obligations = ['The request, the 401/410/500 mapping and the stale-reply guard are covered by tests/unit/app/leaderboard.test.ts; the HTML per state by tests/unit/ui/leaderboard-screen.test.ts.'];
 
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 const row = (rank: number, name: string, country: string, rating: number, extra: Partial<LeaderboardRow> = {}): LeaderboardRow =>
   ({ rank, name, country, rating, games: 40, provisional: false, you: false, ...extra });
 /** Public ids (#2325): a listed name links to its public profile; Juno's row carries none and keeps the plain name. */
@@ -112,7 +111,7 @@ const expectations: StateExpectation[] = [
   { state: 'guest', selector: '#lb-rulesrow:not([hidden]) #l-lb-rules', text: key('screens.leaderboard.rules') },
 ];
 
-export const leaderboardCases: LibraryCase[] = [
+const leaderboardCases: LibraryCase[] = [
   {
     ...decl('leaderboard'), title: 'Leaderboard · every state', group: 'Screens', owners: ['m-leaderboard'],
     description: `Sign-in hint (only without an account server), loading (Global tab and list area already in place), error with Retry, empty board with the own line, the own row highlighted inside the top, the own row after a gap (rank 140), no entry (provisional mark under 10 games), unrated, inactive (no ranked duel in 30 days), tied ranks as the server sent them (1, 2, 2, 4) and a long name that wraps to two lines. The rules tip (who is listed, when regional boards appear) in its own row. With regional boards (#1699) the scope tabs Global, continent and country; the country board selected; and Global again when the selected board is gone from the next reply. A player without an account (#2322) sees the public board with the regional boards of the local profile's country and, in place of the own line, the invitation with Sign in. The card keeps one size in every state (#2313). ${NOTE}`,

@@ -20,6 +20,9 @@ export function adminPorts(fixture: FixtureContext, view: AdminView): AdminUi {
   return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), open: () => emit('admin.open') };
 }
 
+/** An admin view that is allowed and has read nothing yet; fresh per call, so no two mounts share one view object. */
+export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' });
+
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 
 export function settingsFixture(fixture: FixtureContext, variant: SettingsVariant): { ctx: UiContext; rerender(render: () => void): void } {
@@ -88,7 +91,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
       bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
-      ...(variant === 'admin' ? { admin: adminPorts(fixture, { allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' }) } : {}),
+      ...(variant === 'admin' ? { admin: adminPorts(fixture, idleAdminView()) } : {}),
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },
     rerender: next => { render = next; },
