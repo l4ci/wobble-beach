@@ -13,7 +13,7 @@ import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
-import { insertScreen, type ScreenHandle } from './types';
+import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
@@ -128,7 +128,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     }
     if (persist || changed) ctx.actions.applyModeDefaults();
     preparedMode = mode;
-    ctx.router.show('m-step2'); ctx.screens.matchSetup.prepare(); ctx.screens.matchSetup.render(); replay($('m-step2'));
+    ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'));
     return true;
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
