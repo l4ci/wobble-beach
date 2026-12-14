@@ -170,6 +170,13 @@ describe('paused participant input rows', () => {
     expect(f.saveSettings).toHaveBeenCalledTimes(2);
   });
 
+  // #2439: a tournament match is two people at one device too; the pause settings refuse tilt for either side.
+  it('tournament: tilt cannot be assigned from the pause settings', () => {
+    const f = paused('tournament');
+    for (const side of [0, 1]) expect(f.button(side, 'Neigung').disabled).toBe(true);
+    f.button(0, 'Neigung').click();
+    expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
+  });
   it('keeps the normal profile chooser outside a paused match', () => {
     const f = paused('2p', 'screen');
     expect(f.d.get('r-settings-device').hidden).toBe(false);

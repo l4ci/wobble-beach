@@ -153,7 +153,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   if (twoHumans(app)) {
     const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
     const env = deps.inputEnvironment?.() ?? { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 };
-    if (inputConflict(devices, { ...env, localCoop: s.mode === '2p' })) {
+    if (inputConflict(devices, { ...env, localCoop: true })) {
       deps.showInputAssignments?.();
       return false;
     }
