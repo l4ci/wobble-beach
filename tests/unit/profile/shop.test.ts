@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
+import { createEconomyPort } from '../../../src/app/economy-port';
+import { thresholdFor } from '../../../src/profile/level';
 import { newProfileStats } from '../../../src/profile/model';
 import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById, itemInSeason, type Item } from '../../../src/data/items';
 import { priceOf } from '../../../src/data/rarity';
@@ -19,7 +21,7 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
   skin: { id: 'bumps', parts: [] }, inventory,
 });
 const bodyItems = (seasons: readonly SeasonId[] = []) => shopItems(seasons).filter((item): item is Item => 'slot' in item);
-const withGold = (gold: number) => ({ ...newProfileStats(), gold, goldEarned: gold });
+const withGold = (gold: number) => ({ ...newProfileStats(), xp: thresholdFor(30), gold, goldEarned: gold });
 
 describe('shopItems', () => {
   // The Vampire cape is a Halloween part (#1735): it sells and is bought in the Halloween window; the others sell all year.
@@ -87,6 +89,59 @@ describe('buyStatus', () => {
   });
   it('owned wins over gold', () => {
     expect(buyStatus(profile(['bumps', 'cap']), withGold(999), 'cap')).toEqual({ kind: 'owned' });
+  });
+});
+
+describe('rarity purchase gates', () => {
+  const atLevel = (level: number, gold = 5000) => ({ ...withGold(gold), xp: thresholdFor(level) });
+
+  it.each([
+    ['shell', 'cap:lila', 10],
+    ['starfish', 'spiky', 20],
+    ['pearl', 'pirate:lila', 30],
+  ] as const)('%s item is locked below its gate and buyable exactly at it', (_rarity, id, gate) => {
+    expect(buyStatus(profile(), atLevel(gate - 1), id)).toEqual({ kind: 'level', level: gate });
+    expect(buyStatus(profile(), { ...withGold(5000), xp: thresholdFor(gate) - 1 }, id)).toEqual({ kind: 'level', level: gate });
+    expect(buyStatus(profile(), atLevel(gate), id)).toEqual({ kind: 'buyable' });
+  });
+
+  it('pebble is buyable at the minimum player level of 1', () => {
+    expect(buyStatus(profile(), atLevel(1), 'cap')).toEqual({ kind: 'buyable' });
+  });
+  it('level refusal precedes missing gold', () => {
+    expect(buyStatus(profile(), atLevel(9, 0), 'cap:lila')).toEqual({ kind: 'level', level: 10 });
+    expect(buyStatus(profile(), atLevel(10, 0), 'cap:lila')).toEqual({ kind: 'short', missing: priceOf('cap:lila') });
+  });
+  it('seasonal Pearl items are exempt in season and still unavailable out of season', () => {
+    expect(buyStatus(profile(), atLevel(1), 'vampirecape', ['halloween'])).toEqual({ kind: 'buyable' });
+    expect(buyStatus(profile(), atLevel(30), 'vampirecape')).toEqual({ kind: 'season', season: 'halloween' });
+  });
+  it('unrated Gold stays buyable and reward items stay reserved for their level', () => {
+    expect(buyStatus(profile(), atLevel(1), 'color:Gold')).toEqual({ kind: 'buyable' });
+    expect(buyStatus(profile(), atLevel(30), 'headband:gold')).toEqual({ kind: 'level', level: 5 });
+  });
+  it('owned Pearl items stay owned and wearable at level 1', () => {
+    const p = profile([...FREE_ITEMS, 'pirate:lila']);
+    expect(buyStatus(p, atLevel(1, 0), 'pirate:lila')).toEqual({ kind: 'owned' });
+    expect(equip(p, 'pirate:lila').parts).toContain('pirate:lila');
+  });
+  it('local adapter refuses below the gate without writes, then charges the price at the gate', async () => {
+    const p = profile(), st = atLevel(9), saved: string[] = [];
+    const { port } = createEconomyPort({
+      stats: () => st, saveProfile: () => { saved.push('profile'); }, saveStats: () => { saved.push('stats'); },
+      claimQuest: async () => 0,
+    });
+    const inventory = [...p.inventory];
+    expect(await port.buyItem(p, 'cap:lila')).toEqual({ kind: 'refused', status: { kind: 'level', level: 10 }, unlocks: [] });
+    expect(p.inventory).toEqual(inventory);
+    expect(st.gold).toBe(5000);
+    expect(saved).toEqual([]);
+    st.xp = thresholdFor(10);
+    expect(p.inventory).toEqual(inventory);
+    expect(await port.buyItem(p, 'cap:lila')).toMatchObject({ kind: 'bought' });
+    expect(st.gold).toBe(5000 - priceOf('cap:lila'));
+    expect(p.inventory).toContain('cap:lila');
+    expect(saved).toEqual(['profile', 'stats']);
   });
 });
 

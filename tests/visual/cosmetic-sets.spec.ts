@@ -74,9 +74,19 @@ test('1282 too little gold changes nothing; November hides unowned seasonal sets
   await expect(page.locator('#m-inventory')).toBeVisible();
   await expect(page.locator('#inv-cats [data-chip="featured"]')).toBeVisible();
   await page.locator('#inv-cats [data-chip="sets"]').click();
-  await expect(page.locator('#inv-grid .inv-set[data-set="knight"]')).toBeVisible();
+  const knight = page.locator('#inv-grid .inv-set[data-set="knight"]');
+  // #2297: this fresh profile starts with locked Pearl hidden; revealing it does not bypass the season or level gates.
+  await expect(knight).toHaveCount(0);
+  await page.locator('#inv-rarity-help .helpbtn').click();
+  await page.locator('[data-filter-rarity="pearl"]').check();
+  await page.keyboard.press('Escape');
+  await expect(knight).toBeVisible();
   await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveCount(0);
   await expect(page.locator('#inv-grid .inv-set[data-set="snowman"]')).toHaveCount(0);
+  await knight.locator('[data-buy-set="knight"]').click();
+  await expect(page.locator('#inv-foot #inv-buy')).toBeDisabled();
+  await expect(page.locator('#inv-foot #inv-buy')).toContainText('30');
+  expect(await storedGold(page)).toBe(10);
 });
 
 test('1282 Purist hides the wardrobe, and so every set price @desktop', async ({ page }) => {

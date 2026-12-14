@@ -37,7 +37,7 @@ export const T3_CASES: readonly string[] = [
   // PR484: back button is a top .back.btn outside .actions
   'wardrobe-owned', 'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-footer-states', 'wardrobe-colors',
   // #1684: single items are bought in the wardrobe; every category shows locked tiles with prices.
-  'wardrobe-categories',
+  'wardrobe-categories', 'wardrobe-rarity-unlocked', 'wardrobe-rarity-locked', 'wardrobe-rarity-enabled',
   // #1683: one selected-item bar for showcase and category tabs.
   'item-bar', 'wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season',
 ];

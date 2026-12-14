@@ -7,7 +7,7 @@ import { holdsProfile } from './pg-match-store';
 import { lockBalanceRow } from './pg-locks';
 import { decide, decideSet, purchaseEntry, purchaseOf, setPurchaseEntries, setPurchaseOf, type ShopStore } from './shop';
 
-interface BalanceRow { gold: string }
+interface BalanceRow { gold: string; xp: string }
 
 /**
  * Purchases on PostgreSQL (#1344), one transaction per request. Lock order (docs/accounts.md, the ledger's single order for
@@ -38,7 +38,7 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
           [me, input.profileId, input.itemId])).rowCount !== 0;
         const result = decide(input, {
           prior, holdsProfile: holds, owned,
-          balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null,
+          balance: balance ? { gold: Number(balance.gold), xp: Number(balance.xp), goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null,
         });
         if (result.kind !== 'ok' || prior) return result;
         // Under the balance lock above: the posting step reads that row and writes it back (#2094).
@@ -63,7 +63,7 @@ export function pgShopStore(pool: pg.Pool): ShopStore {
           `SELECT item_id FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND source='purchase'
            UNION ALL SELECT jsonb_array_elements_text(o.owned) FROM economy_openings o JOIN economy_epochs ep ON ep.epoch=o.epoch AND ep.closed_at IS NULL
              WHERE o.account_id=$1 AND o.profile_id=$2`, [me, input.profileId])).rows.map(r => r.item_id);
-        const result = decideSet(input, { prior, holdsProfile: holds, owned, balance: balance ? { gold: Number(balance.gold), xp: 0, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null });
+        const result = decideSet(input, { prior, holdsProfile: holds, owned, balance: balance ? { gold: Number(balance.gold), xp: Number(balance.xp), goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } : null });
         if (result.kind !== 'ok' || prior) return result;
         await pgPostEntries(client, setPurchaseEntries(me, result.purchase, ECONOMY_VERSION), input.at, 'throw');
         return result;

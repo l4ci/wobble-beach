@@ -1,3 +1,4 @@
+import { thresholdFor } from '../../../src/profile/level';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import type { InventoryPorts } from '../../../src/ui/screens/inventory';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
@@ -257,24 +258,26 @@ describe('ball inventory', () => {
 function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const node = () => {
     const own = new Map<string, (event: unknown) => void>();
-    return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
+    return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {}, add() {} },
       addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
       contains: () => false, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, append() {}, focus() {} };
   };
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  // createElement: the header's rarity legend (#1238) builds its button and panel.
+  // createElement: the header's rarity filter builds its button and panel.
   stubDocument({ getElementById: get, createElement: node, activeElement: null, addEventListener: vi.fn() });
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
   const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
-  const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
-  const ctx = { ...economy ? { economy } : {}, session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+  const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
+  const ctx = { ...economy ? { economy } : {}, session: { profile, stats: { p1: { gold: 500, xp: thresholdFor(30) } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
     profileActions: { equip, unequip, preview, clearPreview, setColor }, ...extra } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
+  // Match the real screen lifecycle and leave these tile/action fixtures unconstrained by rarity.
+  screen.show();
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
   if (pick) get('inv-cats').fire(target({ chip: pick }));
   // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.

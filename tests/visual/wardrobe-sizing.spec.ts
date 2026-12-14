@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 import { deScreens } from '../../src/i18n/lang/de/screens';
 import { esScreens } from '../../src/i18n/lang/es/screens';
 import { waitForStable } from './wait-for-state';
@@ -30,7 +30,7 @@ function collectConsoleErrors(page: Page): string[] {
 
 for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080]]) {
   test(`wardrobe variant targets activate across their whole box at ${width}x${height} @desktop @mobile`, async ({ page }) => {
-    await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
+    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory), clear: true });
     const consoleErrors = collectConsoleErrors(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width, height });
@@ -64,7 +64,7 @@ for (const [width, height] of [[390, 844], [844, 390], [768, 1024], [1024, 1366]
 }
 
 test('wardrobe sizing follows free area, preserves phone sizes and touch targets @desktop', async ({ page }, info) => {
-  await seedPage(page, { preset: PRESETS.playerHats });
+  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerHats) });
   const consoleErrors = collectConsoleErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const samples = [];
@@ -174,7 +174,7 @@ async function tileSizes(page: Page, label: string): Promise<Record<string, { ti
 // It runs in desktop and webkit on purpose: the tile height follows text wrapping, hyphenation and the name clamp,
 // and those differ between Chromium and WebKit (Safari).
 test('wardrobe tiles keep one size across categories on large desktops @desktop', async ({ page }) => {
-  await seedPage(page, { preset: PRESETS.playerInventory, clear: true });
+  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory), clear: true });
   const consoleErrors = collectConsoleErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [width, height, lower] of [[3840, 2160, 1300], [2560, 1440, 900], [1920, 1080, 700]]) {
@@ -205,7 +205,7 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
 /** The inventory player in `lang`, also owning the two longest names of the #2295 review: the German suit (soft hyphens)
  * and the Spanish costume (four words). The costume is seasonal; owning it puts it in the wardrobe out of season. */
 function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
-  const base = PRESETS.playerInventory;
+  const base = unlockedWardrobe(PRESETS.playerInventory);
   const [profile] = JSON.parse(base['bv.profiles']) as { inventory: string[] }[];
   return { ...base, 'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }),
     'bv.profiles': JSON.stringify([{ ...profile, inventory: [...profile.inventory, 'lifeguardswimsuit', 'eastereggcostume'] }]) };

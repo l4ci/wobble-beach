@@ -113,7 +113,7 @@ describe('server set price against the client buySet', () => {
   it('charges the gold and adds the parts that buySet does, for every subset short of the whole set', () => {
     let cases = 0;
     for (const set of COSMETIC_SETS) for (const owned of subsets(set.items).filter(s => s.length < set.items.length)) {
-      const p = { inventory: [...owned] } as unknown as Profile, st = { gold: 1_000_000 } as unknown as ProfileStats;
+      const p = { inventory: [...owned] } as unknown as Profile, st = { gold: 1_000_000, xp: 84100 } as unknown as ProfileStats;
       buySet(p, st, set.id, SEASON_IDS);
       const q = quoteSet(set.id, owned, CATALOGUE_VERSION);
       expect(q, `${set.id} owning ${owned.join()}`).toEqual({ kind: 'ok', price: 1_000_000 - st.gold, missing: p.inventory.slice(owned.length), seasons: expect.any(Array) });

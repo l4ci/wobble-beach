@@ -86,7 +86,7 @@ describe('economy command: shop', () => {
 
   it.each([
     ['stale-quote', { oldBundle: true }, shop(), { kind: 'refused', error: 'stale-quote', version: CATALOGUE_VERSION }],
-    ['short', {}, shop('spacesuit'), { kind: 'refused', error: 'short', missing: 340 }],
+    ['level', {}, shop('spacesuit'), { kind: 'refused', error: 'level', level: 30 }],
     ['out-of-season', {}, shop(WITCH), { kind: 'refused', error: 'out-of-season' }],
   ] as const)('refusal %s', async (_n, over, cmd, expected) => {
     const { r, a } = await rig();

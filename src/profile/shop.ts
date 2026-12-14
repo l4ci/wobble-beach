@@ -1,3 +1,5 @@
+import { gateLevelOf, setGateLevel } from '../data/rarity';
+import { levelFor } from './level';
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { BALL_ITEMS } from '../data/balls';
 import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSeason, type Item, type CosmeticItem } from '../data/items';
@@ -26,6 +28,8 @@ export function buyStatus(p: Profile, st: ProfileStats, id: string, seasons: rea
   if (!itemInSeason(item, seasons) && 'season' in item && item.season) return { kind: 'season', season: item.season };
   const level = 'level' in item ? item.level : undefined;
   if (level !== undefined) return { kind: 'level', level };
+  const gate = gateLevelOf(id);
+  if (gate !== null && levelFor(st.xp) < gate) return { kind: 'level', level: gate };
   return st.gold >= price ? { kind: 'buyable' } : { kind: 'short', missing: price - st.gold };
 }
 
@@ -52,6 +56,8 @@ export function setBuyStatus(p: Profile, st: ProfileStats, set: CosmeticSet, sea
     const level = parts.find((i): i is Item => 'level' in i && i.level !== undefined);
     return { kind: 'level', level: level?.level ?? 0 };
   }
+  const gate = setGateLevel(set);
+  if (gate !== null && levelFor(st.xp) < gate) return { kind: 'level', level: gate };
   return st.gold >= o.price ? { kind: 'buyable' } : { kind: 'short', missing: o.price - st.gold };
 }
 

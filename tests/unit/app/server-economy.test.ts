@@ -143,3 +143,95 @@ describe('server economy: offline recovers without player action', () => {
     expect(timers.length, 'expected no more re-reads once connected').toBe(0);
   });
 });
+
+it('announces cached server XP only after a confirmed booking and skips repeated drains', async () => {
+  let xp = 8099;
+  const booked = vi.fn();
+  const { economy, queue } = createServerEconomy({
+    kv: memory(), api: { usable: () => true, send: async () => ({ kind: 'ok', status: 200, body: { live: true, gold: 0, xp, owned: [], revision: xp } }) },
+    client: { submit: vi.fn(async () => { xp = 8100; return { ok: true as const, status: 200, body: { status: 'accepted' as const, result: { ticketId: 'local', mode: '2p' as const, version: 'v', winner: 0 as const, score: [15, 3] as [number, number], sets: [1, 0] as [number, number], setScores: [[15, 3]] as [number, number][], smashes: [0, 0] as [number, number], ticks: 90, playSeconds: 1, checksum: 1 } } }; }), status: vi.fn() },
+    session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+    now: () => 0, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined, booked,
+  });
+  await economy.refresh('p1');
+  expect(booked).not.toHaveBeenCalled();
+  queue.enqueue({ accountId: 'a', ticketId: 'local', submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000,
+    participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 100 } }] });
+  await queue.drain();
+  await vi.waitFor(() => expect(booked).toHaveBeenCalledWith('p1', 8099, 8100));
+  await queue.drain(); await economy.refresh('p1');
+  expect(booked).toHaveBeenCalledTimes(1);
+});
+
+it('direct successful uploads use the same confirmed receipt hook without a retry queue', async () => {
+  let xp = 8099;
+  const booked = vi.fn();
+  const { economy } = createServerEconomy({
+    kv: memory(), api: { usable: () => true, send: async () => ({ kind: 'ok', status: 200, body: { live: true, gold: 0, xp, owned: [], revision: xp } }) },
+    client: { submit: vi.fn(), status: vi.fn() },
+    session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+    now: () => 0, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined, booked,
+  });
+  await economy.refresh('p1');
+  xp = 8100;
+  economy.settled('p1'); economy.settled('p1');
+  await vi.waitFor(() => expect(booked).toHaveBeenCalledWith('p1', 8099, 8100));
+  expect(booked).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a confirmed receipt across a failed economy read until recovery', async () => {
+  let xp = 8099, offline = false;
+  const booked = vi.fn();
+  const { economy } = createServerEconomy({
+    kv: memory(), api: { usable: () => true, send: async () => offline
+      ? { kind: 'failed', status: 0, body: null, retryAfterMs: null }
+      : { kind: 'ok', status: 200, body: { live: true, gold: 0, xp, owned: [], revision: xp } } },
+    client: { submit: vi.fn(), status: vi.fn() },
+    session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+    now: () => 0, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined, booked,
+  });
+  await economy.refresh('p1');
+  offline = true; xp = 8100;
+  economy.settled('p1');
+  await economy.refresh('p1');
+  expect(booked).not.toHaveBeenCalled();
+  offline = false;
+  await economy.refresh('p1');
+  expect(booked).toHaveBeenCalledExactlyOnceWith('p1', 8099, 8100);
+});
+
+it('drops an expired upload baseline before a later result is confirmed', async () => {
+  let xp = 8099, now = 0;
+  const booked = vi.fn();
+  const { economy, queue } = createServerEconomy({
+    kv: memory(), api: { usable: () => true, send: async () => ({ kind: 'ok', status: 200, body: { live: true, gold: 0, xp, owned: [], revision: xp } }) },
+    client: { submit: vi.fn().mockResolvedValue({ ok: false, status: 503 }), status: vi.fn() },
+    session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+    now: () => now, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined, booked,
+  });
+  await economy.refresh('p1');
+  queue.enqueue({ accountId: 'a', ticketId: 'expires', submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000,
+    participants: [{ profileId: 'p1', estimate: { gold: 30, xp: 100 } }] });
+  await queue.drain(); now = 1001; await queue.drain();
+  xp = 8200; await economy.refresh('p1');
+  expect(booked).not.toHaveBeenCalled();
+  xp = 8300; economy.settled('p1');
+  await vi.waitFor(() => expect(booked).toHaveBeenCalledExactlyOnceWith('p1', 8200, 8300));
+});
+
+it('finishes an unchanged receipt read so later unrelated XP refreshes show no unlock', async () => {
+  let xp = 8099;
+  const booked = vi.fn();
+  const { economy } = createServerEconomy({
+    kv: memory(), api: { usable: () => true, send: async () => ({ kind: 'ok', status: 200, body: { live: true, gold: 0, xp, owned: [], revision: xp } }) },
+    client: { submit: vi.fn(), status: vi.fn() },
+    session: () => ({ accountId: 'a', csrfToken: 'csrf' }), online: () => true, newRequestId: () => 'req',
+    now: () => 0, schedule: () => undefined, changed: () => undefined, notBooked: () => undefined, booked,
+  });
+  await economy.refresh('p1');
+  economy.settled('p1');
+  await economy.refresh('p1');
+  xp = 8100;
+  await economy.refresh('p1');
+  expect(booked).not.toHaveBeenCalled();
+});

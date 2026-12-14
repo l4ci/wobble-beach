@@ -6,6 +6,7 @@ import type { Profile } from '../config/types';
 import type { Session } from '../game/state';
 import type { Side } from '../sim/types';
 import type { AchievementUnlock } from '../profile/achievements';
+import type { Rarity } from '../data/rarity';
 import type { GameAwardView } from '../profile/economy';
 import type { EconomyPort } from './economy-port';
 import type { SaveRepository, SaveResult } from '../storage/repository';
@@ -39,9 +40,10 @@ export interface SettlementDeps {
   /** Saves the profiles: the milestone items of a level reached are in the inventory. */
   saveProfile: () => void;
   announceUnlocks: (profileId: string, unlocks: readonly AchievementUnlock[]) => void;
+  announceRaritiesOpened?: (profileId: string, rarities: readonly Rarity[]) => void;
   refreshProfileButton: () => void;
   /** The award guard (#1346, #1997): a profile whose numbers the server owns keeps its server gold, XP and items. */
-  economy: Pick<EconomyPort, 'settle'>;
+  economy: Pick<EconomyPort, 'settle' | 'awardsLocally'>;
 }
 
 export type SettlementService = ReturnType<typeof createSettlement>;
@@ -77,13 +79,13 @@ export function createSettlement(d: SettlementDeps) {
   function settle(seats: readonly SeatResult[], unpaid = false): Booked {
     const seasons = itemSeasons();
     const views: [GameAwardView | null, GameAwardView | null] = [null, null];
-    const settled: { p: Profile; unlocks: readonly AchievementUnlock[] }[] = [], writes: Promise<SaveResult>[] = [];
+    const settled: { p: Profile; unlocks: readonly AchievementUnlock[]; rarities: readonly Rarity[] }[] = [], writes: Promise<SaveResult>[] = [];
     for (const { p, side, input } of seats) {
-      const { view, unlocks } = settleSeat(p, side, input, seasons, unpaid);
+      const { view, unlocks, raritiesOpened } = settleSeat(p, side, input, seasons, unpaid);
       const saved = d.repo.saveStats(p.id, statsIn(S.stats, p.id));
       d.reportSave(saved); writes.push(saved);
       if (view?.levelItems) d.saveProfile();   // the milestone items are in the inventory now
-      views[side] = view; settled.push({ p, unlocks });
+      views[side] = view; settled.push({ p, unlocks, rarities: d.economy.awardsLocally(p.id) ? raritiesOpened : [] });
     }
     const forfeit = seats.some(s => s.input.kind === 'forfeit');
     return {
@@ -91,8 +93,9 @@ export function createSettlement(d: SettlementDeps) {
       saved: Promise.all(writes).then(rs => rs.every(r => r.ok)),
       publish() {
         if (!forfeit) S.lastAwards = [...views];   // new tuple per result: the game-over overlay builds the cards only for a new reference
-        for (const { p, unlocks } of settled) {
+        for (const { p, unlocks, rarities } of settled) {
           d.announceUnlocks(p.id, unlocks);
+          d.announceRaritiesOpened?.(p.id, rarities);
           if (p === S.profile) d.refreshProfileButton();
         }
       },

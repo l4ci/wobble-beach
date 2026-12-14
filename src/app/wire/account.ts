@@ -210,6 +210,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed,
       notBooked: () => toast(t('screens.menu.resultNotBooked')),
+      booked: (id, before, after) => h.core.profiles.announceBookedRarities(id, before, after),
       careerWon,
     });
     economy = svc; resultQueue = queue;

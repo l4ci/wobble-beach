@@ -16,6 +16,21 @@ export const presetNewsRead = (entries: readonly NewsEntry[]): string[] =>
   entries.slice(0, Math.max(0, entries.length - NEWS_UNREAD)).map(e => e.id);
 export const PRESET_NEWS_READ = presetNewsRead(NEWS);
 
+/** Fully unlocked wardrobe for behavior specs whose subject is buying or browsing the whole catalogue. */
+export function unlockedWardrobe(preset: Readonly<Record<string, string>>): Record<string, string> {
+  const unlocked = { ...preset };
+  for (const key of ['bv.profiles', 'bv.identities']) {
+    if (!preset[key]) continue;
+    const profiles = JSON.parse(preset[key]) as { id: string; stats?: Record<string, unknown> }[];
+    unlocked[key] = JSON.stringify(profiles.map(profile => ({ ...profile, stats: { ...profile.stats, xp: 84100 } })));
+    for (const profile of profiles) {
+      const statsKey = `bv.stats.${profile.id}`;
+      if (preset[statsKey]) unlocked[statsKey] = JSON.stringify({ ...JSON.parse(preset[statsKey]), xp: 84100 });
+    }
+  }
+  return unlocked;
+}
+
 const profile = {
   id: 'prof0001',
   name: 'Volker',
@@ -85,7 +100,7 @@ const conflictRoot = JSON.stringify({
 
 const signedOutRoot = JSON.stringify({ version: 1, scope: null, epoch: 2, holdGuest: false, guestLinked: true, disabled: false, accounts: {}, signedOut: true });
 
-export const PRESETS: Record<string, Record<string, string>> = {
+const BASE_PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
   playerHistory: { ...withProfile('bot'), 'bv.settings': JSON.stringify({ ...JSON.parse(settings('bot')), lastPlayedMode: 'tournament', playCounts: { bot: 3, online: 4, '2p': 12, tournament: 5, bots: 2, event: 8 } }) },
@@ -161,4 +176,17 @@ export const PRESETS: Record<string, Record<string, string>> = {
       { name: 'Dirk', color: 'Grün', device: 'touch', profileId: null },
     ]),
   },
+};
+
+
+/** Opt-in unlocked fixtures; original presets retain their low-level progression for other scenarios. */
+export const PRESETS: Record<string, Record<string, string>> = {
+  ...BASE_PRESETS,
+  wardrobeGold: unlockedWardrobe(BASE_PRESETS.playerGold),
+  wardrobeDonut: unlockedWardrobe(BASE_PRESETS.playerDonut),
+  wardrobeInventory: unlockedWardrobe(BASE_PRESETS.playerInventory),
+  wardrobeHats: unlockedWardrobe(BASE_PRESETS.playerHats),
+  wardrobeSets: unlockedWardrobe(BASE_PRESETS.playerWardrobeSets),
+  wardrobeSnowman: unlockedWardrobe(BASE_PRESETS.playerSnowman),
+  wardrobeMetallic: unlockedWardrobe(BASE_PRESETS.metallicGold),
 };

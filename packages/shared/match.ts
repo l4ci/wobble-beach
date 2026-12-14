@@ -37,6 +37,7 @@ export { defaultSkinRef } from '../../src/config/skin';
 export { DEFAULT_COLOR } from '../../src/data/colors';
 export { DEFAULT_BALL } from '../../src/config/balls';
 // The shop's sale catalogue and calendar (#1344): the server prices purchases from the client's own catalogue and version.
+export { RARITY_LEVEL, gateLevelOf, setGateLevel } from '../../src/data/rarity';
 export { CATALOGUE_VERSION, saleCatalogue } from '../../src/profile/shop';
 // Cosmetic sets (#1433): part of the versioned sale catalogue; the server prices a set with the client's own rule.
 export { COSMETIC_SETS } from '../../src/data/cosmetic-sets';

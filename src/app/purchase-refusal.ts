@@ -1,5 +1,5 @@
 import type { ShopPurchaseRefusal } from '@wobble/shared/protocol';
-import type { TextKey } from '../i18n';
+import { t, type TextKey } from '../i18n';
 import type { BuyStatus } from '../profile/shop';
 
 /** Why a purchase did not happen: the local check's `BuyStatus` or the server's refusal code (#1987). */
@@ -21,3 +21,8 @@ const TITLES: Partial<Record<PurchaseRefusal, TextKey>> = {
 
 /** The toast title of a refused purchase; `reason` is a `PurchaseRefusal`, or any other server answer, which reads as not booked. */
 export const refusalTitle = (reason: string): TextKey => TITLES[reason as PurchaseRefusal] ?? 'screens.shop.notBooked';
+
+
+/** A level refusal names the threshold; other refusals keep the shared title. */
+export const refusalMessage = (reason: string, level?: number): string =>
+  reason === 'level' && level !== undefined ? t('screens.shop.levelRequired', { n: level }) : t(refusalTitle(reason));

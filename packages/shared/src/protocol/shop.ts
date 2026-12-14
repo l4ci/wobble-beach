@@ -16,7 +16,8 @@ export interface ShopPurchaseReply { requestId: string; profileId: string; itemI
 export type ShopPurchaseRefusal =
   | { error: 'invalid-purchase' | 'not-for-sale' | 'unknown-profile' | 'out-of-season' | 'owned' | 'request-reused' }
   | { error: 'stale-quote'; version: number }
-  | { error: 'short'; missing: number };
+  | { error: 'short'; missing: number }
+  | { error: 'level'; level: number };
 
 /** Body limit of the purchase route: four short fields. */
 export const SHOP_PURCHASE_BODY_LIMIT = 1024;

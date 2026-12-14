@@ -1,12 +1,12 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { homeLayout } from './home-scene';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page, groundEffects = false) {
-  await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, ({ groundEffects }) => {
+  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' }, ({ groundEffects }) => {
     if (groundEffects) {
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.muted = false;
