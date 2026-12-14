@@ -957,7 +957,9 @@ test('936 signing out after keeping the account leaves a playable device', async
     // Signed out: no account save, no popup, and the guest save that was deleted does not come back.
     await expect(popupOf(page)).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('bv.identities') ?? '[]')).not.toContain('Guest Gone');
-    // The device is playable: either the greeting asks for a new profile, or an empty guest menu stands.
+    // The device is playable: either the greeting asks for a new profile, or an empty guest menu stands. Boot opens one of
+    // them just before it removes #boot-loading: judging earlier sees neither and takes the menu branch (#2486).
+    await expect(page.locator('#boot-loading')).toHaveCount(0);
     if (await page.locator('#m-onboard').isVisible()) {
       await page.locator('#ob-new').click();
       await page.locator('#ob-name').fill('Fresh Guest');
