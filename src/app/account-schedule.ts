@@ -24,6 +24,8 @@ export const DEFAULT_RETRY_AFTER_MS = 60_000;
 export interface ScheduleState {
   /** Id of the one live timer; 0 when none is pending. A fired timer with another id is stale. */
   timerId: number; dueAt: number;
+  /** Last id handed out. It only goes up, so a replaced timer that is still pending never matches a later live id. */
+  lastTimerId: number;
   failures: number; backoffUntil: number;
   /** The idle poll stopped because the tab is hidden; `resume` restarts it. */
   idlePaused: boolean;
@@ -32,7 +34,7 @@ export interface ScheduleState {
   /** When the last timer-driven refresh was due; the next one waits `AUTO_REFRESH_GAP_MS` after it. */
   lastFiredAt: number;
 }
-export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, failures: 0, backoffUntil: 0, idlePaused: false, followPolling: false, lastFiredAt: Number.NEGATIVE_INFINITY });
+export const initSchedule = (): ScheduleState => ({ timerId: 0, dueAt: 0, lastTimerId: 0, failures: 0, backoffUntil: 0, idlePaused: false, followPolling: false, lastFiredAt: Number.NEGATIVE_INFINITY });
 
 export interface ScheduleEffect { k: 'schedule'; id: number; delayMs: number }
 
@@ -45,8 +47,8 @@ export function arm(s: ScheduleState, a: { ms: number; now: number; hidden: bool
   if (a.ms === IDLE_MS && a.hidden && !a.pendingPush) return { state: { ...s, idlePaused: true }, effects: [] };
   const due = Math.max(a.now + a.ms, s.backoffUntil, s.lastFiredAt + AUTO_REFRESH_GAP_MS);
   if (s.timerId && s.dueAt <= due) return { state: s, effects: [] };
-  const id = s.timerId + 1;
-  return { state: { ...s, timerId: id, dueAt: due }, effects: [{ k: 'schedule', id, delayMs: due - a.now }] };
+  const id = s.lastTimerId + 1;
+  return { state: { ...s, timerId: id, lastTimerId: id, dueAt: due }, effects: [{ k: 'schedule', id, delayMs: due - a.now }] };
 }
 /** The timer `id` fired. Only the live timer refreshes. */
 export function fire(s: ScheduleState, id: number): { state: ScheduleState; refresh: boolean } {
