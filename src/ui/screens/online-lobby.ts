@@ -6,7 +6,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $ } from '../dom';
-import { renderChipLabel, chips } from '../components/chips';
+import { renderChipLabel, chips, keepControlFocus } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, type ScreenHandle } from './types';
@@ -63,8 +63,9 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     render();
   }));
 
-  function render(): void {
-    const focusHost = document.activeElement?.getAttribute('role') === 'combobox' ? document.activeElement.closest('.dd')?.parentElement?.id : null;
+  /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
+  function render(): void { keepControlFocus(el, draw); }
+  function draw(): void {
     if (!el.hidden) $('m-title').textContent = t('online.title');
     modeButtons.forEach((button, i) => {
       const selected = custom.on === (i === 1);
@@ -78,7 +79,6 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     const box = $('ol-custom');
     box.hidden = !custom.on;
     if (custom.on) renderCustomRuleControls('olcu-', custom, false, render);
-    if (focusHost) $(focusHost).querySelector<HTMLElement>('[role=combobox]')?.focus({ preventScroll: true });
   }
 
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };

@@ -6,6 +6,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { CAREER_LENGTH } from '../../../src/data/career';
 import { careerState } from '../../../src/profile/career';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -24,7 +25,7 @@ function dom() {
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
+  stubDocument({ createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {

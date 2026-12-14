@@ -6,6 +6,7 @@ import { cap } from '../../../src/render/skins/parts/cap';
 import { headband } from '../../../src/render/skins/parts/headband';
 import { sunglasses } from '../../../src/render/skins/parts/sunglasses';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const neutral = { wob: 0, wobT: 0, sway: 0, shrinkT: 0 };
 
@@ -104,16 +105,14 @@ describe('facing', () => {
     const calls: string[] = [];
     const xs: number[] = [];
     let sx = 1; const stack: number[] = [];
-    const ctx = new Proxy({}, {
-      get: (_t, op: string) => (...args: number[]) => {
+    const { ctx } = recordingCanvas({ keepState: false, onCall: (op, a) => {
+        const args = a as number[];
         if (op === 'save') stack.push(sx);
         if (op === 'restore') sx = stack.pop() ?? 1;
         if (op === 'scale') sx *= args[0];
         if (op === 'moveTo' || op === 'lineTo') xs.push(args[0] * sx);
         calls.push(`${op}(${args.join(',')})`);
-      },
-      set: () => true,
-    }) as unknown as CanvasRenderingContext2D;
+      } });
     draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: pal, gaze: 0, facing });
     return { calls, xs };
   }

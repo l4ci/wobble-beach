@@ -10,6 +10,7 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
 vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang } from '../../../src/i18n';
+import { stubDocument } from './fake-dom';
 
 function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -23,7 +24,7 @@ function dom() {
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
   function insert(_position: string, html: string) { markup += html; for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  vi.stubGlobal('document', { addEventListener() {}, getElementById: get, querySelector: () => null });
+  stubDocument({ addEventListener() {}, getElementById: get, querySelector: () => null });
   return { get, markup: () => markup, root: node() as unknown as HTMLElement };
 }
 function context(purist = false) {

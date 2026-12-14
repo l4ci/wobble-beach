@@ -6,6 +6,7 @@ import { adminCharts, adminFigures, mountAdmin } from '../../../src/ui/screens/a
 import { lineChartHtml } from '../../../src/ui/components/line-chart';
 import { setLang, t } from '../../../src/i18n';
 import type { UiContext } from '../../../src/ui/context';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
@@ -182,7 +183,7 @@ describe('2159 bot matches: screen', () => {
     }
     function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
     function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-    vi.stubGlobal('document', { createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
+    stubDocument({ createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
     return { get, root: node() as unknown as HTMLElement };
   }
   it('keeps the level filter across period switch and refresh, resets it on open', () => {

@@ -7,6 +7,7 @@ import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { view } from '../../../src/render/view';
 import { seededRng } from '../../../src/sim/rng';
 import { setHistory } from '../../../src/sim/set-history';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 afterEach(() => setLang('de'));
 
@@ -19,9 +20,7 @@ it.each(['de', 'en'] as const)('shows exactly five set slots during play and at 
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const match = app.session.match;
   const fillText = vi.fn();
-  const ctx = new Proxy({ font: '', fillText, measureText: () => ({ width: 20 }) }, {
-    get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ state: { font: '', fillText, measureText: () => ({ width: 20 }) } });
   const scene: HudScene = { ballStyle: BALL_STYLES['ball:logo'],
     view, match, hud: app.session.hud, names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(1),
     rules: { mode: '2p', ballR: 28, sets: 5, twoHumans: true, levelName: '', level: 1 },

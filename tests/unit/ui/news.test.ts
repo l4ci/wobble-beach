@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { mountNews, type NewsPorts, type NewsTexts } from '../../../src/ui/screens/news';
 import { NEWS, newestFirst, type NewsText } from '../../../src/data/news';
 import { stubDom } from '../../support/dom-stub';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 const text = (id: string, lang: string): NewsText => ({ headline: `${id} ${lang}`, extract: '', body: `Body of ${id}.` });
@@ -9,7 +10,7 @@ const text = (id: string, lang: string): NewsText => ({ headline: `${id} ${lang}
 const atOnce: NewsTexts = (id, lang, then) => { then(text(id, lang)); };
 function mount(texts: NewsTexts = atOnce) {
   const d = stubDom();
-  vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
+  stubDocument({ ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
   (d.get('m-news') as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
   const show = vi.fn(), to = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];

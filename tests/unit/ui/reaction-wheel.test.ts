@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '../../../src/i18n';
 import { mountReactionWheel } from '../../../src/ui/components/reaction-wheel';
+import { stubDocument } from './fake-dom';
 
 interface FakeEl {
   tagName: string; children: FakeEl[]; attrs: Map<string, string>; dataset: Record<string, string>; style: Record<string, string>;
@@ -23,7 +24,7 @@ function el(tagName: string): FakeEl {
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 
 describe('reaction wheel slots (#1107 slice 5)', () => {
-  beforeEach(() => { vi.stubGlobal('document', { createElement: el }); });
+  beforeEach(() => { stubDocument({ createElement: el }); });
   afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
   it.each(['de', 'en'] as const)('%s: each slot shows a drawing and is named by its localized reaction name', lang => {

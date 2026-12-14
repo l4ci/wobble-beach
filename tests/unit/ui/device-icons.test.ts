@@ -4,6 +4,7 @@ import { renderChipLabel } from '../../../src/ui/components/chips';
 import { icon } from '../../../src/ui/components/icon';
 import { registry } from '../../../src/render/icons/device-registry';
 import { tourDeviceOptions } from '../../../src/ui/tournament-devices';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,7 +28,7 @@ describe('canonical device decorations', () => {
   it('renders chip text literally and limits innerHTML to the approved drawing', () => {
     const drawing = { className: '', innerHTML: '', setAttribute: vi.fn() };
     const prepend = vi.fn();
-    vi.stubGlobal('document', { createElement: () => drawing, createTextNode: (value: string) => value });
+    stubDocument({ createElement: () => drawing, createTextNode: (value: string) => value });
     const button = { textContent: '', prepend };
     const label = '<img src=x onerror="attack()">';
     renderChipLabel(button as unknown as HTMLButtonElement, { label, icon: deviceIcon('touch') });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boardCue, cardReward, jumpOffset } from '../../../src/ui/components/award-presenter';
 import type { GameAwardView, LevelSegment } from '../../../src/profile/economy';
+import { stubDocument } from './fake-dom';
 
 const award = (extra: Partial<GameAwardView> = {}): GameAwardView => ({ name: 'Ann', xp: 40, gold: 0, xpBefore: 0, xpAfter: 40, ...extra });
 const ONE: LevelSegment[] = [{ level: 3, from: 0.2, to: 0.6 }];
@@ -35,7 +36,7 @@ async function mountBoard() {
   const rewardSound = vi.fn();
   vi.doMock('../../../src/audio/reward-sounds', async importOriginal => ({ ...await importOriginal<object>(), rewardSound }));
   const listeners: Record<string, (e: { repeat?: boolean }) => void> = {};
-  vi.stubGlobal('document', { addEventListener: (name: string, fn: (e: { repeat?: boolean }) => void) => { listeners[name] = fn; } });
+  stubDocument({ addEventListener: (name: string, fn: (e: { repeat?: boolean }) => void) => { listeners[name] = fn; } });
   let endCue = (): void => {};
   const finish = vi.fn(), state = { visible: true };
   const container = {

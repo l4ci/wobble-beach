@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubDocument } from './fake-dom';
 
 interface FakeEl {
   hidden: boolean; className: string; title: string; innerHTML: string; type: string; dataset: Record<string, string>; gone?: boolean;
@@ -26,7 +27,7 @@ describe('toast timer holds', () => {
     root.append = child => { items.push(child); };
     nodes = { toast: root };
     shownTitles = () => items.filter(i => !i.gone).map(i => i.dataset.title);
-    vi.stubGlobal('document', {
+    stubDocument({
       getElementById: (id: string) => nodes[id] ?? null, activeElement: null,
       createElement: () => { const n = el(); n.remove = () => { n.gone = true; }; return n; },
     });

@@ -152,7 +152,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await expect(page.locator('#p-quests')).toBeFocused();
   await expect(page.locator('#p-resume')).toBeVisible();
   expect(await page.evaluate(async () => {
-    return window.__wbDebug!.core!.host.S.match.phase;
+    return window.__wbDebug!.session().match.phase;
   })).toBe('paused');
 });
 
@@ -176,7 +176,7 @@ test('Escape with the pointer on a help button closes the help first, then the s
 /** One payable participation quest (D01, 5 gold) and a real bot match that finishes it; match gold is 30 at reward level 999. */
 async function finishParticipationQuest(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), quests = api.quests!, saveStats = api.saveStats!;
     const cataloguePath = '/src/profile/quest-catalogue.ts';
     const { questDefinition } = await import(cataloguePath);
     const st = S.stats[S.profile!.id];
@@ -200,13 +200,13 @@ async function finishParticipationQuest(page: Page): Promise<void> {
     // This fixture isolates quest payouts: the one-time first-win bonus was already paid.
     st.firstWinGold = true;
     st.rewardLevel = 999;
-    await repo.saveStats(S.profile!.id, st);
+    await saveStats(S.profile!.id, st);
     quests.replace();
     await quests.activate(S.profile!.id, false);
   });
   await startBot(page);
   await page.evaluate(async () => {
-    const { S } = window.__wbDebug!.core!.host;
+    const S = window.__wbDebug!.session();
     const m = S.match;
     m.phase = 'play';
     m.score = [14, 0];
@@ -224,7 +224,7 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
   expect(finished.gold).toBe(30);
   expect(finished.quests.daily.quests[0].receipt).toBeUndefined();
   await page.evaluate(async () => {
-    const { host: { S }, profiles: { recordProfileGame } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), recordProfileGame = api.recordProfileGame!;
     recordProfileGame(0, S.match.stats);
   });
   await page.reload();
@@ -258,19 +258,19 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
   await expectBooted(page);
   await finishAnimations(page);
   expect(await page.evaluate(async id => {
-    const { host: { S }, quests: { quests } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), quests = api.quests!;
     return quests.claim(S.profile!.id, id);
   }, paid.quests.daily.quests[0].id)).toBe(0);
   expect((await stored(page)).gold).toBe(35);
   // A quest finished in a period that has reset pays nothing: its day moves one back, so activation drops it with its period.
   const late = await page.evaluate(async () => {
-    const { host: { S, repo }, quests: { quests } } = window.__wbDebug!.core!;
+    const api = window.__wbDebug!, S = api.session(), quests = api.quests!, saveStats = api.saveStats!;
     const st = S.stats[S.profile!.id], daily = (st.quests as { daily: { key: string; quests: { id: string; slot: string; target: number; progress: number; receipt?: string }[] } }).daily;
     const day = new Date(`${daily.key}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 1);
     const key = day.toISOString().slice(0, 10);
     daily.key = key;
     for (const q of daily.quests) { q.id = `${S.profile!.id}:daily:${key}:${q.slot}`; q.progress = q.target; delete q.receipt; }
-    await repo.saveStats(S.profile!.id, st);
+    await saveStats(S.profile!.id, st);
     quests.replace();
     return quests.claim(S.profile!.id, daily.quests[1]!.id);
   });

@@ -5,6 +5,7 @@ import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { claimAchievement } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { createAchievementRewards } from '../../../src/app/achievement-rewards';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -21,7 +22,7 @@ function dom() {
       querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML: (_p: string, h: string) => { for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null });
+  stubDocument({ createElement: node, getElementById: get, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null });
   vi.stubGlobal('Option', class {});
   return { get, root: node() as unknown as HTMLElement };
 }

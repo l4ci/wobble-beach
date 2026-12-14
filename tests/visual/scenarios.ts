@@ -767,7 +767,7 @@ export const SCENARIOS: Scenario[] = [
     compare: 'ref',
     query: '?wbdebug=1',
     run: async (page) => {
-      await page.evaluate(() => { const S = window.__wbDebug!.core!.host.S; S.stats[S.profile!.id]!.careerStep = 7; });
+      await page.evaluate(() => { const S = window.__wbDebug!.session(); S.stats[S.profile!.id]!.careerStep = 7; });
       await openModes(page);
       await click(page, '#mode-career');
       await tick(page, 2);
@@ -811,7 +811,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, 'bot');
       await tick(page, 240);   // past the countdown and the control hints
       await page.evaluate(policy => {
-        const { S } = window.__wbDebug!.core!.host;
+        const S = window.__wbDebug!.session();
         S.match.phase = 'over'; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]]; S.match.score = [15, 9];
         S.online.cosmetics[0].name = 'Ann'; S.online.cosmetics[1].name = 'Ben';
         S.hud.zoomFx = null; S.hud.scoreFx = null;   // no serve banner over the end screen
@@ -886,7 +886,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, '2p'); await tick(page, 100);
       const toolbar = await page.locator('#menubtn').boundingBox();
       const result = await page.evaluate(kind => {
-        const S = window.__wbDebug!.core!.host.S, m = S.match;
+        const S = window.__wbDebug!.session(), m = S.match;
         m.phase = 'play'; m.hitStop = 0; m.timer = 100;
         S.ballBySide = ['ball:logo', 'ball:logo'];
         S.hud.zoomFx = null; S.hud.scoreFx = null;
@@ -926,14 +926,14 @@ export const SCENARIOS: Scenario[] = [
       await page.evaluate(() => {
         document.getElementById('ctrlhint')?.remove();
         window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['pigtails', 'scarf', 'herocape'] }, { id: 'plain', parts: ['elfhat', 'goldmedal', 'vampirecape'] }]);
-        const m = window.__wbDebug!.core!.host.S.match;
+        const m = window.__wbDebug!.session().match;
         m.phase = 'play'; m.hitStop = 0; m.timer = 100;
         Object.assign(m.ball, { x: 400, y: 120, vx: 0, vy: 0 });
       });
       for (const k of ['KeyD', 'KeyW', 'ArrowLeft', 'ArrowUp']) await page.keyboard.down(k);
       await tick(page, 12);
       for (const k of ['KeyD', 'KeyW', 'ArrowLeft', 'ArrowUp']) await page.keyboard.up(k);
-      await page.evaluate(() => { const S = window.__wbDebug!.core!.host.S; S.hud.scoreFx = null; S.hud.zoomFx = null; window.__wbDebug!.paintScene(); });
+      await page.evaluate(() => { const S = window.__wbDebug!.session(); S.hud.scoreFx = null; S.hud.zoomFx = null; window.__wbDebug!.paintScene(); });
     },
   },
   // Emoji reactions (#769): the open wheel aimed at a slot, and the bubble above the sender after the release

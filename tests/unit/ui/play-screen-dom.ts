@@ -7,6 +7,7 @@ import type { ScreenId } from '../../../src/config/screens';
 import type { UiContext } from '../../../src/ui/context';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import type { OnlineReach } from '../../../src/config/online-view';
+import { stubDocument } from './fake-dom';
 
 /** A small tree DOM: ids, classes, tags, `data-mode`, capture listeners and focus, enough for mode-select, the card and keyboard-nav. */
 export class Node {
@@ -101,7 +102,7 @@ export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
   const doc = new FakeDoc();
-  vi.stubGlobal('document', doc);
+  stubDocument(doc);
   vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
   const menu = doc.createElement('div'); menu.id = 'menu'; doc.index(menu);
   const status = doc.createElement('div'); status.id = 'm-online-status'; status.hidden = true;

@@ -2,18 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $, $opt, closestTarget } from '../../../src/ui/dom';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('$', () => {
   it('returns the element with that id', () => {
     const el = { id: 'x' };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'x' ? el : null });
+    stubDocument({ getElementById: (id: string) => id === 'x' ? el : null });
     expect($('x')).toBe(el);
   });
 
   it('throws and names the id when the element is missing', () => {
-    vi.stubGlobal('document', { getElementById: () => null });
+    stubDocument({ getElementById: () => null });
     expect(() => $('gone')).toThrow('Missing element #gone');
   });
 });
@@ -21,7 +22,7 @@ describe('$', () => {
 describe('$opt', () => {
   it('gives null for a missing id and the element for a present one', () => {
     const el = { id: 'x' };
-    vi.stubGlobal('document', { getElementById: (id: string) => id === 'x' ? el : null });
+    stubDocument({ getElementById: (id: string) => id === 'x' ? el : null });
     expect($opt('x')).toBe(el);
     expect($opt('gone')).toBeNull();
   });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toggleSwitch } from '../../../src/ui/components/toggle-switch';
 import { setLang } from '../../../src/i18n';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
@@ -21,7 +22,7 @@ function node(): N {
   };
 }
 function mount(checked: boolean, opts?: { labelledBy?: string; disabled?: boolean }) {
-  vi.stubGlobal('document', { createElement: node });
+  stubDocument({ createElement: node });
   const host = node(), onChange = vi.fn();
   const b = toggleSwitch(host as unknown as HTMLElement, checked, onChange, opts) as unknown as N;
   return { host, b, onChange, txt: () => b.children[1].textContent };
