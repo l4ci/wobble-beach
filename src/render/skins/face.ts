@@ -97,10 +97,10 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string, combo?: MouthCombo): void 
 
 /**
  * Face in the undeformed context at the eye-line anchor. The eyes look in screen direction
- * f.gaze; the head tilt f.rot is cancelled out for that. idx is not needed because the set
- * is symmetric and the anchor already holds the facing side. mouth is the combination the worn mouth part declares.
+ * f.gaze; the head tilt f.rot is cancelled out for that. The set is symmetric and the anchor
+ * already holds the facing side. mouth is the combination the worn mouth part declares.
  */
-export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle, mouthCombo?: MouthCombo): void {
+export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, eyes?: EyeStyle, mouthCombo?: MouthCombo): void {
   const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;
   ctx.save();
   ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);

@@ -1,0 +1,31 @@
+{
+  "headline": "Version 0.30.1: weniger Server-Anfragen, verifizierte Karriere-Siege, Korrekturen bei Anmeldung und Fokus",
+  "extract": "Das Menü fragt den Server deutlich seltener, Karrieren zählen nur verifizierte Siege, und Anmeldung und Fokus funktionieren besser.",
+  "body": [
+    "## Neu",
+    "",
+    "- Freunde einladen, direkt auf der eigenen Profilkarte",
+    "- Der Karriere-Knopf im Schnellspiel öffnet den Karriere-Bildschirm",
+    "",
+    "## Verbessert",
+    "",
+    "- Der Fokus von Tastatur und Gamepad zeigt sich jetzt als farbiger Rand am Bedienelement selbst",
+    "- Die lokale Ergebnistafel nimmt den Tastaturfokus an und zeigt einen Tab-Ring",
+    "- Kann der Server ein Bot-Spiel kurz nicht verifizieren, kannst du trotzdem spielen. Das Spiel gilt als nicht verifiziert und bringt keine Belohnung. Bittet der Server um eine Pause, sagt ein Hinweis, wie lange",
+    "- Konto-Formulare behalten deine Eingabe, wenn der Server sie ablehnt, und eine gescheiterte Verknüpfungsanfrage nennt den Grund",
+    "- Die Geräteauswahl verhält sich in jeder Auswahl gleich",
+    "- Die Set-Karten von Frosch und Giraffe zeigen ihr Körpermuster",
+    "- Der Hinweis zum Gast-Import ist übersetzt",
+    "",
+    "## Behoben",
+    "",
+    "- Das Menü fragt den Server nicht mehr immer wieder nach Erfolgen. Das hatte die Spiel-Verifizierung blockiert, sodass ein Sieg ungezählt bleiben konnte",
+    "- Konto-Karrieren rücken nur nach einem Sieg vor, den der Server verifiziert hat",
+    "- Gold und Belohnungen werden nach einem Online-Spiel neu gelesen",
+    "- Eine Wiederholung bleibt offen unter einem Profil, das du über einen Spielernamen geöffnet hast",
+    "- Ein Name in einer Wiederholung verlinkt nur dann auf ein Profil, wenn der Server es bestätigt hat",
+    "- Die Anmeldung mit Code schließt jetzt korrekt ab",
+    "- Polnische Pluralformen",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

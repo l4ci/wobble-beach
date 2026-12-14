@@ -14,4 +14,9 @@ export const hermitCrab = {
     if (g.x >= right) { g.x = right; g.dir = -1; }
     if (g.t > 60 * 50) g.done = true;
   },
+  onClick: (g, c) => {
+    if (!c.near(g.x, g.y - 4, 22 + c.pad)) return false;
+    if (!g.hiding) g.hiding = 1;
+    return true;
+  },
 } satisfies GimmickDef<'hermitCrab'>;

@@ -3,7 +3,7 @@
 // The registry loads part files on demand and finds a part's file through this map. Run after adding, renaming or
 // removing a part file or id; tests/unit/render/part-files.test.ts fails while the committed map is stale.
 import { readdirSync, writeFileSync } from 'node:fs';
-import { createServer } from 'vite';
+import { createModuleServer } from './asset-boot.mjs';
 
 const OUT = 'src/render/skins/part-files.ts';
 
@@ -19,7 +19,7 @@ ${rows.join('\n')}
 }
 
 async function main() {
-  const server = await createServer({ configFile: false, logLevel: 'silent', server: { middlewareMode: true, watch: null, ws: false } });
+  const server = await createModuleServer();
   try {
     const { skinPartsOf } = await server.ssrLoadModule('/src/render/skins/registry.ts');
     const map = {};

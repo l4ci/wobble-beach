@@ -43,7 +43,7 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-cx, -cy);
   drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames,
-    skin: { headShape, parts: part ? [part] : [], eyes: eyesForItem(itemId) }, face: 'neutral', idx: 0,
+    skin: { headShape, parts: part ? [part] : [], eyes: eyesForItem(itemId) }, face: 'neutral',
     bodyStyle: { kind: 'flat', space: 'neutral' } });
   ctx.restore();
 }
@@ -77,7 +77,7 @@ export function drawSetThumb(ctx: CanvasRenderingContext2D, size: number, itemId
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
   const patterned = setCardBodyPatterned(itemIds);
-  drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames, skin, face: 'neutral', idx: 0,
+  drawFigure(ctx, { g: NEUTRAL, x: 0, y: 0, palette, frames, skin, face: 'neutral',
     bodyStyle: patterned ? { kind: 'shaded' } : { kind: 'flat', space: 'neutral', snow: !!loadout.color && palette.material === 'snow' } });
   ctx.restore();
   if (loadout.ball) {

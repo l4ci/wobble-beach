@@ -15,7 +15,7 @@ import type { CareerConfirmation } from '../storage/account-economy';
  * signed-in player's match plays on a server ticket when one is at hand. A `bot` or `2p` start asks, in the background, for the
  * ticket of the rematch (`take`); a `tournament` start does not, because the next match has other players: `prime` asks once the
  * next match is known and shown. A start takes the ticket an earlier request fetched (the spare) if it fits. Outside a live
- * economy ordinary starts do not wait for the server (AC-6). Live starts and signed-in career starts wait for their ticket,
+ * economy ordinary starts do not wait for the server (AC-6). Live starts and signed-in bot starts (including career) wait for their ticket,
  * bounded by one deadline (#1540, #2401, `start`). At game over the log is uploaded; the server re-simulates
  * and books a shadow ledger row. Nothing the player sees
  * depends on it except signed-in career progress, which waits for an accepted win; the client economy stays authoritative until the cutover.
@@ -52,9 +52,9 @@ interface StartSnapshot {
   /** The server's economy is live for a seated profile (#1540). */
   live: boolean;
 }
-/** A start that goes ahead now: on `ticket` (null: without one); `unpaid`: no reward; `refusal`: the final server refusal, if any. */
-export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string }
-/** What a match start does about its ticket: go ahead now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
+/** A ticket decision ready now: `ticket` (null: without one); `unpaid`: no reward; `refusal`: why a ticket was refused; `blocked`: this match must not start without verification; `retryInMs`: the remaining request backoff for a blocked start. */
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number }
+/** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
@@ -86,9 +86,10 @@ export const REGISTER_RETRY_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60
 
 export interface LocalTickets {
   /**
-   * Reads the start from the session and takes a fitting ticket at hand. Without one, live starts and signed-in career
-   * starts wait for the ticket or bracket request in flight (a tournament asks now), bounded by `LOCAL_TICKET_DEADLINE_MS`. Other starts go ahead
+   * Reads the start from the session and takes a fitting ticket at hand. Without one, live starts and signed-in bot starts (including career)
+   * wait for the ticket or bracket request in flight (a tournament asks now), bounded by `LOCAL_TICKET_DEADLINE_MS`. Other starts go ahead
    * now. After waiting, `resume` reads the session again and takes the arrived ticket only if it still fits; it never waits.
+   * Without a fitting ticket, signed-in bots refuse with a notice; regular bot practice can still use the known offline fallback.
    */
   start(s: Session, seat: SeatOf, live: () => boolean): StartAnswer;
   /**
@@ -247,12 +248,26 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (requests.size === 0) return null;
     return (async () => { while (requests.size > 0) await Promise.all([...requests]); })();
   }
+  /** Seated signed-in bots wait for verification, including before economy cutover. Offline fallback is decided at admission. */
+  const verifiedBot = (snap: StartSnapshot): boolean => snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && !!client?.usable() && deps.account() !== null;
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
+    // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
+    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career always needs a ticket.
+    const bot = verifiedBot(snap), ordinaryBot = bot && snap.req?.career === undefined;
+    const serverOutage = lastFailure !== null && (lastFailure.status === 408 || lastFailure.status >= 500);
+    const practiceFallback = ordinaryBot && lastFailure !== null && (lastFailure.offline || lastFailure.status === 404 || serverOutage);
+    const needsTicket = bot && !practiceFallback;
+    const retryInMs = issuer?.retryInMs() ?? 0;
+    const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}) };
+    // Taking asks ahead. A refused start must not spend another request on a match that never opened.
+    if (needsTicket && (!spare || !snap.req || !fits(spare, snap.req))) return blocked;
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
-    return { kind: 'now', ticket, unpaid: !ticket && ((wasOffline && snap.req !== null) || snap.live),
-      ...(!ticket && lastFailure && ticketFailureKind(lastFailure) === 'final' ? { refusal: lastFailure.why } : {}) };
+    if (!ticket && needsTicket) return blocked;
+    const unpaidBotOutage = ordinaryBot && serverOutage;
+    return { kind: 'now', ticket, unpaid: !ticket && (unpaidBotOutage || (wasOffline && snap.req !== null) || snap.live),
+      ...(!ticket && lastFailure && (ticketFailureKind(lastFailure) === 'final' || unpaidBotOutage) ? { refusal: lastFailure.why } : {}) };
   }
   /** A live start's wait behind requests it did not send: they end first; when none brought a ticket that fits `req`, it asks once and waits for that. */
   async function ownTicket(req: LocalTicketRequest, idle: Promise<void>, generation: number): Promise<void> {
@@ -293,10 +308,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   return {
     start(s, seat, live) {
       const snap = startSnapshot(s, seat, live), req = snap.req;
-      const verifyCareer = req?.career !== undefined && wanted(req.mode);
-      if (!snap.ticketing || (!snap.live && !verifyCareer) || (req && spare && fits(spare, req))) return startNow(snap);
-      // Live starts and signed-in career starts wait for a fitting ticket (#1920, #2401), since career progress needs verification
-      // even in shadow economy. A take would ask for `next` (another personality draw),
+      const verifyBot = verifiedBot(snap);
+      if (!snap.ticketing || (!snap.live && !verifyBot) || (req && spare && fits(spare, req))) return startNow(snap);
+      // Live starts and signed-in bot starts wait for a fitting ticket (#2440), including shadow economy.
+      // A refused start must not play an unverified result. A take would ask for `next` (another personality draw),
       // which the continuation would drop. The take after the wait asks for `next`.
       // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
       const other = requests.size > 0;

@@ -9,8 +9,7 @@
 // The body fill excludes its separately drawn 2.6px outline.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { bootAssetBrowser } from './asset-boot.mjs';
 const baseline = process.argv.includes('--write-baseline');
 const measure = process.argv.includes('--measure');
 // Parts under containment test: they must stay inside the body fill.
@@ -27,12 +26,10 @@ const KNOWN_OVERHANG = {
   piratebelt: { outside: 291, fringe: 291, alphaOutsidePct: 2.21, minInset: -1 },
 };
 const parts = process.argv.find(a => a.startsWith('--parts='))?.slice(8).split(',') ?? ['lei', 'leatherbelt', 'piratebelt'];
-const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
-await server.listen();
-const browser = await chromium.launch();
+const { browser, origin, close } = await bootAssetBrowser();
 try {
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  await page.goto(`${origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async ({ AFFECTED, CONTROL_PARTS }) => {
     const { PALETTES } = await import('/src/data/colors.ts');
@@ -61,7 +58,7 @@ try {
         reset(part); p.draw(part, frames[p.anchor]);
         controls[`${state.label}/${idx}/${id}`] = await hash(part);
       }
-      reset(part); drawFace(part, frames['eye-line'], 'neutral', idx);
+      reset(part); drawFace(part, frames['eye-line'], 'neutral');
       controls[`${state.label}/${idx}/face`] = await hash(part);
       for (const id of affected) {
         const p = PARTS[id], f = frames[p.anchor], scalar = { ...f };
@@ -147,4 +144,4 @@ try {
     }
   }
   console.log(`Exact controls: ${Object.keys(hashes).length}; shapes: ${result.shapes.join(', ')}; report: ${report}`);
-} finally { await browser.close(); await server.close(); }
+} finally { await close(); }

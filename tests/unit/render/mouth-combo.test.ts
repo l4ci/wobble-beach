@@ -14,7 +14,7 @@ const DECLARED: Readonly<Record<string, MouthCombo>> = {
 function record(kind: FaceKind, combo?: MouthCombo): string[] {
   const { ctx, methods } = recordingCanvas({ keepState: false });
   const f: PartFrame = { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 };
-  drawFace(ctx, f, kind, 0, undefined, combo);
+  drawFace(ctx, f, kind, undefined, combo);
   return methods.map(({ op, args: a }) => `${op}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`);
 }
 

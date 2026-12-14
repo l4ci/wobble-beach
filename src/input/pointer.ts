@@ -54,12 +54,12 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Free menu: a click on the scene (not on a control) triggers the small effects
-      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) { host.menuSceneClick?.(point.x, point.y); host.sceneFxAt(point.x, point.y, true, e.pointerType); }
+      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneClick(point.x, point.y, { ground: true, pointerType: e.pointerType, menu: true });
       return;
     }
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
-    if (e.button !== 2) { host.sceneClick(point.x, point.y); host.sceneFxAt(point.x, point.y, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), e.pointerType); }
+    if (e.button !== 2) host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType });
     const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump());
     if (press.kind === 'ignore') return;
     const si = press.side;

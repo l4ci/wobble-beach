@@ -21,6 +21,22 @@ function setup(withTracker = false, beforeNewMatch?: () => boolean) {
 }
 
 describe('session facade', () => {
+  it('2440 fences unpaid reward suppression to the match that actually started', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    let unpaid = true;
+    const facade = createSessionFacade({
+      app, deps: () => ({} as never), navigation: () => ({ changed() {} }),
+      game: { startMatch: () => { app.session.matchIdentity++; } } as unknown as SessionOps,
+      tickets: { start: () => ({ kind: 'now', ticket: null, unpaid }) } as never,
+      rerollAfterQuit() {}, afterMainMenu() {},
+    });
+    facade.startMatch();
+    expect(facade.unpaid()).toBe(true);
+    app.session.matchIdentity++;
+    expect(facade.unpaid()).toBe(false);
+    unpaid = false; facade.startMatch();
+    expect(facade.unpaid()).toBe(false);
+  });
   it('refuses a fresh match or rematch when its captured weekly event has expired', () => {
     const confirmNewEvent = vi.fn(() => false);
     const f = setup(true, confirmNewEvent);
