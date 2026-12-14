@@ -206,7 +206,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     });
     it('serves no ICE discovery route: the client uses its static STUN list and signalled TURN', async () => {
       const app = await server({ turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
-      expect(Object.values(ROUTES).some(r => r.path === '/ice')).toBe(false);
+      expect(Object.values(ROUTES).map((r): string => r.path)).not.toContain('/ice');
       expect((await via(app)('/ice')).status).toBe(404);
     });
     it('account replays and shares', async () => {
