@@ -5,7 +5,7 @@ import { getLang, t } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
 import { accountApiOrigin, takeAccountLinks } from '../account-service';
-import { bindIdentityConsumers, createIdentity } from '../identity';
+import { bindIdentityConsumers, createIdentity, type IdentityConsumers } from '../identity';
 import { startHeartbeat } from '../account-heartbeat';
 import { attachReplayCloud } from '../replay-cloud';
 import { createBoardEntry } from '../board-entry';
@@ -15,7 +15,7 @@ import { createFriends, type FriendsService } from '../friends';
 import type { PublicProfilesUi } from '../../ui/contracts/public-profile';
 import { RATING_DEADLINE_MS, createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
-import { accountRequestsFor, createAccountRequests } from '../account-request';
+import { accountApi } from '../account-request';
 import { ECONOMY_DEADLINE_MS, type EconomyService } from '../economy-service';
 import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
@@ -103,10 +103,9 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const { saveSettings } = h.core.persistence;
   const accountLinks = takeAccountLinks(location, history);
   const account = { ready: false };
-  const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch, build: BUILD_ID };
-  // The one account request (#1435, #1505). Without an API origin there is no account API: the identity is unavailable, the
-  // services get no adapter and the board's scope() stays null, so nothing is sent.
-  const requests = http.origin === null ? null : accountRequestsFor({ origin: http.origin, fetch: http.fetch, build: http.build });
+  // The one account request (#1435, #1505, #2207). Without an API origin there is no account API: the identity is unavailable
+  // and every service gets no adapter, so nothing is sent.
+  const requests = accountApi({ origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), build: BUILD_ID });
   const identity = createIdentity({
     requests, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
@@ -114,17 +113,14 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   });
   // Signed in as the identity, with the device secret of the account cloud.
   const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };
-  const api = createAccountRequests({ origin: http.origin ?? '', fetch: http.fetch, build: http.build, ...credentials });
+  const api = requests?.(credentials) ?? null;
   // `?ref=` leaves the address before the navigation reads it. The code stays in memory until the guest accepts the offer
   // (#1806); only then is it kept locally until the guest device sends it.
-  const referralApi = http.origin === null ? null : api;
-  const referralIntake = createReferralIntake({ kv: localStorageKv(), key: KEYS.referral, api: referralApi, now: () => Date.now() });
+  const referralIntake = createReferralIntake({ kv: localStorageKv(), key: KEYS.referral, api, now: () => Date.now() });
   const referralOffer = createReferralOffer({
     code: takeReferralLink(location, history), intake: referralIntake,
-    guest: () => identity.view.session === null, read: code => readReferralInvitation(referralApi, code),
+    guest: () => identity.view.session === null, read: code => readReferralInvitation(api, code),
   });
-  // A sign-in drops an open offer: an account takes no invite code.
-  identity.subscribe(who => { if (who) referralOffer.decline(); });
   if (typeof window !== 'undefined') window.addEventListener('online', () => { void referralIntake.flush(); });
   const careerWon = (profileId: string, opponentId: string): void => {
     if (!h.core.profiles.recordVerifiedCareerWin(profileId, opponentId)) return;
@@ -141,9 +137,9 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };
-  const publicProfiles: PublicProfilesUi = { read: id => readPublicProfile(http.origin === null ? null : api, id) };
+  const publicProfiles: PublicProfilesUi = { read: id => readPublicProfile(api, id) };
   const leaderboard = createLeaderboard({
-    api: http.origin === null ? null : api,
+    api,
     country: () => S.profile?.country ?? 'XX',
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
@@ -154,27 +150,16 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => clearInterval(id),
   });
   // The ranked search waits RATING_DEADLINE_MS for the rating.
-  const rating = createRating({ api: http.origin === null ? null : createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: RATING_DEADLINE_MS, ...credentials }), session: () => identity.view.session });
-  // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
-  identity.subscribe(who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); });
-  // Order: first the views, then the reactions to a real identity change (replays, then cloud).
-  bindIdentityConsumers(identity, {
-    profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
-    replays: who => { replayService.connect(who); if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.render(); },
-    cloud: who => accountCloud?.connect(who),
-    // A sign-in without a reload (same scope) publishes here; sync() stays off until the collection is the account's.
-    board: who => { board.connect(who); void board.sync(); },
-  });
+  const rating = createRating({ api: requests?.(credentials, RATING_DEADLINE_MS) ?? null, session: () => identity.view.session });
   // Friends (#2326): the list, the requests and the home tile's mark. Until a live connection exists (#2327) the requests are read
   // when the list opens, on a home render (at most once a minute) and with every heartbeat.
   const friends = createFriends({
-    api: http.origin === null ? null : api, signedIn: () => !!identity.view.session, now: () => Date.now(),
+    api, signedIn: () => !!identity.view.session, now: () => Date.now(),
     changed: () => {
       h.menuScreens.mainMenu.render(); h.profileScreens.profileScreen.renderBoard();
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
     },
   });
-  identity.subscribe(() => { friends.connect(); });
   const heartbeat = startHeartbeat({
     send: () => identity.heartbeat(), tick: () => { void friends.refresh({ background: true }); }, signedIn: () => !!identity.view.session, visible: () => !document.hidden,
     now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
@@ -188,14 +173,15 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // The popup mounts with the profile screens; the gate reads it lazily.
   const saveConflictGate = createSaveConflictGate({ conflict: () => accountCloud?.view.conflict ?? null, inMenu: inIdleMenu, popup: () => h.profileScreens.saveConflict });
   const adminService = createAdminService({
-    api: http.origin === null ? null : api,
+    api,
     account: () => identity.view, refreshAccount: () => identity.refresh(),
     changed: () => { h.menuScreens.mainMenu.render(); h.profileScreens.adminScreen.render(); },
   });
-  const matchTickets = http.origin === null ? null : createTicketClient({ api });
+  const matchTickets = api && createTicketClient({ api });
   let achievementRewards: UiContext['achievementRewards'];
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
-  if (http.origin !== null && matchTickets) {
+  let economyConsumer: IdentityConsumers['economy'];
+  if (requests && matchTickets) {
     const session = () => identity.view.session;
     // The numbers or the connection changed: every screen that shows them or disables a button for them repaints while open.
     const changed = (): void => {
@@ -207,7 +193,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
-    const economyApi = createAccountRequests({ origin: http.origin, fetch: http.fetch, build: http.build, timeoutMs: ECONOMY_DEADLINE_MS, ...credentials });
+    const economyApi = requests(credentials, ECONOMY_DEADLINE_MS);
     // The menu badge and the achievements rows share these tiers (#1950); the screens repaint on a reply themselves.
     achievementRewards = createAchievementRewards({
       scope: () => session()?.accountId ?? null,
@@ -231,7 +217,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     h.core.connectServer({ economy: svc, queue });
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
     // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
-    identity.subscribe(() => { void queue.drain(); if (S.profile) void svc.visit(S.profile.id); });
+    economyConsumer = () => { void queue.drain(); if (S.profile) void svc.visit(S.profile.id); };
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); changed(); });
       window.addEventListener('offline', changed);
@@ -239,7 +225,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   }
   // A payout marked seen re-reads the active profile's economy, so the booked gold shows.
   const referrals = createReferrals({
-    api: http.origin === null ? null : api,
+    api,
     paid: () => { if (S.profile) void economy?.refresh(S.profile.id); },
   });
   // Every signed-in visit reads the invitations; a paid one not seen yet is announced once (not in Purist), and its toast opens the tab.
@@ -248,7 +234,21 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     referrals, changed: () => h.profileScreens.profileScreen.renderInvite(), shown,
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),
   });
-  identity.subscribe(who => { referralUi.reset(); if (who) void referralUi.visit(); });
+  // Every reaction to a real identity change, in the one order bindIdentityConsumers documents.
+  bindIdentityConsumers(identity, {
+    profile: () => h.profileScreens.profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => h.menuScreens.mainMenu.render(),
+    replays: who => { replayService.connect(who); if (!h.profileScreens.replays.el.hidden) h.profileScreens.replays.render(); },
+    cloud: who => accountCloud?.connect(who),
+    // A sign-in without a reload (same scope) publishes here; sync() stays off until the collection is the account's.
+    board: who => { board.connect(who); void board.sync(); },
+    // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
+    leaderboard: who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); },
+    friends: () => { friends.connect(); },
+    economy: economyConsumer,
+    // A sign-in drops an open offer: an account takes no invite code.
+    referralOffer: who => { if (who) referralOffer.decline(); },
+    referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
+  });
   return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 

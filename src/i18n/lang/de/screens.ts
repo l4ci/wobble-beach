@@ -680,8 +680,12 @@ export const deScreens = {
   'screens.credits.tribute': `Inspiriert von <b>Arcade Volleyball</b>{arcade} (DOS, 1987, Rhett Anderson, COMPUTE!'s Gazette). Das Spielprinzip ist außerdem eine Verbeugung vor dem Klassiker <b>Blobby Volley</b> (Daniel Skoraszewsky, 2000) und dessen Fortsetzung <b>Blobby Volley 2</b>{blobby} (Daniel Knobe, Jonathan Sieber u. a., GPL). Wobble Beach ist ein unabhängiges Projekt: Es verwendet weder Code noch Grafiken, Sounds oder Namen der Originale und steht in keiner Verbindung zu deren Entwicklern.`,
   'screens.credits.linkArcade': 'Arcade Volleyball auf dos.zone (öffnet in neuem Tab)',
   'screens.credits.linkBlobby': 'Website von Blobby Volley 2, blobbyvolley.de (öffnet in neuem Tab)',
+  'screens.credits.linkVolker': 'Website von Volker, volkerotto.net (öffnet in neuem Tab)',
+  'screens.credits.linkRota': 'rota auf GitHub (öffnet in neuem Tab)',
+  'screens.credits.linkConti': 'Marco Conti auf Pixabay (öffnet in neuem Tab)',
+  'screens.credits.linkPixabay': 'Pixabay Music, pixabay.com (öffnet in neuem Tab)',
   'screens.credits.devTitle': 'Entwicklung',
-  'screens.credits.dev': `Entwickelt von <a href="https://volkerotto.net" target="_blank" rel="noopener">Volker</a> mithilfe von <a href="https://github.com/l4ci/rota" target="_blank" rel="noopener">rota</a> und AI.`,
+  'screens.credits.dev': `Entwickelt von {volker} mithilfe von {rota} und AI.`,
   'screens.credits.musicTitle': 'Musik',
   'screens.credits.music': 'Musik von {author} auf {source}',
 

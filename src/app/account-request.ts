@@ -72,6 +72,18 @@ export function accountRequestsFor(base: Omit<AccountRequestDeps, keyof AccountC
   return own => createAccountRequests({ ...base, ...own });
 }
 
+/** An adapter bound to the caller's credentials, with an optional deadline of its own (rating, economy). */
+export type AccountApi = (own: AccountCredentials, timeoutMs?: number) => AccountRequests;
+/**
+ * The page's account API (#2207): `null` without an API origin, so the missing origin is decided here once and every
+ * service gets either an adapter or none.
+ */
+export function accountApi(base: { origin: string | null; fetch: typeof fetch; build?: string }): AccountApi | null {
+  const { origin, fetch, build } = base;
+  if (origin === null) return null;
+  return (own, timeoutMs) => createAccountRequests({ origin, fetch, build, ...(timeoutMs === undefined ? {} : { timeoutMs }), ...own });
+}
+
 export function createAccountRequests(deps: AccountRequestDeps): AccountRequests {
   return {
     usable: () => !!deps.identity() && !!deps.deviceToken(),
