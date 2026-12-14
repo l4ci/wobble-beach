@@ -12,7 +12,7 @@ import { mathRng } from '../../sim/rng';
 import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $ } from '../dom';
-import { chips } from '../components/chips';
+import { chips, keepControlFocus } from '../components/chips';
 import { registry as questIcons } from '../../render/icons/quest-registry';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { ruleLabel } from '../components/rule-icons';
@@ -108,17 +108,11 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   const pop = $('t-rules-pop');
   const rules = mountModalPopup({ pop, host: el, opener: $('t-rules-edit'), closeButton: $('t-rules-close') });
   $('t-rules-edit').addEventListener('click', () => { rules.open(); });
-  /** The focused rule control, so a redraw after a pick keeps the keyboard on it. */
-  function focusSpot(): { host: string; index: number } | null {
-    const active = document.activeElement;
-    if (!(active instanceof HTMLButtonElement) || !pop.contains(active)) return null;
-    const host = active.closest<HTMLElement>('.ddhost, .chips');
-    return host?.id ? { host: host.id, index: [...host.querySelectorAll('button')].indexOf(active) } : null;
-  }
-
   const saveAndRender = (): void => { ctx.actions.saveSettings(); renderTourSetup(); };
   let renderVersion = 0;
-  function renderTourSetup(): void {
+  /** Picks and profile changes rebuild the controls; keep keyboard/pad focus on the same control. */
+  function renderTourSetup(): void { keepControlFocus(el, drawTourSetup); }
+  function drawTourSetup(): void {
     renderVersion++;
     const n = tour.players.length;
     if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
@@ -136,11 +130,8 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const hint = noPrizeHint(custom);
     $('t-noprize').hidden = hint === null;
     $('t-noprize').textContent = hint ?? '';
-    if (custom.on) {
-      const spot = focusSpot();
-      renderCustomRuleControls('tcu-', custom, false, saveAndRender);
-      if (spot) document.getElementById(spot.host)?.querySelectorAll<HTMLElement>('button')[spot.index]?.focus();
-    } else rules.close(false);
+    if (custom.on) renderCustomRuleControls('tcu-', custom, false, saveAndRender);
+    else rules.close(false);
     dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); });
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => { tour.format = v; saveAndRender(); });

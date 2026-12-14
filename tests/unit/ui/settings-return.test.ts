@@ -6,7 +6,7 @@ import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
 const chipCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
-vi.mock('../../../src/ui/components/chips', () => ({ chips: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { chipCalls.push({ options, onPick }); } }));
+vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { chipCalls.push({ options, onPick }); } }));
 const dropdownCalls: { options: { value: unknown }[]; onPick: (v: string) => void }[] = [];
 vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown: (_el: unknown, options: { value: unknown }[], _v: unknown, onPick: (v: string) => void) => { dropdownCalls.push({ options, onPick }); } }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));

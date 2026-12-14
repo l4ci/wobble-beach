@@ -5,7 +5,7 @@ import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
-vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips() {} }));
 const dropdowns: { labels: string[] }[] = [];
 vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown(_host: unknown, options: { label: string }[]) { dropdowns.push({ labels: options.map(o => o.label) }); } }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ inputSelectionChips() {} }));
