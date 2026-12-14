@@ -1,4 +1,4 @@
-import { openCase as navigateCase } from './open-case';
+import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 import { da } from '../../src/i18n/lang/da';
@@ -13,24 +13,20 @@ import { languageOptions } from '../visual/settings-lang';
 import { focusMark } from '../support/focus-mark';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-/** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
-async function openCase(page: Page, id: string, extra = '') {
-  return navigateCase(page, id, { query: extra });
-}
 
 for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
   for (const viewport of ['1280x800', '390x844']) {
     test(`locale ${locale} renders canonical screens at ${viewport}`, async ({ page }) => {
       await page.setViewportSize({ width: 1600, height: 1600 });
       // The ordinary cases must accept the query too; the locale query works for every complete catalogue.
-      let frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=${viewport}`);
+      let frame = await openCase(page, 'home-profile', { query: `&locale=${locale}&viewport=${viewport}` });
       await expect(page.locator('#locale')).toHaveValue(locale);
       await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
       await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER', tr: 'OYNA', da: 'SPIL' })[locale]);
 
       for (const id of ['home-locale-review', 'settings-locale-review']) {
-        frame = await openCase(page, id, `&locale=${locale}&viewport=${viewport}`);
+        frame = await openCase(page, id, { query: `&locale=${locale}&viewport=${viewport}` });
         await expect(page.locator('#case-list [aria-current]')).toHaveAttribute('data-case-id', id);
         await expect(frame.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.locator('#expectations li[data-state="locale-review"]')).toHaveAttribute('data-status', 'pass');
@@ -68,7 +64,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(page.locator('#preview-state')).toHaveText('Rendered');
       await expect(preview(page).locator('html')).toHaveAttribute('lang', locale);
       await expect(page).toHaveURL(new RegExp(`locale=${locale}`));
-      frame = await openCase(page, 'settings-default', `&verify=off&locale=${locale}&viewport=${viewport}`);
+      frame = await openCase(page, 'settings-default', { query: `&verify=off&locale=${locale}&viewport=${viewport}` });
       await frame.locator('#c-lang [role="combobox"]').click();
       await expect(frame.locator('#c-lang [role="option"]')).toHaveText(languageOptions(locale));
     });
@@ -92,7 +88,7 @@ const fitReport = (frame: ReturnType<typeof preview>, selector: string) => frame
 test('home bottom bar labels fit their buttons on a phone in every language', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1600 });
   for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
-    const frame = await openCase(page, 'home-profile', `&locale=${locale}&viewport=390x844`);
+    const frame = await openCase(page, 'home-profile', { query: `&locale=${locale}&viewport=390x844` });
     const labels = await fitReport(frame, '.home-nav-side .nav-label');
     expect(labels.length, locale).toBe(3);
     for (const label of labels) expect(label, `${locale} ${label.id}`).toMatchObject({ fits: true });
@@ -104,7 +100,7 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
 // with no other menu mutation must still refit it.
 test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await navigateCase(page, 'home-profile', { frame: true, query: '&locale=da&verify=off' });
+  await openCase(page, 'home-profile', { frame: true, query: '&locale=da&verify=off' });
   const label = page.locator('#m-ach1 .nav-label');
   await expect(label).toHaveText('Præstationer');
   await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
@@ -213,7 +209,7 @@ test('catalog shell keeps navigation and preview toolbar visible on wide screens
 });
 
 test('catalog toolbar stays on one line for every viewport option and longer labels', async ({ page }) => {
-  await openCase(page, 'home-profile', '&verify=off');
+  await openCase(page, 'home-profile', { query: '&verify=off' });
   const viewport = page.locator('#viewport');
   const geometry = () => page.locator('.toolbar').evaluate(toolbar => ({
     height: toolbar.getBoundingClientRect().height,
@@ -273,7 +269,7 @@ test('catalog shell controls meet 40px and changing readouts use tabular figures
   for (const width of [1600, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const file of ['index.html', 'sounds.html']) {
-      if (file === 'index.html') await navigateCase(page, 'foundation-buttons');
+      if (file === 'index.html') await openCase(page, 'foundation-buttons');
       else await page.goto(`/tools/ui-library/${file}?case=foundation-buttons`);
       await expect(page.locator(file === 'index.html' ? '#preview-state' : '#volume-readout')).not.toBeEmpty();
       const sizes = await page.locator('input, select, button, summary').evaluateAll(nodes => nodes.map(node => ({
@@ -294,7 +290,7 @@ test('catalog shell controls meet 40px and changing readouts use tabular figures
 });
 
 test('wardrobe outside tap closes while drawer controls keep it open', async ({ page }) => {
-  const frame = await openCase(page, 'wardrobe-dismiss', '&view=whole&verify=off');
+  const frame = await openCase(page, 'wardrobe-dismiss', { query: '&view=whole&verify=off' });
   await frame.locator('#inv-cats [data-chip="ball"]').click();
   await expect(frame.locator('#m-inventory')).toBeVisible();
   await frame.locator('#c').click({ position: { x: 10, y: 160 } });
@@ -303,7 +299,7 @@ test('wardrobe outside tap closes while drawer controls keep it open', async ({ 
 });
 
 test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and viewport', async ({ page }) => {
-  await navigateCase(page, 'chips-basic', { query: '&view=whole' });
+  await openCase(page, 'chips-basic', { query: '&view=whole' });
   const frame = preview(page);
   const off = frame.getByRole('button', { name: 'Aus', exact: true });
   const on = frame.getByRole('button', { name: 'An', exact: true });
@@ -335,7 +331,7 @@ test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and
 });
 
 test('tracer navigation/search and real help-tip hover, sticky, Escape and upward placement', async ({ page }) => {
-  const frame = await openCase(page, 'help-tip', '&view=whole&verify=off');
+  const frame = await openCase(page, 'help-tip', { query: '&view=whole&verify=off' });
   const button = frame.getByRole('button', { name: 'Was macht der Puristen-Modus?' });
   const panel = frame.getByRole('tooltip');
   await expect(panel).toBeHidden();
@@ -379,7 +375,7 @@ test('tracer Settings production composition, permission and paused participants
 });
 
 test('Settings effects volume has a named number input synchronized with its slider', async ({ page }) => {
-  const frame = await openCase(page, 'settings-default', '&verify=off');
+  const frame = await openCase(page, 'settings-default', { query: '&verify=off' });
   await frame.locator('#settings-tab-sound').click();
   const row = frame.locator('.volume-row');
   const slider = row.locator('input[type=range]');
@@ -400,7 +396,7 @@ test('Settings effects volume has a named number input synchronized with its sli
 
 for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5']]) {
   test(`Settings numeric editing preserves keystrokes and defers empty fallback: ${selector}`, async ({ page }) => {
-    const frame = await openCase(page, 'settings-tilt-permission', '&verify=off');
+    const frame = await openCase(page, 'settings-tilt-permission', { query: '&verify=off' });
     await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
     const row = frame.locator(selector);
     const slider = row.getByRole('slider');
@@ -431,7 +427,7 @@ for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5
 }
 
 test('range and number atom shows each complete pair in its own state frame', async ({ page }) => {
-  await navigateCase(page, 'foundation-range-number');
+  await openCase(page, 'foundation-range-number');
   for (const state of ['volume', 'tilt']) {
     const frame = page.locator(`figure[data-state="${state}"]`).frameLocator('iframe');
     await expect(frame.getByRole('slider')).toBeVisible();
@@ -448,7 +444,7 @@ test('range and number atom shows each complete pair in its own state frame', as
 
 for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
   test(`Settings slider pairs stay together at ${viewport}`, async ({ page }) => {
-    const frame = await openCase(page, 'settings-tilt-permission', `&viewport=${viewport}&verify=off`);
+    const frame = await openCase(page, 'settings-tilt-permission', { query: `&viewport=${viewport}&verify=off` });
     for (const selector of ['.volume-row', '#settings-tilt']) {
       await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
       const row = frame.locator(selector);
@@ -541,7 +537,7 @@ test('tracer fixtures deny real network, storage, clipboard and downloads; repla
 });
 
 test('tracer locked and registry colors remain current; mandatory case omission fails', async ({ page }) => {
-  await openCase(page, 'chips-locked', '&view=whole');
+  await openCase(page, 'chips-locked', { query: '&view=whole' });
   const locked = preview(page).locator('.chips.locked');
   await expect(locked).toBeVisible();
   await expect(locked.locator('button').first()).not.toBeDisabled();
@@ -550,17 +546,17 @@ test('tracer locked and registry colors remain current; mandatory case omission 
   for (const key of ['Enter', 'Space']) { await locked.locator('button').nth(1).focus(); await page.keyboard.press(key); }
   await locked.locator('button').nth(1).evaluate(el => (el as HTMLButtonElement).click());
   // Positive control on the same event log: a free group picks and logs, its locked twin stays silent.
-  await openCase(page, 'foundation-selection', '&view=whole');
+  await openCase(page, 'foundation-selection', { query: '&view=whole' });
   const groups = preview(page).locator('.chips');
   await groups.nth(0).locator('button').nth(1).focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#events')).toContainText('selection.free: "b"');
   for (const key of ['Enter', 'Space']) { await groups.nth(1).locator('button').nth(2).focus(); await page.keyboard.press(key); }
   await groups.nth(1).locator('button').nth(2).evaluate(el => (el as HTMLButtonElement).click());
   await expect(page.locator('#events')).not.toContainText('selection.locked');
-  await openCase(page, 'chips-locked', '&view=whole');
+  await openCase(page, 'chips-locked', { query: '&view=whole' });
   for (const key of ['Enter', 'Space']) { await preview(page).locator('.chips.locked button').nth(1).focus(); await page.keyboard.press(key); }
   await expect(page.locator('#events')).not.toContainText('locked.pick');
-  await openCase(page, 'chips-colors', '&view=whole');
+  await openCase(page, 'chips-colors', { query: '&view=whole' });
   await expect(preview(page).locator('.chip.rnd')).toHaveClass(/\bon\b/);
   await expect(preview(page).locator('.sw button:disabled')).toHaveCount(1);
   const colorCount = await page.evaluate(async path => {
@@ -580,7 +576,7 @@ test('tracer locked and registry colors remain current; mandatory case omission 
 });
 
 test('icon tooltip atom: native hover, focus, Escape, locked text and locales', async ({ page }) => {
-  const frame = await openCase(page, 'icon-tooltip', '&view=whole&verify=off');
+  const frame = await openCase(page, 'icon-tooltip', { query: '&view=whole&verify=off' });
   const button = frame.locator('#tooltip-trigger');
   await button.hover();
   await expect(frame.getByRole('tooltip')).toHaveText('Inventar');
@@ -612,7 +608,7 @@ test('icon tooltip atom: every catalog state verifies', async ({ page }) => {
 test.describe('touch tooltip', () => {
   test.use({ hasTouch: true });
   test('locked main-screen inventory tap keeps no tooltip or focus label open', async ({ page }) => {
-    const frame = await openCase(page, 'home-guest', '&verify=off');
+    const frame = await openCase(page, 'home-guest', { query: '&verify=off' });
     const button = frame.locator('#m-inv1');
     // Rendered settles the card, but this home bar has its own delayed .fly entrance.
     // A raw touchscreen tap cannot follow a button still moving under its sampled coordinates.
@@ -633,7 +629,7 @@ test.describe('touch tooltip', () => {
 });
 
 test('monocle contact sheet shows every eye family in both directions', async ({ page }) => {
-  const frame = await openCase(page, 'canvas-monocle', '&view=whole');
+  const frame = await openCase(page, 'canvas-monocle', { query: '&view=whole' });
   await expect(frame.locator('canvas[data-monocle][data-drawn="true"]')).toHaveCount(12);
   for (const eyes of ['default', 'roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']) {
     for (const idx of [0, 1]) await expect(frame.locator(`canvas[data-monocle="${eyes}-${idx}"]`)).toBeVisible();
@@ -642,7 +638,7 @@ test('monocle contact sheet shows every eye family in both directions', async ({
 });
 
 for (const lang of ['de', 'en']) test(`wardrobe seasonal offer is isolated from ordinary categories (${lang})`, async ({ page }) => {
-  const frame = await openCase(page, 'wardrobe-seasonal', `&view=whole&locale=${lang}&verify=off`);
+  const frame = await openCase(page, 'wardrobe-seasonal', { query: `&view=whole&locale=${lang}&verify=off` });
   await expect(frame.locator('#inv-grid > .inv-countdown')).toBeVisible();
   for (const id of ['santahat', 'ball:present', 'Schneemann']) await expect(frame.locator(`#inv-grid .inv-main[data-part="${id}"]`)).toBeEnabled();
   await frame.locator('#inv-cats [data-chip="ball"]').click();
@@ -652,7 +648,7 @@ for (const lang of ['de', 'en']) test(`wardrobe seasonal offer is isolated from 
 for (const lang of ['de', 'en']) {
   for (const state of ['in-season', 'out-of-season', 'owned']) {
     test(`present ball wardrobe ${state} (${lang})`, async ({ page }) => {
-      const frame = await openCase(page, `wardrobe-present-${state}`, `&view=whole&locale=${lang}`);
+      const frame = await openCase(page, `wardrobe-present-${state}`, { query: `&view=whole&locale=${lang}` });
       const tile = frame.locator('#inv-grid .inv-main[data-part="ball:present"]');
       if (state === 'owned') {
         await expect(tile).toBeVisible();
@@ -669,7 +665,7 @@ for (const lang of ['de', 'en']) {
 }
 
 test('present ball sheet shows every rule size and spin angle', async ({ page }) => {
-  const frame = await openCase(page, 'canvas-present-ball', '&view=whole');
+  const frame = await openCase(page, 'canvas-present-ball', { query: '&view=whole' });
   await expect(frame.locator('canvas[data-present][data-drawn="true"]')).toHaveCount(12);
   for (const size of ['mini', 'normal', 'huge']) for (let turn = 0; turn < 4; turn++) {
     await expect(frame.locator(`canvas[data-present="${size}-${turn}"]`)).toBeVisible();
@@ -677,14 +673,14 @@ test('present ball sheet shows every rule size and spin angle', async ({ page })
 });
 
 test('owning the present does not unlock the wardrobe achievement', async ({ page }) => {
-  const frame = await openCase(page, 'stats-seasonal-wardrobe', '&view=whole');
+  const frame = await openCase(page, 'stats-seasonal-wardrobe', { query: '&view=whole' });
   const wardrobe = frame.locator('#pf-ach .achr').filter({ hasText: 'Besessene Kosmetik' });
   await expect(wardrobe).toHaveClass(/locked/);
   await expect(wardrobe.locator('small')).toContainText('4 / 5');
 });
 
 test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
-  const frame = await openCase(page, 'canvas-crabs', '&view=whole');
+  const frame = await openCase(page, 'canvas-crabs', { query: '&view=whole' });
   for (const state of ['red', 'blue', 'purple', 'olive', 'gold', 'scared', 'party']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(frame.locator(`canvas[data-crab="${state}"]`)).toBeVisible();
@@ -695,7 +691,7 @@ test('crab contact sheet verifies every colour and reaction state', async ({ pag
 });
 
 test('jellyfish contact sheet verifies day and night', async ({ page }, info) => {
-  const frame = await openCase(page, 'canvas-jellyfish', '&view=whole');
+  const frame = await openCase(page, 'canvas-jellyfish', { query: '&view=whole' });
   for (const state of ['day', 'night']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(frame.locator(`canvas[data-jellyfish="${state}"]`)).toBeVisible();
@@ -706,7 +702,7 @@ test('jellyfish contact sheet verifies day and night', async ({ page }, info) =>
 });
 
 test('octopus contact sheet verifies emergence, wave and both retreats', async ({ page }, info) => {
-  const frame = await openCase(page, 'canvas-octopus', '&view=whole');
+  const frame = await openCase(page, 'canvas-octopus', { query: '&view=whole' });
   for (const state of ['rising', 'waving', 'sinking', 'tapped']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(frame.locator(`canvas[data-octopus="${state}"]`)).toBeVisible();
@@ -717,7 +713,7 @@ test('octopus contact sheet verifies emergence, wave and both retreats', async (
 });
 
 test('compact popups stack three and queue the fourth until dismissal', async ({ page }) => {
-  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
+  await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   await page.getByRole('button', { name: 'Show queue', exact: true }).click();
   await expect(page.locator('#toast .toast-item')).toHaveCount(3);
   await expect(page.locator('#toast')).not.toContainText('Queued');
@@ -734,7 +730,7 @@ test('compact popups stack three and queue the fourth until dismissal', async ({
 });
 
 test('compact popups restore focus after timed expiry', async ({ page }) => {
-  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
+  await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
   await page.clock.install(); await page.clock.pauseAt(new Date());
@@ -746,7 +742,7 @@ test('compact popups restore focus after timed expiry', async ({ page }) => {
 });
 
 test('compact popups move timed-expiry focus to a remaining popup without stealing outside focus', async ({ page }) => {
-  await navigateCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
+  await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
   await page.clock.install(); await page.clock.pauseAt(new Date());
@@ -767,7 +763,7 @@ test('compact popups move timed-expiry focus to a remaining popup without steali
 });
 
 test('compact popups show during a remote pause but stay deferred during a live AFK warning', async ({ page }) => {
-  await navigateCase(page, 'online-pause-remote', { frame: true, query: '&verify=off' });
+  await openCase(page, 'online-pause-remote', { frame: true, query: '&verify=off' });
   await expect(page.locator('#op-note')).not.toBeEmpty();
   await page.evaluate(async () => {
     const path = '/src/ui/components/toast.ts';
@@ -795,7 +791,7 @@ test('compact popups show during a remote pause but stay deferred during a live 
 // It holds four rows (name with colour, streak, +XP/+Gold, level pill), 142px today; 148 leaves room for font metrics only.
 // The streak row is there because the case settles a won full bot game through settleGame(), and a first win ends on streak 1 (#2270).
 test('measure match-end reward card dimensions', async ({ page }) => {
-  await navigateCase(page, 'game-over-awards', { frame: true, query: '&state=one-award' });
+  await openCase(page, 'game-over-awards', { frame: true, query: '&state=one-award' });
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
   // The board opens with panel-lift (scale .96 to 1 with an overshoot easing); a read mid-lift measures up to 520.6 px (#1534).
   await card.evaluate(el => Promise.all(el.closest('.board')!.getAnimations().map(a => a.finished)));
@@ -820,7 +816,7 @@ test('compact popups catalog states all verify', async ({ page }) => {
   });
   // State frames mount in sequence. The queue-draining state waits on the real four-second timer, so the test advances a controlled clock while navigation waits for every state.
   await page.clock.install();
-  const opened = navigateCase(page, 'feedback-toast');
+  const opened = openCase(page, 'feedback-toast');
   const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
   for (const state of states) {
     await expect.poll(async () => {
@@ -850,7 +846,7 @@ test('compact popups keep long text readable within two lines', async ({ page })
 });
 
 test('achievement glyph library shows all 37 drawings including the six proposals', async ({ page }) => {
-  const frame = await openCase(page, 'registry-achievements', '&verify=on&view=whole');
+  const frame = await openCase(page, 'registry-achievements', { query: '&verify=on&view=whole' });
   await expect(frame.locator('.achr .ach-glyph')).toHaveCount(37);
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
   const drawings = await frame.locator('.achr .ach-glyph').evaluateAll(els => els.slice(0, 8).map(el => ({
@@ -870,7 +866,7 @@ test('achievement glyph library shows all 37 drawings including the six proposal
 for (const id of ['wardrobe-preview-purchase', 'wardrobe-categories']) {
   test(`${id}: every chip a click selects is fully in view (fr, 390x844)`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, id, '&view=whole&locale=fr&viewport=390x844');
+    const frame = await openCase(page, id, { query: '&view=whole&locale=fr&viewport=390x844' });
     const row = frame.locator('#inv-cats');
     const ids = await row.locator('[data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
     expect(ids.length).toBeGreaterThan(4);
@@ -893,7 +889,7 @@ for (const [locale, dict] of Object.entries({ de, en, es, it: itLang, pl, fr, tr
   for (const viewport of ['390x844', '1280x800']) {
     test(`card titles fit the ribbon on one line (${locale}, ${viewport})`, async ({ page }) => {
       await page.setViewportSize({ width: 1600, height: 1600 });
-      const frame = await openCase(page, 'stats-stats', `&view=whole&locale=${locale}&viewport=${viewport}`);
+      const frame = await openCase(page, 'stats-stats', { query: `&view=whole&locale=${locale}&viewport=${viewport}` });
       const titles = [...new Set(Object.entries(dict).filter(([key]) => key.startsWith('screens.title.') || (TITLE_KEYS as readonly string[]).includes(key)).map(([, text]) => String(text)))];
       expect(titles.length).toBeGreaterThan(8);
       for (const text of titles) {

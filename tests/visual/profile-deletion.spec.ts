@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
+import { collectPageErrors } from '../support/page-errors';
 
 /** A panel that opens or closes animates for 200 ms (#1116); a size read during that time is wrong. */
 const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity));
@@ -43,12 +44,12 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
 });
 
 for (const cloud of [false, true]) test(`last profile deletion returns to a usable intro (${cloud ? 'signed in' : 'local'}) @desktop @mobile`, async ({ page }) => {
-  const errors: string[] = [], accountMutations: string[] = [];
+  const accountMutations: string[] = [];
   // A reload cancels the session refresh (`GET /api/account`) still in flight; WebKit reports that cancelled fetch as a page error
   // although the product handles the rejection and the spec still asserts the signed-in state after the final reload.
   // Under load WebKit's error.message can arrive cut down to "/localhost:4173/api/account due to …", so the prefix is optional.
   const cancelledSessionRefresh = /^(Fetch API cannot load )?(https?:)?\/{1,2}[^/\s]+\/api\/account due to access control checks\.$/;
-  page.on('pageerror', error => { if (!cancelledSessionRefresh.test(error.message)) errors.push(error.message); });
+  const errors = collectPageErrors(page, error => cancelledSessionRefresh.test(error.message));
   if (cloud) await stubApi(page, { session: sessionJson({ accountId: 'kept-account' }), rest: 503, answer: (route, path, request) => {
     if (!path.startsWith('/api/account') || request.method() === 'GET') return undefined;
     accountMutations.push(path);

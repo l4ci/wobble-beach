@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice } from './menu-entry';
+import { openPlay, pickSetupInput, readSetupInputChoice } from './menu-entry';
+import { finishOnboarding, onboard } from '../support/onboarding';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -47,7 +48,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await touch(draft).tap();
     }
     await expect(gamepad(draft)).toBeDisabled(); await active(draft, 1); // listed, but no pad is connected
-    await page.fill('#ob-name', 'Flow profile'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+    await finishOnboarding(page, 'Flow profile');
     await page.click('#settings-button'); await page.click('#settings-tab-input');
     const settings = page.locator('#c-devs');
     await active(settings, 1); await sensitivity(page, 'settings-tilt', false);
@@ -128,7 +129,7 @@ test('local gamepad choices track capacity and block start after disconnection w
       axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
     })) });
   });
-  await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'Controllers'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await page.goto(BUILD); await onboard(page, 'Controllers');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await shown(page, '#m-step2');
   const slots = page.locator('#m-slots > .slot');
@@ -165,7 +166,7 @@ test('local gamepad choices track capacity and block start after disconnection w
 
 test('local touch halves remain independently selectable @mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'Tablet team'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await page.goto(BUILD); await onboard(page, 'Tablet team');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   const slots = page.locator('#m-slots > .slot');
   for (let side = 0; side < 2; side++) {
@@ -185,7 +186,7 @@ test('no available split explains the blocked start beside local input controls 
     };
     Object.defineProperty(navigator, 'getGamepads', { value: () => [{ index: 4, connected: true, axes: [0, 0], buttons: [] }] });
   });
-  await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'One controller'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await page.goto(BUILD); await onboard(page, 'One controller');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await expect(page.locator('#m-play')).toBeDisabled();
   const explanation = page.locator('#m-step2 > #m-input-conflict');
@@ -210,7 +211,7 @@ test('local setup revalidates live pointer capability changes @desktop', async (
     };
     window.inputFlowSetFine = value => { fine = value; for (const m of [...watched]) m.dispatchEvent(new Event('change')); };
   });
-  await page.goto(BUILD); await page.click('#ob-new'); await page.fill('#ob-name', 'Changing hardware'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await page.goto(BUILD); await onboard(page, 'Changing hardware');
   await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
   await expect(page.locator('#m-play')).toBeEnabled();
   const selected = await page.locator('#m-slots .chips > .on, #m-slots .dd-val').allTextContents();

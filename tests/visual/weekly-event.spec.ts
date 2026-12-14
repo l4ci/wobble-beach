@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { decodeSettings, defaultSettings } from '../../src/storage/settings-codec';
+import { collectPageErrors } from '../support/page-errors';
 
 async function boot(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-15T23:59:59Z'));
@@ -16,8 +17,7 @@ async function boot(page: Page) {
 }
 
 for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses the actual mode entry @desktop @mobile`, async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await boot(page);
   const settings = await page.evaluate(() => localStorage.getItem('bv.settings'));
   await page.click('#weekly-event-toggle');

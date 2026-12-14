@@ -6,7 +6,9 @@ import { replayFixture } from '../support/replay-fixture';
 import { stubApi } from '../support/cloud-api';
 import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
-import { dismissFullscreenOffer, openPlay } from './menu-entry';
+import { openPlay } from './menu-entry';
+import { collectPageErrors } from '../support/page-errors';
+import { onboard } from '../support/onboarding';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await seedPage(page, { preset: PRESETS.player });
@@ -209,8 +211,7 @@ test('URL navigation settings Back restores a paused match and tournament withou
 test('URL navigation retains a setup destination through onboarding @desktop', async ({ page }) => {
   await page.goto('/dist/en/#/play/local');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-  await page.click('#ob-new'); await page.fill('#ob-name', 'Route Player');
-  await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await onboard(page, 'Route Player');
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/play\/local$/);
 });
@@ -370,8 +371,7 @@ test('URL navigation combined account and replay tokens keep Account precedence 
 
 
 test('URL navigation: the own card, its statistics and Back through history (#2325 T4) @desktop @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await boot(page);
   await page.click('#m-profile1');
   await expect(page).toHaveURL(/#\/me$/);

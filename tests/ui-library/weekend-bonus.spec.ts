@@ -1,5 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { collectPageErrors } from '../support/page-errors';
 
 /** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
 async function settledBox(el: Locator): Promise<{ x: number; width: number }> {
@@ -53,8 +54,7 @@ for (const [locale, title, badgeText, rewards] of weekendTranslations) {
 for (const screen of ['home', 'play']) {
   for (const state of ['active', 'inactive', 'purist']) {
     test(`Weekend Bonus ${screen} ${state}`, async ({ page }) => {
-      const errors: string[] = [];
-      page.on('pageerror', e => errors.push(e.message));
+      const errors = collectPageErrors(page);
       await navigateCase(page, `weekend-bonus-${screen}-${state}`, { query: '&locale=en&viewport=390x844&verify=off' });
       const frame = page.frameLocator('iframe[title="Production UI preview"]');
       const badge = frame.locator('.weekend-bonus');

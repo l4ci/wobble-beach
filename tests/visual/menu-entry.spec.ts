@@ -1,8 +1,9 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
-import { clickHomeEntry, dismissFullscreenOffer, openPlay } from './menu-entry';
+import { clickHomeEntry, openPlay } from './menu-entry';
 import { expectBooted } from './wait-for-state';
+import { onboard } from '../support/onboarding';
 
 type Probe = { flyDoneAtPress?: boolean };
 
@@ -40,10 +41,7 @@ test('clickHomeEntry presses a home entry only after the entrance that follows o
   });
   await page.goto('/dist/index.html');
   await expectBooted(page, '#m-onboard');
-  await page.click('#ob-new');
-  await page.fill('#ob-name', 'Fresh start');
-  await page.click('#ob-go');
-  await dismissFullscreenOffer(page);
+  await onboard(page, 'Fresh start');
   await clickHomeEntry(page, '#m-ach1');
   expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
   await expect(page.locator('#pf-ach')).toBeVisible();   // the achievements, without a tab row (#2325 T4)

@@ -1,19 +1,21 @@
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '../../packages/shared/src/protocol'; // relative: Playwright's loader ignores the Vite alias (#1224)
 import { eventRuleInputs } from '../../src/config/weekly-event';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
-import { collectErrors } from '../visual/errors';
-import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { playFirstMatch } from '../support/first-match';
-import { signalingUrl, test } from './signaling';
+import { test } from './signaling';
+import { closeOpenedPages, openApp } from './online-player';
 
-const opened: BrowserContext[] = [];
-test.afterEach(async () => { await Promise.all(opened.splice(0).map(context => context.close())); });
+test.afterEach(closeOpenedPages);
 
 /** Capture the real peer hello without replacing WebSocket, RTC, app ports, or the server. */
-async function openApp(browser: Browser, name: string) {
-  const context = await browser.newContext({ locale: 'de-DE' }); opened.push(context);
-  const page = await context.newPage(), errors = collectErrors(page), messages: Record<string, unknown>[] = [];
+async function openEventApp(browser: Browser, name: string) {
+  const messages: Record<string, unknown>[] = [];
+  const side = await openApp(browser, name, 0, {}, 'dist', page => captureHello(page, messages));
+  await playFirstMatch(side.page);   // later PLAY presses open the play screen (#2160)
+  return { ...side, messages };
+}
+async function captureHello(page: Page, messages: Record<string, unknown>[]): Promise<void> {
   page.on('websocket', socket => socket.on('framereceived', frame => {
     try { messages.push(JSON.parse(String(frame.payload)) as Record<string, unknown>); } catch { /* non-JSON frames are irrelevant */ }
   }));
@@ -34,15 +36,6 @@ async function openApp(browser: Browser, name: string) {
       Reflect.apply(listen, this, args);
     };
   });
-  await page.goto(`/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(signalingUrl())}`);
-  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#ob-new')).toBeVisible();
-  await page.click('#ob-new'); await page.fill('#ob-name', name); await page.locator('#ob-color .chip').first().click(); await page.click('#ob-go');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#m-playbig')).toBeVisible();
-  await dismissFullscreenOffer(page);
-  await playFirstMatch(page);   // later PLAY presses open the play screen (#2160)
-  return { page, errors, messages };
 }
 async function eventEntry(page: Page): Promise<string> {
   await page.click('#m-playbig'); await page.click('#weekly-event-toggle');
@@ -55,7 +48,7 @@ async function lobby(page: Page): Promise<void> {
   await expect(page.locator('#ol-create')).toBeVisible();
 }
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
-async function assertRealEvent(a: Awaited<ReturnType<typeof openApp>>, b: Awaited<ReturnType<typeof openApp>>, name: string) {
+async function assertRealEvent(a: Awaited<ReturnType<typeof openEventApp>>, b: Awaited<ReturnType<typeof openEventApp>>, name: string) {
   const reply = a.messages.find(message => message.t === 'event-info');
   expect(reply).toBeDefined();
   expect(isWeeklyEventDescriptor(reply!.playlist)).toBe(true);
@@ -78,8 +71,8 @@ async function assertRealEvent(a: Awaited<ReturnType<typeof openApp>>, b: Awaite
 
 test('weekly event quick pair uses real capability/RTC and stays separate from a waiting Standard seeker', async ({ browser }) => {
   test.setTimeout(90_000);
-  const standard = await openApp(browser, 'Standard');
-  const a = await openApp(browser, 'Event A'), b = await openApp(browser, 'Event B');
+  const standard = await openEventApp(browser, 'Standard');
+  const a = await openEventApp(browser, 'Event A'), b = await openEventApp(browser, 'Event B');
   await standard.page.click('#m-playbig'); await standard.page.click('#oc-quick');
   const name = await eventEntry(a.page); await a.page.click('#weekly-event-quick');
   await expect(a.page.locator('#os-title')).toContainText(name);
@@ -94,7 +87,7 @@ test('weekly event quick pair uses real capability/RTC and stays separate from a
 
 test('weekly event code-room guest receives the locked canonical rules and event label before kickoff', async ({ browser }) => {
   test.setTimeout(90_000);
-  const a = await openApp(browser, 'Event Host'), b = await openApp(browser, 'Event Guest');
+  const a = await openEventApp(browser, 'Event Host'), b = await openEventApp(browser, 'Event Guest');
   const name = await eventEntry(a.page); await a.page.click('#weekly-event-host');
   await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await a.page.locator('#os-code').textContent())!;

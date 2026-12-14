@@ -1,12 +1,9 @@
-import { openCase as navigateCase } from './open-case';
+import { openCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { REQUIRED_CHROME_CASES } from './t5-contract';
 import { openVerifiedFrame } from './verified-frame';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-async function openCase(page: Page, id: string, extra = '') {
-  return navigateCase(page, id, { query: extra });
-}
 /** Pristine previews hold the whole atom case in one frame, so interaction specs find every specimen. */
 const pristine = '&verify=off&view=whole';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
@@ -38,7 +35,7 @@ test('pause: untrusted colors resolve through the palette at the sink (#1864)', 
 });
 
 test('pause: resume and settings emit their ports; leaving an offline match does not tell the other side', async ({ page }) => {
-  let frame = await openCase(page, 'pause-actions', pristine);
+  let frame = await openCase(page, 'pause-actions', { query: pristine });
   await frame.locator('#p-resume').click();
   await event(page, 'match.resume');
   await frame.locator('#p-settings').click();
@@ -48,12 +45,12 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await frame.locator('#p-main').click();
   await event(page, 'match.toMainMenu');
   await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);
-  frame = await openCase(page, 'pause-overview', pristine);
+  frame = await openCase(page, 'pause-overview', { query: pristine });
   await expect(frame.locator('#p-overview .pause-participant')).toHaveCount(2);
 });
 
 test('board hosts: the overlay board shares the card panel, places its X at the corner and keeps a title text (#1204)', async ({ page }) => {
-  const frame = await openCase(page, 'board-hosts', pristine);
+  const frame = await openCase(page, 'board-hosts', { query: pristine });
   const narrow = frame.locator('[data-board="narrow"] .board');
   await expect(narrow).toBeVisible();
   // One rule set for both hosts: the board paints like a menu card panel (.cardwrap) in the same frame.
@@ -79,30 +76,30 @@ test('board hosts: the overlay board shares the card panel, places its X at the 
 });
 
 test('pause: the board X resumes like Escape and leaves nothing (#1204)', async ({ page }) => {
-  const frame = await openCase(page, 'pause-actions', pristine);
+  const frame = await openCase(page, 'pause-actions', { query: pristine });
   await frame.locator('#p-close').click();
   await event(page, 'match.resume');
   await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
 });
 
 test('pause: giving up an online match tells the other side before the link goes', async ({ page }) => {
-  const frame = await openCase(page, 'pause-online', pristine);
+  const frame = await openCase(page, 'pause-online', { query: pristine });
   await frame.locator('#p-main').click();
   await event(page, 'online.leave');
   await event(page, 'match.toMainMenu');
 });
 
 test('tournament: start is disabled by an input conflict; abort and start emit their ports', async ({ page }) => {
-  let frame = await openCase(page, 'tournament-conflict', pristine);
+  let frame = await openCase(page, 'tournament-conflict', { query: pristine });
   await expect(frame.locator('#t-go')).toBeDisabled();
   await expect(frame.locator('#t-input-conflict')).not.toHaveText('');
-  frame = await openCase(page, 'tournament-running', pristine);
+  frame = await openCase(page, 'tournament-running', { query: pristine });
   await expect(frame.locator('#t-go')).toBeEnabled();
   await expect(frame.locator('.match.next')).toHaveCount(1);
   await frame.locator('#t-go').click();
   await event(page, 'match.newGame');
   // #1204 T7: Abbrechen in a running tournament asks first; Zurück closes the question and the tournament goes on.
-  frame = await openCase(page, 'tournament-running', pristine);
+  frame = await openCase(page, 'tournament-running', { query: pristine });
   await frame.locator('#t-abort').click();
   await expect(frame.locator('#t-abort-text')).toBeVisible();
   await expect(frame.locator('#t-abort-go')).toBeDisabled();
@@ -114,13 +111,13 @@ test('tournament: start is disabled by an input conflict; abort and start emit t
   await expect(frame.locator('#t-abort')).toBeFocused();
   await expect(page.locator('#events li', { hasText: 'tournament.leave' })).toHaveCount(0);
   // A finished tournament has nothing to lose: Hauptmenü leaves at once.
-  frame = await openCase(page, 'tournament-finished', pristine);
+  frame = await openCase(page, 'tournament-finished', { query: pristine });
   await frame.locator('#t-abort').click();
   await event(page, 'tournament.leave');
 });
 
 test('tournament: the board keeps the focus order of the overlay (Abbrechen, the device chips, Spiel starten)', async ({ page }) => {
-  const frame = await openCase(page, 'tournament-running', pristine);
+  const frame = await openCase(page, 'tournament-running', { query: pristine });
   // AC-2 (#1204): the footer start comes first in the DOM, so Tab still meets Abbrechen first and Spiel starten last.
   const order = await frame.locator('#tour').evaluate(root => [...root.querySelectorAll<HTMLElement>('button, [tabindex]')]
     .filter(el => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0 && el.getClientRects().length > 0)
@@ -132,7 +129,7 @@ test('tournament: the board keeps the focus order of the overlay (Abbrechen, the
 });
 
 test('tournament: a finished run offers a rematch that rebuilds the bracket', async ({ page }) => {
-  const frame = await openCase(page, 'tournament-finished', pristine);
+  const frame = await openCase(page, 'tournament-finished', { query: pristine });
   await expect(frame.locator('.podium .pod')).toHaveCount(3);
   await expect(frame.locator('#t-go')).toBeEnabled();
   await frame.locator('#t-go').click();
@@ -141,7 +138,7 @@ test('tournament: a finished run offers a rematch that rebuilds the bracket', as
 });
 
 test('tilt HUD: the permission prompt is hidden until needed and emits the request', async ({ page }) => {
-  const frame = await openCase(page, 'tilt-hud', pristine);
+  const frame = await openCase(page, 'tilt-hud', { query: pristine });
   await expect(frame.locator('#tiltperm')).toBeVisible();
   await frame.locator('#tiltperm').click();
   await event(page, 'tilt.request');
@@ -150,27 +147,27 @@ test('tilt HUD: the permission prompt is hidden until needed and emits the reque
 });
 
 test('game over: each button emits its port and the awards show a streak card', async ({ page }) => {
-  let frame = await openCase(page, 'game-over-buttons', pristine);
+  let frame = await openCase(page, 'game-over-buttons', { query: pristine });
   await frame.locator('#go-new').click();
   await event(page, 'round.new');
   await frame.locator('#go-exit').click();
   await event(page, 'match.exitToMenu');
-  frame = await openCase(page, 'game-over-awards', pristine);
+  frame = await openCase(page, 'game-over-awards', { query: pristine });
   await expect(frame.locator('.award')).toHaveCount(2);
   await expect(frame.locator('.award .streak').first()).toBeVisible();
 });
 
 test('navigation leave: stay and leave resolve the pending decision', async ({ page }) => {
-  let frame = await openCase(page, 'navigation-leave', pristine);
+  let frame = await openCase(page, 'navigation-leave', { query: pristine });
   await frame.locator('#navigation-stay').click();
   await event(page, 'navigation.answer: false');
-  frame = await openCase(page, 'navigation-leave', pristine);
+  frame = await openCase(page, 'navigation-leave', { query: pristine });
   await frame.locator('#navigation-confirm-leave').click();
   await event(page, 'navigation.answer: true');
 });
 
 test('navigation leave: a tap outside the dialog stays (closedby any)', async ({ page }) => {
-  const frame = await openCase(page, 'navigation-leave', pristine);
+  const frame = await openCase(page, 'navigation-leave', { query: pristine });
   const box = (await frame.locator('#navigation-leave').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y - 12);
   await event(page, 'navigation.answer: false');
@@ -178,20 +175,20 @@ test('navigation leave: a tap outside the dialog stays (closedby any)', async ({
 });
 
 test('menu button: one real button switches its glyph with the in-match and close classes', async ({ page }) => {
-  const frame = await openCase(page, 'menu-button', '&view=whole');
+  const frame = await openCase(page, 'menu-button', { query: '&view=whole' });
   await expect(page.locator('#expectations li[data-state="close"]')).toHaveAttribute('data-status', 'pass');
   await expect(frame.locator('#menubtn')).toHaveCount(1);
 });
 
 test('online AFK: the live region holds words only; the ticking count is silent', async ({ page }) => {
-  const frame = await openCase(page, 'online-afk-warning', pristine);
+  const frame = await openCase(page, 'online-afk-warning', { query: pristine });
   await expect(frame.locator('#op-afk-text')).toHaveAttribute('role', 'status');
   await expect(frame.locator('#op-afk-count')).toHaveAttribute('aria-hidden', 'true');
 });
 
 test('canvas: every daytime, season and face is a distinct real render', async ({ page }) => {
   for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', REQUIRED_CHROME_CASES['canvas-daytimes']], ['canvas-seasons', 'data-season', REQUIRED_CHROME_CASES['canvas-seasons']], ['canvas-faces', 'data-face', REQUIRED_CHROME_CASES['canvas-faces']]] as const) {
-    const frame = await openCase(page, id, pristine);
+    const frame = await openCase(page, id, { query: pristine });
     const prints = new Map<string, number>();
     for (const member of ids) {
       const { hash, ink } = await fingerprint(frame, `canvas[${attr}="${member}"]`);

@@ -4,14 +4,14 @@ import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { openPlay } from './menu-entry';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
+import { collectPageErrors } from '../support/page-errors';
 
 /**
  * The search pill (#1719) takes a real touch tap: `input/pointer.ts` cancels touchstart/touchend outside its UI areas, so a
  * control outside them never gets a click. Both phones (Pixel 5, iPhone 13) tap Cancel in a bot match and on the home screen.
  * No pixels: behaviour only, on the real app with a held signalling socket (the search stays waiting).
  */
-async function searchThenBot(page: Page, errors: string[]): Promise<void> {
-  page.on('pageerror', error => errors.push(error.message));
+async function searchThenBot(page: Page): Promise<void> {
   await seedPage(page, { preset: PRESETS.player });
   await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
   await page.routeWebSocket(/.*/, () => {});
@@ -28,8 +28,8 @@ async function searchThenBot(page: Page, errors: string[]): Promise<void> {
 }
 
 test('search pill: a tap on Cancel ends the search in a bot match @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  await searchThenBot(page, errors);
+  const errors = collectPageErrors(page);
+  await searchThenBot(page);
   await page.locator('#oq-cancel').tap();
   await expect(page.locator('#online-quick-bar')).toBeHidden();
   // The bot match goes on: the tap reached the pill, not the court or the menu.
@@ -38,8 +38,8 @@ test('search pill: a tap on Cancel ends the search in a bot match @mobile', asyn
 });
 
 test('search pill: a tap on Cancel ends the search on the home screen @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  await searchThenBot(page, errors);
+  const errors = collectPageErrors(page);
+  await searchThenBot(page);
   await page.locator('#menubtn').tap();
   await expect(page.locator('#m-pause')).toBeVisible();
   await page.locator('#p-main').tap();
