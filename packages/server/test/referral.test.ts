@@ -126,8 +126,12 @@ describe('1806 the invitation of a code', () => {
     expect(await r.store.referrals.invitation(deletingCode, null, r.now())).toEqual({ name: null, gold: 350 });
   });
   it('is null for an unknown, malformed or retired code', async () => {
-    const r = await rig(), inviter = await r.account(), code = await r.store.referrals.code(inviter.accountId);
-    for (const c of ['ZZZZZZZZ', 'abc', code.toLowerCase(), '']) expect(await r.store.referrals.invitation(c, null, r.now()), c).toBeNull();
+    // #2500: a digits-only code is the same in either case; the generator can mint one, so the test fixes the codes.
+    const codes = ['23456789', 'ABCD2345'], newCode = (): string => codes.shift()!;
+    const r = await rig({ referral: { config: DEFAULT_REFERRAL_CONFIG, newCode }, economyLive: true }), inviter = await r.account(), code = await r.store.referrals.code(inviter.accountId);
+    const lettered = await r.store.referrals.code((await r.account()).accountId);
+    expect(await r.store.referrals.invitation(lettered, null, r.now())).not.toBeNull();
+    for (const c of ['ZZZZZZZZ', 'abc', lettered.toLowerCase(), '']) expect(await r.store.referrals.invitation(c, null, r.now()), c).toBeNull();
     await r.deleteAccount(inviter.accountId);
     expect(await r.store.referrals.invitation(code, null, r.now())).toBeNull();
   });
