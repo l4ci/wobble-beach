@@ -40,7 +40,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   const host = {
     env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
     canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5, bindings: () => DEFAULT_BINDINGS,
-    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
+    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
@@ -48,7 +48,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
-    api, host, emit, cfg, byId, sceneFxAt: host.sceneFxAt, sample: () => api.sample()[0],
+    api, host, emit, cfg, byId, sceneClick: host.sceneClick, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
     setPhase: (value: string) => { phase = value; api.poll(); },
@@ -131,11 +131,11 @@ describe('input runtime', () => {
     t.emit('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 600, clientY: 400, button: 0,
       target: { closest: (selector: string) => selector.includes(area) ? {} : null },
     });
-    expect(t.sceneFxAt).not.toHaveBeenCalled();
+    expect(t.sceneClick).not.toHaveBeenCalled();
     t.menu(true);
     t.pointer('pointerdown', 2, 600, 400);
-    expect(t.sceneFxAt).toHaveBeenCalledTimes(1);
-    expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, true, 'touch');
+    expect(t.sceneClick).toHaveBeenCalledTimes(1);
+    expect(t.sceneClick).toHaveBeenLastCalledWith(600, 400, { ground: true, pointerType: 'touch', menu: true });
   });
 
   it('keeps toolbar activation native without restarting or jumping', () => {
@@ -155,7 +155,7 @@ describe('input runtime', () => {
     t.emit('touchend', { target, preventDefault });
     t.emit('pointerdown', { target, preventDefault, pointerType: 'touch', pointerId: 3, clientX: 700, clientY: 30, button: 0 });
     expect(preventDefault).not.toHaveBeenCalled();
-    expect(t.sceneFxAt).not.toHaveBeenCalled();
+    expect(t.sceneClick).not.toHaveBeenCalled();
     expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
   });
 
@@ -174,15 +174,15 @@ describe('input runtime', () => {
     const t = setup(['mouse', 'touch']);
     t.cfg.jump = 'button';   // right-half tap jumps only with a jump button (#345)
     t.pointer('pointerdown', 1, 600, 400);
-    expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, false, 'touch');
+    expect(t.sceneClick).toHaveBeenLastCalledWith(600, 400, { ground: false, pointerType: 'touch' });
     expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
     t.pointer('pointercancel', 1, 600, 400);
     expect(t.sample().jump).toBe(false);
     t.pointer('pointerdown', 2, 300, 200, 'mouse');
-    expect(t.sceneFxAt).toHaveBeenLastCalledWith(300, 200, false, 'mouse');
-    const calls = (t.sceneFxAt as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect(t.sceneClick).toHaveBeenLastCalledWith(300, 200, { ground: false, pointerType: 'mouse' });
+    const calls = (t.sceneClick as ReturnType<typeof vi.fn>).mock.calls.length;
     t.pointer('pointerdown', 3, 300, 200, 'mouse', 2);
-    expect(t.sceneFxAt).toHaveBeenCalledTimes(calls);
+    expect(t.sceneClick).toHaveBeenCalledTimes(calls);
     // The right button opens the reaction menu (maintainer ruling on #769): it is no longer a jump.
     expect(t.sample().jump).toBe(false);
     expect(t.api.reactions[0].held).toBe(true);
@@ -195,7 +195,7 @@ describe('input runtime', () => {
     const t = setup(['mouse'], { left: 120, top: 70, width: 800, height: 600 });
     t.pointer('pointerdown', 1, 441, 270, 'mouse');
     expect(t.sample().dragX).toBe(321);
-    expect(t.host.sceneClick).toHaveBeenCalledWith(321, 200);
+    expect(t.host.sceneClick).toHaveBeenCalledWith(321, 200, expect.objectContaining({ pointerType: 'mouse' }));
     t.pointer('pointermove', 1, 520, 370, 'mouse');
     expect(t.sample().dragX).toBe(400);
     expect(t.api.look).toEqual({ x: 400, y: 300 });
@@ -206,7 +206,7 @@ describe('input runtime', () => {
     setFit(400, 600, 1);
     t.pointer('pointerdown', 1, 224, 360, 'mouse');
     expect(t.sample().dragX).toBe(400);
-    expect(t.host.sceneClick).toHaveBeenCalledWith(200, 300);
+    expect(t.host.sceneClick).toHaveBeenCalledWith(200, 300, expect.objectContaining({ pointerType: 'mouse' }));
     t.pointer('pointermove', 1, 224, 360, 'mouse');
     expect(t.api.look).toEqual({ x: 400, y: 300 });
   });

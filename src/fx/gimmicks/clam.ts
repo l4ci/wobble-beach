@@ -1,3 +1,4 @@
+import { crabClack } from '../../audio/sfx';
 import { sandPoint } from '../shells';
 import type { GimmickDef } from './types';
 
@@ -9,5 +10,10 @@ export const clam = {
   advance: g => {
     if (g.opening > 0 && ++g.opening >= CLAM_REACTION_TICKS) g.opening = 0;
     if (g.t > 60 * 50) g.done = true;
+  },
+  onClick: (g, c) => {
+    if (!c.near(g.x, g.y - 6, 24 + c.pad)) return false;
+    if (!g.opening) { g.opening = 1; g.pearl = c.rng.next() < .25; crabClack(); }
+    return true;
   },
 } satisfies GimmickDef<'clam'>;
