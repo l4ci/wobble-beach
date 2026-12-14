@@ -3,7 +3,8 @@ import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CANONICAL_VERSION, ONLINE_LEVEL } from '@wobble/shared/match';
 import { RANKED_RULES, ROUTES, parseClientMsg, parseServerMsg, type ServerMsg } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { authDeps, hash, joinBody, joinUrl, login, DECLARED, type Account } from './match-http';
 
 // The ranked queue (#1330): a pass proves the account over HTTP, the signal socket pairs two passes and issues one ranked ticket.
@@ -19,7 +20,7 @@ async function setup(matches: Partial<NonNullable<AppDeps['matches']>> | null = 
   let now = 10_000_000, n = 0;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, ...(matches === null ? {} : { matches: { enabled: true, newId: () => `ranked-ticket-${++n}`, sweepMs: 0, ...matches } }) } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, ...(matches === null ? {} : { matches: { enabled: true, newId: () => `ranked-ticket-${++n}`, sweepMs: 0, ...matches } }) } as AppDeps);
   await app.ready();
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });

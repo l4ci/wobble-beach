@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LEADERBOARD_TOP, PUBLIC_ID_PATTERN, RATING_PROVISIONAL_GAMES, ROUTES, isLeaderboardReply, type LeaderboardReply } from '@wobble/shared';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import type { MemoryRatings, RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
 import { DEFAULT_LEADERBOARD_CONFIG, loadLeaderboardConfig, type LeaderboardConfig } from '../src/config';
@@ -33,7 +34,7 @@ describe('1333 GET /leaderboard', () => {
   it('AC-2 answers a signed-in caller with no e-mail, account id or profile id anywhere; no-store; guests get 401', async () => {
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore);
-    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    const app = await testApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const idOf = async (headers: Record<string, string>) => (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers })).json<{ accountId: string }>().accountId;
@@ -77,7 +78,7 @@ describe('2322 GET /leaderboard without an account', () => {
     let now = 1_000_000;
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore, () => now);
-    const app = await buildApp({ store, ...auth.deps, leaderboard: { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 1 } } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, leaderboard: { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 1 } } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const ids: string[] = [];
@@ -153,7 +154,7 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
     let now = 1_000_000;
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore, () => now);
-    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    const app = await testApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const seats = new Map<string, { headers: Record<string, string>; id: string }>();

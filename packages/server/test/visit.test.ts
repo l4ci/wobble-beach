@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
+import { testApp } from './test-app';
 import { memoryVisitStore, type VisitStore, type MemoryVisitStore } from '../src/visit-store';
 
 const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
@@ -12,8 +11,8 @@ afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); }
 async function make(over: { store?: VisitStore; cloudReady?: () => boolean; requestLog?: (l: string) => void; queueLimit?: number } = {}) {
   clock = T0;
   const store = over.store ?? memoryVisitStore();
-  const app = await buildApp({
-    store: memoryStore(), hashSecret: s => s, newSecret: () => 's', now: () => clock,
+  const app = await testApp({
+    hashSecret: s => s, newSecret: () => 's', now: () => clock,
     visits: { store, flushEveryMs: 60_000, rollUpEveryMs: 1_000_000_000, waitMs: 50, ...(over.queueLimit ? { queueLimit: over.queueLimit } : {}) },
     ...(over.cloudReady ? { cloudReady: over.cloudReady } : {}), ...(over.requestLog ? { requestLog: over.requestLog } : {}),
   });

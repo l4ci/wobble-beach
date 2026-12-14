@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
 import { normalizeCollection, type AccountCollection } from '@wobble/shared';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { accountHarness } from './account-saves-contract';
 
@@ -19,7 +19,7 @@ export function saveVersionContract(name:string,make:()=>Promise<Awaited<ReturnT
  contractSuite(`${name} save upgrade preservation`,()=>{
   it('migrates stored guest data without stamps/revision changes and blocks repeated old writers across account selection',async()=>{
    const f=await make();const {store,device,proof}=f;
-   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',now:proof.now,auth:{store:f.auth,policy:loadAuthPolicy({})}});
+   const app=await testApp({store,hashSecret:s=>s,newSecret:()=>'',now:proof.now,auth:{store:f.auth,policy:loadAuthPolicy({})}});
    const headers={authorization:'Bearer device-one',origin:'https://wobble-beach.gg',cookie:'wobble_session=session-one','x-csrf-token':'csrf'};
    try {
     // Direct store insert models trusted data persisted before cutover.

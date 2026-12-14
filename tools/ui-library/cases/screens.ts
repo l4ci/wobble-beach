@@ -171,9 +171,10 @@ const homeCases: LibraryCase[] = [
      [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
     ], true),
-  home('home-news-account', 'Home · account news count', 'Only the newest post is on or after the previous visit day. The badge shows the account count.',
-    { account: 'signed-in', previousVisit: `${NEWS[NEWS.length - 1].date}T23:59:59Z` }, [
-      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: '1' },
+  // #2499: the previous visit is the newest post's day, so the account count is the posts of that day; counted from the dates, not by unreadCount, and never all posts.
+  home('home-news-account', 'Home · account news count', 'Only the posts of the newest day are on or after the previous visit day. The badge shows the account count.',
+    { account: 'signed-in', previousVisit: `${NEWEST_NEWS.date}T23:59:59Z` }, [
+      { state: 'news-account-count', selector: '#m-news-badge:not([hidden])', text: String(NEWS.filter(e => e.date === NEWEST_NEWS.date).length) },
     ], true),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, [

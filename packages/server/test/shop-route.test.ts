@@ -2,7 +2,8 @@ import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CATALOGUE_VERSION } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { memoryLedgerStore } from '../src/ledger';
 import { authDeps, login, type Account } from './match-http';
 import { CAP, CAP_PRICE, SANTA, SANTA_PARTS, SUMMER, WINTER, WITCH, setPriceOf } from './shop-contract';
@@ -15,7 +16,7 @@ const PURCHASES = ROUTES.shopPurchase.path;
 async function setup(enabled = true, limits: { purchasesPerMinute?: number } = {}, now = SUMMER) {
   const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => now, ledger);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, shop: limits } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled, sweepMs: 0, shop: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, payload: unknown) => app.inject({ method: 'POST', url: PURCHASES, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const account = async (name: string): Promise<Account & { id: string }> => {

@@ -5,6 +5,7 @@ import type { FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { describe, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { memoryStore } from '../src/memory-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { memoryVisitStore, type MemoryVisitStore } from '../src/visit-store';
@@ -21,7 +22,7 @@ describe('1506 one injected server clock', () => {
     const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', now: () => time,
       auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_IP: '100', AUTH_SESSION_PER_SESSION: '100' }) },
       signal: { idleMs: IDLE_MS }, visits: { store: visits, flushEveryMs: 60_000, rollUpEveryMs: 1_000_000_000, waitMs: 50 } };
-    const app = await buildApp(deps);
+    const app = await testApp(deps);
     try {
       // An admin session, minted at the injected time.
       const redeem = async (accountId: string | null) => {
@@ -72,7 +73,7 @@ describe('1506 one injected server clock', () => {
   it('#1672 the match sweep reads AppDeps.now, also without auth deps', async () => {
     const store = memoryStore(), swept: number[] = [];
     store.matches.settleDue = async (at: number) => { swept.push(at); return 0; };
-    const app = await buildApp({ store, hashSecret: hash, newSecret: () => 'unused', now: () => T0, matches: { enabled: true, sweepMs: 5 } });
+    const app = await testApp({ store, newSecret: () => 'unused', now: () => T0, matches: { enabled: true, sweepMs: 5 } });
     try {
       await new Promise(resolve => { setTimeout(resolve, 40); });
     } finally {

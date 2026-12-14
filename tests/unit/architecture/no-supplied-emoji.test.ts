@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { SRC, sourceFiles } from '../../support/source-files';
 
 // #1107: the game supplies no emoji. Icons are drawings (src/render/icons); player-typed names may still hold emoji,
 // but no text the game itself writes does. This scans every text source in src/ for emoji graphemes.
-const SRC = join(process.cwd(), 'src');
 const TEXT = /\.(ts|css|html|json|svg|md|txt)$/;
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : TEXT.test(p) ? [p] : [];
-});
 
 /** Pictographs, flag letters and keycaps. ◀ and ▶ without VS16 are text arrows (touch-stick CSS, dev contact sheet), not emoji. */
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u;
@@ -22,7 +18,7 @@ const emojiIn = (line: string): string[] => [...segmenter.segment(line)].map(s =
 const LEGACY_DECODE = { file: 'data/countries.ts', line: /^const LEGACY_FLAG_EMOJI: /, };
 
 function findings(): string[] {
-  return files(SRC).flatMap(path => {
+  return sourceFiles(SRC, TEXT).flatMap(path => {
     const rel = relative(SRC, path).split('\\').join('/');
     return readFileSync(path, 'utf8').split('\n').flatMap((line, i) => {
       if (rel === LEGACY_DECODE.file && LEGACY_DECODE.line.test(line)) return [];

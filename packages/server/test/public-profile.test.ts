@@ -2,7 +2,8 @@ import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES, isPublicId, isPublicProfile, routePath, type LeaderboardReply, type PublicProfile } from '@wobble/shared';
 import { ECONOMY_VERSION, levelFor, newProfileStats } from '@wobble/shared/match';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { memoryLedgerStore, type LedgerEntry } from '../src/ledger';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -29,7 +30,7 @@ describe('2325 GET /profiles/:publicId', () => {
     let storeReads = 0;
     const read = store.publicProfiles.read.bind(store.publicProfiles);
     store.publicProfiles.read = id => { storeReads++; return read(id); };
-    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    const app = await testApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const ids: Record<string, string> = {}, headers: Record<string, Record<string, string>> = {};

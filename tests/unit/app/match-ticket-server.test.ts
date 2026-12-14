@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CANONICAL_VERSION } from '@wobble/shared/match';
 import { ROUTES, routePath, type MatchCheckpoint, type MatchTicket } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../../../packages/server/src/app';
+import { testApp } from '../../../packages/server/test/test-app';
 import { DECLARED, authDeps, checksumOf, fixtureOf, login, origin, request, type Account } from '../../../packages/server/test/match-http';
 import { decodeFrames } from '../../fixtures/conformance/conformance';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -47,7 +48,7 @@ async function rig() {
   let now = 10_000_000;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => fx.seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const seat = async (name: string) => {
     const a = await login(app, store, auth.token, name);

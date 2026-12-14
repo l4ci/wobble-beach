@@ -1,14 +1,10 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS, loadLimits, loadPort, loadSignalBuildIds, type Limits } from '../src/config';
-import { memoryStore } from '../src/memory-store';
 
 async function app(limits?: Partial<Limits>) {
   let n = 0;
-  return await buildApp({
-    store: memoryStore(),
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
+  return await testApp({
     newSecret: () => `secret-${++n}`,
     limits: { ...DEFAULT_LIMITS, ...limits },
   });

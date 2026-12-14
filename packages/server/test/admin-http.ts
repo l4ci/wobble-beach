@@ -1,6 +1,6 @@
 import { memoryWorld } from '../src/memory-world';
 import { createHash } from 'node:crypto';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { memoryVisitStore } from '../src/visit-store';
 import { loadAuthPolicy } from '../src/auth-config';
 
@@ -9,8 +9,8 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export async function adminFixture(start: number) {
   let time = start;
   const { store, auth } = memoryWorld(() => time), visits = memoryVisitStore();
-  const app = await buildApp({
-    store, hashSecret: hash, newSecret: () => 'unused', cloudReady: () => true, visits: { store: visits }, now: () => time,
+  const app = await testApp({
+    store, newSecret: () => 'unused', cloudReady: () => true, visits: { store: visits }, now: () => time,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_PER_IP: '100', AUTH_SESSION_PER_SESSION: '100' }) },
   });
   async function signIn(email: string, admin = false) {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clientKey, parseTrustProxy } from '../src/client-ip';
-import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS } from '../src/config';
 
 // GET /preview is anonymous, answers 200 and is budgeted per client address alone.
@@ -36,7 +35,7 @@ describe('parseTrustProxy', () => {
 });
 
 describe('per-IP budgets behind a proxy', () => {
-  const make = (trustProxy: string[]) => buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x', turn: { urls: [], secret: '' }, trustProxy });
+  const make = (trustProxy: string[]) => testApp({ hashSecret: s => s, newSecret: () => 'x', turn: { urls: [], secret: '' }, trustProxy });
   const probe = (app: Awaited<ReturnType<typeof make>>, remoteAddress: string, xff?: string) =>
     app.inject({ method: 'GET', url: '/preview', remoteAddress, ...(xff ? { headers: { 'x-forwarded-for': xff } } : {}) });
 

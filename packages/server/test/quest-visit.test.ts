@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { authDeps, login, type Account } from './match-http';
 import { ZONE, profileBody, questClient, statsBody } from './quest-fixtures';
 import { activateQuests } from '../../../src/profile/quest-model';
@@ -24,7 +25,7 @@ async function setup() {
   let now = MONDAY;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const a = await login(app, store, auth.token, 'quest-visit');
   const id = ((await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json() as { accountId: string }).accountId;

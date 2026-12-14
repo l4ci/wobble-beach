@@ -4,7 +4,7 @@ import { GROUND, TICK_HZ, W } from '../config/constants';
 import { formatSeconds } from '../config/display-format';
 import { catchUpFactor, rallyFactor } from '../sim/side';
 import type { GameMode } from '../config/rules';
-import type { HudState, ZoomFx } from '../game/hud-state';
+import type { HudState, ZoomFx } from '../config/hud-state';
 import { t } from '../i18n';
 import { participantLabel, showLocalIdentity, type Participant, type ParticipantLabel } from '../profile/participant-label';
 import { labelMark, markHeld } from './participant-marks';

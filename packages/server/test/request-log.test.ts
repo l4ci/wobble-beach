@@ -1,7 +1,7 @@
 import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { createAccountRequests } from '../../../src/app/account-request';
 
@@ -15,8 +15,8 @@ async function fixture() {
   const lines: string[] = [];
   const mails: { email: string; token: string }[] = [];
   const { store, auth } = memoryWorld();
-  const app = await buildApp({
-    store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), requestLog: l => lines.push(l),
+  const app = await testApp({
+    store, newSecret: () => randomBytes(32).toString('base64url'), requestLog: l => lines.push(l),
     auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendLogin(email, link) { mails.push({ email, token: decodeURIComponent(link.split('=')[1]!.split('&')[0]!) }); } } },
   });
   const login = async (email: string) => {

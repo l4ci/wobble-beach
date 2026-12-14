@@ -2,6 +2,7 @@ import { memoryWorld } from '../../../packages/server/src/memory-world';
 import { afterEach } from 'vitest';
 import { ROUTES, routePath, type MatchTicket } from '@wobble/shared/protocol';
 import { buildApp, type AppDeps } from '../../../packages/server/src/app';
+import { testApp } from '../../../packages/server/test/test-app';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
 import { DECLARED, authDeps, fixtureOf, login, matchMs, origin, request, submissionOf, type Account } from '../../../packages/server/test/match-http';
 import { heldAccount } from '../../../packages/server/test/economy-rig';
@@ -59,7 +60,7 @@ export async function economyRig(opts: { economyLive: boolean; matches?: boolean
   // Live is the env AND an open epoch (#1347 T1): the boot opens it before any account exists, so every profile reads fresh.
   // `openLater`: the caller opens it (`store.cutover.open`) once its saves are stored, as the production switch did (#1549).
   if (opts.economyLive && !opts.openLater) await store.cutover.open(now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: opts.matches ?? true, newSeed: () => fixtureOf('bot-hard-win').seed, sweepMs: 0 } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: opts.matches ?? true, newSeed: () => fixtureOf('bot-hard-win').seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const account = (name: string, ...ids: string[]): Promise<Held> => heldAccount(app, store, auth.token, name, ids, now);
   const client = (a: Held, f: typeof fetch = fetchVia(app, a)): TicketClient =>

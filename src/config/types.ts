@@ -1,11 +1,18 @@
 import type { BallId } from './balls';
-import type { ColorName } from '../data/colors';
+import type { ColorName } from './color-names';
 import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
-import type { InputPreferences } from '../profile/input-selection';
 import type { Bindings } from './bindings';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
+export type InputDevice = Exclude<Device, 'auto'>;
+export interface InputPreferences {
+  version: 0 | 1 | 2;
+  choices: Record<string, InputDevice[]>;
+  /** Local recovery journal; never a cloud document or a source for a deleted identity. */
+  recovery: Record<string, InputDevice[]>;
+  deleted: string[];
+}
 export type TouchJump = 'button' | 'stick';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;
