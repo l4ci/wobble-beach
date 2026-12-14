@@ -12,7 +12,7 @@ const MENUS = [
   { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
   { name: 'Settings', button: '#settings-button', id: 'm-settings', path: '/settings', back: '#m-settings-back' },
 ];
-const camera = (page: Page) => page.evaluate(() => structuredClone(window.__wbDebug!.core!.host.S.camera));
+const camera = (page: Page) => page.evaluate(() => structuredClone(window.__wbDebug!.session().camera));
 async function settle(page: Page) {
   await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);

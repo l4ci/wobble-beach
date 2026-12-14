@@ -1,6 +1,6 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it } from 'vitest';
-import { createDebugApi } from '../../../src/app/debug-hook';
+import { coreDebugMembers, createDebugApi } from '../../../src/app/debug-hook';
 import { createDebugSession } from '../../../src/app/debug-session';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -20,6 +20,29 @@ describe('debug.install', () => {
     expect(S.faces.map(f => [f.kind, f.framesLeft])).toEqual([['smash', -1], ['lost', -1]]);
     t.__wbDebug!.setSkins([{ id: 'plain', parts: [] }, { id: 'bumps', parts: ['cap'] }]);
     expect(S.skins).toEqual([{ id: 'plain', parts: [] }, { id: 'bumps', parts: ['cap'] }]);
+  });
+  it('names the live session; the attached hook carries named core members, never the core', async () => {
+    const t = {} as Window, S = session(), debug = createDebugSession('?wbdebug=1');
+    const saved: string[] = [], recorded: number[] = [], questCalls: string[] = [];
+    const repo = (name: string) => ({ saveStats: async (id: string) => { saved.push(`${name}:${id}`); return { ok: true } as const; } });
+    const core = {
+      host: { repo: repo('guest') },
+      profiles: { recordProfileGame: (winIdx: number) => { recorded.push(winIdx); } },
+      quests: { quests: { replace: () => { questCalls.push('replace'); }, activate: async (id: string) => { questCalls.push(`activate:${id}`); }, claim: async (id: string, instanceId: string) => { questCalls.push(`claim:${id}:${instanceId}`); return 5; } } },
+    };
+    debug.install(createDebugApi(S), t);
+    debug.attach(coreDebugMembers(core));
+    const api = t.__wbDebug!;
+    expect(api.session()).toBe(S);
+    expect(api).not.toHaveProperty('core');
+    // Members read the core on each call: a repository swapped after install is the one that saves.
+    core.host.repo = repo('account');
+    await api.saveStats!('p1', S.stats.p1!);
+    api.recordProfileGame!(1, S.match.stats);
+    api.quests!.replace();
+    await api.quests!.activate('p1', false);
+    expect(await api.quests!.claim('p1', 'q1')).toBe(5);
+    expect({ saved, recorded, questCalls }).toEqual({ saved: ['account:p1'], recorded: [1], questCalls: ['replace', 'activate:p1', 'claim:p1:q1'] });
   });
 });
 
