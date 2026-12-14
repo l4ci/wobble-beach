@@ -17,7 +17,7 @@ function record(kind: FaceKind, combo?: MouthCombo): string[] {
     set: () => true,
   }) as unknown as CanvasRenderingContext2D;
   const f: PartFrame = { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing: 1 };
-  drawFace(ctx, f, kind, 0, undefined, combo);
+  drawFace(ctx, f, kind, undefined, combo);
   return calls;
 }
 

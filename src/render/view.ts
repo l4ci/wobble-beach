@@ -1,6 +1,10 @@
 import { H, VIEW_ZOOM_MIN, VIEW_ZOOM_MIN_COURT_PX, W } from '../config/constants';
 
 export interface View { s: number; ox: number; oy: number; x0: number; y0: number; x1: number; y1: number; dpr: number }
+/** World units of `view` onto the canvas bitmap (CSS px times DPR). */
+export function setViewTransform(ctx: CanvasRenderingContext2D, view: View): void {
+  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
+}
 /** Camera data (focus in world, zoom, screen anchor as a fraction 0..1); same shape as `game/camera` (render imports no game). */
 export interface CameraView { x: number; y: number; zoom: number; ax: number; ay: number }
 

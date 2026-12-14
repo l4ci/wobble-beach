@@ -73,7 +73,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   if (part && swing) frames[part.anchor].swing = { a: frames[part.anchor].facing * SWING_FULL.a, b: frames[part.anchor].facing * SWING_FULL.b };
   const headShape = part?.headShape ?? HEAD_SHAPES[shapeId];
   drawFigure(ctx, { g, x: 0, y: 0, palette, frames,
-    skin: { headShape, parts: part ? [part] : [], eyes: item ? eyesForItem(item.id) : undefined }, face: kind, idx,
+    skin: { headShape, parts: part ? [part] : [], eyes: item ? eyesForItem(item.id) : undefined }, face: kind,
     bodyStyle: { kind: 'flat', space: 'body' } });
   if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();
@@ -220,7 +220,7 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
       c.translate(150, 260); c.scale(g.sx * g.shr, g.sy * g.shr);
       buildBodyPath(c, g, HEAD_SHAPES[shape]); c.fillStyle = '#000'; c.fill();
     });
-    const face = exemptFace ? null : worldRaster(ctx, c => drawFace(c, frames['eye-line'], 'neutral', idx));
+    const face = exemptFace ? null : worldRaster(ctx, c => drawFace(c, frames['eye-line'], 'neutral'));
     for (const it of items) {
       const part = partForItem(it.id), anchor = part?.anchor ?? 'eye-line';
       const raster = worldRaster(ctx, c => drawProduct(c, it, frames[anchor], 'neutral', scene));

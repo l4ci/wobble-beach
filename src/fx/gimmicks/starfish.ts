@@ -10,4 +10,9 @@ export const starfish = {
     if (g.turn > 0 && ++g.turn >= STARFISH_TURN_TICKS) { g.angle = (g.angle + Math.PI / 2) % (Math.PI * 2); g.turn = 0; }
     if (g.t > 60 * 50) g.done = true;
   },
+  onClick: (g, c) => {
+    if (!c.near(g.x, g.y, 25 + c.pad)) return false;
+    if (!g.turn) g.turn = 1;
+    return true;
+  },
 } satisfies GimmickDef<'starfish'>;

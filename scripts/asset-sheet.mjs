@@ -4,8 +4,7 @@
 // Extreme face coverage and body contact are warnings.
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { bootAssetBrowser } from './asset-boot.mjs';
 import { writeSheetResult } from './asset-sheet-report.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,12 +15,10 @@ const partId = args[0];
 if (!partId) { console.error('Usage: pnpm asset:sheet <part-id> [--out file.png]'); process.exit(2); }
 const outFile = resolve(out ?? `tmp/asset-sheets/${partId}.png`);
 
-const server = await createServer({ root, configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const { browser, origin, close } = await bootAssetBrowser({ root });
 let code = 0;
-const browser = await chromium.launch();
 try {
-  await server.listen();
-  const url = `http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`;
+  const url = `${origin}/scripts/asset-sheet.html`;
   const page = await browser.newPage();
   page.on('pageerror', (e) => { console.error(`Page error: ${e.message}`); code = 1; });
   await page.goto(url);
@@ -29,7 +26,6 @@ try {
   const r = await page.evaluate((id) => window.__sheet(id), partId);
   code = Math.max(code, writeSheetResult(r, outFile));
 } finally {
-  await browser.close();
-  await server.close();
+  await close();
 }
 process.exit(code);

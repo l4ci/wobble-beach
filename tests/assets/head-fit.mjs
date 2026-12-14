@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 export async function measureHeadFit(page, options = {}) {
   return page.evaluate(async options => {
@@ -56,7 +55,7 @@ export async function measureHeadFit(page, options = {}) {
             face.moveTo(x + rx, 0); face.ellipse(x, 0, rx, ry, 0, 0, Math.PI * 2);
           }
           face.clip(); face.setTransform(S, 0, 0, S, X, Y);
-          drawFace(face, frames['eye-line'], kind, idx, eyes ? resolveSkin({ id: shape.id, parts: [eyes] }).eyes : undefined);
+          drawFace(face, frames['eye-line'], kind, eyes ? resolveSkin({ id: shape.id, parts: [eyes] }).eyes : undefined);
           const eyePixels = pixels(face); face.restore(); let hidden = 0, overlapAt;
           for (let n = 3; n < ink.length; n += 4) if (ink[n] > 127 && eyePixels[n] > 127) {
             hidden++;
@@ -154,14 +153,10 @@ export async function measureHeadPixels(page) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const server = await createServer({ configFile: false, logLevel: 'error', server: {
-    host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false, watch: null,
-  }, optimizeDeps: { noDiscovery: true, entries: [] } });
-  await server.listen();
-  const browser = await chromium.launch();
-  after(async () => { await browser.close(); await server.close(); });
+  const { browser, origin, close } = await bootAssetBrowser();
+  after(close);
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-sheet.html`);
+  await page.goto(`${origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
 
   const expected = JSON.parse(readFileSync(new URL('../fixtures/head-item-placement.json', import.meta.url), 'utf8'));
