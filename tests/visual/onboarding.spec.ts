@@ -5,6 +5,7 @@ import { finishAnimations } from './scenarios';
 import { expect, test, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 import { languageOptions } from './settings-lang';
+import { onboard } from '../support/onboarding';
 
 test.use({ locale: 'de-DE' });
 
@@ -282,9 +283,7 @@ test('start explains the game, translates the brand and carries language into th
   await page.click('#ob-login');
   await expect(page.locator('#m-brand')).toHaveJSProperty('hidden', true);
   await page.click('#ob-login-back');
-  await page.click('#ob-new');
-  await page.fill('#ob-name', 'Brand position');
-  await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await onboard(page, 'Brand position');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ob-lang')).toBeHidden();
   await finishAnimations(page);   // the brand flies in after the profile is made

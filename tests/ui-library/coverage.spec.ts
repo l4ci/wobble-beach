@@ -1,14 +1,10 @@
-import { openCase as navigateCase } from './open-case';
+import { openCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
-/** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
-async function openCase(page: Page, id: string, extra = '') {
-  return navigateCase(page, id, { query: `&view=whole${extra}` });
-}
 const num = async (page: Page, name: string) => Number(await page.locator('#coverage-summary').getAttribute(`data-${name}`));
 
 test('coverage summary keeps discovered, declared, rendered and verified apart and admits gaps', async ({ page }) => {
-  await navigateCase(page, 'chips-basic');
+  await openCase(page, 'chips-basic');
   await expect.poll(() => num(page, 'verified')).toBeGreaterThan(0);
   const [discovered, declared, rendered, verified, gaps] = await Promise.all(['discovered', 'declared', 'rendered', 'verified', 'gaps'].map(n => num(page, n)));
   expect(discovered).toBeGreaterThan(declared);
@@ -28,7 +24,7 @@ test('coverage summary keeps discovered, declared, rendered and verified apart a
 });
 
 test('case expectations are read from the rendered frame and shown per state', async ({ page }) => {
-  await openCase(page, 'chips-basic');
+  await openCase(page, 'chips-basic', { query: '&view=whole' });
   for (const state of ['selected', 'native-disabled']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
@@ -38,7 +34,7 @@ test('case expectations are read from the rendered frame and shown per state', a
 });
 
 test('runtime verification rejects a loading case that renders ready, wrong role and missing text', async ({ page }) => {
-  await navigateCase(page, 'chips-basic', { query: '&verify=off' });
+  await openCase(page, 'chips-basic', { query: '&verify=off' });
   const result = await page.evaluate(async path => {
     const { verifyExpectations } = await import(path) as typeof import('../../tools/ui-library/verify');
     const host = document.createElement('div');
@@ -65,10 +61,10 @@ test('runtime verification rejects a loading case that renders ready, wrong role
 const foundations = ['headings', 'text', 'links', 'buttons', 'icons', 'mode-icons', 'fields', 'selection', 'layout', 'motion'] as const;
 
 test('every foundation family case is browsable, source-linked and lists its mapped variants', async ({ page }) => {
-  await navigateCase(page, 'foundation-headings');
+  await openCase(page, 'foundation-headings');
   await expect(page.getByRole('heading', { name: 'Foundations', exact: true })).toBeVisible();
   for (const family of foundations) {
-    await navigateCase(page, `foundation-${family}`);
+    await openCase(page, `foundation-${family}`);
     await expect(page.locator('#preview-state'), family).toHaveText('Rendered');
     await expect(page.locator('#sources a').first(), family).toHaveAttribute('href', /src\/(styles|ui)\//);
     const states = await page.locator('#states').innerText();
@@ -82,13 +78,13 @@ test('every foundation family case is browsable, source-linked and lists its map
 });
 
 test('foundations render current production styles: headings, text, links', async ({ page }) => {
-  let frame = await openCase(page, 'foundation-headings');
+  let frame = await openCase(page, 'foundation-headings', { query: '&view=whole' });
   for (const selector of ['.head', '#library-specimen .ptitle', '.label']) await expect(frame.locator(selector).first()).toBeVisible();
   const heading = await frame.locator('.head').first().evaluate(node => getComputedStyle(node).textShadow);
   expect(heading).not.toBe('none');
-  frame = await openCase(page, 'foundation-text');
+  frame = await openCase(page, 'foundation-text', { query: '&view=whole' });
   await expect(frame.locator('.rl').first()).toBeVisible();
-  frame = await openCase(page, 'foundation-links');
+  frame = await openCase(page, 'foundation-links', { query: '&view=whole' });
   const link = frame.getByRole('link').first();
   await expect(link).toHaveAttribute('href', /.+/);
   await link.focus();
@@ -98,7 +94,7 @@ test('foundations render current production styles: headings, text, links', asyn
 });
 
 test('foundation buttons: native disabled versus aria-disabled behave differently', async ({ page }) => {
-  const frame = await openCase(page, 'foundation-buttons');
+  const frame = await openCase(page, 'foundation-buttons', { query: '&view=whole' });
   await expect(frame.locator('button.primary').first()).toBeVisible();
   await expect(frame.locator('.chip').first()).toBeVisible();
   const native = frame.locator('button:disabled').first();
@@ -118,14 +114,14 @@ test('foundation buttons: native disabled versus aria-disabled behave differentl
 });
 
 test('foundation fields use production controls', async ({ page }) => {
-  const frame = await openCase(page, 'foundation-fields');
+  const frame = await openCase(page, 'foundation-fields', { query: '&view=whole' });
   await expect(frame.locator('input[type="range"]').first()).toBeVisible();
   await expect(frame.locator('input:not([type]), input[type="text"]').first()).toBeVisible();
   await expect(frame.locator('input:disabled').first()).toBeDisabled();
 });
 
 test('foundation mode icons verify every state with drawn content', async ({ page }) => {
-  await openCase(page, 'foundation-mode-icons');
+  await openCase(page, 'foundation-mode-icons', { query: '&view=whole' });
   const results = page.locator('#expectations li');
   await expect(results).toHaveCount(9);
   await expect(page.locator('#expectations li[data-status="pass"]')).toHaveCount(9);
@@ -135,19 +131,19 @@ test('foundation mode icons verify every state with drawn content', async ({ pag
 
 test('foundation motion case honours reduced motion and exposes both modes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const frame = await openCase(page, 'foundation-motion');
+  const frame = await openCase(page, 'foundation-motion', { query: '&view=whole' });
   await expect(page.locator('#variants li[data-state="reduced-motion"]')).toBeVisible();
   await expect(page.locator('#variants li[data-state="animated"]')).toBeVisible();
   await expect(frame.locator('html')).toHaveAttribute('data-motion', 'reduced');
 });
 
 test('feedback: toast queue and destructive confirmation use production helpers', async ({ page }) => {
-  let frame = await openCase(page, 'feedback-toast', '&verify=off');
+  let frame = await openCase(page, 'feedback-toast', { query: '&view=whole&verify=off' });
   await frame.getByRole('button', { name: 'Show toast' }).click();
   await expect(frame.locator('#toast.show')).toBeVisible();
   await frame.getByRole('button', { name: 'Show achievement toast' }).click();
   await expect(frame.locator('#toast')).toHaveClass(/\bachtoast\b/, { timeout: 6000 });
-  frame = await openCase(page, 'feedback-confirm', '&verify=off');
+  frame = await openCase(page, 'feedback-confirm', { query: '&view=whole&verify=off' });
   await frame.locator('#fb-delete').click();
   await expect(frame.locator('#fb-delete-go')).toBeDisabled();
   await expect(frame.locator('#fb-delete-cancel')).toBeVisible();

@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { SOUNDS } from '../../tools/ui-library/sound-catalog';
+import { collectPageErrors } from '../support/page-errors';
 
 const route = '/tools/ui-library/sounds.html';
 
 test('the sound library lists each sound with a code and description, and plays them without error', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
+  const errors = collectPageErrors(page);
   await page.goto(route);
   const rows = page.locator('#groups li[data-code]');
   expect(await rows.count()).toBe(SOUNDS.length);
@@ -32,8 +32,7 @@ test('the volume control uses the game curve', async ({ page }) => {
 });
 
 test('the menu music decodes in the browser, finds its loop points and stops (#2315)', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', e => errors.push(e.message));
+  const errors = collectPageErrors(page);
   await page.goto(route);
   await page.locator('#music-play').click();
   // The shipped track lasts 3:13; the loop ends where its decay reaches silence and starts after the crossfade.

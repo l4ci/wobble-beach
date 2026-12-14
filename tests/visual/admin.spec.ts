@@ -5,6 +5,7 @@ import { accountJson } from './panel-boot';
 import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
 import { stubApi } from '../support/cloud-api';
+import { collectPageErrors } from '../support/page-errors';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 const stats: AdminStats = {
@@ -29,8 +30,7 @@ const stats: AdminStats = {
 async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true, publishedNames = false) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
-  const hits: string[] = [], errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const hits: string[] = [], errors = collectPageErrors(page);
   await seedPage(page, { preset: PRESETS.player, clear: true }, ({ lang }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!); settings.lang = lang; localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { lang });

@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
+import { collectPageErrors } from '../support/page-errors';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
@@ -99,8 +100,7 @@ for (const how of ['button', 'Escape'] as const) {
 
 // #2325 T4: only the pause list keeps both chips; X leaves both tabs for the pause list in one step, not via the sibling tab.
 test('Stats over a paused match: X skips the sibling tab and returns to the pause list @desktop @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await boot(page);
   await startBotMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);

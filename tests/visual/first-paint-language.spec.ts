@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { LANGS } from '../../src/i18n/registry';
 import { de } from '../../src/i18n/lang/de';
 import { collectErrors } from './errors';
-import { dismissFullscreenOffer } from './menu-entry';
 import { expectBooted } from './wait-for-state';
+import { onboard } from '../support/onboarding';
 
 // #2090: startup loads only the chosen language table. Each language's first screens must show real text in the
 // first painted frame and keep it: no raw key, and no `data-i18n` text that a late fallback table swaps afterwards.
@@ -75,8 +75,7 @@ for (const lang of LANGS) {
       await page.reload();
       await expectStableFirstPaint(page, '#m-onboard');
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      await page.click('#ob-new'); await page.fill('#ob-name', 'Paint');
-      await page.click('#ob-go'); await dismissFullscreenOffer(page);
+      await onboard(page, 'Paint');
       await expectBooted(page, '#m-step1');
       // A returning visitor's first screen is the menu.
       await page.reload();

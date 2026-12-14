@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
+import { collectPageErrors } from '../support/page-errors';
 
 // #1725 T3: the career from the play-screen entry to a won match and the unlocked next opponent, and Purist (no entry,
 // `/career` leads to the play screen, the start port refuses).
@@ -32,8 +33,7 @@ async function winMatch(page: Page): Promise<void> {
 }
 
 test('the play-screen entry opens the career; a won match unlocks the next opponent @desktop @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await boot(page);
   await expect(entry(page), 'career entry not found').toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   await expect(entry(page)).toHaveAccessibleName('Career, Next: Sunny');
@@ -61,8 +61,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
 });
 
 test('after a career match the home quick-play row offers Career; it opens the career screen, whose Play starts the next opponent and whose Close returns home (#1839, #2408) @desktop @mobile', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  const errors = collectPageErrors(page);
   await boot(page, false, '#/career');
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]').click({ timeout: BOOT_TIMEOUT_MS });
   await winMatch(page);

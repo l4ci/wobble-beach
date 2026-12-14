@@ -1,4 +1,4 @@
-import { openCase as navigateCase } from './open-case';
+import { openCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 import { deAccount } from '../../src/i18n/lang/de/account';
@@ -12,9 +12,6 @@ import { daAccount } from '../../src/i18n/lang/da/account';
 import { REQUIRED_ACCOUNT_CASES } from './t4-contract';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-async function openCase(page: Page, id: string, extra = '') {
-  return navigateCase(page, id, { query: extra });
-}
 const pristine = '&verify=off';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
 
@@ -29,7 +26,7 @@ test('every account, admin, replay and online case renders and every declared st
 });
 
 test('account: shared email validity gates the request and keeps rejected addresses', async ({ page }) => {
-  const frame = await openCase(page, 'account-session', pristine);
+  const frame = await openCase(page, 'account-session', { query: pristine });
   const email = frame.locator('#account-email');
   for (const raw of ['not-an-email', 'player@localhost', 'a..b@example.com']) {
     await email.fill(raw);
@@ -46,17 +43,17 @@ test('account: shared email validity gates the request and keeps rejected addres
 });
 
 test('account: pending confirmation shows its own confirm action; busy locks every control', async ({ page }) => {
-  let frame = await openCase(page, 'account-confirmation', pristine);
+  let frame = await openCase(page, 'account-confirmation', { query: pristine });
   await expect(frame.locator('#account-status [data-action="confirm"]')).toBeVisible();
   await frame.locator('#account-status [data-action="confirm"]').click();
   await event(page, 'account.confirm');
-  frame = await openCase(page, 'account-busy', pristine);
+  frame = await openCase(page, 'account-busy', { query: pristine });
   for (const id of ['account-email', 'account-send', 'account-logout']) await expect(frame.locator(`#${id}`), id).toBeDisabled();
   await expect(frame.locator('#account-status')).not.toHaveText('');
 });
 
 test('account: deletion request is a real action', async ({ page }) => {
-  let frame = await openCase(page, 'account-deletion', pristine);
+  let frame = await openCase(page, 'account-deletion', { query: pristine });
   await expect(frame.locator('#account-del')).toBeVisible();
   await expect(frame.locator('#account-del-box')).toBeHidden();
   await frame.locator('#account-del').click();
@@ -66,14 +63,14 @@ test('account: deletion request is a real action', async ({ page }) => {
 });
 
 test('account: the conflict popup emits its choice', async ({ page }) => {
-  const frame = await openCase(page, 'save-conflict', `${pristine}&view=whole`);
+  const frame = await openCase(page, 'save-conflict', { query: `${pristine}&view=whole` });
   await frame.locator('[data-keep="other"]').click();
   await frame.locator('[data-act="confirm"]').click();
   await event(page, 'saves.resolve: "other"');
 });
 
 test('account: save-conflict-economy-live shows the guest-import note on the selection step only and still emits its choice', async ({ page }) => {
-  const frame = await openCase(page, 'save-conflict-economy-live', `${pristine}&view=whole`);
+  const frame = await openCase(page, 'save-conflict-economy-live', { query: `${pristine}&view=whole` });
   await expect(frame.locator('#save-conflict .sc-note')).toHaveText('Gold und Gegenstände aus dem Gastspiel werden nicht in dein Konto übernommen.');
   await frame.locator('[data-keep="other"]').click();
   await expect(frame.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
@@ -83,14 +80,14 @@ test('account: save-conflict-economy-live shows the guest-import note on the sel
 });
 
 test('account: the Konto tab lives in the production profile card', async ({ page }) => {
-  const frame = await openCase(page, 'account-form', pristine);
+  const frame = await openCase(page, 'account-form', { query: pristine });
   await expect(frame.locator('#m-profile #pf-account #account-form')).toBeVisible();
   await expect(frame.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#pf-delgrp')).toBeHidden();
 });
 
 test('admin: refresh emits, loading is busy, denied locks refresh', async ({ page }) => {
-  let frame = await openCase(page, 'admin-figures', pristine);
+  let frame = await openCase(page, 'admin-figures', { query: pristine });
   await expect(frame.locator('#admin-figures section')).not.toHaveCount(0);
   await frame.locator('#admin-refresh').click();
   await event(page, 'admin.refresh');
@@ -100,12 +97,12 @@ test('admin: refresh emits, loading is busy, denied locks refresh', async ({ pag
 });
 
 test('replays: unplayable entries disable open and share, playable open emits, delete arms and cancels', async ({ page }) => {
-  let frame = await openCase(page, 'replays-verdict', pristine);
+  let frame = await openCase(page, 'replays-verdict', { query: pristine });
   await expect(frame.locator('#replays-list article')).toHaveCount(3);
   await expect(frame.locator('#replays-list article:nth-child(1)')).not.toHaveAttribute('data-unplayable');
   await expect(frame.locator('#replays-list article:nth-child(2) [data-replay-open]')).toBeDisabled();
   await expect(frame.locator('#replays-list article:nth-child(3) [data-replay-share]')).toBeDisabled();
-  frame = await openCase(page, 'replays-list', pristine);
+  frame = await openCase(page, 'replays-list', { query: pristine });
   await frame.locator('[data-replay-open]').first().click();
   await event(page, 'replays.open');
   await frame.locator('#rp-del-0').click();
@@ -113,7 +110,7 @@ test('replays: unplayable entries disable open and share, playable open emits, d
   await frame.locator('#rp-del-0-cancel').click();
   await expect(frame.locator('#rp-del-0')).toBeVisible();
   await expect(page.locator('#events li', { hasText: 'replays.remove' })).toHaveCount(0);
-  frame = await openCase(page, 'replays-empty', pristine);
+  frame = await openCase(page, 'replays-empty', { query: pristine });
   await expect(frame.locator('#replays-list p')).toBeVisible();
 });
 
@@ -121,19 +118,19 @@ test('replays: share failures surface as toasts and nothing reaches the network 
   const escaped: string[] = [];
   page.on('request', request => { if (/\/api(?:\/|$)/.test(request.url())) escaped.push(request.url()); });
   for (const id of ['replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']) {
-    const frame = await openCase(page, id, pristine);
+    const frame = await openCase(page, id, { query: pristine });
     await frame.locator('[data-replay-share]').first().click();
     await expect(frame.locator('#toast.show'), id).toBeVisible();
     await event(page, 'replays.share');
   }
-  await openCase(page, 'replays-share-denied', pristine);
+  await openCase(page, 'replays-share-denied', { query: pristine });
   await preview(page).locator('[data-replay-share]').first().click();
   await event(page, 'denied: "clipboard.writeText"');
   expect(escaped).toEqual([]);
 });
 
 test('replay viewer: seek by timeline, keys and loading state', async ({ page }) => {
-  const frame = await openCase(page, 'replay-viewer', pristine);
+  const frame = await openCase(page, 'replay-viewer', { query: pristine });
   const time = frame.locator('#replay-time');
   const start = await time.innerText();
   expect(start).toMatch(/^0:00 \/ /);
@@ -155,7 +152,7 @@ test('replay viewer: seek by timeline, keys and loading state', async ({ page })
 });
 
 test('online lobby: code is normalized, join needs a complete code, Enter joins', async ({ page }) => {
-  let frame = await openCase(page, 'online-lobby', pristine);
+  let frame = await openCase(page, 'online-lobby', { query: pristine });
   await expect(frame.locator('#ol-join')).toBeDisabled();
   const code = frame.locator('#ol-code');
   await code.fill('abc');
@@ -174,7 +171,7 @@ test('online lobby: code is normalized, join needs a complete code, Enter joins'
 });
 
 test('online status: host starts the found match; a version failure offers reload', async ({ page }) => {
-  let frame = await openCase(page, 'online-status-views', pristine);
+  let frame = await openCase(page, 'online-status-views', { query: pristine });
   await expect(frame.locator('#os-start')).toBeVisible();
   await frame.locator('#os-start').click();
   await event(page, 'online.start');
@@ -184,7 +181,7 @@ test('online status: host starts the found match; a version failure offers reloa
 });
 
 test('online end: rematch asks once then waits', async ({ page }) => {
-  const frame = await openCase(page, 'online-end', pristine);
+  const frame = await openCase(page, 'online-end', { query: pristine });
   await expect(frame.locator('#oe-rematch')).toBeEnabled();
   await frame.locator('#oe-rematch').click();
   await event(page, 'online.rematch');
@@ -193,7 +190,7 @@ test('online end: rematch asks once then waits', async ({ page }) => {
 
 // #1661: the end board holds the keyboard while it is open: focus on its first action, Tab and Shift+Tab cycle through it and the toolbar.
 async function phases(page: Page) {
-  const frame = await openCase(page, 'online-match-phases', pristine);
+  const frame = await openCase(page, 'online-match-phases', { query: pristine });
   const fixture = page.frames().find(f => f.url().includes('frame.html'))!;
   const phase = (name: string) => fixture.evaluate(n => window.__onlineOverlayFixture!.phase(n), name);
   // A control outside the board stands in for whatever had the focus when the match ended.
@@ -278,7 +275,7 @@ test('online end (#1661): a menu layer over the ended board (settings, the pause
 });
 
 test('online end (#1661): asking for a rematch disables the button and the focus moves on to Leave', async ({ page }) => {
-  const frame = await openCase(page, 'online-end', pristine);
+  const frame = await openCase(page, 'online-end', { query: pristine });
   await frame.locator('#oe-rematch').focus();
   await page.keyboard.press('Enter');
   await event(page, 'online.rematch');
@@ -287,14 +284,14 @@ test('online end (#1661): asking for a rematch disables the button and the focus
 });
 
 test('online pause: an eligible remote pause can be ended', async ({ page }) => {
-  const frame = await openCase(page, 'online-pause-remote', pristine);
+  const frame = await openCase(page, 'online-pause-remote', { query: pristine });
   await expect(frame.locator('#op-end')).toBeEnabled();
   await frame.locator('#op-end').click();
   await event(page, 'online.endPause');
 });
 
 test('online quick bar: found match can be played', async ({ page }) => {
-  const frame = await openCase(page, 'online-quick-bar', pristine);
+  const frame = await openCase(page, 'online-quick-bar', { query: pristine });
   await frame.locator('#oq-play').click({ force: true });
   await event(page, 'online.start');
 });
@@ -302,7 +299,7 @@ test('online quick bar: found match can be played', async ({ page }) => {
 test('frame sandbox allows form handlers but the CSP still blocks real form navigation', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', request => { if (/example\.com/.test(request.url())) requests.push(request.url()); });
-  await openCase(page, 'account-session', pristine);
+  await openCase(page, 'account-session', { query: pristine });
   const child = page.frames().find(frame => frame.url().includes('frame.html'))!;
   const before = child.url();
   // The CSP reports the blocked submission as an event: wait for it instead of a fixed pause.
@@ -316,7 +313,7 @@ test('frame sandbox allows form handlers but the CSP still blocks real form navi
 });
 
 test('995 admin account paging uses the production action and UUIDs fit a narrow screen', async ({ page }) => {
-  const frame = await openCase(page, 'admin-accounts', `${pristine}&width=390`);
+  const frame = await openCase(page, 'admin-accounts', { query: `${pristine}&width=390` });
   await expect(frame.locator('[data-account-row]')).toHaveCount(3);
   await expect(frame.locator('#admin-account-list')).not.toContainText('@');
   await frame.locator('#admin-accounts-next').click();
@@ -326,7 +323,7 @@ test('995 admin account paging uses the production action and UUIDs fit a narrow
 
 // #1330: Ranked.
 test('ranked: the Online card starts the search, signed out it opens sign-in; the status cases verify each visible text', async ({ page }) => {
-  let frame = await openCase(page, 'online-card', pristine);
+  let frame = await openCase(page, 'online-card', { query: pristine });
   await expect(frame.locator('#oc-ranked')).toHaveText('Ranked');
   await frame.locator('#oc-leaderboard').click();
   await event(page, 'leaderboard.open: "play"');
@@ -347,7 +344,7 @@ test('ranked: the Online card starts the search, signed out it opens sign-in; th
 });
 
 test('ranked (#1425): after a ranked match, signed in, Nochmal Ranked leaves the pairing and starts a new ranked search', async ({ page }) => {
-  const frame = await openCase(page, 'online-end-ranked', pristine);
+  const frame = await openCase(page, 'online-end-ranked', { query: pristine });
   await expect(frame.locator('#oe-rematch')).toBeEnabled();
   await expect(frame.locator('#oe-newroom')).toBeHidden();
   await frame.locator('#oe-rematch').click();
@@ -365,7 +362,7 @@ test('unreachable: the card disables its three buttons and Retry clears the flag
       await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`), `${id}/${state}`).toHaveCount(0);
     }
   }
-  const frame = await openCase(page, 'online-card-unreachable', pristine);
+  const frame = await openCase(page, 'online-card-unreachable', { query: pristine });
   await expect(frame.locator('#oc-quick')).toBeDisabled();
   await expect(frame.locator('#oc-status')).toHaveText('Server nicht erreichbar');
   await frame.locator('#oc-retry').click();
@@ -376,7 +373,7 @@ test('unreachable: the card disables its three buttons and Retry clears the flag
 
 test('ranked: from 30 s Quick match is a button the player presses; signing in opens the account screen', async ({ page }) => {
   // Without the case's acts the fixture is the 65 s search: the offer is there and does nothing until pressed.
-  let frame = await openCase(page, 'online-status-ranked', pristine);
+  let frame = await openCase(page, 'online-status-ranked', { query: pristine });
   await expect(frame.locator('#os-title')).toHaveText('Suche einen Ranked-Gegner …');
   await expect(frame.locator('#os-detail')).toContainText('1:');
   await expect(frame.locator('#os-quick-instead')).toBeVisible();
@@ -434,7 +431,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [320, 568], [844, 390]]
 
 test('1632 admin: all eight locales render every tab without missing translations', async ({ page }) => {
   for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) {
-    const frame = await openCase(page, 'admin-home', `${pristine}&locale=${locale}&viewport=390x844`);
+    const frame = await openCase(page, 'admin-home', { query: `${pristine}&locale=${locale}&viewport=390x844` });
     for (const tab of ['home', 'statistics', 'accounts', 'system']) {
       await frame.locator(`#admin-tab-${tab}`).click();
       await expect(frame.locator('#m-admin')).not.toContainText(/admin\./);
@@ -470,7 +467,7 @@ for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [32
 }
 
 test('online-lobby keeps separate rule drafts and emits the selected room rules', async ({ page }) => {
-  const frame = await openCase(page, 'online-lobby', pristine);
+  const frame = await openCase(page, 'online-lobby', { query: pristine });
   const sets = frame.locator('#ol-sets').getByRole('combobox');
   await sets.focus(); await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
   await expect(sets).toBeFocused();
@@ -498,7 +495,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
 // Shared custom editor: dropdowns align within a tab, stacking below labels on narrow cards.
 for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
   test(`online-lobby: rule dropdowns align within each tab (${locale} ${viewport})`, async ({ page }) => {
-    const frame = await openCase(page, 'online-lobby', `${pristine}&locale=${locale}&viewport=${viewport}`);
+    const frame = await openCase(page, 'online-lobby', { query: `${pristine}&locale=${locale}&viewport=${viewport}` });
     await frame.locator('#ol-rules button').last().click();
     const root = frame.locator('#rules-olcu-');
     let total = 0;

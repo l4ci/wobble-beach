@@ -7,7 +7,8 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { dismissFullscreenOffer, openPlay, pickSetupInput } from './menu-entry';
+import { openPlay, pickSetupInput } from './menu-entry';
+import { onboard } from '../support/onboarding';
 
 async function fits(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
@@ -36,7 +37,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
     };
   });
   await page.goto('/dist/index.html');
-  await page.click('#ob-new'); await page.fill('#ob-name', 'Five sets'); await page.click('#ob-go'); await dismissFullscreenOffer(page);
+  await onboard(page, 'Five sets');
   await openPlay(page); await page.click('.modebtn[data-mode="bot"]');
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
     if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }

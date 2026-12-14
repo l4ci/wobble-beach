@@ -1,4 +1,4 @@
-import { openCase as navigateCase } from './open-case';
+import { openCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
@@ -10,7 +10,7 @@ import { LANGS, loadLang, setLang, t } from '../../src/i18n';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
-  await navigateCase(page, 'wardrobe-owned', { frame: true, query: '&verify=off' });
+  await openCase(page, 'wardrobe-owned', { frame: true, query: '&verify=off' });
   const thumbnail = page.locator('.inv-main[data-part="cap"] canvas');
   await expect(thumbnail).toBeVisible();
   // The browser intersects touch-action from the hit target to its scroll owner.
@@ -26,9 +26,6 @@ test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page 
   await expect(page.locator('#c')).toHaveCSS('touch-action', 'none');
 });
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-async function openCase(page: Page, id: string, extra = '') {
-  return navigateCase(page, id, { query: extra });
-}
 
 const hideHelpSurfaces = [
   { id: 'profile-board', row: '#pf-board-visrow', below: '#m-profile > .actions', text: () => t('screens.profile.visibilityHint') },
@@ -40,7 +37,7 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
     await loadLang(locale); setLang(locale);
     // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, surface.id, `&locale=${locale}&viewport=390x844&verify=off`);
+    const frame = await openCase(page, surface.id, { query: `&locale=${locale}&viewport=390x844&verify=off` });
     const row = frame.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(help).toHaveCount(1);
     await expect(help).toHaveAccessibleName(t('screens.profile.visibility'));
@@ -77,7 +74,7 @@ for (const surface of hideHelpSurfaces) for (const locale of LANGS) {
 test.describe('profile visibility help on touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   for (const surface of hideHelpSurfaces) test(`profile visibility help: ${surface.id} opens and closes by tap`, async ({ page }) => {
-    await navigateCase(page, surface.id, { frame: true, query: '&verify=off' });
+    await openCase(page, surface.id, { frame: true, query: '&verify=off' });
     const row = page.locator(surface.row), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await help.tap();
     await expect(panel).toBeVisible();
@@ -186,7 +183,7 @@ test('settings: Purist shows the Gimmicks switch off and disabled', async ({ pag
 });
 
 test('home: account nudge shows and dismisses on a keystroke without leaving focus behind', async ({ page }) => {
-  const frame = await openCase(page, 'home-account-signed-out', '&verify=off');
+  const frame = await openCase(page, 'home-account-signed-out', { query: '&verify=off' });
   await expect(frame.locator('#m-account-nudge')).toBeVisible();
   await expect(frame.locator('#m-profile1')).toHaveClass(/account-signed-out/);
   await frame.locator('#m-playbig').focus();
@@ -215,7 +212,7 @@ test('mode select: every tile is a native button and emits its mode; the Online 
 for (const viewport of ['390x844', '375x667']) {
   test(`mode select #1096: default and locked cases fit portrait ${viewport}`, async ({ page }) => {
     for (const id of ['mode-select', 'mode-select-two-player-locked']) {
-      const frame = await openCase(page, id, `&viewport=${viewport}`);
+      const frame = await openCase(page, id, { query: `&viewport=${viewport}` });
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
@@ -245,7 +242,7 @@ async function modeFit(frame: ReturnType<typeof preview>) {
 for (const locale of LANGS) {
   test(`mode select #1439: the play menu fits 844x390 without scrolling, with and without the banner (${locale})`, async ({ page }) => {
     for (const id of ['mode-select', 'mode-select-two-player-locked']) {
-      const frame = await openCase(page, id, `&locale=${locale}&viewport=844x390`);
+      const frame = await openCase(page, id, { query: `&locale=${locale}&viewport=844x390` });
       await expect(page.locator('#viewport')).toHaveValue('844x390');
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
       expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 8 : 7, scrolls: false, cut: false, usable: true });
@@ -263,7 +260,7 @@ async function settleFrame(frame: ReturnType<typeof preview>) {
 
 for (const viewport of ['390x844', '1280x800']) {
   test(`mode select #1439: the event banner is 48 px high and opens the event popup at ${viewport}`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select', `&viewport=${viewport}`);
+    const frame = await openCase(page, 'mode-select', { query: `&viewport=${viewport}` });
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await settleFrame(frame);
     const height = await frame.locator('#weekly-event-toggle').evaluate(el => el.getBoundingClientRect().height);
@@ -276,7 +273,7 @@ for (const viewport of ['390x844', '1280x800']) {
 // #1439 review: the banner shows the short countdown, so its accessible name carries the event name and the full sentence.
 for (const locale of LANGS) {
   test(`mode select #1439: the event banner's accessible name keeps the full countdown sentence (${locale})`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select', `&locale=${locale}&viewport=390x844`);
+    const frame = await openCase(page, 'mode-select', { query: `&locale=${locale}&viewport=390x844` });
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     const toggle = frame.locator('#weekly-event-toggle');
     const expected = await toggle.evaluate(async el => {
@@ -291,7 +288,7 @@ for (const locale of LANGS) {
 
 test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, banner and Online card take the full width; at 1280x800 one column of at most 640 px', async ({ page }) => {
   const layout = async (viewport: string) => {
-    const frame = await openCase(page, 'mode-select', `&viewport=${viewport}`);
+    const frame = await openCase(page, 'mode-select', { query: `&viewport=${viewport}` });
     await settleFrame(frame);
     return frame.locator('#m-sub .cards').evaluate(cards => {
       const box = (sel: string) => cards.querySelector(sel)!.getBoundingClientRect();
@@ -315,7 +312,7 @@ test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, bann
 // #1439: no wrapped button or heading, and the banner keeps the longest event name and its countdown on one line, in every language.
 for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of LANGS) {
   test(`mode select #1439: nothing wraps and the longest event name fits at ${viewport} (${locale})`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select-event-long-name', `&locale=${locale}&viewport=${viewport}`);
+    const frame = await openCase(page, 'mode-select-event-long-name', { query: `&locale=${locale}&viewport=${viewport}` });
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await settleFrame(frame);
     // Online tile captions may use two lines (#1888); online-tiles.spec.ts checks the full labels separately.
@@ -375,7 +372,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
 for (const viewport of ['844x390', '740x360', '640x360']) {
   test(`home #1096: empty and full histories retain compact entries at ${viewport}`, async ({ page }) => {
     for (const id of ['home-history-empty', 'home-history-full']) {
-      const frame = await openCase(page, id, `&viewport=${viewport}`);
+      const frame = await openCase(page, id, { query: `&viewport=${viewport}` });
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-step1').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
@@ -412,7 +409,7 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
   await frame.locator('#m-play').evaluate((button: HTMLButtonElement) => button.click());
   // Mount-time ports (coop.apply) may already be listed; only the start action must be absent.
   await expect(page.locator('#events li', { hasText: 'match.start' })).toHaveCount(0);
-  frame = await openCase(page, 'setup-bot', '&verify=off');
+  frame = await openCase(page, 'setup-bot', { query: '&verify=off' });
   // #1441: the setup is a card with the VS bar on top, Play in the footer and the X as its back button.
   await expect(frame.locator('#m-step2.cv > #m-vs.vsbar')).toBeVisible();
   await expect(frame.locator('#m-step2 > .actions #m-play')).toBeVisible();
@@ -422,7 +419,7 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
 });
 
 test('setup: tournament long names stay inside a narrow viewport', async ({ page }) => {
-  const frame = await openCase(page, 'tournament-setup', '&viewport=390x844');
+  const frame = await openCase(page, 'tournament-setup', { query: '&viewport=390x844' });
   await expect(frame.locator('#m-tour')).toBeVisible();
   await expect(frame.locator('#m-tour > .actions #t-start')).toBeVisible();
   const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
@@ -447,7 +444,7 @@ test('profile: leaderboard group shows the picker and the visibility choice, emi
 });
 
 test('profile: Profil and Konto tabs, no stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
-  let frame = await openCase(page, 'profile-tabs', '&verify=off');
+  let frame = await openCase(page, 'profile-tabs', { query: '&verify=off' });
   await expect(frame.locator('#pf-tabs')).toBeVisible();
   await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
   await expect(frame.locator('.sect[data-sec="account"]')).toBeHidden();
@@ -466,7 +463,7 @@ test('profile: Profil and Konto tabs, no stats button, purist; delete confirmati
   frame = await openCase(page, 'profile-purist');
   await expect(frame.locator('#pf-head')).toBeHidden();
   await expect(frame.locator('#pf-stats-open')).toHaveCount(0);
-  frame = await openCase(page, 'profile-delete-confirm', '&verify=off');
+  frame = await openCase(page, 'profile-delete-confirm', { query: '&verify=off' });
   await frame.locator('#pf-del').click();
   await expect(frame.locator('#pf-del-box')).toBeVisible();
   await expect(frame.locator('#pf-del-go')).toBeDisabled();
@@ -481,7 +478,7 @@ test('profile: Profil and Konto tabs, no stats button, purist; delete confirmati
 });
 
 test('onboarding: draft fields, random name and localized selects', async ({ page }) => {
-  const frame = await openCase(page, 'onboarding', '&verify=off');
+  const frame = await openCase(page, 'onboarding', { query: '&verify=off' });
   await expect(frame.locator('#m-onboard')).toBeVisible();
   await expect(frame.locator('#ob-explanation')).toContainText('Beachvolleyball');
   // The card logo is the only one: no home brand, version or tagline behind the start card (#2166).
@@ -502,7 +499,7 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
 });
 
 test('wardrobe: close X, equip, locked preview with buy bar, focus return and cancel', async ({ page }) => {
-  let frame = await openCase(page, 'wardrobe-owned', '&verify=off');
+  let frame = await openCase(page, 'wardrobe-owned', { query: '&verify=off' });
   // #1122: the back action is the card's close X (first in the card, outside any footer row).
   await expect(frame.locator('#m-inventory > #inv-back.pclose')).toHaveCount(1);
   await expect(frame.locator('#m-inventory .actions')).toHaveCount(0);
@@ -520,7 +517,7 @@ test('wardrobe: close X, equip, locked preview with buy bar, focus return and ca
   await expect(page.locator('#events')).not.toContainText('profile.equip');
   await frame.locator('#inv-buy:not(:disabled)').click();
   await expect(page.locator('#events')).toContainText('profile.equip');
-  frame = await openCase(page, 'wardrobe-preview-purchase', '&verify=off');
+  frame = await openCase(page, 'wardrobe-preview-purchase', { query: '&verify=off' });
   const lockedTile = frame.locator('#inv-grid .inv-tile:has(.inv-lock) .inv-main').first();
   await lockedTile.click();
   await expect(frame.locator('#inv-buybar')).toBeVisible();
@@ -567,14 +564,14 @@ test('credits: shared title, native anchors and branded background', async ({ pa
 });
 
 test('stats: the home entry shows achievements only, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
-  let frame = await openCase(page, 'stats-achievements', '&verify=off');
+  let frame = await openCase(page, 'stats-achievements', { query: '&verify=off' });
   await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
   await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
   // #2325 T4: the statistics open from the own card; the tab switch over the pause list is the case's tab-switch state.
   await expect(frame.locator('#st-tabs')).toBeHidden();
   await frame.locator('#st-back').click();
   await expect(page.locator('#events')).toContainText('stats.back');
-  frame = await openCase(page, 'stats-purist', '&verify=off');
+  frame = await openCase(page, 'stats-purist', { query: '&verify=off' });
   await expect(frame.locator('#st-tab-ach')).toBeHidden();
   await expect(frame.locator('#pf-stats')).toBeVisible();
 });
@@ -582,7 +579,7 @@ test('stats: the home entry shows achievements only, Purist drops the achievemen
 for (const viewport of ['390x844', '844x390', '1280x800']) {
   test(`achievement rows keep icon, text and mark apart, also with long text, at ${viewport} (#1143)`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, 'stats-achievement-rows', `&viewport=${viewport}&verify=off`);
+    const frame = await openCase(page, 'stats-achievement-rows', { query: `&viewport=${viewport}&verify=off` });
     await expect(frame.locator('#pf-ach .achr').first()).toBeVisible();
     // A long unbroken title and name must wrap inside the text column, never push the mark out of the row.
     await frame.locator('#pf-ach .achr:not(.locked) .ach-txt b').first().evaluate(el => { el.prepend('Unaufhaltsamerwahnsinnigerlangertitel'.repeat(3)); });
@@ -603,13 +600,13 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
 }
 
 test('wardrobe: the colour category shows five free colours, the Zufall tile and a lock on every other tile', async ({ page }) => {
-  const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
+  const frame = await openCase(page, 'wardrobe-colors', { query: '&verify=off' });
   await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(6);   // Zufall + five free colours
   await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(34);   // seasonal colours (Schneemann, seasonal pattern skins) are hidden until owned (#1236)
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
-  const frame = await openCase(page, 'feedback-danger-link', '&verify=off&view=whole');
+  const frame = await openCase(page, 'feedback-danger-link', { query: '&verify=off&view=whole' });
   await expect(frame.locator('#fb-danger-box')).toBeHidden();
   await frame.locator('#fb-danger').click();
   await expect(frame.locator('#fb-danger-box')).toBeVisible();
@@ -623,17 +620,17 @@ test('danger link: the box expands, arms the final button and collapses on cance
 });
 
 test('news: the round icon with the unread badge shows on every size, the desktop panel is gone (#1126)', async ({ page }) => {
-  let frame = await openCase(page, 'home-news', '&verify=off');
+  let frame = await openCase(page, 'home-news', { query: '&verify=off' });
   await expect(frame.locator('#m-news-panel')).toHaveCount(0);
   await expect(frame.locator('#m-news-icon')).toBeVisible();
   await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
-  frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
+  frame = await openCase(page, 'home-news', { query: '&viewport=390x844&verify=off' });
   await expect(frame.locator('#m-news-icon')).toBeVisible();
   await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
 });
 
 test('news: overlay shows the entry, the oldest post has Older disabled and the X returns', async ({ page }) => {
-  const frame = await openCase(page, 'news', '&verify=off');
+  const frame = await openCase(page, 'news', { query: '&verify=off' });
   await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
   await expect(frame.locator('#m-news-prev')).toBeDisabled();
   await expect(frame.locator('#m-news-next')).toBeEnabled();   // the newer real post exists
@@ -652,7 +649,7 @@ test('news: overlay shows the entry, the oldest post has Older disabled and the 
 });
 
 test('news: the newest post has Newer disabled and Older enabled', async ({ page }) => {
-  const frame = await openCase(page, 'news-newest', '&verify=off');
+  const frame = await openCase(page, 'news-newest', { query: '&verify=off' });
   await expect(frame.locator('#m-news-next')).toBeDisabled();
   await expect(frame.locator('#m-news-prev')).toBeEnabled();
 });
@@ -660,7 +657,7 @@ test('news: the newest post has Newer disabled and Older enabled', async ({ page
 for (const locale of ['de', 'en'] as const) {
   test(`news: the gold announcement shows its approved copy and guest paragraph in ${locale} (#1202)`, async ({ page }) => {
     const gold = NEWS_POSTS.find(e => e.id === 'gold-moves-to-server')!;
-    const frame = await openCase(page, 'news-newest', `&locale=${locale}&verify=off`);
+    const frame = await openCase(page, 'news-newest', { query: `&locale=${locale}&verify=off` });
     // The gold post is no longer the newest: step Older from the newest post until it shows.
     for (let post = neighbours(NEWS, gold.id).next; post; post = neighbours(NEWS, post.id).next) await frame.locator('#m-news-prev').click();
     await expect(frame.locator('#m-news-headline')).toHaveText(gold[locale].headline);
@@ -677,7 +674,7 @@ for (const locale of ['de', 'en'] as const) {
 test('news: long and short posts show the same board height; the long one scrolls inside it', async ({ page }) => {
   const heights: number[] = [];
   for (const id of ['news-long', 'news-short', 'news-steps']) {
-    const frame = await openCase(page, id, '&verify=off');
+    const frame = await openCase(page, id, { query: '&verify=off' });
     await frame.locator('#m-news').waitFor();
     await frame.locator('#cardwrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // no size read during the open animation
     heights.push(await frame.locator('#cardwrap').evaluate(el => el.getBoundingClientRect().height));
@@ -687,11 +684,11 @@ test('news: long and short posts show the same board height; the long one scroll
 });
 
 test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px arrow on a phone (#1053)', async ({ page }) => {
-  let frame = await openCase(page, 'news', '&locale=en&verify=off');
+  let frame = await openCase(page, 'news', { query: '&locale=en&verify=off' });
   await expect(frame.locator('#m-news-pos')).toHaveCount(0);
   await expect(frame.locator('#m-news-next .news-label')).toBeVisible();
   await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
-  frame = await openCase(page, 'news', '&viewport=390x844&locale=en&verify=off');
+  frame = await openCase(page, 'news', { query: '&viewport=390x844&locale=en&verify=off' });
   await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
   await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
   const next = await frame.locator('#m-news-next').boundingBox();
@@ -701,7 +698,7 @@ test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px
 
 test('news: news-steps case shows Older and Newer in one row, Close at the corner, at desktop and phone width (#1053)', async ({ page }) => {
   for (const viewport of ['', '&viewport=390x844']) {
-    const frame = await openCase(page, 'news-steps', `${viewport}&locale=en&verify=off`);
+    const frame = await openCase(page, 'news-steps', { query: `${viewport}&locale=en&verify=off` });
     await expect(frame.locator('#m-news-prev')).toBeVisible();
     await expect(frame.locator('#m-news-next')).toBeVisible();
     const [p, n] = await Promise.all(['#m-news-prev', '#m-news-next'].map(s => frame.locator(s).boundingBox()));
@@ -714,7 +711,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
   test(`wardrobe variant target corners activate at ${viewport}`, async ({ page }) => {
     // Fit the portrait iframe in the host viewport for native corner clicks.
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, 'wardrobe-variant-bar', `&viewport=${viewport}&verify=off`);
+    const frame = await openCase(page, 'wardrobe-variant-bar', { query: `&viewport=${viewport}&verify=off` });
     await frame.locator('[data-chip="head-top"]').click();
     await frame.locator('.inv-main[data-part="cap"]').click();
     const target = frame.locator('#inv-vbar .inv-sw:not(.on):not(.dim)').first();
@@ -731,7 +728,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
   test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {
     const sides: number[] = [];
     for (const id of ['wardrobe-owned', 'wardrobe-colors']) {
-      const frame = await openCase(page, id, `&viewport=${viewport}&verify=off`);
+      const frame = await openCase(page, id, { query: `&viewport=${viewport}&verify=off` });
       await expect(frame.locator('#inv-grid')).toBeVisible();
       expect(await frame.locator('html').evaluate(() => `${innerWidth}x${innerHeight}`)).toBe(viewport);
       sides.push(await frame.locator(id === 'wardrobe-owned' ? '#inv-grid canvas' : '#inv-grid .inv-color').first().evaluate(node => node.getBoundingClientRect().width));
@@ -750,7 +747,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
   test(`onboarding inner views use their own h1 and a 16px body at ${viewport.width}px (#933)`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Open the canonical composition directly so the viewport belongs to the screen, not catalog chrome.
-    await navigateCase(page, 'onboarding', { frame: true, query: '&verify=off' });
+    await openCase(page, 'onboarding', { frame: true, query: '&verify=off' });
     await expect(page.locator('#ob-new')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -797,10 +794,10 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 851 
 }
 
 test('Snowman swatch is distinct from White; an unowned Snowman is not listed (#1236)', async ({ page }) => {
-  let frame = await openCase(page, 'wardrobe-snowman-owned', '&verify=off');
+  let frame = await openCase(page, 'wardrobe-snowman-owned', { query: '&verify=off' });
   await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"] .inv-color')).toHaveCSS('background-image', /data:image\/svg/);
   await expect(frame.locator('#inv-grid .inv-main[data-part="Weiß"] .inv-color')).toHaveCSS('background-image', 'none');
-  frame = await openCase(page, 'wardrobe-snowman-hidden', '&verify=off');
+  frame = await openCase(page, 'wardrobe-snowman-hidden', { query: '&verify=off' });
   await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"]')).toHaveCount(0);
 });
 
@@ -826,7 +823,7 @@ for (const id of ['setup-vs-bot-names', 'setup-vs-two-names']) {
     test(`${id} keeps one name line per plate at 320, 375 and 390 wide (${locale})`, async ({ page }) => {
       for (const width of [320, 375, 390]) {
         await page.setViewportSize({ width, height: 800 });
-        await navigateCase(page, id, { frame: true, query: `&verify=off&locale=${locale}` });
+        await openCase(page, id, { frame: true, query: `&verify=off&locale=${locale}` });
         await expect(page.locator('#m-vs .pl')).toHaveCount(2);
         const plates = await page.locator('#m-vs .pl').evaluateAll(els => els.map(pl => {
           const name = pl.querySelector('.pname b')!, range = document.createRange(); range.selectNodeContents(name);
@@ -874,7 +871,7 @@ for (const offline of [false, true]) {
 
 for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
   test(`achievement no gold preserves reached tiers and offers only server gold (${locale}, ${width})`, async ({ page }) => {
-    await navigateCase(page, 'stats-achievement-no-gold', { frame: true, query: `&state=mixed-gold&locale=${locale}` });
+    await openCase(page, 'stats-achievement-no-gold', { frame: true, query: `&state=mixed-gold&locale=${locale}` });
     await page.setViewportSize({ width, height: 844 });
     const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
     await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
@@ -928,7 +925,7 @@ test('settings: Purist Display state verifies directly for review', async ({ pag
 for (const width of [320, 390, 768, 1280]) for (const locale of LANGS) {
   test(`profile header inactive rank fits one line (${locale}, ${width} px)`, async ({ page }) => {
     await loadLang(locale); setLang(locale);
-    const frame = await openCase(page, 'profile-rank-inactive', `&locale=${locale}&viewport=${width}x700&verify=off`);
+    const frame = await openCase(page, 'profile-rank-inactive', { query: `&locale=${locale}&viewport=${width}x700&verify=off` });
     const rank = frame.locator('#pf-rank');
     await expect(rank).toBeVisible();
     // One client rect per line box of the label text.
@@ -943,7 +940,7 @@ for (const locale of LANGS) {
     await loadLang(locale); setLang(locale);
     // The leaderboard card fills its frame (#2313): a taller page keeps the frame's bottom rows inside the page viewport.
     await page.setViewportSize({ width: 1600, height: 1600 });
-    const frame = await openCase(page, 'leaderboard', `&locale=${locale}&viewport=320x700&verify=off`);
+    const frame = await openCase(page, 'leaderboard', { query: `&locale=${locale}&viewport=320x700&verify=off` });
     const row = frame.locator('#lb-rulesrow'), help = row.locator('.helpbtn'), panel = row.getByRole('tooltip', { includeHidden: true });
     await expect(row).toBeVisible();
     await expect(help).toHaveAccessibleName(t('screens.leaderboard.rules'));
