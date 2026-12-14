@@ -23,7 +23,7 @@ import { flagOf, personOption } from '../components/slot';
 import { flagIcon, diceIcon } from '../components/participant-mark';
 import { levelRing } from '../components/level-ring';
 import { closeButton, closeLabel } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { enterScreen, insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
 import { mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
@@ -327,7 +327,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   function closeProfile(): void {
     leaveProfile();
-    if (profileFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
+    if (profileFrom === 'step2') { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'), true); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
     else if (profileFrom === 'card') a.showOwnProfile();   // Edit profile on the own card (#2325 T4)
     else ctx.home.to('m-step1');

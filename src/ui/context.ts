@@ -14,7 +14,7 @@ import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/type
 import type { Bindings } from '../config/bindings';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
-import type { ScreenHandle } from './screens/types';
+import type { PreparedScreenHandle, ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ProfileTab } from './screens/profile';
@@ -209,7 +209,7 @@ export interface ProfileActions {
 export interface ScreenRegistry {
   readonly onboarding: ScreenHandle;
   readonly mainMenu: ScreenHandle;
-  readonly matchSetup: ScreenHandle;
+  readonly matchSetup: PreparedScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
   readonly modeSelect: ScreenHandle;

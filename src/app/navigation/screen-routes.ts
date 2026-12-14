@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { visibleFeatures } from '../../profile/features';
 import type { ScreenRouter } from '../../ui/router';
 import type { ProfileHandle, ProfileTab } from '../../ui/screens/profile';
+import { enterScreen, type EnterableScreen } from '../../ui/screens/types';
 import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsFrom } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
@@ -34,7 +35,7 @@ interface RouteDeps {
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
   /** Every registered screen by id (#1952); a route renders the screen it shows through it. */
-  screenHandles: Pick<ReadonlyMap<ScreenId, { render(): void }>, 'get'>;
+  screenHandles: Pick<ReadonlyMap<ScreenId, EnterableScreen>, 'get'>;
   /** Refreshes the home title once the home screen has rendered. */
   homeTitle(): void;
   replayScreen(id: ScreenId, returning: boolean): void;
@@ -97,7 +98,8 @@ export function createScreenRoutes(d: RouteDeps) {
     return s.match.phase === 'tourney' ? screenPath('tour') : !s.profile ? screenPath('m-onboard') : '';
   }
   function render(id: ScreenId): void {
-    d.screenHandles.get(id)?.render();
+    const screen = d.screenHandles.get(id);
+    if (screen) enterScreen(screen);
     if (id === 'm-step1') d.homeTitle();
   }
   let returning = false;

@@ -84,7 +84,7 @@ export function buildInput(h: InputInputs): InputGroup {
   });
   const settingsUi = createSettingsUi({
     app, router: h.routing.router, home: h.routing.home, menu, menuEl, menuButton: menuBtn, settings: h.profileScreens.settingsScreen, mainMenu: h.menuScreens.mainMenu,
-    onlineStatus: h.menuScreens.onlineStatus, renderScreen: id => h.routing.screenHandles.get(id)?.render(), tournament: h.matchScreens.tournamentOverlay, onlinePause: h.matchScreens.onlinePause, controls: h.matchScreens.appControls, pauseGame: session.pauseGame,
+    onlineStatus: h.menuScreens.onlineStatus, screens: h.routing.screenHandles, tournament: h.matchScreens.tournamentOverlay, onlinePause: h.matchScreens.onlinePause, controls: h.matchScreens.appControls, pauseGame: session.pauseGame,
     releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
   });
   h.routing.updateSettingsUiSlot.bind(settingsUi.update);

@@ -27,6 +27,7 @@ import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { MenuScreens, ProfileScreens } from './screens';
 import type { AppCore } from '../core';
+import type { EnterableScreen } from '../../ui/screens/types';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
@@ -44,7 +45,7 @@ export interface RoutingGroup {
   home: HomeReturn;
   screenNav: ReturnType<typeof createScreenNav>;
   setPurist: ReturnType<typeof createSetPurist>;
-  screenHandles: Map<ScreenId, { render(): void }>;
+  screenHandles: Map<ScreenId, EnterableScreen>;
   rerenderDevicePanels: ReturnType<typeof createRerenderVisible>;
   rerenderAllVisible: ReturnType<typeof createRerenderVisible>;
   tiltDenied: ReturnType<typeof createTiltDenied>;
@@ -114,7 +115,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     refreshProfileButton, renderMainMenu: () => h.menuScreens.mainMenu.render(),
   });
   /** All views after their registration (see `register` in `buildMenu`); the re-render lists filter the registry and read here. */
-  const screenHandles = new Map<ScreenId, { render(): void }>();
+  const screenHandles = new Map<ScreenId, EnterableScreen>();
   const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);

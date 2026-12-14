@@ -9,7 +9,7 @@ import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
-import { setupConflict, setupSides, setupView } from './match-setup-model';
+import { prepareSetup, setupConflict, setupSides, setupView } from './match-setup-model';
 import { $, esc } from '../dom';
 import { chips, keepControlFocus } from '../components/chips';
 import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
@@ -27,7 +27,7 @@ import { applyI18n } from '../i18n-dom';
 import { closeButton, closeLabel } from '../components/close-button';
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, type PreparedScreenHandle } from './types';
 
 /** The chip rows of the "Game" section: row id, chips id, label key. The fifteen Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
@@ -86,7 +86,7 @@ export interface MatchSetupPorts extends DevicePorts {
 }
 
 /** Match-Setup card in #cardwrap (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). `root` is #cardwrap. */
-export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
+export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): PreparedScreenHandle {
   const el = insertCard(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   const input = (id: string) => $<HTMLInputElement>(id);
@@ -95,12 +95,14 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
 
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
-  /** Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same control. */
+  /** Entry step before the first render (#2217): the only session writes outside the control handlers. */
+  const prepare = (): void => prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() });
+
+  /** Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same control. Reads the session, never writes it. */
   function renderStep2(): void { keepControlFocus(el, drawStep2); }
   function drawStep2(): void {
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn = s.mode === 'tournament' ? s.tour.cur : null;
-    if (two && !tn) a.applyCoopProfiles();
     const bot1 = s.mode === 'bot' || botsM;
     const [side0, side1] = setupSides({
       mode: s.mode, level: s.level, bracket: tn, botName: side => ctx.query.botName(side), playerNames: [s.playerNames[0], s.playerNames[1]],
@@ -150,7 +152,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs bot: device and player come from profile/settings
     const coop = layout.coopSlots;
-    if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // take over the device only on mode change/profile change
     // Solo: one player row (profile or name)
     const p0 = view.soloProfile;
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
@@ -211,9 +212,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
       inputSelectionChips($('c-dev1'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderStep2(); }, () => !el.hidden && s.profile === profile && !ctx.query.twoHumans());
     } else concretePicker(0);
     concretePicker(1);
-    // Colours: the profile colour comes from the profile, the solo bot is always random.
-    // Bot vs bot rolls at game start (applyColors) and leaves the saved choice untouched.
-    if (s.mode === 'bot') s.botColorChoice = 'random';
+    // Colours: prepare() takes the profile colour and the random solo bot colour; bot vs bot rolls at game start (applyColors).
     $('c-col1').parentElement!.style.display = layout.colorRow1 ? '' : 'none';          // row of player 1
     $('c-col2').parentElement!.style.display = layout.colorRow2 ? '' : 'none';     // row of player 2 / bot
     $('c-col1').parentElement!.parentElement!.style.display = layout.colorSection ? '' : 'none';   // the whole colours section (co-op: in the slots)
@@ -250,6 +249,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Screen
   });
 
   applyI18n(el);
-  const handle: ScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2 };
+  const handle: PreparedScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2, prepare };
   return handle;
 }

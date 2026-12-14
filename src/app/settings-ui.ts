@@ -4,7 +4,7 @@ import type { AppState } from '../game/state';
 import type { HomeReturn, ScreenRouter } from '../ui/router';
 import { replay } from '../ui/dom';
 import type { SettingsHandle } from '../ui/screens/settings';
-import type { ScreenHandle } from '../ui/screens/types';
+import { enterScreen, type EnterableScreen, type ScreenHandle } from '../ui/screens/types';
 import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
 import type { OnlineStatusHandle } from '../ui/screens/online-status';
 import type { Menu } from './menu';
@@ -25,7 +25,8 @@ interface SettingsUiDeps {
   settings: SettingsHandle;
   mainMenu: ScreenHandle;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
-  renderScreen(screen: ScreenId): void;
+  /** Every registered screen by id; the Settings return opens its origin through `enterScreen`. */
+  screens: Pick<ReadonlyMap<ScreenId, EnterableScreen>, 'get'>;
   tournament: TournamentOverlayHandle;
   onlinePause: ScreenHandle;
   controls: { update(state: { visible: boolean; disabled?: boolean; disabledReason?: string }): void };
@@ -54,7 +55,8 @@ export function createSettingsUi(d: SettingsUiDeps) {
       if (target.kind === 'screen') {
         d.menu.showContainer(); d.router.show(target.screen);
         title();
-        d.renderScreen(target.screen);   // each returning screen restores its own current-language title
+        const origin = d.screens.get(target.screen);
+        if (origin) enterScreen(origin);   // a return is an entry: match setup re-reads profiles changed in Settings; each screen restores its own current-language title
         const screen = doc.getElementById(target.screen);
         if (screen) replay(screen, true);
       } else if (target.kind === 'tournament') {

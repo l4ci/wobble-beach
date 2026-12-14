@@ -48,7 +48,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
     recentUnlocks: { ids: () => ['wins'] },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
     actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
-    screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
+    screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);

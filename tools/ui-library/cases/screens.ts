@@ -402,6 +402,7 @@ async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after
   const setup = mountMatchSetup(cardRoot(), model.ctx);
   model.ctx.router.register(setup.def, setup.el);
   model.ctx.router.show('m-step2');
+  setup.prepare();
   setup.render();
   window.__wbSetup = { ctx: model.ctx, render: () => setup.render() };
   after?.(window.__wbSetup);

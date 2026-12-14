@@ -33,7 +33,7 @@ function setup() {
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
   const ctx = { session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show }, deviceEnv: () => env, query: { online: {} },
-    screens: { matchSetup: { render }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
+    screens: { matchSetup: { render, prepare: vi.fn() }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
   } as unknown as UiContext;
   const screen = mountModeSelect({ querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);
   return { screen, cards, session, applyModeDefaults, saveSettings, show, env, addPlayer, syncProfiles };

@@ -7,7 +7,7 @@ import type { HomeReturn, ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { installScrollFade } from '../ui/components/scroll-fade';
 import { installTextFit } from '../ui/components/text-fit';
-import type { ScreenHandle } from '../ui/screens/types';
+import { enterScreen, type PreparedScreenHandle, type ScreenHandle } from '../ui/screens/types';
 import { isMatchLive } from '../sim/phase-class';
 import type { AppCore } from './core';
 
@@ -18,7 +18,7 @@ export interface MenuDeps {
   home: Pick<HomeReturn, 'title'>;
   screens: () => {
     onboarding: ScreenHandle; mainMenu: ScreenHandle; pauseMenu: ScreenHandle; profile: ScreenHandle;
-    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle; onlineLobby: ScreenHandle;
+    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: PreparedScreenHandle; onlineLobby: ScreenHandle;
   };
   pauseGame(): void;
   releasePointerLock(): void;
@@ -91,7 +91,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (kind === 'start') d.menuEntered?.();
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
-  function showMatchSetup(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); d.screens().matchSetup.render(); }
+  function showMatchSetup(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); enterScreen(d.screens().matchSetup); }
   const hideButton = (): void => menuBtn.classList.add('hidden');
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...localInputCapabilities(),

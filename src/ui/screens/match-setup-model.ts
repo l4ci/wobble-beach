@@ -133,6 +133,27 @@ export function setupView(f: SetupViewFacts): SetupView {
   };
 }
 
+/** The session values the setup screen settles on entry; drawing it only reads them. */
+export interface SetupSession {
+  mode: GameMode;
+  profile: Profile | null;
+  playerNames: string[];
+  playerColor: string;
+  botColorChoice: string;
+}
+
+/**
+ * The one write step of the setup screen (#2217): run it on entry, before the render, never from the render.
+ * Local coop takes names and colours from the chosen profiles; versus a bot the profile is the player and the bot colour
+ * is random. Running it twice in a row writes the same values.
+ */
+export function prepareSetup(s: SetupSession, f: { twoHumans: boolean; bracketMatch: boolean; applyCoopProfiles(): void }): void {
+  if (f.twoHumans && !f.bracketMatch) f.applyCoopProfiles();
+  if (s.mode !== 'bot') return;
+  if (s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }
+  s.botColorChoice = 'random';
+}
+
 /** Evaluate after the screen's device controls, which can synchronize current assignments. */
 export function setupConflict(f: {
   mode: GameMode; twoHumans: boolean; paused: boolean;
