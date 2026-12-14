@@ -116,7 +116,7 @@ const boardCases: LibraryCase[] = [
     obligations: [...profileObligations, 'Which profile carries the line (only the board profile) is covered by tests/unit/ui/profile-header.test.ts.'],
     expectations: [
       { state: 'inactive', selector: '#pf-head .meta button#pf-rank.pf-rank[type="button"]', text: () => t('screens.profile.rankInactive') },
-      { state: 'inactive', selector: '#pf-head .meta button#pf-rank', attribute: ['title', t('screens.leaderboard.meInactive', { days: 30 })] },
+      { state: 'inactive', selector: '#pf-head .meta button#pf-rank', attribute: ['title', () => t('screens.leaderboard.meInactive', { days: 30 })] },
     ],
     mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
       top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false },
@@ -575,7 +575,7 @@ const wardrobe: LibraryCase[] = [
 
     obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
     expectations: [
-      { state: 'sheet-ribbon', selector: '.cardwrap > .ptitle #m-title', text: 'Wardrobe' },
+      { state: 'sheet-ribbon', selector: '.cardwrap > .ptitle #m-title', text: () => t('screens.title.wardrobe') },
       { state: 'sheet-close', selector: '#m-inventory > #inv-back.pclose' },
       { state: 'sheet-gold', selector: '#m-inventory > .ov-head > .gold-chip .gold-icon + #inv-gold' },
       { state: 'sheet-chips', selector: '#inv-cats.chip-row .chip.on[role="tab"]' },
@@ -645,7 +645,8 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
 
   expectations: state === 'owned'
     ? [{ state: 'snow-marker', selector: '#inv-grid .inv-main[data-part="Schneemann"] .inv-color[style*="svg"]' },
-       { state: 'snowman-owned', selector: '#inv-grid .inv-main[data-part="Schneemann"][aria-pressed="true"]' }]
+       // A tap on an owned tile only previews it since #1237, so owned reads as an unlocked tile, not a worn one.
+       { state: 'snowman-owned', selector: '#inv-grid .inv-tile:not(.locked) > .inv-main[data-part="Schneemann"]' }]
     : [{ state: 'snowman-hidden', selector: '#inv-grid .inv-main[data-part="Weiß"]', absent: '#inv-grid .inv-main[data-part="Schneemann"]' }],
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, model] = await Promise.all([

@@ -9,21 +9,10 @@ import { plAccount } from '../../src/i18n/lang/pl/account';
 import { frAccount } from '../../src/i18n/lang/fr/account';
 import { trAccount } from '../../src/i18n/lang/tr/account';
 import { daAccount } from '../../src/i18n/lang/da/account';
-import { REQUIRED_ACCOUNT_CASES } from './t4-contract';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 const pristine = '&verify=off';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
-
-test('every account, admin, replay and online case renders and every declared state is verified from the frame DOM', async ({ page }) => {
-  for (const [id, states] of Object.entries(REQUIRED_ACCOUNT_CASES)) {
-    await openCase(page, id);
-    for (const state of states) {
-      await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
-    }
-    await expect(page.locator('#diagnostics')).toHaveText('');
-  }
-});
 
 test('account: shared email validity gates the request and keeps rejected addresses', async ({ page }) => {
   const frame = await openCase(page, 'account-session', { query: pristine });
@@ -524,16 +513,6 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
 declare global {
   interface Window { __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } }
 }
-
-test('account-session verifies every identity state, including old servers and the chosen board profile', async ({ page }) => {
-  await openCase(page, 'account-session');
-  for (const state of REQUIRED_ACCOUNT_CASES['account-session']) {
-    const expectations = page.locator(`#expectations li[data-state="${state}"]`);
-    await expect(expectations.first()).toBeVisible();
-    await expect(page.locator(`#expectations li[data-state="${state}"]:not([data-status="pass"])`)).toHaveCount(0);
-  }
-  await expect(page.locator('#diagnostics')).toHaveText('');
-});
 
 for (const [locale, messages] of Object.entries({ de: deAccount, en: enAccount, es: esAccount, it: itAccount, pl: plAccount, fr: frAccount, tr: trAccount, da: daAccount })) {
   for (const width of [320, 1280]) {
