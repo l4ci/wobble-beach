@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { SRC, sourceFiles } from '../../support/source-files';
 
-const SRC = join(process.cwd(), 'src');
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
-});
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 /** `game/` owns the online state and `app/online*` drives it; they read it raw. */
@@ -30,7 +26,7 @@ const EXCEPTIONS: Record<string, string> = {
 };
 
 describe('online state reads', () => {
-  const raw = files(SRC)
+  const raw = sourceFiles(SRC)
     .map(f => relative(SRC, f).replaceAll('\\', '/'))
     .filter(r => !OWNERS(r) && RAW.test(stripComments(readFileSync(join(SRC, r), 'utf8'))));
   it('outside game/ and app/online*, only the listed files read S.online raw', () => {
