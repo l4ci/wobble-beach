@@ -5,7 +5,8 @@ vi.mock('node:crypto', async importOriginal => {
   const real = await importOriginal<typeof import('node:crypto')>();
   return { ...real, randomInt: (min: number, max: number) => { ranges.push([min, max]); return draws.length ? draws.shift()! : real.randomInt(min, max); } };
 });
-const { isLoginCode, newLoginCode, LOGIN_CODE_LENGTH } = await import('../src/login-code');
+import { LOGIN_CODE_LENGTH, isLoginCode } from '@wobble/shared';
+const { newLoginCode } = await import('../src/login-code');
 describe('sign-in code generator', () => {
   it('always has six digits and keeps leading zeros', () => {
     expect(LOGIN_CODE_LENGTH).toBe(6);

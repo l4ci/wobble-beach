@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { contractSuite } from './contract-guard';
-import { QuotaError, type DocStore, type GrowthBase, type GrowthGuard, type SyncDoc } from '../src/store';
+import { CloudDeletedError, QuotaError, type DocStore, type GrowthBase, type GrowthGuard, type SyncDoc } from '../src/store';
 
 /** Contract every DocStore (memory, Postgres) must pass. */
 export function docStoreContract(name: string, make: () => Promise<DocStore>): void {
@@ -108,6 +108,12 @@ export function docStoreContract(name: string, make: () => Promise<DocStore>): v
       expect((await store.since(other, 0, 10)).docs).toEqual([]);
       expect((await store.upsert(other, [streak(1, 1)])).accepted).toEqual(['streak:2']);
       expect((await store.since(dev, 0, 10)).docs).toEqual([streak(5, 20)]);
+    });
+
+    it('a device expired after its request authenticated reads as deleted on push and pull', async () => {
+      expect(await store.expireUnusedDevices(Date.now() + 86_400_000)).toBe(1);
+      await expect(store.upsert(dev, [streak(1, 1)])).rejects.toBeInstanceOf(CloudDeletedError);
+      await expect(store.since(dev, 0, 10)).rejects.toBeInstanceOf(CloudDeletedError);
     });
 
     it('pages by limit and the returned cursor', async () => {
