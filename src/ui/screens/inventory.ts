@@ -295,8 +295,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     // The bar is rebuilt on every render (#1683): a render that keeps the trial item (a gold change, a pending purchase) gives
     // keyboard and pad focus back to the same button.
-    if (restoreOrigin && preview) $opt(barButton)?.focus({ preventScroll: true });
-    if (barButton === 'inv-buy' && selectedSet) $opt('inv-buy')?.focus({ preventScroll: true });
+    // A selected set's Buy keeps the focus the same way (#2491).
+    if (restoreOrigin && preview || barButton === 'inv-buy' && selectedSet) $opt(barButton)?.focus({ preventScroll: true });
     if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
     sizeGrid(); syncCountdown();
   }
