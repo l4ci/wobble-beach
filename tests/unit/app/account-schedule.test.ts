@@ -72,6 +72,25 @@ describe('account schedule: fire and resume', () => {
     expect(due.refresh).toBe(true);
     expect(due.state.timerId).toBe(0);
   });
+  it('a replaced timer never refreshes inside a 429 backoff after the live timer fired', () => {
+    const idle = arm(initSchedule(), { ms: IDLE_MS, now: 0, ...visible });
+    const write = arm(idle.state, { ms: 300, now: 100, ...visible });
+    const [stale] = idle.effects, [live] = write.effects;
+    const fired = fire(write.state, live!.id);
+    expect(fired.refresh).toBe(true);
+    const failed = settle(fired.state, { failed: true, retryAfterMs: 60_000, now: 400 });
+    const rearmed = arm(failed, { ms: IDLE_MS, now: 400, ...visible });
+    expect(rearmed.effects[0]!.delayMs).toBe(60_000);
+    // t = 15 s: the replaced idle timer fires, 45 s inside the backoff window.
+    expect(fire(rearmed.state, stale!.id).refresh).toBe(false);
+  });
+  it('a replaced timer never refreshes before the planned due time of a re-armed timer', () => {
+    const idle = arm(initSchedule(), { ms: IDLE_MS, now: 0, ...visible });
+    const write = arm(idle.state, { ms: 300, now: 100, ...visible });
+    const fired = fire(write.state, write.effects[0]!.id);
+    const rearmed = arm(settle(fired.state, { failed: false, retryAfterMs: null, now: 500 }), { ms: IDLE_MS, now: 500, ...visible });
+    expect(fire(rearmed.state, idle.effects[0]!.id).refresh).toBe(false);
+  });
   it('resume restarts a stopped idle poll once', () => {
     const stopped = arm(initSchedule(), { ms: IDLE_MS, now: 0, hidden: true, pendingPush: false }).state;
     const first = resume(stopped);
