@@ -4,8 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from '
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createServer } from 'vite';
-import { chromium } from '@playwright/test';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 const capture = process.argv.includes('--capture-base');
 // #323 intentionally changes belts; their silhouette contact is proved in wrap-edges.mjs.
 const unchanged = values => Object.fromEntries(Object.entries(values).filter(([id]) => !['piratebelt', 'leatherbelt'].includes(id.split(':')[0])));
@@ -15,14 +14,11 @@ const before = capture ? null : JSON.parse(readFileSync(fixture, 'utf8'));
 const baseRef = process.argv.find(a=>a.startsWith('--base-ref='))?.slice(11);
 const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `w1-clothing-base-${process.env.ROTA_DB_SUFFIX??'w1'}-`))) : undefined;
 if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html', 'package.json', 'tsconfig.json'], { maxBuffer: 16 * 1024 * 1024 }) });
-const server = await createServer({ root:baseRoot, configFile: false, logLevel: 'error', server: {
-  host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false, watch: null,
-}, optimizeDeps: { noDiscovery: true, entries: [] } });
-const browser = await chromium.launch();
+let boot;
 try {
-  await server.listen();
-  const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  boot = await bootAssetBrowser({ root: baseRoot });
+  const page = await boot.browser.newPage();
+  await page.goto(`${boot.origin}/scripts/asset-sheet.html`);
   await page.waitForFunction(() => window.__ready === true);
   const result = await page.evaluate(async ({ oldIds, capture, selected }) => {
     const { ITEMS } = await import('/src/data/items.ts');
@@ -156,4 +152,4 @@ try {
     console.log(`${id}: ${m.rows.length} raster cases; max face overlap ${Math.max(...m.rows.map(r=>r.faceOverlap))}; max solid outside ${Math.max(...m.rows.map(r=>r.outside))}; min coverage ${Math.min(...m.rows.map(r=>r.coverage)).toFixed(4)}; min belly coverage ${Math.min(...m.rows.map(r=>r.bellyCoverage)).toFixed(4)}; AA edge max ${Math.max(...m.rows.map(r=>r.antialias))} pixels; both preview compositions exact`);
   }
   console.log(`Catalog base ${JSON.stringify(before?.catalog??result.catalog)}; branch ${JSON.stringify(result.catalog)}; variants ${JSON.stringify(result.variants)}; body frame ${JSON.stringify(result.frame)}`);
-} finally { await browser.close(); await server.close(); if(baseRoot)rmSync(baseRoot,{recursive:true,force:true}); }
+} finally { await boot?.close(); if(baseRoot)rmSync(baseRoot,{recursive:true,force:true}); }

@@ -2,21 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
-import { chromium } from '@playwright/test';
-import { createServer } from 'vite';
 import { assetPort } from './asset-port.mjs';
+import { bootAssetBrowser } from '../../scripts/asset-boot.mjs';
 
 // Real Canvas pixels, separate from the screenshot matrix and its tolerance.
-const server = await createServer({
-  configFile: false, logLevel: 'error',
-  server: { host: '127.0.0.1', port: assetPort('eyes'), strictPort: true, hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true, entries: [] },
-});
-await server.listen();
-const browser = await chromium.launch();
-after(async () => { await browser.close(); await server.close(); });
+const { browser, origin, close } = await bootAssetBrowser({ port: assetPort('eyes') });
+after(close);
 const page = await browser.newPage();
-await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/scripts/asset-item.html`);
+await page.goto(`${origin}/scripts/asset-item.html`);
 await page.waitForFunction(() => window.__ready === true);
 const baseline = JSON.parse(readFileSync(new URL('./fixtures/standard-faces.json', import.meta.url), 'utf8'));
 const hash = pixels => createHash('sha256').update(Buffer.from(pixels)).digest('hex');

@@ -13,7 +13,7 @@ const property = (object: ts.ObjectLiteralExpression, name: string) =>
     ts.isPropertyAssignment(node) && node.name.getText() === name)?.initializer;
 
 describe('one-shot Vite servers', () => {
-  it.each(['tests/assets', 'tests/visual', 'scripts'])('%s disables filesystem watching in every helper', directory => {
+  it.each(['tests/visual', 'scripts'])('%s disables filesystem watching in every helper', directory => {
     const offenders: string[] = [];
     let servers = 0;
     for (const name of readdirSync(directory).filter(name => /\.(mjs|ts)$/.test(name))) {

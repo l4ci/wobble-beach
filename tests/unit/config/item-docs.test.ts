@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), `wobble-item-docs-${process.env.ROTA_DB_SUFFIX ?? 'test'}-`));
   mkdirSync(join(dir, 'scripts'));
-  for (const name of ['gen-docs.mjs', 'item-image-paths.mjs']) {
+  for (const name of ['gen-docs.mjs', 'item-image-paths.mjs', 'asset-boot.mjs']) {
     if (existsSync(join(root, 'scripts', name))) copyFileSync(join(root, 'scripts', name), join(dir, 'scripts', name));
   }
   copyFileSync(join(root, 'package.json'), join(dir, 'package.json'));
