@@ -4,6 +4,7 @@ export { order } from './offline.decl';
 import type { LibraryCase } from '../types';
 import type { OnlineReach } from '../../../src/config/online-view';
 import { serviceModel } from '../net-fixture';
+import { economyPorts } from '../screen-fixture';
 import { mountAppControls } from '../../../src/ui/components/app-controls';
 
 type Mode = 'local' | 'live' | 'offline';
@@ -32,7 +33,7 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'bot', matchPhase: where === 'home' ? 'menu' : where === 'result' ? 'over' : 'play' });
     let mode: Mode = 'offline', waiting = false;
-    svc.ctx.economy = { shown: () => null, mode: () => mode, offline: () => mode === 'offline' && !waiting };
+    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting });
     let toolbar: ReturnType<typeof mountAppControls>;
     if (where === 'home') {
       const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');

@@ -4,7 +4,7 @@ import { t } from '../../../src/i18n';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { QuestEvent } from '../../../src/ui/contracts/quests';
-import { screenModel, demoProfile } from '../screen-fixture';
+import { economyPorts, screenModel, demoProfile } from '../screen-fixture';
 import { click } from '../acts';
 import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
 import { calendarAt } from '../../../src/profile/quest-calendar';
@@ -45,7 +45,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const [{ mountQuestList }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'home-badges', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
-  if (phase === 'claim-offline') ctx.economy = { shown: () => null, mode: () => 'offline' };
+  if (phase === 'claim-offline') ctx.economy = economyPorts(ctx.session, { mode: () => 'offline' });
   if (isEventPhase(phase)) {
     period = 'weekly';
     (ctx as typeof ctx & { now?: () => number }).now = () => phase === 'event-ended' ? EVENT_NOW.ended : EVENT_NOW.open;

@@ -3,6 +3,7 @@ export { order } from './weekly-event.decl';
 import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
 import { serviceModel } from '../net-fixture';
+import { weeklyEventPorts } from '../screen-fixture';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
@@ -39,13 +40,8 @@ export const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing
       while (Object.values(weeklyEventAt(clock).rules).filter(v => typeof v === 'number' && [0.55, 1.4, 0.7, 1.6, 0.75].includes(v)).length < 2) clock += 604800000;
     }
     if (state === 'boundary') clock = weeklyEventAt(clock).endsAt - 60000;
-    model.ctx.weeklyEvent = {
-      now: () => clock,
-      checkOnline: () => state === 'probing' ? new Promise(() => {}) : state === 'unsupported' || state === 'error' ? Promise.reject(new Error(state)) : Promise.resolve(weeklyEventAt(clock + (state === 'mismatch' ? 604800000 : 0))),
-      startBot: (event, level) => fixture.emit({ name: 'event.bot', value: { event, level } }),
-      quick: event => fixture.emit({ name: 'event.quick', value: event }),
-      host: event => fixture.emit({ name: 'event.host', value: event }),
-    };
+    model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock,
+      () => state === 'probing' ? new Promise(() => {}) : state === 'unsupported' || state === 'error' ? Promise.reject(new Error(state)) : Promise.resolve(weeklyEventAt(clock + (state === 'mismatch' ? 604800000 : 0))));
     const screen = mountModeSelect(document.getElementById('menu')!, model.ctx);
     model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
     screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();

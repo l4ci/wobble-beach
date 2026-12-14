@@ -2,7 +2,7 @@ import { decl } from './screens.decl';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
-import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
@@ -33,10 +33,10 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   // The production Quests handler passes its trigger node; only serializable action data may leave the frame.
   const actions = { ...model.ctx.actions, showQuests: () => fixture.emit({ name: 'quests.show' }) };
   // The career port is a fixture event, as on the career screen; the quick play row offers Career only with it (#1839) and opens the screen from home (#2408).
-  model.ctx.career ??= { start: id => fixture.emit({ name: 'career.start', value: id }), open: from => fixture.emit({ name: 'career.open', value: from }) };
+  model.ctx.career ??= careerPorts(fixture);
   if (rewards) {
     const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
-    model.ctx.economy = { shown: () => null, mode };
+    model.ctx.economy = economyPorts(model.ctx.session, { mode });
     // The production owner of the tiers over an in-memory read (#1950).
     const { createAchievementRewards } = await import('../../../src/app/achievement-rewards');
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
@@ -216,16 +216,12 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   // The service model gives the Online card its online view and emitting online actions.
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
-  model.ctx.career = { start: id => fixture.emit({ name: 'career.start', value: id }), open: () => fixture.emit({ name: 'career.open' }) };
+  model.ctx.career = careerPorts(fixture);
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
   if (event) {
-    model.ctx.weeklyEvent = {
-      now: () => clock, checkOnline: () => Promise.resolve(weeklyEventAt(clock)),
-      startBot: (e, level) => fixture.emit({ name: 'event.bot', value: { event: e, level } }),
-      quick: e => fixture.emit({ name: 'event.quick', value: e }), host: e => fixture.emit({ name: 'event.host', value: e }),
-    };
+    model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
   }
   const modes = mountModeSelect(menuRoot(), model.ctx);
   model.ctx.router.register(modes.def, modes.el);
