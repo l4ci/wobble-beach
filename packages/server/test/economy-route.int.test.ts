@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
@@ -22,7 +23,7 @@ economyRouteContract('postgres', async ({ economyLive, epoch = economyLive }) =>
   await clean();
   const store = pgStore(pool, {}, { economyLive }), auth = authDeps(pgAuthStore(pool));
   if (epoch) await store.cutover.open(Date.now());
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
   apps.push(app);
   return {
     app,

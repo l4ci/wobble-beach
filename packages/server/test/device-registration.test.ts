@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { loadLimits } from '../src/config';
 import { memoryStore } from '../src/memory-store';
 
@@ -11,7 +11,7 @@ describe('device registration capacity protection', () => {
     ['IPv6 /48', (i: number) => `2001:0db8:1234:${i.toString(16)}::1`, '2001:db8:1235::1'],
   ])('shares a daily budget across %s and renews it after a day', async (_name, address, other) => {
     let now = 1_000_000, n = 0;
-    const app = await buildApp({ store: memoryStore(() => now), now: () => now,
+    const app = await testApp({ store: memoryStore(() => now), now: () => now,
       hashSecret: s => s, newSecret: () => `secret-${++n}`, limits: loadLimits({}) });
     try {
       let admitted = 0;
@@ -31,7 +31,7 @@ describe('device registration capacity protection', () => {
 
   it('keeps new networks registering when the network registry is full, with address and device caps intact', async () => {
     let n = 0;
-    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => `secret-${++n}`,
+    const app = await testApp({ hashSecret: s => s, newSecret: () => `secret-${++n}`,
       limits: loadLimits({ MAX_DEVICES: '11010' }) });
     const register = (remoteAddress: string) => app.inject({ method: 'POST', url: '/devices', remoteAddress });
     try {
@@ -57,7 +57,7 @@ describe('device registration capacity protection', () => {
   it('warns once when registration crosses the high-water mark, without logging credentials or addresses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let n = 0;
-    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => `secret-${++n}`,
+    const app = await testApp({ hashSecret: s => s, newSecret: () => `secret-${++n}`,
       limits: loadLimits({ MAX_DEVICES: '5' }) });
     try {
       for (let i = 0; i < 3; i++) expect((await app.inject({ method: 'POST', url: '/devices' })).statusCode).toBe(201);

@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_READS_PER_MINUTE, loadMatchConfig } from '../src/config';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { memoryLedgerStore, type LedgerEntry } from '../src/ledger';
 import { authDeps } from './match-http';
 import { economyRouteContract, economyUrl } from './economy-route-contract';
@@ -17,7 +18,7 @@ economyRouteContract('memory', async ({ economyLive, epoch = economyLive }) => {
   const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive });
   const auth = authDeps(authStore, () => NOW);
   if (epoch) await store.cutover.open(NOW);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
   closers.push(() => app.close());
   return {
     app,
@@ -38,7 +39,7 @@ describe('1346 economy read: budget and bounded read (review)', () => {
     const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive: true });
     const auth = authDeps(authStore, () => NOW);
     await store.cutover.open(NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `econ-budget-${++n}`, ['p1'], NOW);
     return { app, store, a };
@@ -72,7 +73,7 @@ describe('1346 ECONOMY_LIVE', () => {
   it('serves no route without MATCH_VERIFY', async () => {
     const { store, auth: authStore } = memoryWorld(() => NOW, memoryLedgerStore(), {}, { economyLive: true });
     const auth = authDeps(authStore, () => NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: false } } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: false } } as AppDeps);
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, 'econ-off', [], NOW);
     expect((await app.inject({ method: 'GET', url: economyUrl('p1'), headers: a.headers })).statusCode).toBe(404);
@@ -84,7 +85,7 @@ describe('1485 achievement reward view', () => {
     const ledger = memoryLedgerStore(), { store, auth: authStore } = memoryWorld(() => NOW, ledger, {}, { economyLive: true });
     const auth = authDeps(authStore, () => NOW);
     await store.cutover.open(NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `ach-view-${++n}`, ['p1'], NOW);
     const { newProfileStats } = await import('@wobble/shared/match');
@@ -106,7 +107,7 @@ describe('1485 achievement reward view', () => {
   it('does not expose shadow progress while the economy is off', async () => {
     const { store, auth: authStore } = memoryWorld(() => NOW, memoryLedgerStore());
     const auth = authDeps(authStore, () => NOW);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } });
     closers.push(() => app.close());
     const a = await heldAccount(app, store, auth.token, `ach-dark-${++n}`, ['p1'], NOW);
     const res = await app.inject({ method: 'GET', url: '/account/achievements/p1', headers: a.headers });

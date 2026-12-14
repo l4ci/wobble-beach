@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { encodeInputBody } from '@wobble/shared/match';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
@@ -25,7 +26,7 @@ async function rig() {
   let seed = 1, skew = 0;
   const store = pgStore(pool), auth = authDeps(pgAuthStore(pool), () => Date.now() + skew);
   // The server clock runs ahead of the real one by `skew`: a local log is bounded by the wall time since its ticket (#1497).
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed } });
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed } });
   apps.push(app);
   const account = async (name: string): Promise<Account & { id: string }> => {
     const a = await login(app, store, auth.token, name);

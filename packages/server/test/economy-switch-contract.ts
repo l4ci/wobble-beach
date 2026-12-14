@@ -2,6 +2,7 @@ import { afterEach, expect, it } from 'vitest';
 import { newProfileStats, type AccountCollection } from '@wobble/shared';
 import { ROUTES } from '@wobble/shared/protocol';
 import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import type { AuthStore } from '../src/auth-store';
 import type { MatchConfig } from '../src/config';
 import type { DocStore } from '../src/store';
@@ -25,7 +26,7 @@ export function economySwitchContract(name: string, make: MakeSwitchStore): void
       const config = { economyLive: false }, { store, auth } = await make(config);
       if (epoch) await store.cutover.open(SWITCH_NOW - 1000);
       const authFixture = authDeps(auth, () => SWITCH_NOW);
-      const app = await buildApp({ store, ...authFixture.deps, matches: { enabled: true, sweepMs: 0 } });
+      const app = await testApp({ store, ...authFixture.deps, matches: { enabled: true, sweepMs: 0 } });
       apps.push(app);
       let serial = 0;
       const account = async (inviter?: string) => {

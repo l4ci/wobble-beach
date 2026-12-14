@@ -3,15 +3,14 @@ import { normalizedEmail } from '@wobble/shared';
 import { memoryWorld } from '../src/memory-world';
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app';
-import { memoryStore } from '../src/memory-store';
+import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { AuthBudgets } from '../src/http/auth-budgets';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(overrides: Record<string,string> = {}, newCode?: () => string) {
   let time=1000; const mails: {email:string;token:string;code?:string;link:string;lang?:string}[]=[]; const { store, auth: authStore } = memoryWorld();
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),now:()=>time,auth:{store:authStore,policy:loadAuthPolicy(overrides),newCode,mailer:{async sendLogin(email,link,_purpose,code,...extra:unknown[]){ mails.push({email,link,code,...(typeof extra[0]==='string'?{lang:extra[0]}:{}),token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
+  const app=await testApp({store,newSecret:()=>randomBytes(32).toString('base64url'),now:()=>time,auth:{store:authStore,policy:loadAuthPolicy(overrides),newCode,mailer:{async sendLogin(email,link,_purpose,code,...extra:unknown[]){ mails.push({email,link,code,...(typeof extra[0]==='string'?{lang:extra[0]}:{}),token:decodeURIComponent(link.split('=')[1]!.split('&')[0]!)}); }}}});
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested,email='Player@Example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
   // Like a browser, a received success clears the login-request cookie; a lost response (`lose`) leaves it in place.
@@ -69,7 +68,7 @@ describe('223 email login and server role',()=>{
     await f.app.close();
   });
   it('exposes explicit email login while guests remain playable without SMTP',async()=>{
-    const app=await buildApp({store:memoryStore(),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex')});
+    const app=await testApp();
     expect((await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
     expect((await app.inject({method:'POST',url:'/devices'})).statusCode).toBe(201); await app.close();
   });
@@ -380,7 +379,7 @@ describe('sign-in code next to the link',()=>{
     expect((await f.submitCode(code)).statusCode).toBe(429);expect((await f.confirm()).statusCode).toBe(200);await f.app.close();
   });
   it('answers 503 without an account backend',async()=>{
-    const app=await buildApp({store:memoryStore(),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex')});
+    const app=await testApp();
     expect((await app.inject({method:'POST',url:'/account/login/code',headers:{origin,cookie:'__Secure-wobble_login=x'},payload:{code:'123456'}})).statusCode).toBe(503);await app.close();
   });
   it('replaces an existing session when the code signs in again, like the link',async()=>{

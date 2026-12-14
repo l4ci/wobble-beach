@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { memoryStore } from '../src/memory-store';
 
 const report = {
@@ -7,14 +7,14 @@ const report = {
   ice: ['checking', 'failed'], gathering: ['gathering', 'complete'],
   local: ['mdns', 'srflx'], remote: ['host'], build: '012345abcdef', browser: 'firefox',
 };
-const makeApp = () => buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'secret' });
+const makeApp = () => testApp({ hashSecret: s => s, newSecret: () => 'secret' });
 afterEach(() => vi.restoreAllMocks());
 
 describe('anonymous connect-failure reports', () => {
   it('writes exactly one structured line without request metadata or identifiers', async () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     const store = memoryStore(), lookup = vi.spyOn(store, 'deviceBySecretHash');
-    const a = await buildApp({ store, hashSecret: s => s, newSecret: () => 'secret' });
+    const a = await testApp({ store, hashSecret: s => s, newSecret: () => 'secret' });
     try {
       const r = await a.inject({ method: 'POST', url: '/connect-failures', payload: report,
         remoteAddress: '192.0.2.1', headers: { authorization: 'Bearer device-secret', cookie: 'session=account', 'user-agent': 'full identifying UA' } });
@@ -76,9 +76,9 @@ describe('anonymous connect-failure reports', () => {
 
   it('accepts an injected client allowance while retaining the global diagnostic cap', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    const deps = { store: memoryStore(), hashSecret: (s: string) => s, newSecret: () => 'secret',
+    const deps = { hashSecret: (s: string) => s, newSecret: () => 'secret',
       connectFailures: { perMinutePerIp: 4 } };
-    const a = await buildApp(deps);
+    const a = await testApp(deps);
     const send = (remoteAddress: string) => a.inject({ method: 'POST', url: '/connect-failures', payload: report, remoteAddress });
     try {
       for (let i = 0; i < 4; i++) expect((await send('192.0.2.1')).statusCode).toBe(204);

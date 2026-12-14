@@ -1,9 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { connect as tcpConnect, type Socket } from 'node:net';
 import type { ServerMsg } from '@wobble/shared';
-import { buildApp } from '../../src/app';
+import { testApp } from '../test-app';
 import { DEFAULT_LIMITS } from '../../src/config';
-import { memoryStore } from '../../src/memory-store';
 
 /**
  * Load driver for the signalling server, shared by the short regression test (`test/signal-soak.test.ts`) and the
@@ -108,9 +107,7 @@ export async function runSoak(o: SoakOptions): Promise<SoakReport> {
   let clock = 1_000_000;
   const now = () => clock;
   const big = 1_000_000;
-  const app = await buildApp({
-    store: memoryStore(),
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
+  const app = await testApp({
     newSecret: () => 'secret',
     // Every client comes from one loopback address, so the per-address limits are lifted; the caps are covered by limits.test.ts and signal-liveness.test.ts.
     limits: { ...DEFAULT_LIMITS, signalConnectsPerMinutePerIp: big, signalMessagesPerMinute: big, signalMessagesPerMinutePerIp: big, signalBytesPerMinute: big * 1024, signalBytesPerMinutePerIp: big * 1024,

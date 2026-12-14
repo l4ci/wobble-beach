@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { memoryStore } from '../src/memory-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
@@ -17,7 +18,7 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;
  const links:{email:string;link:string;purpose?:string;lang?:string}[]=[];const { store, auth } = memoryWorld();
  const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose,_code,lang){links.push({email,link,purpose,lang});}}}};
- const app=await buildApp(deps);
+ const app=await testApp(deps);
  let requested=''; // this browser's login-request cookie
  const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0]!;return r;};
  const confirm=async(token:string,cookie?:string,bind=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bind,cookie].filter(Boolean).join('; ')},payload:{token}});
@@ -104,7 +105,7 @@ describe('223 deletion revokes all cloud copies',()=>{
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
-   replica=await buildApp(f.deps);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);
+   replica=await testApp(f.deps);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);
    expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
    expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);
    expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();

@@ -1,12 +1,12 @@
 import { afterEach, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS } from '../src/config';
-import { memoryStore } from '../src/memory-store';
 
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); });
 const make = async (extra: Partial<AppDeps> = {}) => {
-  const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'x', ...extra }); apps.push(app); return app;
+  const app = await testApp({ hashSecret: s => s, newSecret: () => 'x', ...extra }); apps.push(app); return app;
 };
 
 it('773 healthz answers 200 when the database answers and reports cloud readiness', async () => {

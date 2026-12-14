@@ -2,7 +2,8 @@ import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACH_TIERS } from '@wobble/shared/match';
 import { ROUTES, routePath } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_CLAIM_LIMITS } from '../src/routes/achievements';
 import { DEFAULT_TOURNAMENT_LIMITS } from '../src/routes/tournaments';
 import { authDeps, login, type Account } from './match-http';
@@ -33,7 +34,7 @@ async function setup() {
   let now = Date.UTC(2026, 10, 16, 10);
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({
+  const app = await testApp({
     store, ...auth.deps,
     matches: {
       enabled: true, sweepMs: 0,

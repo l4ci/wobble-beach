@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
@@ -44,7 +45,7 @@ async function setup() {
   let now = 10_000_000, seed = 1;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0 } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0 } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const account = async (name: string): Promise<Account & { id: string }> => {

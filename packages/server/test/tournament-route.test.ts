@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { decodeFrames } from '../../../tests/fixtures/conformance/conformance';
 import { DECLARED, TICKETS, authDeps, fixtureOf, login, request, resultUrl, submissionOf, type Account } from './match-http';
 
@@ -17,7 +18,7 @@ async function setup(enabled = true, limits: { registrationsPerMinute?: number; 
   let now = 10_000_000;
   const { store, auth: authStore } = memoryWorld(() => now);
   const auth = authDeps(authStore, () => now);
-  const app = await buildApp({ store, ...auth.deps, matches: { enabled, newSeed: () => fixtureOf('tournament-match').seed, sweepMs: 0, tournaments: limits } } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, matches: { enabled, newSeed: () => fixtureOf('tournament-match').seed, sweepMs: 0, tournaments: limits } } as AppDeps);
   closers.push(() => app.close());
   const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
   const account = async (name: string, ids = ['p1', 'p2']): Promise<Account & { id: string }> => {

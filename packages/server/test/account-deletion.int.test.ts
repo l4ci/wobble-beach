@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { createPool, migrate } from '../src/db';
 import { pgStore, type PgStoreOptions } from '../src/pg-store';
 import { pgAuthStore, type PgAuthStoreOptions } from '../src/pg-auth-store';
@@ -67,7 +68,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const makeApp=async(db=pool,hooks:DeletionHooks={})=>{
   const initial=primary&&db===pool;primary=false;
   const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...hooks},now:()=>now,auth:{store:initial?auth:pgAuthStore(db),policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendLogin(_email,link){mails.push(link);}}}};
-  const app=await buildApp(deps);apps.push(app);return app;
+  const app=await testApp(deps);apps.push(app);return app;
  };
  const app=await makeApp(pool,options.hooks);
  const remove=()=>app.inject({method:'POST',url:'/account/delete',headers,payload:{token:'delete-token',confirm:true}});
@@ -153,7 +154,7 @@ describe('223 PostgreSQL deletion and replicas',()=>{
  });
  it('keeps production cloud/auth closed for missing or corrupt journals without creating a replacement',async()=>{
   const f=await fresh();expect(await prepareCloud(pgStore(pool),join(f.dir,'missing'))).toBe(false);
-  const ready=false;const app=await buildApp({store:pgStore(pool),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),cloudReady:()=>ready});apps.push(app);
+  const ready=false;const app=await testApp({store:pgStore(pool),cloudReady:()=>ready});apps.push(app);
   for(const [method,url]of [['POST','/devices'],['GET','/v3/sync'],['GET','/account']]as const)expect((await app.inject({method,url})).statusCode).toBe(503);expect((await app.inject({url:'/unknown'})).statusCode).toBe(404);
  });
 });
