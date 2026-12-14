@@ -207,3 +207,15 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
   bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
   return { refresh };
 }
+
+
+/** A click-only filter panel using the same placement and dismissal as the help panels. */
+export function mountFilterPanel(host: HTMLElement, label: string, html: string): HTMLElement {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'helpbtn captioned rarity-filter-trigger'; btn.textContent = label;
+  const panel = makePanel(); panel.classList.add('rarity-filter'); panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', label); panel.innerHTML = html;
+  btn.setAttribute('aria-controls', panel.id); btn.setAttribute('aria-expanded', 'false');
+  host.append(btn, panel);
+  bindTip(btn, panel, n => host.contains(n), false, undefined, () => placeFloating(panel), true);
+  return panel;
+}

@@ -306,6 +306,32 @@ export function economyCutoverContract(name: string, make: () => Promise<Cutover
       expect(finishedOf(await f.store.quests.state(me, pid))).not.toEqual([]);
     });
 
+    it.each([8099, 8100])('#2297 purchases use opening XP %i for item and set gates', async xp => {
+      const { f } = await make(), me = f.proof.accountId;
+      const collection = FIXTURE.map(d => d.key !== 'stats:pa' ? d
+        : { ...d, body: { ...(d.body as Record<string, unknown>), xp } });
+      await store(f, collection);
+      await f.store.cutover.open(OPEN_AT);
+      expect(await f.store.cutover.opening(me, 'pa')).toMatchObject({ xp });
+      expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ xp });
+      expect(await f.store.ledger.entries(me)).toEqual([]);
+      const input = { profileId: 'pa', quoteVersion: CATALOGUE_VERSION, at: OPEN_AT + 100 };
+      const item = await f.store.shop.purchase(f.proof, f.device, { ...input, itemId: 'cap:lila', requestId: 'opening-item' });
+      const set = await f.store.shop.purchaseSet(f.proof, f.device, { ...input, setId: 'chef', requestId: 'opening-set' });
+      if (xp === 8099) {
+        expect(item).toEqual({ kind: 'level', level: 10 });
+        expect(set).toEqual({ kind: 'level', level: 10 });
+        expect(await f.store.ledger.entries(me)).toEqual([]);
+        expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234, xp });
+      } else {
+        expect(item).toMatchObject({ kind: 'ok' });
+        expect(set).toMatchObject({ kind: 'ok' });
+        const purchases = (await f.store.ledger.entries(me)).filter(e => e.source === 'purchase');
+        expect(purchases.map(e => e.itemId)).toEqual(['cap:lila', 'chefhat', 'apron']);
+        expect(await f.store.ledger.balance(me, 'pa')).toMatchObject({ gold: 1234 + purchases.reduce((sum, e) => sum + e.gold, 0), xp });
+      }
+    });
+
     it('#1530 the shop refuses an item the opening holds as owned and books nothing; an item it does not hold sells', async () => {
       const r = await make(), f = r.f, me = f.proof.accountId;
       await store(f, FIXTURE);

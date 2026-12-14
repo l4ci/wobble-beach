@@ -60,7 +60,7 @@ describe('shop purchase route', () => {
       [{ quoteVersion: CATALOGUE_VERSION + 1, requestId: 'q1' }, 409, { error: 'stale-quote', version: CATALOGUE_VERSION }],
       [{ itemId: 'bumps', requestId: 'q2' }, 400, { error: 'not-for-sale' }],
       [{ profileId: 'ghost', requestId: 'q3' }, 400, { error: 'unknown-profile' }],
-      [{ itemId: 'spacesuit', requestId: 'q4' }, 409, { error: 'short', missing: 440 - (100 - CAP_PRICE) }],
+      [{ itemId: 'spacesuit', requestId: 'q4' }, 409, { error: 'level', level: 30 }],
       [{ itemId: WITCH, requestId: 'q5' }, 409, { error: 'out-of-season' }],
       [{ requestId: 'q6' }, 409, { error: 'owned' }],
       [{ itemId: 'headband:rot' }, 409, { error: 'request-reused' }],
@@ -70,6 +70,16 @@ describe('shop purchase route', () => {
       expect([res.statusCode, res.json()]).toEqual([status, reply]);
     }
     expect((await r.store.ledger.entries(a.id)).filter(e => e.source === 'purchase')).toHaveLength(1);
+  });
+
+  it('reports the required level for an item and a set, booking neither', async () => {
+    const r = await setup(), a = await r.account('shop-level');
+    r.fund(a.id, 5000);
+    const item = await r.post(a, body({ itemId: 'spiky' }));
+    expect([item.statusCode, item.json()]).toEqual([409, { error: 'level', level: 20 }]);
+    const set = await r.postSet(a, { profileId: 'p1', setId: 'knight', requestId: 'set-level', quoteVersion: CATALOGUE_VERSION });
+    expect([set.statusCode, set.json()]).toEqual([409, { error: 'level', level: 30 }]);
+    expect((await r.store.ledger.entries(a.id)).filter(e => e.source === 'purchase')).toEqual([]);
   });
 
   it('refuses malformed requests', async () => {

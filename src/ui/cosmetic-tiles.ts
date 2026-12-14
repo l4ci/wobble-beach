@@ -1,7 +1,7 @@
 import type { COSMETIC_ICON_IDS } from '../config/icon-ids';
 import { icon } from './components/icon';
 import { registry as marks } from '../render/icons/mark-registry';
-import { RARITIES, rarityOf, type Rarity } from '../data/rarity';
+import { RARITIES, RARITY_LEVEL, rarityOf, type Rarity } from '../data/rarity';
 import { t } from '../i18n';
 import { rarityKey } from './text-keys';
 import { GOLD_CSS } from '../render/gold';
@@ -13,7 +13,7 @@ import { itemLabel } from './item-label';
 import { allSkinPartsLoaded, loadAllSkinParts, partSwatch } from '../render/skins/registry';
 import type { Tint } from '../data/items';
 import { esc } from './dom';
-import { mountRichHelpTip } from './components/help-tip';
+import { mountRichHelpTip, mountFilterPanel } from './components/help-tip';
 import type { CosmeticCategory } from '../profile/categories';
 
 /** Category tabs of the wardrobe and the shop, in display order; labels are `screens.inv.cat.<slot>`. */
@@ -148,6 +148,42 @@ export function rarityLegend(host: HTMLElement): { render(): void } {
       host.innerHTML = '';
       mountRichHelpTip(host, { label, caption, html: rarityHelpHtml() });
       mounted = label + caption;
+    },
+  };
+}
+
+
+/** Wardrobe switches: the screen owns the choice and resets it at each opening. */
+export function rarityFilter(host: HTMLElement, state: { shown: () => ReadonlySet<Rarity>; level: () => number; change: (rarity: Rarity, shown: boolean) => void }): { render(): void; close(): void } {
+  let language = '';
+  let panel: HTMLElement | null = null;
+  return {
+    close() { if (host.querySelector('[aria-expanded="true"]')) host.querySelector<HTMLButtonElement>('.helpbtn')?.click(); },
+    render() {
+      const caption = t('rarity.caption');
+      const rows = Object.keys(RARITIES).map(key => {
+        const rarity = key as Rarity;
+        return `<label class="rarity-help-row" data-rarity="${rarity}">${rarityPill(rarity)}<span>${esc(t(rarityKey(rarity)))}<small${state.level() >= RARITY_LEVEL[rarity] ? ' hidden' : ''}>${state.level() >= RARITY_LEVEL[rarity] ? '' : esc(t('rarity.fromLevel', { n: RARITY_LEVEL[rarity] }))}</small></span><input type="checkbox" role="switch" data-filter-rarity="${rarity}" aria-label="${esc(t(rarityKey(rarity)))}"${state.shown().has(rarity) ? ' checked' : ''}></label>`;
+      }).join('');
+      const key = caption + t('rarity.fromLevel', { n: 10 });
+      if (!panel || language !== key) {
+        host.innerHTML = ''; panel = mountFilterPanel(host, caption, rows); language = key;
+        panel.addEventListener('change', event => {
+          const input = event.target;
+          if (!(input instanceof HTMLInputElement)) return;
+          const rarity = Object.keys(RARITIES).find(r => r === input.dataset.filterRarity) as Rarity | undefined;
+          if (rarity) state.change(rarity, input.checked);
+        });
+      }
+      for (const input of panel.querySelectorAll<HTMLInputElement>('[data-filter-rarity]')) {
+        const rarity = input.dataset.filterRarity as Rarity;
+        input.checked = state.shown().has(rarity);
+        const note = input.closest('label')!.querySelector('small')!;
+        note.hidden = state.level() >= RARITY_LEVEL[rarity];
+        note.textContent = note.hidden ? '' : t('rarity.fromLevel', { n: RARITY_LEVEL[rarity] });
+        if (note.textContent) input.setAttribute('aria-description', note.textContent);
+        else input.removeAttribute('aria-description');
+      }
     },
   };
 }

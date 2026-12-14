@@ -1,7 +1,7 @@
 import * as wardrobeModel from '../../../src/ui/screens/inventory-model';
 import { FEATURED_TAB, featuredShop, SETS_TAB, seasonTab } from '../../../src/profile/shop';
 import { itemById } from '../../../src/data/items';
-import { priceOf } from '../../../src/data/rarity';
+import { RARITY_LEVEL, gateLevelOf, rarityOf, type Rarity, priceOf } from '../../../src/data/rarity';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
@@ -208,4 +208,35 @@ it('seasonal set visibility follows season availability or ownership of any memb
   expect(wardrobeSets({ ...p, inventory: [...p.inventory, 'santabeard'] }, [santa], [])).toMatchObject([
     { id: 'santa', complete: false, offered: false, parts: expect.arrayContaining([expect.objectContaining({ id: 'santabeard', owned: true })]) },
   ]);
+});
+
+
+describe('wardrobe rarity filter (#2297)', () => {
+  const shownAt = (level: number) => new Set((Object.keys(RARITY_LEVEL) as Rarity[]).filter(r => RARITY_LEVEL[r] <= level));
+  it.each([1, 10, 30])('defaults to unlocked rarities at level %i', level => {
+    const shown = shownAt(level);
+    const tiles = wardrobeModel.tilesFor('body', profile(), labels, shown);
+    expect(tiles.length).toBeGreaterThan(0);
+    expect(tiles.every(tile => tile.owned || !rarityOf(tile.id) || shown.has(rarityOf(tile.id)!))).toBe(true);
+    if (level === 30) expect(tiles.length).toBe(wardrobeModel.tilesFor('body', profile(), labels).length);
+  });
+  it('reveals locked tiers, keeps owned and unrated items, and allows empty categories', () => {
+    const shown = new Set<Rarity>();
+    const p = profile(); p.inventory.push('knightarmor');
+    const tiles = wardrobeModel.tilesFor('body', p, labels, shown);
+    expect(tiles.some(tile => tile.id === 'knightarmor' && tile.owned)).toBe(true);
+    expect(tiles.every(tile => tile.owned || !rarityOf(tile.id))).toBe(true);
+    expect(wardrobeModel.tilesFor('neck', profile(), labels, shown)).toEqual([]);
+    expect(wardrobeModel.tilesFor('body', profile(), labels, new Set<Rarity>(['pearl'])).some(tile => rarityOf(tile.id) === 'pearl' && !tile.owned)).toBe(true);
+  });
+  it('filters New, leaves season tabs untouched, and filters sets by the rarest nonseasonal part', () => {
+    const shown = new Set<Rarity>();
+    const p = profile();
+    expect(wardrobeModel.tilesFor(FEATURED_TAB, p, labels, shown).every(tile => tile.owned || !rarityOf(tile.id))).toBe(true);
+    expect(wardrobeModel.tilesFor('seasonal:winter', { ...p, seasons: ['winter'] }, labels, shown)).toEqual(wardrobeModel.tilesFor('seasonal:winter', { ...p, seasons: ['winter'] }, labels));
+    expect(wardrobeSets({ ...p, inventory: ['bumps'] }, COSMETIC_SETS, [], shown)).toEqual([]);
+    const set = COSMETIC_SETS.find(set => set.items.some(id => gateLevelOf(id)))!;
+    p.inventory.push(set.items[0]);
+    expect(wardrobeSets(p, [set], [], shown)).toHaveLength(1);
+  });
 });

@@ -142,10 +142,10 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
     const missing = [...(svc.view(p.id)?.owned ?? []), ...extra].filter(i => !p.inventory.includes(i));
     return missing.length ? write(p, () => { p.inventory.push(...new Set(missing)); }) : [];
   };
-  /** The profile and stats as the server holds them: its items added, its gold. Null without a cached view. */
+  /** The profile and stats as the server holds them: its items added, its gold and XP. Null without a cached view. */
   const asServer = (p: Profile): { p: Profile; st: ProfileStats } | null => {
     const v = svc.view(p.id);
-    return v ? { p: { ...p, inventory: [...new Set([...p.inventory, ...v.owned])] }, st: { ...d.stats(p), gold: v.gold } } : null;
+    return v ? { p: { ...p, inventory: [...new Set([...p.inventory, ...v.owned])] }, st: { ...d.stats(p), gold: v.gold, xp: v.xp } } : null;
   };
   /** One shop command after the local check; `booked`: the items an `ok` reply booked, `owned`: the items a refused `owned` mirrors. */
   function shop(p: Profile, status: BuyStatus, send: () => Promise<CommandResult>, booked: (res: Extract<CommandResult, { kind: 'ok' }>) => readonly string[], owned: readonly string[]): Maybe<BuyOutcome> {

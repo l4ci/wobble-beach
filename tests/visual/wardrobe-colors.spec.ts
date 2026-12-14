@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 const BLUE = [47, 140, 255], RED = [230, 57, 70], PINK = [255, 79, 163];
@@ -34,10 +34,10 @@ for (const locale of ['de-DE', 'en-US']) {
       async function open(page: Page, gold: number) {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: PRESETS.playerGold, clock: new Date('2026-12-01T12:00:00Z') }, ({ gold, lang }) => {
+        await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: new Date('2026-12-01T12:00:00Z') }, ({ gold, lang }) => {
           // The unversioned preset profile migrates on load: five free colours plus its own Blau.
           const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-          profiles[0].stats = { gold, goldEarned: gold };
+          profiles[0].stats = { ...profiles[0].stats, gold, goldEarned: gold };
           localStorage.setItem('bv.profiles', JSON.stringify(profiles));
           const settings = JSON.parse(localStorage.getItem('bv.settings')!);
           settings.lang = lang;

@@ -26,7 +26,7 @@ test('main menu and wardrobe draw the gold amount with the same coin icon', asyn
 });
 
 for (const o of OVERLAYS) {
-  test(`${o.id}: gold sits at the header's left, "Rarity ?" at its right, clear of ribbon and close X`, async ({ page }) => {
+  test(`${o.id}: gold sits at the header's left, "Rarity" at its right, clear of ribbon and close X`, async ({ page }) => {
     for (const viewport of ['1280x800', '900x600', '844x390', '500x900', '390x844', '320x568']) {
       const frame = await open(page, o.id, viewport);
       const f = await frame.locator(o.card).evaluate((card, free) => {
@@ -50,8 +50,8 @@ for (const o of OVERLAYS) {
       }
     }
     const frame = await open(page, o.id);
-    await expect(frame.locator(`${o.card} .rarity-help .helpbtn`)).toHaveText(/^Seltenheit\s*\?$/);
-    await expect(frame.locator(`${o.card} .rarity-help .helpbtn`)).toHaveAccessibleName('Seltenheit, Seltenheiten erklären');
+    await expect(frame.locator(`${o.card} .rarity-help .helpbtn`)).toHaveText('Seltenheit');
+    await expect(frame.locator(`${o.card} .rarity-help .helpbtn`)).toHaveAccessibleName('Seltenheit');
   });
 
   test(`${o.id}: cards carry no rarity badge, screen readers still hear the tier, the footer keeps the badge (#1353)`, async ({ page }) => {

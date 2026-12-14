@@ -1,12 +1,12 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
 
 async function boot(page: Page) {
-  await seedPage(page, { preset: PRESETS.playerInventory });
+  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerInventory) });
   await page.goto('/dist/index.html');
   await page.locator('#m-playbig').waitFor({ state: 'visible' });
   await finishAnimations(page);

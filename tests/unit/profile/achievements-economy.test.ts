@@ -6,7 +6,7 @@ import { SEASON_IDS } from '../../../src/data/seasons';
 import { achTier } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { applyAward } from '../../../src/profile/economy';
-import { buy } from '../../../src/profile/shop';
+import { buy, buyStatus } from '../../../src/profile/shop';
 import { settleGame, type Outcome } from '../../../src/profile/settle';
 import { shopItems } from '../../../src/profile/shop';
 import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
@@ -59,8 +59,9 @@ describe('gold earned', () => {
   });
   it('a purchase leaves the earned total alone', () => {
     const st = newProfileStats(); applyAward(st, { gold: 500, xp: 0 });
-    const item = shopItems().find(i => i.price > 0 && i.price <= 500)!;
-    buy(profile([...FREE_ITEMS]), st, item.id);
+    const p = profile([...FREE_ITEMS]);
+    const item = shopItems().find(i => buyStatus(p, st, i.id).kind === 'buyable')!;
+    buy(p, st, item.id);
     expect(st.gold).toBeLessThan(500); expect(def('goldearned').val(st)).toBe(500);
   });
   it('a settled game adds its award and first-win bonus, boost included', () => {

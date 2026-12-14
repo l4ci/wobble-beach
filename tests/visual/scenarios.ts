@@ -571,7 +571,7 @@ export const SCENARIOS: Scenario[] = [
     },
   }))),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
-    { name: `gold-wardrobe-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
+    { name: `gold-wardrobe-${viewport}`, preset: 'wardrobeMetallic', viewport, compare: 'ref', run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="color"]'); await tick(page, 2);
     } },
     { name: `gold-match-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
@@ -777,7 +777,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '#m-news-icon'); for (let i = 1; i < NEWS.length; i++) await click(page, '#m-news-prev'); await tick(page, 2); } },   // the first panel card is the newest post; the older posts are reached by stepping back to the oldest
   {
     name: 'inventory-balls',
-    preset: 'playerDonut',
+    preset: 'wardrobeDonut',
     viewport: 'desktop',
     compare: 'ref',
     run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-chip="ball"]'); await tick(page, 2); },
@@ -1376,7 +1376,7 @@ export const SCENARIOS: Scenario[] = [
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: `wardrobe-new-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    name: `wardrobe-new-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-gold');
       await settleMenuScene(page);
@@ -1385,7 +1385,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
+    name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'wardrobeInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
       await headTab(page);
@@ -1393,7 +1393,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'playerHats', viewport, compare: 'ref',
+    name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'wardrobeHats', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
       await headTab(page);
@@ -1401,7 +1401,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: `inventory-body-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref',
+    name: `inventory-body-${viewport}`, preset: 'wardrobeInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
       await settleMenuScene(page);
@@ -1412,7 +1412,7 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: `inventory-ball-preview-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    name: `inventory-ball-preview-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
       await click(page, '[data-chip="ball"]');
@@ -1420,14 +1420,14 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
-    name: `inventory-colors-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    name: `inventory-colors-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {
       await click(page, '#m-inv1'); await settleMenuScene(page);
       await click(page, '[data-chip="color"]');
       await click(page, '.inv-main[data-part="Pink"]'); await tick(page, 2);   // a locked swatch: caption with price, Buy/No dock
     },
   })),
-  { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
+  { name: 'inventory-compact-landscape', preset: 'wardrobeHats', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await click(page, '#m-inv1'); await headTab(page); await settleMenuScene(page);
@@ -1435,7 +1435,7 @@ export const SCENARIOS: Scenario[] = [
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
   ...(['head-top', 'color', 'hair'] as const).map((category): Scenario => ({
-    name: `inventory-tablet-${category}`, preset: 'playerHats', viewport: 'desktop', compare: 'ref',
+    name: `inventory-tablet-${category}`, preset: 'wardrobeHats', viewport: 'desktop', compare: 'ref',
     run: async page => {
       await page.setViewportSize({ width: 768, height: 1024 });
       await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
@@ -1463,22 +1463,22 @@ export const SCENARIOS: Scenario[] = [
     await settleMenuScene(page);
   } },
   ...(['desktop', 'mobile'] as const).flatMap(viewport => [
-    { name: `wardrobe-season-winter-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+    { name: `wardrobe-season-winter-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await openShowcase(page);
       await click(page, '#inv-cats [data-chip="seasonal:winter"]');
       await tick(page, 2);
     } },
-    { name: `wardrobe-showcase-sets-${viewport}`, preset: 'playerGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
+    { name: `wardrobe-showcase-sets-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await openShowcase(page);
       await click(page, '#inv-cats [data-chip="sets"]');
       await tick(page, 2);
     } },
-    { name: `wardrobe-snowman-${viewport}`, preset: 'playerSnowman', viewport, compare: 'ref' as const, run: async (page: Page) => {
+    { name: `wardrobe-snowman-${viewport}`, preset: 'wardrobeSnowman', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await click(page, '#m-inv1');
       await click(page, '#inv-cats [data-chip="sets"]');
       await settleMenuScene(page);
     } },
-    { name: `inventory-sets-${viewport}`, preset: 'playerWardrobeSets', viewport, compare: 'ref' as const, run: async (page: Page) => {
+    { name: `inventory-sets-${viewport}`, preset: 'wardrobeSets', viewport, compare: 'ref' as const, run: async (page: Page) => {
       await click(page, '#m-inv1');
       await click(page, '#inv-cats [data-chip="sets"]');
       await settleMenuScene(page);
@@ -1541,6 +1541,6 @@ SCENARIOS.push(
   cropOf('main-menu-mobile', 'crop-home-quick-bar-mobile', '.home-quick [data-quick]'),
   cropOf('main-menu', 'crop-home-rail', '.home-rail'),
   cropOf('main-menu-mobile', 'crop-home-rail-mobile', '.home-rail'),
-  { name: 'crop-toast-icon', preset: 'playerGold', viewport: 'desktop', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
-  { name: 'crop-toast-icon-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
+  { name: 'crop-toast-icon', preset: 'wardrobeGold', viewport: 'desktop', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
+  { name: 'crop-toast-icon-mobile', preset: 'wardrobeGold', viewport: 'mobile', compare: 'ref', crop: '#toast .toast-item .ic', run: wardrobeBuyToast },
 );

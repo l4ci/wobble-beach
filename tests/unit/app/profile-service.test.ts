@@ -327,10 +327,10 @@ describe('match end through the host path (profile-service + MemoryRepository)',
       expect(buySet('nope')).toBe(false);
     });
 
-    it('1987 a local refusal has the title of the matching server refusal; a level reward is not for sale, not short of gold', () => {
+    it('1987 local level refusals name the required level; seasonal refusals name the season', () => {
       const p = winterBuyer(100000);
       const titleOf = (buy: () => unknown) => { vi.mocked(toast).mockClear(); expect(buy()).toBe(false); return vi.mocked(toast).mock.calls.at(-1)?.[0]; };
-      expect(titleOf(() => buyItem('headband:gold'))).toMatchObject({ notice: 'mark:warning', title: t('screens.shop.notForSale') });
+      expect(titleOf(() => buyItem('headband:gold'))).toMatchObject({ notice: 'mark:warning', title: t('screens.shop.levelRequired', { n: 5 }) });
       expect(p.inventory).not.toContain('headband:gold');
       vi.setSystemTime(new Date(2026, 10, 15));   // November: Santa is not on sale
       expect(titleOf(() => buySet('santa'))).toMatchObject({ notice: 'mark:warning', title: t('screens.shop.outOfSeason'), sub: t(cosmeticSetKey('santa')) });
@@ -722,7 +722,7 @@ describe('profile write protocol (save count and order via the service interface
   });
 
   it('buying a colour spends its price once, owns it and equips it; unowned colours are refused', async () => {
-    const p = mk('Fay', 'Blau'); S.mode = 'bot';
+    const p = mk('Fay', 'Blau'); S.mode = 'bot'; S.stats[p.id].xp = 84100;
     S.stats[p.id].gold = 160; S.stats[p.id].goldEarned = S.stats[p.id].gold;
     equipItem('color:Gold');
     expect(S.profile!.color).toBe('Blau');
@@ -961,7 +961,7 @@ describe('273 ball equipment authority', () => {
   });
 
   it('switching and deleting profiles preserves each owned equipped ball across reload', async () => {
-    const old = create('Old'); S.stats[old.id].gold = 125; S.stats[old.id].goldEarned = 125;
+    const old = create('Old'); S.stats[old.id].xp = 84100; S.stats[old.id].gold = 125; S.stats[old.id].goldEarned = 125;
     void buyItem('ball:donut'); profileActions.equip('ball:donut');
     const logo = profileService.newProfile();
     profileService.switchProfile(old.id);
@@ -1470,6 +1470,32 @@ describe('1406 achievement claim through the profile service', () => {
       await afterToasts();
       expect(sun().at(-1)).toMatchObject({ note: undefined });
     } finally { S.purist = false; }
+  });
+});
+
+describe('rarity unlock result notifications', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  it('a completed match crossing level 10 queues the rarity exactly once', async () => {
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.stats[p.id].xp = 8099;
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+    recordProfileGame(0, ST); recordProfileGame(0, ST);
+    await afterToasts();
+    const title = t('rarity.unlocked', { name: t('rarity.shell') });
+    expect(vi.mocked(toast).mock.calls.filter(([msg]) => typeof msg !== 'string' && msg.title === title)).toHaveLength(1);
+  });
+  it('confirmed server XP opens two rarities despite frozen local XP; Purist hides them on display', async () => {
+    const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    expect(S.stats[p.id].xp).toBe(0);
+    profileService.announceBookedRarities(p.id, 6400, 40000);
+    S.purist = true;
+    await afterToasts();
+    const unlocks = vi.mocked(toast).mock.calls.map(([msg]) => msg).filter(msg => typeof msg !== 'string' && msg.merge?.kind.startsWith('rarity-unlock:'));
+    expect(unlocks).toHaveLength(2);
+    expect(unlocks.every(msg => typeof msg !== 'string' && msg.show?.() === false)).toBe(true);
+    expect(S.stats[p.id].xp).toBe(0);
+    S.purist = false;
   });
 });
 

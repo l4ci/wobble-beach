@@ -1,3 +1,4 @@
+import { thresholdFor } from '../../../src/profile/level';
 import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
@@ -254,7 +255,7 @@ const wardrobeNew: LibraryCase = {
   async mount(fixture) {
     const [{ mountInventory }, { buy, buyStatus }, { equip }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
-      screenModel(fixture, { profile: true, inventory: ['bumps', 'shellnecklace'], skinParts: [], gold: 500 }),
+      screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'shellnecklace'], skinParts: [], gold: 500 }),
     ]);
     const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
     const screen = mountInventory(cardRoot(), { ...model.ctx,
@@ -269,15 +270,15 @@ const wardrobeNew: LibraryCase = {
   },
 };
 /** Safe ports over the actual wardrobe, purchase rules and set/equipment model. */
-async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number }): Promise<void> {
+async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinParts?: readonly string[]; newUpTo?: string; select?: string; live?: { mode: 'live' | 'offline'; busy?: boolean }; seasons: readonly import('../../../src/data/seasons').SeasonId[]; tab: InventoryTab; owned?: readonly string[]; gold?: number; xp?: number }): Promise<void> {
   const [{ mountInventory }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }, model] = await Promise.all([
     import('../../../src/ui/screens/inventory'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'), import('../../../src/data/items'),
-    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000 }),
+    screenModel(fixture, { profile: true, inventory: ['bumps', ...options.owned ?? []], skinParts: options.skinParts ?? [], gold: options.gold ?? 1000, xp: options.xp ?? thresholdFor(30) }),
   ]);
   const p = model.ctx.session.profile!, stats = model.ctx.session.stats[p.id];
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
-    ...options.live ? { economy: { shown: () => ({ gold: stats.gold, xp: 0, pending: 0 }), mode: () => options.live!.mode, busy: () => options.live!.busy ?? false } } : {},
+    ...options.live ? { economy: { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => options.live!.mode, busy: () => options.live!.busy ?? false } } : {},
     query: { ...model.ctx.query, itemSeasons: () => options.seasons, itemSeasonRemaining: () => 3 * 86400000 + 4 * 3600000 + 12 * 60000 + 9000 },
     actions: { ...model.ctx.actions, buyItem(id) {
       if (buyStatus(p, stats, id, options.seasons).kind !== 'buyable') return false;
@@ -335,8 +336,8 @@ const wardrobeShowcases: LibraryCase[] = [
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
   },
 ];
-async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean }): Promise<void> {
-  const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
+async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }): Promise<void> {
+  const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), ...options })]);
   if (withHome) {
     const { mountMainMenu } = await import('../../../src/ui/screens/main-menu');
     const home = mountMainMenu(document.getElementById('menu')!, model.ctx);
@@ -344,8 +345,12 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   }
   // #1346: the server owns this profile's economy; the screen only reads the mode and the server's gold.
   const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;
-  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: { shown: () => ({ gold, xp: 0, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : model.ctx);
+  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: { shown: () => ({ gold, xp: live.xp ?? options.xp ?? thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } } : model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
+  if (withHome) {
+    model.ctx.actions.openInventory = () => inventory.show();
+    model.ctx.actions.openWardrobe = options => inventory.show(options);
+  }
   inventory.show();
 }
 /** Parts the footer-states case previews; set by its mount. */
@@ -402,7 +407,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
 const wardrobeSizeCases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-sizes'), title: 'Wardrobe · target screen sizes',
-    description: `One frame per target size (#1556), each with an owned cap colour picked: the name, rarity and "Owned" as a caption above one row of colour strip, Equip and Cancel (#1683), one full row of items above it, gold and "Rarity ?" above the figure. 382×678 carries the home-screen bottom inset of 34 px. ${NOTE}`,
+    description: `One frame per target size (#1556), each with an owned cap colour picked: the name, rarity and "Owned" as a caption above one row of colour strip, Equip and Cancel (#1683), one full row of items above it, gold and "Rarity" above the figure. 382×678 carries the home-screen bottom inset of 34 px. ${NOTE}`,
     obligations: ['Row visibility, footer height and sheet share are measured in tests/ui-library/wardrobe-sheet.spec.ts at every size.', 'The figure and its camera are not in this frame.'],
     viewports: WARDROBE_SIZES,
     expectations: Object.keys(WARDROBE_SIZES).map(state => ({ state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on', act: () => footState('owned') })),
@@ -417,7 +422,7 @@ const wardrobeSizeCases: LibraryCase[] = [
     async mount(fixture) {
       const [{ mountInventory }, model] = await Promise.all([
         import('../../../src/ui/screens/inventory'),
-        screenModel(fixture, { profile: true, inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+        screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
       ]);
       const inventory = mountInventory(cardRoot(), model.ctx);
       model.ctx.router.register(inventory.def, inventory.el); inventory.show();
@@ -566,7 +571,7 @@ const wardrobe: LibraryCase[] = [
     },
   },
   {
-    ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity ?" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
 
     obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
     expectations: [
@@ -581,8 +586,8 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-chip="head-top"]'); },
   },
   {
-    ...invMeta, ...decl('wardrobe-rarity-help'), title: 'Wardrobe · rarity legend',
-    description: `"Rarity ?" in the header opens the legend (#1238): four tiers by icon and name, no prices. The cards show their tier by the border colour only, without a badge (#1353). Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-rarity-help'), title: 'Wardrobe · rarity filter',
+    description: `"Rarity" in the header opens four rarity switches. All tiers are unlocked at level 30; no level requirements are needed. The cards show their tier by the border colour only, without a badge (#1353). Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
 
     expectations: [
       { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
@@ -611,7 +616,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, { buy, buyStatus }, { equipBall }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/shop'), import('../../../src/profile/inventory'),
-      screenModel(fixture, { profile: true, inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
+      screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
     ]);
     const seasons = activeSeasons(2026, state === 'in-season' ? 12 : 7, 1);
     const p = model.ctx.session.profile!;
@@ -645,7 +650,7 @@ const snowmanWardrobe: LibraryCase[] = (['owned', 'hidden'] as const).map(state 
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'),
-      screenModel(fixture, { profile: true, inventory: ['bumps', ...(state === 'owned' ? ['color:Schneemann'] : [])], gold: 500 }),
+      screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', ...(state === 'owned' ? ['color:Schneemann'] : [])], gold: 500 }),
     ]);
     const screen = mountInventory(cardRoot(), { ...model.ctx,
       query: { ...model.ctx.query, itemSeasons: () => activeSeasons(2026, 7, 1) },
@@ -729,7 +734,7 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'zero-bar', selector: '#inv-foot:not([hidden]) .item-foot-price', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
     ],
     async mount(fixture) {
-      const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, inventory: [], gold: 500 })]);
+      const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: [], gold: 500 })]);
       const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
       const screen = mountInventory(cardRoot(), { ...model.ctx,
         query: { ...model.ctx.query, itemSeasons: () => [] },
@@ -824,7 +829,7 @@ const itemBarCase: LibraryCase = {
   async mount(fixture) {
     const [{ mountInventory }, { itemById, cosmeticById }, { activeSeasons }, { featuredShop }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/items'), import('../../../src/data/seasons'), import('../../../src/profile/shop'),
-      screenModel(fixture, { profile: true, gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
+      screenModel(fixture, { profile: true, xp: thresholdFor(30), gold: BAR_GOLD, inventory: BAR_OWNED, skinParts: ['headband:rot', 'goldmedal'] }),
     ]);
     const p = model.ctx.session.profile!;
     p.color = 'Pfirsich'; p.ball = 'ball:panels';
@@ -840,7 +845,37 @@ const itemBarCase: LibraryCase = {
   },
 };
 
-export const profileCases: LibraryCase[] = [...profile, ...wardrobe, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+
+const rarityCases: LibraryCase[] = [
+  {
+    ...invMeta, ...decl('wardrobe-rarity-unlocked'), title: 'Wardrobe · all rarities unlocked',
+    description: 'Level 30 starts with every switch on, without level requirements.',
+    expectations: [{ state: 'all-unlocked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked', absent: '.rarity-filter small:not([hidden])' }],
+    async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps'], gold: 1000 }); click('#inv-rarity-help .helpbtn'); },
+  },
+  {
+    ...invMeta, ...decl('wardrobe-rarity-locked'), title: 'Wardrobe · locked rarities hidden',
+    description: 'Server level 1 overrides local level 30: Pebble starts on and higher rarities off. Owned Pearl armour stays visible.',
+    expectations: [
+      { state: 'panel-closed', selector: '#inv-rarity-help button[aria-expanded="false"]' },
+      { state: 'owned-visible', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="knightarmor"])' },
+      { state: 'some-locked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:not(:checked)', act: () => click('#inv-rarity-help .helpbtn') },
+      { state: 'level-requirement', selector: '.rarity-filter [data-rarity="pearl"] small:not([hidden])', text: () => t('rarity.fromLevel', { n: 30 }) },
+    ],
+    async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps', 'knightarmor'], gold: 1000 }, true, { mode: 'live', xp: 0 }); click('#inv-cats [data-chip="body"]'); },
+  },
+  {
+    ...invMeta, ...decl('wardrobe-rarity-enabled'), title: 'Wardrobe · locked Pearl switched on',
+    description: 'Pearl switched on at level 1 reveals its locked tiles. The requirement appears once in its switch row.',
+    expectations: [
+      { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked' },
+      { state: 'locked-grid', selector: '#inv-grid .inv-tile.locked[data-rarity="pearl"]' },
+    ],
+    async mount(fixture) { await mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold: 1000 }); click('#inv-cats [data-chip="body"]'); click('#inv-rarity-help .helpbtn'); click('[data-filter-rarity="pearl"]'); },
+  },
+];
+
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe, ...rarityCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = profileCases;

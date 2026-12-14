@@ -1,3 +1,4 @@
+import type { Rarity } from '../../data/rarity';
 import type { SeasonId } from '../../data/seasons';
 import type { BallId } from '../../data/balls';
 import type { ColorName } from '../../data/colors';
@@ -30,6 +31,7 @@ export interface InventoryLabels {
   gold(price: number): string;
 }
 export interface InventoryFacts {
+  shown?: ReadonlySet<Rarity>;
   profile: Profile;
   stats: ProfileStats | undefined;
   category: Exclude<InventoryTab, 'sets'>;

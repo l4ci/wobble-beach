@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { bootPage } from './boot-page';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 
 test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop @mobile', async ({ page }) => {
-  await bootPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' });
+  await bootPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' });
   await page.addStyleTag({ content: '*, *::before, *::after { animation:none !important; transition:none !important; }' });
   await page.locator('#m-gold').click();
   await page.evaluate(() => window.__tick(25));

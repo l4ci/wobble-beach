@@ -1,12 +1,12 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
-import { PRESETS } from './presets';
+import { PRESETS, unlockedWardrobe } from './presets';
 
 for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mobile']) {
   test(`273 ball ownership and insufficient funds ${locale} @${viewport}`, async ({ page }) => {
-    await seedPage(page, { preset: PRESETS.playerGold }, ({ locale }) => {
+    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) }, ({ locale }) => {
       const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-      profiles[0].ball = 'random'; profiles[0].stats = { gold: 30, goldEarned: 30 };
+      profiles[0].ball = 'random'; profiles[0].stats = { ...profiles[0].stats, gold: 30, goldEarned: 30 };
       localStorage.setItem('bv.profiles', JSON.stringify(profiles));
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.lang = locale === 'de-DE' ? 'de' : 'en';

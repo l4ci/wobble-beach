@@ -147,7 +147,7 @@ test('free and level items have no rarity tier; paid tiers translate', async ({ 
   await expect(frame.locator('.inv-tile:has([data-part="cap"])')).not.toHaveAttribute('data-rarity');
   frame = await openCase(page, 'wardrobe-owned', { query: '&verify=off&locale=en' });
   await expect(frame.locator('#inv-grid [data-part="beret"]')).toHaveAccessibleName(/, Pebble\b/);
-  await expect(frame.getByRole('button', { name: 'Rarity, Explain rarities' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: 'Rarity' })).toBeVisible();
 });
 
 
@@ -191,4 +191,70 @@ for (const zero of [false, true]) test(`set card and bar render ${zero ? 'zero' 
   await expect(frame.locator('#inv-foot')).toBeVisible();
   await expect(frame.locator('#inv-foot .item-foot-full, #inv-foot .item-foot-save')).toHaveCount(zero ? 0 : 2);
   if (zero) await expect(frame.locator('#inv-foot .item-foot-price')).toHaveText('0 Gold');
+});
+
+
+test('wardrobe rarity switches reveal locked tiles and preserve owned items', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-rarity-locked');
+  await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
+  await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]')).toHaveCount(0);
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  await expect(frame.locator('.rarity-filter input[role="switch"]')).toHaveCount(4);
+  await expect(frame.locator('.rarity-filter input:checked')).toHaveCount(1);
+  await expect(frame.locator('.rarity-filter small:not([hidden])')).toHaveText(['ab Level 10', 'ab Level 20', 'ab Level 30']);
+  for (const rarity of ['shell', 'starfish', 'pearl']) await expect(frame.locator(`.rarity-filter [data-rarity="${rarity}"] small`)).toHaveCount(1);
+  await expect(frame.locator('#inv-grid')).not.toContainText('ab Level');
+  const pearl = frame.locator('input[data-filter-rarity="pearl"]');
+  await expect(pearl).not.toBeChecked();
+  await expect(frame.locator('.rarity-filter [data-rarity="pearl"] small')).toHaveText('ab Level 30');
+  await pearl.check();
+  await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]').first()).toBeVisible();
+  await frame.locator('.inv-tile.locked[data-rarity="pearl"] .inv-main').first().click();
+  await expect(frame.locator('#inv-buy')).toBeDisabled();
+  await expect(frame.locator('#inv-buy')).toContainText('30');
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  await pearl.uncheck();
+  await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
+  await frame.locator('input[data-filter-rarity="pebble"]').uncheck();
+  await expect(frame.locator('.inv-tile[data-rarity="pebble"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(frame.locator('.rarity-filter')).toBeHidden();
+  await frame.locator('#inv-back').click();
+  await frame.locator('#m-inv1').click();
+  await frame.locator('#inv-rarity-help .helpbtn').click();
+  await expect(pearl).not.toBeChecked();
+  await expect(frame.locator('input[data-filter-rarity="pebble"]')).toBeChecked();
+});
+
+test('wardrobe rarity filter clears landscape safe areas and every switch remains reachable', async ({ page, context }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const insets = { top: 59, right: 59, bottom: 34, left: 47 };
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await openCase(page, 'wardrobe-rarity-locked', { frame: true, query: '&verify=off' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().iterations === Infinity) animation.cancel(); else animation.finish();
+    }
+  });
+  await page.locator('#inv-rarity-help .helpbtn').click();
+  const panel = page.locator('.rarity-filter');
+  const bounds = await panel.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(insets.left);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(844 - insets.right);
+  expect(bounds!.y).toBeGreaterThanOrEqual(insets.top);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(390 - insets.bottom);
+  const switches = panel.locator('input[role="switch"]');
+  await expect(switches).toHaveCount(4);
+  for (const input of await switches.all()) {
+    await input.scrollIntoViewIfNeeded();
+    expect(await input.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }), 'each switch receives a tap after scrolling').toBe(true);
+    await input.check();
+    await expect(input).toBeChecked();
+  }
 });

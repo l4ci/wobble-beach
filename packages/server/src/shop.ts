@@ -1,3 +1,4 @@
+import { gateLevelOf, levelFor, setGateLevel } from '@wobble/shared/match';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import type { AccountCollection } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
@@ -16,6 +17,7 @@ export type PurchaseResult =
   | { kind: 'ok'; purchase: Purchase }
   | { kind: 'stale'; version: number }
   | { kind: 'short'; missing: number }
+  | { kind: 'level'; level: number }
   | { kind: 'not-for-sale' | 'unknown-profile' | 'out-of-season' | 'owned' | 'request-reused' };
 
 export interface SetPurchaseInput { profileId: string; setId: string; quoteVersion: number; requestId: string; at: number }
@@ -46,7 +48,7 @@ export interface PurchaseState {
 /**
  * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile or
  * item); then the profile, the quote version, the item, ownership (never charged twice, whatever the version), the season by
- * server date, the gold. Shared by both stores so they cannot disagree.
+ * server date, the rarity level, the gold. Shared by both stores so they cannot disagree.
  */
 export function decide(input: PurchaseInput, state: PurchaseState): PurchaseResult {
   if (state.prior === 'taken') return { kind: 'request-reused' };
@@ -56,6 +58,8 @@ export function decide(input: PurchaseInput, state: PurchaseState): PurchaseResu
   if (q.kind !== 'ok') return q;
   if (state.owned) return { kind: 'owned' };
   if (q.season && !seasonsAt(input.at).includes(q.season)) return { kind: 'out-of-season' };
+  const gate = gateLevelOf(input.itemId);
+  if (gate !== null && levelFor(state.balance?.xp ?? 0) < gate) return { kind: 'level', level: gate };
   const gold = state.balance?.gold ?? 0;
   if (gold < q.price) return { kind: 'short', missing: q.price - gold };
   return { kind: 'ok', purchase: { requestId: input.requestId, profileId: input.profileId, itemId: input.itemId, price: q.price, bookedAt: input.at } };
@@ -90,7 +94,7 @@ export interface SetPurchaseState {
 /**
  * The set decision, in the item purchase's order: a repeat answers the booking (or `request-reused` for another profile or
  * set); then the profile, the quote version, the set, a set with nothing left to add (`owned`), the season of every part by
- * server date, the gold. The price is `quoteSet`'s: the client's set rule over the missing parts.
+ * server date, the rarity level, the gold. The price is `quoteSet`'s: the client's set rule over the missing parts.
  */
 export function decideSet(input: SetPurchaseInput, state: SetPurchaseState): SetPurchaseResult {
   if (state.prior === 'taken') return { kind: 'request-reused' };
@@ -109,6 +113,8 @@ export function decideSet(input: SetPurchaseInput, state: SetPurchaseState): Set
   if (q.missing.length === 0) return { kind: 'owned' };
   const onSale = seasonsAt(input.at);
   if (q.seasons.some(s => !onSale.includes(s))) return { kind: 'out-of-season' };
+  const gate = setGateLevel({ items: setParts(input.setId) });
+  if (gate !== null && levelFor(state.balance?.xp ?? 0) < gate) return { kind: 'level', level: gate };
   const gold = state.balance?.gold ?? 0;
   if (gold < q.price) return { kind: 'short', missing: q.price - gold };
   return { kind: 'ok', purchase: { requestId: input.requestId, profileId: input.profileId, setId: input.setId, items: q.missing, price: q.price, bookedAt: input.at } };

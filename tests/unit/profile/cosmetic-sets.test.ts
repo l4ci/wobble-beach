@@ -4,6 +4,7 @@ import { SEASON_IDS, activeSeasons } from '../../../src/data/seasons';
 import { COSMETIC_SETS, cosmeticSetById, completeSets } from '../../../src/data/cosmetic-sets';
 import { setOffer, setPrice, setSeason, setSections } from '../../../src/profile/cosmetic-sets';
 import { buy, buySet, buyStatus, setBuyStatus } from '../../../src/profile/shop';
+import { thresholdFor } from '../../../src/profile/level';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 
@@ -11,7 +12,7 @@ const winter = activeSeasons(2026, 12, 1), july = activeSeasons(2026, 7, 1);
 const santa = cosmeticSetById('santa')!, elf = cosmeticSetById('elf')!;
 const price = (id: string) => itemById(id)!.price;
 const profile = (inventory: string[] = ['bumps']): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory });
-const stats = (gold: number) => ({ ...newProfileStats(), gold });
+const stats = (gold: number) => ({ ...newProfileStats(), xp: thresholdFor(30), gold });
 
 it('setPrice: the missing parts minus 20 %, floored on the sum, not per part', () => {
   expect(setPrice([150, 121, 202])).toBe(378);   // 473 × 0.8 = 378.4; per part it would be 120 + 96 + 161 = 377
@@ -173,4 +174,34 @@ it('Snowman prices and buys the missing colour and ball for an owner of its old 
   buySet(p, st, 'snowman', winter);
   expect(p.inventory).toEqual([...old, ...missing]);
   expect(st.gold).toBe(5000 - setPrice(missing.map(id => cosmeticById(id)!.price)));
+});
+
+
+describe('set rarity gates', () => {
+  it('requires its rarest permanent part even if that part is owned', () => {
+    const knight = cosmeticSetById('knight')!, p = profile(['knightarmor']);
+    expect(setBuyStatus(p, { ...stats(5000), xp: thresholdFor(30) - 1 }, knight)).toEqual({ kind: 'level', level: 30 });
+    expect(setBuyStatus(p, { ...stats(5000), xp: thresholdFor(30) }, knight)).toEqual({ kind: 'buyable' });
+    expect(setBuyStatus(profile([...knight.items]), stats(0), knight)).toEqual({ kind: 'owned' });
+  });
+  it('exempts seasonal Pearl parts while keeping permanent Shell gates and season checks', () => {
+    const mixed = { id: 'mixed', category: 'style' as const, items: ['vampirecape', 'cap:lila'] };
+    const halloween = ['halloween'] as const;
+    expect(setBuyStatus(profile(), { ...stats(5000), xp: thresholdFor(10) - 1 }, mixed, halloween)).toEqual({ kind: 'level', level: 10 });
+    expect(setBuyStatus(profile(), { ...stats(5000), xp: thresholdFor(10) }, mixed, halloween)).toEqual({ kind: 'buyable' });
+    expect(setBuyStatus(profile(), stats(0), mixed)).toEqual({ kind: 'season', season: 'halloween' });
+    expect(setBuyStatus(profile(), stats(5000), cosmeticSetById('vampire')!, halloween)).toEqual({ kind: 'buyable' });
+  });
+  it('refuses a set before gold and buys its missing parts for the same price at the gate', () => {
+    const knight = cosmeticSetById('knight')!, p = profile(['knightarmor']), st = { ...stats(0), xp: thresholdFor(30) - 1 };
+    expect(setBuyStatus(p, st, knight)).toEqual({ kind: 'level', level: 30 });
+    expect(() => buySet(p, st, 'knight')).toThrow();
+    expect(p.inventory).toEqual(['knightarmor']);
+    expect(st.gold).toBe(0);
+    st.xp = thresholdFor(30); st.gold = 5000;
+    const offer = setOffer(p.inventory, knight);
+    buySet(p, st, 'knight');
+    expect(st.gold).toBe(5000 - offer.price);
+    expect(p.inventory).toEqual(['knightarmor', 'knighthelmet']);
+  });
 });

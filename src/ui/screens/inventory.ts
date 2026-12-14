@@ -1,7 +1,9 @@
+import { RARITY_LEVEL, type Rarity } from '../../data/rarity';
+import { levelFor } from '../../profile/level';
 import { icon } from '../components/icon';
 import type { EconomyPorts } from '../contracts/economy';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityLegend, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
+import { CATEGORY_TABS, SETS_ICON, colorBackground, cosmeticNameHtml, rarityAttributes, rarityLabel, rarityFilter, paintItemThumbs, setThumbHtml, setRarityItem, setPartsSpoken, swatchColors, variantSwatchHtml } from '../cosmetic-tiles';
 import { ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { CosmeticSetUi, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
@@ -85,7 +87,7 @@ const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
   gold: n => t('screens.common.gold', { n }),
 });
-export const tilesFor = (slot: InventoryTab, p: InventoryTileInput): Tile[] => modelTilesFor(slot, p, inventoryLabels());
+export const tilesFor = (slot: InventoryTab, p: InventoryTileInput, shown?: ReadonlySet<Rarity>): Tile[] => modelTilesFor(slot, p, inventoryLabels(), shown);
 
 export interface InventoryHandle extends ScreenHandle { show(options?: WardrobeOpenOptions): void; dispose(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
@@ -112,7 +114,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let shownTabs: InventoryTab[] = [];
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
-  const legend = rarityLegend($('inv-rarity-help'));
+  let filterLevel = 1;
+  let shown = new Set<Rarity>();
+  const legend = rarityFilter($('inv-rarity-help'), { shown: () => shown, level: () => filterLevel, change: (rarity, enabled) => {
+    if (enabled) shown.add(rarity); else shown.delete(rarity);
+    dropPreview(); picked = null; selectedSet = null; render();
+  } });
   let selectedSet: string | null = null;
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
 
@@ -148,7 +155,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
   /** Complete and incomplete sets use one canonical card and the same category grouping. */
-  const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? []) : [];
+  const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
    * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet): string {
@@ -195,9 +202,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
     if (!p || !chosen || !definition) { selectedSet = null; return null; }
-    const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
+    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
     if (!own) return null;
-    const status = setBuyStatus(p, { ...own, gold }, definition, ctx.query.itemSeasons?.() ?? []);
+    const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
     const button = liveButton(shopButton(status), ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
     const money = (n: number) => t('screens.common.gold', { n });
     const saving = chosen.fullPrice - chosen.price;
@@ -223,7 +230,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  function dispose(): void { disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); }
+  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); }
   function render(): void {
     const active = document.activeElement;
     const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || !!$opt('inv-vbar')?.contains(active)) ? tileFocus(active) : null;
@@ -256,8 +263,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
-    const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
-    const view = inventoryView({ profile: p, stats: own && { ...own, gold }, category: cat, picked, preview, seasons, newUpTo: ctx.newUpTo }, inventoryLabels());
+    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
+    const view = inventoryView({ profile: p, stats: own && { ...own, gold, xp }, category: cat, picked, preview, seasons, newUpTo: ctx.newUpTo, shown }, inventoryLabels());
     $('inv-gold').textContent = String(gold);
     legend.render();
     const { barTile, variants } = view;
@@ -322,6 +329,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(options?: WardrobeOpenOptions): void {
+    legend.close();
+    const p = s.profile;
+    filterLevel = levelFor(p ? shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).xp : 0);
+    shown = new Set((Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => RARITY_LEVEL[rarity] <= filterLevel));
     dropPreview();
     cat = tabOf(options?.tab) ?? visibleCategories()[0]; selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
@@ -369,7 +380,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
       const skin = previewSkin(p.skin);
-      const tile = tilesFor(cat, { ...p, skin, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo }).find(t => t.part === b.dataset.part); if (!tile) return;
+      const tile = tilesFor(cat, { ...p, skin, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo }, shown).find(t => t.part === b.dataset.part); if (!tile) return;
       // A first tap on a worn tile with variants only opens its bar; taking it off needs the None tile or a second tap (#671).
       const opens = !b.dataset.id && variantBarFor(tile) !== null && tile.worn && picked !== tile.part;
       if (!b.dataset.id) picked = variantBarFor(tile) ? tile.part : null;
@@ -402,8 +413,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;
-      const own = s.stats[p.id], { gold } = shownEconomy(ctx.economy?.shown(p.id), own);
-      if (!own || setBuyStatus(p, { ...own, gold }, set, seasons).kind !== 'buyable') return;
+      const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
+      if (!own || setBuyStatus(p, { ...own, gold, xp }, set, seasons).kind !== 'buyable') return;
       const button = liveButton({ label: '', disabled: false }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
       if (button.disabled) return;
       runPurchase(ctx.sets.buySet(set.id), { pending: () => render(), done: () => { render(); focusTile({ part: `set:${set.id}` }); } });
@@ -428,6 +439,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     runPurchase(a.buyItem(id), { pending: () => render(), done: finish });   // the button shows "Buying…" until the server answers
   }
   function close(): void {
+    legend.close();
     dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
