@@ -14,7 +14,8 @@ export function inkText(ctx: CanvasRenderingContext2D, t: string, x: number, y: 
 export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / view.s)); }
 /** Nominal height of a one-line label from `y`; the HUD hint line sits below it. */
 export const LABEL_LINE_H = 17;
-const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
+/** Canvas font of the jelly lettering (labels, score, HUD lines) at `size` px. */
+export const LABEL_FONT = (size: number): string => `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
 interface LabelFit { size: number; lines: readonly string[]; widths: readonly number[]; h: number }
 /**
  * Drawn mark in front of the first line (flag, robot). `w`/`h` are its size in em of the fitted font; `gap` the space to the text.

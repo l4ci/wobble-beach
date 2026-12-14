@@ -67,11 +67,17 @@ export interface InputHost {
   reactionsOn?(): boolean;
   gamepadActive?(active: boolean): void;   // a gamepad steers a side (or no longer does): switch the controls hint
   tiltPermission?(state: TiltPermission): void;   // tilt permission changed (iOS: granted/denied)
-  /** Scene callbacks receive canvas-local CSS pixels. */
-  sceneClick(x: number, y: number): void;
-  sceneFxAt(x: number, y: number, ground: boolean, pointerType?: string): void;
-  /** Free main menu: click on the menu ball or blob 0 (Random reroll, #577). */
-  menuSceneClick?(x: number, y: number): void;
+  /** One click into the scene, in canvas-local CSS pixels: secrets, Random rerolls and click effects in a single call. */
+  sceneClick(x: number, y: number, click: SceneClick): void;
+}
+
+/** How a scene click came in. */
+export interface SceneClick {
+  /** Sand and water may react (puffs, splashes). */
+  ground: boolean;
+  pointerType?: string;
+  /** Free main menu (#577): a click on the menu ball or blob 0 rerolls a Random pick; no secrets count. */
+  menu?: boolean;
 }
 
 export interface Side { stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; downY: number; moved: boolean; dragId: number | null }

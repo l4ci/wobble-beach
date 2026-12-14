@@ -1,6 +1,6 @@
 import type { OnlineConnPhase, OnlineFailure } from '../config/online-view';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
-import type { AppState, OnlineConn } from './state';
+import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
 export type OnlineConnEvent =
   | { type: 'reset' | 'hosting' | 'searching' | 'connecting' | 'found' | 'turnUnavailable' }
@@ -56,9 +56,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
       switch (e.type) {
         case 'reset':
           o.playlist = null;
-          c.turnUnavailable = false;
-          c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
-          c.rematch.mine = false; c.quick = false; c.alternatives = false; c.background = false; c.acceptLeft = null; c.policy = UNRATED; c.searchSince = 0;
+          Object.assign(c, freshOnlineConnection().conn);
           break;
         case 'hosting': c.role = 'host'; c.phase = 'waiting'; break;
         case 'joining': c.role = 'guest'; c.phase = 'connecting'; c.code = e.code; break;

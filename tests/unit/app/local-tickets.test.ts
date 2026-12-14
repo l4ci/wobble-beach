@@ -53,7 +53,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn();
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
@@ -63,7 +63,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const announced: boolean[] = [], waits: boolean[] = [];
   const facade = createSessionFacade({
     app, deps: () => deps, navigation: () => ({ changed: r => { announced.push(!!r); } }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
-    seatProfile: i => profiles[i] as never, offlineStart,
+    seatProfile: i => profiles[i] as never, offlineStart, startRefused,
     // the economy is live for a seated profile (#1540): the wire asks the economy service; a guest seat never is
     live: () => !!opts.live && profiles.some(p => p !== null), startWait: on => { waits.push(on); },
     ...(opts.withTickets === false ? {} : { tickets: opts.start ? { ...tickets, start: opts.start } : tickets }),
@@ -72,7 +72,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -132,7 +132,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     expect(none.start(plain.s, () => null, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
   });
 
-  it('review 3 (AC-6): a signed-in bot start with a hanging ticket request starts at once and shows its first frame without delay', () => {
+  it('a bot start without a seated profile stays synchronous with a hanging ticket request', () => {
     const plain = rig({ withTickets: false }), r = rig({ issue: () => new Promise(() => {}) });
     r.facade.startMatch(); plain.facade.startMatch();
     expect(r.s.matchIdentity).toBe(1);
@@ -194,17 +194,23 @@ describe('local bot match tickets (#1346 slice 1)', () => {
   });
 
   it('a fetched ticket for other rules, another level or another profile is not used', async () => {
-    for (const change of [
-      (r: ReturnType<typeof rig>) => { r.s.turbo = !r.s.turbo; },
-      (r: ReturnType<typeof rig>) => { r.s.level = r.s.level === 1 ? 2 : 1; r.s.streaks[r.s.level] = { cur: 0, best: 0 }; },
-      (r: ReturnType<typeof rig>) => { r.setProfile('other'); },
-    ]) {
+    for (const [change, waitsForProfile] of [
+      [(r: ReturnType<typeof rig>) => { r.s.turbo = !r.s.turbo; }, false],
+      [(r: ReturnType<typeof rig>) => { r.s.level = r.s.level === 1 ? 2 : 1; r.s.streaks[r.s.level] = { cur: 0, best: 0 }; }, false],
+      [(r: ReturnType<typeof rig>) => { r.setProfile('other'); }, true],
+    ] as const) {
       const r = rig();
       r.facade.startMatch(); await tick();
       change(r);
       rematch(r);
-      expect(r.s.matchIdentity).toBe(2); expect(r.s.ticketLog).toBeNull();
-      expect(r.requests[1]).toMatchObject({ rules: { turbo: ruleInputs(r.s).turbo } });
+      expect(r.s.matchIdentity).toBe(waitsForProfile ? 1 : 2); expect(r.s.ticketLog).toBeNull();
+      expect(r.requests[1]).toMatchObject({ rules: { turbo: ruleInputs(r.s).turbo }, ...(waitsForProfile ? { profileId: 'other' } : {}) });
+      if (waitsForProfile) {
+        expect(r.facade.starting()).toBe(true);
+        await tick();
+        expect(r.s.matchIdentity).toBe(2);
+        expect(r.s.ticketLog?.id).toBe('t1');
+      }
     }
   });
 
@@ -575,15 +581,20 @@ describe('offline start (#1346 D6)', () => {
     expect(r.offlineStart).not.toHaveBeenCalled();
   });
   it.each(['version-mismatch', 'career-locked', 'event-unavailable', 'invalid-ticket'])(
-    'carries the final %s refusal to the live start notice and asks again (#2210)', async error => {
+    'blocks a bot start on a final %s refusal, shows the notice and asks again (#2210, #2440)', async error => {
       const r = rig({ live: true, issue: async () => failure(error === 'version-mismatch' ? 409 : 400, error) });
       r.setProfile('p0');
       r.facade.startMatch(); await tick();
-      expect(r.offlineStart).toHaveBeenLastCalledWith(error);
+      expect(r.requests, 'a refused start does not prefetch another ticket').toHaveLength(1);
+      expect(r.startRefused).toHaveBeenLastCalledWith(error);
+      expect(r.s.matchIdentity).toBe(0);
+      expect(r.offlineStart).not.toHaveBeenCalled();
       const before = r.requests.length;
       rematch(r); await tick();
       expect(r.requests.length).toBeGreaterThan(before);
-      expect(r.offlineStart).toHaveBeenLastCalledWith(error);
+      expect(r.startRefused).toHaveBeenLastCalledWith(error);
+      expect(r.s.matchIdentity).toBe(0);
+      expect(r.offlineStart).not.toHaveBeenCalled();
     });
 
   it('carries a final bracket refusal even when no ticket can be requested (#2210)', async () => {
@@ -598,10 +609,10 @@ describe('offline start (#1346 D6)', () => {
     let refused = true;
     const r = rig({ live: true, issue: async () => refused ? failure(409, 'version-mismatch') : { ok: true, status: 201, body: ticketFor(r.app) } });
     r.setProfile('p0'); r.facade.startMatch(); await tick();
-    expect(r.offlineStart).toHaveBeenLastCalledWith('version-mismatch');
+    expect(r.startRefused).toHaveBeenLastCalledWith('version-mismatch');
     refused = false; rematch(r); await tick();
     expect(r.s.ticketLog?.id).toBe('t1');
-    expect(r.offlineStart).toHaveBeenCalledTimes(1);
+    expect(r.startRefused).toHaveBeenCalledTimes(1);
   });
   it('applies to 2p starts with a profile, and not to a guests-only start', async () => {
     const r = rig({ mode: '2p', issue: async () => failure(0, 'network') }); r.setProfile('p1', 1);
@@ -777,6 +788,86 @@ describe('the server bracket of a tournament run (#1497)', () => {
 });
 
 describe('a live start waits for its ticket (#1540)', () => {
+  it.each([0, 408, 500, 502, 503])('#2440 outage %s permits ordinary bot practice without rewards in shadow and live economy', async status => {
+    for (const live of [false, true]) {
+      const r = rig({ live, issue: async () => failure(status, status === 0 ? 'network' : 'unavailable') });
+      r.setProfile('p0');
+      r.facade.startMatch(); await tick();
+      expect(r.s.matchIdentity, `ordinary bot practice remains available (live: ${live})`).toBe(1);
+      expect(r.s.ticketLog).toBeNull();
+      expect(r.startRefused).not.toHaveBeenCalled();
+      expect(r.offlineStart).toHaveBeenCalledWith(status === 0 ? undefined : 'unavailable');
+      expect(r.tickets.start(r.s, r.seatOf, () => live)).toEqual({ kind: 'now', ticket: null, unpaid: true, ...(status === 0 ? {} : { refusal: 'unavailable' }) });
+      rematch(r); await tick();
+      expect(r.s.matchIdentity).toBe(2);
+      expect(r.requests, 'practice during the outage backoff sends no request').toHaveLength(1);
+      r.advance(600_000); rematch(r); await tick();
+      expect(r.requests, 'the existing ten-minute request backoff remains').toHaveLength(2);
+    }
+  });
+
+  it('#2440 outage404 keeps verifier-disabled shadow bot rewards unchanged', async () => {
+    const r = rig({ issue: async () => failure(404, 'not-found') });
+    r.setProfile('p0'); r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog).toBeNull();
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    expect(r.startRefused).not.toHaveBeenCalled();
+    expect(r.tickets.start(r.s, r.seatOf, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    rematch(r); await tick();
+    expect(r.s.matchIdentity).toBe(2);
+    expect(r.requests).toHaveLength(1);
+  });
+
+  it.each([408, 500, 502, 503])('#2440 outage %s still blocks career progress', async status => {
+    const r = rig({ issue: async () => failure(status, 'unavailable') });
+    r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.startRefused).toHaveBeenCalledWith('unavailable', 600_000);
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests).toHaveLength(1);
+  });
+
+  it('#2440 blocks a signed-in career start after a network failure instead of playing unpaid practice', async () => {
+    const r = rig({ issue: async () => failure(0, 'network') });
+    r.setProfile('p0'); selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch();
+    expect(r.facade.starting()).toBe(true);
+    await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.startRefused).toHaveBeenCalledWith('network', 600_000);
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    expect(r.facade.starting()).toBe(false);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests, 'the outage backoff applies to career retries too').toHaveLength(1);
+  });
+
+  it.each(['shadow-bot', 'live-bot', 'career'])('#2440 refuses a throttled signed-in %s start and retries after the server delay', async mode => {
+    const career = mode === 'career';
+    let refused = true;
+    const r = rig({ live: mode === 'live-bot', issue: async req => refused
+      ? { ok: false, status: 429, error: 'rate-limited', reason: null, retryAfterMs: 12_000 }
+      : { ok: true, status: 201, body: ticketFor(r.app, { career: req.career, rules: { ...req.rules, level: req.level ?? r.s.level } }) } });
+    r.setProfile('p0');
+    if (career) selectCareer(r.s, CAREER_OPPONENTS[0]!.id);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity, 'a refused match must never play an unverified result').toBe(0);
+    expect(r.startRefused).toHaveBeenCalledWith('rate-limited', 12_000);
+    expect(r.offlineStart).not.toHaveBeenCalled();
+    expect(r.facade.starting()).toBe(false);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(0);
+    expect(r.requests).toHaveLength(1);
+    refused = false; r.advance(12_000);
+    r.facade.startMatch(); await tick();
+    expect(r.s.matchIdentity).toBe(1);
+    expect(r.s.ticketLog?.id).toBe('t1');
+  });
+
   it('a signed-in career start waits for a fitting ticket in shadow economy (#2401)', async () => {
     const r = rig({ issue: async req => {
       return { ok: true, status: 201, body: ticketFor(r.app, { career: req.career, rules: { ...req.rules, level: req.level ?? r.s.level } }) };

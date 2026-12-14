@@ -62,7 +62,7 @@ export function estimateFor(session: Pick<Session, 'lastAwards'>, side: Side): {
  */
 export function createSettlement(d: SettlementDeps) {
   const S = d.session;
-  function settleSeat(p: Profile, side: Side, input: SettleInput, seasons: ReturnType<typeof itemSeasons>): Settlement {
+  function settleSeat(p: Profile, side: Side, input: SettleInput, seasons: ReturnType<typeof itemSeasons>, unpaid: boolean): Settlement {
     const st = statsIn(S.stats, p.id), ctx = { weekendFactor: S.weekendFactor, hour: d.hour(), inventory: p.inventory, seasons };
     const name = p.name;
     switch (input.kind) {
@@ -70,18 +70,18 @@ export function createSettlement(d: SettlementDeps) {
       case 'forfeit': return d.economy.settle(p, st, () => settleGame(st, { ...input, name, side }, ctx));
       case 'game': {
         const { career, ...game } = input;
-        return d.economy.settle(p, st, () => settleGame(st, { ...game, name, side }, { ...ctx, ...career }));
+        return d.economy.settle(p, st, () => settleGame(st, { ...game, name, side }, { ...ctx, ...career, unpaid }));
       }
     }
   }
 
   /** Settles each seat of one result into its stats and writes them; nothing shows before `publish`. */
-  function settle(seats: readonly SeatResult[]): Booked {
+  function settle(seats: readonly SeatResult[], unpaid = false): Booked {
     const seasons = itemSeasons();
     const views: [GameAwardView | null, GameAwardView | null] = [null, null];
     const settled: { p: Profile; unlocks: readonly AchievementUnlock[]; rarities: readonly Rarity[] }[] = [], writes: Promise<SaveResult>[] = [];
     for (const { p, side, input } of seats) {
-      const { view, unlocks, raritiesOpened } = settleSeat(p, side, input, seasons);
+      const { view, unlocks, raritiesOpened } = settleSeat(p, side, input, seasons, unpaid);
       const saved = d.repo.saveStats(p.id, statsIn(S.stats, p.id));
       d.reportSave(saved); writes.push(saved);
       if (view?.levelItems) d.saveProfile();   // the milestone items are in the inventory now

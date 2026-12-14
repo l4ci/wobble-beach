@@ -1,11 +1,11 @@
 // Version 2 (f49bb182a) is the frozen before-price snapshot for #1579, never an active price source.
-import { createServer } from 'vite';
+import { createModuleServer } from './asset-boot.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const before = new Map(Object.entries(JSON.parse(readFileSync(new URL('./prices-v2.json', import.meta.url), 'utf8')))
   .flatMap(([price, ids]) => ids.map(id => [id, Number(price)])));
-const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const server = await createModuleServer({ root });
 try {
   const { saleCatalogue } = await server.ssrLoadModule('/src/profile/shop.ts');
   const { colorTierOf, COLOR_TIER } = await server.ssrLoadModule('/src/data/rarity.ts');

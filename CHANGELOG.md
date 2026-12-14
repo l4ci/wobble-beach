@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.30.1 — 2026-12-14
+
+Fewer server requests from the menu, careers that count only verified wins, and fixes for sign-in and focus.
+
+## New
+- Invite friends from your own profile card.
+- The Career quick play button opens the career screen.
+
+## Improved
+- Keyboard and gamepad focus now shows as a coloured border on the control itself.
+- The local result board takes keyboard focus and shows a Tab ring.
+- If the server cannot verify a bot match for a moment, you can still play. The match is marked as not verified and gives no reward. When the server asks you to wait, a notice says how long.
+- Account forms keep what you typed when the server rejects it, and a failed link request says why.
+- Device choices behave the same in every picker.
+- The Frog and Giraffe set cards show their body pattern.
+- The guest import note is translated.
+
+## Fixed
+- The menu no longer asks the server for achievements again and again. This had blocked match verification, so a win could go unrecorded.
+- Account careers advance only after a win that the server verified.
+- Gold and rewards are read again after an online match.
+- A replay stays open under a profile that you opened from a player name.
+- A replay name links to a profile only when the server confirmed it.
+- Sign-in with a code now finishes correctly.
+- Polish plural forms.
+- Security, performance and server optimisations.
+
+## Stats
+102 commits, 524 files changed, +7041 −3220 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.30.0...v0.30.1
+
 ## v0.30.0 — 2026-12-12
 
 Public profiles, sound and music, and one Back button on every screen.

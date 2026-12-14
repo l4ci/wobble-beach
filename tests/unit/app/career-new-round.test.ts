@@ -31,7 +31,13 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
   // Observe the request sent to the server through the real ticket collaborator.
   const client: TicketClient = {
     usable: () => true,
-    issue: async req => { opts.requests!.push({ ...req }); return { ok: false, status: 400, error: 'refused', reason: null, retryAfterMs: null }; },
+    issue: async req => {
+      opts.requests!.push({ ...req });
+      return { ok: true, status: 201, body: { id: `ticket-${opts.requests!.length}`, side: 0, mode: req.mode,
+        seed: 42, initialFrame: req.initialFrame ?? 0, version: req.version, expiresAt: 60_000, declared: req.declared,
+        rules: { ...req.rules, level: req.level ?? 1, ...(req.personality ? { personality: req.personality } : {}) },
+        ...(req.career ? { career: req.career } : {}) } };
+    },
     join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), submit: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(),
   };
   const declared = { loadout: { skin: 'bumps', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '2026-11-27', weekly: '2026-11-23' } };
@@ -108,7 +114,9 @@ describe('career "New round" (#1836)', () => {
     expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[0]!.id);
     await new Promise(resolve => setTimeout(resolve, 0));
     r.facade.startOrRestart();
-    expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[1]!.id);
+    await vi.waitFor(() => expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[1]!.id));
+    await vi.waitFor(() => expect(r.opened.started).toBe(2));
+    expect(r.s.ticketLog).not.toBeNull();
   });
 
   it('outside a career match, "New round" keeps the match context as today', () => {

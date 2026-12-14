@@ -145,11 +145,12 @@ describe('#1548: a settled live match updates the shown economy without a reload
     const t = await liveRig({ economyLive: false });
     await t.economy.refresh('p1');   // the read at sign-in answers `live: false`
     const readsBefore = t.reads.length;
-    // Not live, so the first start does not wait for a ticket; the rematch plays on the one fetched meanwhile (shadow).
-    expect(await t.play(() => t.facade.startMatch())).toHaveLength(0);
+    // Signed-in shadow matches also wait for verification, without showing server economy balances.
+    expect(await t.play(() => t.facade.startMatch())).toHaveLength(1);
     t.s.match.phase = 'over';
     expect(await t.play(() => t.facade.startOrRestart())).toHaveLength(1);
-    expect(await t.matchRows(), 'the shadow ledger booked the match').toHaveLength(1);
+    expect(await t.matchRows(), 'the shadow ledger booked the first match and rematch').toHaveLength(2);
+    expect(t.offline).toEqual([]);
     expect(t.economy.shown('p1')).toBeNull();
     expect(t.reads.length - readsBefore).toBe(0);
   }, 120_000);

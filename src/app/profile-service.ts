@@ -482,7 +482,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     return o ? { career: o.id, careerName: t(o.nameKey), ...(d.economy.careerGoldOnServer() ? { careerGold: false, careerProgress: false } : {}) } : undefined;
   }
 
-  function recordProfileGame(winIdx: number, ms: MatchStats): void {
+  function recordProfileGame(winIdx: number, ms: MatchStats, unpaid = false): void {
     if (S.mode === 'bots') {
       recordBotWatchTime();
       S.lastAwards = [null, null];
@@ -501,7 +501,7 @@ export function createProfileService(d: ProfileServiceDeps) {
       const career = side === 0 ? careerOf() : undefined;
       seats.push({ p, side, input: { kind: 'game', result, base, full, ...(career ? { career } : {}) } });
     }
-    settlement.settle(seats).publish();
+    settlement.settle(seats, unpaid).publish();
     settleQuestMatch(winIdx as 0 | 1, ms);
   }
 

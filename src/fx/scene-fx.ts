@@ -1,15 +1,11 @@
 import { GROUND, SEA_BOTTOM, SEA_TOP, W } from '../config/constants';
-import {
-  bellDing, crabClack, dolphinSplash, flagFlap, gullCry, heronCroak, postKnock, sandCrunch, shipHorn, sealSnort, splash, sunDing,
-  tweet, whaleBlow, whistle,
-} from '../audio/sfx';
+import { flagFlap, postKnock, sandCrunch, splash, sunDing } from '../audio/sfx';
 import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
-import { spawnSplash, whaleBlowParticle } from './particles';
-import { collapseCastle } from './gimmicks';
-import { kiteGeometry, nearestCurvePoint, octopusGeometry } from './gimmick-geometry';
-import { hitTestBlob, hitTestScene, type SceneEnv } from './scene';
+import { GIMMICKS } from './gimmicks/table';
+import type { GimmickClick, GimmickDef, GimmickType } from './gimmicks/types';
+import { sceneHits, type SceneEnv, type SceneHits } from './scene';
 import { rnd, type FxState } from './state';
 
 export interface SceneFxEnv {
@@ -24,6 +20,7 @@ export interface SceneFxEnv {
   postVisible?: boolean;
   netTop?: number;
   menuBall?: SceneEnv['menuBall'];
+  secretSun?: boolean;
   phase: string;
   ball: { x: number; y: number };
   ballR: number;
@@ -31,71 +28,42 @@ export interface SceneFxEnv {
   clouds: readonly Cloud[];
 }
 
-// Click effects in the scene: sand puffs, water splashes; purely cosmetic
-export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean): void {
+/** The scene hit test for one click (`sceneHits`), over the gimmicks in `st`. */
+export function sceneHit(st: FxState, env: SceneFxEnv, wx: number, wy: number): SceneHits {
+  return sceneHits(wx, wy, { sunOn: env.fx.sun, sunPos: env.sunPos, secretSun: env.secretSun, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, blobs: env.blobs,
+    viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+}
+
+/** True when a live gimmick took the click: its kind's `onClick` from the gimmick table, in list order, thin targets last. */
+function clickGimmicks(st: FxState, c: GimmickClick): boolean {
+  for (const late of [false, true]) {
+    for (const g of st.gimmicks) {
+      const def = GIMMICKS[g.type] as GimmickDef<GimmickType>;
+      if (!g.done && !!def.clickAfterBodies === late && def.onClick?.(g, c)) return true;
+    }
+  }
+  return false;
+}
+
+// Click effects in the scene: sand puffs, water splashes; purely cosmetic. `hits` is the click's scene hit test, when the caller already ran it.
+export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean, hits: SceneHits = sceneHit(st, env, wx, wy)): void {
   const { fx } = env;
   const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
-  const gimmickPadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
-  const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
+  const touch = env.pointerType === 'touch';
   // Sun, visible net post (sceneClick counts the achievement), dead ball / turtle / fish: own click targets, no sand/water effect over them
-  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, postVisible: env.postVisible, netTop: env.netTop, menuBall: env.menuBall, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+  const hit = hits.effect;
   if (hit) {
     if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
     else if (hit.target === 'post') postKnock();
     return;
   }
   // Blobs and outer posts: no click-through to sand/water
-  if (env.blobs.some(b => hitTestBlob(wx, wy, b))) return;
+  if (hits.blob) return;
   if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
   // Pennants on the outer posts
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
-  // Gimmicks
-  for (const g of fx.gimmicks ? st.gimmicks : []) {
-    if (g.done) continue;
-    if (g.type === 'castle' && Math.abs(wx - g.x) < 34 + gimmickPadding && wy >= g.y - 40 - gimmickPadding && wy <= g.y + gimmickPadding) { collapseCastle(st, rng, fx.particles, g); return; }
-    if ((g.type === 'gulls' || g.type === 'swallows' || g.type === 'heron') && !(g.scare! > 0)) {
-      const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
-      if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
-    }
-    if (g.type === 'hermitCrab' && near(g.x, g.y - 4, 22 + gimmickPadding)) { if (!g.hiding) g.hiding = 1; return; }
-    if (g.type === 'starfish' && near(g.x, g.y, 25 + gimmickPadding)) { if (!g.turn) g.turn = 1; return; }
-    if (g.type === 'clam' && near(g.x, g.y - 6, 24 + gimmickPadding)) { if (!g.opening) { g.opening = 1; g.pearl = rng.next() < .25; crabClack(); } return; }
-    if (g.type === 'octopus' && fx.sea) {
-      const { curve, up } = octopusGeometry(g);
-      const nearest = nearestCurvePoint(curve, { x: wx, y: wy }, scale);
-      if (up > .1 && wy <= g.y + gimmickPadding && nearest.distance <= 9 - nearest.u * 6 + gimmickPadding) {
-        if (g.sink === undefined) {
-          g.sink = 0;
-          spawnSplash(st, rng, fx.particles, g.x, g.y);
-          st.ripples.push({ x: g.x, y: g.y, t: 0 });
-          splash();
-        }
-        return;
-      }
-    }
-    if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
-    if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }
-    if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { if (!g.sinking) { g.sinking = { elapsed: 0 }; shipHorn(); } return; }
-    if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave! > 0)) { g.wave = 70; whistle(); return; }
-    if (g.type === 'seal' && near(g.x + g.dir * 8, g.y - 2, 40) && !g.snort) { g.snort = 40; sealSnort(); return; }
-    if (g.type === 'dolphin' && Math.abs(wx - g.x) < 60 && wy > g.y - 70 && wy < g.y + 10) { dolphinSplash(); spawnSplash(st, rng, fx.particles, g.x, 460); return; }
-    if (g.type === 'whale' && Math.abs(wx - g.x) < 50 && wy > g.y - 24 && wy < g.y + 12) { whaleBlow(); if (fx.particles) for (let i = 0; i < 12; i++) whaleBlowParticle(st, rng, g.x, g.y); return; }
-  }
-  // Existing gimmick body targets keep priority over the newly interactive sky strings.
-  for (const g of fx.gimmicks ? st.gimmicks : []) {
-    if (g.done) continue;
-    if (g.type === 'kite') {
-      const geometry = kiteGeometry(g, fx.sea);
-      const nearest = nearestCurvePoint(g.cut?.curve ?? geometry.string, { x: wx, y: wy }, scale);
-      const bounds = env.visibleBounds;
-      // Sky strings are painted over by the sea/dune starting at SEA_TOP, even inside the viewport.
-      const visible = (p: { x: number; y: number }) => p.y < SEA_TOP && (!bounds || (p.x >= bounds.x0 && p.x <= bounds.x1 && p.y >= bounds.y0 && p.y <= bounds.y1));
-      if (visible({ x: wx, y: wy }) && visible(nearest.point) && nearest.distance <= (env.pointerType === 'touch' ? 12 : 6) / scale) {
-        if (!g.cut) g.cut = { elapsed: 0, curve: geometry.string, u: nearest.u, point: nearest.point, body: geometry.body, angle: geometry.angle, boat: geometry.boat, gap: 6 / scale };
-        return;
-      }
-    }
-  }
+  if (fx.gimmicks && clickGimmicks(st, { st, rng, fx, x: wx, y: wy, scale, pad: (touch ? 6 : 3) / scale, touch, visibleBounds: env.visibleBounds,
+    near: (x, y, r) => Math.hypot(wx - x, wy - y) < r })) return;
   if (fx.clouds) {
     const lift = Math.min(0, env.viewY0) * 0.75;
     const c = env.clouds.find(c => Math.abs(wx - c.x) < 120 * c.s && Math.abs(wy - (c.y + lift - 35 * c.s)) < 55 * c.s);

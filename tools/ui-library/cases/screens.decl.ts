@@ -10,7 +10,7 @@ export const caseDecls = [
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden'),
   kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-gold-pending', 'gold-pending'),
-  kase('home-ach-claims', 'claims-open', 'claims-server', 'claims-pending', 'claims-unpaid'),
+  kase('home-ach-claims', 'claims-open', 'claims-server', 'claims-unpaid', 'claims-pending'),
   kase('home-ach-claims-none', 'claims-none'),
   kase('home-history-empty', 'history-empty'),
   kase('home-history-full', 'history-full'),
