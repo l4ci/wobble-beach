@@ -5,7 +5,8 @@ import type { VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, idleSides, newProfileStats, resimulate, settleSide, type CanonicalOutcome } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { bookingsOf, type LedgerBalance } from '../src/ledger';
 import type { StoredTicket } from '../src/match-store';
 import { TICKETS, authDeps, joinBody, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
@@ -90,7 +91,7 @@ describe('shadow ledger conformance through the match route', () => {
     let now = 10_000_000, seed = 1;
     const { store, auth: authStore } = memoryWorld(() => now);
     const auth = authDeps(authStore, () => now);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, newSeed: () => seed, sweepMs: 0, limits: { issueJoinPerMinute: 1000, issueJoinPerHour: 10_000, submitPerMinute: 1000, submitPerHour: 10_000 } } } as AppDeps);
     const post = (a: Account, url: string, payload: unknown) => app.inject({ method: 'POST', url, headers: { ...a.headers, 'content-type': 'application/json' }, payload: JSON.stringify(payload) });
     const account = async (name: string, profileId: string) => {
       const a = await login(app, store, auth.token, name);

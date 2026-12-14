@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative } from 'node:path';
+import { SRC, sourceFiles } from '../../support/source-files';
 
-const SRC = join(process.cwd(), 'src');
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
-});
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 /** `S.online.conn` has one writer: game/online-conn.ts (reached as `OnlineMatch.conn`). */
@@ -19,7 +15,7 @@ describe('S.online.conn ownership', () => {
     // The service binds `const c = o.conn`; a write through that alias counts too.
     const alias = new RegExp(`\\bc\\.(?:${FIELDS})(?:\\.\\w+)?\\s*(?:=(?!=)|\\+\\+|--|[-+*/]=)`);
     const bad: string[] = [];
-    for (const f of files(SRC)) {
+    for (const f of sourceFiles(SRC)) {
       const r = relative(SRC, f).replaceAll('\\', '/');
       if (r === WRITER) continue;
       const text = stripComments(readFileSync(f, 'utf8'));

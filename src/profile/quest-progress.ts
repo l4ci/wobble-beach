@@ -1,6 +1,7 @@
 import { eventForWeek } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, customOn, effSets, speedFactor, type CustomRules, type RuleInputs } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
+import { baseItemId } from '../data/items';
 import { questDefinition } from './quest-catalogue';
 
 /**
@@ -56,7 +57,8 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   if (id === 'D05' && match.loadout.color !== q.params.color) {
     return false;
   }
-  if (id === 'D06' && (!q.params.item || !match.loadout.items.includes(q.params.item))) {
+  // #2490: any colour of the named item counts; a target saved as a colour (`cap:rot`) names its base item too.
+  if (id === 'D06' && (!q.params.item || !match.loadout.items.some(worn => baseItemId(worn) === baseItemId(q.params.item!)))) {
     return false;
   }
   if (id === 'D07' && match.loadout.ball !== q.params.ball) {

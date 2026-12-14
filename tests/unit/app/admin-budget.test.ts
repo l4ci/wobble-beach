@@ -1,8 +1,9 @@
 import { memoryWorld } from '../../../packages/server/src/memory-world';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROUTES } from '@wobble/shared/protocol';
 import { buildApp } from '../../../packages/server/src/app';
+import { testApp } from '../../../packages/server/test/test-app';
 import { memoryVisitStore } from '../../../packages/server/src/visit-store';
 import { loadAuthPolicy } from '../../../packages/server/src/auth-config';
 import { accountRequestsFor } from '../../../src/app/account-request';
@@ -30,7 +31,7 @@ async function signedInAdmin() {
   let now = Date.UTC(2026, 10, 3), token = '', cookie = '';
   const { store, auth } = memoryWorld(() => now);
   const policy = loadAuthPolicy({});
-  const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('hex'), cloudReady: () => true, visits: { store: memoryVisitStore() }, now: () => now,
+  const app = await testApp({ store, cloudReady: () => true, visits: { store: memoryVisitStore() }, now: () => now,
     auth: { store: auth, policy, mailer: { async sendLogin(_email, link) { token = link.split('=')[1]!.split('&')[0]!; } } } });
   apps.push(app);
   const login = async () => {

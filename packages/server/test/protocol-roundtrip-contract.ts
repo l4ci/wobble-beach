@@ -12,7 +12,8 @@ import { accountRequestsFor, createAccountRequests } from '../../../src/app/acco
 import { createVisitTracker } from '../../../src/app/visit-tracker';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
@@ -30,7 +31,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
   afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); await Promise.all(dirs.splice(0).map(d => rm(d, { recursive: true, force: true }))); });
   async function server(extra: Partial<AppDeps> = {}): Promise<FastifyInstance> {
     let n = 0;
-    const app = await buildApp({ store: (await backend()).store, hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, ...extra });
+    const app = await testApp({ store: (await backend()).store, newSecret: () => `secret-${++n}`, ...extra });
     apps.push(app);
     return app;
   }
@@ -52,7 +53,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
     const links: string[] = [], codes: string[] = [], visits = memoryVisitStore(), { store, authStore, seedRating } = await backend();
     const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
-    const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
+    const app = await testApp({ store, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
       visits: { store: visits },
       auth: { store: authStore, policy, mailer: { async sendLogin(_email, link, _purpose, code) { links.push(decodeURIComponent(link.split('=')[1]!.split('&')[0]!)); if (code) codes.push(code); } } } });
     apps.push(app);

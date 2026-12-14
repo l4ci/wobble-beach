@@ -41,12 +41,12 @@ describe('1518 memory economy cutover', () => {
 
 describe('1530 health output names the economy state only while ECONOMY_LIVE is set', () => {
   it('omits it with the env unset; answers closed without an epoch and live with one', async () => {
-    const { buildApp } = await import('../src/app');
+    const { testApp } = await import('./test-app');
     const { authDeps } = await import('./match-http');
     const health = async (economyLive: boolean, open: boolean) => {
       const { store: s, auth } = memoryWorld(() => OPEN_AT, memoryLedgerStore(), {}, { economyLive });
       if (open) await s.cutover.open(OPEN_AT);
-      const app = await buildApp({ store: s, ...authDeps(auth, () => OPEN_AT).deps, matches: { enabled: true, sweepMs: 0 } });
+      const app = await testApp({ store: s, ...authDeps(auth, () => OPEN_AT).deps, matches: { enabled: true, sweepMs: 0 } });
       try { return (await app.inject({ method: 'GET', url: '/healthz' })).json() as Record<string, unknown>; } finally { await app.close(); }
     };
     expect(await health(false, true)).toEqual({ status: 'ok', database: true, cloud: true });

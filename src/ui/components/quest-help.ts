@@ -3,6 +3,7 @@ import type { QuestInstance } from '../../config/quests';
 import type { ColorName } from '../../data/colors';
 import type { GameMode } from '../../config/rules';
 import { colorLabel } from '../../data/colors';
+import { baseItemId } from '../../data/items';
 import { botDifficultyName } from '../../profile/bot-label';
 import { questModeRules } from '../../profile/quest-modes';
 import { questDefinition } from '../../profile/quest-catalogue';
@@ -16,7 +17,8 @@ import { modeIcon, modeIconCrossed } from './mode-icons';
 export function questParamName(q: QuestInstance): string {
   const p = q.params;
   if (q.typeId === 'W15' && p.eventId) return t(`event.name.${p.eventId}` as WeeklyEventNameKey);
-  return p.color ? colorLabel(p.color as ColorName) : p.item ? itemLabel(p.item) : p.ball ? itemLabel(p.ball) : p.botLevel !== undefined ? botDifficultyName(p.botLevel) : '';
+  // A wear quest counts any colour of its item (#2490), so it names the base item, also for a target saved as a colour.
+  return p.color ? colorLabel(p.color as ColorName) : p.item ? itemLabel(baseItemId(p.item)) :p.ball ? itemLabel(p.ball) : p.botLevel !== undefined ? botDifficultyName(p.botLevel) : '';
 }
 
 const MODE_NAME: Record<GameMode, TextKey> = {

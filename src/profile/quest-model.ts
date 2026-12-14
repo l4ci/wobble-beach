@@ -1,5 +1,5 @@
 import { COLOR_NAMES } from '../data/colors';
-import { itemById } from '../data/items';
+import { baseItemId, itemById } from '../data/items';
 import { ballById } from '../data/balls';
 import type {
   QuestActivation, QuestState, QuestReduction, QuestPeriod, QuestInstance,
@@ -33,7 +33,8 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
   const pick = <T>(values: readonly T[]): T => values[Math.floor(rng() * values.length)]!;
   const inventory: QuestInventory = {
     colors: [...new Set(input.inventory.colors)].sort(),
-    items: [...new Set(input.inventory.items)].sort(),
+    // A wear quest names the base item (#2490): one candidate per owned item, whatever colours of it are owned.
+    items: [...new Set(input.inventory.items.map(baseItemId))].sort(),
     balls: [...new Set(input.inventory.balls)].sort(),
   };
   const quests: QuestInstance[] = [];

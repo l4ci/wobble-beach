@@ -104,8 +104,8 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     state.daily.quests = [row];
   }
   if (phase === 'normal-names') {
-    // The three everyday daily quests with the longest regular names; the diving mask gives the widest name in Polish, German and English (#1377).
-    state.daily.quests = [instance('p-ada', 'D02', 'A', 20, 5), { ...instance('p-ada', 'D06', 'B', 1, 10), params: { item: 'divingmask:rot' } }, instance('p-ada', 'D11', 'C', 8, 15)];
+    // The three everyday daily quests with the longest regular names; the diving mask (a wear quest names the base item, #2490) gives the widest name in Polish, German and English (#1377).
+    state.daily.quests = [instance('p-ada', 'D02', 'A', 20, 5), { ...instance('p-ada', 'D06', 'B', 1, 10), params: { item: 'divingmask' } }, instance('p-ada', 'D11', 'C', 8, 15)];
     state.daily.quests[0].progress = 9;
   }
   if (phase === 'goal-updated') {

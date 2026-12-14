@@ -1,14 +1,11 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { decodeStats, newProfileStats } from '@wobble/shared';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { memoryStore } from '../src/memory-store';
 
 async function app() {
   let n = 0;
-  return await buildApp({
-    store: memoryStore(),
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
+  return await testApp({
     newSecret: () => `secret-${++n}`,
   });
 }
@@ -59,7 +56,7 @@ describe('sync sanity limits', () => {
   const NOW = 1_000_000_000_000, DAY = 86_400_000;
   async function client() {
     let n = 0, t = NOW;
-    const a = await buildApp({ store: memoryStore(() => t), hashSecret: s => createHash('sha256').update(s).digest('hex'), newSecret: () => `secret-${++n}`, now: () => t });
+    const a = await testApp({ store: memoryStore(() => t), newSecret: () => `secret-${++n}`, now: () => t });
     const { secret } = (await a.inject({ method: 'POST', url: '/devices' })).json<{ secret: string }>();
     const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
     const pull = async () => (await a.inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: `Bearer ${secret}` } })).json<{ docs: { key: string; body: any; updatedAt: number }[] }>().docs;

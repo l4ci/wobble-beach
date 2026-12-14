@@ -97,13 +97,17 @@ describe('1703 referral codes and pending codes on PostgreSQL', () => {
 describe('1806 the invitation of a code on PostgreSQL', () => {
   it('names the inviter by its board entry, null without one, with the configured gold; null for unknown or retired codes', async () => {
     const r = await rig(), named = await r.account(), nameless = await r.account(), book = pgReferralStore(pool, async () => false, { ...DEFAULT_REFERRAL_CONFIG, gold: 350 });
+    // #2500: a digits-only code is the same in either case; the generator can mint one, so the test seeds one, and the wrong-case check reads a seeded code with letters.
+    const lettered = await r.account();
+    for (const [c, a] of [['23456789', named], ['ABCD2345', lettered]] as const) await pool.query('INSERT INTO referral_codes(code, account_id) VALUES($1,$2)', [c, a.accountId]);
     const code = await r.store.referrals.code(named.accountId), other = await r.store.referrals.code(nameless.accountId);
     expect(await book.invitation(code, null, r.now())).toEqual({ name: null, gold: 350 });
     await r.store.boardEntries.publish(named, await r.device(), { profileId: 'p1', name: 'Ines', country: 'DE', chosen: true });
     expect(await book.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: 350 });
     expect(await r.store.referrals.invitation(code, null, r.now())).toEqual({ name: 'Ines', gold: DEFAULT_REFERRAL_CONFIG.gold });
     expect(await book.invitation(other, null, r.now())).toEqual({ name: null, gold: 350 });
-    for (const c of ['ZZZZZZZZ', 'abc', code.toLowerCase(), '']) expect(await book.invitation(c, null, r.now()), c).toBeNull();
+    expect(await book.invitation('ABCD2345', null, r.now())).toEqual({ name: null, gold: 350 });
+    for (const c of ['ZZZZZZZZ', 'abc', 'abcd2345', '']) expect(await book.invitation(c, null, r.now()), c).toBeNull();
     await r.deleteAccount(named.accountId);
     expect(await book.invitation(code, null, r.now())).toBeNull();
   });

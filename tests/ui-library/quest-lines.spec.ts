@@ -2,7 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { BALL_ITEMS } from '../../src/data/balls';
 import { COLOR_NAMES, colorLabel } from '../../src/data/colors';
-import { ITEMS } from '../../src/data/items';
+import { ITEMS, baseItemId } from '../../src/data/items';
 import { LANGS, loadLang, setLang, t, type Lang } from '../../src/i18n';
 import { botDifficultyName } from '../../src/profile/bot-label';
 import { QUEST_CATALOGUE } from '../../src/profile/quest-catalogue';
@@ -137,7 +137,7 @@ for (const viewport of ['390x844', '320x568']) {
   test(`phone ${viewport}: the names of normal quests at the viewport width`, async ({ page }) => {
     const frame = await open(page, 'quests-normal-names', viewport);
     const facts = await measure(frame);
-    expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Taucherbrille mit Schnorchel (Rot) spielen', 'Schmetterbälle schlagen']);
+    expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Taucherbrille mit Schnorchel spielen', 'Schmetterbälle schlagen']);
     // #1377 (maintainer decision, replacing #1128's one-line rule on phones): a long name wraps to two lines and shrinks to 12px
     // before an ellipsis cuts it. "Punkte erzielen" is the control that stays one line at full size.
     expect(facts[0]!.lines, 'Punkte erzielen stays one line').toBe(1);
@@ -172,7 +172,7 @@ async function questNames(lang: Lang): Promise<string[]> {
   await loadLang(lang);
   setLang(lang);
   const names: Partial<Record<string, string[]>> = {
-    D04: [0, 1, 2].map(botDifficultyName), D05: COLOR_NAMES.map(colorLabel), D06: ITEMS.map(i => itemLabel(i.id)), D07: BALL_ITEMS.map(b => itemLabel(b.id)),
+    D04: [0, 1, 2].map(botDifficultyName), D05: COLOR_NAMES.map(colorLabel), D06: [...new Set(ITEMS.map(i => baseItemId(i.id)))].map(itemLabel), D07: BALL_ITEMS.map(b => itemLabel(b.id)),
   };
   return QUEST_CATALOGUE.flatMap(d => (names[d.id] ?? ['']).map(name => t(questGoalKey(d.id), { name })));
 }

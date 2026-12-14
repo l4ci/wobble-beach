@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { InjectOptions } from 'fastify';
 import { ROUTES, isFriendsOnlyProfile, isFriendsReply, isPublicProfile, routePath, type BoardEntry, type FriendsReply, type LeaderboardReply } from '@wobble/shared';
 import { memoryWorld } from '../src/memory-world';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { authDeps, login, type Account } from './match-http';
@@ -16,7 +17,7 @@ describe('2326 friends routes, Friends profiles and the board', () => {
     let now = 1_000_000;
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore, () => now);
-    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    const app = await testApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;

@@ -1,6 +1,7 @@
+import type { FaceKind } from '../config/face-kind';
 import type { Side } from '../sim/types';
 
-export type FaceKind = 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer';
+export type { FaceKind };
 export interface FaceState { kind: FaceKind; /** -1 = until explicitly cleared/reset. */ framesLeft: number }
 
 export const PRIORITY: Record<FaceKind, number> = { neutral: 0, jump: 1, smash: 2, lost: 3, cheer: 4 };

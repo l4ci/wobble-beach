@@ -5,7 +5,8 @@ import { CAREER, type CareerOpponent } from '../../../src/data/career';
 import { CANONICAL_VERSION, ONLINE_LEVEL, startResimulation, MAX_TICKS } from '@wobble/shared/match';
 import { MATCH_LOG_BYTES, MATCH_LOG_TICKS, MATCH_MAX_INITIAL_FRAME, MATCH_TICKET_BODY_LIMIT, MATCH_TICKET_TTL_MS, ROUTES, routePath, type MatchVerdict } from '@wobble/shared/protocol';
 import { decodeFrames, IDLE, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { matchDigest } from '../src/match-digest';
 import { issuedRow, type CommitResult } from '../src/match-store';
 import type { RatingChange } from '../src/rating';
@@ -29,7 +30,7 @@ async function setup(matches: Partial<Matches> | null = {}) {
   };
   const digest: NonNullable<Matches['digest']> = (...args) => { digestCalls++; return matchDigest(...args); };
   const build = async (m: Partial<Matches> | null) => {
-    const app = await buildApp({ store, ...auth.deps, ...(m === null ? {} : { matches: { enabled: true, newSeed: () => seed, resimulate, digest, ...m } }) } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, ...(m === null ? {} : { matches: { enabled: true, newSeed: () => seed, resimulate, digest, ...m } }) } as AppDeps);
     closers.push(() => app.close());
     return app;
   };

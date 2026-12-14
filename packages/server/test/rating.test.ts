@@ -1,7 +1,8 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES, isAccountRating, isMatchTicketStatus, routePath, type VerifiedResult } from '@wobble/shared';
-import { buildApp, type AppDeps } from '../src/app';
+import type { AppDeps } from '../src/app';
+import { testApp } from './test-app';
 import { eloStep, type MemoryRatings, type RatingBooker } from '../src/rating';
 import type { StoredTicket } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
@@ -56,7 +57,7 @@ describe('1331 GET /account/rating', () => {
   it('AC-3 answers the same rating on two devices of one account; unrated reads { rating: null }; no session is 401', async () => {
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore);
-    const app = await buildApp({ store, ...auth.deps } as AppDeps);
+    const app = await testApp({ store, ...auth.deps } as AppDeps);
     closers.push(() => app.close());
     const phone = await login(app, store, auth.token, 'rated'), laptop = await login(app, store, auth.token, 'rated');
     const other = await login(app, store, auth.token, 'opponent');
@@ -99,7 +100,7 @@ describe('1424 the seat\'s rating step on a ranked ticket\'s status', () => {
   it('AC-1/AC-3 each seat reads its own before/after; first game, provisional, held, unranked and pending each read as their own', async () => {
     const { store, auth: authStore } = memoryWorld();
     const auth = authDeps(authStore);
-    const app = await buildApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
+    const app = await testApp({ store, ...auth.deps, matches: { enabled: true, sweepMs: 0 } } as AppDeps);
     closers.push(() => app.close());
     const winner = await login(app, store, auth.token, 'winner'), loser = await login(app, store, auth.token, 'loser');
     const idOf = async (headers: Record<string, string>) => (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers })).json<{ accountId: string }>().accountId;

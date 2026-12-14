@@ -1,19 +1,15 @@
-import { createHash } from 'node:crypto';
 import type { ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
-import { memoryStore } from '../src/memory-store';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
 async function start(clock = { t: 0 }, limits?: Partial<Limits>) {
-  app = await buildApp({
-    store: memoryStore(),
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
+  app = await testApp({
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
     now: () => clock.t, signal: { idleMs: 1000 },

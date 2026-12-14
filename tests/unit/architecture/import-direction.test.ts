@@ -3,14 +3,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, matchesGlob, relative, resolve } from 'node:path';
 
 import ts from 'typescript';
+import { SRC, sourceFiles } from '../../support/source-files';
 
-const SRC = join(process.cwd(), 'src');
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
-});
 const rel = (p: string) => relative(SRC, p).replaceAll('\\', '/');
-const inDirs = (dirs: string[]) => dirs.flatMap(d => files(join(SRC, d)));
+const inDirs = (dirs: string[]) => dirs.flatMap(d => sourceFiles(join(SRC, d)));
 
 /** Import statements and dynamic imports as { specifier, typeOnly } (single- and multi-line, side-effect imports, re-exports). */
 function imports(text: string): { spec: string; typeOnly: boolean }[] {
@@ -36,13 +32,6 @@ const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts
 const RUNTIME_ALLOWED: Record<string, string[]> = {};
 /** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
 const TYPE_ONLY_ALLOWED: Record<string, string[]> = {};
-/** Exact exceptions render → game: the types `FaceKind`/`HudState` belong to game/ (state); the renderer reads them. Type-only. */
-const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
-  'render/hud.ts': ['game/hud-state'],
-  'render/draw.ts': ['game/faces'],
-  'render/blob.ts': ['game/faces'],
-  'render/skins/face.ts': ['game/faces'],
-};
 
 /**
  * Results of these can differ by 1 ulp between engines (see docs/architecture.md), which desyncs a lockstep match.
@@ -67,7 +56,7 @@ describe('sim math is engine-independent', () => {
     const used = stripComments(readFileSync(join(SRC, 'sim/math.ts'), 'utf8')).match(/\bMath(?:\.\w+|\[[^\]]*\])/g) ?? [];
     expect(used.filter(u => !EXACT_MATH.has(u))).toEqual([]);
   });
-  for (const file of files(join(SRC, 'sim')).filter(f => rel(f) !== 'sim/math.ts')) {
+  for (const file of sourceFiles(join(SRC, 'sim')).filter(f => rel(f) !== 'sim/math.ts')) {
     it(`${rel(file)} calls no engine-dependent Math function`, () => {
       const hits = stripComments(readFileSync(file, 'utf8')).match(ENGINE_DEPENDENT_MATH) ?? [];
       expect(hits.map(h => `src/${rel(file)}: ${h} forbidden`)).toEqual([]);
@@ -77,7 +66,7 @@ describe('sim math is engine-independent', () => {
 
 describe('import direction', () => {
   it('scans files in every layer', () => {
-    for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input', 'app']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
+    for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input', 'app']) expect(sourceFiles(join(SRC, d)).length, d).toBeGreaterThan(0);
   });
   for (const file of inDirs(BROWSER_FREE)) {
     const r = rel(file);
@@ -108,15 +97,13 @@ describe('import direction', () => {
     for (const f of inDirs(PURE)) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
   it('ui never imports game', () => {
-    for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
+    for (const f of sourceFiles(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
-  it('render, fx, audio, input never import ui; game only via the exact type-only exceptions', () => {
+  it('render, fx, audio, input never import ui or game', () => {
     for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
-      for (const { spec, typeOnly } of imports(readFileSync(f, 'utf8'))) {
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) {
         expect(layerOf(spec), rel(f)).not.toBe('/ui/');
-        if (layerOf(spec) === '/game/') {
-          expect(typeOnly && (RENDER_TYPE_ONLY_GAME[rel(f)] ?? []).some(t => spec.endsWith('/' + t)), `${rel(f)} imports ${spec}`).toBe(true);
-        }
+        expect(layerOf(spec), rel(f)).not.toBe('/game/');
       }
     }
   });
@@ -126,7 +113,7 @@ describe('import direction', () => {
     }
   });
   it('sim does not know the purist switch: no profile/ import, no `purist` (#81 AC-8)', () => {
-    const simFiles = files(join(SRC, 'sim'));
+    const simFiles = sourceFiles(join(SRC, 'sim'));
     expect(simFiles.length).toBeGreaterThan(0);
     for (const f of simFiles) {
       const text = readFileSync(f, 'utf8');
@@ -159,7 +146,7 @@ describe('game has no runtime import cycle', () => {
     expect(findCycle(graph({ 'a.ts': "import { x } from './b';", 'b.ts': "import type { Y } from './a';" }))).toBeNull();
   });
   it('src/game modules form no runtime cycle', () => {
-    const texts = Object.fromEntries(files(join(SRC, 'game')).map(f => [relative(join(SRC, 'game'), f).replaceAll('\\', '/'), readFileSync(f, 'utf8')]));
+    const texts = Object.fromEntries(sourceFiles(join(SRC, 'game')).map(f => [relative(join(SRC, 'game'), f).replaceAll('\\', '/'), readFileSync(f, 'utf8')]));
     expect(findCycle(graph(texts))).toBeNull();
   });
 });
@@ -180,10 +167,6 @@ describe('layer order', () => {
   const UPWARD: Record<string, { to: string; kind: 'type' | 'runtime'; why: string }[]> = {
     'i18n/context/screens.ts': [
       { to: 'data', kind: 'runtime', why: 'Tool/test-only translator context derives item slots from the canonical cosmetic catalogue; never imported by the game' },
-    ],
-    'config/types.ts': [
-      { to: 'data', kind: 'type', why: 'ColorName names a data/colors key; moving the type down is a separate change' },
-      { to: 'profile', kind: 'type', why: 'InputPreferences lives in profile/input-selection; moving the type down is a separate change' },
     ],
   };
   const layerOfFile = (r: string) => r.split('/')[0];
@@ -206,7 +189,7 @@ describe('layer order', () => {
     expect(dirs.filter(d => !(d in RANK)), 'unranked directories').toEqual([]);
   });
   it('no layer imports a layer of a higher rank, except the listed imports', () => {
-    for (const f of files(SRC)) {
+    for (const f of sourceFiles(SRC)) {
       const r = rel(f);
       if (!(layerOfFile(r) in RANK)) continue;
       expect(upward(f, readFileSync(f, 'utf8')).filter(u => !allowed(r, u)).map(u => `${r} imports up into ${u.to} (${u.kind})`), r).toEqual([]);
@@ -246,8 +229,8 @@ describe('net layer', () => {
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
   });
-  it('scans the layer', () => expect(files(join(SRC, 'net')).length).toBeGreaterThan(0));
-  for (const file of files(join(SRC, 'net'))) {
+  it('scans the layer', () => expect(sourceFiles(join(SRC, 'net')).length).toBeGreaterThan(0));
+  for (const file of sourceFiles(join(SRC, 'net'))) {
     const r = rel(file);
     const text = readFileSync(file, 'utf8');
     it(`${r} imports only sim and config`, () => expect(netViolations(file, text), r).toEqual([]));
@@ -275,14 +258,14 @@ describe('the client reaches packages by name', () => {
     expect(deepImports(f, "import { a } from '@wobble/shared/protocol';\nimport { b } from './packages';")).toEqual([]);
   });
   it('no file under src imports from packages/ by a relative path', () => {
-    for (const f of files(SRC)) expect(deepImports(f, readFileSync(f, 'utf8')), rel(f)).toEqual([]);
+    for (const f of sourceFiles(SRC)) expect(deepImports(f, readFileSync(f, 'utf8')), rel(f)).toEqual([]);
   });
 });
 
 describe('packages stay self-contained', () => {
   const PACKAGES = join(process.cwd(), 'packages');
   const sources = readdirSync(PACKAGES).flatMap(p => {
-    try { return files(join(PACKAGES, p, 'src')); } catch { return []; }
+    try { return sourceFiles(join(PACKAGES, p, 'src')); } catch { return []; }
   });
   it('finds package sources to scan', () => {
     expect(sources.length).toBeGreaterThan(0);
@@ -299,7 +282,7 @@ describe('packages stay self-contained', () => {
   });
 });
 
-/** Flags remain catalog-only until slice 4 ships their licence and bundle budget. */
+/** The game and the catalog both reach the flag registry: flags ship in production since #1107. */
 describe('game icon import graph', () => {
   /**
    * Follows literal relative TS imports/re-exports. Shared packages cannot import back into src;
@@ -397,11 +380,11 @@ describe('game icon import graph', () => {
     ]) expect(() => reachable('/src/main.ts', new Map([['/src/main.ts', text]]))).toThrow(/Unsupported graph import/);
   });
   it('reaches the flag registry from main.ts (flags are in production since #1107) ', () => {
-    const source = new Map(files(SRC).map(file => [file, readFileSync(file, 'utf8')]));
+    const source = new Map(sourceFiles(SRC).map(file => [file, readFileSync(file, 'utf8')]));
     const graph = reachable(join(SRC, 'main.ts'), source);
     expect(graph.size).toBeGreaterThan(100);
     const catalogRoot = join(process.cwd(), 'tools/ui-library');
-    const catalogFiles = [...files(catalogRoot), ...files(join(process.cwd(), 'tests/support'))];
+    const catalogFiles = [...sourceFiles(catalogRoot), ...sourceFiles(join(process.cwd(), 'tests/support'))];
     const catalogSource = new Map([...source, ...catalogFiles.map(file => [file, readFileSync(file, 'utf8')] as const)]);
     const catalogGraph = reachable(join(catalogRoot, 'frame.ts'), catalogSource);
     const flagRegistry = join(SRC, 'render/icons/flag-registry.ts');

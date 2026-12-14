@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildApp } from '../../packages/server/src/app';
+import { testApp } from '../../packages/server/test/test-app';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -44,12 +45,11 @@ test.beforeEach(async () => {
   const deletion = { deletion: { journalPath } };
   const { store, auth } = memoryWorld(() => Date.now() + matchOffset);
   guestStore = store;
-  api = await buildApp({
+  api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
     ...(test.info().title === '1725 career step syncs to a second device' ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
-    store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
-    newSecret: () => randomBytes(32).toString('base64url'),
+    store: guestStore, newSecret: () => randomBytes(32).toString('base64url'),
     now: () => Date.now() + authOffset + matchOffset,
     auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },

@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { SRC, sourceFiles } from '../../support/source-files';
 
 // A text key built at runtime (`rarity.${r}`) is a claim the type system cannot check. Every such key belongs to a
 // family in `ui/text-keys.ts` (or one of the data families below), and `dynamic-keys.test.ts` proves each family
 // resolves in every language. This test keeps new call sites from building keys anywhere else.
-const SRC = join(process.cwd(), 'src');
-const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
-});
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
 const UNCHECKED = /\btextKey\s*\(|\bas\s+TextKey\b/;
 
@@ -26,7 +22,7 @@ const ALLOWED: Record<string, string> = {
 
 describe('runtime-built text keys', () => {
   it('are built only in the checked families', () => {
-    const offenders = files(SRC).map(f => relative(SRC, f))
+    const offenders = sourceFiles(SRC).map(f => relative(SRC, f))
       .filter(rel => !(rel in ALLOWED))
       .flatMap(rel => stripComments(readFileSync(join(SRC, rel), 'utf8')).split('\n')
         .flatMap((line, i) => UNCHECKED.test(line) ? [`${rel}:${i + 1}: ${line.trim()}`] : []));

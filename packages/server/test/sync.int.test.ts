@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { testApp } from './test-app';
 import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 
@@ -14,9 +14,8 @@ afterAll(async () => { await pool.end(); });
 
 it('routes round trip over Postgres: push, stale push rejected, tombstone pulled, bad doc listed as invalid', async () => {
   let n = 0;
-  const app = await buildApp({
+  const app = await testApp({
     store: pgStore(pool),
-    hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => `int-secret-${++n}`,
   });
   const reg = await app.inject({ method: 'POST', url: '/devices' });

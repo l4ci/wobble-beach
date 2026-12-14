@@ -1,4 +1,4 @@
-import type { FaceKind } from '../../game/faces';
+import type { FaceKind } from '../../config/face-kind';
 import type { EyeStyle, MouthCombo, PartFrame } from './types';
 
 /** The existing adapter provides the expression type for the eye renderers. */
