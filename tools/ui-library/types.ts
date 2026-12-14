@@ -52,7 +52,8 @@ export interface StateExpectation {
   state: string;
   selector: string;
   role?: string;
-  attribute?: readonly [name: string, value: string];
+  /** Exact attribute value; a function is evaluated lazily so it follows the frame locale. */
+  attribute?: readonly [name: string, value: string | (() => string)];
   /** Substring the element text must contain; a function is evaluated lazily so it follows the frame locale. */
   text?: string | (() => string);
   /** Selector that must NOT match (for example a busy marker when the state is `ready`). */

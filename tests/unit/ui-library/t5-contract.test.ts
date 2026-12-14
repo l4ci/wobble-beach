@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { DAYTIME_IDS, FACE_KINDS, REQUIRED_CHROME_CASES, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
+import { DAYTIME_IDS, FACE_KINDS, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
 import { DAYTIMES } from '../../../src/data/daytime';
 
 const candidates = discover(process.cwd(), scanCandidates);
@@ -34,10 +34,9 @@ describe('Chrome owners are scanned and mapped with no open static gap', () => {
   });
 });
 
-describe('Chrome cases declare the named states', () => {
-  it.each(Object.entries(REQUIRED_CHROME_CASES))('%s', (id, required) => {
-    expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
-    expect(statesOf(id)).toEqual(expect.arrayContaining([...required]));
+describe('Canvas cases declare every daytime, season and face as a state', () => {
+  it.each([['canvas-daytimes', DAYTIME_IDS], ['canvas-seasons', SEASON_IDS], ['canvas-faces', FACE_KINDS]] as const)('%s', (id, members) => {
+    expect(statesOf(id)).toEqual(expect.arrayContaining([...members]));
   });
 });
 
