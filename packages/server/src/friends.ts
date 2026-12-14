@@ -97,7 +97,9 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
   const befriend = (a: string, b: string) => { pairs.add(pairKey(a, b)); requests.delete(reqKey(a, b)); requests.delete(reqKey(b, a)); };
   const player = async (accountId: string): Promise<FriendPlayer | null> => {
     const found = entryOf(accountId);
-    if (!found || found.entry.name === null || found.entry.country === null || found.entry.profileId === null || source.fenced(accountId)) return null;
+    // The row rule of `pgFriendsStore` (its PLAYER join) and of `send`: a published (named), live entry. Name, country and profile
+    // id are set together (PostgreSQL: CHECK board_entries_published_together, migration 023; memory: `publish` writes all three).
+    if (!found || !published(accountId)) return null;
     const { entry, publicId } = found;
     const xp = (await source.balance(accountId, entry.profileId!))?.xp ?? 0;
     return { publicId, name: entry.name!, country: entry.country!, level: levelFor(xp), look: copyLook(entry.look) };
