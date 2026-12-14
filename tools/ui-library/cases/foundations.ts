@@ -4,6 +4,7 @@ export { order } from './foundations.decl';
 import type { FixtureContext, LibraryCase, SourceRef } from '../types';
 import { specimen } from '../scaffold';
 import { MODE_ICON_IDS, modeIcon } from '../../../src/ui/components/mode-icons';
+import { t } from '../../../src/i18n';
 
 const style = (file: string, selector: string): SourceRef => ({ file: `src/styles/${file}`, symbol: 'production stylesheet', selector });
 const creditsSource: SourceRef = { file: 'src/ui/screens/credits.ts', symbol: 'mountCredits', selector: '.credits' };
@@ -66,10 +67,16 @@ export const foundations: LibraryCase[] = [
     capabilities: 'Native focus (actual focus is asserted by the browser spec); external navigation is blocked by the frame adapter.',
     obligations: [LATER.accounts, 'Share and copy affordances and their clipboard outcomes are shown by the replay share cases; clipboard writes stay denied.'],
     expectations: [
-      { state: 'external-anchor', selector: '#m-credits a[href]', role: 'link' },
-      // Music credit (#2315): both names link where Pixabay's attribution points.
-      { state: 'external-anchor', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/users/velariomusic-54515099/"]', role: 'link', text: () => 'Marco Conti' },
-      { state: 'external-anchor', selector: '#m-credits #m-credits-music a[href="https://pixabay.com/music/"]', role: 'link', text: () => 'Pixabay' },
+      { state: 'external-anchor', selector: '#m-credits a[href][target="_blank"]', role: 'link' },
+      // Music credit (#2315): both names link where Pixabay's attribution points. Since #2405 each name is bold text
+      // followed by a link icon; the icon anchor carries the accessible name with the new-tab hint.
+      ...([
+        ['Marco Conti', 'https://pixabay.com/users/velariomusic-54515099/', 'screens.credits.linkConti'],
+        ['Pixabay', 'https://pixabay.com/music/', 'screens.credits.linkPixabay'],
+      ] as const).flatMap(([name, href, label]) => [
+        { state: 'external-anchor', selector: `#m-credits #m-credits-music b:has(+ a[href="${href}"])`, text: name },
+        { state: 'external-anchor', selector: `#m-credits #m-credits-music a[href="${href}"][target="_blank"]`, role: 'link', attribute: ['aria-label', () => t(label)] as const },
+      ]),
       { state: 'keyboard-focus', selector: '#m-credits a[href]:not([tabindex="-1"])', role: 'link' },
     ],
     async mount(fixture) { specimen(fixture.card, 'Links'); await creditsCrop(fixture); },
