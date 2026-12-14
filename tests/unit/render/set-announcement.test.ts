@@ -13,7 +13,7 @@ it('fits a long winner independently so the result line remains readable', () =>
     measureText(this: { font: string }, text: string) { return { width: Array.from(text).length * parseFloat(this.font) * 0.6, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { font: string }, text: string) { painted.push({ text, size: parseFloat(this.font) }); },
   };
-  const { ctx } = recordingCanvas({ state });
+  const { ctx } = recordingCanvas({ state, strict: true });
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); match.phase = 'setend';
   const hud = createHud(), name = 'ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEF';
   hud.zoomFx = { text: `${name}\nGEWINNT SATZ 1`, color: 'orange', hold: true, t: 30, setAnnouncement: { name, setNumber: 1 } };

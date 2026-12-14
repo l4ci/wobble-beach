@@ -18,6 +18,8 @@ export interface RecorderOptions {
   onSet?: (prop: string, value: unknown) => void;
   /** False: writes are not stored, so reads of written properties still return a recording method. */
   keepState?: boolean;
+  /** True: a method with neither a handler nor a `state` entry throws when called, as on a hand-written context literal. */
+  strict?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface RecorderOptions {
  */
 export function recordingCanvas(options: string | RecorderOptions = 'canvas') {
   const opts: RecorderOptions = typeof options === 'string' ? { name: options } : options;
-  const { name = 'canvas', width = 800, height = 600, handlers = {}, state = {}, onCall, onSet, keepState = true } = opts;
+  const { name = 'canvas', width = 800, height = 600, handlers = {}, state = {}, onCall, onSet, keepState = true, strict = false } = opts;
   const calls: Call[] = [], raw: Call[] = [], methods: MethodCall[] = [], ops: string[] = [];
   const props = state;
   let gradientCount = 0;
@@ -41,6 +43,7 @@ export function recordingCanvas(options: string | RecorderOptions = 'canvas') {
     get(_target, op: string) {
       if (op === 'canvas') return canvas;
       if (op in props) return props[op];
+      if (strict && !Object.hasOwn(handlers, op)) return () => { throw new TypeError(`unexpected canvas call: ${String(op)}`); };
       return (...args: unknown[]) => {
         calls.push([op, ...args.map(normalize)]);
         raw.push([op, ...args]);

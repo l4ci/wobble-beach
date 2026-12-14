@@ -29,7 +29,7 @@ function contour() {
     },
     closePath() { closed = true; points.push(points[0]); },
   };
-  const { ctx } = recordingCanvas({ state });
+  const { ctx } = recordingCanvas({ state, strict: true });
   return { ctx, points, isClosed: () => closed };
 }
 
@@ -64,7 +64,7 @@ describe('spiky contour', () => {
         endpoint = [x, y];
       },
     };
-    const { ctx } = recordingCanvas({ state });
+    const { ctx } = recordingCanvas({ state, strict: true });
     HEAD_SHAPES.spiky.arc(ctx, 0, 0, 23);
     expect(curve).toBe(10);
   });

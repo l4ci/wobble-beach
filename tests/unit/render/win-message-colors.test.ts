@@ -13,7 +13,7 @@ function paint(zoomFx: ZoomFx): Map<string, string> {
     measureText(this: { font: string }, text: string) { return { width: text.length * 10, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { fillStyle: string }, text: string) { fills.set(text, this.fillStyle); },
   };
-  const { ctx } = recordingCanvas({ state });
+  const { ctx } = recordingCanvas({ state, strict: true });
   const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']);
   match.phase = 'setend';
   const hud = createHud(); hud.zoomFx = zoomFx;

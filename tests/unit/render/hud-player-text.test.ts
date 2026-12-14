@@ -22,7 +22,7 @@ function paint(colors: readonly [string, string], zoomFx: ZoomFx): [string, stri
     measureText(this: { font: string }, text: string) { return { width: text.length * 10, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { fillStyle: string }, text: string) { fills.push([text, this.fillStyle]); },
   };
-  const { ctx } = recordingCanvas({ state });
+  const { ctx } = recordingCanvas({ state, strict: true });
   const match = newMatchState([[colors[0], '#fff'], [colors[1], '#fff']], ['ANNA', 'BEN']);
   match.phase = 'play'; match.score = [3, 0];
   const hud = createHud(); hud.zoomFx = zoomFx; hud.scoreFx = { idx: 0, t: 10 };

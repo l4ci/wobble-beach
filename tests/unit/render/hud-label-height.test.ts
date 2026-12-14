@@ -11,7 +11,7 @@ function fakeCtx(): CanvasRenderingContext2D {
     measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
     strokeText() {}, fillText() {}, fillRect() {}, drawImage() {},
   };
-  return recordingCanvas({ state }).ctx;
+  return recordingCanvas({ state, strict: true }).ctx;
 }
 
 /** Flag mark as the HUD lays it out (participant-marks.ts), with a stand-in image. */
