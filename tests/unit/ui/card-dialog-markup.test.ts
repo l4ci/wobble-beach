@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { insertCard } from '../../../src/ui/screens/types';
+import { stubDocument } from './fake-dom';
 
 function mount(html: string): string {
   let inserted = '';
   const root = { insertAdjacentHTML: (_where: string, h: string) => { inserted = h; } } as unknown as HTMLElement;
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  stubDocument({ getElementById: () => ({}) });
   insertCard(root, 'x', html);
   return inserted;
 }

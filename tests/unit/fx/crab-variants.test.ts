@@ -3,6 +3,7 @@ import { spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
 import { sequenceRng } from '../../../src/sim/rng';
 import { drawCrab } from '../../../src/render/gimmicks/crab';
+import { recordingCanvas } from './recording-canvas';
 
 const env = { fx: { gimmicks: true, sea: true, particles: false }, view: { x0: 0, x1: 800, y0: 0 } };
 const spawn = (roll: number, type: 'crab' | 'partyCrab' = 'crab') => {
@@ -33,10 +34,9 @@ describe('crab colour variants', () => {
     const g = spawn(.999, 'partyCrab').gimmicks[0]!;
     expect(g).not.toHaveProperty('variant');
     const fills: string[] = [], strokes: string[] = [];
-    const ctx = new Proxy({}, {
-      get: () => () => {},
-      set: (_target, key, value: string) => { if (key === 'fillStyle') fills.push(value); if (key === 'strokeStyle') strokes.push(value); return true; },
-    }) as CanvasRenderingContext2D;
+    const { ctx } = recordingCanvas({ keepState: false,
+      onSet: (key, value) => { if (key === 'fillStyle') fills.push(value as string); if (key === 'strokeStyle') strokes.push(value as string); },
+    });
     if (g.type !== 'partyCrab') throw new Error('expected party crab');
     drawCrab(ctx, g);
     expect(fills.filter(c => c === '#e74c3c')).toHaveLength(3);

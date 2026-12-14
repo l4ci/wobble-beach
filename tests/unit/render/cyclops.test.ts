@@ -4,18 +4,15 @@ import { drawFace } from '../../../src/render/skins/face';
 import { eyesForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 import type { FaceKind } from '../../../src/game/faces';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const KINDS: FaceKind[] = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
 
 function record(id: string, kind: FaceKind, gaze = 0, facing: 1 | -1 = 1): string[] {
-  const calls: string[] = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...a: unknown[]) => { calls.push(`${op}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`); },
-    set: () => true,
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods } = recordingCanvas({ keepState: false });
   const f: PartFrame = { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze, facing };
   drawFace(ctx, f, kind, eyesForItem(id));
-  return calls;
+  return methods.map(({ op, args: a }) => `${op}(${a.map(v => typeof v === 'number' ? v.toFixed(3) : String(v)).join(',')})`);
 }
 
 describe('Zyklopenauge', () => {

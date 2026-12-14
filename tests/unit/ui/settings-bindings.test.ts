@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BINDINGS, cloneBindings, type Bindings } from '../../../src/config/bindings';
 import type { BindingEditorActions, BindingEditorModel } from '../../../src/ui/components/binding-editor';
 import { mountSettingsBindings } from '../../../src/ui/screens/settings-bindings';
+import { stubDocument } from './fake-dom';
 
 /** The editor view is tested on its own; here it only hands over the actions and records each model it draws. */
 const view: { actions: BindingEditorActions | null; drawn: BindingEditorModel[] } = { actions: null, drawn: [] };
@@ -19,7 +20,7 @@ beforeEach(() => {
   win = new EventTarget();
   vi.stubGlobal('addEventListener', win.addEventListener.bind(win));
   vi.stubGlobal('removeEventListener', win.removeEventListener.bind(win));
-  vi.stubGlobal('document', { activeElement: focus.row, body: {} });
+  stubDocument({ activeElement: focus.row, body: {} });
   focus.calls = [];
   view.actions = null; view.drawn = [];
 });
@@ -172,7 +173,7 @@ describe('settings binding owner (#838)', () => {
     setup();
     act().startCapture('left');
     key('keydown', 'KeyD');
-    vi.stubGlobal('document', { activeElement: (document as unknown as { body: object }).body, body: (document as unknown as { body: object }).body });
+    stubDocument({ activeElement: (document as unknown as { body: object }).body, body: (document as unknown as { body: object }).body });
     act().cancel();
     expect(focus.calls).toEqual(['[data-focus-id="row:left"]']);
   });

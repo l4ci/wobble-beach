@@ -5,6 +5,7 @@ import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { setLang } from '../../../src/i18n';
+import { stubDocument } from './fake-dom';
 
 // #1624 (#1204 T11): the online end is a board; its ribbon names the result: win, loss or no result.
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
@@ -29,7 +30,7 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
   const node = () => ({ hidden: true, disabled: false, textContent: '', innerHTML: '', dataset: {} as Record<string, string>, classList: { toggle: vi.fn() }, addEventListener: vi.fn(), removeAttribute: vi.fn(), replaceChildren: vi.fn(), insertAdjacentHTML: vi.fn(), offsetTop: 0, offsetHeight: 0, offsetParent: null });
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
-  vi.stubGlobal('document', { activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+  stubDocument({ activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] } };
   const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score, matchOverview: { maxSets: 3 } }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
   const screen = mountOnlineEnd(ctx);

@@ -1,15 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PROFILE_WOBBLE_SIZE, drawProfileWobble, type WornLook } from '../../../src/render/skins/item-image';
 import { PALETTES } from '../../../src/data/colors';
-import { makeFakeCtx } from './fake-ctx';
+import { makeFakeCtx } from '../fx/recording-canvas';
 
 /** A recording canvas that also keeps every fill colour set on its context. */
 function canvas() {
-  const fake = makeFakeCtx(10, 10), fills: unknown[] = [];
-  const ctx = new Proxy(fake.ctx, {
-    set(target, p, v) { if (p === 'fillStyle') fills.push(v); (target as unknown as Record<PropertyKey, unknown>)[p] = v; return true; },
-  });
-  const el = { width: 10, height: 10, getContext: () => ctx } as unknown as HTMLCanvasElement;
+  const fills: unknown[] = [];
+  const fake = makeFakeCtx(10, 10, (p, v) => { if (p === 'fillStyle') fills.push(v); });
+  const el = fake.canvas as unknown as HTMLCanvasElement;
   return { el, fills, calls: fake.calls };
 }
 

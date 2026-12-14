@@ -7,6 +7,7 @@ import { newPlayerStats } from '../../../src/tournament/model';
 import { colorItemId } from '../../../src/data/items';
 import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
+import { stubDocument } from './fake-dom';
 
 const profile = (id: string, color: Profile['color'], inventory: string[] = []): Profile => ({
   id, name: id, color, device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
@@ -16,7 +17,7 @@ const profile = (id: string, color: Profile['color'], inventory: string[] = []):
 /** Doubles as in tournament-setup-device.test.ts; only profile lookup and the session matter here. */
 function setup(profiles: Profile[], host: Profile | null) {
   const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
-  vi.stubGlobal('document', { getElementById: element, createElement: element });
+  stubDocument({ getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.profiles = profiles; session.profile = host;

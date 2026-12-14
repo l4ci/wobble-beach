@@ -4,6 +4,7 @@ import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
@@ -32,7 +33,7 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (id.startsWith('pf-reset') || ['pf-color', 'pf-board-hintrow', 'pf-board-hint'].includes(id)) throw new Error(`removed profile control: ${id}`); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const document = { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null as unknown };
-  vi.stubGlobal('document', document);
+  stubDocument(document);
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE', inventory: [] as string[] };

@@ -6,6 +6,7 @@ import { createHud, type ZoomFx } from '../../../src/game/hud-state';
 import { COLORS } from '../../../src/data/colors';
 import { INK } from '../../../src/config/constants';
 import { contrast, type Rgb } from '../../support/contrast';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const rgb = (hex: string): Rgb => {
   const h = hex.replace('#', ''), full = h.length === 3 ? [...h].map(c => c + c).join('') : h;
@@ -15,12 +16,13 @@ const rgb = (hex: string): Rgb => {
 /** Every fillText of the HUD with the fill it used; the canvas text sits on its ink outline, so contrast is measured against INK. */
 function paint(colors: readonly [string, string], zoomFx: ZoomFx): [string, string][] {
   const fills: [string, string][] = [];
-  const ctx = {
+  const state = {
     font: '', fillStyle: '', save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
     beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {}, fillRect() {},
     measureText(this: { font: string }, text: string) { return { width: text.length * 10, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { fillStyle: string }, text: string) { fills.push([text, this.fillStyle]); },
-  } as unknown as CanvasRenderingContext2D;
+  };
+  const { ctx } = recordingCanvas({ state, strict: true });
   const match = newMatchState([[colors[0], '#fff'], [colors[1], '#fff']], ['ANNA', 'BEN']);
   match.phase = 'play'; match.score = [3, 0];
   const hud = createHud(); hud.zoomFx = zoomFx; hud.scoreFx = { idx: 0, t: 10 };

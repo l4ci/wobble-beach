@@ -6,6 +6,7 @@ import { sceneFx } from '../../../src/fx/scene-fx';
 import { createFxState } from '../../../src/fx/state';
 import { drawSandGimmicks } from '../../../src/render/gimmicks';
 import { seededRng } from '../../../src/sim/rng';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 vi.mock('../../../src/audio/sfx', () => ({ sealSnort: vi.fn() }));
 
@@ -14,15 +15,11 @@ const seal = (t: number, dir: 1 | -1 = 1, snort = 0): Extract<Gimmick, { type: '
 const fx = { gimmicks: true, sea: true, particles: true, clouds: false, sun: false, shadows: false, fps: false };
 
 function paint(g: Gimmick) {
-  const calls: { name: string; args: unknown[] }[] = [];
-  const ctx = new Proxy({}, {
-    get: (_target, name: string) => (...args: unknown[]) => calls.push({ name, args }),
-    set: () => true,
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx, methods: calls } = recordingCanvas({ keepState: false });
   drawSandGimmicks(ctx, [g], { frame: 100 });
   return {
-    z: calls.filter(c => c.name === 'fillText' && c.args[0] === 'z'),
-    eye: calls.find(c => c.name === 'arc' && c.args[0] === 22)!.args,
+    z: calls.filter(c => c.op === 'fillText' && c.args[0] === 'z'),
+    eye: calls.find(c => c.op === 'arc' && c.args[0] === 22)!.args,
   };
 }
 

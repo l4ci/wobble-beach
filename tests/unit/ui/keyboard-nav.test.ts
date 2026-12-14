@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { ScreenRouter } from '../../../src/ui/router';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -15,7 +16,7 @@ function setup() {
   const view = { id: 'm-step1', contains: (el: unknown) => el === primary || el === tile, querySelector: () => null, querySelectorAll: vi.fn(() => [primary, tile]) };
   const toolbar = { contains: (el: unknown) => el === gear, querySelectorAll: () => [gear] };
   const nodes: Record<string, unknown> = { 'm-step1': view, primary, 'app-controls': toolbar };
-  doc.activeElement = gear; vi.stubGlobal('document', doc);
+  doc.activeElement = gear; stubDocument(doc);
   vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
   const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu', primary: 'primary' }, { hidden: false });
   let keyboardMode = false;

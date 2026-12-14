@@ -3,6 +3,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { itemById } from '../../../src/data/items';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const NECKWEAR = ['scarf', 'bandana'] as const;
 
@@ -10,10 +11,10 @@ const NECKWEAR = ['scarf', 'bandana'] as const;
 function calls(id: string, facing: 1 | -1, tint?: PartFrame['tint']) {
   const log: string[] = [];
   const scales: Array<[number, number]> = [];
-  const ctx = new Proxy({}, {
-    get: (_t, op: string) => (...a: unknown[]) => { log.push(`${op}(${a.join(',')})`); if (op === 'scale') scales.push([a[0] as number, a[1] as number]); },
-    set: (_t, prop: string) => { if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt'); return true; },
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ keepState: false,
+    onCall: (op, a) => { log.push(`${op}(${a.join(',')})`); if (op === 'scale') scales.push([a[0] as number, a[1] as number]); },
+    onSet: (prop) => { if (prop === 'globalAlpha') throw new Error('globalAlpha gesetzt'); },
+  });
   PARTS[id].draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing, tint });
   return { log, scales };
 }

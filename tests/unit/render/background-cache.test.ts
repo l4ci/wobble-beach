@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawBackground, type BackgroundEnv } from '../../../src/render/background';
-import { makeFakeCtx, type FakeCtx } from './fake-ctx';
+import { makeFakeCtx, type FakeCtx } from '../fx/recording-canvas';
+import { stubDocument } from '../ui/fake-dom';
 
 // Which layer keys invalidate which cached background layer (see the comment above BackgroundLayers).
 let offscreens: FakeCtx[];
 beforeEach(() => {
   offscreens = [];
-  vi.stubGlobal('document', { createElement: () => { const o = makeFakeCtx(0, 0); offscreens.push(o); return o.canvas; } });
+  stubDocument({ createElement: () => { const o = makeFakeCtx(0, 0); offscreens.push(o); return o.canvas; } });
 });
 afterEach(() => vi.unstubAllGlobals());
 

@@ -4,6 +4,7 @@ import { COLORS } from '../../../src/data/colors';
 import { setLang } from '../../../src/i18n';
 import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
 import type { UiContext } from '../../../src/ui/context';
+import { stubDocument } from './fake-dom';
 
 function fixture(mode = '2p', purist = false) {
   const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
@@ -20,7 +21,7 @@ function fixture(mode = '2p', purist = false) {
     },
   };
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], addEventListener() {}, click() {} });
-  vi.stubGlobal('document', { getElementById: (id: string) => nodes.get(id) });
+  stubDocument({ getElementById: (id: string) => nodes.get(id) });
   const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
   const ctx = { session: { mode, pausedFrom: 'play' }, actions,
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {

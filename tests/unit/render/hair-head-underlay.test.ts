@@ -5,6 +5,7 @@ import { withItem } from '../../../src/profile/inventory';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { PARTS, resolveSkin } from '../../../src/render/skins/registry';
 import { drawItemThumb } from '../../../src/render/skins/thumbnail';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 const sparse = new Set(['curls', 'mohawk', 'combover']);
 
@@ -22,10 +23,7 @@ describe('hair head underlay (#1572)', () => {
   it('draws only the continuous central mohawk crest in both directions', () => {
     for (const facing of [1, -1] as const) {
       let regions = 0;
-      const ctx = new Proxy({}, {
-        get: (_target, name) => () => { if (name === 'fill') regions++; },
-        set: () => true,
-      }) as CanvasRenderingContext2D;
+      const { ctx } = recordingCanvas({ keepState: false, onCall: (op) => { if (op === 'fill') regions++; } });
       PARTS.mohawk.draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing });
       expect(regions, `facing ${facing}: central crest without separate side patches`).toBe(1);
     }
@@ -33,10 +31,7 @@ describe('hair head underlay (#1572)', () => {
 
   it('uses the same head in wardrobe and shop tiles as on the wobble', () => {
     const arcs: number[][] = [];
-    const ctx = new Proxy({}, {
-      get: (_target, name) => (...args: number[]) => { if (name === 'arc') arcs.push(args); },
-      set: () => true,
-    }) as CanvasRenderingContext2D;
+    const { ctx } = recordingCanvas({ keepState: false, onCall: (op, args) => { if (op === 'arc') arcs.push(args as number[]); } });
     for (const item of ITEMS.filter(i => i.slot === 'hair')) {
       arcs.length = 0;
       drawItemThumb(ctx, 64, item.id, PALETTES.Orange);

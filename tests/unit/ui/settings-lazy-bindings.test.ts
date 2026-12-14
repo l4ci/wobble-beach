@@ -3,6 +3,7 @@ import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
 import type { LazyPart } from '../../../src/ui/screens/types';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
+import { stubDocument } from './fake-dom';
 // The bindings panel is the Input tab's content (#2089): Settings asks its part for it only when that tab shows.
 // Only the part may hand Settings the panel; this import must never draw it.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => { throw new Error('bindings panel drawn from a static import'); } }));
@@ -24,7 +25,7 @@ function setup() {
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
   const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
+  stubDocument({ getElementById: get, createElement: node, activeElement: null });
   vi.stubGlobal('MutationObserver', class { observe() {} });
   vi.stubGlobal('navigator', {});
   const render = vi.fn();

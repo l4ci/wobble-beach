@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { screenMeta } from '../../../src/config/screens';
 import { mountOnlineLobby, type OnlineLobbyPorts } from '../../../src/ui/screens/online-lobby';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 
@@ -39,7 +40,7 @@ function mount() {
       nodes.get('ol-rules')!.append(new ElementFake(), new ElementFake());
     },
   };
-  vi.stubGlobal('document', {
+  stubDocument({
     getElementById: (id: string) => nodes.get(id), activeElement: null,
     createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
   });

@@ -7,6 +7,7 @@ import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { preferredInputs } from '../../../src/profile/input-selection';
 import type { UiContext } from '../../../src/ui/context';
+import { stubDocument } from './fake-dom';
 
 /** Recording DOM stub: elements are cached per id so the start button's state and click handlers can be read back. */
 function setup(playerCount: number) {
@@ -21,7 +22,7 @@ function setup(playerCount: number) {
       classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     };
   };
-  vi.stubGlobal('document', {
+  stubDocument({
     getElementById: (id: string) => { if (!cache.has(id)) cache.set(id, make()); return cache.get(id); },
     createElement: make,
   });

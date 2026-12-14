@@ -6,6 +6,7 @@ import { newMatchState } from '../../../src/sim/match';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch } from '../../../src/sim/replay';
 import { botsLog, rallyLog } from '../../engines/golden-logs';
+import { recordingCanvas } from '../fx/recording-canvas';
 
 it('keeps the replay checksums while painting the HUD', () => {
   for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots', botsLog]] as const) {
@@ -64,9 +65,7 @@ function fixture() {
       previews.push({ x, y, r }); return gradient;
     },
   };
-  const ctx = new Proxy(target, {
-    get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
-  }) as unknown as CanvasRenderingContext2D;
+  const { ctx } = recordingCanvas({ state: target });
   return { scene, ctx, containers, paintOrder, heightFonts, fillText, moveTo, lineTo, quadraticCurveTo, arc, clip, rect, rotate, fillRect, previews };
 }
 

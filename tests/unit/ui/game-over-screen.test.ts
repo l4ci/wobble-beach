@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountGameOver, type GameOverPorts } from '../../../src/ui/screens/game-over';
 import { stubDom } from '../../support/dom-stub';
+import { stubDocument } from './fake-dom';
 
 afterEach(() => vi.unstubAllGlobals());
 function mount(phase: string, mode: GameOverPorts['session']['mode']) {
@@ -19,7 +20,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   let created = 0;
   const rootVars = new Map<string, string>();
   const documentElement = { style: { setProperty: (k: string, v: string) => { rootVars.set(k, v); }, removeProperty: (k: string) => { rootVars.delete(k); } } };
-  vi.stubGlobal('document', { ...(document as object), documentElement, addEventListener() {}, createElement: () => {
+  stubDocument({ ...(document as object), documentElement, addEventListener() {}, createElement: () => {
     if (created++ === 0) return left;   // the footer's left group comes first, then one element per button
     const l: Record<string, () => void> = {};
     return { id: '', type: '', textContent: '', className: '', addEventListener: (n: string, f: () => void) => { l[n] = f; }, click: () => l.click!() };

@@ -6,6 +6,7 @@ import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { chips } from '../../../src/ui/components/chips';
 import { mountTournamentSetup, type TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
+import { stubDocument } from './fake-dom';
 
 vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); setLang('de'); });
@@ -16,7 +17,7 @@ it.each(['de', 'en'] as const)('tournament Turbo has its approved decorative bol
     addEventListener() {}, appendChild() {}, querySelectorAll: () => [], style: {},
   }) as unknown as HTMLElement;
   const nodes = new Map<string, HTMLElement>();
-  vi.stubGlobal('document', {
+  stubDocument({
     getElementById(id: string) {
       if (!nodes.has(id)) nodes.set(id, element());
       return nodes.get(id);

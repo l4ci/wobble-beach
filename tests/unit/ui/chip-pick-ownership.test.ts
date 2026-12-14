@@ -13,6 +13,7 @@ import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountOnboarding } from '../../../src/ui/screens/onboarding';
 import type { Profile } from '../../../src/config/types';
 import type { UiContext } from '../../../src/ui/context';
+import { stubDocument } from './fake-dom';
 
 /** A tree double; writes count observable control replacement, not private render calls. */
 class Node {
@@ -49,7 +50,7 @@ function fixture() {
     if (!nodes.has(id)) { const n = new Node(); n.id = id; const row = new Node(), section = new Node(); section.appendChild(row); row.appendChild(n); nodes.set(id, n); }
     return nodes.get(id)!;
   };
-  vi.stubGlobal('document', { getElementById: get, createElement: () => new Node(), createTextNode: () => new Node(), querySelectorAll: () => [], activeElement: null });
+  stubDocument({ getElementById: get, createElement: () => new Node(), createTextNode: () => new Node(), querySelectorAll: () => [], activeElement: null });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('navigator', {});
   vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
