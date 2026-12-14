@@ -94,7 +94,8 @@
       "packages/shared/**",
       "pnpm-lock.yaml",
       "package.json",
-      "scripts/gate*"
+      "scripts/gate*",
+      "tests/ui-library/**"
     ],
     "smallPaths": [
       "src/**",
