@@ -629,6 +629,7 @@ export const ctxScreens = {
   'screens.inv.setComplete': 'Mark on a wardrobe set card when the player owns every part of the cosmetic set. Max ~16 characters.',
   'screens.inv.equipped': 'Disabled footer button state when the previewed item is already worn. Max ~14 characters.',
   'screens.inv.none': 'Wardrobe grid entry that removes the item of this slot (empty choice). Feminine/neuter ok; means "nothing". Max ~12 characters.',
+  'screens.inv.items': 'Wardrobe season tab heading above the single items, after the heading of the season\'s cosmetic sets. Means separate pieces, not sets. Max ~20 characters.',
   'screens.inv.default': 'Wardrobe grid entry that restores the standard look of this slot. Max ~14 characters.',
   'screens.inv.categories': 'Accessible name of the scrolling wardrobe category tab row. Max ~16 characters.',
   'screens.inv.cat.hair': CAT + ' Slot: hair.',

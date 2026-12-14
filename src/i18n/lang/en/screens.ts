@@ -399,6 +399,7 @@ export const enScreens = {
   'screens.inv.setComplete': 'Set complete',
   'screens.inv.equipped': 'Equipped',
   'screens.inv.none': 'None',
+  'screens.inv.items': 'Items',
   'screens.inv.default': 'Default',
   'screens.inv.categories': 'Categories',
   'screens.inv.cat.hair': 'Hair',

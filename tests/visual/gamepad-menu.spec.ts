@@ -345,3 +345,29 @@ for (const [date, seasons] of [
     if (id.startsWith('seasonal:')) await expect(countdown).toHaveAttribute('data-season', id.slice('seasonal:'.length));
   }
 });
+
+test('wardrobe season tab: pad focus reaches the set tiles before the items, in reading order (#2491) @desktop', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00Z'));
+  await boot(page);
+  await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  await page.locator('#inv-cats [data-chip="seasonal:winter"]').focus();
+  await tap(page, 0);
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'seasonal:winter');
+  await expect(page.locator('#inv-grid > #inv-season-sets')).toHaveCount(1);
+  // Reading order in the DOM: every set button precedes every item button.
+  const order = await page.locator('#inv-grid button').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.part ?? ''));
+  const sets = order.filter(part => part.startsWith('set:'));
+  expect(sets.length).toBeGreaterThan(0);
+  expect(order.slice(0, sets.length)).toEqual(sets);
+  // D-pad down from the tab walks the set rows first, then the item rows; it never returns to a set.
+  const seen: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    await tap(page, 13);
+    seen.push(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.part ?? ''));
+  }
+  expect(seen[0]).toMatch(/^set:/);
+  const firstItem = seen.findIndex(part => !part.startsWith('set:'));
+  expect(firstItem).toBeGreaterThan(0);
+  expect(seen.slice(firstItem).some(part => part.startsWith('set:'))).toBe(false);
+});

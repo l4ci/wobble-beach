@@ -387,6 +387,7 @@ export const esScreens = {
   'screens.inv.setComplete': 'Conjunto completo',
   'screens.inv.equipped': 'Equipado',
   'screens.inv.none': 'Nada',
+  'screens.inv.items': 'Piezas sueltas',
   'screens.inv.default': 'Estándar',
   'screens.inv.categories': 'Categorías',
   'screens.inv.cat.hair': 'Pelo',

@@ -398,6 +398,7 @@ export const deScreens = {
   'screens.inv.setComplete': 'Set komplett',
   'screens.inv.equipped': 'Angelegt',
   'screens.inv.none': 'Keins',
+  'screens.inv.items': 'Einzelteile',
   'screens.inv.default': 'Standard',
   'screens.inv.categories': 'Kategorien',
   'screens.inv.cat.hair': 'Haar',

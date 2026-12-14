@@ -387,6 +387,7 @@ export const trScreens = {
   "screens.inv.setComplete": "Set tamam",
   "screens.inv.equipped": "Kuşanıldı",
   "screens.inv.none": "Yok",
+  "screens.inv.items": "Tek parçalar",
   "screens.inv.default": "Standart",
   "screens.inv.categories": "Kategoriler",
   "screens.inv.cat.hair": "Saç",

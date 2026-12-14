@@ -240,3 +240,28 @@ describe('wardrobe rarity filter (#2297)', () => {
     expect(wardrobeSets(p, [set], [], shown)).toHaveLength(1);
   });
 });
+describe('season tab sets (#2491)', () => {
+  const p = { ...profile(), inventory: ['bumps', 'santahat', 'elfhat', 'elfoutfit'] };
+  const seasonSets = (season: Parameters<typeof wardrobeModel.wardrobeSeasonSets>[2], seasons: Parameters<typeof wardrobeModel.wardrobeSeasonSets>[3]) =>
+    wardrobeModel.wardrobeSeasonSets(p, COSMETIC_SETS, season, seasons);
+  it("lists only that season's sets, in the Sets tab order", () => {
+    expect(seasonSets('winter', ['christmas', 'winter']).map(w => w.id)).toEqual(['santa', 'elf', 'snowman', 'penguin', 'ski']);
+    expect(seasonSets('christmas', ['christmas', 'winter']).map(w => w.id)).toEqual(['gingerbread']);
+  });
+  it('offers an incomplete set with its price and wears a complete one', () => {
+    const [santa, elf] = seasonSets('winter', ['winter']);
+    expect(santa).toMatchObject({ id: 'santa', complete: false, offered: true });
+    expect(santa.price).toBeGreaterThan(0);
+    expect(santa.price).toBeLessThan(santa.fullPrice);
+    expect(elf).toMatchObject({ id: 'elf', complete: true });
+  });
+  it('shows each set with the same state as the Sets tab (one model)', () => {
+    const tab = wardrobeSetSections(p, COSMETIC_SETS, ['winter']).flatMap(section => section.entries);
+    const season = seasonSets('winter', ['winter']);
+    expect(season.length).toBeGreaterThan(0);
+    for (const w of season) expect(w).toEqual(tab.find(entry => entry.id === w.id));
+  });
+  it('is empty for a season without sets', () => {
+    expect(seasonSets('valentine', ['valentine'])).toEqual([]);
+  });
+});

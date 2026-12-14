@@ -134,6 +134,12 @@ export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory' | 'col
   return setSections(wardrobeSets(p, sets, seasons, shown), w => byId.get(w.id)!, seasons);
 }
 
+/** A season tab's sets (#2491): the Sets tab's entries of that season, in the Sets tab's order, so both tabs show one state. */
+export function wardrobeSeasonSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], season: SeasonId, seasons: readonly SeasonId[] = [], shown?: ReadonlySet<Rarity>): WardrobeSet[] {
+  const byId = new Map(sets.map(set => [set.id, set]));
+  return wardrobeSetSections(p, sets, seasons, shown).flatMap(section => section.entries).filter(w => setSeason(byId.get(w.id)!) === season);
+}
+
 /** Ownership as the tiles see it: free colours need no inventory entry. */
 function owns(p: Profile, id: string): boolean {
   const color = colorOfItem(id);
