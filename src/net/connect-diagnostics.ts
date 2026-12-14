@@ -23,7 +23,7 @@ export interface ConnectSummaryInput extends ConnectDiagnostics {
   elapsedMs: number;
 }
 
-export function newDiagnostics(servers: readonly IceServer[] = [], source: 'api' | 'signal' | 'fallback' = 'fallback'): ConnectDiagnostics {
+export function newDiagnostics(servers: readonly IceServer[] = [], source: 'signal' | 'fallback' = 'fallback'): ConnectDiagnostics {
   const offered = (scheme: RegExp) => servers.filter(s => (Array.isArray(s.urls) ? s.urls : [s.urls]).some(url => scheme.test(url))).length;
   return { servers: { stun: offered(/^stuns?:/i), turn: offered(/^turns?:/i), source }, ice: [], gathering: [], local: [], remote: [] };
 }

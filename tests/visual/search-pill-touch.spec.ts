@@ -13,7 +13,6 @@ import { collectPageErrors } from '../support/page-errors';
  */
 async function searchThenBot(page: Page): Promise<void> {
   await seedPage(page, { preset: PRESETS.player });
-  await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
   await page.routeWebSocket(/.*/, () => {});
   await page.clock.install();
   await page.goto('/dist/index.html?wbdebug=1');

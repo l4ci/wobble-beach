@@ -1,6 +1,5 @@
 import { isAdminAccounts, isAdminStats } from './admin';
 import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
-import { isIceReply } from './ice';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
@@ -131,7 +130,6 @@ export const ROUTES = {
   friendRemove: { method: 'DELETE', path: '/account/friends/:publicId' },
   /** Sets 'Allow friend requests'; 204. */
   friendSettings: { method: 'PUT', path: '/account/friends/settings', req: isFriendSettingsWrite },
-  ice: { method: 'GET', path: '/ice', res: isIceReply },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
   visit: { method: 'POST', path: '/visit', req: isVisitMessage },

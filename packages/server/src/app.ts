@@ -5,7 +5,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type LeaderboardConfig, type Limits, type TurnConfig } from './config';
 import { clientKey } from './client-ip';
 import { clientBuild } from './client-build';
-import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
@@ -151,7 +150,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
-  iceRoutes(app);
   const failureClientBudget = app.createRateLimit({ max: deps.connectFailures?.perMinutePerIp ?? 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
   const failureGlobalBudget = app.createRateLimit({ max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' });
   app.post(ROUTES.connectFailure.path, {

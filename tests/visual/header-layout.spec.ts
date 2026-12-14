@@ -150,7 +150,6 @@ test('header flow: visible content follows the complete title at every height @d
     await page.evaluate(() => window.__tick(1));
     // Hold the signaling connection before a response so the search stays in its waiting state in every engine (as header-room).
     if (screen.mode === 'status') {
-      await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
       await page.routeWebSocket(/.*/, () => {});
     }
     await openPlay(page);

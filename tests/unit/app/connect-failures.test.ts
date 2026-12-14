@@ -11,7 +11,7 @@ import { HandshakeError } from '../../../src/net/handshake';
 import { isConnectFailureReport } from '../../../packages/shared';
 import type { ConnectDiagnostics } from '../../../src/net/connect-diagnostics';
 
-const diagnostics = { servers: { stun: 1, turn: 1, source: 'api' as const }, ice: [{ state: 'checking', atMs: 2 }, { state: 'failed', atMs: 10 }],
+const diagnostics = { servers: { stun: 1, turn: 1, source: 'signal' as const }, ice: [{ state: 'checking', atMs: 2 }, { state: 'failed', atMs: 10 }],
   gathering: [{ state: 'complete', atMs: 3 }], local: ['mdns', 'srflx', 'mdns'] as const, remote: ['host'] as const };
 function setup(build = '012345abcdef') {
   const app = createAppState({ createFxState, rng: seededRng(1) });
@@ -107,7 +107,7 @@ describe('anonymous failure reporting', () => {
     expect(url).toBe('https://beach.test/api/connect-failures');
     expect(init).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' } });
     expect(emittedReport()).toMatchObject({ role: 'guest', build: '012345abcdef', browser: 'firefox', elapsedMs: 15000,
-      ice: ['checking', 'failed'], gathering: ['complete'], local: ['mdns', 'srflx'], remote: ['host'], iceServers: 'stun x1, turn x1 (api); relay local 0, remote 0' });
+      ice: ['checking', 'failed'], gathering: ['complete'], local: ['mdns', 'srflx'], remote: ['host'], iceServers: 'stun x1, turn x1 (signal); relay local 0, remote 0' });
     expect(new TextEncoder().encode(init!.body as string).length).toBeLessThanOrEqual(1024);
     expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
     t.svc.leave(); await flush(); expect(fetch).toHaveBeenCalledTimes(1);

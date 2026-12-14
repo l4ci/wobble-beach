@@ -30,7 +30,7 @@ beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolv
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('signaling ICE configuration', () => {
-  it.each(['host', 'guest', 'quick'] as const)('%s passes the base list and live attempt to the transport without fetching /ice', role => {
+  it.each(['host', 'guest', 'quick'] as const)('%s passes the base list and live attempt to the transport without a fetch', role => {
     const t = setup(); start(t, role);
     expect(t.connectPeer).toHaveBeenCalledTimes(1);
     const opts = t.connectPeer.mock.calls[0][0];
@@ -94,7 +94,6 @@ describe('signaling ICE configuration', () => {
     u.svc.leave(); u.svc.quick();
     expect(u.connectPeer.mock.calls[2][0].turn).toBe(retryFirst.turn);
     expect(u.connectPeer.mock.calls[2][0].iceServers).toBe(ICE_SERVERS);
-    expect(vi.mocked(globalThis.fetch).mock.calls.some(([url]) => String(url).endsWith('/ice'))).toBe(false);
     u.svc.leave();
   });
 
