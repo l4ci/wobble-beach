@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLeaderboard } from '../../../src/app/leaderboard';
 import { createBoardEntry } from '../../../src/app/board-entry';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
-import { accountRequestsFor, createAccountRequests } from '../../../src/app/account-request';
+import { accountApi, accountRequestsFor, createAccountRequests } from '../../../src/app/account-request';
 import type { Profile } from '../../../src/config/types';
 import type { AccountSession } from '../../../src/ui/contracts/account';
 import { createAccountService } from '../../../src/app/account-service';
@@ -873,5 +873,28 @@ describe('session number contract (#1702)', () => {
   });
   it.each([12.5, -1, 0, '1234', null, true, Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid tag %s', tag => {
     expect(isSessionReply({ ...session, tag })).toBe(false);
+  });
+});
+
+describe('the page account API (#2207)', () => {
+  const own = (r: Rig) => ({ identity: () => r.who.session, deviceToken: () => r.who.device });
+
+  it('is null without an API origin, so no service gets an adapter', () => {
+    expect(accountApi({ origin: null, fetch: rig().fetch, build: BUILD_ID })).toBeNull();
+  });
+
+  it('binds origin, build and the caller credentials; the deadline is 15 s unless the caller names its own', async () => {
+    vi.useFakeTimers();
+    const r = rig(['hang']);
+    const at = accountApi({ origin: ORIGIN, fetch: r.fetch, build: BUILD_ID })!;
+    const standard = at(own(r)).send({ method: 'GET', path: '/account' });
+    const short = at(own(r), 2_000).send({ method: 'GET', path: '/account' });
+    expect(r.sent.map(s => [s.url, (s.init.headers as Record<string, string>)[BUILD_HEADER], (s.init.headers as Record<string, string>).Authorization]))
+      .toEqual([[`${ORIGIN}/account`, BUILD_ID, 'Bearer dev-1'], [`${ORIGIN}/account`, BUILD_ID, 'Bearer dev-1']]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(r.sent.map(s => s.init.signal!.aborted)).toEqual([false, true]);
+    await expect(short).resolves.toMatchObject({ kind: 'failed', status: 0 });
+    await vi.advanceTimersByTimeAsync(13_000);
+    await expect(standard).resolves.toMatchObject({ kind: 'failed', status: 0 });
   });
 });

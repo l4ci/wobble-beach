@@ -1,5 +1,8 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { bindIdentityConsumers, createIdentity } from '../../../src/app/identity';
+import { bindIdentityConsumers, createIdentity, type IdentitySnapshot } from '../../../src/app/identity';
 import { createAdminService } from '../../../src/app/admin-service';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { ReplayService } from '../../../src/app/replay-service';
@@ -36,15 +39,20 @@ async function rig() {
   c.cloud.signOut = async () => { events.push('cloud:signOut'); await signOut(); };
   // Registers through the same function as wire(): views first, then replays, then the cloud.
   const service = createIdentity({ requests: mem.for, cloud: c.cloud });
+  // Every identity reaction also logs here, so the whole registration order is pinned apart from the side effects above.
+  const reactions: string[] = [];
+  const reaction = (name: string) => (who: IdentitySnapshot) => { reactions.push(`${name}:${who?.accountId ?? 'guest'}`); };
   const admin = createAdminService({ api: mem.for({ identity: () => service.view.session, deviceToken: () => c.cloud.deviceSecret() }), account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
   bindIdentityConsumers(service, {
     profile: () => events.push(`profile:${service.view.status}${service.view.busy ? '*' : ''}`),
     admin: () => { admin.syncAuth(); events.push(`admin:${admin.view.allowed ? 'allowed' : 'no'}`); },
     menu: () => events.push('menu'),
-    replays: who => { replayService.connect(who); events.push('replays:render'); },
-    cloud: who => { events.push(`cloud:connect:${who?.accountId ?? 'guest'}`); return c.cloud.connect(who); },
+    replays: who => { reaction('replays')(who); replayService.connect(who); events.push('replays:render'); },
+    cloud: who => { reaction('cloud')(who); events.push(`cloud:connect:${who?.accountId ?? 'guest'}`); return c.cloud.connect(who); },
+    board: reaction('board'), leaderboard: reaction('leaderboard'), friends: reaction('friends'), economy: reaction('economy'),
+    referralOffer: reaction('referralOffer'), referralUi: reaction('referralUi'),
   });
-  return { s, c, service, replayService, hooks, take: () => events.splice(0), settle: () => service.settled() };
+  return { s, c, service, replayService, hooks, take: () => events.splice(0), reactions: () => reactions.splice(0), settle: () => service.settled() };
 }
 type Rig = Awaited<ReturnType<typeof rig>>;
 async function signIn(r: Rig) {
@@ -54,6 +62,29 @@ async function signIn(r: Rig) {
 }
 
 describe('account identity lifecycle', () => {
+  it('sign-in, sign-out and an account switch reach every consumer in the one documented order', async () => {
+    const r = await rig();
+    const order = (who: string) => ['replays', 'cloud', 'board', 'leaderboard', 'friends', 'economy', 'referralOffer', 'referralUi'].map(n => `${n}:${who}`);
+    await r.service.refresh(); await r.settle();
+    expect(r.reactions()).toEqual(order('guest'));
+    await signIn(r);
+    expect(r.reactions()).toEqual(order('a'));
+    await r.service.logout(); await r.settle();
+    expect(r.reactions()).toEqual(order('guest'));
+    await signIn(r); r.reactions();
+    r.s.web.nextAccount = { accountId: 'b', isAdmin: false, csrfToken: 'csrf-b' };
+    await signIn(r);
+    expect(r.reactions()).toEqual(order('b'));
+  });
+
+  it('only bindIdentityConsumers subscribes to identity changes', () => {
+    const src = fileURLToPath(new URL('../../../src', import.meta.url));
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts'));
+    expect(files.length).toBeGreaterThan(100);
+    const subscribers = files.filter(f => /\bidentity\.subscribe\(/.test(readFileSync(join(src, f), 'utf8')));
+    expect(subscribers).toEqual([join('app', 'identity.ts')]);
+  });
+
   it('startup as guest connects every consumer once, in a fixed order', async () => {
     const r = await rig();
     await r.service.refresh(); await r.settle();

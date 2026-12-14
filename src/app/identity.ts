@@ -62,20 +62,30 @@ export function createIdentity(d: IdentityDeps): Identity {
   return { ...service, submitCode, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
 }
 
-/** The consumers of identity changes. Views run on every account-view change; replays, then cloud, on a real identity change. */
+/**
+ * Every consumer of identity changes. Views run on every account-view change; the reactions run on a real identity change
+ * (sign-in, sign-out, account switch) in the order listed here.
+ */
 export interface IdentityConsumers {
   profile(): void; admin(): void; menu(): void;
+  /** Before the cloud: the replays follow the new identity first. */
   replays: Reaction; cloud: Reaction;
   /** After the cloud: the board entry resets on a real identity change. */
-  board?: Reaction;
+  board: Reaction;
+  leaderboard: Reaction; friends: Reaction;
+  /** The server economy: its queue drains and the active profile is read. Absent without an account API. */
+  economy?: Reaction;
+  /** A sign-in drops an open invite offer; the invite tab resets and reads again. */
+  referralOffer: Reaction; referralUi: Reaction;
 }
 
-/** Registers the consumers in the one order that matters (views first; replays before the cloud), shared by `wire()` and the lifecycle test. */
+/**
+ * The one place that subscribes to identity changes (shared by `wire()` and the lifecycle test). Order: views first, then
+ * replays, cloud, board, leaderboard, friends, economy, referral offer, referral UI.
+ */
 export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers): void {
   identity.onChange(c.profile);
   identity.onChange(c.admin);
   identity.onChange(c.menu);
-  identity.subscribe(c.replays);
-  identity.subscribe(c.cloud);
-  if (c.board) identity.subscribe(c.board);
+  for (const fn of [c.replays, c.cloud, c.board, c.leaderboard, c.friends, c.economy, c.referralOffer, c.referralUi]) if (fn) identity.subscribe(fn);
 }
