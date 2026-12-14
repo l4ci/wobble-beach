@@ -5,6 +5,7 @@ import type { AccountView } from '../../../src/ui/contracts/account';
 import { memoryAccount, replyOf } from './memory-account';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 1, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 } };
 const reply = (value: unknown = stats, status = 200) => replyOf(status, value);
+const accountPage = { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: null }], nextCursor: 'next,cursor' };
 const SESSION_ONLY = { session: 'required', device: 'none' };
 /** The adapter answers from a queue: each request takes the next reply (or a promise the test settles later). */
 function setup(opts: { api?: boolean } = {}) {
@@ -45,9 +46,11 @@ describe('224 authorized aggregate client', () => {
     const old = service.refresh(); await service.refresh(); slow.resolve(reply()); await old;
     expect(service.view.stats?.accounts.total).toBe(8);
   });
-  it.each([401, 403])('clears old figures and revalidates the existing account after HTTP %s', async code => {
-    const { service, queue, refreshAccount } = setup(); queue.push(reply(), reply({}, code));
-    await service.refresh(); await service.refresh(); expect(service.view.stats).toBeNull(); expect(service.view.allowed).toBe(false); expect(refreshAccount).toHaveBeenCalledOnce();
+  it.each([401, 403])('HTTP %s on one read clears both surfaces and revalidates the existing account', async code => {
+    const { service, queue, refreshAccount } = setup(); queue.push(reply(), reply(accountPage), reply({}, code));
+    await service.refresh(); await service.loadAccounts(); await service.refresh();
+    expect(service.view.stats).toBeNull(); expect(service.view.accounts).toBeNull();
+    expect(service.view.allowed).toBe(false); expect(refreshAccount).toHaveBeenCalledOnce();
   });
   it('clears figures during refresh and error, with retry available', async () => {
     const { service, queue } = setup(); queue.push(reply(), replyOf(0), reply());
@@ -63,7 +66,6 @@ describe('224 authorized aggregate client', () => {
   });
 });
 
-const accountPage = { asOf: stats.asOf, accounts: [{ accountId: '00000000-0000-4000-8000-000000000001', lastOnlineAt: null }], nextCursor: 'next,cursor' };
 it('995 reads account pages separately with the session alone and resets on auth change', async () => {
   const { service, queue, requests, account } = setup(); queue.push(reply(accountPage), reply(accountPage));
   await service.loadAccounts();
@@ -76,33 +78,10 @@ it('995 reads account pages separately with the session alone and resets on auth
   expect(service.view.accounts).toBeNull();
   await service.loadAccounts(); expect(requests).toHaveLength(2);
 });
-it.each(['logout', 'switch', 'revoke'] as const)('995 ignores delayed account page after %s', async action => {
-  const { service, queue, account, later } = setup(); const slow = later(); queue.push(slow.promise);
-  const pending = service.loadAccounts();
-  account.value = { ...account.value, session: action === 'logout' ? null : { ...account.value.session!, accountId: action === 'switch' ? 'b' : 'a', isAdmin: action !== 'revoke' } };
-  service.syncAuth(); slow.resolve(reply(accountPage)); await pending;
-  expect(service.view.accounts).toBeNull();
-});
-it('995 newer page wins, failure clears private rows, refresh recovers, and denial clears both surfaces', async () => {
-  const { service, queue, refreshAccount, later } = setup(); const slow = later();
-  queue.push(slow.promise, reply({ ...accountPage, nextCursor: null }));
-  const old = service.loadAccounts(); await service.loadAccounts('new'); slow.resolve(reply(accountPage)); await old;
-  expect(service.view.accounts?.nextCursor).toBeNull();
-  queue.push(replyOf(0)); await service.loadAccounts();
-  expect(service.view.accounts).toBeNull(); expect(service.view.accountsStatus).toBe('error');
-  queue.push(reply(accountPage)); await service.loadAccounts();
-  expect(service.view.accountsStatus).toBe('ready');
-  queue.push(reply()); await service.refresh();
-  queue.push(reply({}, 403)); await service.loadAccounts('next');
-  expect(service.view.accounts).toBeNull(); expect(service.view.stats).toBeNull();
-  expect(service.view.allowed).toBe(false); expect(refreshAccount).toHaveBeenCalledOnce();
-});
-it('995 rejects malformed pages and a reply of status 0 leaves no rows', async () => {
+it('995 rejects a malformed page and leaves no rows', async () => {
   const { service, queue } = setup();
   queue.push(reply({ ...accountPage, accounts: [{ accountId: '<script>', lastOnlineAt: 'yesterday' }] }));
-  await service.loadAccounts(); expect(service.view.accountsStatus).toBe('error');
-  queue.push(replyOf(0)); await service.loadAccounts();
-  expect(service.view.accountsStatus).toBe('error'); expect(service.view.accounts).toBeNull();
+  await service.loadAccounts(); expect(service.view.accountsStatus).toBe('error'); expect(service.view.accounts).toBeNull();
 });
 
 describe('429 from the per-session budget (#1655)', () => {

@@ -20,12 +20,14 @@ const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : 
 /** Wait after a 429 without Retry-After: the server's per-session window is one minute. */
 export const ADMIN_RATE_LIMIT_WAIT_MS = 60_000;
 
+/** One admin read: its data, its status and the counter whose newest request alone may land. */
+interface AdminRead<T> { data: T | null; status: AdminView['status']; request: number }
+const idleRead = <T>(): AdminRead<T> => ({ data: null, status: 'idle', request: 0 });
+
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
-  let generation = 0, request = 0, stats: AdminStats | null = null;
-  let accounts: AdminAccounts | null = null, pageRequest = 0;
-  let accountsStatus: AdminView['status'] = 'idle';
-  let status: AdminView['status'] = 'idle';
+  let generation = 0;
+  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), reads = [stats, accounts];
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
   /** A 429 holds both admin reads until this time: refusals are shown, never retried in a loop (#1655). */
@@ -38,8 +40,7 @@ export function createAdminService(d: AdminDeps) {
     waitUntil = Math.max(waitUntil, now() + ms);
     schedule(waitUntil - now(), () => {
       if (timer !== waitTimer) return;
-      if (status === 'rate-limited') status = 'idle';
-      if (accountsStatus === 'rate-limited') accountsStatus = 'idle';
+      for (const r of reads) if (r.status === 'rate-limited') r.status = 'idle';
       d.changed();
     });
     return true;
@@ -52,8 +53,8 @@ export function createAdminService(d: AdminDeps) {
     const session = d.account().session, key = authKey();
     if (session === previousSession && key === previousKey) return;
     if (session !== previousSession) deniedSession = undefined;
-    previousSession = session; previousKey = key; generation++; request++;
-    stats = null; status = 'idle'; accounts = null; accountsStatus = 'idle'; pageRequest++;
+    previousSession = session; previousKey = key; generation++;
+    for (const r of reads) { r.request++; r.data = null; r.status = 'idle'; }
   }
   function allowed(): boolean {
     sync(); const a = d.account();
@@ -63,51 +64,40 @@ export function createAdminService(d: AdminDeps) {
   }
   const view: AdminView = {
     get allowed() { return allowed(); },
-    get stats() { return allowed() ? stats : null; },
-    get accounts() { return allowed() ? accounts : null; },
-    get accountsStatus() { return allowed() ? accountsStatus : 'denied'; },
-    get status() { return allowed() ? status : 'denied'; },
+    get stats() { return allowed() ? stats.data : null; },
+    get accounts() { return allowed() ? accounts.data : null; },
+    get accountsStatus() { return allowed() ? accounts.status : 'denied'; },
+    get status() { return allowed() ? stats.status : 'denied'; },
   };
-  async function refresh(): Promise<void> {
-    if (!allowed()) { stats = null; d.changed(); return; }
-    if (waiting()) { status = 'rate-limited'; d.changed(); return; }
-    const auth = generation, current = ++request;
-    stats = null; status = 'loading'; d.changed();
-    const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
+  /** The one request lifecycle of both reads: guard, stale-drop, denial, 429, reply check. */
+  async function load<T>(read: AdminRead<T>, route: { method: string; path: string; res(v: unknown): v is T }, query = ''): Promise<void> {
+    if (!allowed()) { read.data = null; d.changed(); return; }
+    if (waiting()) { read.status = 'rate-limited'; d.changed(); return; }
+    const auth = generation, current = ++read.request;
+    read.data = null; read.status = 'loading'; d.changed();
+    const currentRequest = () => { sync(); return auth === generation && current === read.request && allowed(); };
     try {
-      const reply = await d.api!.send(ROUTES.adminStats, { auth: SESSION_ONLY });
-      const res = { status: statusOf(reply), ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
+      const reply = await d.api!.send(route, { auth: SESSION_ONLY, query });
       if (!currentRequest()) return;
-      if (res.status === 401 || res.status === 403) {
-        deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
+      const status = statusOf(reply);
+      if (status === 401 || status === 403) {
+        // Denial on either read closes both surfaces until the account is revalidated.
+        deniedSession = d.account().session; generation++;
+        for (const r of reads) { r.data = null; r.status = 'denied'; }
+        d.changed();
         await d.refreshAccount(); sync(); return;
       }
-      if (rateLimited(reply)) { stats = null; status = 'rate-limited'; return; }
-      if (!res.ok || !ROUTES.adminStats.res(data)) throw new Error('bad reply');
-      stats = data; status = 'ready';
-    } catch { if (currentRequest()) { stats = null; status = 'error'; } }
+      if (rateLimited(reply)) { read.data = null; read.status = 'rate-limited'; return; }
+      const data = reply.kind === 'ok' ? reply.body : null;
+      if (reply.kind !== 'ok' || !route.res(data)) throw new Error('bad reply');
+      read.data = data; read.status = 'ready';
+    } catch { if (currentRequest()) { read.data = null; read.status = 'error'; } }
     finally { d.changed(); }
   }
-  async function loadAccounts(cursor?: string): Promise<void> {
-    if (!allowed()) { accounts = null; d.changed(); return; }
-    if (waiting()) { accountsStatus = 'rate-limited'; d.changed(); return; }
-    const auth = generation, current = ++pageRequest;
-    accounts = null; accountsStatus = 'loading'; d.changed();
-    const currentRequest = () => { sync(); return auth === generation && current === pageRequest && allowed(); };
-    try {
-      const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
-      const reply = await d.api!.send(ROUTES.adminAccounts, { auth: SESSION_ONLY, query });
-      const res = { status: statusOf(reply), ok: reply.kind === 'ok' }, data = reply.kind === 'ok' ? reply.body : null;
-      if (!currentRequest()) return;
-      if (res.status === 401 || res.status === 403) {
-        deniedSession = d.account().session; stats = null; accounts = null; status = 'denied'; accountsStatus = 'denied'; generation++; d.changed();
-        await d.refreshAccount(); sync(); return;
-      }
-      if (rateLimited(reply)) { accounts = null; accountsStatus = 'rate-limited'; return; }
-      if (!res.ok || !ROUTES.adminAccounts.res(data)) throw new Error('bad reply');
-      accounts = data; accountsStatus = 'ready';
-    } catch { if (currentRequest()) { accounts = null; accountsStatus = 'error'; } }
-    finally { d.changed(); }
-  }
-  return { view, refresh, loadAccounts, syncAuth() { sync(); d.changed(); } };
+  return {
+    view,
+    refresh: () => load(stats, ROUTES.adminStats),
+    loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
+    syncAuth() { sync(); d.changed(); },
+  };
 }
