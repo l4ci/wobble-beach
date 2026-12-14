@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.30.2: Freunde, Seltenheiten nach Level, aktualisierte Datenschutzerklärung",
+  "extract": "Füge Freunde hinzu, schalte Seltenheiten mit deinem Level frei, und die Datenschutzerklärung beschreibt jetzt beides.",
+  "body": [
+    "## Neu",
+    "",
+    "- Freunde: Sende eine Freundschaftsanfrage vom Profil eines Spielers oder vom Endbildschirm eines Online-Spiels. Du kannst eine Anfrage annehmen, ablehnen oder zurückziehen und eine Freundschaft jederzeit beenden",
+    "- Eine Freunde-Kachel auf dem Startbildschirm öffnet deine Freundesliste mit den Reitern Freunde und Anfragen. Eine Markierung zeigt offene Anfragen",
+    "- Die Profil-Sichtbarkeit hat eine dritte Wahl: Freunde. Ein Schalter in den Profil-Einstellungen stellt Freundschaftsanfragen ab",
+    "- Seltenheiten öffnen sich mit deinem Level: Kiesel ab Level 1, Muschel ab 10, Seestern ab 20, Perle ab 30. Items, die du besitzt, bleiben deine, und saisonale Items haben keine Level-Grenze",
+    "- Die Umkleide zeigt die Seltenheiten, die du freigeschaltet hast. Ein Filter zeigt die gesperrten",
+    "",
+    "## Verbessert",
+    "",
+    "- Ein Turnierspiel mit zwei Personen an einem Gerät erlaubt keine Neigungssteuerung mehr",
+    "- Der Fokus von Tastatur und Gamepad bleibt auf der gewählten Option: im Spiel-Setup, in den Einstellungen, im Turnier-Setup und in der Online-Lobby",
+    "- Alle externen Links in den Credits sehen gleich aus und haben ein Link-Symbol",
+    "- Die Datenschutzerklärung beschreibt jetzt Freunde und die Rangliste, die auch Gäste sehen",
+    "",
+    "## Behoben",
+    "",
+    "- Das Spiel-Setup öffnet sich korrekt, wenn du aus den Einstellungen zurückkommst",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

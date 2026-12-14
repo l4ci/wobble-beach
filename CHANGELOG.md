@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.30.2 — 2026-12-14
+
+Friends, rarities that open with your level, and an updated privacy policy.
+
+## New
+- Friends: send a friend request from a player's profile or from the end screen of an online match. You can accept, decline or withdraw a request, and end a friendship at any time.
+- A Friends tile on the home screen opens your friends list with the tabs Friends and Requests. A mark shows open requests.
+- Profile visibility has a third choice, Friends. A switch in the profile settings turns friend requests off.
+- Item rarities open with your level: Pebble from level 1, Shell from 10, Starfish from 20, Pearl from 30. Items you own stay yours, and seasonal items have no level gate.
+- The wardrobe shows the rarities you have unlocked. A filter shows the locked ones.
+
+## Improved
+- A tournament match with two people on one device no longer allows tilt control.
+- Keyboard and gamepad focus stays on the option you picked in match setup, settings, tournament setup and the online lobby.
+- All outside links in the credits have the same look, with a link icon.
+- The privacy policy now describes friends and the leaderboard that guests can see.
+
+## Fixed
+- Match setup opens correctly when you return from Settings.
+- Security, performance and server optimisations.
+
+## Stats
+102 commits, 477 files changed, +7897 −2977 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.30.1...v0.30.2
+
 ## v0.30.1 — 2026-12-14
 
 Fewer server requests from the menu, careers that count only verified wins, and fixes for sign-in and focus.
