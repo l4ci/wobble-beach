@@ -115,6 +115,30 @@ describe('legal pages', () => {
     }
   });
 
+  it.each(['de', 'en'] as const)('2467 describes friends and the board everyone can read in %s', lang => {
+    const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
+    const stored = section(5), board = section(7), deleted = section(10);
+    if (lang === 'de') {
+      expect(stored).toContain('Freundschaften');
+      expect(board).toMatch(/ersten 100, sieht jeder[\s\S]*auch ohne Konto/);
+      expect(board).not.toContain('alle angemeldeten Spieler');
+      expect(board).toMatch(/Länder- oder Kontinentrangliste[\s\S]*ohne Konto auf/);
+      expect(board).toContain('„Öffentlich“, „Freunde“ oder „Privat“');
+      expect(board).toMatch(/Freundschaftsanfrage[\s\S]*Zeitpunkt/);
+      expect(board).toContain('„Freundschaftsanfragen erlauben“');
+      expect(deleted).toMatch(/Freundschaften[\s\S]*Freundschaftsanfragen/);
+    } else {
+      expect(stored).toContain('friendships');
+      expect(board).toMatch(/first 100, anyone[\s\S]*also without an account/);
+      expect(board).not.toContain('all signed-in players');
+      expect(board).toMatch(/country or continent leaderboard[\s\S]*without an account, the game sends/);
+      expect(board).toContain('“Public”, “Friends” or “Private”');
+      expect(board).toMatch(/friend request[\s\S]*time/);
+      expect(board).toContain('“Allow friend requests”');
+      expect(deleted).toMatch(/friendships[\s\S]*friend requests/);
+    }
+  });
+
   it('name what the game stores in the privacy text', () => {
     for (const lang of ['de', 'en'] as const) {
       const text = LEGAL_PAGES[lang].privacy.source;
