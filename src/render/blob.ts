@@ -5,7 +5,7 @@ import { shadowSpan, type Shadow } from './daytime';
 import { drawFigure } from './skins/figure';
 import { frontEyeCenter } from './skins/face';
 import { anchorFrames, blobGeometry } from './skins/geometry';
-import type { FaceKind } from '../game/faces';
+import type { FaceKind } from '../config/face-kind';
 import type { Skin } from './skins/types';
 
 export interface BlobEnv {

@@ -16,7 +16,7 @@ import type { HudRules, HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
 import { setViewTransform, type View } from './view';
-import type { FaceKind } from '../game/faces';
+import type { FaceKind } from '../config/face-kind';
 import type { Skin } from './skins/types';
 import { isMatchRunning } from '../sim/phase-class';
 

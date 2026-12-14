@@ -32,13 +32,6 @@ const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts
 const RUNTIME_ALLOWED: Record<string, string[]> = {};
 /** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
 const TYPE_ONLY_ALLOWED: Record<string, string[]> = {};
-/** Exact exceptions render → game: the types `FaceKind`/`HudState` belong to game/ (state); the renderer reads them. Type-only. */
-const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
-  'render/hud.ts': ['game/hud-state'],
-  'render/draw.ts': ['game/faces'],
-  'render/blob.ts': ['game/faces'],
-  'render/skins/face.ts': ['game/faces'],
-};
 
 /**
  * Results of these can differ by 1 ulp between engines (see docs/architecture.md), which desyncs a lockstep match.
@@ -106,13 +99,11 @@ describe('import direction', () => {
   it('ui never imports game', () => {
     for (const f of sourceFiles(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
-  it('render, fx, audio, input never import ui; game only via the exact type-only exceptions', () => {
+  it('render, fx, audio, input never import ui or game', () => {
     for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
-      for (const { spec, typeOnly } of imports(readFileSync(f, 'utf8'))) {
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) {
         expect(layerOf(spec), rel(f)).not.toBe('/ui/');
-        if (layerOf(spec) === '/game/') {
-          expect(typeOnly && (RENDER_TYPE_ONLY_GAME[rel(f)] ?? []).some(t => spec.endsWith('/' + t)), `${rel(f)} imports ${spec}`).toBe(true);
-        }
+        expect(layerOf(spec), rel(f)).not.toBe('/game/');
       }
     }
   });
@@ -176,10 +167,6 @@ describe('layer order', () => {
   const UPWARD: Record<string, { to: string; kind: 'type' | 'runtime'; why: string }[]> = {
     'i18n/context/screens.ts': [
       { to: 'data', kind: 'runtime', why: 'Tool/test-only translator context derives item slots from the canonical cosmetic catalogue; never imported by the game' },
-    ],
-    'config/types.ts': [
-      { to: 'data', kind: 'type', why: 'ColorName names a data/colors key; moving the type down is a separate change' },
-      { to: 'profile', kind: 'type', why: 'InputPreferences lives in profile/input-selection; moving the type down is a separate change' },
     ],
   };
   const layerOfFile = (r: string) => r.split('/')[0];
@@ -295,7 +282,7 @@ describe('packages stay self-contained', () => {
   });
 });
 
-/** Flags remain catalog-only until slice 4 ships their licence and bundle budget. */
+/** The game and the catalog both reach the flag registry: flags ship in production since #1107. */
 describe('game icon import graph', () => {
   /**
    * Follows literal relative TS imports/re-exports. Shared packages cannot import back into src;

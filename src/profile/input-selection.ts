@@ -1,6 +1,6 @@
-import type { Device } from '../config/types';
+import type { InputDevice, InputPreferences } from '../config/types';
 
-export type InputDevice = Exclude<Device, 'auto'>;
+export type { InputDevice, InputPreferences };
 export type InputSelection = readonly InputDevice[];
 export interface InputCapabilities {
   hasFine: boolean; hasCoarse: boolean; hasTilt: boolean;
@@ -8,13 +8,6 @@ export interface InputCapabilities {
   hasGamepadApi?: boolean;
 }
 export const INPUT_ORDER: readonly InputDevice[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
-export interface InputPreferences {
-  version: 0 | 1 | 2;
-  choices: Record<string, InputDevice[]>;
-  /** Local recovery journal; never a cloud document or a source for a deleted identity. */
-  recovery: Record<string, InputDevice[]>;
-  deleted: string[];
-}
 export const inputKey = (id: string | null): string => id === null ? 'guest' : `profile:${id}`;
 export const emptyInputPreferences = (): InputPreferences => ({ version: 0, choices: {}, recovery: {}, deleted: [] });
 /** Forgets the input choice of deleted profile `id` and marks it deleted, so no migration or recovery brings it back. */

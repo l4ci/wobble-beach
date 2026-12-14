@@ -1,12 +1,9 @@
+import type { HudState } from '../config/hud-state';
 import { SET_BREAK_ENTRANCE_TICKS } from '../config/rules';
 
-/** One place for HUD state: types, timer thresholds and the operations on them. The renderer only reads. */
-export interface ScoreFx { idx: number; t: number }
-export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; /** Player name in the text: only this line gets `color`, the rest is white. */ name?: string; setAnnouncement?: { name: string; setNumber: number } }
-export interface HudState {
-  message: string; msgTimer: number; reason: string; reasonTimer: number;
-  scoreFx: ScoreFx | null; zoomFx: ZoomFx | null;
-}
+export type { HudState, ScoreFx, ZoomFx } from '../config/hud-state';
+
+/** One place for HUD state: timer thresholds and the operations on it (types in config/hud-state.ts). The renderer only reads. */
 
 /** Frames the point number pulses. */
 export const SCORE_FX_FRAMES = 22;
