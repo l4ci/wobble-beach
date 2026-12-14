@@ -101,7 +101,7 @@ for (const [width, height] of [[1280, 800], [844, 390], [640, 360]] as const) {
     const { context, page } = await openScenario(browser, info, scenario, buildUrl(scenario), { viewport: { width, height } });
     try {
       await page.evaluate(({ add, note }) => {
-        window.__wbDebug!.core!.host.S.online.rating = { kind: 'pending' } as never;
+        window.__wbDebug!.session().online.rating = { kind: 'pending' } as never;
         const row = document.querySelector<HTMLElement>('#oe-friend-row')!;
         row.hidden = false; row.querySelector('#oe-friend')!.textContent = add; row.querySelector('#oe-friend-note')!.textContent = note;
         window.__tick(2);
