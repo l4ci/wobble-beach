@@ -11,10 +11,10 @@ import { labelMark, markHeld } from './participant-marks';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
-import { drawFittedLabel, fittedLabelHeight, inkText, uiK } from './text';
+import { drawFittedLabel, fittedLabelHeight, inkText, LABEL_FONT, uiK } from './text';
 import { playerTextColor } from '../data/colors';
 import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
-import type { View } from './view';
+import { setViewTransform, type View } from './view';
 import { drawBall } from './ball';
 import type { BallStyle } from './ball-styles';
 
@@ -102,7 +102,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
-  ctx.font = `${m.scoreSize}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
+  ctx.font = LABEL_FONT(m.scoreSize);
   // Numbers fixed left/right of the colon, names centred below
   const cols = [-58, 58];
   ctx.textAlign = 'center';
@@ -142,7 +142,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
 
   if (reasonTimer > 0) {
-    ctx.font = '16px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = LABEL_FONT(16); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = Math.min(1, reasonTimer / 20);
     inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m) + ruleH, '#fff'); ctx.globalAlpha = 1;
   }
@@ -155,18 +155,17 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     const statsY = view.y1 > GROUND + 260 ? GROUND + 70 : 345 + (k - 1) * 10;
     ctx.save(); ctx.translate(W / 2, statsY); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.font = `bold ${Math.round(15 * k)}px system-ui, sans-serif`; ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.fillStyle = '#fff';
-    const lines: string[] = [];
-    if (result.phase === 'over') {
-      lines.push(t('hud.stats.longest', { n: stats.longest }));
-      lines.push(t('hud.stats.smashFault', { a: stats.smashes[0], b: stats.smashes[1], c: stats.faults[0], d: stats.faults[1] }));
-    }
+    const lines = [
+      t('hud.stats.longest', { n: stats.longest }),
+      t('hud.stats.smashFault', { a: stats.smashes[0], b: stats.smashes[1], c: stats.faults[0], d: stats.faults[1] }),
+    ];
     if (rules.mode === 'bot') { const st = s.streak; if (st && (st.cur || st.best)) lines.push(t('hud.stats.streak', { cur: st.cur, best: st.best, level: rules.levelName })); }
     lines.forEach((l, i) => { ctx.strokeText(l, 0, i * LH2); ctx.fillText(l, 0, i * LH2); });
     ctx.restore();
   }
   if (msgTimer > 0) {
     const txt = message;
-    ctx.font = '26px "Luckiest Guy", "Arial Black", Impact, sans-serif';
+    ctx.font = LABEL_FONT(26);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     inkText(ctx, txt, W / 2, 188, '#fff');
   }
@@ -182,7 +181,7 @@ export function timeLeftText(limit: number, clock: number): string | null {
 }
 /** The time stands in the middle, the handicap under the leader's name; a level score after the time says the next point wins. */
 function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: MatchState, y: number, cols: readonly number[]): void {
-  ctx.font = '15px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.font = LABEL_FONT(15); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   // Speed-up rally (#1697): how much faster than normal the ball flies in the running rally, from the second touch on; it joins the clock on the middle line.
   const boost = rules.speedUp && match.phase === 'play' ? Math.round((rallyFactor(match.stats.rally) - 1) * 100) : 0;
   const middle: string[] = [];
@@ -195,10 +194,6 @@ function drawRuleLine(ctx: CanvasRenderingContext2D, rules: HudRules, match: Mat
     // Outside the clock's room: centred a little beyond the name column.
     if (lost) inkText(ctx, t('hud.catchup', { n: lost }), cols[i]! * 1.2, y, playerTextColor(match.blobs[i].color));
   }
-}
-/** World units of `view` onto the canvas bitmap (CSS px times DPR). */
-export function setViewTransform(ctx: CanvasRenderingContext2D, view: View): void {
-  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
 }
 /** Top-edge preview: CSS minimums remain readable when the court is scaled down. */
 function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
@@ -247,7 +242,7 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   }
   ctx.save();
   const k = 1 + (uiK(view) - 1) * 0.6, lines0 = z.text.split('\n');
-  ctx.font = '64px "Luckiest Guy", "Arial Black", Impact, sans-serif';
+  ctx.font = LABEL_FONT(64);
   const maxW = Math.max(...lines0.map((l: string) => ctx.measureText(l).width)), avail = (view.x1 - view.x0) - 40;
   const fit = Math.min(k, avail / Math.max(1, maxW));   // never wider than the screen
   ctx.translate(W / 2, 250 + drift - (k - 1) * 20); ctx.rotate(rot); ctx.scale(sx * fit, sy * fit);
@@ -265,7 +260,7 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
 function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx): void {
   const name = z.setAnnouncement!.name, result = z.text.split('\n').at(-1)!;
   const avail = view.x1 - view.x0 - 64;
-  const font = (size: number) => { ctx.font = `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`; };
+  const font = (size: number) => { ctx.font = LABEL_FONT(size); };
   font(64);
   let names = [name];
   if (ctx.measureText(name).width > avail) {

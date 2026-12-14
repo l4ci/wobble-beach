@@ -61,7 +61,7 @@ try {
         reset(part); p.draw(part, frames[p.anchor]);
         controls[`${state.label}/${idx}/${id}`] = await hash(part);
       }
-      reset(part); drawFace(part, frames['eye-line'], 'neutral', idx);
+      reset(part); drawFace(part, frames['eye-line'], 'neutral');
       controls[`${state.label}/${idx}/face`] = await hash(part);
       for (const id of affected) {
         const p = PARTS[id], f = frames[p.anchor], scalar = { ...f };

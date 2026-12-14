@@ -33,7 +33,7 @@ test('candy eyes keep five expressions, mouths and gaze; icing smile replaces on
     const render = (kind, facing, gaze, candy = true, smile = false) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 96;
       const ctx = cv.getContext('2d'), frame = { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Lebkuchen, facing, gaze };
-      drawFace(ctx, frame, kind, facing === 1 ? 0 : 1, candy ? eyes : undefined, smile ? partForItem('icingsmile')?.mouth : undefined);
+      drawFace(ctx, frame, kind, candy ? eyes : undefined, smile ? partForItem('icingsmile')?.mouth : undefined);
       const mouthBefore = Array.from(ctx.getImageData(0, 55, 96, 41).data);
       if (smile) partForItem('icingsmile')?.draw(ctx, { ...frame, y: 56, expression: kind });
       return { eyes: Array.from(ctx.getImageData(0, 0, 96, 54).data), mouthBefore, mouth: Array.from(ctx.getImageData(0, 55, 96, 41).data) };
@@ -61,7 +61,7 @@ test('coal eyes have five distinct expressions, move with gaze, preserve mouths 
     const render = (kind, facing, gaze, coal = true, nose = false) => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 96;
       const ctx = cv.getContext('2d'), frame = { x: 48, y: 32, scale: 2, rot: 0, palette: PALETTES.Schneemann, facing, gaze };
-      drawFace(ctx, frame, kind, facing === 1 ? 0 : 1, coal ? eyes : undefined);
+      drawFace(ctx, frame, kind, coal ? eyes : undefined);
       if (nose) partForItem('carrotnose').draw(ctx, frame);
       return { eyes: Array.from(ctx.getImageData(0, 0, 96, 54).data), all: Array.from(ctx.getImageData(0, 0, 96, 96).data), mouth: Array.from(ctx.getImageData(0, 55, 96, 41).data) };
     };

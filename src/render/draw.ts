@@ -15,7 +15,7 @@ import { drawSandGimmicks } from './gimmicks';
 import type { HudRules, HudScene } from './hud';
 import { drawNet } from './net';
 import { drawReactionBubble, type BubbleView } from './reaction-bubble';
-import type { View } from './view';
+import { setViewTransform, type View } from './view';
 import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
 import { isMatchRunning } from '../sim/phase-class';
@@ -61,7 +61,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const { particles, confetti, puffs, ripples } = decor;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
+  setViewTransform(ctx, view);
   ctx.save();
   drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
   // Keep the full-bleed background covered; only court objects move under the fixed sky and HUD.

@@ -19,17 +19,17 @@ export interface Figure {
   g: BlobGeom; x: number; y: number; palette: Palette;
   frames: Record<Anchor, PartFrame>;
   skin: Pick<Skin, 'headShape' | 'parts' | 'eyes'>;
-  face: FaceKind; idx: number; bodyStyle: FigureBodyStyle;
+  face: FaceKind; bodyStyle: FigureBodyStyle;
 }
 
 /** One canvas and one rear/body/face/front order for match figures and their previews.
  * Callers own layout, gaze/anchor construction and optional front-eye fitting. */
 export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure): void {
-  const { g, x, y, palette, frames, skin, face, idx, bodyStyle } = figure;
+  const { g, x, y, palette, frames, skin, face, bodyStyle } = figure;
   const body = { g, shape: skin.headShape, x, y };
   for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   paintBody(ctx, body, palette, frames.body.facing, bodyStyle);
-  drawFace(ctx, frames['eye-line'], face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.mouth);
+  drawFace(ctx, frames['eye-line'], face, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.mouth);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
 }
 
