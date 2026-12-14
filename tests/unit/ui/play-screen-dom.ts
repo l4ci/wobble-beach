@@ -121,7 +121,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const ctx = {
     session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv,
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) }, openLeaderboard },
-    screens: { matchSetup: { render: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
+    screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
     ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
   } as unknown as UiContext;

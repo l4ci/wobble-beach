@@ -62,18 +62,67 @@ const owner = (): Profile => ({
   skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
 });
 
-function mount(profile: Profile | null, mode: 'bot' | '2p' | 'bots' | 'tournament', devs: [Device, Device] = ['wasd', 'arrows']) {
-  const startMatch = vi.fn();
+type SetupMode = 'bot' | '2p' | 'bots' | 'tournament';
+
+/** Mounts the screen without drawing it; `applyCoopProfiles` counts its calls. */
+function mountRaw(profile: Profile | null, mode: SetupMode, devs: [Device, Device] = ['wasd', 'arrows']) {
+  const startMatch = vi.fn(), applyCoopProfiles = vi.fn();
   const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
     query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
-    actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch },
+    actions: { applyCoopProfiles, applyColors() {}, saveSettings() {}, startMatch },
   } as unknown as UiContext;
-  const screen = mountMatchSetup(dom.root, ctx); screen.render();
-  return { dom, s, startMatch, screen };
+  const screen = mountMatchSetup(dom.root, ctx);
+  return { dom, s, startMatch, screen, applyCoopProfiles };
 }
+
+function mount(profile: Profile | null, mode: SetupMode, devs: [Device, Device] = ['wasd', 'arrows']) {
+  const m = mountRaw(profile, mode, devs);
+  m.screen.prepare(); m.screen.render();   // the game's entry order
+  return m;
+}
+
+describe('match setup: drawing is read-only (#2217)', () => {
+  const sessionValues = (s: ReturnType<typeof mountRaw>['s']): string => JSON.stringify(s);
+  it.each([
+    { label: 'vs bot with profile', mode: 'bot' as const, profile: owner() },
+    { label: 'vs bot as guest', mode: 'bot' as const, profile: null },
+    { label: 'local co-op', mode: '2p' as const, profile: owner() },
+    { label: 'bot vs bot', mode: 'bots' as const, profile: null },
+  ])('$label: rendering step 2 twice in a row changes no session value', ({ mode, profile }) => {
+    const { s, screen, applyCoopProfiles } = mountRaw(profile, mode);
+    // Values a prepare step would change: a stale name and colour, a chosen bot colour.
+    s.playerNames[0] = 'Zed'; s.playerColor = 'Blau'; s.botColorChoice = 'Gelb';
+    const before = sessionValues(s);
+    screen.render(); screen.render();
+    expect(sessionValues(s)).toBe(before);
+    expect(applyCoopProfiles).not.toHaveBeenCalled();
+  });
+});
+
+describe('match setup: prepare settles the session on entry (#2217)', () => {
+  it('vs bot: takes the profile as player one and a random bot colour; twice writes the same values', () => {
+    const { s, screen, applyCoopProfiles } = mountRaw(owner(), 'bot');
+    s.playerNames[0] = 'Zed'; s.playerColor = 'Blau'; s.botColorChoice = 'Gelb';
+    screen.prepare();
+    const once = JSON.stringify(s);
+    expect([s.playerNames[0], s.playerColor, s.botColorChoice]).toEqual(['Anna', 'Rot', 'random']);
+    screen.prepare();
+    expect(JSON.stringify(s)).toBe(once);
+    expect(applyCoopProfiles).not.toHaveBeenCalled();
+  });
+  it('local co-op applies the chosen profiles; a bracket match keeps its players', () => {
+    const coop = mountRaw(owner(), '2p');
+    coop.screen.prepare();
+    expect(coop.applyCoopProfiles).toHaveBeenCalledTimes(1);
+    const bracket = mountRaw(null, 'tournament');
+    bracket.s.tour.cur = { a: { name: 'Ada' }, b: { name: 'Bo' } } as unknown as typeof bracket.s.tour.cur;   // only its presence counts
+    bracket.screen.prepare();
+    expect(bracket.applyCoopProfiles).not.toHaveBeenCalled();
+  });
+});
 
 describe('match setup vs bot: no input and player row (#545)', () => {
   it.each([{ label: 'with profile', profile: owner() }, { label: 'as guest', profile: null }])('hides input and players ($label)', ({ profile }) => {

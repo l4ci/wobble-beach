@@ -128,7 +128,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     }
     if (persist || changed) ctx.actions.applyModeDefaults();
     preparedMode = mode;
-    ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
+    ctx.router.show('m-step2'); ctx.screens.matchSetup.prepare(); ctx.screens.matchSetup.render(); replay($('m-step2'));
     return true;
   }
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {

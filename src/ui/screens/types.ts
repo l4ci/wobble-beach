@@ -3,6 +3,8 @@ import { $ } from '../dom';
 
 /** `def` is registered with the router by app.js in precedence order (DOM mount order differs). */
 export interface ScreenHandle { el: HTMLElement; def: ScreenDef; render(): void }
+/** A screen that settles session values once on entry (`prepare`) so that `render` only reads them (#2217). */
+export interface PreparedScreenHandle extends ScreenHandle { prepare(): void }
 
 /** Inserts a screen's markup into `root`, before the card area (#cardwrap). */
 export function insertScreen(root: HTMLElement, id: string, html: string): HTMLElement {
