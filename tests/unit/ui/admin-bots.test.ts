@@ -30,8 +30,8 @@ it('2159 reports 7/30-day counts and weighted player win rates', () => {
   const seven = adminBots(bots(DATA), AS_OF, 7)?.table[0].cells[0] ?? null;
   const thirty = adminBots(bots(DATA), AS_OF, 30)?.table[0].cells[0] ?? null;
   console.info('AC-1 fixture classic/easy:', JSON.stringify({ seven, thirty, section: adminBotsFigures({ ...base, bots: bots(DATA) }, 7).includes('id="admin-bots"') }));
-  expect(seven).toEqual({ matches: 12, playerWins: 9, rate: 75 });
-  expect(thirty).toEqual({ matches: 32, playerWins: 14, rate: 44 });
+  expect(seven).toEqual({ matches: 12, playerWins: 9, rate: 75, small: false });
+  expect(thirty).toEqual({ matches: 32, playerWins: 14, rate: 44, small: false });
 });
 
 describe('2159 bot matches: wire guard', () => {
@@ -57,13 +57,13 @@ describe('2159 bot matches: model', () => {
     expect(m.total).toBe(25);
     expect(m.table.map(r => r.personality)).toEqual(['classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter']);
     const cell = (p: string, level: number) => m.table.find(r => r.personality === p)!.cells[level];
-    expect(cell('classic', 0)).toEqual({ matches: 12, playerWins: 9, rate: 75 });
-    expect(cell('smasher', 2)).toEqual({ matches: 10, playerWins: 2, rate: 20 });
-    expect(cell('wall', 1)).toEqual({ matches: 3, playerWins: 1, rate: 33 });
-    expect(cell('lobber', 1)).toEqual({ matches: 0, playerWins: 0, rate: null });
+    expect(cell('classic', 0)).toEqual({ matches: 12, playerWins: 9, rate: 75, small: false });
+    expect(cell('smasher', 2)).toEqual({ matches: 10, playerWins: 2, rate: 20, small: false });
+    expect(cell('wall', 1)).toEqual({ matches: 3, playerWins: 1, rate: 33, small: true });
+    expect(cell('lobber', 1)).toEqual({ matches: 0, playerWins: 0, rate: null, small: false });
     const month = adminBots(bots(DATA), AS_OF, 30)!;
     expect(month.total).toBe(45);
-    expect(month.table[0].cells[0]).toEqual({ matches: 32, playerWins: 14, rate: 44 });
+    expect(month.table[0].cells[0]).toEqual({ matches: 32, playerWins: 14, rate: 44, small: false });
   });
   it('marks rates from fewer matches than the server minimum as a small sample', () => {
     const marked = (min: number) => adminBotsFigures({ ...base, bots: bots(DATA, min) }, 7).match(/<td[^>]*data-bots-cell="wall-1"[^>]*>/)![0];
@@ -85,7 +85,7 @@ describe('2159 bot matches: model', () => {
     const easy = adminBots(bots(days), AS_OF, 7, 0)!;
     expect(easy.series[0].values.slice(5)).toEqual([100, 50]);
     expect(easy.series[4].values[0]).toBeNull();
-    expect(easy.table[0].cells[2]).toEqual({ matches: 4, playerWins: 4, rate: 100 });
+    expect(easy.table[0].cells[2]).toEqual({ matches: 4, playerWins: 4, rate: 100, small: true });
     const weeks = adminBots(bots([row('2026-11-02', 'wall', 1, 6, 6), row('2026-11-07', 'wall', 2, 4, 0), row('2026-10-09', 'wall', 0, 10, 5)]), AS_OF, 30)!;
     expect(weeks.series[1].values).toEqual([50, null, null, null, 60]);
   });
