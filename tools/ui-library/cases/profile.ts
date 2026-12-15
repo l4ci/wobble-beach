@@ -38,6 +38,8 @@ const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
 
 /** The mounted friend-requests case (#2326): its friends view (the fixture port returns it) and the board group's render. */
 let friendRequests: { view: Mutable<FriendsView>; render(): void } | null = null;
+/** The mounted show-status case (#2327), as `friendRequests`. */
+let showStatus: { view: Mutable<FriendsView>; render(): void } | null = null;
 
 // The leaderboard group (#1342): one case per variant of the fixture port, so every state has its own mount.
 const boardSources = [...profileSources, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }];
@@ -76,6 +78,20 @@ const boardCases: LibraryCase[] = [
     const view: Mutable<FriendsView> = { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] };
     const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, friends: view });
     friendRequests = { view, render: () => profile.renderBoard() };
+  }),
+  // 'Show my status to friends' (#2327): the switch under 'Allow friend requests', on by default; off, friends see the player offline.
+  boardCase('profile-show-status', 'show my status', 'The switch "Show my status to friends" (#2327) under "Allow friend requests": on, off (every friend sees the player as offline) and locked while the first friends read is pending. The fixture friends port emits `friends.setShowStatus`.', [
+    { state: 'status-on', selector: '#pf-friendsrow + #pf-statusrow:not([hidden]) #pf-show-status button.swt[role="switch"][aria-checked="true"][aria-labelledby="l-show-status"]:not(:disabled)', also: '#l-show-status' },
+    { state: 'status-on', selector: '#l-show-status', text: () => t('screens.profile.showStatus') },
+    { state: 'status-off', selector: '#pf-show-status button.swt[aria-checked="false"]', act: () => click('#pf-show-status button.swt'), also: '#l-show-status' },
+    { state: 'status-locked', selector: '#pf-show-status button.swt[aria-checked="true"]:disabled', also: '#l-show-status', act: () => {
+      if (!showStatus) throw new Error('No show-status case is mounted');
+      Object.assign(showStatus.view, { status: 'loading', reply: null }); showStatus.render();
+    } },
+  ], async fixture => {
+    const view: Mutable<FriendsView> = { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true, showStatus: true }, pending: [] };
+    const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', board: { status: 'ready' }, friends: view });
+    showStatus = { view, render: () => profile.renderBoard() };
   }),
   boardCase('profile-board-hidden', 'private', 'The server says the profile is Private (#2325 T3, the former "Hide me"): the Private chip is selected.', [
     { state: 'board-hidden', selector: `${pressed(3)}.on`, text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },

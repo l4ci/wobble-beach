@@ -65,6 +65,7 @@ export const enMenu = {
   'menu.main.achievements': 'Achievements',
   "menu.main.friends": "Friends",
   "menu.main.friendRequests": "{n} {n|friend request|friend requests}",
+  "menu.main.friendsOnline": "{n} {n|friend online|friends online}",
 
   // mode select
   'menu.mode.title': 'Pick your game',

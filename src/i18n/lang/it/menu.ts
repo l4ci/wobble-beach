@@ -58,6 +58,7 @@ export const itMenu = {
   'menu.main.achievements': 'Obiettivi',
   "menu.main.friends": "Amici",
   "menu.main.friendRequests": "{n} {n|richiesta di amicizia|richieste di amicizia}",
+  "menu.main.friendsOnline": "{n} {n|amico online|amici online}",
   'menu.mode.title': 'Come vuoi giocare?',
   'menu.mode.groupSolo': 'Da solo',
   'menu.mode.groupLocal': 'In due su un dispositivo',

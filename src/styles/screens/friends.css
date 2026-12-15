@@ -26,3 +26,8 @@
 .oe-friend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:8px 0 0}
 .oe-friend[hidden]{display:none}
 .oe-friend-note{color:var(--ink);font-size:14px}
+/* A friend's status (#2327): a dot on the wobble's lower right edge, green online, blue in a match, grey offline. */
+.fr-lead{position:relative;display:block;width:36px;height:36px}
+.fr-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid var(--panel-light);border-radius:50%;box-sizing:border-box;background:#9aa3ad}
+.fr-dot-online{background:#2ecc71}
+.fr-dot-match{background:#3a8dde}
