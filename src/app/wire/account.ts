@@ -265,8 +265,8 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   await identity.settled();
   account.ready = true; h.mainMenu.render();
   void group.board.sync();
-  // The account is known: results left from an earlier visit go out and the active profile's economy is read.
+  // The account is known: results left from an earlier visit go out. The active profile's economy is read by the identity
+  // change's visit (`economyConsumer`), after its W01 visit; a second read here only duplicated it (#2531).
   void group.resultQueue?.drain();
-  if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
   h.resumeAdmin();
 }

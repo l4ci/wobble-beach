@@ -195,8 +195,18 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
   const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
-  return { group, renderMenu, accountCloud, stats, started, reads: () => reads };
+  const economyReads = () => fetch.mock.calls.filter(([url]) => new URL(String(url), 'https://game.test').pathname === '/api/account/economy/p1').length;
+  return { group, renderMenu, accountCloud, stats, started, reads: () => reads, economyReads };
 }
+
+it('#2531 AC-5: a signed-in boot reads the economy once, after the visit of the identity change', async () => {
+  const b = bootScoped((_n, json, session) => json(session));
+  await b.started;
+  await vi.advanceTimersByTimeAsync(0);
+  expect(b.group.economy!.mode('p1')).toBe('live');
+  // The identity change's visit reads it (economyConsumer); the start's own refresh read the same route again.
+  expect(b.economyReads()).toBe(1);
+});
 
 it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After (nothing changes while it is pending); the session, the menu and the server claim state follow without a reload', async () => {
   let answer!: (r: Response) => void;
