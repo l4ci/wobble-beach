@@ -62,8 +62,15 @@ interface AccountDeps {
   onRegistered?(): void;
   changed(): void;
 }
+/**
+ * The last request that settled who plays (#2520): a session read, or a sign-in, sign-out or deletion that ended with a known
+ * session. `failed`: a session read got no answer (429, 503, network or deadline), with the 429's Retry-After. `count` grows
+ * with each such request. Sign-in steps that leave the session open (mail sent, wrong code) change nothing here.
+ */
+export interface SessionRead { readonly failed: boolean; readonly count: number; readonly retryAfterMs?: number }
 export interface AccountService extends AccountActions {
   readonly view: AccountView;
+  sessionRead(): SessionRead;
   /** Tells the server this signed-in page is in use. No effect without a session; a failure changes nothing (no status, no sign-out). */
   heartbeat(): Promise<void>;
   /** Called by URL intake only; receiving a link never confirms it. */
@@ -98,13 +105,16 @@ export function createAccountService(d: AccountDeps): AccountService {
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
   let status: AccountView['status'] = api === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
-  let busy = false, retryAfterMs: number | undefined, cloudGone = false;
+  let busy = false, retryAfterMs: number | undefined;
+  let read: SessionRead = { failed: false, count: 0 };
+  /** `true`: a session read got no answer; `false`: the session is known; `null`: the request settled nothing about it. */
+  const settleRead = (failed: boolean | null): void => { if (failed !== null) read = { failed, count: read.count + 1, ...(failed && retryAfterMs !== undefined ? { retryAfterMs } : {}) }; };
   let active: Promise<void> | null = null;
   const view: AccountView = {
     get enabled() { return api !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
-    get retryAfterMs() { return retryAfterMs; }, get cloudGone() { return cloudGone; },
+    get retryAfterMs() { return retryAfterMs; },
   };
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy || api === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
@@ -112,7 +122,9 @@ export function createAccountService(d: AccountDeps): AccountService {
     const confirmingToken = token, deletingToken = deletionToken;
     const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; retryAfterMs = undefined; cloudGone = false; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
+    const reads = kind === 'refresh';
+    let outcome: boolean | null = null;
+    busy = true; retryAfterMs = undefined; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
       if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
@@ -131,7 +143,9 @@ export function createAccountService(d: AccountDeps): AccountService {
       const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? bodyOf(reply) : null;
       if (res.status === 410) {
         const applied = await d.onCloudDeleted?.(device ?? null);
-        if (applied !== false) { session = null; status = 'cloud-deleted'; } else { status = 'error'; cloudGone = true; }
+        if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
+        // Applied or not, a 410 is the server's answer: asking again gets 410 again.
+        outcome = false;
         if (deleting) deletionStatus = 'error';
       }
       else if (res.status === 401 && kind === 'confirm') {
@@ -140,7 +154,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         if (token === confirmingToken) { token = null; status = (data as { error?: unknown } | null)?.error === 'wrong-browser' ? 'wrong-browser' : 'invalid-link'; }
       }
       else if (res.status === 401) {
-        session = null;
+        session = null; outcome = false;
         const signedOut = kind === 'refresh' || kind === 'logout';
         if (signedOut) await d.onSignedOut?.();
         if (deleting) deletionStatus = 'error';
@@ -149,18 +163,19 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (res.status === 429) {
         if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited';
         if (reply.kind === 'failed' || reply.kind === 'unauthorized') retryAfterMs = reply.retryAfterMs ?? undefined;
+        if (reads) outcome = true;
       }
       else if (kind === 'login' && res.status === 400 && (bodyOf(reply) as { error?: unknown } | null)?.error === 'email') status = 'email';
-      else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
+      else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; if (reads) outcome = true; }
       else if (!res.ok) throw new Error('request failed');
-      else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }
-      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; await d.onSignedOut?.(); }
+      else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; outcome = false; }
+      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; outcome = false; await d.onSignedOut?.(); }
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
-      } else { session = sessionOf(data, kind === 'confirm' ? d.onRegistered : undefined); if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
-    } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
-    finally { busy = false; d.changed(); }
+      } else { session = sessionOf(data, kind === 'confirm' ? d.onRegistered : undefined); outcome = false; if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+    } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; if (reads && outcome === null) outcome = true; }
+    finally { settleRead(outcome); busy = false; d.changed(); }
   }
   async function heartbeat(): Promise<void> {
     if (api === null || !session) return;
@@ -178,7 +193,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       const reply = await api.send(ROUTES.accountLoginCode, { auth: { session: 'none', device: 'none' }, body: { code }, errorBody: true });
       const data = bodyOf(reply), res = { status: statusOf(reply), ok: reply.kind === 'ok' };
       const error = (data as { error?: unknown } | null)?.error;
-      if (res.ok) { session = sessionOf(data, d.onRegistered); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; }
+      if (res.ok) { session = sessionOf(data, d.onRegistered); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; settleRead(false); }
       else if (res.status === 429) status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
       else if (res.status === 401) status = error === 'expired' ? 'code-expired' : 'wrong-code';
       else if (res.status === 400) status = 'wrong-code';
@@ -198,7 +213,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
     deletionStatus = 'idle'; d.changed();
   }
-  return { view, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
+  return { view, sessionRead: () => read, heartbeat, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || api === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || api === null) return;
     pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), submitCode, logout: () => launch('logout') };

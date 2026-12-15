@@ -194,7 +194,8 @@ describe('identity retry after a failed boot read (#2520)', () => {
 
   it('a 410 this device did not apply is an answer: no retry at boot', async () => {
     const b = await boot(replyOf(410), []);
-    expect(b.identity.view).toMatchObject({ status: 'error', cloudGone: true });
+    expect(b.identity.view.status).toBe('error');
+    expect(b.identity.sessionRead().failed).toBe(false);
     expect(b.c.waits()).toEqual([]);
     expect(b.woken()).toBe(false);
   });
@@ -287,5 +288,46 @@ describe('noAnswer: the last finished identity read got no answer (#2520)', () =
       await w.identity.refresh();
       expect(w.answerless()).toBe(false);
     }
+  });
+});
+
+describe('sign-in steps during a retry settle nothing about the session (#2520)', () => {
+  const LOGIN = { status: 'sent' };
+  it('a malformed code, a mail sent and a wrong code keep the retry, its step and the unconfirmed state; a confirmed code ends them', async () => {
+    const b = await boot(replyOf(503), [replyOf(202, LOGIN), replyOf(401, { error: 'wrong-code' }), replyOf(200, SESSION)]);
+    const answerless = noAnswer(b.identity);
+    expect(answerless()).toBe(true);
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[0]]);
+    // Not six digits: no request, the status says wrong-code.
+    await b.identity.submitCode('12'); await b.flush();
+    expect(b.identity.view.status).toBe('wrong-code');
+    await b.identity.requestLink('player@example.test'); await b.flush();
+    expect(b.identity.view.status).toBe('sent');
+    await b.identity.submitCode('123456'); await b.flush();
+    expect(b.identity.view.status).toBe('wrong-code');
+    expect(b.mem.requests).toHaveLength(3);
+    expect(answerless()).toBe(true);
+    // Still the first wait: nothing moved the backoff a step, and the timer is armed.
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[0]]);
+    expect(b.woken()).toBe(true);
+    await b.identity.submitCode('654321'); await b.flush();
+    expect(b.identity.view.session).toMatchObject({ accountId: 'player' });
+    expect(answerless()).toBe(false);
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+  });
+
+  it('the timer during a sign-in request in flight reads once that request ends', async () => {
+    const g = gate();
+    const b = await boot(replyOf(503), [g.reply, replyOf(200, SESSION)]);
+    const link = b.identity.requestLink('player@example.test');
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(2);
+    g.open(replyOf(202, LOGIN)); await link; await b.flush();
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[0]]);
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(3);
+    expect(b.identity.view.session).toMatchObject({ accountId: 'player' });
   });
 });
