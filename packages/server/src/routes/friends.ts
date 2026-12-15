@@ -3,6 +3,7 @@ import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type F
 import type { DepsOf } from '../app';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { copyLook } from '../look';
+import type { Presence } from '../presence';
 
 /** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
 export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
@@ -19,7 +20,7 @@ const wire = (r: FriendsReply): FriendsReply => {
   const player = (p: FriendPlayer): FriendPlayer => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
   const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
   const friend = (f: FriendRow): FriendRow => ({ ...player(f), ...(f.score ? { score: { won: f.score.won, lost: f.score.lost } } : {}) });
-  return { friends: r.friends.map(friend), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
+  return { friends: r.friends.map(friend), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests, showStatus: r.showStatus ?? true };
 };
 
 /**
@@ -28,8 +29,18 @@ const wire = (r: FriendsReply): FriendsReply => {
  * is `{ error }` with the status of `FRIEND_ERROR_STATUS`; a malformed body is 400 `invalid-friend-request`, a malformed id in the
  * path reads as no request (404 `no-request`) without a store call.
  */
-export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
+export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence): void {
   const store = deps.store.friends;
+  /**
+   * Over the presence socket (#2327, AC-6): the other player hears `event` and reads its list again; after a friendship began or
+   * ended (`befriended`) the registry learns the actor's new friends, so both sides hear each other's state or stop hearing it.
+   */
+  const tell = async (actor: string, publicId: string, event: 'request' | 'friends-changed', befriended = false): Promise<void> => {
+    if (!presence) return;
+    // The friendships themselves, read without the entry filter: an actor without a live entry still ends the pair for both sides.
+    if (befriended) presence.setFriends(actor, await store.friendIds(actor));
+    presence.notify(publicId, event);
+  };
   const admit = commandAdmission(app, deps, deviceOf);
   const command: CommandBudget = { family: 'f:c', perMinute: FRIEND_COMMANDS_PER_MINUTE, perHour: FRIEND_COMMANDS_PER_HOUR };
   const read: CommandBudget = { family: 'f:r', perMinute: FRIEND_READS_PER_MINUTE, perHour: FRIEND_READS_PER_HOUR };
@@ -45,18 +56,26 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
     const { proof } = await admit(req, reply, command);
     if (!isFriendRequestWrite(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });
     const result = await store.send(proof.accountId, req.body.publicId, app.now());
-    return result === 'sent' || result === 'accepted' ? ({ result } satisfies FriendRequestReply) : refuse(reply, result);
+    if (result !== 'sent' && result !== 'accepted') return refuse(reply, result);
+    await tell(proof.accountId, req.body.publicId, result === 'sent' ? 'request' : 'friends-changed', result === 'accepted');
+    return { result } satisfies FriendRequestReply;
   });
   /** A route on the pair (actor, `:publicId`). */
-  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
+  /**
+   * A route on the pair (actor, `:publicId`); a done command tells the other player (`befriended`: the friendship began or ended),
+   * except a decline (`silent`): the requester is no friend and must not learn that the receiver is active.
+   */
+  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>, befriended: boolean, silent = false) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
     const { proof } = await admit(req, reply, command);
     if (!isPublicId(req.params.publicId)) return refuse(reply, 'no-request');
-    return done(reply, await action(proof.accountId, req.params.publicId));
+    const result = await action(proof.accountId, req.params.publicId);
+    if (result === 'ok' && !silent) await tell(proof.accountId, req.params.publicId, 'friends-changed', befriended);
+    return done(reply, result);
   };
-  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now())));
-  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now())));
-  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRequestWithdraw.path, options, onPair((a, p) => store.withdraw(a, p)));
-  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRemove.path, options, onPair((a, p) => store.remove(a, p)));
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now()), true));
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now()), false, true));
+  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRequestWithdraw.path, options, onPair((a, p) => store.withdraw(a, p), false));
+  app.delete<{ Params: { publicId: string } }>(ROUTES.friendRemove.path, options, onPair((a, p) => store.remove(a, p), true));
   app.put(ROUTES.friendSettings.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, command);
     if (!isFriendSettingsWrite(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });

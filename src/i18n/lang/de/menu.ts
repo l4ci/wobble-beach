@@ -64,6 +64,7 @@ export const deMenu = {
   'menu.main.achievements': 'Erfolge',
   "menu.main.friends": "Freunde",
   "menu.main.friendRequests": "{n} {n|Freundschaftsanfrage|Freundschaftsanfragen}",
+  "menu.main.friendsOnline": "{n} {n|Freund online|Freunde online}",
 
   // mode choice
   'menu.mode.title': 'Wie spielst du?',

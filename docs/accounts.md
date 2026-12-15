@@ -217,7 +217,7 @@ Two account players become friends by request and consent. Players are named by 
 
 | Route | Access | Response |
 | --- | --- | --- |
-| `GET /account/friends` | Session and device key, `Cache-Control: no-store` | `{ friends, incoming, outgoing, allowRequests }`: friends by name, open requests newest first, each player `{ publicId, name, country, level, look }`, each friend also `score: { won, lost }` (#2329); a player without a published entry or in a running deletion is left out |
+| `GET /account/friends` | Session and device key, `Cache-Control: no-store` | `{ friends, incoming, outgoing, allowRequests, showStatus }` (`showStatus`: #2327): friends by name, open requests newest first, each player `{ publicId, name, country, level, look }`, each friend also `score: { won, lost }` (#2329); a player without a published entry or in a running deletion is left out |
 | `POST /account/friends/requests` | Session, device key, origin and CSRF | Body `{ publicId }`; `{ result: 'sent' }`, or `{ result: 'accepted' }` when the receiver had already asked the sender |
 | `POST /account/friends/requests/:publicId/accept` | Same | The receiver accepts; `204` |
 | `POST /account/friends/requests/:publicId/decline` | Same | The receiver declines; `204`; starts the cooldown |
@@ -241,6 +241,31 @@ Two requests that meet (the receiver had already asked the sender) make the pair
 Visibility `friends`: the profile answers its owner and its friends in full; everyone else gets `403 { error: 'friends-only', name, canRequest, relation? }`. With a session the profile reply carries `relation` (`self`, `friend`, `outgoing`, `incoming`, `none`) and `canRequest` (signed in, not self, relation `none`, the target takes requests, no cooldown, the reader has a published entry). Without a session `canRequest` is `false` and `relation` is absent. A private profile stays `404` for friends too. Replies stay `Cache-Control: no-store`.
 
 Score (#2329): for each friend the friends list and, for a friend only, the profile reply carry `score: { won, lost }` from the reader's side; the friend reads the same numbers swapped, and played is `won + lost` (a match always has a winner). It counts every verified online match between the two accounts: tickets with `mode = 'online'` and `status = 'settled'` and their `match_results` row (ranked, quick, room and challenge matches, early endings as the server settled them, matches from before the friendship; seat 0 is `account_id`, `winner` names the seat). Bot, local and tournament matches never count, nor open, rejected, void or parked tickets, nor a seat that account deletion cleared. It is a read with no table of its own (`countsInScore` in `match-store.ts`, `scores` in `pg-friends.ts`): the friends list keeps one query for its friends; the profile adds one pair query for a friend.
+
+## Presence (#2327)
+
+Friends see each other as offline, online or in a match, live. Only accepted friends receive a player's status; no route returns it, and the wire names friends by public id only. Guests and accounts without a published, live board entry have no presence.
+
+| Route | Auth | Reply |
+| --- | --- | --- |
+| `POST /account/presence/pass` | Session and device key, `Cache-Control: no-store` | `201 { pass, expiresAt }`: a single-use pass, valid 60 s; a newer pass revokes the older one. `409 no-entry` without a published, live entry |
+| `PUT /account/presence/settings` | Session, device key, origin and CSRF | Body `{ showStatus }`; `204`. `400 invalid-presence-settings` for a malformed body |
+| `GET /presence` (WebSocket, `/api/presence` at the edge) | The pass, in the first message | Friends' states and friends events |
+
+The socket carries no secret in its URL: the first message is `{"t":"hello","pass":"…"}`; a socket with no valid `hello` after 10 s closes (`4401`), a used or unknown pass closes it at once (`4401 pass`). After `hello` the socket hears `{"t":"friend-state","publicId","state"}` for each friend online or in a match, then each change. The client sends `{"t":"state","state":"match"}` when a match of any mode starts (online, bot, career, tournament) and `"online"` when it ends. Friends events: `{"t":"request"}` reaches the receiver of a new request, `{"t":"friends-changed"}` the other player after an accept, decline, withdraw or removal; the client reads its friends list again. A new pair hears each other's state at once; a removed friend stops hearing it.
+
+The switch 'Show my status to friends' is `board_entries.show_status` (migration 053, default on; a publish never writes it). Off, every friend reads the player as offline and nothing of the player's state is sent; the player still sees the friends. `GET /account/friends` carries it as `showStatus`.
+
+The registry is in memory, in the one API process (`packages/server/src/presence.ts`); a restart shows everyone offline until the clients reconnect. Several sockets of one account count as one. Numbers (AC-8):
+
+- Ping interval: 10 s (`PRESENCE_PING_MS`). A socket that misses a ping is dropped.
+- Grace time: 15 s (`PRESENCE_GRACE_MS`) after the last socket closed, checked every second; for a dropped socket it counts from when it was last heard. A reload shows no offline; a closed tab reads offline after 15 to 16 s, a lost connection after at most about 21 s.
+- Connections per account: 5 (`PRESENCE_CONNECTIONS_MAX`); one more closes with `4429 too-many`.
+- Status changes per account: 20 a minute (`PRESENCE_CHANGES_PER_MINUTE`); more are dropped.
+- Message sizes (JSON, 22-character public id and pass): `hello` 45 bytes, `state` 29 or 30, `friend-state` 73 or 74, `request` 15, `friends-changed` 23. Either side refuses a message over 256 bytes (`PRESENCE_MAX_BYTES`); the server closes such a socket (`1008`).
+- Budgets: 60 messages a minute per socket (one more closes it), 30 new sockets a minute per client address, 10 passes a minute and 300 an hour per account, 10 switch writes a minute and 120 an hour.
+
+The client (`src/app/presence.ts`) holds the socket while the player is signed in and the page is visible, closes it when the page hides, and reconnects with backoff from 1 s, doubling to 30 s, with jitter. The friends list groups friends Online, In a match and Offline with a status dot; the home Friends tile shows the number online or in a match beside the request mark.
 
 ## Invite friends (#1703)
 

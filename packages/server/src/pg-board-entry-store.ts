@@ -28,7 +28,7 @@ export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {
       // Ranked: a rated duel leaves a `ratings` row, a held one only a `rating_changes` row (#1699).
       const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt(prior)},write.country,now,async()=>(await client.query<{ranked:boolean}>(
         'SELECT EXISTS(SELECT 1 FROM ratings WHERE account_id=$1) OR EXISTS(SELECT 1 FROM rating_changes WHERE account_id=$1) AS ranked',[proof.accountId])).rows[0]!.ranked);
-      // The conflict update never names `visibility`, `hidden` or `allow_requests`: they belong to setVisibility and the friends switch.
+      // The conflict update never names `visibility`, `hidden`, `allow_requests` or `show_status`: they belong to setVisibility and the friends and presence switches.
       const look=write.look?JSON.stringify(copyLook(write.look)):null;
       const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at,country_changed_at,look) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
         ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at,country_changed_at=excluded.country_changed_at,look=excluded.look

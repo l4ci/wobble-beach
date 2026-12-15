@@ -238,6 +238,8 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       send: async publicId => { emit('friends.send', publicId); return { ok: true, result: 'sent' }; },
       accept: done('accept'), decline: done('decline'), withdraw: done('withdraw'), remove: done('remove'),
       setAllowRequests: async on => { emit('friends.setAllowRequests', on); if (view.reply) (view.reply as { allowRequests: boolean }).allowRequests = on; return { ok: true, result: 'done' }; },
+      online: () => view.reply?.friends.filter(f => view.presence?.[f.publicId] !== undefined && view.presence[f.publicId] !== 'offline').length ?? 0,
+      setShowStatus: async on => { emit('friends.setShowStatus', on); if (view.reply) (view.reply as { showStatus?: boolean }).showStatus = on; return { ok: true, result: 'done' }; },
     };
   }
   if (options.referral) {

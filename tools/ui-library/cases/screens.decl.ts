@@ -21,7 +21,7 @@ export const caseDecls = [
   kase('home-event', 'event-chip'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
-  kase('home-friends', 'friends-tile', 'friends-requests'),
+  kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
   kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
   kase('mode-select-career-complete', 'career-complete'),
   kase('mode-select-purist', 'purist'),
@@ -83,7 +83,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   // #2326: the Friends tile, signed in only, with and without the request mark.
-  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests'], ['home-friends']),
+  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online'], ['home-friends']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.

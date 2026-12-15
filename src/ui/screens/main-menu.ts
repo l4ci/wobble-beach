@@ -83,7 +83,7 @@ const HTML = `<div id="m-brand" hidden>
     <nav class="home-nav fly d2" data-i18n-aria-label="menu.main.nav">
       <div class="home-nav-side">
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
-      <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span></button>
+      <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span><span id="m-friends1-online" hidden aria-hidden="true"></span></button>
       </div>
       <button class="home-go" id="m-playbig" type="button"><span class="go-icon">${NAV_ICONS.play}</span><span class="nav-label" data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
@@ -131,7 +131,7 @@ export interface MainMenuPorts {
   quests?: UiContext['quests'];
   account?: AccountUi;
   /** The Friends tile and its request mark (#2326); absent without the account service. */
-  friends?: Pick<FriendsUi, 'incoming' | 'poll'>;
+  friends?: Pick<FriendsUi, 'incoming' | 'poll' | 'online'>;
   accountNudge?: UiContext['accountNudge'];
   fullscreen?: UiContext['fullscreen'];
   referralOffer?: UiContext['referralOffer'];
@@ -333,7 +333,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }
   /**
    * The Friends tile (#2326) in the left half of the bar, after the wardrobe: only for a signed-in player (a guest's bar is unchanged).
-   * Its mark counts the received requests; each render reads them again (the service reads at most once a minute).
+   * Its mark counts the received requests; each render reads them again (the service reads at most once a minute). A quieter
+   * green dot under it counts the friends online or in a match (#2327), hidden while none is.
    */
   function renderFriends(): void {
     const tile = $('m-friends1'), friends = ctx.friends, on = !!friends && !!ctx.account?.view.session;
@@ -343,7 +344,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const n = friends.incoming(), badge = $('m-friends1-badge'), text = n > 99 ? '99+' : String(n);
     badge.hidden = n === 0;
     if (badge.textContent !== text) badge.textContent = text;
-    if (n > 0) tile.setAttribute('aria-label', `${t('menu.main.friends')} · ${t('menu.main.friendRequests', { n })}`);
+    const online = friends.online(), dot = $('m-friends1-online'), onlineText = online > 99 ? '99+' : String(online);
+    dot.hidden = online === 0;
+    if (dot.textContent !== onlineText) dot.textContent = onlineText;
+    const parts = [...(n > 0 ? [t('menu.main.friendRequests', { n })] : []), ...(online > 0 ? [t('menu.main.friendsOnline', { n: online })] : [])];
+    if (parts.length) tile.setAttribute('aria-label', [t('menu.main.friends'), ...parts].join(' · '));
     else tile.removeAttribute('aria-label');
   }
   /** Without an active profile the tile is locked (a click only shows the hint). */

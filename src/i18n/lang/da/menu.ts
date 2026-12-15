@@ -61,6 +61,7 @@ export const daMenu = {
   'menu.main.achievements': "Præstationer",
   "menu.main.friends": "Venner",
   "menu.main.friendRequests": "{n} {n|venneanmodning|venneanmodninger}",
+  "menu.main.friendsOnline": "{n} {n|ven online|venner online}",
   // mode choice
   'menu.mode.title': "Hvordan vil du spille?",
   'menu.mode.groupSolo': 'Alene',

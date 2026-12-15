@@ -207,7 +207,7 @@ describe('net layer', () => {
   const NET_ALLOWED = new Set(['net', 'sim', 'config', 'shared']);
   const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
   /** The adapters that bind a browser transport, as `storage/local-storage-repository.ts` is for storage. */
-  const NET_ADAPTERS = new Set(['net/channel-broadcast.ts', 'net/signaling.ts', 'net/webrtc.ts']);
+  const NET_ADAPTERS = new Set(['net/channel-broadcast.ts', 'net/presence.ts', 'net/signaling.ts', 'net/webrtc.ts']);
   const NET_BROWSER_API = new RegExp(`${BROWSER_API.source}|\\b(BroadcastChannel|RTCPeerConnection|WebSocket|setInterval|performance|Date)\\b`);
 
   /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */

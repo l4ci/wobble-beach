@@ -1,4 +1,4 @@
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { AccountUi } from '../contracts/account';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
@@ -30,14 +30,20 @@ export type FriendsTab = 'friends' | 'requests';
  * (`FriendRow`) also has the head-to-head score above the level (#2329, one cell so the name keeps its width on a phone),
  * `won : lost` from the reader's side; requests have none.
  */
-export function friendRow(p: FriendPlayer & { score?: HeadToHead }, action: string): string {
+export function friendRow(p: FriendPlayer & { score?: HeadToHead }, action: string, state?: PresenceState): string {
   const level = `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`;
+  const avatar = `<span class="fr-avatar" aria-hidden="true">${p.look ? '<canvas class="fr-look"></canvas>' : ''}</span>`;
   return playerRow({
     name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row',
-    lead: `<span class="fr-avatar" aria-hidden="true">${p.look ? '<canvas class="fr-look"></canvas>' : ''}</span>`,
+    // A friend's status dot (#2327) sits on the wobble's lower edge; requests have none.
+    lead: state ? `<span class="fr-lead">${avatar}<span class="fr-dot fr-dot-${state}" role="img" aria-label="${esc(t(PRESENCE_LABEL[state]))}"></span></span>` : avatar,
     tail: (p.score ? `<span class="fr-meta">${scoreSpan(p.score, p.name)}${level}</span>` : level) + `<span class="fr-act">${action}</span>`,
   });
 }
+
+/** The group heading and the dot's name of each state (#2327), in list order: Online, In a match, Offline. */
+export const PRESENCE_LABEL: Record<PresenceState, TextKey> = { online: 'screens.friends.groupOnline', match: 'screens.friends.groupMatch', offline: 'screens.friends.groupOffline' };
+const PRESENCE_ORDER: readonly PresenceState[] = ['online', 'match', 'offline'];
 
 /** The head-to-head score as `won : lost`; the label says it in words for screen readers. */
 function scoreSpan(s: HeadToHead, name: string): string {
@@ -75,14 +81,16 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
   if (!reply) return head;
   const busy = (id: string): boolean => view.pending.includes(id);
   const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
+  const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
   if (tab === 'friends') {
     if (reply.friends.length === 0) return head + status('screens.friends.empty');
-    return head + list('screens.friends.tabFriends', reply.friends.map(p => friendRow(p, confirming === p.publicId
+    // Grouped by state (#2327), each group by name as the reply sorts it; an empty group is left out.
+    const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
+    return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
-      : actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)))));
+      : actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + status('screens.friends.requestsEmpty');
-  const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
   return head
     + section('screens.friends.incoming', reply.incoming.map(r => friendRow(r.player,
       actButton('accept', r.player.publicId, 'screens.friends.accept', busy(r.player.publicId), ' primary') + actButton('decline', r.player.publicId, 'screens.friends.decline', busy(r.player.publicId)))))
@@ -125,7 +133,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     const hadFocus = body.contains(document.activeElement);
     shown = html; body.innerHTML = html;
     body.setAttribute('aria-busy', String(v.status === 'loading'));
-    const players = tab === 'friends' ? v.reply?.friends ?? [] : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
+    // The friends draw in the grouped order the body shows them.
+    const grouped = (v.reply?.friends ?? []).slice().sort((a, b) => PRESENCE_ORDER.indexOf(v.presence?.[a.publicId] ?? 'offline') - PRESENCE_ORDER.indexOf(v.presence?.[b.publicId] ?? 'offline'));
+    const players = tab === 'friends' ? grouped : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
     // The rows draw in list order; each wobble draws once its parts are loaded (`data-ready` then).
     const canvases = [...body.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
     players.filter(p => p.look).forEach((p, i) => {

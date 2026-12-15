@@ -39,7 +39,7 @@ const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQ
 let live: { view: Mutable<FriendsView>; render(): void } | null = null;
 const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends') => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
-  Object.assign(live.view, { status, reply }); live.render();
+  Object.assign(live.view, { status, reply, presence: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
 
@@ -57,7 +57,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
 
 const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name and level, and one action; a tap on the row opens the profile. Friends have Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; loading and the offline line with Retry. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name and level, and one action; a tap on the row opens the profile. Friends have Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
@@ -89,6 +89,17 @@ const friendsCase: LibraryCase = {
     { state: 'loading', selector: '#fr-body[aria-busy="true"] .fr-status[role="status"]', text: key('screens.friends.loading'), act: set('loading', null) },
     { state: 'offline', selector: '#fr-body .fr-status', text: key('screens.friends.error'), act: set('error', null) },
     { state: 'offline', selector: '#fr-body button#fr-retry', role: 'button', text: key('screens.friends.retry') },
+    // Presence (#2327): Juno online, Ada in a match, Malik offline; each group by name, each friend with its dot.
+    { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(1)', text: key('screens.friends.groupOnline'), act: async () => {
+      if (!live) throw new Error('No friends case is mounted');
+      Object.assign(live.view, { status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' } }); live.render();
+      click('#fr-tab-friends');
+    } },
+    { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(2)', text: key('screens.friends.groupMatch') },
+    { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(3)', text: key('screens.friends.groupOffline') },
+    { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(1) .fr-dot-online[role="img"][aria-label]` },
+    { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(2) a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '#fr-body .fr-dot-match' },
+    { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(3) a.lb-name[href="#/p/${MALIK.publicId}"]`, text: 'Malik', also: '#fr-body .fr-dot-offline' },
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
     { state: 'signed-out', selector: '#fr-body .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row', act: set('off', null) },
   ],
@@ -97,7 +108,7 @@ const friendsCase: LibraryCase = {
 
 const rowCase: LibraryCase = {
   ...decl('player-row'), title: 'Player row · leaderboard and friend', group: 'Controls', presentation: 'atom', owners: ['m-leaderboard', 'm-friends'], cellHeight: 90,
-  description: 'Real playerRow() (#2326), the one row of the leaderboard and the friends list: lead, flag, name linked to the public profile, tail. The leaderboard puts rank and rating around it (the own row highlighted); the friends list the small wobble, the level and one action. A friend without a published look keeps the empty avatar slot. A friend has the head-to-head score `won : lost` before the level (#2329), 0 : 0 before the first match; request rows have none.',
+  description: 'Real playerRow() (#2326), the one row of the leaderboard and the friends list: lead, flag, name linked to the public profile, tail. The leaderboard puts rank and rating around it (the own row highlighted); the friends list the small wobble, the level and one action. A friend without a published look keeps the empty avatar slot. A friend has the head-to-head score `won : lost` before the level (#2329), 0 : 0 before the first match; request rows have none. In the friends list a friend\'s status dot (#2327) sits on the wobble: green online, blue in a match, grey offline.',
   sources: [{ file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row' }, { file: 'src/ui/screens/leaderboard.ts', symbol: 'leaderboardRow' }, { file: 'src/ui/screens/friends.ts', symbol: 'friendRow' }],
   capabilities: 'Production markup and CSS of both lists; the wobble is drawn by the game renderer.',
   expectations: [
@@ -108,6 +119,9 @@ const rowCase: LibraryCase = {
     { state: 'friend', selector: '[data-state="friend"] .fr-score[role="img"]', text: '12 : 9' },
     { state: 'friend-no-look', selector: '[data-state="friend-no-look"] .lb-row.fr-row .fr-avatar:empty', also: '[data-state="friend-no-look"] .lb-row' },
     { state: 'friend-unplayed', selector: '[data-state="friend-unplayed"] .lb-row.fr-row .fr-score', text: '0 : 0', also: '[data-state="friend-unplayed"] .lb-row' },
+    { state: 'friend-online', selector: `[data-state="friend-online"] .fr-lead .fr-dot-online[role="img"][aria-label]`, also: '[data-state="friend-online"] .lb-row' },
+    { state: 'friend-match', selector: `[data-state="friend-match"] .fr-lead .fr-dot-match[aria-label]`, also: '[data-state="friend-match"] .lb-row' },
+    { state: 'friend-offline', selector: `[data-state="friend-offline"] .fr-lead .fr-dot-offline[aria-label]`, also: '[data-state="friend-offline"] .lb-row' },
     { state: 'request', selector: '[data-state="request"] .lb-row.fr-row .fr-level', also: '[data-state="request"] .lb-row', absent: '[data-state="request"] .fr-score' },
   ],
   async mount({ card, emit }) {
@@ -125,9 +139,12 @@ const rowCase: LibraryCase = {
     add('friend', friendRow(ADA_F, action));
     add('friend-no-look', friendRow(JUNO_F, action));
     add('friend-unplayed', friendRow(MALIK_F, action));
+    add('friend-online', friendRow(MALIK_F, action, 'online'));
+    add('friend-match', friendRow(ADA_F, action, 'match'));
+    add('friend-offline', friendRow(JUNO_F, action, 'offline'));
     add('request', friendRow(BO, `<button class="btn primary fr-btn" type="button">${t('screens.friends.accept')}</button>`));
     root.querySelectorAll('button').forEach(b => b.addEventListener('click', () => emit({ name: 'player-row.action' })));
-    await Promise.all(([['friend', ADA], ['friend-unplayed', MALIK], ['request', BO]] as const).map(async ([state, p]) => {
+    await Promise.all(([['friend', ADA], ['friend-unplayed', MALIK], ['friend-online', MALIK], ['friend-match', ADA], ['request', BO]] as const).map(async ([state, p]) => {
       const canvas = root.querySelector<HTMLCanvasElement>(`[data-state="${state}"] canvas.fr-look`);
       if (canvas && p.look) await drawProfileWobble(canvas, p.look).then(() => { canvas.dataset.ready = ''; });
     }));
