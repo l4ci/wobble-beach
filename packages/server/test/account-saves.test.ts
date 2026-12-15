@@ -125,3 +125,18 @@ describe('account save growth limits',()=>{
   await f.app.close();
  });
 });
+describe('2475 account save bodies refuse unknown top-level keys',()=>{
+ it.each(['/v4','/v3'])('refuses an extra key on select and write under %s and still takes a released client\'s localBackups',async prefix=>{
+  const f=await fixture();
+  const select=(payload:object)=>f.app.inject({method:'POST',url:`${prefix}/account/saves/select`,headers:f.headers,payload});
+  const write=(payload:object)=>f.app.inject({method:'PUT',url:`${prefix}/account/saves`,headers:f.headers,payload});
+  const base={local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'};
+  const bad=await select({...base,extra:1});expect(bad.statusCode).toBe(400);expect(bad.json()).toEqual({error:'collection'});
+  // v0.13.0 sends localBackups; the server accepts and ignores it.
+  const ok=await select({...base,localBackups:[collection(2)]});expect(ok.statusCode).toBe(200);
+  const revision=ok.json().revision as number;
+  const badWrite=await write({collection:collection(2),revision,extra:1});expect(badWrite.statusCode).toBe(400);expect(badWrite.json()).toEqual({error:'collection'});
+  expect((await write({collection:collection(2),revision})).statusCode).toBe(200);
+  await f.app.close();
+ });
+});

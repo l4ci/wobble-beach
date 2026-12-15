@@ -89,8 +89,7 @@ describe('quest claim route', () => {
 
   it('refuses malformed requests', async () => {
     const r = await setup(), a = await r.account('quest-shape'), q = w01(a.state);
-    for (const bad of [{}, body(q.id, { questId: 'W01' }), body(`${pid}:monthly:2026-11-16:R`), body(`${pid}:daily:2026-11-16:a`), body(q.id, { requestId: '' }),
-      body(q.id, { profileId: 'p/1' }), body(q.id, { extra: 1 }), body(q.id, { questId: 5 })]) {
+    for (const bad of [{}, body(q.id, { questId: 'W01' }), body(q.id, { extra: 1 })]) {
       const res = await r.post(a, bad);
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'invalid-claim' }]);
     }

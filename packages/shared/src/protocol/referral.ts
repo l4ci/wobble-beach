@@ -1,4 +1,4 @@
-import { bool, int, list, nullable, obj, str, type Check } from './check';
+import { bool, exact, int, list, nullable, obj, str, type Check } from './check';
 
 /** Invite codes (#1703): 8 characters from an alphabet without 0/O/1/I. The server mints them; the client only carries them. */
 export const REFERRAL_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -11,7 +11,7 @@ export const isReferralCode: Check<string> = (v): v is string => typeof v === 's
  * that is linked to an account.
  */
 export interface ReferralPendingRequest { code: string }
-export const isReferralPendingRequest: Check<ReferralPendingRequest> = obj<ReferralPendingRequest>({ code: isReferralCode });
+export const isReferralPendingRequest: Check<ReferralPendingRequest> = exact<ReferralPendingRequest>({ code: isReferralCode });
 
 /**
  * One invited player as the inviter sees it. `name` is the invitee's board-entry name, null when there is none or the account

@@ -42,17 +42,20 @@ export function accountSavesRoutes(app:FastifyInstance,deps:DepsOf<'accountLimit
   return 'unchanged' in polled?polled:{...polled,economy:await economyOf()};
  });});
  for(const path of both(ROUTES.accountSavesSelect.path))app.post(path,options,async(req,reply)=>run(req,async(proof,device)=>{
-  const body=req.body as Partial<AccountSelection>|null;tooMany(body?.local);
+  // An unlisted key is refused before any read (#2475); `localBackups` of client v0.13.0 is accepted and ignored.
+  if(!ROUTES.accountSavesSelect.req(req.body))return reply.code(400).send({error:'collection'});
+  const body=req.body as Partial<AccountSelection>;tooMany(body.local);
   // Choosing the account save keeps the stored collection: its profiles need a view too.
-  const viewOf=await liveViews(proof,async()=>[body?.local,...(body?.choice==='account'?[(await deps.store.accounts.read(proof,device)).account?.collection]:[])]);
-  const local=collection(body?.local,viewOf,body?.choice==='local');
-  if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||(body?.choice!=='local'&&body?.choice!=='account'))return reply.code(400).send({error:'collection'});
+  const viewOf=await liveViews(proof,async()=>[body.local,...(body.choice==='account'?[(await deps.store.accounts.read(proof,device)).account?.collection]:[])]);
+  const local=collection(body.local,viewOf,body.choice==='local');
+  if(!local||!revision(body.accountRevision)||!revision(body.deviceRevision)||(body.choice!=='local'&&body.choice!=='account'))return reply.code(400).send({error:'collection'});
   return replied(deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits,viewOf?storeFence(viewOf,body.choice==='local'):undefined),viewOf);
  }));
  for(const path of both(ROUTES.accountSavesWrite.path))app.put(path,options,async(req,reply)=>run(req,async(proof,device)=>{
-  const body=req.body as {collection?:unknown;revision?:unknown}|null;tooMany(body?.collection);
-  const viewOf=await liveViews(proof,async()=>[body?.collection]);const docs=collection(body?.collection,viewOf);
-  if(!docs||!revision(body?.revision))return reply.code(400).send({error:'collection'});
+  if(!ROUTES.accountSavesWrite.req(req.body))return reply.code(400).send({error:'collection'});
+  const body=req.body;tooMany(body.collection);
+  const viewOf=await liveViews(proof,async()=>[body.collection]);const docs=collection(body.collection,viewOf);
+  if(!docs||!revision(body.revision))return reply.code(400).send({error:'collection'});
   return replied(deps.store.accounts.write(proof,device,docs,body.revision,limits,viewOf?storeFence(viewOf):undefined),viewOf);
  }));
 }

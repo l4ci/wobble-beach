@@ -1,4 +1,4 @@
-import { dismissHelpTip, mountChipTip } from './help-tip';
+import { mountChipTip } from './help-tip';
 import { mountIconTooltip } from './icon-tooltip';
 import type { UiActions, UiContext } from '../context';
 import { $ } from '../dom';
@@ -61,7 +61,7 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
       const unreachable = (ctx.economy?.offline ? ctx.economy.offline() : mode === 'offline') || !!ctx.economy?.unconfirmed?.();
       const visible = mode !== 'local' && (unreachable || (ctx.query?.online.reach ?? 'ok') !== 'ok');
       if (offline.hidden === visible) {
-        if (!visible && offline.getAttribute('aria-expanded') === 'true') dismissHelpTip();
+        if (!visible) offlineTip?.close();
         offline.hidden = !visible; dirtyBounds = true;
       }
       const label = t('screens.menu.offlineLabel');

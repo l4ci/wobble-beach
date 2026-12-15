@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nativeDialog } from '../../../src/ui/components/native-dialog';
 import { stubDocument } from './fake-dom';
+import { dismissStack } from '../../../src/ui/dismiss-stack';
 
 type Listener = (event: { target: unknown; preventDefault(): void; stopPropagation(): void }) => void;
 
@@ -36,7 +37,8 @@ function setup(dimTap?: boolean) {
   return { ...fake, origin, first, dismiss, modal, firstEl: first as unknown as HTMLElement };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// Dialogs other tests left open stay on the page's one Back stack: take them off.
+afterEach(() => { vi.unstubAllGlobals(); while (dismissStack.back()); });
 
 describe('nativeDialog', () => {
   it('sets closedby="any" so a backdrop tap is a light dismiss', () => {
@@ -54,6 +56,34 @@ describe('nativeDialog', () => {
 
   it('keeps keys pressed inside from reaching the global controls', () => {
     expect(setup().fire('keydown').stopped).toBe(true);
+  });
+
+  it('Back (gamepad B, the X) reaches dismiss while the dialog is open, and passes on once it is closed (#2221)', () => {
+    const { modal, dismiss, firstEl } = setup();
+    modal.show(firstEl);
+    expect(dismissStack.back()).toBe(true);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    modal.close();
+    expect(dismissStack.back()).toBe(false);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('a close the dialog makes itself (form, light dismiss) also takes it off the Back stack', () => {
+    const { modal, dismiss, firstEl, dialog, fire } = setup();
+    modal.show(firstEl);
+    dialog.close(); fire('close');
+    expect(dismissStack.back()).toBe(false);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('a late close event after close() and a new show() keeps the new Back layer', () => {
+    const { modal, dismiss, firstEl, fire } = setup();
+    modal.show(firstEl);
+    modal.close();
+    modal.show(firstEl);
+    fire('close');   // the event of the first close arrives a task later, with the dialog open again
+    expect(dismissStack.back()).toBe(true);
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('show focuses the given control and close gives the focus back to the opener without scrolling', () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backStep, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
 import { ScreenRouter } from '../../../src/ui/router';
+import { dismissStack } from '../../../src/ui/dismiss-stack';
 import type { ScreenId } from '../../../src/config/screens';
 import { stubDocument } from './fake-dom';
 
@@ -46,25 +47,33 @@ describe('createOutsideTap: only a tap that starts and ends outside (#1142)', ()
   it('cancel discards the press', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
 });
 
-describe('menuBack with a modal dialog', () => {
-  const setup = (dialog: boolean) => {
-    const back = { click: vi.fn() }, close = vi.fn();
-    const view = { querySelector: (sel: string) => dialog && sel.includes('aria-modal') ? { dispatchEvent: (e: Event) => { close(e.type); return true; } } : null };
-    stubDocument({ getElementById: (id: string) => id === 'm-sub' ? view : id === 'm-sub-back' ? back : null });
+describe('menuBack with an open layer above the screen (#2221)', () => {
+  const setup = () => {
+    const back = { click: vi.fn() };
+    stubDocument({ getElementById: (id: string) => id === 'm-sub-back' ? back : null });
     const router = new ScreenRouter(); router.register({ id: 'm-sub', group: 'menu' }, { hidden: false });
-    return { back, close, router };
+    return { back, router };
   };
-  afterEach(() => vi.unstubAllGlobals());
-  it('closes the dialog and does not leave the screen', () => {
-    const t = setup(true);
+  afterEach(() => { vi.unstubAllGlobals(); while (dismissStack.back()); });
+  it('closes the topmost layer and does not leave the screen', () => {
+    const t = setup(), popup = vi.fn(() => true), tip = vi.fn(() => true);
+    dismissStack.push({ close: popup });
+    dismissStack.push({ close: tip });
     menuBack({ router: t.router, tourDone: () => false });
-    expect(t.close).toHaveBeenCalledWith('dialog-close');
+    expect(tip).toHaveBeenCalledTimes(1);
+    expect(popup).not.toHaveBeenCalled();
     expect(t.back.click).not.toHaveBeenCalled();
   });
-  it('without a dialog clicks the back button as before', () => {
-    const t = setup(false);
+  it('a layer that closed nothing visible lets Back leave the screen', () => {
+    const t = setup(), gone = vi.fn(() => false);
+    dismissStack.push({ close: gone });
     menuBack({ router: t.router, tourDone: () => false });
-    expect(t.close).not.toHaveBeenCalled();
+    expect(gone).toHaveBeenCalledTimes(1);
+    expect(t.back.click).toHaveBeenCalledTimes(1);
+  });
+  it('without a layer clicks the back button as before', () => {
+    const t = setup();
+    menuBack({ router: t.router, tourDone: () => false });
     expect(t.back.click).toHaveBeenCalledTimes(1);
   });
 });

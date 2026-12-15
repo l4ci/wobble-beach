@@ -34,6 +34,21 @@ for (const viewport of ['320x568', '390x844', '1280x800']) {
   });
 }
 
+// #2512: the struck-through old price and the new price each keep one line box on a discounted set card.
+for (const viewport of ['320x568', '390x844', '1280x800']) {
+  for (const id of ['wardrobe-seasonal', 'wardrobe-sets-incomplete']) {
+    test(`discounted set card prices stay on one line each in ${id} at ${viewport}`, async ({ page }) => {
+      const frame = await open(page, id, viewport);
+      const prices = frame.locator('#inv-grid .inv-set-prices:has(s)');
+      await expect(prices.first()).toBeVisible();
+      const lines = await prices.evaluateAll(els => els.flatMap(el => [...el.querySelectorAll(':scope > span, :scope > s')]
+        .map(part => `${el.closest('.inv-set')?.getAttribute('data-set')} ${part.tagName} ${part.getClientRects().length}`)));
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.filter(line => !line.endsWith(' 1'))).toEqual([]);
+    });
+  }
+}
+
 test('buying an incomplete set charges once, retains its complete card and wears its look', async ({ page }) => {
   const frame = await open(page, 'wardrobe-sets-incomplete');
   const elf = frame.locator('.inv-set[data-set="elf"]');
