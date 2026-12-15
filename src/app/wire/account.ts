@@ -165,9 +165,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // Presence (#2327): one socket while signed in and visible; friends' states and friends events arrive over it. The match
   // state of any mode is read once a second, so a start or an end reaches friends well within the 5 s of AC-1.
   const presence = createPresence({
-    api, signedIn: () => !!identity.view.session, visible: () => !document.hidden,
+    api, signedIn: () => !!identity.view.session, visible: () => !document.hidden, published: () => board.published(),
     open: () => connectPresence(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin) ?? ''}/presence`),
     friends, setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id as ReturnType<typeof setTimeout>), random: Math.random,
+    now: () => Date.now(), kv: localStorageKv(),
   });
   document.addEventListener('visibilitychange', () => presence.update());
   setInterval(() => presence.match(inMatch(h.core.host.app)), 1_000);

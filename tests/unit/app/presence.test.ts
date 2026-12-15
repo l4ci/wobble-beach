@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PresenceClientMsg, PresenceServerMsg } from '@wobble/shared/protocol';
-import { createPresence, PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS } from '../../../src/app/presence';
+import { createPresence, PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS, PRESENCE_PASSES_PER_MINUTE, type PresenceDeps } from '../../../src/app/presence';
 import type { PresenceSocket } from '../../../src/net/presence';
 import type { AccountReply } from '../../../src/app/account-request';
 import { memoryAccount, replyOf as reply } from './memory-account';
@@ -19,21 +19,31 @@ function fakeSocket() {
   return { socket, sent, closed: () => closed, open: () => opens.forEach(f => f()), server: (m: PresenceServerMsg) => messages.forEach(f => f(m)), drop: () => closes.forEach(f => f()) };
 }
 
-function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', expiresAt: 9 })) {
-  let signedIn = true, visible = true;
+/** One browser: the clock and the storage outlive a reload (`reload()` builds a fresh service on them). */
+function browser() {
+  const data = new Map<string, string>();
+  const kv: PresenceDeps['kv'] = { get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); } };
+  return { kv, clock: { now: 0 } };
+}
+
+function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', expiresAt: 9 }), at = browser()) {
+  let signedIn = true, visible = true, published = false;
   const m = memoryAccount(answer);
   const sockets: ReturnType<typeof fakeSocket>[] = [];
   const timers: { fn: () => void; ms: number; id: number }[] = [];
   let nextTimer = 0;
   const friends = { setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) };
   const svc = createPresence({
-    api: m.api, signedIn: () => signedIn, visible: () => visible, friends, random: () => 1,
+    api: m.api, signedIn: () => signedIn, visible: () => visible, published: () => published, friends, random: () => 1,
     open: () => { const s = fakeSocket(); sockets.push(s); return s.socket; },
     setTimeout: (fn, ms) => { const id = nextTimer++; timers.push({ fn, ms, id }); return id; },
     clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
+    now: () => at.clock.now, kv: at.kv,
   });
   const flush = () => new Promise(r => setTimeout(r, 0));
-  return { svc, m, sockets, timers, friends, flush, hide: () => { visible = false; }, show: () => { visible = true; }, signOut: () => { signedIn = false; } };
+  /** Fires the next timer after its delay has passed on the clock. */
+  const fire = () => { const t = timers.shift()!; at.clock.now += t.ms; t.fn(); return t.ms; };
+  return { svc, m, sockets, timers, friends, flush, fire, at, hide: () => { visible = false; }, show: () => { visible = true; }, signOut: () => { signedIn = false; }, publish: () => { published = true; } };
 }
 
 describe('2327 presence service', () => {
@@ -66,7 +76,7 @@ describe('2327 presence service', () => {
     expect(s.sockets[0]!.sent.slice(1)).toEqual([{ t: 'state', state: 'match' }, { t: 'state', state: 'online' }]);
     s.svc.match(true);
     s.sockets[0]!.drop();
-    s.timers.shift()!.fn();
+    s.fire();
     await s.flush();
     s.sockets[1]!.open();
     expect(s.sockets[1]!.sent).toEqual([{ t: 'hello', pass: 'pass-1' }, { t: 'state', state: 'match' }]);
@@ -76,7 +86,8 @@ describe('2327 presence service', () => {
     const s = setup(() => reply(503, {}));
     s.svc.update();
     const delays: number[] = [];
-    for (let i = 0; i < 8; i++) { await s.flush(); const t = s.timers.shift()!; delays.push(t.ms); t.fn(); }
+    // A minute between attempts keeps the per-minute cap out of the way: this is the doubling alone.
+    for (let i = 0; i < 8; i++) { await s.flush(); s.at.clock.now += 60_000; delays.push(s.fire()); }
     expect(delays).toEqual([1, 2, 4, 8, 16, 30, 30, 30].map(n => Math.min(PRESENCE_BACKOFF_MAX_MS, n * PRESENCE_BACKOFF_MS)));
   });
 
@@ -97,16 +108,70 @@ describe('2327 presence service', () => {
     expect(s.sockets[1]!.closed()).toBe(true);
   });
 
-  it('an account without a published entry (409) does not retry until the next update', async () => {
+  it('an account without a published entry (409) asks again only after its first publish, not on every board change', async () => {
     const s = setup(() => reply(409, { error: 'no-entry' }));
     s.svc.update();
     await s.flush();
     expect(s.timers).toEqual([]);
     expect(s.sockets).toEqual([]);
+    for (let i = 0; i < 5; i++) { s.svc.update(); await s.flush(); }   // board changes without a publish
+    expect(s.m.requests).toHaveLength(1);
+    s.publish();
     s.svc.update();
     await s.flush();
     expect(s.m.requests).toHaveLength(2);
+    for (let i = 0; i < 5; i++) { s.svc.update(); await s.flush(); }   // still refused after the publish: no loop on board changes
+    expect(s.m.requests).toHaveLength(2);
+    s.svc.reset();   // another account
+    await s.flush();
+    expect(s.m.requests).toHaveLength(3);
   });
+
+  it('keeps the backoff of a blocked socket across a reload', async () => {
+    const at = browser();
+    const first = setup(undefined, at);
+    first.svc.update();
+    for (let i = 0; i < 3; i++) { await first.flush(); first.sockets.at(-1)!.drop(); if (i < 2) first.fire(); }   // handshakes fail: 1, 2, 4 s
+    expect(first.timers.map(t => t.ms)).toEqual([4 * PRESENCE_BACKOFF_MS]);
+    at.clock.now += 1_000;   // the page reloads one second later
+    const second = setup(undefined, at);
+    second.svc.update();
+    await second.flush();
+    expect(second.m.requests).toEqual([]);
+    expect(second.timers.map(t => t.ms)).toEqual([3 * PRESENCE_BACKOFF_MS]);
+    second.fire();
+    await second.flush();
+    expect(second.m.requests).toHaveLength(1);
+  });
+
+  it('a successful open clears the stored backoff', async () => {
+    const at = browser();
+    const first = setup(undefined, at);
+    first.svc.update();
+    await first.flush(); first.sockets[0]!.drop(); first.fire();
+    await first.flush(); first.sockets[1]!.open();
+    const second = setup(undefined, at);
+    second.svc.update();
+    await second.flush();
+    expect(second.m.requests).toHaveLength(1);
+  });
+
+  for (const [name, answer] of [['no entry (409)', () => reply(409, { error: 'no-entry' })], ['a blocked socket', undefined]] as const) {
+    it(`asks for at most ${PRESENCE_PASSES_PER_MINUTE} passes in any minute with ${name} in a reload loop`, async () => {
+      const at = browser(), times: number[] = [];
+      for (let reload = 0; reload < 300; reload++) {   // a reload every second for five minutes
+        const s = setup(answer, at);
+        s.svc.update();
+        await s.flush();
+        times.push(...s.m.requests.map(() => at.clock.now));
+        s.sockets.at(-1)?.drop();
+        at.clock.now += 1_000;
+      }
+      const worst = Math.max(...times.map(t => times.filter(u => u >= t && u < t + 60_000).length));
+      expect(worst).toBeLessThanOrEqual(PRESENCE_PASSES_PER_MINUTE);
+      expect(times.length).toBeGreaterThan(5);   // it still tries now and then
+    });
+  }
 
   it('an identity change closes the old socket and opens a new one', async () => {
     const s = setup();

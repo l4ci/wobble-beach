@@ -26,6 +26,8 @@ export interface BoardEntryService {
   connect(session: AccountSession | null): void;
   /** The account's public profile id (#2365) while `profileId` is the confirmed board profile; else null. */
   publicIdOf(profileId: string): string | null;
+  /** The server confirmed a published entry for the account (the presence pass needs one, #2327). */
+  published(): boolean;
 }
 class BoardRequestError extends Error {
   constructor(readonly status: number) { super(`board request ${status}`); }
@@ -155,6 +157,7 @@ export function createBoardEntry(deps: BoardEntryDeps): BoardEntryService {
         await write(ROUTES.boardEntryWrite, bodyOf(profile, true));
       });
     },
+    published: () => confirmed !== null,
     publicIdOf: profileId => (confirmed?.profileId === profileId && isPublicId(confirmed.publicId) ? confirmed.publicId : null),
     connect(session) {
       generation++; connected = session?.accountId ?? null;

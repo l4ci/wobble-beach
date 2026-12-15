@@ -26,4 +26,6 @@ export const KEYS = {
   economyCommands: 'bv.economyCommands.v1',
   /** Invite link code `{ code, at }` until the guest device handed it to the server (#1703); device-local, never synced. */
   referral: 'bv.referral.v1',
+  /** Presence pass requests and reconnect backoff `{ sent, fails, next }` (#2327); device-local, never synced. */
+  presence: 'bv.presence.v1',
 } as const;
