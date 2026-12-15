@@ -159,23 +159,10 @@ test('unowned seasonal sets stay hidden outside their season', async ({ page }) 
   await expect(frame.locator('#inv-buy')).toBeEnabled();
 });
 
-for (const viewport of ['320x568', '1280x800']) test(`owned seasonal sets outside their season retain a static partial card and complete Wear at ${viewport}`, async ({ page }) => {
+for (const viewport of ['320x568', '1280x800']) test(`outside their season only complete seasonal sets show, with Wear, at ${viewport}`, async ({ page }) => {
   const frame = await open(page, 'wardrobe-sets-owned-out-of-season', viewport);
-  const santa = frame.locator('.inv-set[data-set="santa"]');
-  await expect(santa).toBeVisible();
-  await expect(santa).not.toHaveClass(/complete/);
-  await expect(santa.locator('button, [data-buy-set], .inv-set-prices')).toHaveCount(0);
-  await expect(santa).not.toContainText('Gold');
-  const preview = santa.locator('div.inv-main');
-  await expect(preview).toHaveCSS('cursor', 'default');
-  await preview.hover();
-  await page.mouse.down();
-  try {
-    await expect.poll(() => preview.evaluate(el => el.matches(':active'))).toBe(true);
-    await expect(preview).toHaveCSS('transform', 'none');
-  } finally {
-    await page.mouse.up();
-  }
+  await expect(frame.locator('.inv-set[data-set="elf"]')).toBeVisible();
+  await expect(frame.locator('.inv-set[data-set="santa"]')).toHaveCount(0);
   await expect(frame.locator('.inv-set[data-set="snowman"]')).toHaveCount(0);
   await frame.locator('[data-wear-set="elf"]').click();
   await expect(frame.locator('.inv-set[data-set="elf"]')).toHaveClass(/\bon\b/);
