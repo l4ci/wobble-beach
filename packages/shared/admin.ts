@@ -30,7 +30,7 @@ export interface AdminBotDay {
   playerWins: number;
 }
 
-/** Fewer matches than this in a table cell or chart point read as "too few", not as a win rate. */
+/** A win rate from fewer matches than this in a table cell or chart point is marked as a small sample. */
 export const ADMIN_BOT_MIN_MATCHES = 10;
 
 /** Server aggregates only. No account/device identifiers or private save contents. */
