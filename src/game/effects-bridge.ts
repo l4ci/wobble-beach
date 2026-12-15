@@ -3,7 +3,7 @@ import { QUIPS, quip } from '../data/quips';
 import { t } from '../i18n';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
-import type { ScoredAfk, ScoredDeparture } from './online-terminal';
+import type { OnlineEvent } from './online-terminal';
 import { pointReasonText } from './hud-text';
 import { clearReason, clearZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
@@ -39,11 +39,11 @@ export interface EffectSinks {
   sandSpray(x: number, n: number, big: boolean): void;
   /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
   landNear(x: number): void;
-  /** A peer-agreed pause forfeiture: games/W/L, the reward streak and tier toasts, never a reward. */
-  onOnlineForfeit?(winner: Side): void;
-  /** A peer-agreed AFK end with a winner, handed out once per match (recorded by the profile service). */
-  onOnlineAfk?(outcome: ScoredAfk): void;
-  onOnlineDeparture?(outcome: ScoredDeparture): void;
+  /**
+   * The online end that the rewards settle, handed out once per match: a peer-agreed pause forfeit (games/W/L, the reward
+   * streak and tier toasts, never a reward), a scored AFK end or a counted departure. A played finish ends through `onGameOver`.
+   */
+  onMatchEnd?(e: OnlineEvent): void;
   /** Protects the stored streak once a confirmed point exists; restores an uncounted end. */
   trackOnlineStreak?(): void;
   onGameOver(winner: Side): void;

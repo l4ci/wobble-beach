@@ -458,9 +458,7 @@ describe('online statistics count the played rules, not the local settings', () 
   });
 
   it('222 forfeit stats without rewards', async () => {
-    const recordForfeit = (profileService as Partial<{ recordProfileForfeit: (winner: number) => void }>).recordProfileForfeit;
-    expect(recordForfeit).toBeTypeOf('function');
-    if (!recordForfeit) return;
+    const recordForfeit = (winner: number) => { void profileService.endMatch({ kind: 'forfeit', winner: winner as 0 | 1 }); };
 
     for (const side of [0, 1] as const) {
       for (const winner of [0, 1] as const) {
@@ -552,7 +550,7 @@ describe('online statistics count the played rules, not the local settings', () 
     expect(await repo.loadStats(mine.id)).toMatchObject({ ...paid, games: 1, wins: Number(won) });
     expect(S.lastAwards[side]).toMatchObject(won ? { xp: gained, gold: 22, goldSets: 2 } : { xp: gained, gold: 0, goldSets: 0 });
     recordProfileGame(winner, ST); // re-entering result recording must never pay twice
-    profileService.recordProfileForfeit(winner); // reconnect/pause terminal path
+    void profileService.endMatch({ kind: 'forfeit', winner: winner }); // reconnect/pause terminal path
     expect(await repo.loadStats(mine.id)).toMatchObject(paid);
     S.online.rules.custom.on = false; S.mode = 'bot';
   });
@@ -1124,12 +1122,12 @@ describe('297 win-streak reward multiplier', () => {
   it('settles one match identity once on either path; a rematch settles again', () => {
     const p = mk(); S.mode = 'online'; S.level = 1; S.online.side = 0;
     play(0, 'online'); const after = structuredClone(S.stats[p.id]);
-    recordProfileGame(0, ST); profileService.recordProfileForfeit(1); profileService.recordProfileForfeit(0);
+    recordProfileGame(0, ST); void profileService.endMatch({ kind: 'forfeit', winner: 1 }); void profileService.endMatch({ kind: 'forfeit', winner: 0 });
     expect(S.stats[p.id]).toEqual(after);
     play(0, 'online');
     expect(S.stats[p.id].rewardStreak).toBe(2);
-    S.matchIdentity++; profileService.recordProfileForfeit(1); const f = structuredClone(S.stats[p.id]);
-    profileService.recordProfileForfeit(1); recordProfileGame(0, ST);
+    S.matchIdentity++; void profileService.endMatch({ kind: 'forfeit', winner: 1 }); const f = structuredClone(S.stats[p.id]);
+    void profileService.endMatch({ kind: 'forfeit', winner: 1 }); recordProfileGame(0, ST);
     expect(S.stats[p.id]).toEqual(f);
   });
 
@@ -1173,15 +1171,15 @@ describe('AFK settlement wiring', () => {
     S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing';
     S.match.stats = ST;
     expect(profileService.runningStats(mine.id)).not.toBeNull();
-    await profileService.recordProfileOnlineResult({ kind: 'scored', id: 'wiring:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    await profileService.endMatch({ kind: 'afk', outcome: { kind: 'scored', id: 'wiring:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } });
     const after = structuredClone(S.stats[mine.id]);
-    recordProfileGame(0, ST); profileService.recordProfileForfeit(1);
+    recordProfileGame(0, ST); void profileService.endMatch({ kind: 'forfeit', winner: 1 });
     expect(S.stats[mine.id]).toEqual(after);
     expect(profileService.runningStats(mine.id)).toBeNull();
     S.matchIdentity++;
-    profileService.recordProfileForfeit(0);
+    void profileService.endMatch({ kind: 'forfeit', winner: 0 });
     const forfeit = structuredClone(S.stats[mine.id]);
-    expect(await profileService.recordProfileOnlineResult({ kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(false);
+    expect(await profileService.endMatch({ kind: 'afk', outcome: { kind: 'scored', id: 'wiring:2', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } })).toBe('duplicate');
     expect(S.stats[mine.id]).toEqual(forfeit);
     S.mode = 'bot'; S.online.phase = 'idle';
   });
@@ -1349,7 +1347,7 @@ describe('quest profile lifecycle bindings', () => {
   it('pins the no-settlement rule: spectator and online forfeit results settle no quest', () => {
     make('P'); S.mode = 'bots'; recordProfileGame(0, ST);
     S.mode = 'online'; S.online.side = 0; S.matchIdentity++;
-    profileService.recordProfileForfeit(1);
+    void profileService.endMatch({ kind: 'forfeit', winner: 1 });
     expect(settleQuestMatch).not.toHaveBeenCalled();
   });
 });

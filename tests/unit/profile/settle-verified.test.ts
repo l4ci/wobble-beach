@@ -6,7 +6,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { ReplayRules } from '../../../src/sim/replay';
 
 // The server's settlement of a verified ticket result (#1343) pays what the client pays for the same end. The numbers mirror
-// the client's own AFK settlement cases (tests/unit/app/afk-settlement.test.ts): same rules, score and smashes.
+// the client's own AFK settlement cases (tests/unit/app/match-settlement.test.ts): same rules, score and smashes.
 const online: ReplayRules = { mode: 'online', turbo: false, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: false } };
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 const facts = (over: Partial<VerifiedFacts>): VerifiedFacts =>

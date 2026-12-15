@@ -156,7 +156,7 @@ export function atSetBreak(e: Pick<EarlyEnd, 'score' | 'setScores'>): boolean {
   return !!last && (e.score[0] !== 0 || e.score[1] !== 0) && last[0] === e.score[0] && last[1] === e.score[1];
 }
 
-/** One side's peer-agreed AFK or departure end, as the client's `afk-settlement` and the server's `settleVerified` know it. */
+/** One side's peer-agreed AFK or departure end, as the client's `match-settlement` and the server's `settleVerified` know it. */
 export interface EarlyEndOutcome {
   kind: 'afk' | 'departure'; name: string; side: 0 | 1; winner: 0 | 1;
   end: EarlyEnd; rules: RuleInputs; stats: MatchStats; playSeconds: number; receiptId: string;

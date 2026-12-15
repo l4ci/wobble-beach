@@ -30,7 +30,7 @@ import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
 import { afkEndView, evidenceOf } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineReach, OnlineView } from '../config/online-view';
-import type { ScoredAfk, ScoredDeparture } from './online-terminal';
+import type { OnlineEvent, ScoredDeparture } from './online-terminal';
 import { freshOnlineMatch, type AppState, type OnlineEnd, type OnlineMatchFields, type Session } from './state';
 import type { TickDeps } from './session';
 
@@ -335,14 +335,25 @@ export function departureCounts(o: Session['online'], match: MatchState, how: 'q
   return o.conn.policy.scorelessDepartureCounts && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
 }
 
+/** The departure `winner` gets when the other seat leaves now, or null when it does not count. Its id (`<seed>:departure`) is the receipt. */
+function departureOf(o: Session['online'], match: MatchState, how: 'quit' | 'silent', winner: Side): ScoredDeparture | null {
+  return departureCounts(o, match, how) ? { kind: 'departure', id: `${o.seed}:departure`, winner, evidence: evidenceOf(match) } : null;
+}
+
+/** The scored departure this side's own quit counts as (the other side wins), or null: no live match, or nothing to count yet. */
+export function quitDeparture(s: Pick<Session, 'online' | 'match'>): ScoredDeparture | null {
+  const o = s.online;
+  return isLive(o.phase) ? departureOf(o, s.match, 'quit', o.side === 0 ? 1 : 0) : null;
+}
+
 /** Departure uses the local confirmed score, never a peer's reported score or a prediction. */
 function finishDeparture(app: AppState, reason: 'left' | 'disconnected', how: 'quit' | 'silent', winner = app.session.online.side): void {
   const { online: o, match } = app.session;
   if (!isLive(o.phase)) return;
-  const evidence = evidenceOf(match);
-  if (departureCounts(o, match, how) && o.terminal.settle('departure')) {
-    o.departure = { kind: 'departure', id: `${o.seed}:departure`, winner, evidence };
-    o.departureEnd = { winner, sets: evidence.sets, score: evidence.score };
+  const departure = departureOf(o, match, how, winner as Side);
+  if (departure && o.terminal.settle('departure')) {
+    o.departure = departure;
+    o.departureEnd = { winner: departure.winner, sets: departure.evidence.sets, score: departure.evidence.score };
   }
   endOnline(o, reason);
 }
@@ -461,11 +472,8 @@ function leaveOnline(app: AppState): void {
   if (s.mode === 'online') { s.mode = o.prevMode; s.daytime = 'noon'; }   // the host's sky ends with the match: back to the menu look
 }
 
-/** What the tick hands to the rewards seam, once per match. The caller must consume the returned events: they are latched and never returned again. */
-export type OnlineEvent =
-  | { kind: 'forfeit'; winner: Side }
-  | { kind: 'afk'; outcome: ScoredAfk }
-  | { kind: 'departure'; outcome: ScoredDeparture };
+/** The tick's end events (`OnlineEvent`). The caller must consume them: they are latched and never returned again. */
+export type { OnlineEvent };
 
 /**
  * Online tick: admit at most one presentation tick; confirmation can consume up to nine stored actual pairs.

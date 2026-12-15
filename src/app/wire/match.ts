@@ -188,7 +188,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
 /** Side effects of a sim tick (logic: game/effects-bridge.ts); `hud` is the same object the renderer reads */
 function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle'>): EffectSinks {
   const { app, S, fx, fxState, hud, blobs, buzz, nameOf } = h.core.host;
-  const { recordProfileForfeit, recordProfileOnlineResult, trackOnlineStreak } = h.core.profiles;
+  const { endMatch, trackOnlineStreak } = h.core.profiles;
   const { fxRng } = h;
   return {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
@@ -197,10 +197,8 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
-    onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
+    onMatchEnd: e => { void endMatch(e); releasePointerLock(); },
     trackOnlineStreak,
-    onOnlineDeparture: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
-    onOnlineAfk: outcome => { void recordProfileOnlineResult(outcome); releasePointerLock(); },
     onGameOver: winner => h.lifecycle.ended(winner, S.mode),
     onNextSet: () => { h.seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     // The sim restarts only bot vs bot itself; the attract match (#1240) is that mode as scenery.
