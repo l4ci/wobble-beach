@@ -1,5 +1,5 @@
 import { BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
-import { bool, int, lit, nullable, obj, opt, str, type Check } from './check';
+import { bool, exact, int, lit, nullable, obj, opt, str, type Check } from './check';
 
 /**
  * The public id of an account's profile (#2325): 16 random bytes in base64url, 22 characters. It names the profile in its public
@@ -15,7 +15,7 @@ export const isPublicId: Check<string> = (v): v is string => typeof v === 'strin
  */
 export interface MatchPublicIdCheck { publicId: string }
 export interface MatchPublicIdVerdict { confirmed: boolean }
-export const isMatchPublicIdCheck: Check<MatchPublicIdCheck> = obj<MatchPublicIdCheck>({ publicId: isPublicId });
+export const isMatchPublicIdCheck: Check<MatchPublicIdCheck> = exact<MatchPublicIdCheck>({ publicId: isPublicId });
 export const isMatchPublicIdVerdict: Check<MatchPublicIdVerdict> = obj<MatchPublicIdVerdict>({ confirmed: bool });
 
 /**

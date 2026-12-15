@@ -64,13 +64,13 @@ describe('member TURN signaling', () => {
 });
 
 describe('weekly event signaling admission', () => {
-  it('ignores unrelated playlist fields on messages that do not select a playlist', () => {
+  it('refuses a playlist key on messages that do not select a playlist (#2475)', () => {
     for (const msg of [
       { t: 'join', code: 'ABCD', seat: 'mine' }, { t: 'turn', request: 1 },
       { t: 'leave' }, { t: 'match', running: false }, { t: 'event-info' },
     ]) {
       for (const playlist of [null, {}, 'unknown']) {
-        expect(parseClientMsg(JSON.stringify({ ...msg, playlist }))).toEqual(msg);
+        expect(parseClientMsg(JSON.stringify({ ...msg, playlist }))).toBeNull();
       }
     }
   });
