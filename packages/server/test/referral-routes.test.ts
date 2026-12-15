@@ -21,10 +21,13 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
-async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG) {
+// #2502: a digits-only code is the same in either case and the generator can mint one, so the wrong-case checks seed the codes.
+const seeded = () => { const codes = ['23456789', 'ABCD2345']; return (): string => codes.shift()!; };
+
+async function fixture(config: ReferralConfig = DEFAULT_REFERRAL_CONFIG, newCode?: () => string) {
   const dir = await mkdtemp(join(tmpdir(), 'wobble-referral-')); const journalPath = join(dir, 'journal'); await initializeDeletionJournal(journalPath);
   let now = Date.UTC(2026, 10, 3), tickets = 0; const links: string[] = [];
-  const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: { config } }, { economyLive: true });
+  const ledger = memoryLedgerStore(), { store, auth } = memoryWorld(() => now, ledger, { referral: { config, newCode } }, { economyLive: true });
   await store.cutover.open(now - 10_000);
   const app = await testApp({ store, deletion: { journalPath }, now: () => now,
     auth: { store: auth, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' }), mailer: { async sendLogin(_email, link) { links.push(link); } } } });
@@ -100,13 +103,16 @@ describe('1703 PUT /v4/referral/pending', () => {
     expect(r.statusCode).toBe(409); expect(r.json()).toEqual({ error: 'not-a-guest' });
   });
   it('refuses a missing or unknown device with 401 and a malformed code with 400', async () => {
-    const f = await fixture(), a = await f.inviter();
+    const f = await fixture(DEFAULT_REFERRAL_CONFIG, seeded()), a = await f.inviter(), b = await f.login('second@example.com', 'second-device');
+    const lettered = (await f.read(b.headers)).json().code as string;
+    expect([a.code, lettered]).toEqual(['23456789', 'ABCD2345']);
     expect((await f.pending(null, { code: a.code })).statusCode).toBe(401);
     expect((await f.pending('nobody', { code: a.code })).statusCode).toBe(401);
     await f.store.createDevice(hash('guest'));
-    for (const body of [{}, { code: 'abc' }, { code: a.code.toLowerCase() }, { code: 'O0000000' }, { code: 12345678 }]) {
+    for (const body of [{}, { code: 'abc' }, { code: lettered.toLowerCase() }, { code: 'O0000000' }, { code: 12345678 }]) {
       const r = await f.pending('guest', body); expect(r.statusCode, JSON.stringify(body)).toBe(400); expect(r.json()).toEqual({ error: 'invalid-referral' });
     }
+    for (const code of [a.code, lettered]) { await f.store.createDevice(hash(`guest-${code}`)); expect((await f.pending(`guest-${code}`, { code })).statusCode, code).toBe(204); }
   });
 });
 
@@ -187,8 +193,11 @@ describe('1806 GET /v4/referral/invitation/:code', () => {
     expect(r.statusCode).toBe(200); expect(r.json()).toEqual({ name: null, gold: DEFAULT_REFERRAL_CONFIG.gold });
   });
   it('answers 404 unknown-referral for an unknown, malformed or deleted inviter code', async () => {
-    const f = await fixture(), a = await f.inviter();
-    for (const code of ['ZZZZZZZZ', 'abc', a.code.toLowerCase(), 'O0000000', `${a.code}2`]) {
+    const f = await fixture(DEFAULT_REFERRAL_CONFIG, seeded()), a = await f.inviter(), b = await f.login('second@example.com', 'second-device');
+    const lettered = (await f.read(b.headers)).json().code as string;
+    expect([a.code, lettered]).toEqual(['23456789', 'ABCD2345']);
+    for (const code of [a.code, lettered]) expect((await f.invitation(code)).statusCode, code).toBe(200);
+    for (const code of ['ZZZZZZZZ', 'abc', lettered.toLowerCase(), 'O0000000', `${a.code}2`]) {
       const r = await f.invitation(code);
       expect(r.statusCode, code).toBe(404); expect(r.json()).toEqual({ error: 'unknown-referral' }); expect(r.headers['cache-control']).toBe('no-store');
     }
