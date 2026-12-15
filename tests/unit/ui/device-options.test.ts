@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviceOptions, profileDeviceOptions } from '../../../src/ui/components/device-options';
+import { deviceOptions, localCoopDeviceOptions, profileDeviceOptions } from '../../../src/ui/components/device-options';
 import { INPUT_ORDER, type InputCapabilities } from '../../../src/profile/input-selection';
 import type { Device } from '../../../src/config/types';
 
@@ -46,6 +46,20 @@ describe('device options shared by profile, tournament and match', () => {
     for (const options of choices(caps, 'wasd', 0)) {
       expect(options.find(o => o.value === 'gamepad')).toMatchObject({ disabled: true, tip: expect.any(String) });
     }
+  });
+
+  it('offers no Tilt in a tournament but keeps a saved Tilt visible and disabled (#2457)', () => {
+    const ctx = environment({ hasFine: false, hasCoarse: true, hasTilt: true }, 1);
+    expect(deviceOptions({ ...ctx, session: { mode: 'tournament', devs: ['touch', 'touch'] } }, 0).map(o => o.value)).toEqual(['gamepad', 'touch']);
+    const saved = deviceOptions({ ...ctx, session: { mode: 'tournament', devs: ['tilt', 'touch'] } }, 0);
+    expect(saved.find(o => o.value === 'tilt')).toMatchObject({ disabled: true });
+    expect(deviceOptions({ ...ctx, session: { mode: 'bot', devs: ['touch', 'arrows'] } }, 0).map(o => o.value)).toContain('tilt');
+  });
+
+  it('gives the tournament setup and pairing pickers the same rule (#2457)', () => {
+    const ctx = environment({ hasFine: false, hasCoarse: true, hasTilt: true }, 1);
+    expect(localCoopDeviceOptions(ctx, 'touch').map(o => o.value)).toEqual(['gamepad', 'touch']);
+    expect(localCoopDeviceOptions(ctx, 'tilt').map(o => [o.value, !!o.disabled])).toEqual([['gamepad', false], ['touch', false], ['tilt', true]]);
   });
 
   it('retains local co-op restrictions and the unavailable current choice', () => {

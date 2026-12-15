@@ -29,7 +29,7 @@ export const controls: LibraryCase[] = [
     ...chipMeta, ...decl('device-options'), atomLayout: 'single-sheet', title: 'Device chips · saved but unavailable',
     description: 'Production profile, match and tournament builders with a saved keyboard on a touch-only device; the profile keeps its live touch fallback. The last row shows all available inputs.',
     sources: [...chipsSource,
-      { file: 'src/ui/components/device-options.ts', symbol: 'profileDeviceOptions / deviceOptions', selector: '.chip' },
+      { file: 'src/ui/components/device-options.ts', symbol: 'profileDeviceOptions / localCoopDeviceOptions / deviceOptions', selector: '.chip' },
       { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips / deviceSelectionChips', selector: '.chip' }],
     capabilities: 'Fixture: touch-only without Gamepad API; saved WASD. The available row has every capability and one connected pad.',
     expectations: [
@@ -37,7 +37,7 @@ export const controls: LibraryCase[] = [
       { state: 'available', selector: '#device-available button:nth-child(6):not(:disabled)', text: () => t('screens.device.tilt') },
     ],
     async mount({ card, emit }) {
-      const [{ chips }, { profileDeviceOptions, deviceOptions }, { inputSelectionChips, deviceSelectionChips }] = await Promise.all([
+      const [{ chips }, { profileDeviceOptions, localCoopDeviceOptions, deviceOptions }, { inputSelectionChips, deviceSelectionChips }] = await Promise.all([
         import('../../../src/ui/components/chips'), import('../../../src/ui/components/device-options'),
         import('../../../src/ui/components/input-selection'),
       ]);
@@ -52,7 +52,7 @@ export const controls: LibraryCase[] = [
       };
       inputSelectionChips(host('profile'), ctx, ['wasd'], value => emit({ name: 'profile.inputs', value }));
       deviceSelectionChips(host('match'), ctx, deviceOptions({ ...ctx, session: { mode: 'bot', devs: ['wasd', 'arrows'] } }, 0), 'wasd', value => emit({ name: 'match.device', value }), () => true);
-      deviceSelectionChips(host('tournament'), ctx, profileDeviceOptions(ctx, 'wasd'), 'wasd', value => emit({ name: 'tournament.device', value }), () => true);
+      deviceSelectionChips(host('tournament'), ctx, localCoopDeviceOptions(ctx, 'wasd'), 'wasd', value => emit({ name: 'tournament.device', value }), () => true);
       chips(host('available'), profileDeviceOptions({ hasFine: true, hasCoarse: true, hasTilt: true,
         deviceEnv: () => ({ gamepads: 1, coarseOnly: false, shortSide: 800 }) }), 'wasd', value => emit({ name: 'available.device', value }));
     },

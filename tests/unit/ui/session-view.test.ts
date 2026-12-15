@@ -56,10 +56,12 @@ describe('SessionView over the real session', () => {
     expect(values()).not.toContain('tilt');
   });
 
-  it('the tournament offers „Neigung“, local coop does not (#132)', () => {
+  it('neither the tournament nor local coop offers „Neigung“: two people share the device (#2439, #2457)', () => {
     const { ctx } = fixture(true, true);
-    ctx.session.mode = 'tournament';
-    expect(deviceOptions(ctx as UiContext, 0).map(o => o.value)).toContain('tilt');
+    for (const mode of ['tournament', '2p'] as const) {
+      ctx.session.mode = mode;
+      expect(deviceOptions(ctx as UiContext, 0).map(o => o.value)).not.toContain('tilt');
+    }
   });
 
   it('phone (coarse pointer only, sensor): device choice visible, with touch and tilt, without desktop devices (#132)', () => {
