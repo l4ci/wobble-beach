@@ -1,8 +1,8 @@
 import { readSafeAreaInsets } from '../dom';
+import { dismissStack } from '../dismiss-stack';
 
 /** A label tooltip: it never consumes activation or makes touch focus sticky. */
 let sequence = 0;
-let closeActive: (() => void) | undefined;
 
 /**
  * `placement: 'beside'` puts the label left (else right) of the trigger, for triggers stacked in a
@@ -12,6 +12,7 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
   let panel: HTMLDivElement | undefined;
   let hovered = false, focused = false, pointerFocus = false;
   let observer: MutationObserver | undefined;
+  let leaveStack: (() => void) | null = null;
   const enabled = () => options.enabled?.() ?? true;
 
   function place(): void {
@@ -57,7 +58,7 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
     document.removeEventListener('scroll', hide, true);
     window.visualViewport?.removeEventListener('resize', place);
     window.visualViewport?.removeEventListener('scroll', hide);
-    if (closeActive === hide) closeActive = undefined;
+    leaveStack?.(); leaveStack = null;
   }
   function describe(): void {
     if (!panel || panel.hidden) return;
@@ -75,7 +76,8 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
   }
   function show(): void {
     if (!enabled() || !trigger.getClientRects().length) return;
-    if (closeActive !== hide) closeActive?.();
+    // One label at a time: the push hides another open label. The label never uses up a Back: Back hides it and goes on.
+    leaveStack ??= dismissStack.push({ kind: 'icon-tooltip', close: () => { hide(); return false; } });
     if (!panel) {
       panel = document.createElement('div');
       panel.id = `icon-tooltip-${++sequence}`;
@@ -89,7 +91,7 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
     const wasHidden = panel.hidden;
     panel.textContent = options.text(); panel.hidden = false;
     describe();
-    closeActive = hide; place();
+    place();
     if (wasHidden && !panel.hidden) {
       observer ??= new MutationObserver(refresh);
       observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'aria-label', 'aria-disabled'] });
