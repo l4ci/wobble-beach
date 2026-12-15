@@ -4,7 +4,7 @@ import type { Identity } from './identity';
 export const IDENTITY_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
 
 export interface IdentityRetryDeps {
-  identity: Pick<Identity, 'view' | 'refresh'>;
+  identity: Pick<Identity, 'view' | 'refresh' | 'onChange'>;
   now(): number;
   /** Runs `fn` once after `ms`; returns its cancel. */
   schedule(ms: number, fn: () => void): () => void;
@@ -12,34 +12,49 @@ export interface IdentityRetryDeps {
   wake(fn: () => void): () => void;
 }
 
-/** No answer from the server about the session: rate limit, server unavailable, network error or the deadline. */
-const failed = (identity: IdentityRetryDeps['identity']): boolean => {
-  const s = identity.view.status;
-  return s === 'error' || s === 'unavailable' || s === 'rate-limited';
-};
+/**
+ * No answer from the server about the session: rate limit, server unavailable, network error or the deadline. A 410 this
+ * device did not apply (`cloudGone`) is an answer: asking again gets 410 again.
+ */
+const failed = (v: IdentityRetryDeps['identity']['view']): boolean =>
+  !v.cloudGone && (v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited');
 
 /**
  * After a boot read of the identity that got no answer (#2520), reads it again by itself: with backoff, never before the
  * server's `Retry-After`, and at once when the browser goes online or the page becomes visible. A refused read charges no
- * budget on the server, so a retry after `Retry-After` starts in a fresh window. Ends at the first answer: a session runs
- * the normal identity change (the failed reads before it announced nothing), a 401 the usual sign-out.
+ * budget on the server, so a retry after `Retry-After` starts in a fresh window. Ends at the first answer, its own or one
+ * another path got (a refresh from the account screen, a sign-in): a session runs the normal identity change (the failed
+ * reads before it announced nothing), a 401 the usual sign-out. Never two reads at once: a wake, the timer or another
+ * path's read in flight leave one request.
  */
 export function retryIdentity(d: IdentityRetryDeps): void {
-  if (!failed(d.identity)) return;
-  let step = 0, notBefore = 0, running = false, cancel: (() => void) | null = null;
+  const { identity } = d;
+  if (!failed(identity.view)) return;
+  let step = 0, notBefore = 0, running = false, done = false, cancel: (() => void) | null = null;
   function arm(): void {
-    const v = d.identity.view;
+    const v = identity.view;
     const retryAfter = v.status === 'rate-limited' ? v.retryAfterMs ?? 0 : 0;
     notBefore = d.now() + retryAfter;
-    cancel = d.schedule(Math.max(retryAfter, IDENTITY_RETRY_MS[Math.min(step++, IDENTITY_RETRY_MS.length - 1)]!), () => { cancel = null; void attempt(); });
+    cancel = d.schedule(Math.max(retryAfter, IDENTITY_RETRY_MS[Math.min(step++, IDENTITY_RETRY_MS.length - 1)]!), () => { cancel = null; void attempt(true); });
   }
-  async function attempt(): Promise<void> {
-    if (running || d.now() < notBefore) return;
+  function stop(): void { done = true; cancel?.(); cancel = null; stopWake(); stopWatch(); }
+  /** After a read, ours or another path's: still no answer keeps (or sets again) one timer; an answer ends the retry. */
+  function settle(): void {
+    if (done) return;
+    if (!failed(identity.view)) stop();
+    else if (!cancel) arm();
+  }
+  // The timer waited at least the Retry-After, so only a wake checks `notBefore`: a timer that fires a little early (or a
+  // clock that stepped back) still reads, instead of leaving no timer at all.
+  async function attempt(timer: boolean): Promise<void> {
+    if (done || running || identity.view.busy || (!timer && d.now() < notBefore)) return;
     cancel?.(); cancel = null; running = true;
-    try { await d.identity.refresh(); } finally { running = false; }
-    if (failed(d.identity)) arm(); else stopWake();
+    try { await identity.refresh(); } finally { running = false; }
+    settle();
   }
-  const stopWake = d.wake(() => { void attempt(); });
+  const stopWake = d.wake(() => { void attempt(false); });
+  // Another path's read: settle once it is over (ours settles in `attempt`).
+  const stopWatch = identity.onChange(() => { if (!running && !identity.view.busy) settle(); });
   arm();
 }
 

@@ -1,4 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
+/** A reply the test sends when it chooses: a request in flight. */
+function gate() {
+  let open!: (r: AccountReply) => void;
+  const reply = new Promise<AccountReply>(res => { open = res; });
+  return { reply, open };
+}
 import type { AccountReply } from '../../../src/app/account-request';
 import { createIdentity, type IdentitySnapshot } from '../../../src/app/identity';
 import { IDENTITY_RETRY_MS, retryIdentity } from '../../../src/app/identity-retry';
@@ -16,6 +23,11 @@ function clock() {
     now: () => t,
     schedule(ms: number, fn: () => void) { const e = { at: t + ms, fn }; timers.add(e); return () => { timers.delete(e); }; },
     waits: () => [...timers].map(e => e.at - t),
+    /** Fires the next timer `early` ms before its time, as a browser timer or a clock step back can. */
+    fireEarly(early: number) {
+      const next = [...timers].sort((a, b) => a.at - b.at)[0]!;
+      timers.delete(next); t = next.at - early; next.fn();
+    },
     async advance(ms: number) {
       const end = t + ms;
       for (;;) {
@@ -30,7 +42,7 @@ function clock() {
 }
 
 /** A real identity on the in-memory adapter: the boot read answers `boot`, later reads answer from `then`. */
-async function boot(first: AccountReply, then: AccountReply[]) {
+async function boot(first: AccountReply, then: (AccountReply | Promise<AccountReply>)[]) {
   const answers = [first, ...then];
   const mem = memoryAccount(() => answers.shift() ?? replyOf(200, SESSION));
   const identity = createIdentity({ requests: mem.for, cloud: null });
@@ -41,7 +53,7 @@ async function boot(first: AccountReply, then: AccountReply[]) {
   let wake: (() => void) | null = null;
   retryIdentity({ identity, now: c.now, schedule: c.schedule, wake: fn => { wake = fn; return () => { wake = null; }; } });
   const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-  return { identity, mem, seen, c, wake: async () => { wake?.(); await flush(); }, woken: () => wake !== null };
+  return { identity, mem, seen, c, flush, wake: async () => { wake?.(); await flush(); }, wakeNow: () => { wake?.(); }, woken: () => wake !== null };
 }
 
 describe('identity retry after a failed boot read (#2520)', () => {
@@ -127,5 +139,98 @@ describe('identity retry after a failed boot read (#2520)', () => {
     const b = await boot(replyOf(200, SESSION), []);
     expect(b.c.waits()).toEqual([]);
     expect(b.woken()).toBe(false);
+  });
+
+  it('a 429 timer that fires early still reads (the Retry-After was waited), and a failed read arms the next timer', async () => {
+    const b = await boot(replyOf(429, {}, 60_000), [replyOf(503), replyOf(200, SESSION)]);
+    b.c.fireEarly(1);
+    await b.flush();
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.identity.view.status).toBe('unavailable');
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[1]]);
+    await b.c.advance(IDENTITY_RETRY_MS[1]);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+  });
+
+  it('another path that gets the session first (account screen refresh) ends the retry: no extra read, no wake listener', async () => {
+    const b = await boot(replyOf(503), [replyOf(200, SESSION)]);
+    await b.identity.refresh();
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+    await b.c.advance(10 * 60_000);
+    await b.wake();
+    expect(b.mem.requests).toHaveLength(2);
+  });
+
+  it('another path that gets a 401 first ends the retry as a sign-out', async () => {
+    const b = await boot(replyOf(429, {}, 60_000), [replyOf(401)]);
+    await b.identity.refresh();
+    expect(b.seen).toEqual([null]);
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+  });
+
+  it('another path\'s failed read keeps one timer', async () => {
+    const b = await boot(replyOf(503), [replyOf(503)]);
+    await b.identity.refresh();
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[0]]);
+  });
+
+  it('a 410 this device did not apply is an answer: no retry at boot', async () => {
+    const b = await boot(replyOf(410), []);
+    expect(b.identity.view).toMatchObject({ status: 'error', cloudGone: true });
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+  });
+
+  it('a 410 on a retry ends the retry', async () => {
+    const b = await boot(replyOf(503), [replyOf(410)]);
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+  });
+
+  it('race: the timer and a wake at the same moment send one read and run one identity change', async () => {
+    const b = await boot(replyOf(503), [replyOf(200, SESSION)]);
+    b.c.fireEarly(0);
+    b.wakeNow();
+    await b.flush();
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+    expect(b.c.waits()).toEqual([]);
+  });
+
+  it('race: a manual refresh while a retry read is in flight sends nothing more and the change runs once', async () => {
+    const g = gate();
+    const b = await boot(replyOf(503), [g.reply]);
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(2);
+    const manual = b.identity.refresh();
+    b.wakeNow();
+    g.open(replyOf(200, SESSION));
+    await manual; await b.flush();
+    expect(b.mem.requests).toHaveLength(2);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+    expect(b.c.waits()).toEqual([]);
+    expect(b.woken()).toBe(false);
+  });
+
+  it('race: the timer during a manual refresh in flight sends nothing more; a failed manual read arms the next timer', async () => {
+    const g = gate();
+    const b = await boot(replyOf(503), [g.reply, replyOf(200, SESSION)]);
+    const manual = b.identity.refresh();
+    expect(b.mem.requests).toHaveLength(2);
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(2);
+    g.open(replyOf(503));
+    await manual; await b.flush();
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[1]]);
+    await b.c.advance(IDENTITY_RETRY_MS[1]);
+    expect(b.mem.requests).toHaveLength(3);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
   });
 });
