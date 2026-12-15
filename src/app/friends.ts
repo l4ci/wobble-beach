@@ -71,7 +71,12 @@ export function createFriends(deps: FriendsDeps): FriendsService {
         const res = await api.send(ROUTES.friendsRead);
         if (gen !== generation) return;
         lastRead = deps.now();
-        if (res.kind === 'ok' && ROUTES.friendsRead.res(res.body)) set('ready', res.body);
+        if (res.kind === 'ok' && ROUTES.friendsRead.res(res.body)) {
+          // A friend who left the list keeps no state: a later re-friend must not show a stale one (#2327).
+          const ids = new Set(res.body.friends.map(f => f.publicId));
+          if (Object.keys(presence).some(id => !ids.has(id))) presence = Object.fromEntries(Object.entries(presence).filter(([id]) => ids.has(id)));
+          set('ready', res.body);
+        }
         else if (!background || reply === null) set('error', reply);
       } catch {
         if (gen === generation && (!background || reply === null)) set('error', reply);

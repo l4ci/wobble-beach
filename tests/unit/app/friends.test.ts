@@ -43,6 +43,18 @@ describe('2327 friends presence', () => {
     s.signOut();
     expect(s.svc.online()).toBe(0);
   });
+  it('B5 a friend who left the list loses its state, so a re-friend shows no stale online', async () => {
+    let answer: FriendsReply = REPLY;
+    const s = setup(() => reply(200, answer));
+    await s.svc.refresh();
+    s.svc.setPresence(ID, 'online');
+    answer = { ...REPLY, friends: [] };
+    await s.svc.refresh();
+    expect(s.svc.view().presence).toEqual({});
+    answer = REPLY;
+    await s.svc.refresh();
+    expect(s.svc.online()).toBe(0);
+  });
   it('the status switch is PUT /account/presence/settings', async () => {
     const s = setup(r => r.method === 'PUT' ? { kind: 'ok', status: 204, body: undefined } : reply(200, REPLY));
     expect(await s.svc.setShowStatus(false)).toEqual({ ok: true, result: 'done' });
