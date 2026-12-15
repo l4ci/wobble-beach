@@ -9,6 +9,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { ReplayStore } from '../../../src/storage/replay-store';
 import { ReplayService } from '../../../src/app/replay-service';
 import type { AppCore } from '../../../src/app/core';
+import type { Profile } from '../../../src/config/types';
+import { openClaimCount } from '../../../src/profile/achievements';
+import { newProfileStats } from '../../../src/profile/model';
 
 // Host is the browser boundary: real state and replay service, no account cloud. The account, admin and replay services stay real.
 const values = new Map<string, string>();
@@ -150,4 +153,68 @@ it('repaints visible account surfaces on connectivity and career confirmation', 
   inventory.el.hidden = true;
   listeners.get('offline')!();
   expect(inventory.render).toHaveBeenCalledOnce();
+});
+
+it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the session, the menu and the server claim state follow without a reload', async () => {
+  vi.useFakeTimers();
+  vi.stubEnv('VITE_API_ORIGIN', '/api');
+  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('history', { state: null, replaceState() {} });
+  vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+  const stored = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => { stored.set(k, v); }, removeItem: (k: string) => { stored.delete(k); } });
+  const session = { accountId: 'player', isAdmin: false, csrfToken: 'csrf' };
+  let reads = 0;
+  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+  const fetch = vi.fn<typeof globalThis.fetch>(async url => {
+    const path = new URL(String(url), 'https://game.test').pathname;
+    if (path === '/api/account') return ++reads === 1 ? json({ error: 'rate-limit' }, 429, { 'Retry-After': '60' }) : json(session);
+    if (path === '/api/account/economy/p1') return json({ live: true, gold: 500, xp: 0, owned: [], revision: 3 });
+    if (path === '/api/account/achievements/p1') return json({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
+    return json({ error: 'not-found' }, 404);
+  });
+  vi.stubGlobal('fetch', fetch);
+  const S = createAppState({ createFxState, rng: seededRng(1) }).session;
+  const stats = { ...newProfileStats(), games: 50 };
+  S.profile = { id: 'p1', name: 'P1', inventory: [] } as unknown as Profile; S.profiles = [S.profile];
+  // The device's account root holds an account scope: the save of an account that has not answered yet.
+  const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => {}) };
+  const profiles = { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(), announceBookedRarities: vi.fn() };
+  const quests = { quests: { serverChanged: vi.fn() } };
+  const scopedCore = { ...core, profiles, quests, host: { ...core.host, S, accountCloud } } as unknown as AppCore;
+  const renderMenu = vi.fn();
+  const profileScreens = {
+    career: { el: { hidden: true }, render() {} },
+    profileScreen: { renderAccount() {}, renderBoard() {}, renderHead() {}, renderInvite() {}, reopen() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
+    leaderboardScreen: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {} }, replays: { el: { hidden: true }, render() {} },
+    saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
+    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+  };
+  const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
+  await startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
+  // The menu badge's reading (main-menu.ts renderAchClaims): undefined tiers count locally, null waits for the server.
+  const claimable = () => { const reply = group.achievementRewards!.tiers('p1'); return openClaimCount(stats, undefined, reply === undefined ? undefined : reply?.tiers ?? null); };
+  // Before the retry: no session (no checkmark, no Friends tile: both read the session), and nothing claimable or payable here.
+  expect(group.identity.view).toMatchObject({ status: 'rate-limited', session: null });
+  expect(group.economy!.mode('p1')).toBe('offline');
+  expect(claimable()).toBe(0);
+  expect(accountCloud.connect).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(59_000);
+  expect(reads).toBe(1);
+  const rendersBefore = renderMenu.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(1_000);
+  await group.identity.settled();
+  // After it: the normal identity change ran (session, menu, cloud) and the server's economy and claim tiers are read.
+  expect(reads).toBe(2);
+  expect(group.identity.view.session).toMatchObject({ accountId: 'player' });
+  expect(renderMenu.mock.calls.length).toBeGreaterThan(rendersBefore);
+  expect(accountCloud.connect).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'player' }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(group.economy!.mode('p1')).toBe('live');
+  group.achievementRewards!.load('p1');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
+  // The server allows tier 1 of `games`, which the profile reached: one claim, booked by the server.
+  expect(claimable()).toBe(1);
 });

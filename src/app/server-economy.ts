@@ -12,6 +12,8 @@ export interface ServerEconomyDeps {
   newRequestId(): string;
   client: Pick<TicketClient, 'submit' | 'status'>;
   session(): { accountId: string; csrfToken: string } | null;
+  /** The device holds an account's save (#2520); see `EconomyDeps.accountBound`. */
+  accountBound?(): boolean;
   now(): number;
   schedule(ms: number, fn: () => void): void;
   /** The cached numbers changed: screens that show them re-render. */
@@ -45,7 +47,7 @@ export function createServerEconomy(d: ServerEconomyDeps): { economy: EconomySer
     }
   }
   const economy = createEconomyService({
-    kv: d.kv, api: d.api, online: d.online, newRequestId: d.newRequestId, session: d.session,
+    kv: d.kv, api: d.api, online: d.online, newRequestId: d.newRequestId, session: d.session, accountBound: d.accountBound,
     changed: () => { d.changed(); announceConfirmed(); }, schedule: d.schedule,
     pending: profileId => queue?.pending(profileId) ?? 0,
   });

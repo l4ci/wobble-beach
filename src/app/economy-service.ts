@@ -25,7 +25,10 @@ export interface EconomyService {
    * nothing locally until a read answers. Never true for a guest.
    */
   guarded(profileId: string): boolean;
-  /** An account is signed in on this device, whatever its economy answered: rewards only the server books are never paid here (#1725). */
+  /**
+   * An account is signed in on this device, whatever its economy answered, or its save is here with the session not confirmed
+   * (#2520): rewards only the server books are never paid here (#1725).
+   */
   signedIn(): boolean;
   shown(profileId: string): EconomyShown | null;
   /** Reads the route and updates the cache. Never rejects. */
@@ -76,6 +79,8 @@ export interface EconomyDeps {
   now?(): number;
   zone?(): string;
   session(): { accountId: string; csrfToken: string } | null;
+  /** The device's account root holds an account scope (#2520): a save of an account, whether or not a session is confirmed. */
+  accountBound?(): boolean;
   /** The cache changed: screens that show a number re-render. */
   changed(): void;
   /** Gold estimate of the results of this profile that wait for the server. */
@@ -114,6 +119,11 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     return session !== null && !unreadable && !(session.accountId in readEconomyCache(deps.kv).accounts);
   };
   const offline = (): boolean => !deps.online() || failedNetwork;
+  /**
+   * A device holding an account's save whose session is not confirmed (#2520: the boot read got no answer). The server may own
+   * the numbers, so this device pays, claims and sells nothing (`offline`) until the identity answers. Never true for a guest.
+   */
+  const unconfirmed = (): boolean => deps.session() === null && deps.accountBound?.() === true;
   // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
   let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
   function armRetry(): void {
@@ -194,7 +204,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     view,
     live: profileId => view(profileId) !== null,
     guarded: profileId => view(profileId) !== null || waiting(),
-    signedIn: () => deps.session() !== null,
+    signedIn: () => deps.session() !== null || unconfirmed(),
     shown(profileId) {
       const v = view(profileId);
       return v ? { gold: v.gold, xp: v.xp, pending: deps.pending(profileId) } : null;
@@ -203,7 +213,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     visit: visits.visit,
     offline,
-    mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() ? 'offline' : 'local'),
+    mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() || unconfirmed() ? 'offline' : 'local'),
     quests(profileId) {
       if (service.mode(profileId) === 'local') return undefined;
       const v = view(profileId);
