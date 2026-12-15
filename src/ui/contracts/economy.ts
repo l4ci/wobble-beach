@@ -12,6 +12,11 @@ export interface EconomyPorts {
    * mode it stays false while the first economy read of a signed-in account is merely pending. Absent: an `offline` mode counts.
    */
   offline?(): boolean;
+  /**
+   * This device holds an account's save and its session is not confirmed yet (#2520: the boot read got no answer). The
+   * server may own the numbers and nothing is paid here, so the offline indicator shows. Absent: false.
+   */
+  unconfirmed?(): boolean;
   /** A shop or claim command of the profile is on its way. */
   busy?(profileId: string): boolean;
 }
