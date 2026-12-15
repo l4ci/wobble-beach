@@ -27,8 +27,11 @@ export interface SeatResult { p: Profile; side: Side; input: SettleInput }
 export interface Booked {
   views: readonly [GameAwardView | null, GameAwardView | null];
   saved: Promise<boolean>;
-  /** Shows the result: the end cards (`lastAwards`, not for a forfeit, which pays none), the unlock toasts, the profile button. */
-  publish(): void;
+  /**
+   * Shows the result: the end cards (`lastAwards`, not for a forfeit, which pays none), the unlock toasts, the profile button.
+   * `cards: false` keeps the end cards of a newer match on screen and shows only the toasts and the profile button.
+   */
+  publish(opts?: { cards?: boolean }): void;
 }
 
 export interface SettlementDeps {
@@ -91,8 +94,8 @@ export function createSettlement(d: SettlementDeps) {
     return {
       views,
       saved: Promise.all(writes).then(rs => rs.every(r => r.ok)),
-      publish() {
-        if (!forfeit) S.lastAwards = [...views];   // new tuple per result: the game-over overlay builds the cards only for a new reference
+      publish(opts) {
+        if (!forfeit && opts?.cards !== false) S.lastAwards = [...views];   // new tuple per result: the game-over overlay builds the cards only for a new reference
         for (const { p, unlocks, rarities } of settled) {
           d.announceUnlocks(p.id, unlocks);
           d.announceRaritiesOpened?.(p.id, rarities);

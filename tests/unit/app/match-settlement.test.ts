@@ -318,8 +318,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(announceUnlocks).not.toHaveBeenCalled();
     expect(refreshProfileButton).not.toHaveBeenCalled();
     expect((await repo.loadStats(mine.id)).afkReceipts).toBeUndefined();
-    S.matchIdentity++;
-    await settlement.end(endOf(outcome()));   // a redelivery must not apply it again either
+    expect(await settlement.end(endOf(outcome()))).toBe('duplicate');   // a redelivery must not apply it again either
     await vi.advanceTimersByTimeAsync(1999);
     expect(save).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -332,7 +331,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(save).toHaveBeenCalledTimes(2);
     expect(announceUnlocks).toHaveBeenCalledTimes(1);
     expect(refreshProfileButton).toHaveBeenCalledTimes(1);
-    expect(reportSave).toHaveBeenCalledTimes(2);
+    expect(reportSave).toHaveBeenCalledTimes(1);   // the retry reports nothing more
   });
 
   it('AC-2 keeps retrying through a long storage outage and shows the end card once the write lands', async () => {
@@ -562,5 +561,42 @@ describe('AC-1 every match end writes the stats document exactly once', () => {
       expect(await settlement.leaving()).toBe('not-counted');
       expect(save).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('retry bounds of an unlimited retry', () => {
+  const afk = (id: string): MatchEnd => ({ kind: 'afk', outcome: { kind: 'scored', id, winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } });
+
+  it('a late write keeps the end cards of the newer match and still shows the toasts', async () => {
+    const { S, repo, settlement, announceUnlocks } = fixture();
+    vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    expect(await settlement.end(afk('a:1'))).toBe('retrying');
+    S.matchIdentity++;   // match B starts
+    const cardsOfB = [null, null] as typeof S.lastAwards;
+    S.lastAwards = cardsOfB;
+    await vi.advanceTimersByTimeAsync(2000);   // A's write lands
+    expect(S.lastAwards).toBe(cardsOfB);
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed save once per match end, not once per retry', async () => {
+    const { repo, settlement, reportSave } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000);   // three failed retries
+    expect(save).toHaveBeenCalledTimes(4);
+    expect(reportSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a document once per retry tick for every end that waits on it', async () => {
+    const { S, repo, settlement, announceUnlocks } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' }).mockResolvedValueOnce({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    S.matchIdentity++;
+    await settlement.end(afk('b:1'));
+    expect(save).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);   // one retry tick
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(announceUnlocks).toHaveBeenCalledTimes(2);
   });
 });

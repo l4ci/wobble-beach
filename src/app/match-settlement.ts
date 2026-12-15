@@ -120,22 +120,30 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   }
 
   // ---------- Write and retry ----------
-  /** A settled result whose stats write failed: its documents stay in memory with the credit (and receipt). */
-  interface Pending { ids: readonly string[]; publish: (() => void) | null }
+  /**
+   * A settled result whose stats write failed: its documents stay in memory with the credit (and receipt). `identity` is the
+   * match it settled; `publish` (AFK and departure only) shows it once written, the end cards only while that match is current.
+   */
+  interface Pending { ids: readonly string[]; identity: number; publish: ((cards: boolean) => void) | null }
   let pending: Pending[] = [], retryTimer: (() => void) | null = null, retryMs = RETRY_MIN_MS;
   function armRetry(): void {
     if (retryTimer || !pending.length) return;
     retryTimer = deps.schedule(retryMs, () => { retryTimer = null; void retryPending(); });
     retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
   }
-  /** Writes each pending document once more (the same object, never a second credit); publishes what landed. */
+  /**
+   * Writes each pending document once more, once per tick however many ends wait on it (the same object, never a second
+   * credit); then publishes every end whose documents all landed. The failure was reported with the end's first write, so a
+   * retry reports nothing: one save-failed toast per match end, not one per retry.
+   */
   async function retryPending(): Promise<void> {
-    const batch = pending; pending = [];
+    const batch = pending.map(p => ({ ...p, ids: p.ids.filter(id => S.stats[id]) }))   // a removed document has nothing left to write
+      .filter(p => p.ids.length);
+    pending = [];
+    const ids = [...new Set(batch.flatMap(p => p.ids))];
+    const written = new Map(await Promise.all(ids.map(async id => [id, (await repo.saveStats(id, S.stats[id]!)).ok] as const)));
     for (const pend of batch) {
-      const ids = pend.ids.filter(id => S.stats[id]);   // a removed document has nothing left to write
-      if (!ids.length) continue;
-      const results = await Promise.all(ids.map(id => { const saved = repo.saveStats(id, S.stats[id]!); deps.reportSave(saved); return saved; }));
-      if (results.every(r => r.ok)) pend.publish?.(); else pending.push(pend);
+      if (pend.ids.every(id => written.get(id))) pend.publish?.(pend.identity === S.matchIdentity); else pending.push(pend);
     }
     if (pending.length) armRetry(); else retryMs = RETRY_MIN_MS;
   }
@@ -144,12 +152,13 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   async function end(e: MatchEnd): Promise<SettleOutcome> {
     const seats = admit(e);
     if (typeof seats === 'string') return seats;
-    const booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
+    const identity = S.matchIdentity, booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
     const early = e.kind === 'afk' || e.kind === 'departure';
     if (!early) booked.publish();
     if (e.kind === 'played') deps.afterPlayed(e.winner, e.stats);
-    if (await booked.saved) { if (early) booked.publish(); return 'settled'; }
-    pending.push({ ids: seats.map(s => s.p.id), publish: early ? booked.publish : null });
+    const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
+    if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
+    pending.push({ ids: seats.map(s => s.p.id), identity, publish });
     armRetry();
     return 'retrying';
   }
