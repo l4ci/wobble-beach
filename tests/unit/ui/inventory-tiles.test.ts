@@ -622,32 +622,11 @@ it.each([
   expect(buySet).not.toHaveBeenCalled();
 });
 
-it('Sets hides an entirely unowned seasonal set outside its season (#2296 relay2)', () => {
+it.each([[[]], [['santabeard']]])('Sets hides a seasonal set outside its season unless complete, owned parts %j (#2344)', owned => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
-  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, { sets: { list: [santa], buySet: vi.fn(), equipSet() {} } });
+  const m = mount({ color: 'Orange', inventory: ['bumps', ...owned] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [santa], buySet: vi.fn(), equipSet() {} } });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).not.toContain('data-set="santa"');
-});
-
-it('Sets keeps a part-owned seasonal card outside its season without price or Buy (#2296 relay2)', () => {
-  const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
-  const buySet = vi.fn(() => true);
-  const m = mount({ color: 'Orange', inventory: ['bumps', 'santabeard'] }, null, { mode: 'live', gold: 10000 }, {
-    sets: { list: [santa], buySet, equipSet() {} },
-  });
-  m.screen.show({ tab: 'sets' });
-  expect(m.grid.innerHTML).toContain('data-set="santa"');
-  expect(m.grid.innerHTML).toContain('<div class="inv-main">');
-  expect(m.grid.innerHTML).not.toContain('<button ');
-  expect(m.grid.innerHTML).not.toContain('tabindex="0"');
-  expect(m.grid.innerHTML).not.toContain('data-buy-set');
-  expect(m.grid.innerHTML).not.toContain(`aria-label="${t('screens.shop.buy')}`);
-  expect(m.grid.innerHTML).not.toContain('inv-set-prices');
-  expect(m.grid.innerHTML).not.toContain('Gold');
-  m.tapSet('santa');
-  expect(m.bar().label).toBeNull();
-  m.buy();
-  expect(buySet).not.toHaveBeenCalled();
 });
 
 it('Sets keeps a complete seasonal set wearable outside its season, without a price (#2296 relay2)', () => {

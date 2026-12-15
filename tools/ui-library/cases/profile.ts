@@ -724,9 +724,9 @@ const wardrobeSetCases: LibraryCase[] = [
   },
   {
     ...invMeta, ...decl('wardrobe-sets-owned-out-of-season'), title: 'Wardrobe · Sets · owned outside their season',
-    description: `A partly owned Santa set remains visible outside Winter, without price or Buy; the complete Elf set can still be worn. Other unowned seasonal sets stay hidden. ${NOTE}`,
+    description: `Outside Winter only a complete seasonal set is a set (#2344): the complete Elf set can still be worn, the partly owned Santa set is hidden (its owned beard stays a single item), and unowned seasonal sets stay hidden. ${NOTE}`,
     expectations: [
-      { state: 'partial-retained', selector: invSet('santa', ':not(.complete)'), absent: `${invSet('santa')} button, ${invSet('santa')} .inv-set-prices` },
+      { state: 'partial-hidden', selector: invSet('elf'), absent: invSet('santa') },
       { state: 'unowned-hidden', selector: invSet('chef'), absent: invSet('snowman') },
       { state: 'complete-wear', selector: invSet('elf', ' [data-wear-set="elf"]') },
       { state: 'complete-worn', selector: invSet('elf', '.on'), act: () => click('[data-wear-set="elf"]') },

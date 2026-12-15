@@ -119,15 +119,13 @@ test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop
 });
 
 
-test('out-of-season partly owned sets stay visible without a price or Buy action @desktop', async ({ page }) => {
+test('out-of-season partly owned sets are hidden, the owned part stays a single item @desktop', async ({ page }) => {
   await boot(page, NOVEMBER, { gold: 1000, owned: ['santahat'] });
   await page.locator('#m-inv1').click();
   await page.locator('#inv-cats [data-chip="sets"]').click();
-  const card = page.locator('#inv-grid .inv-set[data-set="santa"]');
-  await expect(card).toBeVisible();
-  await expect(card.locator('.inv-main')).toHaveCount(1);
-  await expect(card.locator('button, [data-buy-set], .inv-set-prices')).toHaveCount(0);
-  await expect(card).not.toContainText(/Gold|Kaufen/);
-  await expect(page.locator('#inv-foot')).toBeHidden();
+  await expect(page.locator('#inv-grid .inv-set').first()).toBeVisible();
+  await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveCount(0);
+  await page.locator('#inv-cats [data-chip="head-top"]').click();
+  await expect(page.locator('#inv-grid .inv-tile:not(.locked) [data-part="santahat"]')).toBeVisible();
   expect(await storedGold(page)).toBe(1000);
 });

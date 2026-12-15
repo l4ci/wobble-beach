@@ -70,7 +70,7 @@ export const caseDecls = [
   ...['wardrobe-set-bar-some-owned', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending'].map(id => kase(id, 'set-selected')),
   kase('wardrobe-sets-incomplete', 'set-selected', 'positive-card', 'positive-bar'),
   kase('wardrobe-all-owned', 'owned-kept', 'all-set-cards'),
-  kase('wardrobe-sets-owned-out-of-season', 'partial-retained', 'unowned-hidden', 'complete-wear', 'complete-worn'),
+  kase('wardrobe-sets-owned-out-of-season', 'partial-hidden', 'unowned-hidden', 'complete-wear', 'complete-worn'),
   kase('wardrobe-sets-zero-saving', 'zero-card', 'zero-bar'),
   kase('wardrobe-no-new', 'no-new'),
   kase('wardrobe-no-new-season', 'no-new')

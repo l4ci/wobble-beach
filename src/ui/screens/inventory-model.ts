@@ -114,12 +114,15 @@ export function inventoryPreviewSkin(skin: SkinRef, preview: string | null): Ski
   return preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
 }
 
-/** Permanent sets, active seasonal sets and sets with any owned member, in catalogue order. */
+/**
+ * Permanent sets, active seasonal sets and complete out-of-season sets, in catalogue order (#2344): out of season, a set
+ * whose parts are only partly owned is not a set; its owned parts stay in the item tabs.
+ */
 export function wardrobeSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], seasons: readonly SeasonId[] = [], shown: ReadonlySet<Rarity> = new Set(Object.keys(RARITIES) as Rarity[])): WardrobeSet[] {
   return sets.map(set => setOffer(p.inventory, set, seasons)).filter(o => {
     const season = setSeason(o.set);
     const gate = setGateLevel(o.set);
-    return (!season || seasons.includes(season) || o.owned.length > 0) && (o.owned.length > 0 || gate === null || o.set.items.some(id => gateLevelOf(id) === gate && shown.has(rarityOf(id)!)));
+    return (!season || seasons.includes(season) || o.complete) &&(o.owned.length > 0 || gate === null || o.set.items.some(id => gateLevelOf(id) === gate && shown.has(rarityOf(id)!)));
   }).map(o => {
     const parts = o.set.items.map(id => {
       return { id, owned: o.owned.includes(id), worn: wearsSaved(p, id) };
