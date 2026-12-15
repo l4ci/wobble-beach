@@ -26,6 +26,15 @@ export interface FriendsStore {
   remove(accountId: string, publicId: string): Promise<'ok' | FriendError>;
   /** The 'Allow friend requests' switch; a board entry row may exist before the first publish. */
   setAllowRequests(accountId: string, allow: boolean, now: number): Promise<void>;
+  /** The 'Show my status to friends' switch (#2327), on by default; a board entry row may exist before the first publish. */
+  setShowStatus(accountId: string, show: boolean, now: number): Promise<void>;
+  /**
+   * What the presence socket of `accountId` needs (#2327): its public id, its friends (account ids) and its switch. Null for an
+   * account without a published, live entry: it has no presence (guests never reach here).
+   */
+  presence(accountId: string): Promise<{ publicId: string; friends: string[]; showStatus: boolean } | null>;
+  /** The account ids of every friend of `accountId`, whatever its or their entries (#2327: presence after a friendship ended). */
+  friendIds(accountId: string): Promise<string[]>;
   /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
   relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
 }
@@ -91,6 +100,8 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
   const requests = new Map<string, Request>();
   /** Accounts that switched requests off; absent is on. */
   const noRequests = new Set<string>();
+  /** Accounts that hide their status (#2327); absent is shown. */
+  const hiddenStatus = new Set<string>();
   const pairKey = (a: string, b: string) => a < b ? `${a}\0${b}` : `${b}\0${a}`;
   const reqKey = (sender: string, receiver: string) => `${sender}\0${receiver}`;
   const entryOf = (accountId: string) => { for (const [id, entry, , publicId] of source.entries()) if (id === accountId) return { entry, publicId }; return null; };
@@ -122,7 +133,7 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
         .filter(p => p !== null).sort(byName);
       const incoming = [...requests].filter(([k, r]) => r.state === 'open' && k.endsWith(`\0${accountId}`)).map(([k, r]): [string, number] => [k.split('\0')[0]!, r.at]);
       const outgoing = outgoingOf(accountId).map(([k, r]): [string, number] => [k.split('\0')[1]!, r.at]);
-      return { friends, incoming: (await rows(incoming)).slice(0, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId) };
+      return { friends, incoming: (await rows(incoming)).slice(0, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId), showStatus: !hiddenStatus.has(accountId) };
     },
     async send(actor, publicId, now) {
       const target = byPublicId(publicId);
@@ -164,6 +175,13 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       return 'ok';
     },
     async setAllowRequests(accountId, allow) { if (allow) noRequests.delete(accountId); else noRequests.add(accountId); },
+    async setShowStatus(accountId, show) { if (show) hiddenStatus.delete(accountId); else hiddenStatus.add(accountId); },
+    async friendIds(accountId) { return friendsOf(accountId); },
+    async presence(accountId) {
+      const found = entryOf(accountId);
+      if (!found || !published(accountId)) return null;
+      return { publicId: found.publicId, friends: friendsOf(accountId), showStatus: !hiddenStatus.has(accountId) };
+    },
     async relation(viewer, target, now) {
       const relation = relationOf(viewer, target);
       const can = canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now);
@@ -173,6 +191,7 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       for (const k of [...pairs]) if (k.split('\0').includes(accountId)) pairs.delete(k);
       for (const k of [...requests.keys()]) if (k.split('\0').includes(accountId)) requests.delete(k);
       noRequests.delete(accountId);
+      hiddenStatus.delete(accountId);
     },
   };
 }

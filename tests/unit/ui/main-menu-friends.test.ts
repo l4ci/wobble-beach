@@ -24,9 +24,9 @@ function dom() {
   return { get, html: () => html, root: node() as unknown as HTMLElement };
 }
 
-function mount(opts: { signedIn: boolean; incoming?: number; friends?: boolean }) {
+function mount(opts: { signedIn: boolean; incoming?: number; online?: number; friends?: boolean }) {
   const d = dom();
-  const friends = { incoming: () => opts.incoming ?? 0, poll: vi.fn() };
+  const friends = { incoming: () => opts.incoming ?? 0, online: () => opts.online ?? 0, poll: vi.fn() };
   const openFriends = vi.fn();
   const ctx = {
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
@@ -64,6 +64,18 @@ describe('2326 home Friends tile', () => {
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('2');
     expect(two.d.get('m-friends1').attrs.get('aria-label')).toBe(`${t('menu.main.friends')} · ${t('menu.main.friendRequests', { n: 2 })}`);
+  });
+  it('2327 a quieter mark counts the friends online or in a match, hidden while none is', () => {
+    const none = mount({ signedIn: true, online: 0 });
+    expect(none.d.get('m-friends1-online').hidden).toBe(true);
+    expect(none.d.get('m-friends1').attrs.get('aria-label')).toBeUndefined();
+    const three = mount({ signedIn: true, online: 3 });
+    expect(three.d.get('m-friends1-online').hidden).toBe(false);
+    expect(three.d.get('m-friends1-online').textContent).toBe('3');
+    expect(three.d.get('m-friends1').attrs.get('aria-label')).toBe(`${t('menu.main.friends')} · ${t('menu.main.friendsOnline', { n: 3 })}`);
+    const both = mount({ signedIn: true, incoming: 1, online: 2 });
+    expect(both.d.get('m-friends1-badge').textContent).toBe('1');
+    expect(both.d.get('m-friends1').attrs.get('aria-label')).toBe(`${t('menu.main.friends')} · ${t('menu.main.friendRequests', { n: 1 })} · ${t('menu.main.friendsOnline', { n: 2 })}`);
   });
   it('stays hidden without the friends port', () => {
     expect(mount({ signedIn: true, friends: false }).d.get('m-friends1').hidden).toBe(true);

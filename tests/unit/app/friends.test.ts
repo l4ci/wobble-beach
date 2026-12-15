@@ -18,6 +18,60 @@ function setup(answer: (s: SentRequest) => AccountReply | Promise<AccountReply> 
   return { svc, sent: m.requests, changed, signOut: () => { signedIn = false; }, tick: (ms: number) => { now += ms; } };
 }
 
+describe('2327 friends presence', () => {
+  it('counts friends online or in a match, keeps no offline entry and clears on an identity change', async () => {
+    const s = setup();
+    await s.svc.refresh();
+    expect(s.svc.online()).toBe(0);
+    s.changed.mockClear();
+    s.svc.setPresence(ID, 'match');
+    expect(s.svc.view().presence).toEqual({ [ID]: 'match' });
+    expect(s.svc.online()).toBe(1);
+    expect(s.changed).toHaveBeenCalledOnce();
+    s.svc.setPresence(ID, 'match');
+    expect(s.changed).toHaveBeenCalledOnce();
+    // A state of a player who is not in the list (a request) does not count.
+    s.svc.setPresence('BoBoBoBoBoBoBoBoBoBoBo', 'online');
+    expect(s.svc.online()).toBe(1);
+    s.svc.setPresence(ID, 'offline');
+    expect(s.svc.view().presence).toEqual({ BoBoBoBoBoBoBoBoBoBoBo: 'online' });
+    s.svc.clearPresence();
+    expect(s.svc.view().presence).toEqual({});
+    s.svc.setPresence(ID, 'online');
+    s.svc.connect();
+    expect(s.svc.view().presence).toEqual({});
+    s.signOut();
+    expect(s.svc.online()).toBe(0);
+  });
+  it('B5 a friend who left the list loses its state, so a re-friend shows no stale online', async () => {
+    let answer: FriendsReply = REPLY;
+    const s = setup(() => reply(200, answer));
+    await s.svc.refresh();
+    s.svc.setPresence(ID, 'online');
+    answer = { ...REPLY, friends: [] };
+    await s.svc.refresh();
+    expect(s.svc.view().presence).toEqual({});
+    answer = REPLY;
+    await s.svc.refresh();
+    expect(s.svc.online()).toBe(0);
+  });
+  it('B5 a state that arrives while a read runs survives that read, even if the read lacks the new friend', async () => {
+    let release: (r: AccountReply) => void = () => {};
+    const s = setup(() => new Promise<AccountReply>(res => { release = res; }));
+    const read = s.svc.refresh();
+    // The new friend's state arrives after the read started; the read answers the list from before the friendship.
+    s.svc.setPresence(ID, 'online');
+    release(reply(200, { ...REPLY, friends: [] }));
+    await read;
+    expect(s.svc.view().presence).toEqual({ [ID]: 'online' });
+  });
+  it('the status switch is PUT /account/presence/settings', async () => {
+    const s = setup(r => r.method === 'PUT' ? { kind: 'ok', status: 204, body: undefined } : reply(200, REPLY));
+    expect(await s.svc.setShowStatus(false)).toEqual({ ok: true, result: 'done' });
+    expect(s.sent[0]).toEqual({ method: 'PUT', path: '/account/presence/settings', body: { showStatus: false } });
+  });
+});
+
 describe('2326 friends service', () => {
   it('is off without an account API or a session and sends nothing', async () => {
     for (const s of [setup(undefined, { api: false }), setup(undefined, { signedIn: false })]) {
@@ -32,7 +86,7 @@ describe('2326 friends service', () => {
     const p = s.svc.refresh();
     expect(s.svc.view().status).toBe('loading');
     await p;
-    expect(s.svc.view()).toEqual({ status: 'ready', reply: REPLY, pending: [] });
+    expect(s.svc.view()).toEqual({ status: 'ready', reply: REPLY, pending: [], presence: {} });
     expect(s.svc.incoming()).toBe(1);
     expect(s.sent).toEqual([{ method: 'GET', path: '/account/friends', body: null }]);
     expect(s.changed).toHaveBeenCalled();

@@ -8,7 +8,7 @@ import { cookieSecret } from '../http/auth';
 import { describeError } from '../error-log';
 import { requestedMailLang } from '../mailer';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; onUncertain?:()=>void }
-export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'deletion'|'hashSecret'|'newSecret','deletions'>,failClosed:()=>void):void {
+export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'deletion'|'hashSecret'|'newSecret','deletions'>,failClosed:()=>void,deleted:(accountId:string)=>void=()=>{}):void {
  const proofOf=async(req:FastifyRequest):Promise<AccountProof>=>{
   const session=await app.accountGuard.requireSession(req);
   return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:app.now};
@@ -42,6 +42,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'de
    if(error instanceof DeletionPendingError){console.error(`account deletion failed after its fence commit; cloud and accounts stay locked until restart: ${describeError(error.cause)}`);failClosed();deps.deletion.onUncertain?.();throw new CloudUnavailableError();}
    throw error;
   }
+  deleted(proof.accountId);
   return reply.header('Set-Cookie','wobble_session=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0').code(204).send();
  });
 }

@@ -1,0 +1,154 @@
+import { ROUTES } from '@wobble/shared/protocol';
+import type { PresenceSocket } from '../net/presence';
+import type { AccountRequests } from './account-request';
+import type { FriendsService } from './friends';
+import type { KeyValueStore } from '../storage/kv-repository';
+import { KEYS } from '../storage/keys';
+
+/** The first reconnect waits about this long; each failure doubles it up to `PRESENCE_BACKOFF_MAX_MS` (with jitter). */
+export const PRESENCE_BACKOFF_MS = 1_000;
+export const PRESENCE_BACKOFF_MAX_MS = 30_000;
+/**
+ * Pass requests of one browser (all its tabs and reloads) in any 60 s. Every pass costs one request of the session budget
+ * (60 per minute, shared with sync and the board), so presence that cannot connect never starves account sync; two devices
+ * of one account also stay under the server's pass budget (`PRESENCE_PASSES_PER_MINUTE`, 10 per account).
+ */
+export const PRESENCE_PASSES_PER_MINUTE = 4;
+const MINUTE_MS = 60_000;
+
+/** What survives a reload: the recent pass requests, the failures in a row and the earliest next attempt. */
+interface PassLog { sent: number[]; fails: number; next: number }
+function readLog(kv: Pick<KeyValueStore, 'get'>, now: number): PassLog {
+  try {
+    const v = JSON.parse(kv.get(KEYS.presence) ?? 'null') as Partial<PassLog> | null;
+    const sent = Array.isArray(v?.sent) ? v.sent.filter((t): t is number => typeof t === 'number' && t > now - MINUTE_MS && t <= now) : [];
+    const fails = typeof v?.fails === 'number' && v.fails >= 0 ? Math.min(v.fails, 16) : 0;
+    const next = typeof v?.next === 'number' && v.next <= now + 60 * MINUTE_MS ? v.next : 0;   // a later value is a changed clock
+    return { sent, fails, next };
+  } catch { return { sent: [], fails: 0, next: 0 }; }
+}
+
+export interface PresenceDeps {
+  /** The account API with the signed-in session; null without an account server. */
+  api: AccountRequests | null;
+  signedIn(): boolean;
+  visible(): boolean;
+  /** The account's board entry is published; after a 409 (no entry) only its first publish asks for a pass again. */
+  published(): boolean;
+  /** Opens a presence socket to the server (`/api/presence`). */
+  open(): PresenceSocket;
+  friends: Pick<FriendsService, 'setPresence' | 'clearPresence' | 'refresh'>;
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+  random(): number;
+  now(): number;
+  /** Holds the pass log (`KEYS.presence`), so a reload neither restarts the backoff nor resets the per-minute cap. */
+  kv: Pick<KeyValueStore, 'get' | 'set'>;
+}
+
+export interface PresenceService {
+  /** Re-reads signed-in and visible: connects when both hold, closes otherwise (sign-out, identity change, hidden page). */
+  update(): void;
+  /** The identity changed: the old socket closes and, while wanted, one for the new account opens. */
+  reset(): void;
+  /** A match of any mode started (`true`) or ended; sent at once while connected, and again on every reconnect. */
+  match(inMatch: boolean): void;
+}
+
+/**
+ * The presence connection (#2327): while the player is signed in and the page is visible, one socket to the server, opened with a
+ * single-use pass. Friends' states go to the friends service; a friends event reads the list again. A dropped socket reconnects with
+ * exponential backoff; a hidden page closes it (the server keeps the status for its grace time, so a short switch shows nothing).
+ * An account without a published board entry has no presence (409): it does not retry until the next `update`.
+ */
+export function createPresence(deps: PresenceDeps): PresenceService {
+  let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
+  /** After a 409: whether the entry read as published then. Null: not refused. Cleared by an identity change or a first publish. */
+  let refused: boolean | null = null;
+  const wanted = (): boolean => deps.api !== null && deps.signedIn() && deps.visible();
+  const save = (log: PassLog): void => { try { deps.kv.set(KEYS.presence, JSON.stringify(log)); } catch { /* storage full or off: this tab still backs off */ } };
+  /** A refused account stays quiet until its entry turns published. */
+  const blocked = (): boolean => {
+    if (refused === null) return false;
+    if (refused === false && deps.published()) { refused = null; return false; }
+    return true;
+  };
+  function later(gen: number, delay: number): void {
+    timer = deps.setTimeout(() => { timer = null; if (gen === generation && wanted()) void connect(); }, delay);
+  }
+
+  function stop(): void {
+    generation++;
+    if (timer !== null) { deps.clearTimeout(timer); timer = null; }
+    const s = socket;
+    socket = null; connecting = false;
+    s?.close();
+    deps.friends.clearPresence();
+  }
+  /** `atLeast`: the server's Retry-After of a refused pass (429, 503); the backoff never undercuts it. */
+  function retry(gen: number, atLeast = 0): void {
+    if (gen !== generation) return;
+    connecting = false; socket = null;
+    const now = deps.now(), log = readLog(deps.kv, now);
+    const delay = Math.max(atLeast, Math.min(PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS * 2 ** log.fails) * (0.5 + deps.random() / 2));
+    save({ ...log, fails: log.fails + 1, next: now + delay });
+    later(gen, delay);
+  }
+  async function connect(): Promise<void> {
+    const api = deps.api, gen = generation;
+    if (!api || connecting || socket || timer !== null || blocked()) return;
+    const now = deps.now(), log = readLog(deps.kv, now);
+    const due = Math.max(log.next, log.sent.length >= PRESENCE_PASSES_PER_MINUTE ? log.sent[0]! + MINUTE_MS : 0);
+    if (due > now) { later(gen, due - now); return; }
+    save({ ...log, sent: [...log.sent, now] });
+    connecting = true;
+    let pass: string;
+    try {
+      const res = await api.send(ROUTES.presencePass, { errorBody: true });
+      if (gen !== generation) return;
+      if (res.kind !== 'ok' || !ROUTES.presencePass.res(res.body)) {
+        // Signed out, or no published entry (409): no presence until a sign-in or the first publish; anything else retries.
+        if (res.kind === 'failed' && res.status === 409) refused = deps.published();
+        if (res.kind === 'signed-out' || res.kind === 'unauthorized' || refused !== null) { connecting = false; return; }
+        retry(gen, res.kind === 'failed' ? res.retryAfterMs ?? 0 : 0); return;
+      }
+      pass = res.body.pass;
+    } catch {
+      retry(gen); return;
+    }
+    connecting = false;
+    const s = deps.open();
+    socket = s;
+    s.onOpen(() => {
+      if (gen !== generation) return;
+      const log = readLog(deps.kv, deps.now());
+      if (log.fails || log.next) save({ ...log, fails: 0, next: 0 });
+      deps.friends.clearPresence();
+      s.send({ t: 'hello', pass });
+      if (inMatch) s.send({ t: 'state', state: 'match' });
+    });
+    s.onMessage(msg => {
+      if (gen !== generation) return;
+      if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
+      else void deps.friends.refresh({ background: true });
+    });
+    s.onClose(() => { if (gen === generation && socket === s) retry(gen); });
+  }
+
+  return {
+    update() {
+      if (!wanted()) { if (socket || timer !== null || connecting) stop(); return; }
+      if (!socket && timer === null && !connecting) void connect();
+    },
+    reset() {
+      stop();
+      refused = null;
+      if (wanted()) void connect();
+    },
+    match(next) {
+      if (next === inMatch) return;
+      inMatch = next;
+      socket?.send({ t: 'state', state: next ? 'match' : 'online' });
+    },
+  };
+}

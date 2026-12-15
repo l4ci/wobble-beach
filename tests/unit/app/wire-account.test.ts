@@ -16,8 +16,10 @@ import { newProfileStats } from '../../../src/profile/model';
 // Host is the browser boundary: real state and replay service, no account cloud. The account, admin and replay services stay real.
 const values = new Map<string, string>();
 const replayService = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }));
+// `app`: the presence wiring reads the match state from it once a second (#2327).
+const app = createAppState({ createFxState, rng: seededRng(1) });
 const core = {
-  host: { S: createAppState({ createFxState, rng: seededRng(1) }).session, accountCloud: null, inIdleMenu: () => true, replayService },
+  host: { app, S: app.session, accountCloud: null, inIdleMenu: () => true, replayService },
   persistence: { saveSettings: async () => ({ ok: true }) },
   boardHook: { run: null },
   connectServer: vi.fn(),

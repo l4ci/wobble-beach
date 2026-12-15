@@ -58,6 +58,7 @@ export const esMenu = {
   'menu.main.achievements': 'Logros',
   "menu.main.friends": "Amigos",
   "menu.main.friendRequests": "{n} {n|solicitud de amistad|solicitudes de amistad}",
+  "menu.main.friendsOnline": "{n} {n|amigo en línea|amigos en línea}",
   'menu.mode.title': '¿Cómo quieres jugar?',
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': 'Dos en un dispositivo',

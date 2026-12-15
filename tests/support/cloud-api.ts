@@ -2,6 +2,7 @@ import type { BrowserContext, ConsoleMessage, Page, Request, Route } from '@play
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
+import type { Duplex } from 'node:stream';
 import type { buildApp } from '../../packages/server/src/app';
 
 // The one cloud API double of the browser specs: a routed stub (`stubApi`) for specs that mock the API, and a real
@@ -42,11 +43,12 @@ export const isRefusedApiReply = (line: string): boolean => /^console\.error: Fa
 /** The console error of the guest's 401 from `/api/account` only; a refused reply from any other URL still counts. */
 export const isGuestAccountReply = (message: ConsoleMessage): boolean => message.location().url.endsWith('/api/account') && message.text().includes('401');
 
-type Api = Pick<Awaited<ReturnType<typeof buildApp>>, 'inject'>;
+type Api = Pick<Awaited<ReturnType<typeof buildApp>>, 'inject' | 'ready' | 'server'>;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 /**
  * The built app from `root` on `localhost:port`, with `/api/*` passed to `api` (prefix stripped), as the production proxy does.
+ * WebSocket upgrades (`/api/presence`) go to the API's own server the same way, so the presence socket really connects.
  * `onApi` sees every API request before it is answered. Close the returned server after the test.
  */
 export async function cloudApp({ root, port, api, onApi }: { root: string; port: number; api: Api; onApi?: (method: string, path: string) => void }): Promise<{ close(): Promise<void> }> {
@@ -69,6 +71,16 @@ export async function cloudApp({ root, port, api, onApi }: { root: string; port:
       res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }); res.end(content);
     } catch { res.writeHead(500); res.end(); }
   });
+  await api.ready();
+  const upgraded = new Set<Duplex>();
+  server.on('upgrade', (req, socket: Duplex, head) => {
+    if (!req.url?.startsWith('/api/')) { socket.destroy(); return; }
+    upgraded.add(socket); socket.on('close', () => upgraded.delete(socket));
+    onApi?.('GET', req.url.split('?')[0]!);
+    req.url = req.url.slice(4);
+    api.server.emit('upgrade', req, socket, head);
+  });
   await new Promise<void>(done => server.listen(port, 'localhost', done));
-  return { close: () => new Promise<void>((done, reject) => server.close(e => e ? reject(e) : done())) };
+  // An open socket would hold `close` until the page goes: end them with the server.
+  return { close: () => new Promise<void>((done, reject) => { server.close(e => e ? reject(e) : done()); for (const s of upgraded) s.destroy(); }) };
 }

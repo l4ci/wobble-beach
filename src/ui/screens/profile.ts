@@ -46,6 +46,7 @@ const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screen
         <div class="row" id="pf-board-profilerow" hidden><label class="rl" id="l-board-profile" for="pf-board-profile" data-i18n="screens.profile.boardProfile"></label><select id="pf-board-profile"></select></div>
         <div class="row tipped" id="pf-board-visrow" hidden><span class="rl" id="l-board-vis" data-i18n="screens.profile.visibility"></span><span id="pf-board-help"></span><span class="chips" id="pf-board-vis" role="group" aria-labelledby="l-board-vis"></span></div>
         <div class="row" id="pf-friendsrow" hidden><span class="rl" id="l-friend-requests" data-i18n="screens.profile.allowRequests"></span><span id="pf-friend-requests"></span></div>
+        <div class="row" id="pf-statusrow" hidden><span class="rl" id="l-show-status" data-i18n="screens.profile.showStatus"></span><span id="pf-show-status"></span></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="sect" data-sec="invite" id="pf-invite" hidden></div>
@@ -175,6 +176,12 @@ export function allowRequestsState(view: FriendsView | undefined): { shown: bool
   return view.reply ? { shown: true, on: view.reply.allowRequests, locked: false } : { shown: true, on: true, locked: true };
 }
 
+/** The 'Show my status to friends' switch (#2327): as 'Allow friend requests'; a reply without the field (an older server) reads on. */
+export function showStatusState(view: FriendsView | undefined): { shown: boolean; on: boolean; locked: boolean } {
+  const r = allowRequestsState(view);
+  return view?.reply && r.shown ? { ...r, on: view.reply.showStatus ?? true } : r;
+}
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
   /** The server's numbers while its economy is live (#1346). */
@@ -182,7 +189,7 @@ export interface ProfilePorts extends AccountPorts {
   board?: BoardUi;
   leaderboard?: LeaderboardUi;
   /** 'Allow friend requests' (#2326); absent without the account service. */
-  friends?: Pick<FriendsUi, 'view' | 'setAllowRequests'>;
+  friends?: Pick<FriendsUi, 'view' | 'setAllowRequests' | 'setShowStatus'>;
   /** Invite friends (#1703); absent without the account service. */
   referrals?: ReferralUi;
   router: Pick<ScreenRouter, 'show'>;
@@ -275,19 +282,27 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
       void board.setVisibility(v).catch(() => { toast(t('screens.profile.boardError')); renderBoard(); });
     }, view.status !== 'ready' || view.saving);
   }
-  let shownRequests: string | null = null;
-  /** 'Allow friend requests' (#2326) under the visibility; the switch is rebuilt only on a change, so it keeps its focus. */
+  /** The switch each row last built, so a row is rebuilt only on a change and keeps its focus. */
+  const shownSwitch: Record<string, string | null> = {};
+  /**
+   * 'Allow friend requests' (#2326) and 'Show my status to friends' (#2327) under the visibility. Each switch is rebuilt only on a
+   * change, so it keeps its focus.
+   */
   function renderFriendRequests(board: boolean): void {
-    const friends = ctx.friends, state = allowRequestsState(friends?.view());
-    const on = board && !!friends && state.shown;
-    $('pf-friendsrow').hidden = !on;
-    if (!on) { shownRequests = null; return; }
-    const key = `${state.on}|${state.locked}`;
-    if (shownRequests === key) return;
-    shownRequests = key;
-    toggleSwitch($('pf-friend-requests'), state.on, v => {
-      void friends.setAllowRequests(v).then(r => { if (!r.ok) toast(t('screens.profile.friendsError')); shownRequests = null; renderBoard(); });
-    }, { labelledBy: 'l-friend-requests', disabled: state.locked });
+    const friends = ctx.friends;
+    const row = (rowId: string, holder: string, label: string, state: ReturnType<typeof allowRequestsState>, set: (v: boolean) => Promise<{ ok: boolean }>) => {
+      const on = board && !!friends && state.shown;
+      $(rowId).hidden = !on;
+      if (!on) { shownSwitch[rowId] = null; return; }
+      const key = `${state.on}|${state.locked}`;
+      if (shownSwitch[rowId] === key) return;
+      shownSwitch[rowId] = key;
+      toggleSwitch($(holder), state.on, v => {
+        void set(v).then(r => { if (!r.ok) toast(t('screens.profile.friendsError')); shownSwitch[rowId] = null; renderBoard(); });
+      }, { labelledBy: label, disabled: state.locked });
+    };
+    row('pf-friendsrow', 'pf-friend-requests', 'l-friend-requests', allowRequestsState(friends?.view()), v => friends!.setAllowRequests(v));
+    row('pf-statusrow', 'pf-show-status', 'l-show-status', showStatusState(friends?.view()), v => friends!.setShowStatus(v));
   }
   /** The end of the board country lock (#1699) while it runs, else null. */
   const lockedUntil = (view: { countryChangeAt: number | null }): number | null => view.countryChangeAt !== null && view.countryChangeAt > Date.now() ? view.countryChangeAt : null;

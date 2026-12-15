@@ -137,6 +137,10 @@ In your friends list and in requests you see of the other person the public ID, 
 
 In the profile settings you switch “Allow friend requests” on or off; at the start the switch is on. If it is off, nobody can send you a request, and the sender gets the same answer as for an unknown ID. Existing friendships stay, and requests that are already open you can still accept. The server stores the switch and the visibility of your profile with your entry. Friendships and requests are deleted with the account (section 10).
 
+Online status: while you are signed in, your entry has a name and the game is open and visible, the game keeps a connection to the server. Over it, your friends see whether you are online and whether you are in a match, also in matches on your device, such as against bots, in the career or in a tournament. They do not see the mode, the opponent or the score. Nobody else sees your status: not players whose request is open or was declined, and no public address returns it. Over the same connection the game learns when your friends or requests change. For the connection the game first fetches a single-use key, which the server holds in memory for at most 60 seconds. The server holds your status only in memory, while you are connected and for 15 seconds after your last connection closed, so that a reload does not show you as offline. It stores no history of your online times.
+
+In the profile settings you switch “Show my status to friends” on or off; at the start the switch is on. If it is off, all your friends see you as offline. The server stores this switch with your entry; it is deleted with the account (section 10).
+
 Legal basis: Art. 6 (1) (b) GDPR.
 
 ## 8. Shared replays
@@ -190,5 +194,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 14 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 15 December 2026.
 `;
