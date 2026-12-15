@@ -11,7 +11,7 @@ import { menuBtn } from '../device';
 import { flagOf } from '../components/slot';
 import { personIcon } from '../components/participant-mark';
 import { insertBefore, type ScreenHandle } from './types';
-import { tourDeviceOptions } from '../tournament-devices';
+import { profileDeviceOptions } from '../components/device-options';
 import { effectivePairing, inputConflict } from '../../profile/player-slots';
 import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
@@ -149,7 +149,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
-        deviceSelectionChips($('t-dev-' + idx), ctx, tourDeviceOptions(ctx, shown[idx]), shown[idx],
+        deviceSelectionChips($('t-dev-' + idx), ctx, profileDeviceOptions(ctx, shown[idx]), shown[idx],
           v => { p.device = v; a.saveSettings(); renderTournament(); },
           () => !host.hidden && upcomingMatch(tour) === nm && tour.players[pid as number] === p);
       });

@@ -3,8 +3,8 @@ import { deviceIcon, deviceLabel } from '../../../src/ui/components/device-icons
 import { renderChipLabel } from '../../../src/ui/components/chips';
 import { icon } from '../../../src/ui/components/icon';
 import { registry } from '../../../src/render/icons/device-registry';
-import { tourDeviceOptions } from '../../../src/ui/tournament-devices';
 import { stubDocument } from './fake-dom';
+import { profileDeviceOptions } from '../../../src/ui/components/device-options';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,8 +39,8 @@ describe('canonical device decorations', () => {
     expect(prepend).toHaveBeenCalledWith(drawing, ' ');
   });
 
-  it('retains decoration for unavailable tournament assignments and disconnected pads', () => {
-    const options = tourDeviceOptions({ hasFine: false, hasCoarse: true, hasTilt: false, hasGamepadApi: true,
+  it('retains decoration for unavailable saved assignments and disconnected pads', () => {
+    const options = profileDeviceOptions({ hasFine: false, hasCoarse: true, hasTilt: false, hasGamepadApi: true,
       deviceEnv: () => ({ gamepads: 0, coarseOnly: true, shortSide: 400 }) }, 'wasd');
     expect(options.find(o => o.value === 'wasd')?.icon?.id).toBe('device:keyboard');
     const pad = options.find(o => o.value === 'gamepad');

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { deviceOptions, profileDeviceOptions } from '../../../src/ui/components/device-options';
-import { tourDeviceOptions } from '../../../src/ui/tournament-devices';
 import { INPUT_ORDER, type InputCapabilities } from '../../../src/profile/input-selection';
 import type { Device } from '../../../src/config/types';
 
@@ -13,14 +12,13 @@ const choices = (caps: InputCapabilities, selected: Device, gamepads = 1) => {
   return [
     profileDeviceOptions(ctx, selected),
     deviceOptions({ ...ctx, session: { mode: 'bot', devs: [selected, 'arrows'] } }, 0),
-    tourDeviceOptions(ctx, selected),
   ];
 };
 
-describe('device options shared by profile, match and tournament', () => {
-  it.each(INPUT_ORDER)('retains an unavailable saved %s as a disabled chip on all three screens', selected => {
+describe('device options shared by profile, tournament and match', () => {
+  it.each(INPUT_ORDER)('retains an unavailable saved %s as a disabled chip on every screen', selected => {
     const caps = { hasFine: false, hasCoarse: false, hasTilt: false, hasGamepadApi: false };
-    expect(choices(caps, selected).filter(options => options.some(o => o.value === selected && o.disabled)).length).toBe(3);
+    expect(choices(caps, selected).filter(options => options.some(o => o.value === selected && o.disabled)).length).toBe(2);
     for (const options of choices(caps, selected)) {
       expect(options.map(o => o.value)).toEqual([selected]);
       expect(options[0].disabled).toBe(true);
