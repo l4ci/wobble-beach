@@ -302,6 +302,13 @@ Trade-off: players behind one shared address share the 16 MiB (32 maximum-size s
 
 Boundary: the host declares match state, and a signal relay does not prove a working WebRTC link, so a client claiming a running match, or any pair that relayed a signal, can retain sockets. The admission cap bounds their count: at most 50 sockets (25 pairs) per IPv4 address or IPv6 /56 with default limits, including pending upgrades; under pressure new upgrades use the two-socket cap and existing sockets stay. This bounds quiet pairs by count rather than lifetime, so live WebRTC links survive long quiet periods; expiry targets silent pairs without cutting linked peers. Multiple /56 prefixes still have independent allowances. Global concurrent-upgrade overshoot and quick-match queue hardening are separate concerns.
 
+### Presence sockets (#2327)
+
+- `/api/presence` is a WebSocket like `/api/signal`. The edge snippet and the web Caddyfile forward every `/api/*` path to the API with the prefix dropped, WebSocket upgrades included, so the presence socket needs no proxy change.
+- Each signed-in, visible tab holds one presence socket, at most 5 per account. They count toward the API's open files (`ulimits: nofile` 8192) beside the signalling sockets and the database pool.
+- The API pings every presence socket every 10 seconds and drops one that missed a ping. A socket without a valid `hello` closes after 10 seconds; new sockets are limited to 30 a minute per client address.
+- Every recreate of `api` drops all presence sockets: friends read offline until the clients reconnect (backoff from 1 s up to 30 s). Limits and message sizes: [Presence in accounts.md](accounts.md#presence-2327).
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus a real `<lang>/index.html` for each public language (`de en es it pl fr tr da`). Each has its translated head before JavaScript runs, its own canonical URL and reciprocal alternatives for all eight languages (`x-default` points to `/`); room queries and screen fragments never enter the canonical URL. Metadata comes from the language tables through `src/config/language-meta.ts`. The root `/` is delivered in English (`ROOT_LANG`, maintainer decision 2026-12-07); after JavaScript runs it shows the URL language, else the stored one, else the browser language, else English. Without JavaScript every entry shows its own noscript text first.
