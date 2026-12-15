@@ -1,3 +1,5 @@
+import { dismissStack } from '../dismiss-stack';
+
 /**
  * The mechanics of a native modal `<dialog>` that asks one question (#1825): the fullscreen offer, the referral offer and
  * the navigation-leave question. Escape and a light dismiss (`closedby="any"`) reach `dismiss` instead of closing the
@@ -23,6 +25,10 @@ export function nativeDialog(dialog: HTMLDialogElement, options: { dismiss: () =
   }
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('keydown', event => event.stopPropagation());
+  // Back from the menu (gamepad B, the X) reaches `dismiss` like Escape while the dialog is open (#2221).
+  let leaveStack: (() => void) | null = null;
+  const offStack = (): void => { leaveStack?.(); leaveStack = null; };
+  dialog.addEventListener('close', offStack);
   let origin: HTMLElement | null = null;
   return {
     /** Opens it unless it is open, then focuses `first` either way. */
@@ -30,13 +36,15 @@ export function nativeDialog(dialog: HTMLDialogElement, options: { dismiss: () =
       if (!dialog.open) {
         origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         dialog.showModal();
+        offStack();
+        leaveStack = dismissStack.push({ close: () => { dismiss(); return true; } });
       }
       first.focus();
     },
     /** `returnFocus` is false when the focus should stay where the answer sends it. */
     close(returnFocus = true): void {
       if (!dialog.open) return;
-      dialog.close();
+      dialog.close(); offStack();
       if (returnFocus && origin?.isConnected) origin.focus({ preventScroll: true });
     },
   };

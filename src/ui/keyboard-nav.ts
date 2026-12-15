@@ -2,7 +2,7 @@ import type { ScreenRouter } from './router';
 import { $opt } from './dom';
 import { isScreenId } from '../config/screens';
 import type { MenuAction } from '../input/types';
-import { dismissHelpTip } from './components/help-tip';
+import { dismissStack } from './dismiss-stack';
 import { dropdownAction } from './components/dropdown';
 
 export interface MenuKeyboard {
@@ -106,7 +106,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     pointerInput = false;
     menuEl.classList.add('kb');
     if (action === 'back' || action === 'pause') {
-      if (dismissHelpTip()) return;
+      if (dismissStack.back()) return;   // an open tip, popup or dialog takes Back (and Start) first (#2221)
       if (action === 'back' || v.id === 'm-pause') { back(); kbRefocus(); }
       return;
     }
