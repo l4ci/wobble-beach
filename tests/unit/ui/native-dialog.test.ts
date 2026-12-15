@@ -76,6 +76,16 @@ describe('nativeDialog', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
+  it('a late close event after close() and a new show() keeps the new Back layer', () => {
+    const { modal, dismiss, firstEl, fire } = setup();
+    modal.show(firstEl);
+    modal.close();
+    modal.show(firstEl);
+    fire('close');   // the event of the first close arrives a task later, with the dialog open again
+    expect(dismissStack.back()).toBe(true);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('show focuses the given control and close gives the focus back to the opener without scrolling', () => {
     const { modal, origin, first, firstEl } = setup();
     modal.show(firstEl);

@@ -28,7 +28,9 @@ export function nativeDialog(dialog: HTMLDialogElement, options: { dismiss: () =
   // Back from the menu (gamepad B, the X) reaches `dismiss` like Escape while the dialog is open (#2221).
   let leaveStack: (() => void) | null = null;
   const offStack = (): void => { leaveStack?.(); leaveStack = null; };
-  dialog.addEventListener('close', offStack);
+  // A close the dialog makes itself also takes it off. The event comes a task later: a show() in between pushed a new layer,
+  // and the open dialog keeps it.
+  dialog.addEventListener('close', () => { if (!dialog.open) offStack(); });
   let origin: HTMLElement | null = null;
   return {
     /** Opens it unless it is open, then focuses `first` either way. */
