@@ -38,6 +38,7 @@ export const ctxGame = {
   'hud.mouseLocked': 'Hint line while the mouse pointer is locked to the game: move to run, click to jump, Esc releases the mouse. "gecaptured" = pointer captured. Keep under 80 characters.',
   'toast.cloudFailing': 'Toast: cloud backup currently fails, progress was saved locally only. Keep under 60 characters.',
   'toast.saveFailed': 'Toast: saving failed. Keep under 30 characters.',
+  'toast.resultNotSaved': 'Toast: a match result could not be saved after about 10 minutes of tries; the retry stopped. Keep under 30 characters.',
   'boot.error': 'Fatal startup error screen: the game could not start, reload the page. {detail} is a technical error message, keep as is. Keep the sentence under 70 characters before {detail}.',
   'boot.reload': 'Button on the fatal startup error screen that reloads the page. One or two words.',
   'loading.messages': 'Rotating funny loading messages of the spinner, twelve beach jokes (inflating ball, raking sand, shooing seagulls, ...). The list must keep exactly 12 entries in the same order, and index.html holds the same list. Each under 36 characters.',

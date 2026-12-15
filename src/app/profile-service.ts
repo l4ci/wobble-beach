@@ -30,6 +30,7 @@ import { toast, type GainIconId } from '../ui/components/toast';
 import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
 import { categoryOfItem } from '../profile/categories';
 import { unlockToastNote } from '../ui/components/achievement-row';
+import { toastResultNotSaved } from '../ui/components/result-notice';
 import { t } from '../i18n';
 import { cosmeticSetKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -410,6 +411,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     session: S, repo, reportSave, settlement, playedSeats, forfeitFull: fullMatchPlayed,
     afterPlayed: (winner, ms) => settleQuestMatch(winner, ms),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
+    now: () => performance.now(), announceUnsaved: toastResultNotSaved,
   });
 
   /** Settles an online end event of the game (forfeit, scored AFK end, counted departure); once per match. */

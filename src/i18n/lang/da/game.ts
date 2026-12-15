@@ -37,6 +37,7 @@ export const daGame = {
   'hud.mouseLocked': "Mus fanget: bevæg = løb, klik = hop · Esc frigiver musen",
   'toast.cloudFailing': "Cloud-backup er ikke mulig lige nu, gemt lokalt",
   'toast.saveFailed': "Kunne ikke gemme",
+  'toast.resultNotSaved': "Resultatet blev ikke gemt",
   'boot.error': "Wobble Beach kunne ikke starte. Genindlæs siden. ({detail})",
   'boot.reload': 'Genindlæs',
   'loading.messages': ["Bolden pumpes op…", "Sandet rives…", "Nettet spændes ud…", "Solcremen smøres på…", "Mågerne jages væk…", "Håndklæderne rulles ud…", "Serven øves…", "Bølgerne tælles…", "Parasollen sættes op…", "Isbilen opsøges…", "Tæerne graves ned…", "Favoritpladsen reserveres…"],
