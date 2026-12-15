@@ -1,6 +1,7 @@
 import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { LedgerBalance } from './ledger';
+import { copyLook } from './look';
 
 /**
  * Friends (#2326): requests and friendships between accounts, named by the target's public id (#2325). Every command acts for
@@ -96,10 +97,12 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
   const befriend = (a: string, b: string) => { pairs.add(pairKey(a, b)); requests.delete(reqKey(a, b)); requests.delete(reqKey(b, a)); };
   const player = async (accountId: string): Promise<FriendPlayer | null> => {
     const found = entryOf(accountId);
-    if (!found || found.entry.name === null || found.entry.country === null || found.entry.profileId === null || source.fenced(accountId)) return null;
+    // The row rule of `pgFriendsStore` (its PLAYER join) and of `send`: a published (named), live entry. Name, country and profile
+    // id are set together (PostgreSQL: CHECK board_entries_published_together, migration 023; memory: `publish` writes all three).
+    if (!found || !published(accountId)) return null;
     const { entry, publicId } = found;
     const xp = (await source.balance(accountId, entry.profileId!))?.xp ?? 0;
-    return { publicId, name: entry.name!, country: entry.country!, level: levelFor(xp), look: entry.look ? { ...entry.look, parts: [...entry.look.parts] } : null };
+    return { publicId, name: entry.name!, country: entry.country!, level: levelFor(xp), look: copyLook(entry.look) };
   };
   const rows = async (ids: [string, number][]) => (await Promise.all(ids.map(async ([id, at]) => { const p = await player(id); return p && { player: p, at }; })))
     .filter(r => r !== null).sort((a, b) => b.at - a.at || (a.player.publicId < b.player.publicId ? -1 : 1));
