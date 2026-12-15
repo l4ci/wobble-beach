@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { t } from '../../../src/i18n';
@@ -56,6 +56,13 @@ describe('2326 friends body', () => {
     expect(html.match(/class="fr-score"/g)).toHaveLength(2);
     expect(html).toContain(`data-act="remove" data-id="${A}"`);
     expect(html).not.toContain(t('screens.friends.empty'));
+  });
+  it('2329 a reply from a server without the score (older, or deployed apart) is valid and draws its friends without a score cell', () => {
+    const older = { friends: [p('Ada', A), p('Bo', B)], incoming: [], outgoing: [], allowRequests: true };
+    expect(isFriendsReply(older)).toBe(true);
+    const html = friendsBody(ready(older), 'friends');
+    expect(html.match(/class="lb-row fr-row"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/fr-score|fr-meta|0 : 0/);
   });
   it('a friend in confirmation shows Really remove and Cancel', () => {
     const html = friendsBody(ready(reply({ friends: [f('Ada', A)] })), 'friends', A);

@@ -28,9 +28,13 @@ export interface FriendPlayer {
 const FRIEND_PLAYER = { publicId: isPublicId, name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), look: nullable(isProfileLook) };
 export const isFriendPlayer: Check<FriendPlayer> = obj<FriendPlayer>(FRIEND_PLAYER);
 
-/** A friend in the friends list: the player and the score against them (`0 : 0` for a pair that never played). */
-export interface FriendRow extends FriendPlayer { score: HeadToHead }
-export const isFriendRow: Check<FriendRow> = obj<FriendRow>({ ...FRIEND_PLAYER, score: isHeadToHead });
+/**
+ * A friend in the friends list: the player and the score against them (`0 : 0` for a pair that never played). This server always
+ * sends `score`; it is optional on the wire so a client keeps reading a server from before #2329 (a rollback, or web and API
+ * deployed apart), and shows no score then, never `0 : 0`.
+ */
+export interface FriendRow extends FriendPlayer { score?: HeadToHead }
+export const isFriendRow: Check<FriendRow> = obj<FriendRow>({ ...FRIEND_PLAYER, score: opt(isHeadToHead) });
 
 /** An open request; `at` is when it was sent (epoch ms). */
 export interface FriendRequestRow { player: FriendPlayer; at: number }

@@ -94,7 +94,7 @@ describe('2329 postgres friends list scores', () => {
     queries = 0;
     const list = await pgFriendsStore(counted).list(me);
     expect(list.friends).toHaveLength(FRIENDS_MAX);
-    expect(list.friends.every(p => p.score.won === 1 && p.score.lost === 0)).toBe(true);
+    expect(list.friends.every(p => p.score?.won === 1 && p.score.lost === 0)).toBe(true);
     expect(queries).toBe(emptyQueries);
     expect(queries).toBe(4);
   });

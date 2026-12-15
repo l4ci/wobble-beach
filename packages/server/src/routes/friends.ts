@@ -18,7 +18,7 @@ export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
 const wire = (r: FriendsReply): FriendsReply => {
   const player = (p: FriendPlayer): FriendPlayer => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
   const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
-  const friend = (f: FriendRow): FriendRow => ({ ...player(f), score: { won: f.score.won, lost: f.score.lost } });
+  const friend = (f: FriendRow): FriendRow => ({ ...player(f), ...(f.score ? { score: { won: f.score.won, lost: f.score.lost } } : {}) });
   return { friends: r.friends.map(friend), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
 };
 
