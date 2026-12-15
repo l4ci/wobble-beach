@@ -2,7 +2,7 @@ import { loadLang, setLang } from '../../../src/i18n';
 import { createFxState } from '../../../src/fx/state';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOnlineService, failureOf, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
+import { createOnlineService, failureOf, TICKET_DEADLINE_MS, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
 import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -12,6 +12,8 @@ import type { NetMsg } from '../../../src/net/protocol';
 import { onlineMatch } from '../../../src/game/online-match';
 import { onlineSky } from '../../../src/game/session';
 import { onlineMatchLog } from '../../../src/game/online-log';
+import { QUICK_START_MS } from '../../../src/app/online/quick-match';
+import type { SeatTimers, TicketClient } from '../../../src/app/online/match-ticket';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
@@ -40,7 +42,7 @@ function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
   };
 }
 
-function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving'], matchCode?: OnlineDeps['matchCode']) {
+function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel'], leaving?: OnlineDeps['leaving'], matchCode?: OnlineDeps['matchCode'], extra: Partial<OnlineDeps> = {}) {
   const changed = vi.fn(), startBot = vi.fn();
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
@@ -50,6 +52,7 @@ function setup(download: (name: string, text: string) => void = () => {}, profil
   const svc: OnlineService = createOnlineService({
     app, profileChannel, leaving, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed, download, startBot, notify() {},
     ...(matchCode ? { matchCode } : {}),
+    ...extra,
     net: {
       connectSignaling: () => { const s = (signal.opens ? fakeSignaling() : connectingSignaling()); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -1254,5 +1257,96 @@ describe('bot after failed connection (#2311)', () => {
     svc.playBotWhileWaiting();
     expect(startBot).toHaveBeenCalledTimes(1);
     expect(app.session.online.conn).toMatchObject({ phase: 'failed', error, background: false });
+  });
+});
+
+/** A timer port the test drives by hand: nothing it holds fires until `advance`, and moving the global clock never fires it. */
+function manualTimers() {
+  let now = 0, nextId = 1;
+  const due = new Map<number, { at: number; fn: () => void }>();
+  const advance = (ms: number): void => {
+    const end = now + ms;
+    for (;;) {
+      const next = [...due.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+      if (!next) break;
+      due.delete(next[0]); now = next[1].at; next[1].fn();
+    }
+    now = end;
+  };
+  const port: SeatTimers = { set(fn, ms) { const id = nextId++; due.set(id, { at: now + ms, fn }); return id; }, clear(h) { due.delete(h as number); } };
+  return { port, advance };
+}
+
+describe('the injected timer port (#2200)', () => {
+  const withPort = (extra: Partial<OnlineDeps> = {}) => {
+    const timers = manualTimers();
+    return { ...setup(undefined, undefined, undefined, undefined, { timers: timers.port, ...extra }), timers };
+  };
+
+  it('runs the search ticker: one redraw per second of port time', async () => {
+    const t = withPort();
+    t.svc.quick();
+    await flush();
+    t.changed.mockClear();
+    t.timers.advance(1000);
+    expect(t.changed).toHaveBeenCalledTimes(1);
+    t.timers.advance(2000);
+    expect(t.changed).toHaveBeenCalledTimes(3);
+    t.svc.leave(); t.changed.mockClear();
+    t.timers.advance(3000);
+    expect(t.changed, 'leave stops the ticker').not.toHaveBeenCalled();
+  });
+
+  it('runs the quick host start after found', async () => {
+    const t = withPort();
+    t.svc.quick();
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel;
+    const hello = ch.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+    ch.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    ch.deliver({ t: 'accept' });
+    await flush();
+    expect(t.app.session.online.conn.phase).toBe('found');
+    t.timers.advance(QUICK_START_MS - 1);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    t.timers.advance(1);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+  });
+
+  it('bounds the ranked pass by the ticket deadline', async () => {
+    const tickets = { usable: () => true, rankedPass: () => new Promise(() => {}) } as unknown as TicketClient;
+    const t = withPort({ tickets });
+    t.svc.ranked();
+    await flush();
+    t.timers.advance(TICKET_DEADLINE_MS - 1);
+    await flush();
+    expect(t.app.session.online.conn.phase).not.toBe('failed');
+    t.timers.advance(1);
+    await flush();
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'ranked' });
+  });
+
+  it('closes a left live link after the leave grace', async () => {
+    const t = withPort();
+    t.svc.join('ABCD');
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: [], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
+    await flush();
+    link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    t.svc.leave();
+    await flush();
+    t.timers.advance(299);
+    expect(link.close).not.toHaveBeenCalled();
+    t.timers.advance(1);
+    expect(link.close).toHaveBeenCalledTimes(1);
   });
 });

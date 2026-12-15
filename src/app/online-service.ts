@@ -72,6 +72,8 @@ export interface OnlineDeps {
   now(): number;
   /** Epoch milliseconds; event time uses a server anchor after the capability probe. */
   wallNow?(): number;
+  /** Every timer of the service (deadlines, the search ticker, the quick start, the leave grace, the seat). Default: `setTimeout`. */
+  timers?: SeatTimers;
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
   /**
@@ -205,15 +207,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite, serverEconomy: d.serverEconomy, publicIdOf: d.publicIdOf });
   const tickets = d.tickets ?? null;
   const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
-  const seatTimers: SeatTimers = { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
+  const timers: SeatTimers = d.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
   // Online backs off only on 404 (`ONLINE_BACKOFF`): a refusal or no answer leaves this match unverified, the next one asks again.
-  const issuer = tickets ? createTicketIssuer({ client: tickets, now: d.now, timers: seatTimers, deadlineMs: TICKET_DEADLINE_MS, backsOff: ONLINE_BACKOFF }) : null;
+  const issuer = tickets ? createTicketIssuer({ client: tickets, now: d.now, timers, deadlineMs: TICKET_DEADLINE_MS, backsOff: ONLINE_BACKOFF }) : null;
   /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
   const declared = (): MatchDeclared => declaredOf(own(), d.wallNow?.() ?? Date.now());
   /** Ranked: settles within `TICKET_DEADLINE_MS`; null when the waiter or the pass did not answer in time. */
   const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
-    const timer = setTimeout(() => resolve(null), TICKET_DEADLINE_MS);
-    void p.then(v => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(null); });
+    const timer = timers.set(() => resolve(null), TICKET_DEADLINE_MS);
+    void p.then(v => { timers.clear(timer); resolve(v); }, () => { timers.clear(timer); resolve(null); });
   });
   const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), declared, log: seatLog });
   /** The other seat's hello public id, confirmed on this match's ticket (#2370); the replay links only a confirmed one. */
@@ -233,7 +235,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     // switch before the log goes out does not move its result.
     const profileId = S.profile?.id ?? null, accountId = d.account?.() ?? null;
     const seat: ReturnType<typeof createMatchSeat> = createMatchSeat({
-      client: tickets, ticket, timers: seatTimers, log: seatLog,
+      client: tickets, ticket, timers, log: seatLog,
       // The end screen shows it and the next ranked search starts from it (#1449); a seat of an earlier match lands nowhere.
       onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
       onUnsent: submission => {
@@ -302,8 +304,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** Quick and Ranked search: redraw the status clock once a second while waiting. A quick host may be seated before an opponent arrives. */
-  let searchTicker: ReturnType<typeof setInterval> | undefined;
-  const stopSearchTicker = (): void => { if (searchTicker !== undefined) { clearInterval(searchTicker); searchTicker = undefined; } };
+  let searchTicker: unknown;
+  const stopSearchTicker = (): void => { if (searchTicker !== undefined) { timers.clear(searchTicker); searchTicker = undefined; } };
+  /** Starts the ticker unless it runs: a retry keeps the cadence of the first try. */
+  const startSearchTicker = (): void => {
+    if (searchTicker !== undefined) return;
+    const tick = (): void => { searchTicker = timers.set(() => { tick(); d.changed(); }, 1000); };
+    tick();
+  };
 
   /** The last search, room or join the player started: what Retry on the search screen runs again. */
   let lastStart: (() => void) | null = null;
@@ -451,15 +459,18 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The host's finished handshake and its link, when the match can begin now. */
   const startable = (g: OnlineAttempt): { result: HandshakeResult; link: PeerLink; host: HandshakeHost } | null =>
     g.run(r => (r.ready && r.link && r.hs?.role === 'host' ? { result: r.ready, link: r.link, host: r.hs.shake } : null)) ?? null;
+  /** The options every first connect shares (host, guest, quick and Ranked); each adds its role. Opens the attempt's signalling socket. */
+  function connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'> {
+    return {
+      signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
+      turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
+    };
+  }
   /** The host makes a room and shows its code; the guest joins `code`. */
   function connect(seat: { role: 'host' } | { role: 'guest'; code: string }, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
     g.run(r => { r.report = { started: d.now(), role: seat.role, stage: 'transport', finished: false }; });
     return withCertificate(g, (iceServers, certificate) => {
-      const common: ConnectCommon = {
-        signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
-        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent,
-        playlist: selected(g) ?? undefined, onPlaylist: (event, time) => learnPlaylist(g, event, time),
-      };
+      const common: ConnectCommon = { ...connectCommon(g, iceServers, certificate, timeoutMs), playlist: selected(g) ?? undefined };
       return d.net.connectPeer(seat.role === 'guest' ? { ...common, role: 'guest', code: seat.code } : {
         ...common, role: 'host',
         onRoom: room => g.run(() => { match.conn.apply({ type: 'roomCode', code: room }); announceMatch(); }),
@@ -507,7 +518,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (c.background) quick.armAccept(g);   // the player is in a bot match: they decide on the bar
     else {
       quick.armWatchdog(g, QUICK_WAIT_PEER_MS);   // the other side may be in a bot match and take its whole window
-      setTimeout(() => acceptSelf(g), QUICK_START_MS);
+      timers.set(() => acceptSelf(g), QUICK_START_MS);
     }
   }
   async function runGuest(g: OnlineAttempt, code: string): Promise<void> {
@@ -568,9 +579,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.report = { started: d.now(), role: 'quick', stage: 'transport', finished: false }; });
     quick.countTry();
     match.conn.apply({ type: 'searching' });
-    searchTicker ??= setInterval(() => d.changed(), 1000);
+    startSearchTicker();
     withCertificate(g, (iceServers, certificate) => {
-      const signaling = openSignal();
+      const common = connectCommon(g, iceServers, certificate, GUEST_CONNECT_MS);
       const search = {
         build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
         onSeat: (role: 'host' | 'guest', code: string) => g.run(() => {
@@ -578,10 +589,6 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           match.conn.apply({ type: 'seated', role, code });
           announceMatch();
         }),
-      };
-      const common: Omit<ConnectCommon, 'playlist'> = {
-        signaling, iceServers, iceServerSource: 'fallback', certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
-        turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
       };
       // A pass is a ranked search (the server's queue and ticket); a ranked socket names no playlist.
       return d.net.connectPeer(pass !== undefined
@@ -594,7 +601,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     try {
       g.run(r => {
         r.event.learn(event, serverTime);
-        if (!isLive(o.phase)) o.playlist = event;
+        match.learnPlaylist(event);
       });
     } catch (error) { fail(g, error); }
   }
@@ -653,7 +660,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const g = attempts.current();
       match.conn.apply({ type: 'quick', policy: RANKED, since: d.now() }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.apply({ type: 'searching' });
-      searchTicker = setInterval(() => d.changed(), 1000);
+      startSearchTicker();
       void bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
         if (!g.isCurrent()) return;
         if (!reply?.ok) { fail(g, new RankedFailed()); return; }
@@ -739,7 +746,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       // Giving up in a match: the other side hears `leave` (`leaveOnline`); the link stays open a moment so it gets out.
       // Taken off the attempt first, so the reset below does not close it at once.
       const l = isLive(o.phase) ? attempts.current().run(r => { const l = r.link; r.link = null; return l; }) : null;
-      if (l) setTimeout(() => l.close(), LEAVE_GRACE_MS);
+      if (l) timers.set(() => l.close(), LEAVE_GRACE_MS);
       reset();
       match.leave();
       d.changed();
