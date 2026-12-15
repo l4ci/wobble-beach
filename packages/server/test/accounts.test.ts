@@ -37,6 +37,19 @@ describe('2216 shared email rule parity', () => {
   });
 });
 describe('223 email login and server role',()=>{
+  it('2529 isolates passive reads and heartbeats from the change budget', async () => {
+    const f = await fixture({ AUTH_SESSION_PER_SESSION: '2' });
+    try {
+      const s = await f.login();
+      const headers = { cookie: s.cookie, origin };
+      // Failed CSRF still costs a change; neither request revokes the session.
+      for (let i = 0; i < 2; i++) expect((await f.app.inject({ method: 'POST', url: '/account/logout', headers })).statusCode).toBe(403);
+      expect((await f.app.inject({ url: '/account', headers })).statusCode).toBe(200);
+      expect((await f.app.inject({ method: 'POST', url: '/account/heartbeat', headers: { ...headers, 'x-csrf-token': s.csrfToken } })).statusCode).toBe(204);
+      const hit = await f.app.inject({ method: 'POST', url: '/account/logout', headers: { ...headers, 'x-csrf-token': s.csrfToken } });
+      expect([hit.statusCode, hit.headers['retry-after'], hit.json()]).toEqual([429, '60', { error: 'rate-limit' }]);
+    } finally { await f.app.close(); }
+  });
   it.each(['session', 'confirm', 'code'] as const)('keeps the %s reply usable when tag assignment fails',async route=>{
     const f=await fixture();
     const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
@@ -141,11 +154,12 @@ describe('223 email login and server role',()=>{
     expect((await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'unknown@example.com'}})).statusCode).toBe(429);
     f.advance(60000);expect((await f.request()).statusCode).toBe(202);await f.app.close();
   });
-  it('shares IP/session mutation/read budget and token confirmation budget',async()=>{
+  it('keeps the change and token confirmation budgets strict',async()=>{
     const f=await fixture({AUTH_SESSION_PER_SESSION:'2',AUTH_CONFIRM_PER_TOKEN:'2'});const s=await f.login();
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
     expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin}})).statusCode).toBe(403);
-    expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(429);
+    expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin}})).statusCode).toBe(403);
+    expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin}})).statusCode).toBe(429);
     await f.request();const token=f.mails.at(-1)!.token;const other='__Secure-wobble_login=other-browser';
     expect((await f.confirm(token,undefined,other)).statusCode).toBe(401);expect((await f.confirm(token,undefined,other)).statusCode).toBe(401);expect((await f.confirm(token,undefined,other)).statusCode).toBe(429);await f.app.close();
   });
@@ -198,7 +212,7 @@ describe('223 email login and server role',()=>{
   });
   it('charges cookie-based login rotation to the shared session budget without consuming a blocked grant',async()=>{
     const f=await fixture({AUTH_SESSION_PER_SESSION:'1'});const a=await f.login();
-    expect((await f.app.inject({url:'/account',headers:{cookie:a.cookie}})).statusCode).toBe(200);
+    expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:a.cookie,origin}})).statusCode).toBe(403);
     await f.request();expect((await f.confirm(undefined,a.cookie)).statusCode).toBe(429);
     f.advance(60000);expect((await f.app.inject({url:'/account',headers:{cookie:a.cookie}})).statusCode).toBe(200);
     expect((await f.confirm()).statusCode).toBe(200);await f.app.close();
@@ -475,18 +489,18 @@ describe('auth budgets under unauthenticated traffic (#812)',()=>{
     }
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie},remoteAddress:'10.9.9.9'})).statusCode).toBe(200);await f.app.close();
   });
-  it('still charges the per-session bucket of a live session',async()=>{
-    const f=await fixture({AUTH_SESSION_PER_SESSION:'2'});const s=await f.login();
+  it('still charges the read bucket of a live session',async()=>{
+    const f=await fixture({AUTH_SESSION_READS_PER_SESSION:'2'});const s=await f.login();
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(200);
     expect((await f.app.inject({url:'/account',headers:{cookie:s.cookie}})).statusCode).toBe(429);await f.app.close();
   });
-  it('stops a session that floods with the default budget of 60 a minute, and lets it in again a minute later (#1655)',async()=>{
-    const f=await fixture({AUTH_SESSION_PER_IP:'1000'});const s=await f.login();const get=()=>f.app.inject({url:'/account',headers:{cookie:s.cookie}});
-    for(let i=0;i<60;i++)expect((await get()).statusCode).toBe(200);
+  it('stops changes at the default budget of 60 a minute, and lets them in again a minute later (#1655)',async()=>{
+    const f=await fixture({AUTH_SESSION_PER_IP:'1000'});const s=await f.login();const get=()=>f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin}});
+    for(let i=0;i<60;i++)expect((await get()).statusCode).toBe(403);
     const hit=await get();expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(hit.headers['retry-after']).toBe('60');
     for(let i=0;i<20;i++)expect((await get()).statusCode).toBe(429);
-    f.advance(60000);expect((await get()).statusCode).toBe(200);await f.app.close();
+    f.advance(60000);expect((await get()).statusCode).toBe(403);await f.app.close();
   });
 });
 describe('mail to unknown addresses has its own global budget (#813)',()=>{

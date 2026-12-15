@@ -66,6 +66,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
   const issueJoinBudget = { family: 'm:ij', perMinute: limits.issueJoinPerMinute, perHour: limits.issueJoinPerHour };
   const checkpointBudget = { family: 'm:c', perMinute: limits.checkpointPerMinute, perHour: limits.checkpointPerHour };
   const statusBudget = { family: 'm:st', perMinute: limits.statusPerMinute, perHour: limits.statusPerHour };
+  const readBudget = { family: 'm:read', perMinute: limits.statusPerMinute, perHour: limits.statusPerHour };
   const submitBudget = { family: 'm:s', perMinute: limits.submitPerMinute, perHour: limits.submitPerHour };
   const config = { surface: 'matches' as const };
   const small = { bodyLimit: MATCH_TICKET_BODY_LIMIT, config }, large = { bodyLimit: MATCH_BODY_LIMIT, config };
@@ -220,7 +221,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
   // #2370: a hello public id is only the peer's claim. A seat asks here whether it is the public id of the account in the
   // other seat; the answer names no id. A local ticket or an unjoined seat 1 holds no other account: never confirmed.
   app.post<{ Params: { id: string } }>(ROUTES.matchPublicId.path, small, async (req, reply) => {
-    const { proof, device } = await admit(req, reply, statusBudget);
+    const { proof, device } = await admit(req, reply, readBudget);
     if (!isMatchPublicIdCheck(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidPublicIdCheck);
     if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
     const t = await store.read(proof, device, req.params.id);
