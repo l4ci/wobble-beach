@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { isBoardVisibility, isProfileLook, type BoardEntry } from '@wobble/shared';
 import { withAccountTransaction } from './pg-account-transaction';
+import { copyLook } from './look';
 import { countryChangeAt, emptyBoardEntry, nextCountryChange, storedName, storedVisibility, visibilityFields, type BoardEntryStore } from './board-entry-store';
 
 interface Row { profile_id:string|null; name:string|null; country:string|null; chosen:boolean; visibility:string; hidden:boolean; country_changed_at:string|null; look:unknown }
@@ -8,7 +9,7 @@ const COLUMNS='profile_id,name,country,chosen,visibility,hidden,country_changed_
 /** `storedVisibility` in SQL for the board entry row `alias`: a public row with `hidden` set (written by an older server) is private. */
 export const storedVisibilitySql=(alias:string):string=>`CASE WHEN ${alias}.hidden AND ${alias}.visibility = 'public' THEN 'private' ELSE ${alias}.visibility END`;
 /** The stored look (#2325 T2, migration 050), read back through the wire guard: anything else reads as none. */
-export const storedLook=(v:unknown)=>isProfileLook(v)?{skin:v.skin,parts:[...v.parts],color:v.color,ball:v.ball}:null;
+export const storedLook=(v:unknown)=>isProfileLook(v)?copyLook(v):null;
 const changedAt=(r:Row|undefined):number|null=>r?.country_changed_at==null?null:Number(r.country_changed_at);
 /** Field by field: the reply never carries more than the entry. */
 const entry=(r:Row,now:number):BoardEntry=>({profileId:r.profile_id,name:r.name,country:r.country,chosen:r.chosen,...visibilityFields(storedVisibility(isBoardVisibility(r.visibility)?r.visibility:'private',r.hidden)),countryChangeAt:countryChangeAt(changedAt(r),now),look:storedLook(r.look)});
@@ -28,7 +29,7 @@ export function pgBoardEntryStore(pool:pg.Pool):BoardEntryStore {
       const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt(prior)},write.country,now,async()=>(await client.query<{ranked:boolean}>(
         'SELECT EXISTS(SELECT 1 FROM ratings WHERE account_id=$1) OR EXISTS(SELECT 1 FROM rating_changes WHERE account_id=$1) AS ranked',[proof.accountId])).rows[0]!.ranked);
       // The conflict update never names `visibility`, `hidden` or `allow_requests`: they belong to setVisibility and the friends switch.
-      const look=write.look?JSON.stringify({skin:write.look.skin,parts:write.look.parts,color:write.look.color,ball:write.look.ball}):null;
+      const look=write.look?JSON.stringify(copyLook(write.look)):null;
       const rows=await client.query<Row>(`INSERT INTO board_entries(account_id,profile_id,name,country,chosen,updated_at,country_changed_at,look) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
         ON CONFLICT(account_id) DO UPDATE SET profile_id=excluded.profile_id,name=excluded.name,country=excluded.country,chosen=excluded.chosen,updated_at=excluded.updated_at,country_changed_at=excluded.country_changed_at,look=excluded.look
         RETURNING ${COLUMNS}`,[proof.accountId,write.profileId,storedName(write.name),write.country,write.chosen,now,stamp,look]);

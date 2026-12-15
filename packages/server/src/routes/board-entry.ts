@@ -5,12 +5,13 @@ import type { AccountProof } from '../account-save-store';
 import { CountryLockedError } from '../board-entry-store';
 import { ownedItems, ownedLook } from '../profile-look';
 import { authenticate } from '../http/auth';
+import { copyLook } from '../look';
 
 /**
  * The account's own public board entry (#1342). Replies are built field by field, so no e-mail or account id can leak. The
  * entry's public id (#2365) goes only to its owner, so the owner's game can name it in replays.
  */
-const allow=(e:BoardEntry,publicId:string|null):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,visibility:e.visibility,countryChangeAt:e.countryChangeAt,look:e.look?{skin:e.look.skin,parts:[...e.look.parts],color:e.look.color,ball:e.look.ball}:null,...(e.profileId!==null&&publicId!==null?{publicId}:{})});
+const allow=(e:BoardEntry,publicId:string|null):BoardEntry=>({profileId:e.profileId,name:e.name,country:e.country,chosen:e.chosen,hidden:e.hidden,visibility:e.visibility,countryChangeAt:e.countryChangeAt,look:copyLook(e.look),...(e.profileId!==null&&publicId!==null?{publicId}:{})});
 
 export function boardEntryRoutes(app:FastifyInstance,deps:DepsOf<'hashSecret','accounts'|'boardEntries'|'ledger'|'publicProfiles'>,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
   const store=deps.store.boardEntries;

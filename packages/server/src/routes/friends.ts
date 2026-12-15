@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type FriendError, type FriendRefusal, type FriendRequestReply, type FriendsReply } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
+import { copyLook } from '../look';
 
 /** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
 export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
@@ -15,7 +16,7 @@ export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
 
 /** Field by field: only the contract's fields of a player row reach the reply, whatever the store row holds. */
 const wire = (r: FriendsReply): FriendsReply => {
-  const player = (p: FriendsReply['friends'][number]) => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: p.look && { skin: p.look.skin, parts: [...p.look.parts], color: p.look.color, ball: p.look.ball } });
+  const player = (p: FriendsReply['friends'][number]) => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
   const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
   return { friends: r.friends.map(player), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
 };
