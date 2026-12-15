@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type FriendError, type FriendRefusal, type FriendRequestReply, type FriendsReply } from '@wobble/shared';
+import { ROUTES, isFriendRequestWrite, isFriendSettingsWrite, isPublicId, type FriendError, type FriendPlayer, type FriendRefusal, type FriendRow, type FriendRequestReply, type FriendsReply } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { copyLook } from '../look';
@@ -16,9 +16,10 @@ export const FRIEND_ERROR_STATUS: Record<FriendError, number> = {
 
 /** Field by field: only the contract's fields of a player row reach the reply, whatever the store row holds. */
 const wire = (r: FriendsReply): FriendsReply => {
-  const player = (p: FriendsReply['friends'][number]) => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
+  const player = (p: FriendPlayer): FriendPlayer => ({ publicId: p.publicId, name: p.name, country: p.country, level: p.level, look: copyLook(p.look) });
   const row = (x: FriendsReply['incoming'][number]) => ({ player: player(x.player), at: x.at });
-  return { friends: r.friends.map(player), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
+  const friend = (f: FriendRow): FriendRow => ({ ...player(f), score: { won: f.score.won, lost: f.score.lost } });
+  return { friends: r.friends.map(friend), incoming: r.incoming.map(row), outgoing: r.outgoing.map(row), allowRequests: r.allowRequests };
 };
 
 /**

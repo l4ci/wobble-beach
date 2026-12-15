@@ -1,4 +1,4 @@
-import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply, type HeadToHead } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import type { LedgerBalance } from './ledger';
 import { copyLook } from './look';
@@ -17,7 +17,7 @@ import { copyLook } from './look';
  * one stays for the cooldown and a later request replaces it.
  */
 export interface FriendsStore {
-  /** The account's friends (by name), open requests both ways (newest first; incoming the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and its own switch; players without a published entry are left out. */
+  /** The account's friends (by name, each with the score against them, #2329), open requests both ways (newest first; incoming the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and its own switch; players without a published entry are left out. */
   list(accountId: string): Promise<FriendsReply>;
   send(accountId: string, publicId: string, now: number): Promise<'sent' | 'accepted' | FriendError>;
   accept(accountId: string, publicId: string, now: number): Promise<'ok' | FriendError>;
@@ -26,8 +26,8 @@ export interface FriendsStore {
   remove(accountId: string, publicId: string): Promise<'ok' | FriendError>;
   /** The 'Allow friend requests' switch; a board entry row may exist before the first publish. */
   setAllowRequests(accountId: string, allow: boolean, now: number): Promise<void>;
-  /** How `viewer` stands to `target` (account ids) and whether it may send a request now. */
-  relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean }>;
+  /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
+  relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
 }
 
 /** What a send finds, read under the pair's lock: the facts `sendRule` decides on. */
@@ -75,7 +75,12 @@ export interface MemoryFriendsSource {
   entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
   balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
   fenced(accountId: string): boolean;
+  /** The score of `accountId` against each of `others`; a pair that never played may be absent (`memoryMatchStore.headToHead`). */
+  headToHead(accountId: string, others: readonly string[]): Map<string, HeadToHead>;
 }
+
+/** The score of a pair that never played. */
+export const noScore = (): HeadToHead => ({ won: 0, lost: 0 });
 
 interface Request { state: 'open' | 'declined'; at: number; answeredAt: number | null }
 
@@ -112,7 +117,9 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
   const other = (publicId: string) => byPublicId(publicId);
   return {
     async list(accountId) {
-      const friends = (await Promise.all(friendsOf(accountId).map(player))).filter(p => p !== null).sort(byName);
+      const ids = friendsOf(accountId), scores = source.headToHead(accountId, ids);
+      const friends = (await Promise.all(ids.map(async id => { const p = await player(id); return p && { ...p, score: scores.get(id) ?? noScore() }; })))
+        .filter(p => p !== null).sort(byName);
       const incoming = [...requests].filter(([k, r]) => r.state === 'open' && k.endsWith(`\0${accountId}`)).map(([k, r]): [string, number] => [k.split('\0')[0]!, r.at]);
       const outgoing = outgoingOf(accountId).map(([k, r]): [string, number] => [k.split('\0')[1]!, r.at]);
       return { friends, incoming: (await rows(incoming)).slice(0, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: await rows(outgoing), allowRequests: !noRequests.has(accountId) };
@@ -159,7 +166,8 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
     async setAllowRequests(accountId, allow) { if (allow) noRequests.delete(accountId); else noRequests.add(accountId); },
     async relation(viewer, target, now) {
       const relation = relationOf(viewer, target);
-      return { relation, canRequest: canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now) };
+      const can = canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now);
+      return relation === 'friend' ? { relation, canRequest: can, score: source.headToHead(viewer, [target]).get(target) ?? noScore() } : { relation, canRequest: can };
     },
     deleteAllForAccount(accountId) {
       for (const k of [...pairs]) if (k.split('\0').includes(accountId)) pairs.delete(k);

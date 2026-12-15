@@ -7,6 +7,9 @@ import { testApp } from './test-app';
 import type { MemoryRatings } from '../src/rating';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { authDeps, login, type Account } from './match-http';
+import type { MemoryMatches } from '../src/match-store';
+import { seedTicket } from './friends-contract';
+
 
 describe('2326 friends routes, Friends profiles and the board', () => {
   const closers: (() => Promise<void>)[] = [];
@@ -21,11 +24,12 @@ describe('2326 friends routes, Friends profiles and the board', () => {
     closers.push(() => app.close());
     const seeded = store.ratings as typeof store.ratings & MemoryRatings;
     const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;
-    const who: Record<string, Account> = {}, ids: Record<string, string> = {};
+    const who: Record<string, Account> = {}, ids: Record<string, string> = {}, accounts: Record<string, string> = {};
     for (const [i, name] of ['ann', 'ben', 'cid', 'dan', 'bare'].entries()) {
       const a = await login(app, store, auth.token, name);
       const accountId = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
       who[name] = a;
+      accounts[name] = accountId;
       if (name === 'bare') continue;
       seeded.seed(accountId, { rating: 1500 - 10 * i, games: 12 }, now);
       expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country: 'DE', chosen: false } })).statusCode).toBe(200);
@@ -40,7 +44,10 @@ describe('2326 friends routes, Friends profiles and the board', () => {
     const list = async (as: string) => { const r = await call('GET', ROUTES.friendsRead.path, as); expect(r.statusCode).toBe(200); return r.json<FriendsReply>(); };
     const visibility = (as: string, v: string) => call('PUT', ROUTES.boardEntryVisibility.path, as, { visibility: v });
     const profile = (of: string, as?: string) => call('GET', routePath(ROUTES.publicProfile.path, { publicId: ids[of]! }), as);
-    return { app, store, ids, call, send, accept, list, visibility, profile, advance: (ms: number) => { now += ms; } };
+    /** A settled online match `seat0` against `seat1` that `winner` (a seat) won (#2329). */
+    const match = (id: string, seat0: string, seat1: string, winner: 0 | 1) =>
+      (store.matches as MemoryMatches).seed(seedTicket({ id, seat0: accounts[seat0]!, seat1: accounts[seat1]!, mode: 'online', status: 'settled', winner }, now));
+    return { app, store, ids, call, send, accept, list, visibility, profile, match, advance: (ms: number) => { now += ms; } };
   }
 
   it('AC-1 AC-2 a request from a profile, accepted by the receiver: both lists show the other', async () => {
@@ -109,6 +116,33 @@ describe('2326 friends routes, Friends profiles and the board', () => {
     const board = (await w.call('GET', ROUTES.leaderboard.path)).json<LeaderboardReply>();
     expect(board.top.map(r => r.name)).toEqual(['Board ann', 'Board dan']);
     expect((await w.call('GET', ROUTES.leaderboard.path, 'ben')).json<LeaderboardReply>().me).toMatchObject({ state: 'hidden' });
+  });
+
+  it('2329 AC-1 AC-3 AC-5 the score on the friends list and a friend\'s profile, never for a non-friend or a guest', async () => {
+    const w = await world();
+    w.match('m1', 'ann', 'ben', 0);
+    w.match('m2', 'ben', 'ann', 0);
+    w.match('m3', 'ann', 'ben', 0);
+    w.match('m4', 'ann', 'cid', 0);
+    expect((await w.send('ann', 'ben')).statusCode).toBe(200);
+    expect((await w.accept('ben', 'ann')).statusCode).toBe(204);
+    expect((await w.send('ann', 'dan')).statusCode).toBe(200);
+    expect((await w.accept('dan', 'ann')).statusCode).toBe(204);
+    const ann = await w.list('ann');
+    expect(isFriendsReply(ann)).toBe(true);
+    expect(ann.friends.map(p => [p.name, p.score])).toEqual([['Board ben', { won: 2, lost: 1 }], ['Board dan', { won: 0, lost: 0 }]]);
+    expect((await w.list('ben')).friends.map(p => p.score)).toEqual([{ won: 1, lost: 2 }]);
+    const friend = await w.profile('ben', 'ann');
+    expect(isPublicProfile(friend.json())).toBe(true);
+    expect(friend.json()).toMatchObject({ relation: 'friend', score: { won: 2, lost: 1 } });
+    expect((await w.profile('ann', 'ben')).json()).toMatchObject({ relation: 'friend', score: { won: 1, lost: 2 } });
+    expect((await w.profile('ann', 'dan')).json()).toMatchObject({ relation: 'friend', score: { won: 0, lost: 0 } });
+    // cid played ann but is no friend; a guest has no relation at all.
+    const stranger = (await w.profile('ann', 'cid')).json<Record<string, unknown>>();
+    expect(stranger).toMatchObject({ relation: 'none' });
+    expect(stranger).not.toHaveProperty('score');
+    expect((await w.profile('ann')).json()).not.toHaveProperty('score');
+    expect((await w.profile('ann', 'ann')).json()).not.toHaveProperty('score');
   });
 
   describe('a Friends profile', () => {

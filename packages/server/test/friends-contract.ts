@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, isFriendsReply } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
+import type { MatchEnding } from '@wobble/shared';
 import type { AccountProof } from '../src/account-save-store';
+import type { StoredTicket } from '../src/match-store';
+import { result, ticket } from './referral-fixtures';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 
@@ -15,9 +18,31 @@ export interface FriendSeeds {
   xp(f: Harness, accountId: string, profileId: string, xp: number): Promise<void>;
   /** The public id stored for the account, published or not; null without a board entry row. */
   publicIdOf(f: Harness, accountId: string): Promise<string | null>;
+  /** A match ticket stored as given (#2329): seat 0 `seat0`, seat 1 `seat1`; a settled one with its result row won by `winner`. */
+  match(f: Harness, m: SeedMatch): Promise<void>;
+}
+export interface SeedMatch {
+  id: string;
+  seat0: string;
+  seat1: string | null;
+  mode: 'online' | 'bot';
+  status: 'open' | 'settled' | 'rejected' | 'void';
+  winner: 0 | 1;
+  ranked?: boolean;
+  /** An early ending the server settled (the result carries it). */
+  ending?: MatchEnding;
 }
 
+/** `m` as a memory store ticket at `at`, with the result of a settled one and no ending evidence. */
+export const seedTicket = (m: SeedMatch, at: number): StoredTicket => ({
+  ...ticket(m.id, m.seat0, `prof-${m.id}`, at, m.seat1 === null ? null : [m.seat1, `prof2-${m.id}`]),
+  checkpoints: [[], []], ends: [null, null], seen: [null, null], received: [[], []], mutual: null, diverged: null, closing: null, pending: null, detail: null, reason: null,
+  mode: m.mode, ranked: m.ranked ?? false, status: m.status, closedAt: m.status === 'open' ? null : at,
+  result: m.status === 'settled' ? { ...result(m.id, m.ending), mode: m.mode, winner: m.winner } : null,
+});
+
 const DAY = 86_400_000;
+const NO_SCORE = { won: 0, lost: 0 };
 
 export function friendsContract(name: string, make: () => Promise<Harness>, seeds: FriendSeeds): void {
   contractSuite(`2326 ${name} friends store contract`, () => {
@@ -47,7 +72,7 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await f.store.friends.send(ann.proof.accountId, ben.id, now(f))).toBe('sent');
       expect((await f.store.friends.list(ann.proof.accountId)).outgoing.map(r => r.player)).toEqual([benRow]);
       expect(await f.store.friends.accept(ben.proof.accountId, ann.id, now(f))).toBe('ok');
-      expect((await f.store.friends.list(ann.proof.accountId)).friends).toEqual([benRow]);
+      expect((await f.store.friends.list(ann.proof.accountId)).friends).toEqual([{ ...benRow, score: NO_SCORE }]);
       // An entry row without a name (visibility set, never published) is no row and takes no request.
       expect(await f.store.friends.send(ann.proof.accountId, cid.id, now(f))).toBe('not-found');
     });
@@ -64,7 +89,7 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await f.store.friends.accept(ben.proof.accountId, ann.id, now(f))).toBe('ok');
       expect(await names(f, ann)).toEqual({ friends: ['ben'], incoming: [], outgoing: [], allowRequests: true });
       expect(await names(f, ben)).toEqual({ friends: ['ann'], incoming: [], outgoing: [], allowRequests: true });
-      expect((await f.store.friends.list(ben.proof.accountId)).friends[0]).toEqual({ publicId: ann.id, name: 'ann', country: 'DE', level: levelFor(5000), look: null });
+      expect((await f.store.friends.list(ben.proof.accountId)).friends[0]).toEqual({ publicId: ann.id, name: 'ann', country: 'DE', level: levelFor(5000), look: null, score: NO_SCORE });
     });
 
     it('refuses a request to oneself, a second request, a request to a friend, and an unknown id', async () => {
@@ -201,8 +226,8 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       await f.store.friends.accept(ben.proof.accountId, ann.id, now(f));
       await f.store.friends.send(ann.proof.accountId, cid.id, now(f));
       expect(await rel(ann, ann)).toEqual({ relation: 'self', canRequest: false });
-      expect(await rel(ann, ben)).toEqual({ relation: 'friend', canRequest: false });
-      expect(await rel(ben, ann)).toEqual({ relation: 'friend', canRequest: false });
+      expect(await rel(ann, ben)).toEqual({ relation: 'friend', canRequest: false, score: NO_SCORE });
+      expect(await rel(ben, ann)).toEqual({ relation: 'friend', canRequest: false, score: NO_SCORE });
       expect(await rel(ann, cid)).toEqual({ relation: 'outgoing', canRequest: false });
       expect(await rel(cid, ann)).toEqual({ relation: 'incoming', canRequest: false });
       expect(await rel(ann, dan)).toEqual({ relation: 'none', canRequest: true });
@@ -238,6 +263,51 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       for (const n of ['in1', 'in2']) { f.advance(10); await f.store.friends.send((await account(f, n)).proof.accountId, me.id, now(f)); }
       for (const n of ['out1', 'out2']) { f.advance(10); await f.store.friends.send(me.proof.accountId, (await account(f, n)).id, now(f)); }
       expect(await names(f, me)).toEqual({ friends: ['abe', 'bob', 'cora'], incoming: ['in2', 'in1'], outgoing: ['out2', 'out1'], allowRequests: true });
+    });
+    it('2329 scores each friend from both seats: settled online matches, an early ending as settled, matches before the friendship', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid'), dan = await account(f, 'dan');
+      const [a, b, c, d] = [ann, ben, cid, dan].map(s => s.proof.accountId) as [string, string, string, string];
+      const online = (id: string, seat0: string, seat1: string, winner: 0 | 1, more: Partial<SeedMatch> = {}) =>
+        seeds.match(f, { id, seat0, seat1, mode: 'online', status: 'settled', winner, ...more });
+      // Before the friendship: counts (maintainer decision 2026-12-10).
+      await online('m1', a, b, 0);
+      for (const [x, y] of [[ann, ben], [ann, cid]] as const) {
+        await f.store.friends.send(x.proof.accountId, y.id, now(f));
+        await f.store.friends.accept(y.proof.accountId, x.id, now(f));
+      }
+      await online('m2', b, a, 0, { ranked: true });
+      await online('m3', a, b, 1, { ending: 'departure' });
+      await online('m4', b, a, 1);
+      await online('m5', a, b, 0);
+      // Never counted: not settled, a bot match, a non-friend, a pair without the reader.
+      await online('x-rejected', a, b, 0, { status: 'rejected' });
+      await online('x-void', b, a, 1, { status: 'void' });
+      await online('x-open', a, b, 0, { status: 'open' });
+      await seeds.match(f, { id: 'x-bot', seat0: a, seat1: null, mode: 'bot', status: 'settled', winner: 0 });
+      await online('x-dan', a, d, 0);
+      await online('x-other', b, c, 0);
+      const scores = async (s: Seat) => Object.fromEntries((await f.store.friends.list(s.proof.accountId)).friends.map(p => [p.name, p.score]));
+      expect(await scores(ann)).toEqual({ ben: { won: 3, lost: 2 }, cid: NO_SCORE });
+      expect(await scores(ben)).toEqual({ ann: { won: 2, lost: 3 } });
+      expect(await scores(cid)).toEqual({ ann: NO_SCORE });
+      expect(await f.store.friends.relation(a, b, now(f))).toEqual({ relation: 'friend', canRequest: false, score: { won: 3, lost: 2 } });
+      expect(await f.store.friends.relation(b, a, now(f))).toEqual({ relation: 'friend', canRequest: false, score: { won: 2, lost: 3 } });
+    });
+
+    it('2329 gives no score to a player who is not a friend, also after a removal', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben');
+      const [a, b] = [ann.proof.accountId, ben.proof.accountId];
+      await seeds.match(f, { id: 'm1', seat0: a, seat1: b, mode: 'online', status: 'settled', winner: 0 });
+      expect(await f.store.friends.relation(a, b, now(f))).toEqual({ relation: 'none', canRequest: true });
+      await f.store.friends.send(a, ben.id, now(f));
+      expect(await f.store.friends.relation(a, b, now(f))).toEqual({ relation: 'outgoing', canRequest: false });
+      await f.store.friends.accept(b, ann.id, now(f));
+      expect(await f.store.friends.relation(a, b, now(f))).toEqual({ relation: 'friend', canRequest: false, score: { won: 1, lost: 0 } });
+      expect(await f.store.friends.remove(a, ben.id)).toBe('ok');
+      expect(await f.store.friends.relation(a, b, now(f))).toEqual({ relation: 'none', canRequest: true });
+      expect((await f.store.friends.list(a)).friends).toEqual([]);
     });
   });
 }

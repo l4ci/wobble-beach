@@ -3,7 +3,8 @@ import { memoryLedgerStore } from '../src/ledger';
 import { describe, expect, it } from 'vitest';
 import { storedVisibility, visibilityFields, type BoardEntryStore, type MemoryBoardEntries } from '../src/board-entry-store';
 import { accountHarness } from './account-saves-contract';
-import { friendsContract } from './friends-contract';
+import { friendsContract, seedTicket } from './friends-contract';
+import type { MemoryMatches } from '../src/match-store';
 
 // The friends store contract (#2326) on the memory stores.
 friendsContract('memory', () => { const { store, auth } = memoryWorld(undefined, memoryLedgerStore()); return accountHarness(store, auth); }, {
@@ -11,6 +12,7 @@ friendsContract('memory', () => { const { store, auth } = memoryWorld(undefined,
     (f.store.ledger as ReturnType<typeof memoryLedgerStore>).post(accountId, profileId, () => ({ result: undefined, balance: { gold: 0, xp, goldEarned: 0, rewardStreak: 0, rewardLevel: 1 } }));
   },
   async publicIdOf(f, accountId) { return (f.store.boardEntries as BoardEntryStore & MemoryBoardEntries).publicIdOf(accountId); },
+  async match(f, m) { (f.store.matches as MemoryMatches).seed(seedTicket(m, f.proof.now())); },
 });
 
 describe('2326 stored visibility', () => {
