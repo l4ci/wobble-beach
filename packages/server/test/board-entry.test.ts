@@ -50,7 +50,7 @@ describe('1342 board entry routes',()=>{
  it('reads an empty entry, then publishes and reads it back, without e-mail or account id anywhere',async()=>{
   const f=await fixture();
   expect((await f.get()).json()).toEqual(empty);
-  const put=await f.put({...entry,email:'board@example.com',accountId:f.a.accountId});
+  const put=await f.put(entry);
   expect(put.statusCode).toBe(200);expect(put.headers['cache-control']).toBe('no-store');
   const read=await f.get();expect(read.statusCode).toBe(200);
   expect(read.json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});expect(put.json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
@@ -62,7 +62,8 @@ describe('1342 board entry routes',()=>{
   const a=await session(f.headers),b=await session(f.headersB);
   expect(a.tag).toEqual(expect.any(Number));expect(b.tag).toEqual(expect.any(Number));expect(a.tag).not.toBe(b.tag);
   for(const headers of [f.headers,f.headersB]){
-   expect((await f.put({...entry,name:'Same',tag:1},headers)).statusCode).toBe(200);
+   expect((await f.put({...entry,name:'Same',tag:1},headers)).statusCode).toBe(400);
+   expect((await f.put({...entry,name:'Same'},headers)).statusCode).toBe(200);
    expect(keysDeep((await f.get(headers)).json())).not.toContain('tag');
   }
   expect((await f.put({...entry,name:'Renamed'})).statusCode).toBe(200);
@@ -100,12 +101,21 @@ describe('1342 board entry routes',()=>{
   const res=await f.put(body);expect(res.statusCode).toBe(400);expect(res.json()).toEqual({error:'invalid-board-entry'});
   expect((await f.get()).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
  });
- it('accepts 18 emoji units and refuses 19, stores a name trimmed and ignores extra keys',async()=>{
+ it('2475 refuses an unknown top-level key on every board write with 400 and keeps the stored entry',async()=>{
+  const f=await fixture();await f.put(entry);
+  for(const body of [{...entry,extra:1},{...entry,email:'board@example.com',accountId:f.a.accountId}]){const r=await f.put(body);expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
+  const vis=await f.app.inject({method:'PUT',url:'/account/board-entry/visibility',headers:f.headers,payload:{visibility:'private',extra:1}});
+  expect(vis.statusCode).toBe(400);expect(vis.json()).toEqual({error:'invalid-board-entry'});
+  const hid=await f.app.inject({method:'PUT',url:'/account/board-entry/hidden',headers:f.headers,payload:{hidden:true,extra:1}});
+  expect(hid.statusCode).toBe(400);expect(hid.json()).toEqual({error:'invalid-board-entry'});
+  expect((await f.get()).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
+ });
+ it('accepts 18 emoji units and refuses 19 and stores a name trimmed',async()=>{
   const f=await fixture();
   expect((await f.put({...entry,name:'😀'.repeat(9)})).statusCode).toBe(200);
   expect((await f.put({...entry,name:'😀'.repeat(9)+'a'})).statusCode).toBe(400);
   expect((await f.get()).json().name).toBe('😀'.repeat(9));
-  const res=await f.put({...entry,name:'  Nina  ',extra:1});expect(res.statusCode).toBe(200);expect(res.json().name).toBe('Nina');
+  const res=await f.put({...entry,name:'  Nina  '});expect(res.statusCode).toBe(200);expect(res.json().name).toBe('Nina');
   expect((await f.put({...entry,name:'👨\u200D👩'})).statusCode).toBe(200);
  });
 
@@ -138,11 +148,12 @@ describe('1342 board entry routes',()=>{
   expect((await f.get()).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...priv});
   await f.show('public');expect((await f.get()).json().hidden).toBe(false);
  });
- it('a publish body carrying hidden never changes hidden',async()=>{
+ it('refuses a publish body carrying hidden and never changes hidden',async()=>{
   const f=await fixture();await f.hide(true);
-  expect((await f.put({...entry,countryChangeAt:null,...pub})).json().hidden).toBe(true);
+  expect((await f.put({...entry,countryChangeAt:null,...pub})).statusCode).toBe(400);
   expect((await f.get()).json().hidden).toBe(true);
-  await f.hide(false);expect((await f.put({...entry,countryChangeAt:null,...priv})).json().hidden).toBe(false);
+  await f.hide(false);expect((await f.put({...entry,countryChangeAt:null,...priv})).statusCode).toBe(400);
+  expect((await f.get()).json().hidden).toBe(false);
  });
  it('refuses a malformed hidden body and requires session, device and CSRF',async()=>{
   const f=await fixture();await f.hide(true);

@@ -14,7 +14,7 @@ async function fixture(overrides: Record<string,string> = {}, newCode?: () => st
   let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
   const request=async(cookie=requested,email='Player@Example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0]!;return r;};
   // Like a browser, a received success clears the login-request cookie; a lost response (`lose`) leaves it in place.
-  const confirm=async(token=mails.at(-1)!.token,cookie?:string,bound=requested,lose=false)=>{const r=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});if(r.statusCode===200&&!lose&&bound===requested)requested='';return r;};
+  const confirm=async(token=mails.at(-1)!.token,cookie?:string,bound=requested,lose=false)=>{const r=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token}});if(r.statusCode===200&&!lose&&bound===requested)requested='';return r;};
   const login=async(cookie?:string)=>{await request();const r=await confirm(undefined,cookie);return {response:r,cookie:String(r.headers['set-cookie']).split(';')[0],...r.json<{accountId:string;isAdmin:boolean;csrfToken:string}>()};};
   const submitCode=async(code:unknown,bound=requested,headers:Record<string,string>={})=>{const r=await app.inject({method:'POST',url:'/account/login/code',headers:{origin,...(bound?{cookie:bound}:{}),...headers},payload:{code}});if(r.statusCode===200&&bound===requested)requested='';return r;};
   return {app,store,authStore,mails,request,confirm,login,submitCode,cookie:()=>requested,now:()=>time,advance:(n:number)=>{time+=n;}};
@@ -628,6 +628,23 @@ describe('login email catalogue language', () => {
       expect(response.statusCode).toBe(202);
       expect(f.mails[0]).toBeDefined();
       expect(f.mails[0]?.lang).toBeUndefined();
+    } finally { await f.app.close(); }
+  });
+});
+describe('2475 account bodies refuse unknown top-level keys',()=>{
+  it('answers login, confirm and code with their own 400, sends no mail and keeps the grant usable',async()=>{
+    const f=await fixture();
+    try {
+      const login=await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'player@example.com',lang:'en',extra:1}});
+      expect(login.statusCode).toBe(400);expect(login.json()).toEqual({error:'email'});expect(f.mails).toHaveLength(0);
+      await f.request();
+      const {token,code}=f.mails.at(-1)!;const cookie=f.cookie();
+      // A client never names itself admin: the key is refused, not ignored.
+      const confirm=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie},payload:{token,isAdmin:true}});
+      expect(confirm.statusCode).toBe(400);expect(confirm.json()).toEqual({error:'token'});
+      const byCode=await f.app.inject({method:'POST',url:'/account/login/code',headers:{origin,cookie},payload:{code,extra:1}});
+      expect(byCode.statusCode).toBe(400);expect(byCode.json()).toEqual({error:'code'});
+      const ok=await f.confirm();expect(ok.statusCode).toBe(200);expect(ok.json().isAdmin).toBe(false);
     } finally { await f.app.close(); }
   });
 });
