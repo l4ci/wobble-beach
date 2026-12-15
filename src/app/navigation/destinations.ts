@@ -40,6 +40,8 @@ export interface NavFacts {
   hasProfile: boolean;
   accountEnabled: boolean;
   accountReady: boolean;
+  /** The last session read got no answer (#2520): who plays is unknown until a later read answers. */
+  sessionUnknown: boolean;
   conn: Conn;
   runnerLive: boolean;
   visible: string | null;
@@ -192,6 +194,9 @@ function closeProfile(s: Draft, f: NavFacts, out: NavEffect[]): void {
   }
 }
 
+/** Who plays is settled: accounts off, or the account resolved with an answered session read. */
+function sessionKnown(f: NavFacts): boolean { return !f.accountEnabled || (f.accountReady && !f.sessionUnknown); }
+
 /** False means a link (account, replay, held session-gated entry) handled this intake. */
 function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts, out: NavEffect[]): boolean {
   let url = new URL(e.url);
@@ -226,7 +231,7 @@ function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts,
   if (e.source === 'initial' && f.initialReplay) { out.push({ do: 'open-replay-link', from: 'initial' }, { do: 'cancel-leave' }); return false; }
   if (splitReplayLink(url.href)) { out.push({ do: 'open-replay-link', from: 'address' }, { do: 'cancel-leave' }); return false; }
   if (s.pendingSharedReplay && url.hash === '#/replays/view') return true;
-  if (sessionGatedPath(url.hash.replace(/^#/, '')) && !roomFromSearch(url.search) && !f.accountReady && f.accountEnabled) {
+  if (sessionGatedPath(url.hash.replace(/^#/, '')) && !roomFromSearch(url.search) && !sessionKnown(f)) {
     s.pendingSession = url.href; return false;
   }
   // Without a profile every destination, the Account tab included, waits for the onboarding.
@@ -309,7 +314,8 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
     case 'close-profile': closeProfile(s, f!, out); break;
     case 'profile-ready': if (f!.hasProfile) resume(s, f!, out); break;
     case 'account-ready':
-      if (s.pendingSession) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
+      // A failed boot read keeps the entry held; a later read that answers sends account-ready again (#2520).
+      if (s.pendingSession && sessionKnown(f!)) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
       break;
     case 'shared-replay':
       // The verified payload stays in memory; the usual history transaction guards a live departure.

@@ -7,7 +7,7 @@ const at = (rest = '') => `https://wobble.test/${rest}`;
 const idle = { phase: 'idle', code: '', quick: false } as const;
 const waiting = (code = 'ABCD', quick = false) => ({ phase: 'waiting', code, quick }) as const;
 const base: NavFacts = {
-  href: at(), hasProfile: true, accountEnabled: true, accountReady: true, conn: idle, runnerLive: false,
+  href: at(), hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: idle, runnerLive: false,
   visible: 'm-step1', route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
   from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
 };
@@ -102,6 +102,20 @@ describe('link intake', () => {
       const r = step(state(), intake(at('#/friends'), 'initial'), facts);
       expect(r).toMatchObject({ proceed: true, effects: [], state: { pendingSession: null } });
     }
+  });
+  // #2520: a failed boot read leaves who plays unknown; the entry stays held through account-ready and resumes on a later answer.
+  it('keeps a held entry through a failed boot read and resumes once a later read answers', () => {
+    const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
+    const failed = step(held.state, { kind: 'account-ready' }, { sessionUnknown: true });
+    expect(failed).toMatchObject({ effects: [], state: { pendingSession: at('#/friends') } });
+    const answered = step(failed.state, { kind: 'account-ready' });
+    expect(answered.effects).toEqual([{ do: 'replace-address', url: at('#/friends') }, { do: 'resume' }]);
+    expect(step(answered.state, { kind: 'account-ready' }).effects).toEqual([]);
+  });
+  it('holds a session-gated address while the session is unknown, and resumes nothing before the account is ready', () => {
+    expect(step(state(), intake(at('#/friends')), { sessionUnknown: true })).toMatchObject({ proceed: false, state: { pendingSession: at('#/friends') } });
+    expect(step(state(), intake(at('#/friends')), { sessionUnknown: true, accountEnabled: false }).proceed).toBe(true);
+    expect(step(state({ pendingSession: at('#/friends') }), { kind: 'account-ready' }, { accountReady: false }).effects).toEqual([]);
   });
   it('holds no address the session does not decide', () => {
     for (const hash of ['#/leaderboard', '#/profile/account', '#/quests', '#/replays', '#/profile/achievements', '#/inventory']) {

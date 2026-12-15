@@ -464,7 +464,7 @@ describe('public player profile route (#2325)', () => {
 
 describe('2521 first-load Friends held until the account is ready', () => {
   const facts: NavFacts = {
-    href: 'https://game.test/de/', hasProfile: true, accountEnabled: true, accountReady: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
+    href: 'https://game.test/de/', hasProfile: true, accountEnabled: true, accountReady: false, sessionUnknown: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
     visible: null, route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
     from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
   };

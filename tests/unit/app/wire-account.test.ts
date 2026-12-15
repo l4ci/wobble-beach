@@ -199,7 +199,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
     inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
-  const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
+  const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeSession() {} });
   return { group, renderMenu, accountCloud, stats, started, reads: () => reads };
 }
 

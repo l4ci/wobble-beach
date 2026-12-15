@@ -1149,3 +1149,46 @@ test('2521 an address change while the session loads drops the held Friends addr
     expect(new URL(page.url()).hash).toBe('#/play');
   } finally { await ctx.close(); }
 });
+
+for (const late of [200, 401] as const) {
+  test(`2521 a failed boot read keeps Friends held until the retry answers ${late}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'en-US' });
+    const notice = 'This destination is unavailable';
+    try {
+      const page = await ctx.newPage();
+      await profile(page, `Friend Retry ${late}`);
+      await account(page);
+      await confirmLink(page, await requestLink(page, `friend-retry-${late}@example.test`));
+      await closeProfile(page);
+      await page.evaluate(() => { location.hash = '#/friends'; });
+      await expect(page.locator('#m-friends')).toBeVisible();
+      // The boot read gets a 429 (#2520); every later read gets the real session (200) or a definite 401.
+      let reads = 0;
+      await page.route(/\/api\/account(?:\?|$)/, async route => {
+        reads++;
+        if (reads === 1) await route.fulfill({ status: 429, body: '' });
+        else if (late === 401) await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' });
+        else await route.continue();
+      });
+      await page.reload();
+      await expect.poll(() => reads).toBe(1);
+      // While who plays is unknown: the normal boot menu (no route ran yet, so `#m-step1` stays unrouted), the address kept, no notice.
+      await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+      await expect(page.locator('#m-friends')).toBeHidden();
+      expect(new URL(page.url()).hash).toBe('#/friends');
+      await expect(page.locator('body')).not.toContainText(notice);
+      // Going online wakes the retry at once instead of after its first wait.
+      await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await expect.poll(() => reads, { timeout: 15_000 }).toBeGreaterThan(1);
+      if (late === 200) {
+        await expect(page.locator('#m-friends')).toBeVisible();
+        expect(new URL(page.url()).hash).toBe('#/friends');
+        await expect(page.locator('body')).not.toContainText(notice);
+      } else {
+        await expect(page.locator('.toast-item', { hasText: notice })).toHaveCount(1);
+        await expect(page.locator('#m-friends')).toBeHidden();
+        await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+      }
+    } finally { await ctx.close(); }
+  });
+}

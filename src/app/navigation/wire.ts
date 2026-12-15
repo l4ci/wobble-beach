@@ -108,7 +108,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
 function facts(h: NavigationContext): NavFacts {
   const { S } = h.core.host;
   return {
-    href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready,
+    href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
     from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from() },
@@ -181,6 +181,13 @@ export function bindNavigationEvents(h: NavigationContext): void {
   document.addEventListener('keydown', () => { dest.dispatch({ kind: 'user-acted' }); }, true);
   $('ol-code').addEventListener('input', () => { dest.dispatch({ kind: 'offer-dropped' }); });
   $('ob-go').addEventListener('click', () => { run(h, { kind: 'profile-ready' }); });
+  // A later session read that answers after a failed boot read (#2520) resolves the held entry, once the identity reactions
+  // settled as after startAccount. `settled` is set after the views run, so it is read a microtask later; the step ignores
+  // the event while nothing is held, the account is not ready or the session is still unknown.
+  h.identity.onChange(() => {
+    if (!dest.view.pendingSession || h.identity.view.busy) return;
+    void Promise.resolve().then(() => h.identity.settled()).then(() => { run(h, { kind: 'account-ready' }); });
+  });
   h.replayLinksSlot.bind(createReplayLinks(h));
 }
 
