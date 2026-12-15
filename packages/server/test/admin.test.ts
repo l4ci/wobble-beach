@@ -89,14 +89,16 @@ it('949 keeps tracking unavailable distinct from zero while retaining the other 
   const user = await f.login('player@example.com');
   expect((await f.app.inject({ url: '/admin/stats', headers: { cookie: user.cookie } })).statusCode).toBe(403);
 });
-it('949 shares the existing session rate limit with account reads', async () => {
+it('949 keeps admin reads under the strict limit independently of passive account reads', async () => {
   const f = await fixture(undefined, '2'), admin = await f.login('admin@example.com', true);
   expect((await f.app.inject({ url: '/account', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
   expect((await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
+  expect((await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
   const limited = await f.app.inject({ url: '/admin/stats', headers: { cookie: admin.cookie } });
   expect(limited.statusCode).toBe(429);
   expect(limited.headers['cache-control']).toBe('no-store');
   expect(limited.body).not.toContain('tracking');
+  expect((await f.app.inject({ url: '/account', headers: { cookie: admin.cookie } })).statusCode).toBe(200);
 });
 
 it('995 lists UUIDs and last-online in bounded cursor pages without changing aggregate privacy', async () => {
@@ -138,7 +140,7 @@ it('995 applies live admin checks, readiness and shared auth limits to every pag
   f.ready(true); await f.auth.setRole(admin.accountId, false);
   expect((await f.app.inject({ url: '/admin/accounts', headers: { cookie: admin.cookie } })).statusCode).toBe(401);
   const limited = await fixture(undefined, '2'), a = await limited.login('admin@example.com', true);
-  await limited.app.inject({ url: '/account', headers: { cookie: a.cookie } });
+  await limited.app.inject({ url: '/admin/stats', headers: { cookie: a.cookie } });
   expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(200);
   expect((await limited.app.inject({ url: '/admin/accounts', headers: { cookie: a.cookie } })).statusCode).toBe(429);
 });
