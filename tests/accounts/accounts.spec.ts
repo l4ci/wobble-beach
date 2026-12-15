@@ -1192,3 +1192,39 @@ for (const late of [200, 401] as const) {
     } finally { await ctx.close(); }
   });
 }
+
+test('2521 a gamepad press while the session loads drops the held Friends address', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Pad');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-pad@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    // A scripted pad: none until the test presses a button that has no menu job (3), so only the press itself counts.
+    await page.addInitScript(() => {
+      const w = window as unknown as { testPad: Gamepad | null };
+      w.testPad = null;
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [w.testPad] });
+    });
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    await page.evaluate(() => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 3, touched: i === 3, value: i === 3 ? 1 : 0 }));
+      (window as unknown as { testPad: unknown }).testPad = { index: 0, id: 'test pad', mapping: 'standard', connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0], buttons, vibrationActuator: null };
+    });
+    // The press lands on the next input poll; give it a few frames before the session answers.
+    await page.evaluate(() => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }));
+    const answered = page.waitForResponse(/\/api\/account(?:\?|$)/);
+    release();
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(page.locator('#m-friends')).toBeHidden();
+  } finally { await ctx.close(); }
+});

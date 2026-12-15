@@ -33,7 +33,7 @@ export interface NavigationGroup {
   syncRoomAddress(): void;
   closePlayer(): void;
   /** The account is known: a held session-gated entry (Admin, Friends) opens. */
-  resumeSession(): void;
+  resumeSession(failed?: boolean): void;
 }
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
@@ -58,7 +58,7 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
     // A return home can render before the online leave callback clears the room query.
     if (changed && h.router.visible() === 'm-step1') h.mainMenu.render();
   };
-  const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => { run(context, { kind: 'close-profile' }); }, resumeSession: () => { run(context, { kind: 'account-ready' }); } };
+  const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => { run(context, { kind: 'close-profile' }); }, resumeSession: (failed = false) => { run(context, { kind: 'account-ready', failed }); } };
   const context: NavigationContext = { ...h, ...group };
   h.navigationSlot.bind(createUrlNavigation({
     location, history, language: lang => h.setLanguage.applyFromUrl(lang),
@@ -186,7 +186,10 @@ export function bindNavigationEvents(h: NavigationContext): void {
   // the event while nothing is held, the account is not ready or the session is still unknown.
   h.identity.onChange(() => {
     if (!dest.view.pendingSession || h.identity.view.busy) return;
-    void Promise.resolve().then(() => h.identity.settled()).then(() => { run(h, { kind: 'account-ready' }); });
+    void Promise.resolve().then(() => h.identity.settled()).then(
+      () => { run(h, { kind: 'account-ready' }); },
+      // Reactions that threw still resolve the held entry by what is known, as a start that threw does.
+      () => { run(h, { kind: 'account-ready', failed: true }); });
   });
   h.replayLinksSlot.bind(createReplayLinks(h));
 }

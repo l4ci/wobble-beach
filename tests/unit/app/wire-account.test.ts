@@ -93,7 +93,7 @@ it('binds the later views before identity activation and resumes a deferred admi
   vi.spyOn(group.identity, 'settled').mockRejectedValueOnce(new Error('settle failed'));
   const resumeAfterThrow = vi.fn();
   await expect(startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession: resumeAfterThrow })).rejects.toThrow('settle failed');
-  expect(resumeAfterThrow).toHaveBeenCalledOnce();
+  expect(resumeAfterThrow).toHaveBeenCalledExactlyOnceWith(true);
 });
 
 it('passes the current UI language to each login email request', async () => {

@@ -468,6 +468,8 @@ describe('2521 first-load Friends held until the account is ready', () => {
     visible: null, route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
     from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
   };
+  const NO_LINKS = { login: null, deletion: null, hint: null };
+  const first = (path: string) => ({ kind: 'intake', url: at(path).href, source: 'initial', links: NO_LINKS }) as const;
   /** First-load intake while the account is unknown, then account-ready: the address the resume routes, once. */
   function resumedAddress(): URL {
     const held = stepDestination(initDestinations({ login: null, deletion: null, hint: null }), { kind: 'intake', url: at('/friends').href, source: 'initial', links: { login: null, deletion: null, hint: null } }, facts);
@@ -483,6 +485,37 @@ describe('2521 first-load Friends held until the account is ready', () => {
     expect(f.friends.open).toHaveBeenCalledOnce();
     expect(f.notice).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-friends');
+  });
+  it('opens Friends exactly once over two session answers', () => {
+    const f = routeFixture();
+    const held = stepDestination(initDestinations(NO_LINKS), first('/friends'), facts);
+    const one = stepDestination(held.state, { kind: 'account-ready' }, { ...facts, accountReady: true });
+    for (const fx of one.effects) if (fx.do === 'replace-address') f.routes.apply(new URL(fx.url), 'initial');
+    const two = stepDestination(one.state, { kind: 'account-ready' }, { ...facts, accountReady: true });
+    for (const fx of two.effects) if (fx.do === 'replace-address') f.routes.apply(new URL(fx.url), 'initial');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+  });
+  it('a start that threw shows a guest the notice and home', () => {
+    const f = routeFixture();
+    f.signOut();
+    const held = stepDestination(initDestinations(NO_LINKS), first('/friends'), facts);
+    const r = stepDestination(held.state, { kind: 'account-ready', failed: true }, facts);
+    for (const fx of r.effects) if (fx.do === 'replace-address') f.routes.apply(new URL(fx.url), 'initial');
+    expect(f.friends.open).not.toHaveBeenCalled();
+    expect(f.notice).toHaveBeenCalledOnce();
+    expect(f.visibleScreen()).toBe('m-step1');
+  });
+  it.each([true, false])('a failed mid-session read and an address change to Friends route at once (signed in: %s)', signedIn => {
+    const f = routeFixture();
+    if (!signedIn) f.signOut();
+    const booted = stepDestination(initDestinations(NO_LINKS), first(''), { ...facts, accountReady: true });
+    const r = stepDestination(booted.state, { kind: 'intake', url: at('/friends').href, source: 'history', links: NO_LINKS }, { ...facts, accountReady: true, sessionUnknown: true });
+    expect(r.proceed).toBe(true);
+    f.routes.apply(at('/friends'), 'history');
+    expect(f.friends.open).toHaveBeenCalledTimes(signedIn ? 1 : 0);
+    expect(f.notice).toHaveBeenCalledTimes(signedIn ? 0 : 1);
+    // Nothing is held, so a later answer opens nothing.
+    expect(stepDestination(r.state, { kind: 'account-ready' }, { ...facts, accountReady: true }).effects).toEqual([]);
   });
   it('shows the notice and home after the resume when the session is a guest', () => {
     const f = routeFixture();

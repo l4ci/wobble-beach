@@ -84,10 +84,10 @@ describe('link intake', () => {
     expect(step(state({ pendingSharedReplay: doc }), intake(at('#/replays/view')), { hasProfile: false })).toMatchObject({ proceed: true, effects: [], state: { pendingDestination: null } });
   });
   it('holds the Admin entry until the account is ready', () => {
-    const r = step(state(), intake(at('#/admin')), { accountReady: false });
+    const r = step(state(), intake(at('#/admin'), 'initial'), { accountReady: false });
     expect(r).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at('#/admin') } });
-    expect(step(state(), intake(at('#/admin'))).proceed).toBe(true);
-    expect(step(state(), intake(at('?room=ABCD#/admin')), { accountReady: false }).state.pendingSession).toBeNull();
+    expect(step(state(), intake(at('#/admin'), 'initial')).proceed).toBe(true);
+    expect(step(state(), intake(at('?room=ABCD#/admin'), 'initial'), { accountReady: false }).state.pendingSession).toBeNull();
   });
   // #2521: the session decides Friends, so a first load waits for it like Admin. Signed-in and guest outcomes after the resume: screen-routes.test.ts.
   it('holds a first-load Friends address until the account is ready', () => {
@@ -112,10 +112,36 @@ describe('link intake', () => {
     expect(answered.effects).toEqual([{ do: 'replace-address', url: at('#/friends') }, { do: 'resume' }]);
     expect(step(answered.state, { kind: 'account-ready' }).effects).toEqual([]);
   });
-  it('holds a session-gated address while the session is unknown, and resumes nothing before the account is ready', () => {
-    expect(step(state(), intake(at('#/friends')), { sessionUnknown: true })).toMatchObject({ proceed: false, state: { pendingSession: at('#/friends') } });
-    expect(step(state(), intake(at('#/friends')), { sessionUnknown: true, accountEnabled: false }).proceed).toBe(true);
+  it('holds a first-load address while the session is unknown, and resumes nothing before the account is ready', () => {
+    expect(step(state(), intake(at('#/friends'), 'initial'), { sessionUnknown: true })).toMatchObject({ proceed: false, state: { pendingSession: at('#/friends') } });
+    expect(step(state(), intake(at('#/friends'), 'initial'), { sessionUnknown: true, accountEnabled: false }).proceed).toBe(true);
     expect(step(state({ pendingSession: at('#/friends') }), { kind: 'account-ready' }, { accountReady: false }).effects).toEqual([]);
+  });
+  // Relay review: only the first-load address waits; later navigation routes with the session as it is then.
+  it('routes every later navigation at once, even while a session read failed', () => {
+    const booted = step(state(), intake(at(''), 'initial'), { sessionUnknown: true });
+    expect(booted.state.firstLoad).toBe(false);
+    for (const hash of ['#/friends', '#/admin']) {
+      expect(step(booted.state, intake(at(hash)), { sessionUnknown: true })).toMatchObject({ proceed: true, state: { pendingSession: null } });
+      expect(step(booted.state, intake(at(hash), 'initial'), { sessionUnknown: true }).proceed).toBe(true);
+    }
+    const acted = stepDestination(state(), { kind: 'user-acted' });
+    expect(step(acted.state, intake(at('#/friends'), 'initial'), { accountReady: false }).proceed).toBe(true);
+  });
+  it('never holds the resumed intake again', () => {
+    const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
+    const resumed = step(held.state, { kind: 'account-ready', failed: true }, { accountReady: false });
+    expect(resumed.effects.map(fx => fx.do)).toEqual(['replace-address', 'resume']);
+    expect(step(resumed.state, intake(at('#/friends'), 'initial'), { accountReady: false }).proceed).toBe(true);
+  });
+  it('a start that threw resolves the held entry unless a session retry is pending', () => {
+    const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
+    expect(step(held.state, { kind: 'account-ready', failed: true }, { accountReady: false, sessionUnknown: true })).toMatchObject({ effects: [], state: { pendingSession: at('#/friends') } });
+    expect(step(held.state, { kind: 'account-ready', failed: true }, { accountReady: false }).effects).toEqual([{ do: 'replace-address', url: at('#/friends') }, { do: 'resume' }]);
+  });
+  it('without a profile the onboarding comes first: nothing is held, the destination waits for the profile', () => {
+    const r = step(state(), intake(at('#/friends'), 'initial'), { hasProfile: false, sessionUnknown: true });
+    expect(r).toMatchObject({ proceed: true, state: { pendingSession: null, pendingDestination: { url: at('#/friends'), source: 'initial' } } });
   });
   it('holds no address the session does not decide', () => {
     for (const hash of ['#/leaderboard', '#/profile/account', '#/quests', '#/replays', '#/profile/achievements', '#/inventory']) {

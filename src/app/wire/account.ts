@@ -93,7 +93,7 @@ interface AccountStartInputs {
   core: AppCore;
   mainMenu: { render(): void };
   /** Opens a session-gated entry (Admin, Friends) held until the account is known. */
-  resumeSession(): void;
+  resumeSession(failed?: boolean): void;
 }
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
@@ -255,7 +255,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */
 export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
-  await resolveAccount(group, h).finally(() => { h.resumeSession(); });
+  try { await resolveAccount(group, h); } catch (error) { h.resumeSession(true); throw error; }
+  h.resumeSession();
 }
 async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
   const { accountCloud } = h.core.host;

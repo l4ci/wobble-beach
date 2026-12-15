@@ -25,6 +25,8 @@ export interface DestinationState {
   readonly offeredRoom: string | null;
   /** A first-load address the session decides (`ScreenMeta.session`), held until the account is known. */
   readonly pendingSession: string | null;
+  /** No intake has passed the session check and the player has not acted: only this first-load address may be held. */
+  readonly firstLoad: boolean;
   readonly discardRoomOnBack: boolean;
   readonly pendingSharedReplay: ReplayDoc | null;
   readonly resumedSource: NavigationSource | null;
@@ -63,7 +65,8 @@ export type NavEvent =
   | { kind: 'back'; button: string }
   | { kind: 'close-profile' }
   | { kind: 'profile-ready' }
-  | { kind: 'account-ready' }
+  /** `failed`: the account start threw; the held entry resolves unless a session retry is still pending. */
+  | { kind: 'account-ready'; failed?: boolean }
   | { kind: 'shared-replay'; doc: ReplayDoc };
 /** Events that change state only from what they carry. */
 export type QuietEvent =
@@ -106,7 +109,7 @@ export type NavEffect =
 export interface DestinationStep { state: DestinationState; proceed: boolean; effects: NavEffect[] }
 
 export function initDestinations(initialLinks: AccountLinks): DestinationState {
-  return { pendingDestination: null, offeredRoom: null, pendingSession: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
+  return { pendingDestination: null, offeredRoom: null, pendingSession: null, firstLoad: true, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
 }
 
 /** The shared-replay viewer's address over the current one. */
@@ -231,8 +234,13 @@ function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts,
   if (e.source === 'initial' && f.initialReplay) { out.push({ do: 'open-replay-link', from: 'initial' }, { do: 'cancel-leave' }); return false; }
   if (splitReplayLink(url.href)) { out.push({ do: 'open-replay-link', from: 'address' }, { do: 'cancel-leave' }); return false; }
   if (s.pendingSharedReplay && url.hash === '#/replays/view') return true;
-  if (sessionGatedPath(url.hash.replace(/^#/, '')) && !roomFromSearch(url.search) && !sessionKnown(f)) {
-    s.pendingSession = url.href; return false;
+  // Only the first-load address waits for the session (a profile exists, no room link); every later navigation routes with
+  // the session as it is then. Without a profile the onboarding comes first and records the destination below.
+  if (e.source === 'initial' && s.firstLoad) {
+    s.firstLoad = false;
+    if (sessionGatedPath(url.hash.replace(/^#/, '')) && f.hasProfile && !roomFromSearch(url.search) && !sessionKnown(f)) {
+      s.pendingSession = url.href; return false;
+    }
   }
   // Without a profile every destination, the Account tab included, waits for the onboarding.
   if (!f.hasProfile && url.hash !== '#/onboarding') s.pendingDestination = { url: url.href, source: e.source };
@@ -303,7 +311,7 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
   const out: NavEffect[] = [];
   let proceed = true;
   switch (e.kind) {
-    case 'user-acted': s.pendingSession = null; break;
+    case 'user-acted': s.pendingSession = null; s.firstLoad = false; break;
     case 'offer-dropped': s.offeredRoom = null; break;
     case 'leave-declined': s.pendingSharedReplay = null; break;
     case 'leave-accepted': s.pendingDestination = null; s.offeredRoom = null; out.push({ do: 'leave-room' }, { do: 'main-menu' }); break;
@@ -315,7 +323,7 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
     case 'profile-ready': if (f!.hasProfile) resume(s, f!, out); break;
     case 'account-ready':
       // A failed boot read keeps the entry held; a later read that answers sends account-ready again (#2520).
-      if (s.pendingSession && sessionKnown(f!)) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
+      if (s.pendingSession && (sessionKnown(f!) || (e.failed && !f!.sessionUnknown))) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
       break;
     case 'shared-replay':
       // The verified payload stays in memory; the usual history transaction guards a live departure.
