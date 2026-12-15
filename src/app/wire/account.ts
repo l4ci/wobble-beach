@@ -12,6 +12,9 @@ import { createBoardEntry } from '../board-entry';
 import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { readPublicProfile } from '../public-profile';
 import { createFriends, type FriendsService } from '../friends';
+import { createPresence } from '../presence';
+import { connectPresence } from '../../net/presence';
+import { inMatch } from '../../game/in-match';
 import type { PublicProfilesUi } from '../../ui/contracts/public-profile';
 import { RATING_DEADLINE_MS, createRating, type RatingCache } from '../rating';
 import { createTicketClient, type TicketClient } from '../online/match-ticket';
@@ -131,7 +134,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,
-    changed: () => { h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); },
+    // A first publish gives the account a presence (#2327).
+    changed: () => { h.profileScreens.profileScreen.renderBoard(); renderOwnCard(); presence.update(); },
     countryLocked: at => toast(t('screens.profile.countryLocked', { date: referralDate(at) })),
   });
   h.core.boardHook.run = () => { void board.sync(); };
@@ -158,6 +162,15 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
     },
   });
+  // Presence (#2327): one socket while signed in and visible; friends' states and friends events arrive over it. The match
+  // state of any mode is read once a second, so a start or an end reaches friends well within the 5 s of AC-1.
+  const presence = createPresence({
+    api, signedIn: () => !!identity.view.session, visible: () => !document.hidden,
+    open: () => connectPresence(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin) ?? ''}/presence`),
+    friends, setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id as ReturnType<typeof setTimeout>), random: Math.random,
+  });
+  document.addEventListener('visibilitychange', () => presence.update());
+  setInterval(() => presence.match(inMatch(h.core.host.app)), 1_000);
   const heartbeat = startHeartbeat({
     send: () => identity.heartbeat(), tick: () => { void friends.refresh({ background: true }); }, signedIn: () => !!identity.view.session, visible: () => !document.hidden,
     now: () => Date.now(), setInterval: (fn, ms) => setInterval(fn, ms),
@@ -241,7 +254,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     board: who => { board.connect(who); void board.sync(); },
     // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
     leaderboard: who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); },
-    friends: () => { friends.connect(); },
+    friends: () => { friends.connect(); presence.reset(); },
     economy: economyConsumer,
     // A sign-in drops an open offer: an account takes no invite code.
     referralOffer: who => { if (who) referralOffer.decline(); },

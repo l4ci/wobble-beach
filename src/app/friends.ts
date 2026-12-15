@@ -1,4 +1,4 @@
-import { ROUTES, isFriendRefusal, type FriendsReply } from '@wobble/shared/protocol';
+import { ROUTES, isFriendRefusal, type FriendsReply, type PresenceState } from '@wobble/shared/protocol';
 import type { AccountReply, AccountRequests } from './account-request';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../ui/contracts/friends';
 
@@ -13,6 +13,10 @@ export interface FriendsDeps {
 export interface FriendsService extends FriendsUi {
   /** Forgets everything on an identity change; a reply still in flight is dropped. */
   connect(): void;
+  /** A friend's state arrived over the presence socket (#2327). */
+  setPresence(publicId: string, state: PresenceState): void;
+  /** The presence socket closed for good (hidden page, signed out): every friend reads offline until it reconnects. */
+  clearPresence(): void;
 }
 /** The home menu reads the requests at most this often (#2326); the heartbeat and an opened list read them anyway. */
 export const FRIENDS_POLL_MIN_MS = 60_000;
@@ -29,6 +33,8 @@ export function createFriends(deps: FriendsDeps): FriendsService {
   let generation = 0, status: FriendsView['status'] = 'loading', reply: FriendsReply | null = null;
   let reading: number | null = null, lastRead = -Infinity;
   const pending = new Set<string>();
+  /** Friends' states by public id; offline ones are left out. */
+  let presence: Record<string, PresenceState> = {};
   const on = (): boolean => deps.api !== null && deps.signedIn();
   const set = (s: FriendsView['status'], r: FriendsReply | null): void => { status = s; reply = r; deps.changed(); };
 
@@ -54,7 +60,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     act(publicId, api => api.send(route, { params: { publicId }, errorBody: true }), () => DONE);
 
   const svc: FriendsService = {
-    view: () => (on() ? { status, reply, pending: [...pending] } : { status: 'off', reply: null, pending: [] }),
+    view: () => (on() ? { status, reply, pending: [...pending], presence } : { status: 'off', reply: null, pending: [] }),
     async refresh(opts) {
       const api = deps.api, background = opts?.background === true;
       if (!api || !deps.signedIn() || (background && reading === generation)) return;
@@ -86,9 +92,23 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     withdraw: noBody(ROUTES.friendRequestWithdraw),
     remove: noBody(ROUTES.friendRemove),
     setAllowRequests: allowRequests => act(null, api => api.send(ROUTES.friendSettings, { body: { allowRequests }, errorBody: true }), () => DONE),
+    online: () => (on() ? reply?.friends.filter(f => presence[f.publicId] !== undefined).length ?? 0 : 0),
+    setShowStatus: showStatus => act(null, api => api.send(ROUTES.presenceSettings, { body: { showStatus }, errorBody: true }), () => DONE),
+    setPresence(publicId, state) {
+      if ((presence[publicId] ?? 'offline') === state) return;
+      const next = { ...presence };
+      if (state === 'offline') delete next[publicId]; else next[publicId] = state;
+      presence = next;
+      deps.changed();
+    },
+    clearPresence() {
+      if (Object.keys(presence).length === 0) return;
+      presence = {};
+      deps.changed();
+    },
     connect() {
       generation++;
-      reading = null; lastRead = -Infinity; pending.clear();
+      reading = null; lastRead = -Infinity; pending.clear(); presence = {};
       set('loading', null);
     },
   };
