@@ -55,6 +55,16 @@ describe('2327 friends presence', () => {
     await s.svc.refresh();
     expect(s.svc.online()).toBe(0);
   });
+  it('B5 a state that arrives while a read runs survives that read, even if the read lacks the new friend', async () => {
+    let release: (r: AccountReply) => void = () => {};
+    const s = setup(() => new Promise<AccountReply>(res => { release = res; }));
+    const read = s.svc.refresh();
+    // The new friend's state arrives after the read started; the read answers the list from before the friendship.
+    s.svc.setPresence(ID, 'online');
+    release(reply(200, { ...REPLY, friends: [] }));
+    await read;
+    expect(s.svc.view().presence).toEqual({ [ID]: 'online' });
+  });
   it('the status switch is PUT /account/presence/settings', async () => {
     const s = setup(r => r.method === 'PUT' ? { kind: 'ok', status: 204, body: undefined } : reply(200, REPLY));
     expect(await s.svc.setShowStatus(false)).toEqual({ ok: true, result: 'done' });

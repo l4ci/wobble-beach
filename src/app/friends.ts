@@ -35,6 +35,9 @@ export function createFriends(deps: FriendsDeps): FriendsService {
   const pending = new Set<string>();
   /** Friends' states by public id; offline ones are left out. */
   let presence: Record<string, PresenceState> = {};
+  /** When each entry's state last arrived (a counter): a read prunes only entries older than its own start. */
+  const stamps = new Map<string, number>();
+  let seq = 0;
   const on = (): boolean => deps.api !== null && deps.signedIn();
   const set = (s: FriendsView['status'], r: FriendsReply | null): void => { status = s; reply = r; deps.changed(); };
 
@@ -64,7 +67,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     async refresh(opts) {
       const api = deps.api, background = opts?.background === true;
       if (!api || !deps.signedIn() || (background && reading === generation)) return;
-      const gen = ++generation;
+      const gen = ++generation, startSeq = seq;
       if (!background) set('loading', reply);
       reading = gen;
       try {
@@ -72,9 +75,14 @@ export function createFriends(deps: FriendsDeps): FriendsService {
         if (gen !== generation) return;
         lastRead = deps.now();
         if (res.kind === 'ok' && ROUTES.friendsRead.res(res.body)) {
-          // A friend who left the list keeps no state: a later re-friend must not show a stale one (#2327).
+          // A friend who left the list keeps no state: a later re-friend must not show a stale one (#2327). A state that arrived
+          // after this read started stays: the read may predate the friendship.
           const ids = new Set(res.body.friends.map(f => f.publicId));
-          if (Object.keys(presence).some(id => !ids.has(id))) presence = Object.fromEntries(Object.entries(presence).filter(([id]) => ids.has(id)));
+          const keep = (id: string): boolean => ids.has(id) || (stamps.get(id) ?? 0) > startSeq;
+          if (Object.keys(presence).some(id => !keep(id))) {
+            presence = Object.fromEntries(Object.entries(presence).filter(([id]) => keep(id)));
+            for (const id of [...stamps.keys()]) if (!(id in presence)) stamps.delete(id);
+          }
           set('ready', res.body);
         }
         else if (!background || reply === null) set('error', reply);
@@ -100,6 +108,8 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     online: () => (on() ? reply?.friends.filter(f => presence[f.publicId] !== undefined).length ?? 0 : 0),
     setShowStatus: showStatus => act(null, api => api.send(ROUTES.presenceSettings, { body: { showStatus }, errorBody: true }), () => DONE),
     setPresence(publicId, state) {
+      // An offline friend has no entry, so it needs no stamp either.
+      if (state === 'offline') stamps.delete(publicId); else stamps.set(publicId, ++seq);
       if ((presence[publicId] ?? 'offline') === state) return;
       const next = { ...presence };
       if (state === 'offline') delete next[publicId]; else next[publicId] = state;
@@ -107,13 +117,14 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       deps.changed();
     },
     clearPresence() {
+      stamps.clear();
       if (Object.keys(presence).length === 0) return;
       presence = {};
       deps.changed();
     },
     connect() {
       generation++;
-      reading = null; lastRead = -Infinity; pending.clear(); presence = {};
+      reading = null; lastRead = -Infinity; pending.clear(); presence = {}; stamps.clear();
       set('loading', null);
     },
   };
