@@ -18,8 +18,10 @@ const choices = (caps: InputCapabilities, selected: Device, gamepads = 1) => {
 describe('device options shared by profile, tournament and match', () => {
   it.each(INPUT_ORDER)('retains an unavailable saved %s as a disabled chip on every screen', selected => {
     const caps = { hasFine: false, hasCoarse: false, hasTilt: false, hasGamepadApi: false };
-    expect(choices(caps, selected).filter(options => options.some(o => o.value === selected && o.disabled)).length).toBe(2);
-    for (const options of choices(caps, selected)) {
+    // Profile, match, and the tournament / local co-op builder (which never offers Tilt, so it joins only this check).
+    const screens = [...choices(caps, selected), localCoopDeviceOptions(environment(caps), selected)];
+    expect(screens.filter(options => options.some(o => o.value === selected && o.disabled)).length).toBe(3);
+    for (const options of screens) {
       expect(options.map(o => o.value)).toEqual([selected]);
       expect(options[0].disabled).toBe(true);
       expect(options[0].icon).toBeDefined();
