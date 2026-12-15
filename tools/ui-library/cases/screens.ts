@@ -184,7 +184,7 @@ const homeCases: LibraryCase[] = [
   home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
      [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
-  home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A guest\'s bar has no Friends tile (home-guest). The fixture friends port emits friends.poll on each render and friends.open on a click.',
+  home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. A guest\'s bar has no Friends tile (home-guest). The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [
       { state: 'friends-tile', selector: '.home-nav-side:first-child #m-inv1 + #m-friends1:not([hidden]):not([aria-label]) .nav-label', text: () => t('menu.main.friends'), absent: '#m-friends1-badge:not([hidden])' },
       { state: 'friends-requests', selector: '#m-friends1[aria-label] #m-friends1-badge:not([hidden])', text: '2', act: () => {
@@ -192,6 +192,15 @@ const homeCases: LibraryCase[] = [
         if (!view || !reply) throw new Error('No home-friends case is mounted');
         const request = (name: string, publicId: string) => ({ player: { publicId, name, country: 'DE', level: 3, look: null }, at: 1 });
         Object.assign(view, { reply: { ...reply, incoming: [request('Bo', 'BoPublicId000000000004'), request('Kenji', 'KenjiPublicId000000005')] } });
+        homeFriends.render();
+      } },
+      // #2327: a quieter green mark counts the friends online or in a match; hidden while none is.
+      { state: 'friends-online', selector: '#m-friends1[aria-label] #m-friends1-online:not([hidden])', text: '2', act: () => {
+        const view = homeFriends.view, reply = view?.reply;
+        if (!view || !reply) throw new Error('No home-friends case is mounted');
+        const friend = (name: string, publicId: string) => ({ publicId, name, country: 'DE', level: 3, look: null });
+        Object.assign(view, { reply: { ...reply, incoming: [], friends: [friend('Ada', 'AdaPublicId00000000002'), friend('Malik', 'MalikPublicId000000001'), friend('Juno', 'JunoPublicId0000000003')] },
+          presence: { AdaPublicId00000000002: 'online', MalikPublicId000000001: 'match' } });
         homeFriends.render();
       } },
     ]),

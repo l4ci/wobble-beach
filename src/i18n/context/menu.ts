@@ -56,6 +56,7 @@ export const ctxMenu = {
   'menu.main.achievements': 'Main menu button that opens the achievements list. Keep under 14 characters.',
   'menu.main.friends': "Main menu button that opens the friends list (bottom bar, signed-in players only). Keep under 14 characters.",
   'menu.main.friendRequests': "Accessible name suffix of the Friends button while {n} received friend requests wait. Plural forms as in the other {n|..} keys of the language.",
+  'menu.main.friendsOnline': "Accessible name suffix of the Friends button while {n} friends are online or in a match; the button shows a green dot with the number. Plural forms as in the other {n|..} keys of the language.",
 
   // mode selection
   'menu.mode.title': 'Heading of the mode selection screen, phrased as a question. Keep under 30 characters.',

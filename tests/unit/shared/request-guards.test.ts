@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ROUTES, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite, isFriendRequestWrite, isFriendSettingsWrite,
-  isMatchPublicIdCheck, isReferralPendingRequest, parseClientMsg, weeklyEventAt, type Check,
+  isMatchPublicIdCheck, isPresenceSettingsWrite, isReferralPendingRequest, parseClientMsg, weeklyEventAt, type Check,
 } from '@wobble/shared/protocol';
 
 // #2475: every request body and client signal message refuses an unknown top-level key; nested objects keep their rules.
@@ -13,6 +13,7 @@ const guards: [string, Check<unknown>, object][] = [
   ['board hidden', isBoardHiddenWrite, { hidden: true }],
   ['friend request', isFriendRequestWrite, { publicId: PUBLIC_ID }],
   ['friend settings', isFriendSettingsWrite, { allowRequests: true }],
+  ['presence settings', isPresenceSettingsWrite, { showStatus: false }],
   ['referral pending', isReferralPendingRequest, { code: 'ABCD2345' }],
   ['match public id', isMatchPublicIdCheck, { publicId: PUBLIC_ID }],
 ];

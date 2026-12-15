@@ -1,0 +1,122 @@
+import { randomBytes } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
+import type { DepsOf } from '../app';
+import { clientKey } from '../client-ip';
+import { commandAdmission, type CommandBudget } from '../http/command-admission';
+import { createPresence, createPresencePasses, type Presence, type PresenceConnection } from '../presence';
+import { createBudget, sendBounded } from '../signal-budget';
+
+/** Per-account budgets: passes (a reconnect with backoff takes one each time) and the switch. */
+export const PRESENCE_PASSES_PER_MINUTE = 10, PRESENCE_PASSES_PER_HOUR = 300;
+export const PRESENCE_SETTINGS_PER_MINUTE = 10, PRESENCE_SETTINGS_PER_HOUR = 120;
+/** New presence sockets per address and minute; a refusal costs no socket (HTTP 429 before the upgrade). */
+export const PRESENCE_CONNECTS_PER_MINUTE_PER_IP = 30;
+/** How often accounts past their grace time turn offline. */
+export const PRESENCE_SWEEP_MS = 1_000;
+/** A socket that sent no valid `hello` after this long is closed. */
+export const PRESENCE_HELLO_MS = 10_000;
+/** Messages one socket may send per minute; one more closes it. A client sends one per match start or end. */
+export const PRESENCE_MESSAGES_PER_MINUTE = 60;
+/** What may wait unsent on one socket; a client that reads nothing is dropped, not buffered. */
+export const PRESENCE_MAX_BUFFERED_BYTES = 16 * 1024;
+
+/**
+ * Presence (#2327): `POST /account/presence/pass` proves the account over HTTP and answers a single-use pass; the socket
+ * `GET /presence` redeems it with its first message (`hello`), so no secret goes into a URL. A redeemed socket hears its friends'
+ * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
+ * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
+ */
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }): Presence {
+  const store = deps.store.friends;
+  const presence = createPresence({ now: clock.now });
+  const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
+  const admit = commandAdmission(app, deps, deviceOf);
+  const passBudget: CommandBudget = { family: 'p:p', perMinute: PRESENCE_PASSES_PER_MINUTE, perHour: PRESENCE_PASSES_PER_HOUR };
+  const settingsBudget: CommandBudget = { family: 'p:s', perMinute: PRESENCE_SETTINGS_PER_MINUTE, perHour: PRESENCE_SETTINGS_PER_HOUR };
+  const options = { bodyLimit: 1024, config: { rateLimit: false as const, surface: 'board' as const } };
+  const perConnection = createBudget(clock.now, { messages: PRESENCE_MESSAGES_PER_MINUTE, bytes: PRESENCE_MESSAGES_PER_MINUTE * PRESENCE_MAX_BYTES });
+
+  /** `heard`: when the client last answered or sent anything; `dead`: dropped for a missed ping. */
+  interface Live { socket: { terminate(): void; ping(): void }; alive: boolean; heard: number; dead: boolean }
+  const sockets = new Set<Live>();
+  const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
+  sweeper.unref();
+  const pinger = setInterval(() => {
+    // A socket that did not answer the last ping is gone without a close: drop it. Its grace time counts from when it was last
+    // heard, so a lost connection reads as offline within the ping interval twice plus the grace time (AC-3: under 30 s).
+    for (const live of sockets) {
+      if (!live.alive) { live.dead = true; live.socket.terminate(); continue; }
+      live.alive = false;
+      live.socket.ping();
+    }
+  }, clock.pingMs);
+  pinger.unref();
+  app.addHook('onClose', async () => { clearInterval(sweeper); clearInterval(pinger); });
+
+  app.post(ROUTES.presencePass.path, options, async (req, reply) => {
+    const { proof } = await admit(req, reply, passBudget);
+    // No published, live entry: no presence (the client stops asking until something changes).
+    if (!(await store.presence(proof.accountId))) return reply.code(409).send({ error: 'no-entry' });
+    return reply.code(201).send(passes.pass(proof.accountId) satisfies PresencePass);
+  });
+  app.put(ROUTES.presenceSettings.path, options, async (req, reply) => {
+    const { proof } = await admit(req, reply, settingsBudget);
+    if (!ROUTES.presenceSettings.req(req.body)) return reply.code(400).send({ error: 'invalid-presence-settings' });
+    await store.setShowStatus(proof.accountId, req.body.showStatus, app.now());
+    presence.setShowStatus(proof.accountId, req.body.showStatus);
+    return reply.code(204).send();
+  });
+
+  let nextConnection = 0;
+  app.get('/presence', {
+    websocket: true,
+    config: { rateLimit: { max: PRESENCE_CONNECTS_PER_MINUTE_PER_IP, timeWindow: '1 minute', keyGenerator: req => `presence:${clientKey(req.ip)}` } },
+  }, socket => {
+    const id = `p${nextConnection++}`;
+    const live: Live = { socket, alive: true, heard: clock.now(), dead: false };
+    sockets.add(live);
+    const conn: PresenceConnection = { send: msg => sendBounded(socket, JSON.stringify(msg), PRESENCE_MAX_BUFFERED_BYTES), close: () => socket.close(4410, 'gone') };
+    /** The redeemed account; null until `hello`, 'pending' while its store read runs. */
+    let account: string | null | 'pending' = null, closed = false;
+    /** The last `state` sent while the account was read: the client sends it right after `hello` (a match already running). */
+    let early: 'online' | 'match' | null = null;
+    const hello = setTimeout(() => { if (account === null || account === 'pending') socket.close(4401, 'no-hello'); }, PRESENCE_HELLO_MS);
+    const heard = (): void => { live.alive = true; live.heard = clock.now(); };
+    socket.on('pong', heard);
+    socket.on('message', (raw: Buffer, isBinary: boolean) => {
+      heard();
+      if (!perConnection.take(id, raw.length)) { socket.close(1008, 'rate-limited'); return; }
+      const msg = isBinary || raw.length > PRESENCE_MAX_BYTES ? null : parsePresenceClientMsg(raw.toString('utf8'));
+      if (!msg) { socket.close(1008, 'bad-request'); return; }
+      if (msg.t === 'hello') {
+        if (account !== null) { socket.close(1008, 'bad-request'); return; }
+        const accountId = passes.redeem(msg.pass);
+        if (accountId === null) { socket.close(4401, 'pass'); return; }
+        account = 'pending';
+        void store.presence(accountId).then(found => {
+          if (closed) return;
+          if (!found) { socket.close(4403, 'no-entry'); return; }
+          if (presence.connections(accountId) >= PRESENCE_CONNECTIONS_MAX) { socket.close(4429, 'too-many'); return; }
+          account = accountId;
+          clearTimeout(hello);
+          presence.connect({ accountId, ...found }, conn);
+          if (early) presence.report(accountId, conn, early);
+        }, () => { if (!closed) socket.close(1011, 'unavailable'); });
+        return;
+      }
+      if (account === 'pending') { early = msg.state; return; }
+      if (account === null) { socket.close(1008, 'bad-request'); return; }
+      // A change over the per-minute limit is dropped (AC-8).
+      presence.report(account, conn, msg.state);
+    });
+    socket.on('close', () => {
+      closed = true;
+      clearTimeout(hello);
+      sockets.delete(live);
+      perConnection.release(id);
+      if (account !== null && account !== 'pending') presence.disconnect(account, conn, live.dead ? live.heard : clock.now());
+    });
+  });
+  return presence;
+}

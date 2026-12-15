@@ -56,6 +56,9 @@ const SEND_FACTS = `SELECT
  (SELECT count(*) FROM friendships WHERE account_lo = $2 OR account_hi = $2)::int AS target_friends`;
 interface FactsRow { reachable: boolean; sender_published: boolean; friends: boolean; own_open: boolean; their_open: boolean; declined_at: string | null; outgoing: number; sender_friends: number; target_friends: number }
 
+/** Every friend of $1 (account ids), whatever the entries. */
+const FRIEND_IDS = 'SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1';
+
 const FRIEND_COUNTS = `SELECT
  EXISTS (SELECT 1 FROM friend_requests WHERE sender_account_id = $2 AND receiver_account_id = $1 AND state = 'open') AS open,
  (SELECT count(*) FROM friendships WHERE account_lo = $1 OR account_hi = $1)::int AS actor_friends,
@@ -97,9 +100,12 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
     async list(accountId) {
       const [friends, incoming, outgoing, allow] = await Promise.all([
         pool.query<FriendDbRow>(FRIENDS, [accountId]), pool.query<PlayerRow>(INCOMING, [accountId]), pool.query<PlayerRow>(OUTGOING, [accountId]),
-        pool.query<{ allow_requests: boolean }>('SELECT allow_requests FROM board_entries WHERE account_id = $1', [accountId]),
+        pool.query<{ allow_requests: boolean; show_status: boolean }>('SELECT allow_requests, show_status FROM board_entries WHERE account_id = $1', [accountId]),
       ]);
-      return { friends: friends.rows.map(friendRow).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow), allowRequests: allow.rows[0]?.allow_requests ?? true };
+      return {
+        friends: friends.rows.map(friendRow).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow),
+        allowRequests: allow.rows[0]?.allow_requests ?? true, showStatus: allow.rows[0]?.show_status ?? true,
+      };
     },
     send(actor, publicId, now) {
       return withTransaction(pool, async client => {
@@ -148,6 +154,21 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       await pool.query(`INSERT INTO board_entries(account_id, allow_requests, updated_at) VALUES($1, $2, $3)
         ON CONFLICT (account_id) DO UPDATE SET allow_requests = excluded.allow_requests`, [accountId, allow, now]);
     },
+    async setShowStatus(accountId, show, now) {
+      // As allow_requests: the publish upsert never names this column (migration 053).
+      await pool.query(`INSERT INTO board_entries(account_id, show_status, updated_at) VALUES($1, $2, $3)
+        ON CONFLICT (account_id) DO UPDATE SET show_status = excluded.show_status`, [accountId, show, now]);
+    },
+    async presence(accountId) {
+      const [entry, friends] = await Promise.all([
+        pool.query<{ public_id: string; show_status: boolean }>(`SELECT public_id, show_status FROM board_entries
+          WHERE account_id = $1 AND name IS NOT NULL AND ${liveAccount('$1::uuid')}`, [accountId]),
+        pool.query<{ other: string }>(FRIEND_IDS, [accountId]),
+      ]);
+      const e = entry.rows[0];
+      return e ? { publicId: e.public_id, friends: friends.rows.map(r => r.other), showStatus: e.show_status } : null;
+    },
+    async friendIds(accountId) { return (await pool.query<{ other: string }>(FRIEND_IDS, [accountId])).rows.map(r => r.other); },
     async relation(viewer, target, now) {
       if (viewer === target) return { relation: 'self', canRequest: false };
       const r = (await pool.query<{ friend: boolean; outgoing: boolean; incoming: boolean; declined_at: string | null; allows: boolean; viewer_published: boolean }>(RELATION, [viewer, target])).rows[0]!;

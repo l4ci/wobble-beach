@@ -58,6 +58,7 @@ export const frMenu = {
   "menu.main.achievements": "Succès",
   "menu.main.friends": "Amis",
   "menu.main.friendRequests": "{n} {n|demande d'ami|demandes d'ami}",
+  "menu.main.friendsOnline": "{n} {n|ami en ligne|amis en ligne}",
   "menu.mode.title": "À quoi on joue ?",
   "menu.mode.groupSolo": "Seul",
   "menu.mode.groupLocal": "À deux sur un appareil",
