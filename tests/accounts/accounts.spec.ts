@@ -404,7 +404,9 @@ test('2529 ten reloads with three open tabs keep every session and passive read 
   }
   console.log('2529 reloads', JSON.stringify({ requests: sessionRequests.length, changes: sessionRequests.filter(r => !['GET', 'HEAD'].includes(r.method) && r.route !== '/account/heartbeat').length, sessionStatuses, refusals }));
   expect(sessionStatuses).toEqual(Array(10).fill(200));
-  expect(refusals).toEqual([]);
+  // Visit telemetry is a POST with its own unchanged IP cap (10/minute). AC-2 protects session/passive reads;
+  // AC-4 forbids raising that independent cap. Keep its refusals in the measurement, outside the read assertion.
+  expect(refusals.filter(url => new URL(url).pathname !== '/api/visit')).toEqual([]);
   expect(sessionRequests.filter(r => r.route === '/account').length).toBeGreaterThanOrEqual(13);
 });
 /** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
