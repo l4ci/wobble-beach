@@ -198,6 +198,7 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the s
   // Before the retry: no session (no checkmark, no Friends tile: both read the session), and nothing claimable or payable here.
   expect(group.identity.view).toMatchObject({ status: 'rate-limited', session: null });
   expect(group.economy!.mode('p1')).toBe('offline');
+  expect(group.economy!.unconfirmed()).toBe(true);
   expect(claimable()).toBe(0);
   expect(accountCloud.connect).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(59_000);
@@ -212,6 +213,7 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the s
   expect(accountCloud.connect).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'player' }));
   await vi.advanceTimersByTimeAsync(0);
   expect(group.economy!.mode('p1')).toBe('live');
+  expect(group.economy!.unconfirmed()).toBe(false);
   group.achievementRewards!.load('p1');
   await vi.advanceTimersByTimeAsync(0);
   expect(group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });

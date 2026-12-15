@@ -46,6 +46,8 @@ export interface EconomyService {
   settled(profileId: string): void;
   /** No connection: the browser says so, or the last economy request ended in a network error or past the deadline. */
   offline(): boolean;
+  /** This device holds an account's save and its session is not confirmed (#2520): the server may own the numbers, nothing is paid here. */
+  unconfirmed(): boolean;
   /** `local`: the client owns the numbers; `live`: the server does; `offline`: the server does and cannot be reached. */
   mode(profileId: string): EconomyMode;
   /**
@@ -213,6 +215,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     settled(profileId) { if (service.guarded(profileId)) void service.refresh(profileId); },
     visit: visits.visit,
     offline,
+    unconfirmed,
     mode: profileId => (view(profileId) !== null ? (offline() ? 'offline' : 'live') : waiting() || unconfirmed() ? 'offline' : 'local'),
     quests(profileId) {
       if (service.mode(profileId) === 'local') return undefined;

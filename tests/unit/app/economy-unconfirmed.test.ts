@@ -48,6 +48,9 @@ describe('economy of a device with an unconfirmed account (#2520 AC-3)', () => {
     const d = device(true);
     expect(achTier(GAMES, d.st)).toBeGreaterThan(0);
     expect(d.svc.mode('p1')).toBe('offline');
+    // The offline indicator reads this (#2520 maintainer decision): it shows while the session is not confirmed.
+    expect(d.svc.unconfirmed()).toBe(true);
+    expect(d.svc.offline()).toBe(false);
     expect(d.port.awardsLocally('p1')).toBe(false);
     expect(d.port.careerGoldOnServer()).toBe(true);
     d.port.settle(d.p, d.st, () => { d.st.gold += 40; d.st.xp += 20; });
@@ -64,6 +67,7 @@ describe('economy of a device with an unconfirmed account (#2520 AC-3)', () => {
   it('guest device (no account scope): local, as before', async () => {
     const d = device(false);
     expect(d.svc.mode('p1')).toBe('local');
+    expect(d.svc.unconfirmed()).toBe(false);
     expect(d.port.awardsLocally('p1')).toBe(true);
     expect(d.port.careerGoldOnServer()).toBe(false);
     d.port.settle(d.p, d.st, () => { d.st.gold += 40; });

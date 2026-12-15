@@ -27,13 +27,18 @@ for (const where of ['home', 'match', 'result']) {
       await page.evaluate(([m, r, p]) => window.__offlineIndicatorFixture!(m, r, true, p), [mode, reach, pending] as const);
       if (visible) await expect(badge).toBeVisible(); else await expect(badge).toBeHidden();
     }
+    // unconfirmed (#2520): an account device without a confirmed session shows it; the session arriving hides it again.
+    await page.evaluate(() => window.__offlineIndicatorFixture!('offline', 'ok', true, true, true));
+    await expect(badge).toBeVisible();
+    await page.evaluate(() => window.__offlineIndicatorFixture!('live'));
+    await expect(badge).toBeHidden();
     await page.evaluate(() => window.__offlineIndicatorFixture!('offline', 'offline', false));
     await expect(badge).toBeHidden();
   });
 }
 
 test('offline indicator: every declared state is executable', async ({ page }) => {
-  for (const state of ['offline', 'live', 'browser-offline', 'unreachable', 'local-only', 'no-profile', 'pending', 'explanation']) {
+  for (const state of ['offline', 'live', 'browser-offline', 'unreachable', 'local-only', 'no-profile', 'pending', 'unconfirmed', 'explanation']) {
     await openVerifiedFrame(page, 'offline-home', state);
   }
 });

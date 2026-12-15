@@ -127,7 +127,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },
     rating: h.account.rating,
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh() },
-    ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), busy: id => economy.busy(id) } } : {}),
+    ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
     quests: { ...quests, claim: claimQuest },
     recentUnlocks,
