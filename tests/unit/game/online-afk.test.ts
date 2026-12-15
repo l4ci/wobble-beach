@@ -5,7 +5,7 @@ import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { onlineMatch } from '../../../src/game/online-match';
 import { afkCutoffLimit, AFK_EXPIRE_MS, AFK_SETTLE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
-import { createOnlineTerminal, decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
+import { createOnlineTerminal, decideAfk, type AfkOutcome, type OnlineEvent } from '../../../src/game/online-terminal';
 import { afkStep, createAfkProtocol, type AfkEffect, type AfkEvent, type AfkProtocol } from '../../../src/game/afk-machine';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -159,7 +159,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
-      onOnlineForfeit() {}, onGameOver: (w: Side) => over.push(w), onOnlineAfk: (o: AfkOutcome) => scored.push(o),
+      onGameOver: (w: Side) => over.push(w), onMatchEnd: (e: OnlineEvent) => { if (e.kind === 'afk') scored.push(e.outcome); },
       hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;

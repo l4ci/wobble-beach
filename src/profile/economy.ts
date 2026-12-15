@@ -104,7 +104,7 @@ export function afkAward(r: AfkResult): Award {
 /** The agreed score of an online match that ended early (AFK or departure): won sets, finished sets and the running set. */
 export interface EarlyEnd { sets: readonly [number, number]; setScores: readonly (readonly [number, number])[]; score: readonly [number, number]; smashes: readonly [number, number] }
 
-/** Base award of a scored AFK end for `side` (the client's `afk-settlement` and the server ledger). Online, so no bot factor. */
+/** Base award of a scored AFK end for `side` (the client's `match-settlement` and the server ledger). Online, so no bot factor. */
 export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs): Award {
   return afkAward({
     winner, side, sets: e.sets, setScores: e.setScores, score: e.score, smashes: e.smashes,

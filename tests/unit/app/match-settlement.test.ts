@@ -2,11 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
 import { levelFor, levelRewards } from '../../../src/profile/economy';
-import { createAfkSettlement } from '../../../src/app/afk-settlement';
+import { createMatchSettlement, type MatchEnd } from '../../../src/app/match-settlement';
+import type { ScoredDeparture } from '../../../src/game/online-terminal';
 import { createSettlement } from '../../../src/app/settlement';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
+import { ruleInputs } from '../../../src/game/session';
+import { gameResultOf, matchResultOf } from '../../../src/profile/canonical-match';
+import { gameAwards } from '../../../src/profile/economy';
+import type { Side } from '../../../src/sim/types';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { newProfileStats } from '../../../src/profile/model';
@@ -33,12 +38,22 @@ function fixture(server?: ServerEconomy) {
   const hour = vi.fn(() => 12), reportSave = vi.fn();
   const economy = economyPortOf({ S, persistence: { saveProfile, saveStatsOf: vi.fn() }, server });
   const booking = createSettlement({ session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy });
-  const settlement = createAfkSettlement({
-    session: S, repo, reportSave, settlement: booking,
+  const afterPlayed = vi.fn();
+  const settlement = createMatchSettlement({
+    session: S, repo, reportSave, settlement: booking, afterPlayed, forfeitFull: () => true,
+    // The played seats as profile-service builds them: this device's profile at its side.
+    playedSeats: (winner, stats) => {
+      const finished = { winner, state: S.match, stats }, played = { mode: S.mode, rules: ruleInputs(S), botLevel: 1 };
+      const side = (S.mode === 'online' ? S.online.side : 0) as Side, base = gameAwards(gameResultOf(finished, played), [side === 0, side === 1], [false, false])[side];
+      return base ? [{ p: S.profile!, side, input: { kind: 'game' as const, result: matchResultOf(finished, played), base, full: true } }] : [];
+    },
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   });
-  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave };
+  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave, afterPlayed };
 }
+
+/** The game's end event of an AFK or departure outcome. */
+const endOf = (o: ScoredAfk | ScoredDeparture): MatchEnd => (o.kind === 'departure' ? { kind: 'departure', outcome: o } : { kind: 'afk', outcome: o });
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -65,7 +80,7 @@ describe('one counted result for the end board and streak tracking', () => {
       const { S, repo, mine, settlement, reportSave } = fixture();
       S.online.side = side; S.online.phase = 'playing';
       S.stats[mine.id].rewardStreak = 7; S.match.score = [0, 1];
-      await settlement.track();
+      await settlement.observe();
       expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
       const court = c.court === undefined ? 0 : c.court;
       S.match.phase = court === null ? 'play' : 'over'; S.match.sets = court === 1 ? [0, 1] : [1, 0];
@@ -75,10 +90,10 @@ describe('one counted result for the end board and streak tracking', () => {
       expect(board.result).toBe(c.winner === null ? 'void' : c.winner === side ? 'win' : 'loss');
       expect(board.played).toBe(reason === 'over' && c.winner !== null);
       reportSave.mockClear();
-      expect(await settlement.track()).toBe(c.winner === null);
+      expect(await settlement.observe()).toBe(c.winner === null);
       expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: c.winner === null ? 7 : 0 });
       expect(reportSave).toHaveBeenCalledTimes(c.winner === null ? 1 : 0);
-      expect(await settlement.track()).toBe(false); // restoring consumes the hold
+      expect(await settlement.observe()).toBe(false); // restoring consumes the hold
       expect(reportSave).toHaveBeenCalledTimes(c.winner === null ? 1 : 0);
     });
   }
@@ -86,14 +101,14 @@ describe('one counted result for the end board and streak tracking', () => {
   it('only restores an ended online match with a hold for the same identity', async () => {
     const { S, repo, mine, settlement } = fixture();
     S.online.phase = 'playing'; S.stats[mine.id].rewardStreak = 7; S.match.score = [0, 1];
-    await settlement.track();
+    await settlement.observe();
     S.online.endReason = 'desync';
-    expect(await settlement.track()).toBe(false); // still playing
+    expect(await settlement.observe()).toBe(false); // still playing
     S.online.phase = 'ended'; S.mode = 'bot';
-    expect(await settlement.track()).toBe(false);
+    expect(await settlement.observe()).toBe(false);
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
     S.mode = 'online'; S.matchIdentity++;
-    expect(await settlement.track()).toBe(false);
+    expect(await settlement.observe()).toBe(false);
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0 });
   });
 });
@@ -107,11 +122,11 @@ describe('AFK settlement through injected dependencies', () => {
     const outcome = kind === 'scored'
       ? { kind, id: '77:weekend', winner: 0 as const, basis: 'points' as const, evidence }
       : { kind, id: '77:weekend', winner: 0 as const, evidence };
-    await ordinary.settlement.record(outcome);
-    await weekend.settlement.record(outcome);
+    await ordinary.settlement.end(endOf(outcome));
+    await weekend.settlement.end(endOf(outcome));
     const base = ordinary.S.lastAwards[0]!;
     expect(weekend.S.lastAwards[0]).toMatchObject({ xp: base.xp * 2, gold: base.gold * 2, weekendExtraXp: base.xp, weekendExtraGold: base.gold });
-    expect(await weekend.settlement.record(outcome)).toBe(false);
+    expect(await weekend.settlement.end(endOf(outcome))).toBe('duplicate');
   });
 
   it('1997 a live profile keeps the server gold, XP and items; games and wins still count', async () => {
@@ -119,7 +134,7 @@ describe('AFK settlement through injected dependencies', () => {
     const { S, mine, settlement } = fixture(live);
     Object.assign(S.stats[mine.id], { gold: 100, xp: 40 });
     const inventory = [...mine.inventory];
-    expect(await settlement.record({ kind: 'scored', id: '77:live', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } })).toBe(true);
+    expect(await settlement.end(endOf({ kind: 'scored', id: '77:live', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } }))).toBe('settled');
     expect(S.stats[mine.id]).toMatchObject({ gold: 100, xp: 40, games: 1, wins: 1, afkReceipts: ['77:live'] });
     expect(mine.inventory).toEqual(inventory);
   });
@@ -131,12 +146,12 @@ describe('AFK settlement through injected dependencies', () => {
       await new Promise(resolve => setTimeout(resolve, 100));
       return save(id, st);
     });
-    const recorded = settlement.record({ kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    const recorded = settlement.end(endOf({ kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } }));
     expect(S.lastAwards).toEqual([null, null]);
     expect(announceUnlocks).not.toHaveBeenCalled();
     expect(refreshProfileButton).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
-    expect(await recorded).toBe(true);
+    expect(await recorded).toBe('settled');
     expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: 100, afkReceipts: ['77:1'] });
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
     expect(S.lastAwards[1]).toBeNull();
@@ -149,13 +164,13 @@ describe('AFK settlement through injected dependencies', () => {
     const { S, repo, mine, settlement } = fixture();
     S.stats[mine.id].rewardStreak = 2;
     const outcome = { kind: 'departure' as const, id: '77:departure', winner: 0 as const, evidence: { sets: [0, 0] as [number, number], score: [1, 3] as [number, number], setScores: [] } };
-    expect(await settlement.record(outcome)).toBe(true);
+    expect(await settlement.end(endOf(outcome))).toBe('settled');
     expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, rewardStreak: 3, xp: 112, gold: 54, afkReceipts: ['77:departure'] });
     expect(S.lastAwards[0]).toMatchObject({ xp: 112, gold: 14, goldPoints: 1, goldSets: 0, goldGame: 10 });
-    expect(await settlement.record(outcome)).toBe(false);
+    expect(await settlement.end(endOf(outcome))).toBe('duplicate');
     const reboot = fixture();
     reboot.S.stats[reboot.mine.id] = await repo.loadStats(mine.id);
-    expect(await reboot.settlement.record(outcome)).toBe(false);
+    expect(await reboot.settlement.end(endOf(outcome))).toBe('duplicate');
     expect(reboot.S.stats[reboot.mine.id]).toMatchObject({ games: 1, xp: 112, rewardStreak: 3 });
   });
 
@@ -163,7 +178,7 @@ describe('AFK settlement through injected dependencies', () => {
     const { S, repo, mine, settlement } = fixture();
     S.match.phase = 'setend';
     S.match.score = [15, 8]; S.match.sets = [1, 0]; S.match.setScores = [[15, 8]];
-    await settlement.record({ kind: 'departure', id: '77:departure', winner: 0, evidence: { sets: [1, 0], score: [15, 8], setScores: [[15, 8]] } });
+    await settlement.end(endOf({ kind: 'departure', id: '77:departure', winner: 0, evidence: { sets: [1, 0], score: [15, 8], setScores: [[15, 8]] } }));
     expect(await repo.loadStats(mine.id)).toMatchObject({ points: 15, pointsAgainst: 8, xp: 114, gold: 70 });
     expect(S.lastAwards[0]).toMatchObject({ goldPoints: 15, goldSets: 5, goldGame: 10 });
   });
@@ -172,15 +187,15 @@ describe('AFK settlement through injected dependencies', () => {
     const a = fixture(), b = fixture();
     vi.spyOn(a.repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
     const outcome: ScoredAfk = { kind: 'scored', id: '77:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } };
-    expect(await a.settlement.record(outcome)).toBe(false);
-    expect(b.settlement.isSettled()).toBe(false);
-    expect(await b.settlement.record(outcome)).toBe(true);
+    expect(await a.settlement.end(endOf(outcome))).toBe('retrying');
+    expect(b.settlement.settled()).toBe(false);
+    expect(await b.settlement.end(endOf(outcome))).toBe('settled');
     expect(a.S.lastAwards).toEqual([null, null]);
     await vi.advanceTimersByTimeAsync(2000);
     for (const ctx of [a, b]) {
       expect(await ctx.repo.loadStats(ctx.mine.id)).toMatchObject({ games: 1, xp: 100, afkReceipts: ['77:1'] });
       expect(ctx.announceUnlocks).toHaveBeenCalledTimes(1);
-      expect(ctx.settlement.claim()).toBe(false);
+      expect(ctx.settlement.settled()).toBe(true);
     }
   });
 });
@@ -212,7 +227,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
   it('8-3 before any completed set: the winner gets 100 XP and the 20 gold floor, nothing else is invented', async () => {
     const { S, repo, settlement } = ctx;
     const mine = online(0);
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
     expect(S.stats[mine.id]).toMatchObject(expected);
     expect(await repo.loadStats(mine.id)).toMatchObject(expected);
@@ -225,7 +240,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     const mine = online(0, true);
     S.online.rules.custom.points = 5;
     Object.assign(S.stats[mine.id], { rewardStreak: 3 });
-    await settlement.record(outcome({ evidence: { sets: [0, 0], score: [4, 1], setScores: [] } }));
+    await settlement.end(endOf(outcome({ evidence: { sets: [0, 0], score: [4, 1], setScores: [] } })));
     // 4 points * 2 + 2 smashes * 2 + (40 + 40) * 5/15 = 38.67
     expect(S.lastAwards[0]).toMatchObject({ xp: 39 });
     expect(S.lastAwards[0]!.streakCount).toBeUndefined();
@@ -236,12 +251,12 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     const { S, repo, settlement } = ctx;
     const mine = online(0);
     Object.assign(S.stats[mine.id], { streak: 2, bestStreak: 5, rewardStreak: 3 });
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     expect(await repo.loadStats(mine.id)).toMatchObject({ streak: 3, bestStreak: 5, rewardStreak: 4 });
     const idle = online(1);
     Object.assign(S.stats[idle.id], { streak: 4, bestStreak: 6, rewardStreak: 2 });
     S.matchIdentity++;
-    await settlement.record(outcome({ id: '77:9', winner: 0 }));
+    await settlement.end(endOf(outcome({ id: '77:9', winner: 0 })));
     expect(await repo.loadStats(idle.id)).toMatchObject({ streak: 0, bestStreak: 6, rewardStreak: 0 });
   });
 
@@ -249,26 +264,24 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     const { S, repo, settlement } = ctx;
     const mine = online(0);
     S.stats[mine.id].rewardStreak = 3;   // this win is the 4th: 1.4x
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28 + lg(140), rewardStreak: 4 });
     expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
   });
 
-  it('508 an AFK loss pays no streak award and resets the reward streak; an unscored end changes nothing', async () => {
+  it('508 an AFK loss pays no streak award and resets the reward streak', async () => {
     const { S, settlement } = ctx;
     const mine = online(1);
     S.stats[mine.id].rewardStreak = 5;
-    await settlement.record(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
+    await settlement.end(endOf(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } })));
     expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
     expect(S.lastAwards[1]!.streakCount).toBeUndefined();
-    await settlement.record({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
-    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
   });
 
   it('the idle side keeps completed-set gold only and still records the loss', async () => {
     const { S, settlement } = ctx;
     const mine = online(1);
-    await settlement.record(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
+    await settlement.end(endOf(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } })));
     expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 0, losses: 1, points: 17, pointsAgainst: 18, xp: 17 * 2 + 1 * 2 + 40, gold: 9 });
     expect(S.lastAwards[1]).toMatchObject({ xp: 76, gold: 9 });
   });
@@ -280,8 +293,8 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     S.profile = mine; S.online.side = 0;
     const otherBefore = structuredClone(S.stats[other.id]);
     const save = vi.spyOn(repo, 'saveStats');
-    await settlement.record(outcome());
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
+    await settlement.end(endOf(outcome()));
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0][0]).toBe(mine.id);
     // Reload: a fresh service instance receives the stored document with its receipt.
@@ -289,7 +302,7 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     reloaded.S.profile = mine;
     reloaded.S.stats[mine.id] = await repo.loadStats(mine.id);
     const reloadedSave = vi.spyOn(reloaded.repo, 'saveStats');
-    expect(await reloaded.settlement.record(outcome())).toBe(false);
+    expect(await reloaded.settlement.end(endOf(outcome()))).toBe('duplicate');
     expect(reloadedSave).not.toHaveBeenCalled();
     expect(save).toHaveBeenCalledTimes(1);
     expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, gold: 20 + lg(100) });
@@ -300,13 +313,12 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     const { S, repo, settlement, announceUnlocks, refreshProfileButton, reportSave } = ctx;
     const mine = online(0);
     const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     expect(S.lastAwards).toEqual([null, null]);
     expect(announceUnlocks).not.toHaveBeenCalled();
     expect(refreshProfileButton).not.toHaveBeenCalled();
     expect((await repo.loadStats(mine.id)).afkReceipts).toBeUndefined();
-    S.matchIdentity++;
-    await settlement.record(outcome());   // a redelivery must not apply it again either
+    expect(await settlement.end(endOf(outcome()))).toBe('duplicate');   // a redelivery must not apply it again either
     await vi.advanceTimersByTimeAsync(1999);
     expect(save).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
@@ -319,29 +331,33 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(save).toHaveBeenCalledTimes(2);
     expect(announceUnlocks).toHaveBeenCalledTimes(1);
     expect(refreshProfileButton).toHaveBeenCalledTimes(1);
-    expect(reportSave).toHaveBeenCalledTimes(2);
+    expect(reportSave).toHaveBeenCalledTimes(1);   // the retry reports nothing more
   });
 
-  it('stops after five retries while retaining the credited document and receipt in memory', async () => {
+  it('AC-2 keeps retrying through a long storage outage and shows the end card once the write lands', async () => {
     const { S, repo, settlement, announceUnlocks } = ctx;
     const mine = online(0);
     const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
-    expect(await settlement.record(outcome())).toBe(false);
-    await vi.advanceTimersByTimeAsync(10000);
-    expect(save).toHaveBeenCalledTimes(6);
-    await vi.advanceTimersByTimeAsync(60000);
-    expect(save).toHaveBeenCalledTimes(6);
+    expect(await settlement.end(endOf(outcome()))).toBe('retrying');
+    await vi.advanceTimersByTimeAsync(60000);   // storage stays down for a minute
     expect(S.stats[mine.id]).toMatchObject({ games: 1, xp: 100, afkReceipts: ['77:1'] });
     expect(await repo.loadStats(mine.id)).toMatchObject({ games: 0, xp: 0 });
     expect(S.lastAwards).toEqual([null, null]);
     expect(announceUnlocks).not.toHaveBeenCalled();
+    save.mockRestore();   // storage is back
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, xp: 100, afkReceipts: ['77:1'] });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);   // published once, no more writes pending
   });
 
   it('stops retrying when the credited profile document was removed', async () => {
     const { S, repo, settlement, announceUnlocks } = ctx;
     const mine = online(0);
     const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     delete S.stats[mine.id];
     await vi.advanceTimersByTimeAsync(10000);
     expect(save).toHaveBeenCalledTimes(1);
@@ -351,19 +367,19 @@ describe('282 scored AFK result records real partial-match credit exactly once',
   it('Custom rules pay the same XP and gold as Standard', async () => {
     const { S, repo, settlement } = ctx;
     const mine = online(0, true);
-    await settlement.record(outcome());
+    await settlement.end(endOf(outcome()));
     expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20 + lg(100), afkReceipts: ['77:1'] });
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
   });
 
-  it('an unscored outcome or a non-online session changes and writes nothing', async () => {
+  it('an online end in a non-online session changes and writes nothing', async () => {
     const { S, repo, settlement } = ctx;
     const mine = online(0);
     const before = structuredClone(S.stats[mine.id]);
     const save = vi.spyOn(repo, 'saveStats');
-    await settlement.record({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
     S.mode = 'bot';
-    await settlement.record(outcome({ id: '77:3' }));
+    expect(await settlement.end(endOf(outcome({ id: '77:3' })))).toBe('not-counted');
+    expect(await settlement.end({ kind: 'forfeit', winner: 0 })).toBe('not-counted');
     expect(save).not.toHaveBeenCalled();
     expect(S.stats[mine.id]).toEqual(before);
     S.mode = 'bot';
@@ -381,48 +397,48 @@ describe('departure streak protection', () => {
   it('persists a streak reset after the first point so a tab close cannot keep the old streak', async () => {
     const { S, repo, mine, settlement } = playing();
     await repo.saveStats(mine.id, S.stats[mine.id]);
-    await settlement.track();
+    await settlement.observe();
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 7 });
     S.match.score = [0, 1];
-    await settlement.track();
+    await settlement.observe();
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 0 });
   });
 
   it.each(['desync', 'disconnected'] as const)('restores the original streak for an uncounted %s after reconnect', async reason => {
     const { S, repo, mine, settlement } = playing();
     S.match.score = [0, 1];
-    await settlement.track();
+    await settlement.observe();
     S.online.phase = 'reconnecting';
-    await settlement.track();
+    await settlement.observe();
     S.online.phase = 'playing';
-    await settlement.track();
+    await settlement.observe();
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 0 });
     S.online.phase = 'ended'; S.online.endReason = reason;
-    await settlement.track();
+    await settlement.observe();
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 7, games: 0, wins: 0, losses: 0, xp: 0 });
   });
 
   it('uses the prior streak on a real result and leaves no hold that can restore over the result', async () => {
     const { S, repo, mine, settlement } = playing();
     S.match.score = [1, 0];
-    await settlement.track();
+    await settlement.observe();
     const outcome = { kind: 'departure' as const, id: 'match:departure', winner: 0 as const, evidence: { sets: [0, 0] as [number, number], score: [1, 0] as [number, number], setScores: [] } };
-    await settlement.record(outcome);
+    await settlement.end(endOf(outcome));
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 8, games: 1, wins: 1 });
     S.online.phase = 'ended'; S.online.endReason = 'desync';
-    await settlement.track();
+    await settlement.observe();
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 8, games: 1, wins: 1 });
   });
 
   it('records the local leaver loss without rewards, and a fresh page reads the reset', async () => {
     const { S, repo, mine, settlement } = playing();
     S.match.score = [1, 0];
-    await settlement.track();
-    await settlement.record({ kind: 'departure', id: 'match:departure', winner: 1, evidence: { sets: [0, 0], score: [1, 0], setScores: [] } });
+    await settlement.observe();
+    await settlement.end(endOf({ kind: 'departure', id: 'match:departure', winner: 1, evidence: { sets: [0, 0], score: [1, 0], setScores: [] } }));
     expect(await repo.loadStats(mine.id)).toMatchObject({ rewardStreak: 0, games: 1, losses: 1, xp: 0, gold: 0, afkReceipts: ['match:departure'] });
     const reboot = playing();
     reboot.S.stats[mine.id] = await repo.loadStats(mine.id);
-    await reboot.settlement.track();
+    await reboot.settlement.observe();
     expect(reboot.S.stats[mine.id].rewardStreak).toBe(0);
   });
 });
@@ -452,10 +468,135 @@ describe('client and server settle AFK and departure ends alike', () => {
       const outcome = kind === 'scored'
         ? { kind, id: '77:parity', winner, basis: 'points' as const, evidence }
         : { kind, id: '77:parity', winner, evidence };
-      expect(await settlement.record(outcome)).toBe(true);
+      expect(await settlement.end(endOf(outcome))).toBe('settled');
       const facts = { winner, ...evidence, smashes: S.match.stats.smashes, playSeconds: S.match.playSeconds, ending: kind === 'scored' ? 'afk' as const : 'departure' as const };
       const server = settleVerified(newProfileStats(), facts, S.online.rules!, side, { hour: 12, name: mine.name, inventory: [...mine.inventory], weekendFactor: S.weekendFactor });
       expect(S.lastAwards[side]).toEqual(server!.view);
     });
   }
+});
+
+describe('AC-1 every match end writes the stats document exactly once', () => {
+  const afk: ScoredAfk = { kind: 'scored', id: '91:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } };
+  const departure: ScoredDeparture = { kind: 'departure', id: '91:departure', winner: 0, evidence: { sets: [0, 0], score: [5, 2], setScores: [] } };
+  const ends: Record<string, MatchEnd> = {
+    played: { kind: 'played', winner: 0, stats: { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] } },
+    forfeit: { kind: 'forfeit', winner: 0 },
+    afk: { kind: 'afk', outcome: afk },
+    departure: { kind: 'departure', outcome: departure },
+  };
+  function liveOnline() {
+    const ctx = fixture();
+    ctx.S.match.score = [5, 2];
+    return ctx;
+  }
+
+  for (const [name, e] of Object.entries(ends)) {
+    it(`${name}: a second delivery writes and credits nothing more`, async () => {
+      const { S, repo, mine, settlement, afterPlayed } = liveOnline();
+      const save = vi.spyOn(repo, 'saveStats');
+      expect(await settlement.end(e)).toBe('settled');
+      const once = structuredClone(S.stats[mine.id]);
+      expect(once.games).toBe(1);
+      expect(await settlement.end(e)).toBe('duplicate');
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(S.stats[mine.id]).toEqual(once);
+      expect(await repo.loadStats(mine.id)).toEqual(once);
+      expect(afterPlayed).toHaveBeenCalledTimes(name === 'played' ? 1 : 0);
+    });
+
+    it(`${name}: a different end kind of the same match is a duplicate`, async () => {
+      const { S, mine, settlement } = liveOnline();
+      await settlement.end(e);
+      const once = structuredClone(S.stats[mine.id]);
+      for (const other of Object.values(ends)) if (other !== e) expect(await settlement.end(other)).toBe('duplicate');
+      expect(S.stats[mine.id]).toEqual(once);
+    });
+  }
+
+  it('a new match identity settles again', async () => {
+    const { S, mine, settlement } = liveOnline();
+    await settlement.end(ends.played!);
+    S.matchIdentity++;
+    expect(await settlement.end(ends.forfeit!)).toBe('settled');
+    expect(S.stats[mine.id]!.games).toBe(2);
+  });
+
+  it('a played end shows at once; its failed write is retried without paying twice', async () => {
+    const { S, repo, mine, settlement, announceUnlocks } = liveOnline();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    expect(await settlement.end(ends.played!)).toBe('retrying');
+    expect(S.lastAwards[0]).not.toBeNull();
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1]![1]).toBe(save.mock.calls[0]![1]);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1 });
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+  });
+
+  describe('local quit', () => {
+    function quitting() {
+      const ctx = liveOnline();
+      ctx.S.online.phase = 'playing'; ctx.S.online.seed = 91;
+      return ctx;
+    }
+    it('records the loss under the departure receipt before the leave clears the match', async () => {
+      const { S, repo, mine, settlement } = quitting();
+      expect(await settlement.leaving()).toBe('settled');
+      expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 0, afkReceipts: ['91:departure'] });
+      expect(S.lastAwards[0]).not.toBeNull();
+    });
+    it('a quit after the result is a duplicate', async () => {
+      const { S, mine, settlement } = quitting();
+      await settlement.end(ends.played!);
+      const once = structuredClone(S.stats[mine.id]);
+      expect(await settlement.leaving()).toBe('duplicate');
+      expect(S.stats[mine.id]).toEqual(once);
+    });
+    it('a quit before any point counts nothing', async () => {
+      const { S, repo, settlement } = quitting();
+      S.match.score = [0, 0];
+      const save = vi.spyOn(repo, 'saveStats');
+      expect(await settlement.leaving()).toBe('not-counted');
+      expect(save).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('retry bounds of an unlimited retry', () => {
+  const afk = (id: string): MatchEnd => ({ kind: 'afk', outcome: { kind: 'scored', id, winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } });
+
+  it('a late write keeps the end cards of the newer match and still shows the toasts', async () => {
+    const { S, repo, settlement, announceUnlocks } = fixture();
+    vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' });
+    expect(await settlement.end(afk('a:1'))).toBe('retrying');
+    S.matchIdentity++;   // match B starts
+    const cardsOfB = [null, null] as typeof S.lastAwards;
+    S.lastAwards = cardsOfB;
+    await vi.advanceTimersByTimeAsync(2000);   // A's write lands
+    expect(S.lastAwards).toBe(cardsOfB);
+    expect(announceUnlocks).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed save once per match end, not once per retry', async () => {
+    const { repo, settlement, reportSave } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(2000 + 4000 + 8000);   // three failed retries
+    expect(save).toHaveBeenCalledTimes(4);
+    expect(reportSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a document once per retry tick for every end that waits on it', async () => {
+    const { S, repo, settlement, announceUnlocks } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' }).mockResolvedValueOnce({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    S.matchIdentity++;
+    await settlement.end(afk('b:1'));
+    expect(save).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);   // one retry tick
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(announceUnlocks).toHaveBeenCalledTimes(2);
+  });
 });

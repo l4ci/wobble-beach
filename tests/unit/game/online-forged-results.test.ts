@@ -131,7 +131,7 @@ function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
-      onOnlineForfeit() {}, onGameOver() {}, onOnlineAfk() {},
+      onGameOver() {}, onMatchEnd() {},
       hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;

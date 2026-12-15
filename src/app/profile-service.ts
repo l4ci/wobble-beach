@@ -10,7 +10,7 @@ import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyI
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
-import type { MatchStats } from '../sim/types';
+import type { MatchStats, Side } from '../sim/types';
 import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../profile/model';
 import { mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
@@ -35,7 +35,6 @@ import { cosmeticSetKey } from '../ui/text-keys';
 import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
-import { departureCounts, onlineProfileAt } from '../game/online-match';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
@@ -43,8 +42,9 @@ import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
 import { cosmeticSetById } from '../data/cosmetic-sets';
 import type { ColorName } from '../data/colors';
-import { evidenceOf } from '../game/online-terminal';
-import { createAfkSettlement } from './afk-settlement';
+import { onlineProfileAt } from '../game/online-match';
+import type { OnlineEvent } from '../game/online-terminal';
+import { createMatchSettlement, type SettleOutcome } from './match-settlement';
 import { createSettlement, type CareerContext, type SeatResult } from './settlement';
 import { refusalMessage } from './purchase-refusal';
 import { isMatchLive } from '../sim/phase-class';
@@ -406,30 +406,17 @@ export function createProfileService(d: ProfileServiceDeps) {
   const settlement = createSettlement({
     session: S, repo, hour: () => new Date().getHours(), reportSave, saveProfile, announceUnlocks, announceRaritiesOpened, refreshProfileButton, economy: d.economy,
   });
-  const afkSettlement = createAfkSettlement({
-    session: S, repo, reportSave, settlement,
+  const matchSettlement = createMatchSettlement({
+    session: S, repo, reportSave, settlement, playedSeats, forfeitFull: fullMatchPlayed,
+    afterPlayed: (winner, ms) => settleQuestMatch(winner, ms),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
   });
 
-  /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
-  function recordProfileForfeit(winIdx: number): void {
-    if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
-    const side = S.online.side, p = onlineProfileAt(S, side);
-    if (!p || !afkSettlement.claim()) return;
-    settlement.settle([{ p, side, input: { kind: 'forfeit', winner: winIdx, full: fullMatchPlayed() } }]).publish();
-  }
-
-  /** Records scored AFK and departure results through the shared settlement/retry service. */
-  const recordProfileOnlineResult: typeof afkSettlement.record = outcome => afkSettlement.record(outcome);
-
-  const trackOnlineStreak = () => { void afkSettlement.track(); };
+  /** Settles an online end event of the game (forfeit, scored AFK end, counted departure); once per match. */
+  const endMatch = (e: OnlineEvent): Promise<SettleOutcome> => matchSettlement.end(e);
+  const trackOnlineStreak = () => { void matchSettlement.observe(); };
   /** Persist the local loss before leaving restores the previous mode and clears the match. */
-  function recordLocalDeparture(): void {
-    void afkSettlement.track();
-    if (S.mode !== 'online' || !matchLiveness(S).live) return;
-    if (!departureCounts(S.online, match, 'quit')) return;
-    void afkSettlement.record({ kind: 'departure', id: `${S.online.seed}:departure`, winner: S.online.side === 0 ? 1 : 0, evidence: evidenceOf(match) });
-  }
+  function recordLocalDeparture(): void { void matchSettlement.leaving(); }
 
   /** Credit only the unrecorded part: game over followed by End game must not count twice. */
   function recordBotWatchTime(): void {
@@ -447,7 +434,7 @@ export function createProfileService(d: ProfileServiceDeps) {
    * and online this side is in `paused-local`; a pause over the result is not live.
    */
   function runningStats(profileId: string): ProfileStats | null {
-    if (!matchLiveness(S).live || afkSettlement.isSettled()) return null;
+    if (!matchLiveness(S).live || matchSettlement.settled()) return null;
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;
@@ -477,8 +464,12 @@ export function createProfileService(d: ProfileServiceDeps) {
       S.lastAwards = [null, null];
       return;
     }
-    if (!afkSettlement.claim()) return;   // a second delivery of the same match pays and counts nothing
-    const finished = { winner: winIdx as 0 | 1, state: match, stats: ms }, played = playedMatch();
+    void matchSettlement.end({ kind: 'played', winner: winIdx as Side, stats: ms, unpaid });   // a second delivery of the same match pays and counts nothing
+  }
+
+  /** The seats of a played finish: each side's profile with its award (the settlement claims the match first). */
+  function playedSeats(winIdx: Side, ms: MatchStats): SeatResult[] {
+    const finished = { winner: winIdx, state: match, stats: ms }, played = playedMatch();
     const result = matchResultOf(finished, played);
     const profiles = [profileAt(0), profileAt(1)] as const;
     const full = fullMatchPlayed();
@@ -490,8 +481,7 @@ export function createProfileService(d: ProfileServiceDeps) {
       const career = side === 0 ? careerOf() : undefined;
       seats.push({ p, side, input: { kind: 'game', result, base, full, ...(career ? { career } : {}) } });
     }
-    settlement.settle(seats, unpaid).publish();
-    settleQuestMatch(winIdx as 0 | 1, ms);
+    return seats;
   }
 
   // ---------- Tournament ----------
@@ -516,7 +506,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     inputSelection, effectiveSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
-    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
+    equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
     recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
   };
 }

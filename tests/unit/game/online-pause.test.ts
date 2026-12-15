@@ -1,4 +1,5 @@
 import { createFxState } from '../../../src/fx/state';
+import type { OnlineEvent } from '../../../src/game/online-terminal';
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../../../src/config/net';
@@ -44,7 +45,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0, trans
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
-      onOnlineForfeit: (w: Side) => forfeits.push(w),
+      onMatchEnd: (e: OnlineEvent) => { if (e.kind === 'forfeit') forfeits.push(e.winner); },
       onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
         burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
       }),

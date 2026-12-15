@@ -6,6 +6,11 @@ export { decideAfk, evidenceOf } from '../sim/afk-decision';
 export type { AfkEvidence, AfkOutcome, AfkBasis, AfkUnscoredReason };
 export type ScoredDeparture = Readonly<{ kind: 'departure'; id: string; winner: Side; evidence: AfkEvidence }>;
 export type ScoredAfk = Extract<AfkOutcome, { kind: 'scored' }>;
+/** What the online tick hands to the rewards seam, once per match (`OnlineMatch.tick()`). */
+export type OnlineEvent =
+  | { kind: 'forfeit'; winner: Side }
+  | { kind: 'afk'; outcome: ScoredAfk }
+  | { kind: 'departure'; outcome: ScoredDeparture };
 
 /** What the end screen needs of an agreed AFK end: the winner and score, or why there is none. */
 export type AfkEndView = Readonly<

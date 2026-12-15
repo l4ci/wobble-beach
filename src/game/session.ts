@@ -268,11 +268,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
-    for (const e of onlineMatch(app).tick(deps)) {
-      if (e.kind === 'forfeit') deps.sinks.onOnlineForfeit?.(e.winner);
-      else if (e.kind === 'afk') deps.sinks.onOnlineAfk?.(e.outcome);
-      else deps.sinks.onOnlineDeparture?.(e.outcome);
-    }
+    for (const e of onlineMatch(app).tick(deps)) deps.sinks.onMatchEnd?.(e);
     deps.sinks.trackOnlineStreak?.();
   }
   else if (match.phase !== 'paused') {

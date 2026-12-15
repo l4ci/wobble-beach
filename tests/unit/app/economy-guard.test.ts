@@ -99,7 +99,7 @@ describe('1346 award guard', () => {
     const p = profile('Afk'); live = true;
     S.mode = 'online'; S.online.side = 0; S.online.phase = 'playing'; S.match.stats = ST; S.matchIdentity++;
     Object.assign(S.stats[p.id], { gold: 100, xp: 40 });
-    await guarded.recordProfileOnlineResult({ kind: 'scored', id: 'guard:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } });
+    await guarded.endMatch({ kind: 'afk', outcome: { kind: 'scored', id: 'guard:1', winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } });
     expect(S.stats[p.id]).toMatchObject({ gold: 100, xp: 40, games: 1, wins: 1 });
     S.mode = 'bot'; S.online.phase = 'idle';
   });
