@@ -36,6 +36,7 @@ export const deGame = {
   'hud.mouseLocked': 'Maus gecaptured: bewegen = laufen, Klick = springen · Esc gibt die Maus frei',
   'toast.cloudFailing': 'Cloud-Sicherung gerade nicht möglich, lokal gespeichert',
   'toast.saveFailed': 'Speichern fehlgeschlagen',
+  'toast.resultNotSaved': 'Ergebnis nicht gespeichert',
   'boot.error': 'Wobble Beach konnte nicht starten. Bitte Seite neu laden. ({detail})',
   'boot.reload': 'Neu laden',
   /** Rotating loading lines of the spinner; the boot screen in index.html carries the same list (a test keeps both equal). */
