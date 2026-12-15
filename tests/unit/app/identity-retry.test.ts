@@ -8,7 +8,7 @@ function gate() {
 }
 import type { AccountReply } from '../../../src/app/account-request';
 import { createIdentity, type IdentitySnapshot } from '../../../src/app/identity';
-import { IDENTITY_RETRY_MS, retryIdentity } from '../../../src/app/identity-retry';
+import { IDENTITY_RETRY_MS, noAnswer, retryIdentity } from '../../../src/app/identity-retry';
 import { memoryAccount, replyOf } from './memory-account';
 
 // #2520: a failed identity read at boot (429, 503, network) is tried again by itself; a 401 stays a sign-out.
@@ -172,11 +172,24 @@ describe('identity retry after a failed boot read (#2520)', () => {
     expect(b.woken()).toBe(false);
   });
 
-  it('another path\'s failed read keeps one timer', async () => {
+  it('another path\'s failed read sets one timer again, from its own answer', async () => {
     const b = await boot(replyOf(503), [replyOf(503)]);
     await b.identity.refresh();
     expect(b.mem.requests).toHaveLength(2);
+    expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[1]]);
+  });
+
+  it('another path\'s 429 moves the pending timer to its Retry-After; a wake before it sends nothing', async () => {
+    const b = await boot(replyOf(503), [replyOf(429, {}, 60_000), replyOf(200, SESSION)]);
     expect(b.c.waits()).toEqual([IDENTITY_RETRY_MS[0]]);
+    await b.identity.refresh();
+    expect(b.c.waits()).toEqual([60_000]);
+    await b.c.advance(IDENTITY_RETRY_MS[0]);
+    await b.wake();
+    expect(b.mem.requests).toHaveLength(2);
+    await b.c.advance(60_000 - IDENTITY_RETRY_MS[0]);
+    expect(b.mem.requests).toHaveLength(3);
+    expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
   });
 
   it('a 410 this device did not apply is an answer: no retry at boot', async () => {
@@ -232,5 +245,47 @@ describe('identity retry after a failed boot read (#2520)', () => {
     await b.c.advance(IDENTITY_RETRY_MS[1]);
     expect(b.mem.requests).toHaveLength(3);
     expect(b.seen).toEqual([expect.objectContaining({ accountId: 'player' })]);
+  });
+});
+
+describe('noAnswer: the last finished identity read got no answer (#2520)', () => {
+  async function watched(first: AccountReply | Promise<AccountReply>) {
+    const answers = [first];
+    const mem = memoryAccount(() => answers.shift() ?? replyOf(200, SESSION));
+    const identity = createIdentity({ requests: mem.for, cloud: null });
+    return { identity, answerless: noAnswer(identity) };
+  }
+
+  it('false while the first read is pending (a normal boot), true once it failed', async () => {
+    const g = gate();
+    const w = await watched(g.reply);
+    const boot = w.identity.refresh();
+    expect(w.identity.view.busy).toBe(true);
+    expect(w.answerless()).toBe(false);
+    g.open(replyOf(429, {}, 60_000)); await boot;
+    expect(w.answerless()).toBe(true);
+  });
+
+  it('a retry in flight keeps true; the session ends it', async () => {
+    const r = gate();
+    const answers: (AccountReply | Promise<AccountReply>)[] = [replyOf(503), r.reply];
+    const mem = memoryAccount(() => answers.shift() ?? replyOf(200, SESSION));
+    const identity = createIdentity({ requests: mem.for, cloud: null });
+    const answerless = noAnswer(identity);
+    await identity.refresh();
+    expect(answerless()).toBe(true);
+    const retry = identity.refresh();
+    expect(identity.view.busy).toBe(true);
+    expect(answerless()).toBe(true);
+    r.open(replyOf(200, SESSION)); await retry;
+    expect(answerless()).toBe(false);
+  });
+
+  it('a 401 or an unapplied 410 is an answer: false', async () => {
+    for (const reply of [replyOf(401), replyOf(410)]) {
+      const w = await watched(reply);
+      await w.identity.refresh();
+      expect(w.answerless()).toBe(false);
+    }
   });
 });

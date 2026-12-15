@@ -81,8 +81,11 @@ export interface EconomyDeps {
   now?(): number;
   zone?(): string;
   session(): { accountId: string; csrfToken: string } | null;
-  /** The device's account root holds an account scope (#2520): a save of an account, whether or not a session is confirmed. */
-  accountBound?(): boolean;
+  /**
+   * The device holds an account's save and the last finished identity read got no answer (#2520: 429, 503, network). False
+   * while the first read is pending, so a normal boot stays as before; false after any answer, a 401 included.
+   */
+  unconfirmed?(): boolean;
   /** The cache changed: screens that show a number re-render. */
   changed(): void;
   /** Gold estimate of the results of this profile that wait for the server. */
@@ -122,10 +125,10 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   };
   const offline = (): boolean => !deps.online() || failedNetwork;
   /**
-   * A device holding an account's save whose session is not confirmed (#2520: the boot read got no answer). The server may own
-   * the numbers, so this device pays, claims and sells nothing (`offline`) until the identity answers. Never true for a guest.
+   * A device holding an account's save whose identity read got no answer (#2520). The server may own the numbers, so this
+   * device pays, claims and sells nothing (`offline`) until the identity answers. Never true for a guest or a pending read.
    */
-  const unconfirmed = (): boolean => deps.session() === null && deps.accountBound?.() === true;
+  const unconfirmed = (): boolean => deps.session() === null && deps.unconfirmed?.() === true;
   // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
   let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
   function armRetry(): void {

@@ -38,11 +38,12 @@ export function retryIdentity(d: IdentityRetryDeps): void {
     cancel = d.schedule(Math.max(retryAfter, IDENTITY_RETRY_MS[Math.min(step++, IDENTITY_RETRY_MS.length - 1)]!), () => { cancel = null; void attempt(true); });
   }
   function stop(): void { done = true; cancel?.(); cancel = null; stopWake(); stopWatch(); }
-  /** After a read, ours or another path's: still no answer keeps (or sets again) one timer; an answer ends the retry. */
+  /** After a read, ours or another path's: still no answer sets one timer from this answer; an answer ends the retry. */
   function settle(): void {
     if (done) return;
-    if (!failed(identity.view)) stop();
-    else if (!cancel) arm();
+    if (!failed(identity.view)) { stop(); return; }
+    // Every failed answer sets the wait again: another path's 429 may name a later Retry-After than the pending timer.
+    cancel?.(); cancel = null; arm();
   }
   // The timer waited at least the Retry-After, so only a wake checks `notBefore`: a timer that fires a little early (or a
   // clock that stepped back) still reads, instead of leaving no timer at all.
@@ -56,6 +57,17 @@ export function retryIdentity(d: IdentityRetryDeps): void {
   // Another path's read: settle once it is over (ours settles in `attempt`).
   const stopWatch = identity.onChange(() => { if (!running && !identity.view.busy) settle(); });
   arm();
+}
+
+/**
+ * Whether the last finished identity read got no answer (#2520): false until the first read ends, true after a 429, 503 or
+ * network error, false after any answer (a session, a 401, a 410). A read in flight keeps the last result, so a retry does
+ * not flicker it.
+ */
+export function noAnswer(identity: Pick<Identity, 'view' | 'onChange'>): () => boolean {
+  let last = false;
+  identity.onChange(() => { if (!identity.view.busy) last = failed(identity.view); });
+  return () => last;
 }
 
 /** The browser's wake signals: `online`, and `visibilitychange` to visible. */

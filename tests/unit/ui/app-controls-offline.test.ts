@@ -4,7 +4,7 @@ import type { UiContext } from '../../../src/ui/context';
 import type { EconomyPorts } from '../../../src/ui/contracts/economy';
 import { stubDocument } from './fake-dom';
 
-vi.mock('../../../src/ui/components/help-tip', () => ({ mountChipTip: () => ({ refresh() {} }), dismissHelpTip() {} }));
+vi.mock('../../../src/ui/components/help-tip', () => ({ mountChipTip: () => ({ refresh() {}, close() {} }), dismissHelpTip() {} }));
 
 afterEach(() => vi.unstubAllGlobals());
 

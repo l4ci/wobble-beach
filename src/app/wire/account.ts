@@ -19,7 +19,7 @@ import { accountApi } from '../account-request';
 import { ECONOMY_DEADLINE_MS, type EconomyService } from '../economy-service';
 import type { ResultQueue } from '../result-queue';
 import { createServerEconomy } from '../server-economy';
-import { browserWake, retryIdentity } from '../identity-retry';
+import { browserWake, noAnswer, retryIdentity } from '../identity-retry';
 import { localStorageKv } from '../../storage/local-storage-repository';
 import { KEYS } from '../../storage/keys';
 import { createReferralIntake, createReferralOffer, createReferralUi, createReferrals, readReferralInvitation, takeReferralLink, type ReferralIntake, type ReferralOffer, type ReferralUiService, type Referrals } from '../referral';
@@ -203,8 +203,10 @@ export function buildAccount(h: AccountInputs): AccountGroup {
         return accountId && session()?.accountId === accountId && res.kind === 'ok' && ROUTES.achievementRewards.res(res.body) && res.body.live ? res.body : null;
       },
     });
+    // #2520: only a read that got no answer makes an account device `offline`; a pending first read leaves it as before.
+    const answerless = noAnswer(identity);
     const { economy: svc, queue } = createServerEconomy({
-      kv: localStorageKv(), api: economyApi, client: matchTickets, session, accountBound: () => accountCloud?.view.scope != null,
+      kv: localStorageKv(), api: economyApi, client: matchTickets, session, unconfirmed: () => accountCloud?.view.scope != null && answerless(),
       online: () => typeof navigator === 'undefined' || navigator.onLine !== false, newRequestId,
       now: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
       changed,

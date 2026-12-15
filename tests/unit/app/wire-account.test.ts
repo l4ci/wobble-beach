@@ -155,7 +155,8 @@ it('repaints visible account surfaces on connectivity and career confirmation', 
   expect(inventory.render).toHaveBeenCalledOnce();
 });
 
-it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the session, the menu and the server claim state follow without a reload', async () => {
+/** #2520: a real account group on a device whose account root holds an account scope; `account` answers each GET /account. */
+function bootScoped(account: (read: number, json: (body: unknown, status?: number, headers?: Record<string, string>) => Response, session: { accountId: string; isAdmin: boolean; csrfToken: string }) => Response | Promise<Response>) {
   vi.useFakeTimers();
   vi.stubEnv('VITE_API_ORIGIN', '/api');
   vi.stubGlobal('location', new URL('https://game.test/'));
@@ -169,7 +170,7 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the s
   const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
   const fetch = vi.fn<typeof globalThis.fetch>(async url => {
     const path = new URL(String(url), 'https://game.test').pathname;
-    if (path === '/api/account') return ++reads === 1 ? json({ error: 'rate-limit' }, 429, { 'Retry-After': '60' }) : json(session);
+    if (path === '/api/account') return account(++reads, json, session);
     if (path === '/api/account/economy/p1') return json({ live: true, gold: 500, xp: 0, owned: [], revision: 3 });
     if (path === '/api/account/achievements/p1') return json({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
     return json({ error: 'not-found' }, 404);
@@ -179,7 +180,8 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the s
   const stats = { ...newProfileStats(), games: 50 };
   S.profile = { id: 'p1', name: 'P1', inventory: [] } as unknown as Profile; S.profiles = [S.profile];
   // The device's account root holds an account scope: the save of an account that has not answered yet.
-  const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => {}) };
+  // `signOut` keeps the scope: a sign-out the repository refused (a failed write or a pending save choice).
+  const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => {}), signOut: vi.fn(async () => {}) };
   const profiles = { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(), announceBookedRarities: vi.fn() };
   const quests = { quests: { serverChanged: vi.fn() } };
   const scopedCore = { ...core, profiles, quests, host: { ...core.host, S, accountCloud } } as unknown as AppCore;
@@ -192,31 +194,57 @@ it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After; the s
     inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
-  await startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
+  const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
+  return { group, renderMenu, accountCloud, stats, started, reads: () => reads };
+}
+
+it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After (nothing changes while it is pending); the session, the menu and the server claim state follow without a reload', async () => {
+  let answer!: (r: Response) => void;
+  const b = bootScoped((n, json, session) => n === 1 ? new Promise<Response>(res => { answer = res; }) : json(session));
+  await vi.advanceTimersByTimeAsync(0);
+  // The first read is pending (every normal boot): no offline indicator, the economy as before this change (local).
+  expect(b.group.identity.view).toMatchObject({ busy: true, session: null });
+  expect(b.group.economy!.unconfirmed()).toBe(false);
+  expect(b.group.economy!.mode('p1')).toBe('local');
+  answer(new Response(JSON.stringify({ error: 'rate-limit' }), { status: 429, headers: { 'content-type': 'application/json', 'Retry-After': '60' } }));
+  await b.started;
   // The menu badge's reading (main-menu.ts renderAchClaims): undefined tiers count locally, null waits for the server.
-  const claimable = () => { const reply = group.achievementRewards!.tiers('p1'); return openClaimCount(stats, undefined, reply === undefined ? undefined : reply?.tiers ?? null); };
+  const claimable = () => { const reply = b.group.achievementRewards!.tiers('p1'); return openClaimCount(b.stats, undefined, reply === undefined ? undefined : reply?.tiers ?? null); };
   // Before the retry: no session (no checkmark, no Friends tile: both read the session), and nothing claimable or payable here.
-  expect(group.identity.view).toMatchObject({ status: 'rate-limited', session: null });
-  expect(group.economy!.mode('p1')).toBe('offline');
-  expect(group.economy!.unconfirmed()).toBe(true);
+  expect(b.group.identity.view).toMatchObject({ status: 'rate-limited', session: null });
+  expect(b.group.economy!.mode('p1')).toBe('offline');
+  expect(b.group.economy!.unconfirmed()).toBe(true);
   expect(claimable()).toBe(0);
-  expect(accountCloud.connect).not.toHaveBeenCalled();
+  expect(b.accountCloud.connect).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(59_000);
-  expect(reads).toBe(1);
-  const rendersBefore = renderMenu.mock.calls.length;
+  expect(b.reads()).toBe(1);
+  const rendersBefore = b.renderMenu.mock.calls.length;
   await vi.advanceTimersByTimeAsync(1_000);
-  await group.identity.settled();
+  await b.group.identity.settled();
   // After it: the normal identity change ran (session, menu, cloud) and the server's economy and claim tiers are read.
-  expect(reads).toBe(2);
-  expect(group.identity.view.session).toMatchObject({ accountId: 'player' });
-  expect(renderMenu.mock.calls.length).toBeGreaterThan(rendersBefore);
-  expect(accountCloud.connect).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'player' }));
+  expect(b.reads()).toBe(2);
+  expect(b.group.identity.view.session).toMatchObject({ accountId: 'player' });
+  expect(b.renderMenu.mock.calls.length).toBeGreaterThan(rendersBefore);
+  expect(b.accountCloud.connect).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'player' }));
   await vi.advanceTimersByTimeAsync(0);
-  expect(group.economy!.mode('p1')).toBe('live');
-  expect(group.economy!.unconfirmed()).toBe(false);
-  group.achievementRewards!.load('p1');
+  expect(b.group.economy!.mode('p1')).toBe('live');
+  expect(b.group.economy!.unconfirmed()).toBe(false);
+  b.group.achievementRewards!.load('p1');
   await vi.advanceTimersByTimeAsync(0);
-  expect(group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
+  expect(b.group.achievementRewards!.tiers('p1')).toEqual({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
   // The server allows tier 1 of `games`, which the profile reached: one claim, booked by the server.
   expect(claimable()).toBe(1);
+});
+
+it('#2520: a 401 whose sign-out the repository refused leaves the scope pinned, but no indicator and no offline economy', async () => {
+  const b = bootScoped((_n, json) => json({ error: 'unauthorized' }, 401));
+  await b.started;
+  expect(b.accountCloud.signOut).toHaveBeenCalled();
+  expect(b.accountCloud.view.scope).toBe('account:player');
+  expect(b.group.identity.view.session).toBeNull();
+  expect(b.group.economy!.unconfirmed()).toBe(false);
+  expect(b.group.economy!.mode('p1')).toBe('local');
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  expect(b.reads()).toBe(1);
+
 });

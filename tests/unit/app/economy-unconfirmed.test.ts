@@ -24,10 +24,10 @@ const badge = (d: ReturnType<typeof device>): number => {
   return openClaimCount(d.st, undefined, reply === undefined ? undefined : reply?.tiers ?? null);
 };
 
-function device(accountBound: boolean) {
+function device(unconfirmed: boolean) {
   const svc = createEconomyService({
     kv: memory(), api: noRequests, online: () => true, newRequestId: () => 'req', session: () => null,
-    changed() {}, pending: () => 0, accountBound: () => accountBound,
+    changed() {}, pending: () => 0, unconfirmed: () => unconfirmed,
   });
   const saved: string[] = [];
   const st: ProfileStats = { ...newProfileStats(), gold: 100, xp: 50 };
