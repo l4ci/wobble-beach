@@ -7,6 +7,7 @@ import { wardrobeStartTab } from '../../../src/ui/screens/inventory-model';
 import type { SeasonId } from '../../../src/data/seasons';
 import type { WardrobeOpenOptions } from '../../../src/ui/contracts/inventory';
 import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
+import { initDestinations, stepDestination, type NavFacts } from '../../../src/app/navigation/destinations';
 
 describe('match route prerequisites', () => {
   function setup() {
@@ -458,6 +459,38 @@ describe('public player profile route (#2325)', () => {
     expect(f.player.open).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-notfound');
     expect(f.routes.route()).toBe(path);
+  });
+});
+
+describe('2521 first-load Friends held until the account is ready', () => {
+  const facts: NavFacts = {
+    href: 'https://game.test/de/', hasProfile: true, accountEnabled: true, accountReady: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
+    visible: null, route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
+    from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
+  };
+  /** First-load intake while the account is unknown, then account-ready: the address the resume routes, once. */
+  function resumedAddress(): URL {
+    const held = stepDestination(initDestinations({ login: null, deletion: null, hint: null }), { kind: 'intake', url: at('/friends').href, source: 'initial', links: { login: null, deletion: null, hint: null } }, facts);
+    expect(held.proceed).toBe(false);
+    const ready = stepDestination(held.state, { kind: 'account-ready' }, { ...facts, accountReady: true });
+    expect(ready.effects.map(fx => fx.do)).toEqual(['replace-address', 'resume']);
+    const fx = ready.effects[0]!;
+    return new URL(fx.do === 'replace-address' ? fx.url : '');
+  }
+  it('opens Friends after the resume when the session is signed in', () => {
+    const f = routeFixture();
+    f.routes.apply(resumedAddress(), 'initial');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.notice).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-friends');
+  });
+  it('shows the notice and home after the resume when the session is a guest', () => {
+    const f = routeFixture();
+    f.signOut();
+    f.routes.apply(resumedAddress(), 'initial');
+    expect(f.friends.open).not.toHaveBeenCalled();
+    expect(f.notice).toHaveBeenCalledOnce();
+    expect(f.visibleScreen()).toBe('m-step1');
   });
 });
 

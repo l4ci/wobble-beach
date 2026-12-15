@@ -171,11 +171,12 @@ export function bindNavigationEvents(h: NavigationContext): void {
   h.profileScreen.onTabChange = () => navigation.schedule();
   h.statsScreen.onTabChange = () => navigation.schedule();
   // Browser back or forward drops a live start that waits for its ticket (#1540): the screen it leads to is the one that stays.
-  addEventListener('popstate', () => { h.session.cancelStart(); navigation.intake(); releaseUiSounds(); });
-  addEventListener('hashchange', () => { h.session.cancelStart(); navigation.intake(); });
+  // A history step or a typed address is the player's choice too: it drops a held session-gated entry before its own intake.
+  addEventListener('popstate', () => { dest.dispatch({ kind: 'user-acted' }); h.session.cancelStart(); navigation.intake(); releaseUiSounds(); });
+  addEventListener('hashchange', () => { dest.dispatch({ kind: 'user-acted' }); h.session.cancelStart(); navigation.intake(); });
   const backButtons = historyBackSelector();
   document.addEventListener('click', event => onBackClick(h, event, backButtons), true);
-  // A user destination chosen while authorization resolves supersedes the pending Admin entry.
+  // A user destination chosen while the account resolves supersedes the held session-gated entry (pad presses: wire/input.ts).
   document.addEventListener('pointerdown', () => { dest.dispatch({ kind: 'user-acted' }); }, true);
   document.addEventListener('keydown', () => { dest.dispatch({ kind: 'user-acted' }); }, true);
   $('ol-code').addEventListener('input', () => { dest.dispatch({ kind: 'offer-dropped' }); });

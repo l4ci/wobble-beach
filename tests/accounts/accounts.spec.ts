@@ -1099,17 +1099,53 @@ test('2521 reload on Friends waits for the session and opens Friends again', asy
     const held = new Promise<void>(r => { release = r; });
     let asked = false;
     await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    const entries = await page.evaluate(() => history.length);
+    // The Friends code is a lazy chunk: wait for it, so the resume opens the screen at once (a cold open is the same rule, later).
+    const chunk = page.waitForResponse(r => /\/assets\/friends-[^/]*\.js$/.test(r.url()));
     await page.reload();
     await expect.poll(() => asked).toBe(true);
     await expect(page.locator('body')).not.toContainText(notice);
     expect(new URL(page.url()).hash).toBe('#/friends');
+    await chunk;
     release();
     await expect(page.locator('#m-friends')).toBeVisible();
     expect(new URL(page.url()).hash).toBe('#/friends');
     await expect(page.locator('body')).not.toContainText(notice);
+    // The delayed open writes no entry of its own: the reload's one entry stays the only one, as for a direct open of a mounted screen.
+    expect(await page.evaluate(() => history.length)).toBe(entries);
     // Back leaves the delayed Friends screen as it leaves a directly opened one.
     await page.locator('#fr-back').click();
     await expect(page.locator('#m-friends')).toBeHidden();
     await expect(page.locator('body')).not.toContainText(notice);
+  } finally { await ctx.close(); }
+});
+
+test('2521 an address change while the session loads drops the held Friends address', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Step');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-step@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    // The player goes elsewhere before the account is known (hashchange and popstate): that choice stands when the session arrives.
+    await page.evaluate(() => { location.hash = '#/play'; });
+    await expect(page.locator('#m-sub')).toBeVisible();
+    const answered = page.waitForResponse(/\/api\/account(?:\?|$)/);
+    release();
+    await answered;
+    // A negative check: give the account-ready step a moment to run, then the player must still be where they went.
+    await page.waitForTimeout(500);
+    await expect(page.locator('#m-friends')).toBeHidden();
+    await expect(page.locator('#m-sub')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#/play');
   } finally { await ctx.close(); }
 });

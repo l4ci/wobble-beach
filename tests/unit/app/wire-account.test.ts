@@ -86,6 +86,11 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(group.account.ready).toBe(true);
   expect(resumeSession).toHaveBeenCalledOnce();
   expect(registered).toHaveBeenCalledOnce();
+  // #2521: a read that throws still resolves the held entry instead of parking it for the page life; the error still reaches the caller.
+  vi.spyOn(group.identity, 'settled').mockRejectedValueOnce(new Error('settle failed'));
+  const resumeAfterThrow = vi.fn();
+  await expect(startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession: resumeAfterThrow })).rejects.toThrow('settle failed');
+  expect(resumeAfterThrow).toHaveBeenCalledOnce();
 });
 
 it('passes the current UI language to each login email request', async () => {

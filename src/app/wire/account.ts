@@ -250,8 +250,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
-/** Resolves the account once at startup; a pending admin link waits for it. */
+/** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */
 export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
+  await resolveAccount(group, h).finally(() => { h.resumeSession(); });
+}
+async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
   const { accountCloud } = h.core.host;
   const { identity, account } = group;
   if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
@@ -263,5 +266,4 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   // The account is known: results left from an earlier visit go out and the active profile's economy is read.
   void group.resultQueue?.drain();
   if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
-  h.resumeSession();
 }

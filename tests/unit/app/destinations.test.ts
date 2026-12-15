@@ -89,8 +89,8 @@ describe('link intake', () => {
     expect(step(state(), intake(at('#/admin'))).proceed).toBe(true);
     expect(step(state(), intake(at('?room=ABCD#/admin')), { accountReady: false }).state.pendingSession).toBeNull();
   });
-  // #2521: the session decides Friends, so a first load waits for it like Admin; the route then opens it or shows the notice.
-  it.each(['signed-in', 'guest'])('holds a first-load Friends address until the account is ready (%s)', () => {
+  // #2521: the session decides Friends, so a first load waits for it like Admin. Signed-in and guest outcomes after the resume: screen-routes.test.ts.
+  it('holds a first-load Friends address until the account is ready', () => {
     const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
     expect(held).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at('#/friends') } });
     const ready = step(held.state, { kind: 'account-ready' });
