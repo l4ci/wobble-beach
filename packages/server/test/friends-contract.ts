@@ -83,8 +83,8 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       const sentAt = now(f);
       expect(await f.store.friends.send(ann.proof.accountId, ben.id, sentAt)).toBe('sent');
       const out = await f.store.friends.list(ann.proof.accountId), inc = await f.store.friends.list(ben.proof.accountId);
-      expect(out).toEqual({ friends: [], incoming: [], outgoing: [{ player: { publicId: ben.id, name: 'ben', country: 'DE', level: levelFor(0), look: null }, at: sentAt }], allowRequests: true });
-      expect(inc).toEqual({ friends: [], incoming: [{ player: { publicId: ann.id, name: 'ann', country: 'DE', level: levelFor(5000), look: null }, at: sentAt }], outgoing: [], allowRequests: true });
+      expect(out).toEqual({ friends: [], incoming: [], outgoing: [{ player: { publicId: ben.id, name: 'ben', country: 'DE', level: levelFor(0), look: null }, at: sentAt }], allowRequests: true, showStatus: true });
+      expect(inc).toEqual({ friends: [], incoming: [{ player: { publicId: ann.id, name: 'ann', country: 'DE', level: levelFor(5000), look: null }, at: sentAt }], outgoing: [], allowRequests: true, showStatus: true });
       f.advance(1000);
       expect(await f.store.friends.accept(ben.proof.accountId, ann.id, now(f))).toBe('ok');
       expect(await names(f, ann)).toEqual({ friends: ['ben'], incoming: [], outgoing: [], allowRequests: true });
@@ -183,6 +183,25 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       await f.store.boardEntries.publish(bare.proof, bare.device, { profileId: 'prof-bare', name: 'bare', country: 'DE', chosen: false });
       expect(await f.store.friends.send(ann.proof.accountId, bare.id, now(f))).toBe('not-found');
       expect(await names(f, bare)).toMatchObject({ allowRequests: false });
+    });
+
+    it('2327 presence reads the public id, the friends and the status switch; an unpublished account has none', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), bare = await account(f, 'bare', { publish: false });
+      expect(await f.store.friends.presence(ann.proof.accountId)).toEqual({ publicId: ann.id, friends: [], showStatus: true });
+      expect(await f.store.friends.presence(bare.proof.accountId)).toBeNull();
+      await f.store.friends.send(ann.proof.accountId, ben.id, now(f));
+      await f.store.friends.accept(ben.proof.accountId, ann.id, now(f));
+      await f.store.friends.setShowStatus(ben.proof.accountId, false, now(f));
+      expect(await f.store.friends.presence(ben.proof.accountId)).toEqual({ publicId: ben.id, friends: [ann.proof.accountId], showStatus: false });
+      expect(await f.store.friends.presence(ann.proof.accountId)).toEqual({ publicId: ann.id, friends: [ben.proof.accountId], showStatus: true });
+      expect((await f.store.friends.list(ben.proof.accountId)).showStatus).toBe(false);
+      // The switch survives a publish, and one set before the first publish is kept.
+      await f.store.boardEntries.publish(ben.proof, ben.device, { profileId: 'prof-ben', name: 'ben', country: 'DE', chosen: false });
+      await f.store.friends.setShowStatus(bare.proof.accountId, false, now(f));
+      await f.store.boardEntries.publish(bare.proof, bare.device, { profileId: 'prof-bare', name: 'bare', country: 'DE', chosen: false });
+      expect((await f.store.friends.presence(ben.proof.accountId))?.showStatus).toBe(false);
+      expect((await f.store.friends.presence(bare.proof.accountId))?.showStatus).toBe(false);
     });
 
     it(`limits open outgoing requests to ${FRIEND_REQUESTS_OUT_MAX}`, async () => {

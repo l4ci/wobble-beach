@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { WebSocket } from 'ws';
+import { PRESENCE_CONNECTIONS_MAX, ROUTES, routePath, type PresenceServerMsg } from '@wobble/shared';
+import { memoryWorld } from '../src/memory-world';
+import type { AppDeps } from '../src/app';
+import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
+import { PRESENCE_GRACE_MS } from '../src/presence';
+import { testApp } from './test-app';
+import { authDeps, login, type Account } from './match-http';
+
+// The presence socket (#2327) with two accounts: a pass over HTTP, `hello` on the socket, states to friends only.
+const closers: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of closers.splice(0)) await close(); });
+
+async function world() {
+  let now = 1_000_000;
+  const { store, auth: authStore } = memoryWorld(() => now);
+  const auth = authDeps(authStore, () => now);
+  const app = await testApp({ store, ...auth.deps, now: () => now } as AppDeps);
+  await app.ready();
+  closers.push(() => app.close());
+  const entries = store.boardEntries as BoardEntryStore & MemoryBoardEntries;
+  const who: Record<string, Account> = {}, ids: Record<string, string> = {};
+  for (const name of ['ann', 'ben', 'cid', 'bare']) {
+    const a = await login(app, store, auth.token, name);
+    who[name] = a;
+    if (name === 'bare') continue;
+    expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country: 'DE', chosen: false } })).statusCode).toBe(200);
+    const accountId = (await app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: a.headers })).json<{ accountId: string }>().accountId;
+    ids[name] = entries.publicIdOf(accountId)!;
+  }
+  const call = (method: 'GET' | 'POST' | 'PUT', url: string, as: string, payload?: unknown) =>
+    app.inject({ method, url, headers: who[as]!.headers, ...(payload === undefined ? {} : { payload: payload as object }) });
+  const befriend = async (a: string, b: string) => {
+    expect((await call('POST', ROUTES.friendRequestSend.path, a, { publicId: ids[b] })).statusCode).toBe(200);
+    expect((await call('POST', routePath(ROUTES.friendRequestAccept.path, { publicId: ids[a]! }), b)).statusCode).toBe(204);
+  };
+  const pass = async (as: string) => {
+    const res = await call('POST', ROUTES.presencePass.path, as);
+    expect(res.statusCode).toBe(201);
+    expect(ROUTES.presencePass.res(res.json())).toBe(true);
+    return res.json<{ pass: string }>().pass;
+  };
+  /** A presence socket; with `as` it says hello with a fresh pass of that account. */
+  const open = async (as?: string) => {
+    const ws: WebSocket = await app.injectWS('/presence');
+    const inbox: PresenceServerMsg[] = [];
+    let closed: number | null = null;
+    ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
+    ws.on('close', code => { closed = code; });
+    const s = { ws, inbox, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+    if (as) s.send({ t: 'hello', pass: await pass(as) });
+    return s;
+  };
+  return { app, ids, call, befriend, pass, open, advance: (ms: number) => { now += ms; } };
+}
+/** Waits until `check` holds (socket messages arrive asynchronously). */
+async function until(check: () => boolean): Promise<void> {
+  for (let i = 0; i < 500 && !check(); i++) await new Promise(r => setTimeout(r, 5));
+  expect(check()).toBe(true);
+}
+
+describe('2327 presence socket', () => {
+  it('two friends hear each other online; a non-friend hears nothing; a match reaches the friend', async () => {
+    const w = await world();
+    await w.befriend('ann', 'ben');
+    const cid = await w.open('cid');
+    const ann = await w.open('ann');
+    const ben = await w.open('ben');
+    await until(() => ann.inbox.length === 1 && ben.inbox.length === 1);
+    expect(ann.inbox).toEqual([{ t: 'friend-state', publicId: w.ids.ben, state: 'online' }]);
+    expect(ben.inbox).toEqual([{ t: 'friend-state', publicId: w.ids.ann, state: 'online' }]);
+    ann.send({ t: 'state', state: 'match' });
+    await until(() => ben.inbox.length === 2);
+    expect(ben.inbox[1]).toEqual({ t: 'friend-state', publicId: w.ids.ann, state: 'match' });
+    expect(cid.inbox).toEqual([]);
+  });
+
+  it('a pass is single-use, a bad pass closes the socket, a guest without an entry has no presence', async () => {
+    const w = await world();
+    const pass = await w.pass('ann');
+    const first = await w.open();
+    first.send({ t: 'hello', pass });
+    const second = await w.open();
+    second.send({ t: 'hello', pass });
+    await until(() => second.closed() === 4401);
+    const bare = await w.open('bare');
+    await until(() => bare.closed() === 4403);
+    expect(first.closed()).toBeNull();
+    expect((await w.app.inject({ method: 'POST', url: ROUTES.presencePass.path })).statusCode).toBe(401);
+  });
+
+  it('a state before hello and garbage close the socket', async () => {
+    const w = await world();
+    const early = await w.open();
+    early.send({ t: 'state', state: 'match' });
+    await until(() => early.closed() === 1008);
+    const junk = await w.open('ann');
+    junk.ws.send('x'.repeat(300));
+    await until(() => junk.closed() === 1008);
+  });
+
+  it(`allows ${PRESENCE_CONNECTIONS_MAX} sockets per account`, async () => {
+    const w = await world();
+    const tabs = [];
+    for (let i = 0; i < PRESENCE_CONNECTIONS_MAX; i++) tabs.push(await w.open('ann'));
+    await new Promise(r => setTimeout(r, 30));
+    const extra = await w.open('ann');
+    await until(() => extra.closed() === 4429);
+    expect(tabs.every(t => t.closed() === null)).toBe(true);
+  });
+
+  it('the switch hides the account from friends and the list carries it; requests and answers reach the other player', async () => {
+    const w = await world();
+    const ben = await w.open('ben');
+    const ann = await w.open('ann');
+    await new Promise(r => setTimeout(r, 20));
+    expect((await w.call('POST', ROUTES.friendRequestSend.path, 'ann', { publicId: w.ids.ben })).statusCode).toBe(200);
+    await until(() => ben.inbox.some(m => m.t === 'request'));
+    expect((await w.call('POST', routePath(ROUTES.friendRequestAccept.path, { publicId: w.ids.ann! }), 'ben')).statusCode).toBe(204);
+    await until(() => ann.inbox.some(m => m.t === 'friends-changed'));
+    // A new pair hears each other's state at once.
+    await until(() => ann.inbox.some(m => m.t === 'friend-state' && m.state === 'online') && ben.inbox.some(m => m.t === 'friend-state' && m.state === 'online'));
+    expect((await w.call('PUT', ROUTES.presenceSettings.path, 'ann', { showStatus: false })).statusCode).toBe(204);
+    await until(() => ben.inbox.at(-1)?.t === 'friend-state' && (ben.inbox.at(-1) as { state: string }).state === 'offline');
+    expect((await w.call('GET', ROUTES.friendsRead.path, 'ann')).json<{ showStatus: boolean }>().showStatus).toBe(false);
+    expect((await w.call('PUT', ROUTES.presenceSettings.path, 'ann', { showStatus: 'no' })).statusCode).toBe(400);
+  });
+
+  it('a closed socket turns the account offline only after the grace time', async () => {
+    const w = await world();
+    await w.befriend('ann', 'ben');
+    const ben = await w.open('ben');
+    const ann = await w.open('ann');
+    await until(() => ben.inbox.length === 1);
+    ann.ws.terminate();
+    await new Promise(r => setTimeout(r, 1_100));
+    expect(ben.inbox).toHaveLength(1);
+    w.advance(PRESENCE_GRACE_MS);
+    await until(() => ben.inbox.length === 2);
+    expect(ben.inbox[1]).toEqual({ t: 'friend-state', publicId: w.ids.ann, state: 'offline' });
+  });
+});

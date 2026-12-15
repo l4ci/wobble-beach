@@ -1,0 +1,213 @@
+import type { PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
+import { createFixedWindow } from './fixed-window';
+
+/** How long an account stays as it was after its last socket closed, so a reload does not flicker to offline (AC-3). */
+export const PRESENCE_GRACE_MS = 15_000;
+/** Reported state changes one account may make per minute; more are dropped. */
+export const PRESENCE_CHANGES_PER_MINUTE = 20;
+/** How long a presence pass lives: the client opens the socket right after it takes one. */
+export const PRESENCE_PASS_TTL_MS = 60_000;
+
+/** What the presence route knows of an account when its socket connects. `friends` are account ids. */
+export interface PresenceAccount {
+  accountId: string;
+  publicId: string;
+  friends: readonly string[];
+  /** 'Show my status to friends'; off reads as offline to everyone. */
+  showStatus: boolean;
+}
+
+/** One open presence socket of an account. */
+export interface PresenceConnection {
+  send(msg: PresenceServerMsg): void;
+}
+
+export interface PresenceOptions {
+  now(): number;
+  graceMs?: number;
+  changesPerMinute?: number;
+}
+
+/**
+ * The presence registry (#2327): per account in memory, offline, online or in a match, sent to that account's connected
+ * friends only. Several sockets of one account count as one. An account turns offline `graceMs` after its last socket closed,
+ * at the next `sweep`. Synchronous and clock-injected; the route owns the sockets, the store reads and the sweep timer.
+ */
+export interface Presence {
+  /** A socket of `account` opened: it hears the states of its friends, and its friends hear it turn online. */
+  connect(account: PresenceAccount, conn: PresenceConnection): void;
+  /** A socket closed; the account turns offline only after the grace time, counted from `at` (default: now). */
+  disconnect(accountId: string, conn: PresenceConnection, at?: number): void;
+  /** The socket `conn` reports a match start (`match`) or end (`online`). False when the change was dropped by the limit. */
+  report(accountId: string, conn: PresenceConnection, state: Exclude<PresenceState, 'offline'>): boolean;
+  /** The 'Show my status to friends' switch changed. */
+  setShowStatus(accountId: string, show: boolean): void;
+  /**
+   * The friends of `accountId` (account ids) after a friendship began or ended. Both sides are updated, whichever of them is
+   * connected, and each hears the other's state (a new friend) or nothing more (a removed one).
+   */
+  setFriends(accountId: string, friends: readonly string[]): void;
+  /** Sends a friends event to every socket of the connected account with public id `publicId`; nothing when it is not connected. */
+  notify(publicId: string, event: PresenceEvent): void;
+  /** The state as a friend sees it: `offline` for a hidden or absent account. */
+  stateOf(accountId: string): PresenceState;
+  /** How many friends of the connected account `accountId` are online or in a match. */
+  friendsOnline(accountId: string): number;
+  /** How many sockets `accountId` has open. */
+  connections(accountId: string): number;
+  /** Turns accounts offline whose grace time is over. */
+  sweep(): void;
+}
+
+interface Entry {
+  publicId: string;
+  friends: Set<string>;
+  showStatus: boolean;
+  /** Each open socket and what it last reported. */
+  conns: Map<PresenceConnection, Exclude<PresenceState, 'offline'>>;
+  /** The state while no socket is open (the grace time): what the last socket left. */
+  held: Exclude<PresenceState, 'offline'>;
+  /** When the last socket closed; null while one is open. */
+  closedAt: number | null;
+  /** What the friends were last sent. */
+  shown: PresenceState;
+}
+
+export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
+  const entries = new Map<string, Entry>();
+  const byPublic = new Map<string, string>();
+  const changes = createFixedWindow(now, 60_000, { messages: changesPerMinute, bytes: Infinity }, false);
+
+  /** The account's own state, before the switch: `match` if any socket is in a match. */
+  const raw = (e: Entry): Exclude<PresenceState, 'offline'> => {
+    if (e.conns.size === 0) return e.held;
+    for (const s of e.conns.values()) if (s === 'match') return 'match';
+    return 'online';
+  };
+  const visible = (e: Entry): PresenceState => e.showStatus ? raw(e) : 'offline';
+  const sendTo = (accountId: string, msg: PresenceServerMsg): void => { for (const c of entries.get(accountId)?.conns.keys() ?? []) c.send(msg); };
+  /** Sends the account's state to its connected friends when it differs from what they were last sent. */
+  const publish = (e: Entry, state: PresenceState = visible(e)): void => {
+    if (state === e.shown) return;
+    e.shown = state;
+    const msg: PresenceServerMsg = { t: 'friend-state', publicId: e.publicId, state };
+    for (const f of e.friends) sendTo(f, msg);
+  };
+  const stateOf = (accountId: string): PresenceState => { const e = entries.get(accountId); return e ? visible(e) : 'offline'; };
+
+  return {
+    connect(account, conn) {
+      let e = entries.get(account.accountId);
+      if (!e) {
+        e = { publicId: account.publicId, friends: new Set(), showStatus: account.showStatus, conns: new Map(), held: 'online', closedAt: null, shown: 'offline' };
+        entries.set(account.accountId, e);
+      }
+      byPublic.set(account.publicId, account.accountId);
+      e.friends = new Set(account.friends);
+      e.showStatus = account.showStatus;
+      e.closedAt = null;
+      e.conns.set(conn, 'online');
+      for (const f of e.friends) {
+        const s = stateOf(f), other = entries.get(f);
+        if (s !== 'offline' && other) conn.send({ t: 'friend-state', publicId: other.publicId, state: s });
+      }
+      publish(e);
+    },
+    disconnect(accountId, conn, at = now()) {
+      const e = entries.get(accountId);
+      if (!e || !e.conns.has(conn)) return;
+      if (e.conns.size === 1) { e.held = e.conns.get(conn)!; e.closedAt = at; }
+      e.conns.delete(conn);
+      publish(e);
+    },
+    report(accountId, conn, state) {
+      const e = entries.get(accountId);
+      if (!e || !e.conns.has(conn) || e.conns.get(conn) === state) return true;
+      if (!changes.take(accountId, 0)) return false;
+      e.conns.set(conn, state);
+      publish(e);
+      return true;
+    },
+    setShowStatus(accountId, show) {
+      const e = entries.get(accountId);
+      if (!e) return;
+      e.showStatus = show;
+      publish(e);
+    },
+    setFriends(accountId, friends) {
+      const next = new Set(friends);
+      const e = entries.get(accountId);
+      const before = e ? e.friends : new Set<string>();
+      for (const [id, other] of entries) {
+        if (id === accountId) continue;
+        const is = next.has(id), was = other.friends.has(accountId) || before.has(id);
+        if (is) other.friends.add(accountId); else other.friends.delete(accountId);
+        if (!e || is === was) continue;
+        // A new pair hears each other's state at once; a removed pair simply stops hearing it.
+        if (is) {
+          const mine = visible(e), theirs = visible(other);
+          if (mine !== 'offline') sendTo(id, { t: 'friend-state', publicId: e.publicId, state: mine });
+          if (theirs !== 'offline') sendTo(accountId, { t: 'friend-state', publicId: other.publicId, state: theirs });
+        }
+      }
+      if (e) e.friends = next;
+    },
+    notify(publicId, event) {
+      const id = byPublic.get(publicId);
+      if (id !== undefined) sendTo(id, event === 'request' ? { t: 'request' } : { t: 'friends-changed' });
+    },
+    stateOf,
+    friendsOnline(accountId) {
+      const e = entries.get(accountId);
+      if (!e) return 0;
+      let n = 0;
+      for (const f of e.friends) if (stateOf(f) !== 'offline') n++;
+      return n;
+    },
+    connections: accountId => entries.get(accountId)?.conns.size ?? 0,
+    sweep() {
+      const t = now();
+      changes.prune();
+      for (const [id, e] of entries) {
+        if (e.conns.size > 0 || e.closedAt === null || t - e.closedAt < graceMs) continue;
+        publish(e, 'offline');
+        entries.delete(id);
+        if (byPublic.get(e.publicId) === id) byPublic.delete(e.publicId);
+      }
+    },
+  };
+}
+
+/** Single-use passes for the presence socket: the account proves itself over HTTP, the socket redeems the pass once. */
+export interface PresencePasses {
+  /** A fresh pass for `accountId`; it revokes this account's older live pass. */
+  pass(accountId: string): { pass: string; expiresAt: number };
+  /** The account behind `pass`, consumed; null for an unknown, used or expired pass. */
+  redeem(pass: string): string | null;
+}
+
+export function createPresencePasses({ now, newToken }: { now(): number; newToken(): string }): PresencePasses {
+  const passes = new Map<string, { accountId: string; expiresAt: number }>();
+  /** Account -> its one live pass. */
+  const live = new Map<string, string>();
+  const drop = (pass: string, accountId: string): void => { passes.delete(pass); if (live.get(accountId) === pass) live.delete(accountId); };
+  const prune = (): void => { for (const [pass, e] of passes) if (e.expiresAt <= now()) drop(pass, e.accountId); };
+  return {
+    pass(accountId) {
+      prune();
+      const older = live.get(accountId);
+      if (older !== undefined) passes.delete(older);
+      const pass = newToken(), expiresAt = now() + PRESENCE_PASS_TTL_MS;
+      passes.set(pass, { accountId, expiresAt });
+      live.set(accountId, pass);
+      return { pass, expiresAt };
+    },
+    redeem(pass) {
+      prune();
+      const e = passes.get(pass);
+      if (!e) return null;
+      drop(pass, e.accountId);
+      return e.accountId;
+    },
+  };
+}

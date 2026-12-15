@@ -1,4 +1,4 @@
-import { ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { PRESENCE_PING_MS, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -29,6 +29,7 @@ import { economyRoutes } from './routes/economy';
 import { achievementRoutes, type ClaimLimits } from './routes/achievements';
 import { questClaimRoutes } from './routes/quest-claims';
 import { friendsRoutes } from './routes/friends';
+import { presenceRoutes } from './routes/presence';
 import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
@@ -63,6 +64,8 @@ export interface AppDeps {
   now?: () => number;
   /** Signaling rooms: the idle lifetime of a room with one member. */
   signal?: { idleMs?: number; pingMs?: number; /** Build ids that may use quick match; unset accepts any well-formed one. */ buildIds?: readonly string[] };
+  /** The presence socket (#2327): its ping interval; absent: `PRESENCE_PING_MS`. */
+  presence?: { pingMs?: number };
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
   /** Release version shown by `/healthz`. */
@@ -187,7 +190,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
   publicProfileRoutes(app, deps, board, deviceOf);
-  friendsRoutes(app, deps, deviceOf);
+  const presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS });
+  friendsRoutes(app, deps, deviceOf, presence);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);

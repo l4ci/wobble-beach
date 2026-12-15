@@ -49,10 +49,15 @@ export interface FriendsReply {
   incoming: FriendRequestRow[];
   outgoing: FriendRequestRow[];
   allowRequests: boolean;
+  /**
+   * 'Show my status to friends' (#2327). This server always sends it; optional so a client keeps reading a server from before
+   * #2327, and reads the switch as on then.
+   */
+  showStatus?: boolean;
 }
 export const isFriendsReply: Check<FriendsReply> = obj<FriendsReply>({
   friends: list(isFriendRow, FRIENDS_MAX), incoming: list(isFriendRequestRow, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: list(isFriendRequestRow, FRIEND_REQUESTS_OUT_MAX),
-  allowRequests: bool,
+  allowRequests: bool, showStatus: opt(bool),
 });
 
 /** Body of `POST /account/friends/requests`. */

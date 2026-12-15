@@ -97,9 +97,12 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
     async list(accountId) {
       const [friends, incoming, outgoing, allow] = await Promise.all([
         pool.query<FriendDbRow>(FRIENDS, [accountId]), pool.query<PlayerRow>(INCOMING, [accountId]), pool.query<PlayerRow>(OUTGOING, [accountId]),
-        pool.query<{ allow_requests: boolean }>('SELECT allow_requests FROM board_entries WHERE account_id = $1', [accountId]),
+        pool.query<{ allow_requests: boolean; show_status: boolean }>('SELECT allow_requests, show_status FROM board_entries WHERE account_id = $1', [accountId]),
       ]);
-      return { friends: friends.rows.map(friendRow).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow), allowRequests: allow.rows[0]?.allow_requests ?? true };
+      return {
+        friends: friends.rows.map(friendRow).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow),
+        allowRequests: allow.rows[0]?.allow_requests ?? true, showStatus: allow.rows[0]?.show_status ?? true,
+      };
     },
     send(actor, publicId, now) {
       return withTransaction(pool, async client => {
@@ -147,6 +150,20 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       // A row may exist before the first publish, as for the visibility; the publish upsert never names this column.
       await pool.query(`INSERT INTO board_entries(account_id, allow_requests, updated_at) VALUES($1, $2, $3)
         ON CONFLICT (account_id) DO UPDATE SET allow_requests = excluded.allow_requests`, [accountId, allow, now]);
+    },
+    async setShowStatus(accountId, show, now) {
+      // As allow_requests: the publish upsert never names this column (migration 053).
+      await pool.query(`INSERT INTO board_entries(account_id, show_status, updated_at) VALUES($1, $2, $3)
+        ON CONFLICT (account_id) DO UPDATE SET show_status = excluded.show_status`, [accountId, show, now]);
+    },
+    async presence(accountId) {
+      const [entry, friends] = await Promise.all([
+        pool.query<{ public_id: string; show_status: boolean }>(`SELECT public_id, show_status FROM board_entries
+          WHERE account_id = $1 AND name IS NOT NULL AND ${liveAccount('$1::uuid')}`, [accountId]),
+        pool.query<{ other: string }>('SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1', [accountId]),
+      ]);
+      const e = entry.rows[0];
+      return e ? { publicId: e.public_id, friends: friends.rows.map(r => r.other), showStatus: e.show_status } : null;
     },
     async relation(viewer, target, now) {
       if (viewer === target) return { relation: 'self', canRequest: false };
