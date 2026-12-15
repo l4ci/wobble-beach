@@ -32,8 +32,8 @@ export interface NavigationGroup {
   confirmLeave: ReturnType<typeof mountNavigationLeave>;
   syncRoomAddress(): void;
   closePlayer(): void;
-  /** The account is known: a held Admin entry opens. */
-  resumeAdmin(): void;
+  /** The account is known: a held session-gated entry (Admin, Friends) opens. */
+  resumeSession(): void;
 }
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
@@ -58,11 +58,11 @@ export function buildNavigation(h: NavigationInputs): NavigationGroup {
     // A return home can render before the online leave callback clears the room query.
     if (changed && h.router.visible() === 'm-step1') h.mainMenu.render();
   };
-  const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => { run(context, { kind: 'close-profile' }); }, resumeAdmin: () => { run(context, { kind: 'account-ready' }); } };
+  const group: NavigationGroup = { routes, confirmLeave, syncRoomAddress, closePlayer: () => { run(context, { kind: 'close-profile' }); }, resumeSession: () => { run(context, { kind: 'account-ready' }); } };
   const context: NavigationContext = { ...h, ...group };
   h.navigationSlot.bind(createUrlNavigation({
     location, history, language: lang => h.setLanguage.applyFromUrl(lang),
-    route: () => h.dest.view.pendingAdmin ? '/admin' : context.routes.route(),
+    route: () => { const held = h.dest.view.pendingSession; return held ? new URL(held).hash.replace(/^#/, '') : context.routes.route(); },
     apply: (url, source) => { run(context, { kind: 'apply', url: url.href, source }); },
     beforeIntake: (_url, source) => {
       // The account tokens leave the address before any rule reads it; they reach the step as data only.

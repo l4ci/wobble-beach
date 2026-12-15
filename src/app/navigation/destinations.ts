@@ -1,4 +1,4 @@
-import { screenMeta } from '../../config/screens';
+import { screenMeta, sessionGatedPath } from '../../config/screens';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { roomCodeForAddress } from '../room-url';
@@ -23,7 +23,8 @@ export type PendingDestination = { url: string; source: NavigationSource; return
 export interface DestinationState {
   readonly pendingDestination: PendingDestination | null;
   readonly offeredRoom: string | null;
-  readonly pendingAdmin: string | null;
+  /** A first-load address the session decides (`ScreenMeta.session`), held until the account is known. */
+  readonly pendingSession: string | null;
   readonly discardRoomOnBack: boolean;
   readonly pendingSharedReplay: ReplayDoc | null;
   readonly resumedSource: NavigationSource | null;
@@ -103,7 +104,7 @@ export type NavEffect =
 export interface DestinationStep { state: DestinationState; proceed: boolean; effects: NavEffect[] }
 
 export function initDestinations(initialLinks: AccountLinks): DestinationState {
-  return { pendingDestination: null, offeredRoom: null, pendingAdmin: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
+  return { pendingDestination: null, offeredRoom: null, pendingSession: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
 }
 
 /** The shared-replay viewer's address over the current one. */
@@ -191,7 +192,7 @@ function closeProfile(s: Draft, f: NavFacts, out: NavEffect[]): void {
   }
 }
 
-/** False means a link (account, replay, held Admin entry) handled this intake. */
+/** False means a link (account, replay, held session-gated entry) handled this intake. */
 function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts, out: NavEffect[]): boolean {
   let url = new URL(e.url);
   if (s.discardRoomOnBack) {
@@ -225,8 +226,8 @@ function intake(s: Draft, e: Extract<NavEvent, { kind: 'intake' }>, f: NavFacts,
   if (e.source === 'initial' && f.initialReplay) { out.push({ do: 'open-replay-link', from: 'initial' }, { do: 'cancel-leave' }); return false; }
   if (splitReplayLink(url.href)) { out.push({ do: 'open-replay-link', from: 'address' }, { do: 'cancel-leave' }); return false; }
   if (s.pendingSharedReplay && url.hash === '#/replays/view') return true;
-  if (url.hash === '#/admin' && !roomFromSearch(url.search) && !f.accountReady && f.accountEnabled) {
-    s.pendingAdmin = url.href; return false;
+  if (sessionGatedPath(url.hash.replace(/^#/, '')) && !roomFromSearch(url.search) && !f.accountReady && f.accountEnabled) {
+    s.pendingSession = url.href; return false;
   }
   // Without a profile every destination, the Account tab included, waits for the onboarding.
   if (!f.hasProfile && url.hash !== '#/onboarding') s.pendingDestination = { url: url.href, source: e.source };
@@ -297,7 +298,7 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
   const out: NavEffect[] = [];
   let proceed = true;
   switch (e.kind) {
-    case 'user-acted': s.pendingAdmin = null; break;
+    case 'user-acted': s.pendingSession = null; break;
     case 'offer-dropped': s.offeredRoom = null; break;
     case 'leave-declined': s.pendingSharedReplay = null; break;
     case 'leave-accepted': s.pendingDestination = null; s.offeredRoom = null; out.push({ do: 'leave-room' }, { do: 'main-menu' }); break;
@@ -308,7 +309,7 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
     case 'close-profile': closeProfile(s, f!, out); break;
     case 'profile-ready': if (f!.hasProfile) resume(s, f!, out); break;
     case 'account-ready':
-      if (s.pendingAdmin) { out.push({ do: 'replace-address', url: s.pendingAdmin }, { do: 'resume' }); s.pendingAdmin = null; }
+      if (s.pendingSession) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
       break;
     case 'shared-replay':
       // The verified payload stays in memory; the usual history transaction guards a live departure.

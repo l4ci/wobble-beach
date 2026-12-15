@@ -85,9 +85,28 @@ describe('link intake', () => {
   });
   it('holds the Admin entry until the account is ready', () => {
     const r = step(state(), intake(at('#/admin')), { accountReady: false });
-    expect(r).toMatchObject({ proceed: false, effects: [], state: { pendingAdmin: at('#/admin') } });
+    expect(r).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at('#/admin') } });
     expect(step(state(), intake(at('#/admin'))).proceed).toBe(true);
-    expect(step(state(), intake(at('?room=ABCD#/admin')), { accountReady: false }).state.pendingAdmin).toBeNull();
+    expect(step(state(), intake(at('?room=ABCD#/admin')), { accountReady: false }).state.pendingSession).toBeNull();
+  });
+  // #2521: the session decides Friends, so a first load waits for it like Admin; the route then opens it or shows the notice.
+  it.each(['signed-in', 'guest'])('holds a first-load Friends address until the account is ready (%s)', () => {
+    const held = step(state(), intake(at('#/friends'), 'initial'), { accountReady: false });
+    expect(held).toMatchObject({ proceed: false, effects: [], state: { pendingSession: at('#/friends') } });
+    const ready = step(held.state, { kind: 'account-ready' });
+    expect(ready.effects).toEqual([{ do: 'replace-address', url: at('#/friends') }, { do: 'resume' }]);
+    expect(ready.state.pendingSession).toBeNull();
+  });
+  it('routes a first-load Friends address at once without accounts or once the account is known', () => {
+    for (const facts of [{ accountEnabled: false, accountReady: false }, { accountReady: true }]) {
+      const r = step(state(), intake(at('#/friends'), 'initial'), facts);
+      expect(r).toMatchObject({ proceed: true, effects: [], state: { pendingSession: null } });
+    }
+  });
+  it('holds no address the session does not decide', () => {
+    for (const hash of ['#/leaderboard', '#/profile/account', '#/quests', '#/replays', '#/profile/achievements', '#/inventory']) {
+      expect(step(state(), intake(at(hash), 'initial'), { accountReady: false }).proceed).toBe(true);
+    }
   });
   it('defers every destination but the onboarding until a profile exists', () => {
     expect(step(state(), intake(at('#/quests')), { hasProfile: false }).state.pendingDestination).toEqual({ url: at('#/quests'), source: 'history' });
@@ -228,9 +247,9 @@ describe('profile close and resume', () => {
 
 describe('other events', () => {
   it('a ready account opens the held Admin entry', () => {
-    const r = step(state({ pendingAdmin: at('#/admin') }), { kind: 'account-ready' });
+    const r = step(state({ pendingSession: at('#/admin') }), { kind: 'account-ready' });
     expect(r.effects).toEqual([{ do: 'replace-address', url: at('#/admin') }, { do: 'resume' }]);
-    expect(r.state.pendingAdmin).toBeNull();
+    expect(r.state.pendingSession).toBeNull();
     expect(step(state(), { kind: 'account-ready' }).effects).toEqual([]);
   });
   it('a verified shared replay replaces the address with the viewer and takes the intake', () => {
@@ -240,7 +259,7 @@ describe('other events', () => {
     expect(replayViewerUrl(at('#/x')).href).toBe(at('#/replays/view'));
   });
   it('quiet events', () => {
-    expect(stepDestination(state({ pendingAdmin: at('#/admin') }), { kind: 'user-acted' }).state.pendingAdmin).toBeNull();
+    expect(stepDestination(state({ pendingSession: at('#/admin') }), { kind: 'user-acted' }).state.pendingSession).toBeNull();
     expect(stepDestination(state({ offeredRoom: 'ABCD' }), { kind: 'offer-dropped' }).state.offeredRoom).toBeNull();
     expect(stepDestination(state({ pendingSharedReplay: doc }), { kind: 'leave-declined' }).state.pendingSharedReplay).toBeNull();
     const r = stepDestination(state({ offeredRoom: 'ABCD', pendingDestination: { url: at(), source: 'initial' } }), { kind: 'leave-accepted' });

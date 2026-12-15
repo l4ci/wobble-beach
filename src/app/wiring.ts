@@ -101,7 +101,7 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => { h.frame.step(); audio.frame(); },
     openRoomLink: () => { h.navigation.start(); },
-    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeAdmin: navigation.resumeAdmin }),
+    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },

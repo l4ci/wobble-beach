@@ -1082,3 +1082,34 @@ test('1725 replay of an imported career step pays no career gold', async ({ brow
     await expect.poll(async () => (await accountStats(page))?.careerStep).toBe(2);
   } finally { await b.close(); }
 });
+
+test('2521 reload on Friends waits for the session and opens Friends again', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const notice = 'This destination is unavailable';
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Reload');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-reload@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    // Hold the boot session request: until it answers, the address waits instead of routing a guest.
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    await expect(page.locator('body')).not.toContainText(notice);
+    expect(new URL(page.url()).hash).toBe('#/friends');
+    release();
+    await expect(page.locator('#m-friends')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#/friends');
+    await expect(page.locator('body')).not.toContainText(notice);
+    // Back leaves the delayed Friends screen as it leaves a directly opened one.
+    await page.locator('#fr-back').click();
+    await expect(page.locator('#m-friends')).toBeHidden();
+    await expect(page.locator('body')).not.toContainText(notice);
+  } finally { await ctx.close(); }
+});

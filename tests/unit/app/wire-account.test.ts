@@ -81,10 +81,10 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(replayService.signedIn()).toBe(true);
   expect(renderAccount).toHaveBeenCalled();
   // A held Admin entry opens once the account is known (the rule itself: destinations.test.ts, account-ready).
-  const resumeAdmin = vi.fn(() => { expect(group.account.ready).toBe(true); });
-  await startAccount(group, { core, mainMenu: { render: renderMenu }, resumeAdmin });
+  const resumeSession = vi.fn(() => { expect(group.account.ready).toBe(true); });
+  await startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession });
   expect(group.account.ready).toBe(true);
-  expect(resumeAdmin).toHaveBeenCalledOnce();
+  expect(resumeSession).toHaveBeenCalledOnce();
   expect(registered).toHaveBeenCalledOnce();
 });
 

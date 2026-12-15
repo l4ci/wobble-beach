@@ -91,8 +91,8 @@ interface AccountInputs {
 interface AccountStartInputs {
   core: AppCore;
   mainMenu: { render(): void };
-  /** Opens an Admin entry held until the account is known. */
-  resumeAdmin(): void;
+  /** Opens a session-gated entry (Admin, Friends) held until the account is known. */
+  resumeSession(): void;
 }
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
@@ -263,5 +263,5 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   // The account is known: results left from an earlier visit go out and the active profile's economy is read.
   void group.resultQueue?.drain();
   if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
-  h.resumeAdmin();
+  h.resumeSession();
 }
