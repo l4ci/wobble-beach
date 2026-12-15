@@ -39,6 +39,18 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       return { friends: l.friends.map(p => p.name), incoming: l.incoming.map(r => r.player.name), outgoing: l.outgoing.map(r => r.player.name), allowRequests: l.allowRequests };
     };
 
+    it('2489 one row rule on both stores: a published, live entry is a row, a friend without a flag (XX) included', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid', { publish: false });
+      await f.store.boardEntries.publish(ben.proof, ben.device, { profileId: 'prof-ben', name: 'ben', country: 'XX', chosen: false });
+      const benRow = { publicId: ben.id, name: 'ben', country: 'XX', level: levelFor(0), look: null };
+      expect(await f.store.friends.send(ann.proof.accountId, ben.id, now(f))).toBe('sent');
+      expect((await f.store.friends.list(ann.proof.accountId)).outgoing.map(r => r.player)).toEqual([benRow]);
+      expect(await f.store.friends.accept(ben.proof.accountId, ann.id, now(f))).toBe('ok');
+      expect((await f.store.friends.list(ann.proof.accountId)).friends).toEqual([benRow]);
+      // An entry row without a name (visibility set, never published) is no row and takes no request.
+      expect(await f.store.friends.send(ann.proof.accountId, cid.id, now(f))).toBe('not-found');
+    });
     it('accepting a request makes both friends: the lists show the request on both sides, then the friend', async () => {
       const f = await make();
       const ann = await account(f, 'ann'), ben = await account(f, 'ben');

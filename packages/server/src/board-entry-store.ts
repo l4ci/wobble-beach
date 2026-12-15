@@ -3,6 +3,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import type { BoardEntry, BoardEntryWrite, BoardVisibility } from '@wobble/shared';
 import { BOARD_COUNTRY_CHANGE_MS, boardName, visibilityOf } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
+import { copyLook } from './look';
 
 /**
  * The account's public board entry (#1342). The visibility (#2325 T3) is written only by `setVisibility`, never by `publish`. It is
@@ -70,7 +71,8 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
   // Drawn with the account's first row, like the PostgreSQL column default, and kept for the row's life.
   const publicIds=new Map<string,string>();
   const touch=(accountId:string,now:number)=>{updatedAt.set(accountId,now);if(!publicIds.has(accountId))publicIds.set(accountId,newPublicId());};
-  const reply=(proof:AccountProof):BoardEntry=>({...(rows.get(proof.accountId)??emptyBoardEntry()),countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now())});
+  // The reply is the caller's own copy: the look goes through copyLook, like the PostgreSQL read through storedLook (#2472).
+  const reply=(proof:AccountProof):BoardEntry=>{const row=rows.get(proof.accountId)??emptyBoardEntry();return {...row,countryChangeAt:countryChangeAt(changedAt.get(proof.accountId)??null,proof.now()),look:copyLook(row.look)};};
   return {
     async read(proof,device){
       return guard(proof, device, () => {
@@ -81,7 +83,7 @@ export function memoryBoardEntryStore(guard: MemoryAccountGuard, ranked:(account
       return guard(proof, device, async () => {
         const prior=rows.get(proof.accountId),now=proof.now();
         const stamp=await nextCountryChange({country:prior?.country??null,changedAt:changedAt.get(proof.accountId)??null},write.country,now,async()=>ranked(proof.accountId));
-        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?storedVisibility(visibilityOf(prior),prior.hidden):'public'),countryChangeAt:null,look:write.look?{...write.look,parts:[...write.look.parts]}:null});
+        rows.set(proof.accountId,{profileId:write.profileId,name:storedName(write.name),country:write.country,chosen:write.chosen,...visibilityFields(prior?storedVisibility(visibilityOf(prior),prior.hidden):'public'),countryChangeAt:null,look:copyLook(write.look)});
         if(stamp!==null)changedAt.set(proof.accountId,stamp);
         touch(proof.accountId,now);return reply(proof);
       });
