@@ -174,16 +174,19 @@ export function createQuestService(deps: QuestServiceDeps) {
     if (entry.unsupported) {
       return;
     }
-    const inFlightInstanceIds = [...entry.retained].flatMap(p => p.capture?.instanceIds ?? []);
-    reduce(entry, activateQuests(entry.state, {
+    reduce(entry, activation(entry, intentional, now));
+  }
+  /** The quest activation of `entry` at `now`, with the instances its retained matches already hold. */
+  function activation(entry: Entry, intentional: boolean, now: number): ReturnType<typeof activateQuests> {
+    return activateQuests(entry.state, {
       profileId: entry.id,
       now,
       zone: entry.state?.zone ?? deps.zone(),
       inventory: deps.inventory(entry.id),
       intentional,
-      inFlightInstanceIds,
+      inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? []),
       event: questEventAt(now)
-    }, CLAIM));
+    }, CLAIM);
   }
   function scheduleRetry(entry: Entry): void {
     if (!valid(entry) || entry.retryTimer || entry.tries >= RETRY_MAX) {
@@ -367,15 +370,7 @@ export function createQuestService(deps: QuestServiceDeps) {
       // Reserve assignment IDs at the actual start, before any pending write can
       // cross midnight. The sequence is allocated later, after earlier results.
       if (!entry.unsupported && (entry.state?.settlementSequence ?? 0) < Number.MAX_SAFE_INTEGER) {
-        const startState = activateQuests(entry.state, {
-          profileId: entry.id,
-          now: startedAt,
-          zone: entry.state?.zone ?? deps.zone(),
-          inventory: deps.inventory(entry.id),
-          intentional: false,
-          inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? []),
-          event: questEventAt(startedAt)
-        }, CLAIM).state;
+        const startState = activation(entry, false, startedAt).state;
         participant.capture = captureQuestMatch(startState, snapshot);
       }
       participants.push(participant);

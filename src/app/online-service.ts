@@ -29,7 +29,7 @@ import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
 import { createEventSession, type EventAttempt } from './online/event-session';
-import { createMatchSeat, TICKETS_OFF_MS, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
+import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
 import { createSeatTickets } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
@@ -43,10 +43,9 @@ import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
 export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
-export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
+const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
 /** How long a host waits for its ticket before `hello`, and a guest for its join before `welcome`: past it the match runs unverified. */
 export const TICKET_DEADLINE_MS = 3_000;
-export { TICKETS_OFF_MS };
 
 export { failureOf } from './online/failure-verdict';
 

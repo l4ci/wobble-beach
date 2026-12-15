@@ -5,10 +5,11 @@ import { screenMeta, type ScreenId } from '../config/screens';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
 import { equippedBall, legacyReplayBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
-import { blobK, netTop, catchUpOn, speedUpOn, timeLimitTicks } from '../config/rules';
+import { blobK, netTop, ruleFlags } from '../config/rules';
 import { t } from '../i18n';
 import { diffKey } from '../ui/text-keys';
 import * as G from '../game/session';
+import { isLive } from '../game/match-rules';
 import type { AppState } from '../game/state';
 import { HOME_BLOB_X, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
@@ -197,7 +198,7 @@ export function createFrame(d: FrameDeps) {
   function shownSource(): MatchState {
     const player = S.replayPlayer;
     if (player?.doc) return player.match;
-    return S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
+    return S.mode === 'online' && isLive(S.online.phase) ? S.online.runner?.preview ?? match : match;
   }
   /** Ball/blob/trail positions at the start of the newest tick; the draw blends from here to the live ones. Render-side only. */
   const interp = createInterpolator();
@@ -300,7 +301,7 @@ export function createFrame(d: FrameDeps) {
       view, hudView, match: shownMatch, trailIntensity, swing: shownSwing(shownMatch.phase, alpha), ballDeformation: impact.ball(), impactShake: d.reducedMotion?.() ? { x: 0, y: 0 } : impact.shake(), menuBall, lobby,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
-      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), timeLimit: timeLimitTicks(G.ruleInputs(S)), catchUp: catchUpOn(G.ruleInputs(S)), speedUp: speedUpOn(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
+      rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)) }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],

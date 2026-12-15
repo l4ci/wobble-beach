@@ -51,6 +51,10 @@ export function effDeuce(r: RuleInputs): boolean { return goldenOn(r) ? false : 
 export function timeLimitTicks(r: RuleInputs): number { return customOn(r) ? (r.custom.time ?? 0) * TICK_HZ : 0; }
 export function catchUpOn(r: RuleInputs): boolean { return customOn(r) && !!r.custom.catchup; }
 export function speedUpOn(r: RuleInputs): boolean { return customOn(r) && !!r.custom.speedup; }
+/** The rule flags the HUD shows on its rule line under the score: time limit, catch-up, speed-up. */
+export function ruleFlags(r: RuleInputs): { timeLimit: number; catchUp: boolean; speedUp: boolean } {
+  return { timeLimit: timeLimitTicks(r), catchUp: catchUpOn(r), speedUp: speedUpOn(r) };
+}
 export function jumpK(r: RuleInputs): number { return customOn(r) ? r.custom.jump ?? 1 : 1; }
 export function gravK(r: RuleInputs): number { return customOn(r) ? r.custom.gravity : 1; }
 export function ballG(r: RuleInputs): number { return BALL_G0 * gravK(r); }

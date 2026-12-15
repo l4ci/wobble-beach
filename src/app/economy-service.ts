@@ -9,7 +9,6 @@ import type { AccountRequests } from './account-request';
 import { createEconomyVisits } from './economy-visits';
 import { economyCommand, type EconomyCommand, type CommandReply } from './economy-commands';
 
-export { REVISIT_MS, VISIT_ATTEMPTS } from './economy-visits';
 export type { EconomyCommand, CommandReply } from './economy-commands';
 
 /** The server's economy of one profile (#1346 T4): what the ledger booked. `owned`: the items bought from the server. */

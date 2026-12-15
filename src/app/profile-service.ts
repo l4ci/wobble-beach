@@ -6,7 +6,7 @@ import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { raritiesOpened } from '../profile/settle';
 import type { Rarity } from '../data/rarity';
 import { ownedColors } from '../profile/colors';
-import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
+import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputDevice, type InputSelection } from '../profile/input-selection';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
@@ -56,7 +56,7 @@ import { uiSound } from '../audio/ui-sounds';
 
 // legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
 const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
-export const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
+const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
 /** Maps a result that is a promise only when the server answers; a local one stays synchronous. */
 const after = <T, R>(x: T | Promise<T>, f: (x: T) => R): R | Promise<R> => (x instanceof Promise ? x.then(f) : f(x));
 
@@ -94,11 +94,15 @@ export function createProfileService(d: ProfileServiceDeps) {
     }
     return preferredInputs(prefs, id, localInputCapabilities());
   }
+  /** The active profile's devices as this device can use them now (tilt denied and unsupported ones resolved). */
+  function effectiveSelection(): InputDevice[] {
+    return effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied);
+  }
   function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
     const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, localInputCapabilities()); // one device per identity, whatever the caller passes
     S.inputPreferences.choices[inputKey(id)] = choice;
     reportSave(repo.setInputSelection(id, choice));
-    if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied)[0];
+    if (!twoHumans()) devs[0] = effectiveSelection()[0];
   }
   function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
   function setActiveProfile(p: Profile | null): void {
@@ -161,7 +165,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
     if (!S.profile) return;
     playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
-    if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
+    if (!twoHumans()) devs[0] = effectiveSelection()[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   }
 
   // ---------- Profile fields: mutate, save, apply follow-ups (one place) ----------
@@ -509,7 +513,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   };
 
   return {
-    inputSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
+    inputSelection, effectiveSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, recordProfileForfeit, recordProfileOnlineResult,
