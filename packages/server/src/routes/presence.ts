@@ -56,6 +56,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
 
   app.post(ROUTES.presencePass.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, passBudget);
+    // No published, live entry: no presence (the client stops asking until something changes).
+    if (!(await store.presence(proof.accountId))) return reply.code(409).send({ error: 'no-entry' });
     return reply.code(201).send(passes.pass(proof.accountId) satisfies PresencePass);
   });
   app.put(ROUTES.presenceSettings.path, options, async (req, reply) => {

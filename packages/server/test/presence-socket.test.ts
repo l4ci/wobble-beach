@@ -84,8 +84,7 @@ describe('2327 presence socket', () => {
     const second = await w.open();
     second.send({ t: 'hello', pass });
     await until(() => second.closed() === 4401);
-    const bare = await w.open('bare');
-    await until(() => bare.closed() === 4403);
+    expect((await w.call('POST', ROUTES.presencePass.path, 'bare')).statusCode).toBe(409);
     expect(first.closed()).toBeNull();
     expect((await w.app.inject({ method: 'POST', url: ROUTES.presencePass.path })).statusCode).toBe(401);
   });
