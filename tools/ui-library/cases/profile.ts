@@ -290,10 +290,14 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinPar
 const wardrobeShowcases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Winter · owned and unowned',
-    description: `Winter has its own countdown and canonical wardrobe tiles, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
+    description: `Winter has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
       { state: 'winter-tab', selector: '#inv-cats [data-chip="seasonal:winter"].on' },
       { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="winter"]', text: '3d 04:12:09' },
+      { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
+      { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
+      { state: 'season-set-wear', selector: '#inv-grid .inv-set[data-set="elf"].complete [data-wear-set="elf"]' },
+      { state: 'items-heading', selector: '#inv-grid > h2.inv-setsec#inv-season-items:has(~ .inv-tile [data-part="santahat"])', text: () => t('screens.inv.items') },
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="santahat"])' },
       { state: 'unowned', selector: '#inv-grid .inv-tile.locked:has([data-part="ball:present"])' },
       { state: 'preview', selector: '#inv-buy:not(:disabled)', act: () => click('#inv-grid [data-part="ball:present"]') },
@@ -303,18 +307,31 @@ const wardrobeShowcases: LibraryCase[] = [
           click('#inv-buy');
         }
       } },
+      { state: 'season-set-bar', selector: '#inv-foot .set-part', act: () => { if (!document.querySelector('#inv-foot .set-part')) click('#inv-grid [data-buy-set="santa"]'); } },
+      { state: 'season-set-worn', selector: '#inv-grid .inv-set[data-set="elf"].on .inv-check', act: () => { if (!document.querySelector('#inv-grid .inv-set[data-set="elf"].on')) click('#inv-grid [data-wear-set="elf"]'); } },
     ],
-    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'seasonal:winter', owned: ['santahat'] }),
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'seasonal:winter', owned: ['santahat', 'elfhat', 'elfoutfit'] }),
   },
   {
     ...invMeta, ...decl('wardrobe-season-overlap'), title: 'Wardrobe · Christmas and Winter',
-    description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's items and one countdown. ${NOTE}`,
+    description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's sets and items and one countdown. ${NOTE}`,
     expectations: [
       { state: 'season-tabs', selector: '#inv-cats [data-chip="featured"] + [data-chip="seasonal:christmas"] + [data-chip="seasonal:winter"] + [data-chip="sets"]' },
       { state: 'winter-isolated', selector: '#inv-grid [data-part="santahat"]', absent: '#inv-grid [data-part="treestar"]', act: () => click('#inv-cats [data-chip="seasonal:winter"]') },
       { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="santahat"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
+      { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="gingerbread"]', absent: '#inv-grid .inv-set[data-set="santa"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-season-no-sets'), title: 'Wardrobe · Valentine · season without sets',
+    description: `A season without sets (#2491 AC-3) shows its countdown and single items only: no Sets or Items heading and no empty set section. ${NOTE}`,
+    expectations: [
+      { state: 'valentine-tab', selector: '#inv-cats [data-chip="seasonal:valentine"].on' },
+      { state: 'no-set-section', selector: '#inv-grid > .inv-countdown[data-season="valentine"] + .inv-tile', absent: '#inv-season-sets, #inv-season-items, #inv-grid > h2, #inv-grid .inv-set' },
+      { state: 'season-items', selector: '#inv-grid .inv-tile [data-part="heartantennae"]' },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['valentine'], tab: 'seasonal:valentine' }),
   },
 ];
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }): Promise<void> {

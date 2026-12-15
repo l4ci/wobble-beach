@@ -11,12 +11,13 @@ import type { HomeReturn, ScreenRouter } from '../router';
 import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../../data/items';
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
+import type { SeasonId } from '../../data/seasons';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
@@ -156,6 +157,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** Complete and incomplete sets use one canonical card and the same category grouping. */
   const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? [], shown) : [];
+  /** A season tab's sets (#2491): the same entries and cards as the Sets tab. */
+  const seasonSets = (season: SeasonId | undefined) => season && ctx.sets && s.profile ? wardrobeSeasonSets(s.profile, ctx.sets.list, season, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
    * Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet): string {
@@ -269,9 +272,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     legend.render();
     const { barTile, variants } = view;
     footAction = null;
-    let barView: ItemBarView | null = null;
+    const season = shopTabSeason(cat), setsOfSeason = seasonSets(season);
+    let barView: ItemBarView | null = selectedSet ? selectedSetBar(setsOfSeason) : null;
     const b = view.buyBar;
-    if (!b.hidden && b.actionId && b.status) {
+    if (!barView && !b.hidden && b.actionId && b.status) {
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
       const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
@@ -282,14 +286,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     renderChips();
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
-    const season = shopTabSeason(cat);
-    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + none + view.tiles.map(tileHtml).join('');
+    // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
+    const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
+    const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(setCardHtml).join('') + sectionHead('items', 'screens.inv.items') : '';
+    $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + view.tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     // The bar is rebuilt on every render (#1683): a render that keeps the trial item (a gold change, a pending purchase) gives
     // keyboard and pad focus back to the same button.
-    if (restoreOrigin && preview) $opt(barButton)?.focus({ preventScroll: true });
+    // A selected set's Buy keeps the focus the same way (#2491).
+    if (restoreOrigin && preview || barButton === 'inv-buy' && selectedSet) $opt(barButton)?.focus({ preventScroll: true });
     if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
     sizeGrid(); syncCountdown();
   }
@@ -370,12 +377,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
-    if (cat === SETS_TAB) {
+    // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
+    if (cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
       const id = b.dataset.wearSet;
-      if (b.dataset.buySet) { selectedSet = b.dataset.buySet; render(); focusTile(tileFocus(b)); return; }
-      if (id && ctx.sets) { ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
+      if (b.dataset.buySet) { dropPreview(); picked = null; selectedSet = b.dataset.buySet; render(); focusTile(tileFocus(b)); return; }
+      if (id && ctx.sets) { dropPreview(); picked = null; ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
       return;
     }
+    selectedSet = null;
     const none = itemSlotOf(b.dataset.none);
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
@@ -410,7 +419,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const seasons = ctx.query.itemSeasons?.() ?? [];
     // Calendar changes can arrive between ticks and a click; discard the trial before any purchase.
     if (s.profile && !wardrobeTabs(seasons, ctx.newUpTo).includes(cat)) { render(); return; }
-    if (cat === SETS_TAB) {
+    if (cat === SETS_TAB || selectedSet) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;
       const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);

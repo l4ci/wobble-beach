@@ -386,6 +386,7 @@ export const itScreens = {
   'screens.inv.setComplete': 'Set completo',
   'screens.inv.equipped': 'Equipaggiato',
   'screens.inv.none': 'Nessuno',
+  'screens.inv.items': 'Pezzi singoli',
   'screens.inv.default': 'Standard',
   'screens.inv.categories': 'Categorie',
   'screens.inv.cat.hair': 'Capelli',

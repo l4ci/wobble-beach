@@ -399,6 +399,7 @@ export const plScreens = {
   'screens.inv.setComplete': 'Zestaw kompletny',
   'screens.inv.equipped': 'Założone',
   'screens.inv.none': "Brak",
+  'screens.inv.items': 'Pojedyncze elementy',
   'screens.inv.default': "Domyślne",
   'screens.inv.categories': "Kategorie",
   'screens.inv.cat.hair': "Włosy",

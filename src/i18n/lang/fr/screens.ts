@@ -387,6 +387,7 @@ export const frScreens = {
   "screens.inv.setComplete": "Ensemble complet",
   "screens.inv.equipped": "Équipé",
   "screens.inv.none": "Aucun",
+  "screens.inv.items": "Pièces seules",
   "screens.inv.default": "Par défaut",
   "screens.inv.categories": "Catégories",
   "screens.inv.cat.hair": "Cheveux",

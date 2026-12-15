@@ -387,6 +387,7 @@ export const daScreens = {
   'screens.inv.setComplete': 'Sæt komplet',
   'screens.inv.equipped': 'Udstyret',
   'screens.inv.none': "Ingen",
+  'screens.inv.items': 'Enkeltdele',
   'screens.inv.default': "Standard",
   'screens.inv.categories': "Kategorier",
   'screens.inv.cat.hair': "Hår",
