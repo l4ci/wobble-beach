@@ -8,9 +8,12 @@ import { economyPorts } from '../screen-fixture';
 import { mountHomeMenu, showToolbar } from '../case-setup';
 
 type Mode = 'local' | 'live' | 'offline';
-/** `pending`: the first economy read of the signed-in account has not answered yet, with no network error (`offline` mode, `offline()` false). */
-let change: (mode: Mode, reach?: OnlineReach, profile?: boolean, pending?: boolean) => void;
-const act = (mode: Mode, reach: OnlineReach = 'ok', profile = true, pending = false) => () => change(mode, reach, profile, pending);
+/**
+ * `pending`: the first economy read of the signed-in account has not answered yet, with no network error (`offline` mode, `offline()` false).
+ * `unconfirmed`: an account device whose session is not confirmed (#2520): `offline` mode, `offline()` false, `unconfirmed()` true.
+ */
+let change: (mode: Mode, reach?: OnlineReach, profile?: boolean, pending?: boolean, unconfirmed?: boolean) => void;
+const act = (mode: Mode, reach: OnlineReach = 'ok', profile = true, pending = false, unconfirmed = false) => () => change(mode, reach, profile, pending, unconfirmed);
 
 export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where => ({
   ...decl(`offline-${where}`), title: `Offline indicator · ${where}`, group: 'Screens',
@@ -26,14 +29,15 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
     { state: 'local-only', selector: '#offline-indicator[hidden]', act: act('local', 'offline') },
     { state: 'no-profile', selector: '#offline-indicator[hidden]', act: act('offline', 'offline', false) },
     { state: 'pending', selector: '#offline-indicator[hidden]', act: act('offline', 'ok', true, true) },
+    { state: 'unconfirmed', selector: '#offline-indicator:not([hidden])', act: act('offline', 'ok', true, true, true) },
     { state: 'explanation', selector: '#app-controls .helppanel:not([hidden])', act: () => {
       change('offline'); document.getElementById('offline-indicator')!.click();
     } },
   ],
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'bot', matchPhase: where === 'home' ? 'menu' : where === 'result' ? 'over' : 'play' });
-    let mode: Mode = 'offline', waiting = false;
-    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting });
+    let mode: Mode = 'offline', waiting = false, noSession = false;
+    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting, unconfirmed: () => noSession });
     let toolbar: ReturnType<typeof showToolbar>;
     if (where === 'home') {
       const home = mountHomeMenu(svc.ctx);
@@ -53,8 +57,8 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
       }
     }
     const profile = svc.ctx.session.profile;
-    change = (next, reach = 'ok', hasProfile = true, pending = false) => {
-      mode = next; waiting = pending; svc.online.reach = reach; svc.ctx.session.profile = hasProfile ? profile : null;
+    change = (next, reach = 'ok', hasProfile = true, pending = false, unconfirmed = false) => {
+      mode = next; waiting = pending; noSession = unconfirmed; svc.online.reach = reach; svc.ctx.session.profile = hasProfile ? profile : null;
       toolbar.update({ visible: true });
     };
     window.__offlineIndicatorFixture = change;

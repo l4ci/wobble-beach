@@ -49,7 +49,9 @@ export function createIdentity(d: IdentityDeps): Identity {
     changed: () => {
       for (const fn of views) fn();
       const v = service.view;
-      if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
+      // No announcement while the last session read got no answer (#2520): a sign-in step meanwhile (mail sent, a wrong code)
+      // says nothing about who plays. A failed request that is no session read leaves the session as it was.
+      if (v.busy || service.sessionRead().failed || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const next = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
       if (next === key) return;
       key = next;
