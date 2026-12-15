@@ -2,7 +2,7 @@ import { seriesStart, utcDay } from './admin-store';
 import type { AdminBotDay } from '@wobble/shared';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { isMatchRejectReason, isMatchVoidReason, weekendBonusAt } from '@wobble/shared';
-import type { AccountCollection, EventPlaylist, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
+import type { AccountCollection, EventPlaylist, HeadToHead, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { holdsProfile } from './account-save-view';
 import type { LedgerBooker } from './ledger';
@@ -573,6 +573,23 @@ export const idleOf = (input: Pick<CommitInput, 'outcome'>): [boolean, boolean] 
 /** A request's input with the time read under the lock (`clock`), when it carries one. */
 export const underLock = <T extends { now: number; clock?: () => number }>(input: T): T => (input.clock ? { ...input, now: input.clock() } : input);
 
+/**
+ * Whether a ticket counts in the score of its two accounts (#2329): a settled online ticket, whose result names the winning seat
+ * (an early ending too, as the server settled it), with both seats still set. Ranked, quick, room and challenge matches are all
+ * online; bot, local and tournament tickets never count, nor open, rejected, void or parked ones. The SQL twin is `SCORES` (pg-friends.ts).
+ */
+export const countsInScore = (t: StoredTicket): t is StoredTicket & { accountId: string; opponentAccountId: string; result: VerifiedResult } =>
+  t.mode === 'online' && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
+
+/** The memory match store with its memory-only reads. */
+export interface MemoryMatches extends MatchStore {
+  botMatchesPerDay(now: number): Promise<AdminBotDay[]>;
+  /** The score of `accountId` against each of `others` (#2329, `countsInScore`); a pair that never played is absent. */
+  headToHead(accountId: string, others: readonly string[]): Map<string, HeadToHead>;
+  /** Test seed, as the PostgreSQL tests insert rows: stores a copy of `ticket` as given, past every rule. */
+  seed(ticket: StoredTicket): void;
+}
+
 /** In-memory twin of `pgMatchStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
 export function memoryMatchStore(
   guard: MemoryAccountGuard,
@@ -581,7 +598,7 @@ export function memoryMatchStore(
   brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
   /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
   fenced: (accountId: string) => boolean = () => false,
-): MatchStore & { botMatchesPerDay(now: number): Promise<AdminBotDay[]> } {
+): MemoryMatches {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
   const careerWins = (accountId: string, profileId: string, earned = false): string[] => [...tickets.values()]
@@ -653,6 +670,20 @@ export function memoryMatchStore(
         days.set(key, row);
       }
       return [...days.values()];
+    },
+    seed(ticket) { tickets.set(ticket.id, copyTicket(ticket)); },
+    headToHead(accountId, others) {
+      const wanted = new Set(others), out = new Map<string, HeadToHead>();
+      for (const t of tickets.values()) {
+        if (!countsInScore(t)) continue;
+        const seat = t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
+        const other = seat === 0 ? t.opponentAccountId : t.accountId;
+        if (seat === null || !wanted.has(other)) continue;
+        const score = out.get(other) ?? { won: 0, lost: 0 };
+        if (t.result.winner === seat) score.won++; else score.lost++;
+        out.set(other, score);
+      }
+      return out;
     },
     async careerStep(accountId, profileId) { return careerStepOf(savedCareerStep(collectionOf(accountId), profileId), careerWins(accountId, profileId)); },
     async issue(proof, device, t, maxOpen) {

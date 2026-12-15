@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendsReply } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { t } from '../../../src/i18n';
@@ -12,6 +12,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 const A = 'AdaAdaAdaAdaAdaAdaAda1', B = 'BoBoBoBoBoBoBoBoBoBoB2', C = 'CyCyCyCyCyCyCyCyCyCyC3';
 const LOOK = { skin: 'spiky', parts: [], color: 'Lila', ball: 'ball:swirl' };
 const p = (name: string, publicId: string, extra: Partial<FriendPlayer> = {}): FriendPlayer => ({ publicId, name, country: 'DE', level: 7, look: null, ...extra });
+const f = (name: string, publicId: string, won = 0, lost = 0): FriendRow => ({ ...p(name, publicId), score: { won, lost } });
 const reply = (r: Partial<FriendsReply> = {}): FriendsReply => ({ friends: [], incoming: [], outgoing: [], allowRequests: true, ...r });
 const ready = (r: FriendsReply, pending: string[] = []): FriendsView => ({ status: 'ready', reply: r, pending });
 
@@ -27,6 +28,17 @@ describe('2326 friend row', () => {
   it('without a look the avatar slot stays empty', () => {
     expect(friendRow(p('Ada', A), '')).toContain('<span class="fr-avatar" aria-hidden="true"></span>');
   });
+  it('2329 a friend has the head-to-head score above the level in one cell, labelled in words', () => {
+    const html = friendRow(f('Ada', A, 12, 9), '');
+    const label = t('screens.friends.scoreLabel', { won: 12, lost: 9, name: 'Ada' });
+    expect(html).toContain(`<span class="fr-meta"><span class="fr-score" role="img" aria-label="${label}">12 : 9</span><span class="fr-level">`);
+  });
+  it('2329 a pair that never played shows 0 : 0', () => {
+    expect(friendRow(f('Ada', A), '')).toContain('>0 : 0</span>');
+  });
+  it('2329 a request row (no score) has no score', () => {
+    expect(friendRow(p('Ada', A), '')).not.toMatch(/fr-score|fr-meta/);
+  });
 });
 
 describe('2326 friends body', () => {
@@ -39,13 +51,21 @@ describe('2326 friends body', () => {
   });
   it('friends tab: the empty line, else a row per friend with Remove', () => {
     expect(friendsBody(ready(reply()), 'friends')).toContain(t('screens.friends.empty'));
-    const html = friendsBody(ready(reply({ friends: [p('Ada', A), p('Bo', B)] })), 'friends');
+    const html = friendsBody(ready(reply({ friends: [f('Ada', A, 12, 9), f('Bo', B)] })), 'friends');
     expect(html.match(/class="lb-row fr-row"/g)).toHaveLength(2);
+    expect(html.match(/class="fr-score"/g)).toHaveLength(2);
     expect(html).toContain(`data-act="remove" data-id="${A}"`);
     expect(html).not.toContain(t('screens.friends.empty'));
   });
+  it('2329 a reply from a server without the score (older, or deployed apart) is valid and draws its friends without a score cell', () => {
+    const older = { friends: [p('Ada', A), p('Bo', B)], incoming: [], outgoing: [], allowRequests: true };
+    expect(isFriendsReply(older)).toBe(true);
+    const html = friendsBody(ready(older), 'friends');
+    expect(html.match(/class="lb-row fr-row"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/fr-score|fr-meta|0 : 0/);
+  });
   it('a friend in confirmation shows Really remove and Cancel', () => {
-    const html = friendsBody(ready(reply({ friends: [p('Ada', A)] })), 'friends', A);
+    const html = friendsBody(ready(reply({ friends: [f('Ada', A)] })), 'friends', A);
     expect(html).toContain(`data-act="remove-go" data-id="${A}"`);
     expect(html).toContain(`data-act="remove-cancel" data-id="${A}"`);
     expect(html).not.toContain('data-act="remove" ');
@@ -58,6 +78,7 @@ describe('2326 friends body', () => {
     expect(html).toContain(`data-act="accept" data-id="${B}"`);
     expect(html).toContain(`data-act="decline" data-id="${B}"`);
     expect(html).toContain(`data-act="withdraw" data-id="${C}"`);
+    expect(html).not.toContain('fr-score');
     expect(html).not.toContain(t('screens.friends.requestsEmpty'));
   });
   it('a full list of received requests says that more wait', () => {

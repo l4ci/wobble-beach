@@ -1,21 +1,41 @@
 import type pg from 'pg';
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow } from '@wobble/shared';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow, type FriendRow } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { withTransaction } from './pg-transaction';
 import { liveAccount } from './pg-read-fence';
 import { storedLook } from './pg-board-entry-store';
-import { byName, canRequest, friendsLimit, sendRule, type FriendsStore } from './friends';
+import { byName, canRequest, friendsLimit, noScore, sendRule, type FriendsStore } from './friends';
 
 interface PlayerRow { public_id: string; name: string; country: string; look: unknown; xp: string | null; at?: string }
+interface FriendDbRow extends PlayerRow { won: number; lost: number }
 const player = (r: PlayerRow): FriendPlayer => ({ publicId: r.public_id, name: r.name, country: r.country, level: levelFor(r.xp === null ? 0 : Number(r.xp)), look: storedLook(r.look) });
+const friendRow = (r: FriendDbRow): FriendRow => ({ ...player(r), score: { won: r.won, lost: r.lost } });
 const requestRow = (r: PlayerRow): FriendRequestRow => ({ player: player(r), at: Number(r.at) });
 
 /** The published, live board entry of `other` with the XP of its profile: one list row. */
 const PLAYER = `JOIN board_entries e ON e.account_id = x.other AND e.name IS NOT NULL AND ${liveAccount('e.account_id')}
 LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.profile_id`;
-const FRIENDS = `SELECT e.public_id, e.name, e.country, e.look, b.xp
-FROM (SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1) x
-${PLAYER}`;
+/**
+ * The score of $1 against each account the SQL set `others` names (#2329): `countsInScore` (match-store.ts) in SQL, one grouped half
+ * per seat of $1 (`match_tickets_open` leads with `account_id`, `match_tickets_opponent` with `opponent_account_id`). A pair that
+ * never played has no row.
+ */
+const scores = (others: string) => `SELECT other, sum(won)::int AS won, sum(lost)::int AS lost FROM (
+ SELECT t.opponent_account_id AS other, count(*) FILTER (WHERE r.winner = 0) AS won, count(*) FILTER (WHERE r.winner = 1) AS lost
+ FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
+ WHERE t.account_id = $1 AND t.opponent_account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+ UNION ALL
+ SELECT t.account_id, count(*) FILTER (WHERE r.winner = 1), count(*) FILTER (WHERE r.winner = 0)
+ FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
+ WHERE t.opponent_account_id = $1 AND t.account_id IN (${others}) AND t.mode = 'online' AND t.status = 'settled' GROUP BY 1
+) s GROUP BY other`;
+/** The friends of $1 with the score against each: one query for the whole list (AC-6 of #2329). */
+const FRIENDS = `WITH x AS (SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other FROM friendships WHERE account_lo = $1 OR account_hi = $1)
+SELECT e.public_id, e.name, e.country, e.look, b.xp, COALESCE(s.won, 0) AS won, COALESCE(s.lost, 0) AS lost
+FROM x ${PLAYER}
+LEFT JOIN (${scores('SELECT other FROM x')}) s ON s.other = x.other`;
+/** The score of $1 against $2. */
+const PAIR_SCORE = scores('$2::uuid');
 const INCOMING = `SELECT e.public_id, e.name, e.country, e.look, b.xp, x.created_at AS at
 FROM (SELECT sender_account_id AS other, created_at FROM friend_requests WHERE receiver_account_id = $1 AND state = 'open') x
 ${PLAYER} ORDER BY x.created_at DESC, e.public_id COLLATE "C" LIMIT ${FRIEND_REQUESTS_IN_LIST_MAX}`;
@@ -76,10 +96,10 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
   return {
     async list(accountId) {
       const [friends, incoming, outgoing, allow] = await Promise.all([
-        pool.query<PlayerRow>(FRIENDS, [accountId]), pool.query<PlayerRow>(INCOMING, [accountId]), pool.query<PlayerRow>(OUTGOING, [accountId]),
+        pool.query<FriendDbRow>(FRIENDS, [accountId]), pool.query<PlayerRow>(INCOMING, [accountId]), pool.query<PlayerRow>(OUTGOING, [accountId]),
         pool.query<{ allow_requests: boolean }>('SELECT allow_requests FROM board_entries WHERE account_id = $1', [accountId]),
       ]);
-      return { friends: friends.rows.map(player).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow), allowRequests: allow.rows[0]?.allow_requests ?? true };
+      return { friends: friends.rows.map(friendRow).sort(byName), incoming: incoming.rows.map(requestRow), outgoing: outgoing.rows.map(requestRow), allowRequests: allow.rows[0]?.allow_requests ?? true };
     },
     send(actor, publicId, now) {
       return withTransaction(pool, async client => {
@@ -132,7 +152,10 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       if (viewer === target) return { relation: 'self', canRequest: false };
       const r = (await pool.query<{ friend: boolean; outgoing: boolean; incoming: boolean; declined_at: string | null; allows: boolean; viewer_published: boolean }>(RELATION, [viewer, target])).rows[0]!;
       const relation = r.friend ? 'friend' : r.outgoing ? 'outgoing' : r.incoming ? 'incoming' : 'none';
-      return { relation, canRequest: canRequest(relation, r.allows, r.declined_at === null ? null : Number(r.declined_at), r.viewer_published, now) };
+      const can = canRequest(relation, r.allows, r.declined_at === null ? null : Number(r.declined_at), r.viewer_published, now);
+      if (relation !== 'friend') return { relation, canRequest: can };
+      const s = (await pool.query<{ won: number; lost: number }>(PAIR_SCORE, [viewer, target])).rows[0];
+      return { relation, canRequest: can, score: s ? { won: s.won, lost: s.lost } : noScore() };
     },
   };
 }

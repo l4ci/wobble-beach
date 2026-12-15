@@ -18,7 +18,7 @@ const NOT_FOUND = { error: 'not-found' } as const;
  * so a hidden or deleted profile leaves every client within it, and a reply that depends on the session is never kept by a cache.
  *
  * With a session (#2326; a request with neither a bearer nor a session cookie is a guest, as on the board, and one with either
- * is authenticated with its 401): the reply carries `relation` and `canRequest`. A Friends profile answers its owner and its
+ * is authenticated with its 401): the reply carries `relation` and `canRequest`, and for a friend the score (#2329). A Friends profile answers its owner and its
  * friends in full, everyone else 403 `FriendsOnlyProfile` (the name only; `relation` only with a session).
  */
 export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'publicProfiles' | 'accounts' | 'friends'>, board: RankSource, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
@@ -35,6 +35,7 @@ export function publicProfileRoutes(app: FastifyInstance, deps: DepsOf<'hashSecr
     if (read.visibility === 'friends' && stand?.relation !== 'self' && stand?.relation !== 'friend') {
       return reply.code(403).send({ error: 'friends-only', name: read.profile.name, canRequest: stand?.canRequest ?? false, ...(stand ? { relation: stand.relation } : {}) } satisfies FriendsOnlyProfile);
     }
-    return stand ? { ...read.profile, relation: stand.relation, canRequest: stand.canRequest } satisfies PublicProfile : read.profile;
+    // The score only for a friend (#2329): `relation` carries it for no other relation.
+    return stand ? { ...read.profile, relation: stand.relation, canRequest: stand.canRequest, ...(stand.score ? { score: stand.score } : {}) } satisfies PublicProfile : read.profile;
   });
 }

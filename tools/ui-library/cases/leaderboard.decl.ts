@@ -9,7 +9,7 @@ export const caseDecls = [
   kase('leaderboard-hidden', 'hidden', 'hide-help'),
   kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
   kase('own-profile', 'public', 'private', 'friends', 'guest', 'no-matches', 'purist'),
-  kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friends-only', 'friends-only-add', 'self'),
+  kase('player-friends', 'add-friend', 'request-sent', 'accept-request', 'friends-mark', 'friend-unplayed', 'friends-only', 'friends-only-add', 'self'),
 ];
 export const decl = caseDeclaration(caseDecls);
 

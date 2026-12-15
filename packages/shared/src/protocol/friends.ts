@@ -1,6 +1,6 @@
 import { BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
 import { bool, int, lit, list, nullable, obj, opt, str, type Check } from './check';
-import { isFriendRelation, isPublicId, type FriendRelation } from './profile';
+import { isFriendRelation, isHeadToHead, isPublicId, type FriendRelation, type HeadToHead } from './profile';
 
 /**
  * Friends (#2326): two account players become friends by request and consent. Players are named by their public id (#2325),
@@ -25,9 +25,16 @@ export interface FriendPlayer {
   level: number;
   look: ProfileLook | null;
 }
-export const isFriendPlayer: Check<FriendPlayer> = obj<FriendPlayer>({
-  publicId: isPublicId, name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), look: nullable(isProfileLook),
-});
+const FRIEND_PLAYER = { publicId: isPublicId, name: str(1, BOARD_NAME_MAX), country: isBoardCountry, level: int(1), look: nullable(isProfileLook) };
+export const isFriendPlayer: Check<FriendPlayer> = obj<FriendPlayer>(FRIEND_PLAYER);
+
+/**
+ * A friend in the friends list: the player and the score against them (`0 : 0` for a pair that never played). This server always
+ * sends `score`; it is optional on the wire so a client keeps reading a server from before #2329 (a rollback, or web and API
+ * deployed apart), and shows no score then, never `0 : 0`.
+ */
+export interface FriendRow extends FriendPlayer { score?: HeadToHead }
+export const isFriendRow: Check<FriendRow> = obj<FriendRow>({ ...FRIEND_PLAYER, score: opt(isHeadToHead) });
 
 /** An open request; `at` is when it was sent (epoch ms). */
 export interface FriendRequestRow { player: FriendPlayer; at: number }
@@ -38,13 +45,13 @@ export const isFriendRequestRow: Check<FriendRequestRow> = obj<FriendRequestRow>
  * its own 'Allow friend requests' switch. A player without a published board entry is left out of every list.
  */
 export interface FriendsReply {
-  friends: FriendPlayer[];
+  friends: FriendRow[];
   incoming: FriendRequestRow[];
   outgoing: FriendRequestRow[];
   allowRequests: boolean;
 }
 export const isFriendsReply: Check<FriendsReply> = obj<FriendsReply>({
-  friends: list(isFriendPlayer, FRIENDS_MAX), incoming: list(isFriendRequestRow, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: list(isFriendRequestRow, FRIEND_REQUESTS_OUT_MAX),
+  friends: list(isFriendRow, FRIENDS_MAX), incoming: list(isFriendRequestRow, FRIEND_REQUESTS_IN_LIST_MAX), outgoing: list(isFriendRequestRow, FRIEND_REQUESTS_OUT_MAX),
   allowRequests: bool,
 });
 

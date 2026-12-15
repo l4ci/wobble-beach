@@ -269,7 +269,9 @@ const openFriendRead = (answer: PublicProfileRead) => async (): Promise<void> =>
   friendPlayer.answer = answer; friendPlayer.handle.open(PID.Ada);
   await friendPlayer.last; await Promise.resolve();
 };
-const withRelation = (relation: NonNullable<PublicProfile['relation']>, canRequest = false): PublicProfileRead => ({ state: 'public', profile: { ...PLAYER_PROFILE, relation, canRequest } });
+/** A signed-in read by relation; a friend's read carries the head-to-head score from the reader's side (#2329). */
+const withRelation = (relation: NonNullable<PublicProfile['relation']>, canRequest = false, score?: PublicProfile['score']): PublicProfileRead =>
+  ({ state: 'public', profile: { ...PLAYER_PROFILE, relation, canRequest, ...(score ? { score } : {}) } });
 async function mountPlayerFriendsCase(fixture: FixtureContext): Promise<void> {
   const [{ mountPlayer }, model] = await Promise.all([import('../../../src/ui/screens/player'), screenModel(fixture, { account: 'signed-in' })]);
   const state = { answer: withRelation('none', true), last: Promise.resolve() as Promise<unknown>, handle: { open: (_id: string) => {} } };
@@ -285,7 +287,7 @@ async function mountPlayerFriendsCase(fixture: FixtureContext): Promise<void> {
 }
 const playerFriendsCase: LibraryCase = {
   ...decl('player-friends'), title: 'Player profile · friend actions', group: 'Screens', owners: ['m-player'],
-  description: 'The friend action under a player\'s card (#2326) for a signed-in viewer, by how the viewer stands to the player: Add friend, Request sent (disabled) after a request, Accept for a request the player sent, and the Friends mark. A Friends profile of someone the viewer is not friends with shows the private card (name and "Private profile") with Add friend while requests are allowed. A guest and the own profile get no action. Production screen + fixture read and friends ports; requests are emitted as `friends.*` events.',
+  description: 'The friend action under a player\'s card (#2326) for a signed-in viewer, by how the viewer stands to the player: Add friend, Request sent (disabled) after a request, Accept for a request the player sent, and the Friends mark; the card of a friend has the head-to-head line (#2329: won : lost and the number of matches, 0 : 0 before the first match). A Friends profile of someone the viewer is not friends with shows the private card (name and "Private profile") with Add friend while requests are allowed. A guest and the own profile get no action. Production screen + fixture read and friends ports; requests are emitted as `friends.*` events.',
   sources: [
     { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer / playerFriendState / playerCardModel', selector: '#pl-friend' },
     { file: 'src/ui/components/friend-action.ts', symbol: 'friendActionHtml', selector: '.fr-action' },
@@ -293,10 +295,13 @@ const playerFriendsCase: LibraryCase = {
   obligations: ['The read with a session and the 403 friends-only mapping are covered by tests/unit/app/public-profile.test.ts; the action per relation by tests/unit/ui/player-friends.test.ts and tests/unit/ui/friend-action.test.ts.'],
   capabilities: 'Real player screen factory, profile card and friend action; read and friends ports are the fixture ones.',
   expectations: [
-    { state: 'add-friend', selector: '#pl-friend button.fr-action[data-friend="add"]:not(:disabled)', role: 'button', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="public"]' },
+    { state: 'add-friend', selector: '#pl-friend button.fr-action[data-friend="add"]:not(:disabled)', role: 'button', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="public"]', absent: '#m-player .pcard-h2h' },
     { state: 'request-sent', selector: '#pl-friend button.fr-action[data-friend="sent"]:disabled', text: key('screens.friends.sent'), act: () => click('#pl-friend button[data-friend="add"]') },
     { state: 'accept-request', selector: '#pl-friend button.primary.fr-action[data-friend="accept"]', role: 'button', text: key('screens.friends.accept'), act: openFriendRead(withRelation('incoming')) },
-    { state: 'friends-mark', selector: '#pl-friend .fr-mark', text: key('screens.friends.mark'), absent: '#pl-friend button', act: openFriendRead(withRelation('friend')) },
+    { state: 'friends-mark', selector: '#pl-friend .fr-mark', text: key('screens.friends.mark'), absent: '#pl-friend button', act: openFriendRead(withRelation('friend', false, { won: 12, lost: 9 })) },
+    { state: 'friends-mark', selector: '#m-player .pcard-h2h .pcard-h2h-value[role="img"]', text: '12 : 9', also: '#m-player .pcard-h2h .pcard-h2h-label' },
+    { state: 'friends-mark', selector: '#m-player .pcard-h2h .pcard-h2h-matches', text: () => `\u00b7 ${t('screens.publicProfile.headToHeadMatches', { n: 21 })}` },
+    { state: 'friend-unplayed', selector: '#m-player .pcard-h2h .pcard-h2h-value', text: '0 : 0', also: '#pl-friend .fr-mark', act: openFriendRead(withRelation('friend', false, { won: 0, lost: 0 })) },
     { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#pl-friend button', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: false, relation: 'none' }) },
     { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
     { state: 'friends-only-add', selector: '#pl-friend button.fr-action[data-friend="add"]', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="private"]', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: true, relation: 'none' }) },
