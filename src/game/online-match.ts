@@ -553,6 +553,8 @@ export interface OnlineMatch {
   disposeRunner(): void;
   /** Before the match starts: what the status screen shows of the found opponent. */
   preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics]; playlist?: WeeklyEventDescriptor | null }): void;
+  /** The server named the room's playlist while connecting; a live match keeps the playlist it began with. */
+  learnPlaylist(event: WeeklyEventDescriptor | null): void;
 }
 
 const matches = new WeakMap<AppState, OnlineMatch>();
@@ -585,6 +587,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
         o.playlist = result.playlist ?? null;
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },
+      learnPlaylist: event => { const o = app.session.online; if (!isLive(o.phase)) o.playlist = event; },
     };
     matches.set(app, m);
   }

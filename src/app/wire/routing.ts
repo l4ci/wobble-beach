@@ -59,7 +59,7 @@ export interface RoutingGroup {
 
 interface RoutingInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps'>;
+  match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps' | 'reducedMotion'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   profileScreens: Pick<ProfileScreens, 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'statsScreen' | 'profileScreen' | 'settingsScreen'>;
@@ -82,7 +82,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     const open = router.visible();
     if (open === 'm-inventory') wardrobe.reorient(); else if (screenCamera.isHome(open, match.phase)) homeCamera.reorient();
   });
-  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { reducedMotion } = h.match;
   const homeCamera = createHomeCamera({ camera: S.camera, blobX: () => HOME_BLOB_X, layout: menuSceneLayout.home, reducedMotion });
   const screenCamera = createScreenCamera(S.camera, homeCamera);
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view, skinPartsReady });
@@ -126,7 +126,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
   const tiltDenied = createTiltDenied({
     uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
-    demoteOnboardingTilt: () => h.profileScreens.onboarding.demoteTilt(), refreshHelp: () => h.menu.menu.refreshHelp(),
+    refreshHelp: () => h.menu.menu.refreshHelp(),
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });

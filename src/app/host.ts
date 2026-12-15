@@ -41,13 +41,15 @@ export async function createHost() {
   const accountListeners = new Set<() => void>();
   let collectionHandler: (reason: CollectionReason) => Promise<boolean> | boolean = () => false;
   /** The app rests in the menu: no match, no running tournament, no replay viewer, no online game. Reloads and the conflict popup wait for it. */
-  const inIdleMenu = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running' && !S.replayPlayer && ['idle', 'ended'].includes(onlineView(S).phase);
+  /** The menu rests and no tournament runs: an incoming account collection may replace the session now. */
+  const menuReady = (): boolean => isIdleMenu(S.match.phase) && S.tour.stage !== 'running';
+  const inIdleMenu = (): boolean => menuReady() && !S.replayPlayer && ['idle', 'ended'].includes(onlineView(S).phase);
   const accountCloud = apiOrigin && tabs ? createAccountCloud({
     guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
     requests: accountRequestsFor({ origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args), build: BUILD_ID }),
     schedule: (ms, fn) => { setTimeout(fn, ms); },
     hidden: () => document.hidden,
-    canApplyIncoming: () => isIdleMenu(S.match.phase) && S.tour.stage !== 'running',
+    canApplyIncoming: menuReady,
     changed: () => { for (const listener of accountListeners) listener(); },
     canReloadNow: () => inIdleMenu(),
     onAccountStoreWrite,
@@ -86,6 +88,7 @@ export async function createHost() {
     /** Started after local play is ready and the initial identity query has settled. */
     startCloud: (): Promise<void> => (accountCloud ?? guestCloud).start(),
     inIdleMenu,
+    menuReady,
     /** Screen updates never own storage or session transitions. */
     onAccountCloudChange(listener: () => void): void { accountListeners.add(listener); },
     /** Bootstrap installs the handler once local state and screens are ready. */
