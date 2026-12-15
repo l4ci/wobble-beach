@@ -91,6 +91,16 @@ describe('2327 presence service', () => {
     expect(delays).toEqual([1, 2, 4, 8, 16, 30, 30, 30].map(n => Math.min(PRESENCE_BACKOFF_MAX_MS, n * PRESENCE_BACKOFF_MS)));
   });
 
+  for (const status of [429, 503]) it(`waits at least the Retry-After of a refused pass (${status})`, async () => {
+    const s = setup(() => reply(status, {}, 20_000));
+    s.svc.update();
+    await s.flush();
+    expect(s.timers.map(t => t.ms)).toEqual([20_000]);
+    s.fire();
+    await s.flush();
+    expect(s.m.requests).toHaveLength(2);
+  });
+
   it('closes when the page hides or the player signs out, and clears the friends states', async () => {
     const s = setup();
     s.svc.update();

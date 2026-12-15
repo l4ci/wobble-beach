@@ -23,7 +23,7 @@ function readLog(kv: Pick<KeyValueStore, 'get'>, now: number): PassLog {
     const v = JSON.parse(kv.get(KEYS.presence) ?? 'null') as Partial<PassLog> | null;
     const sent = Array.isArray(v?.sent) ? v.sent.filter((t): t is number => typeof t === 'number' && t > now - MINUTE_MS && t <= now) : [];
     const fails = typeof v?.fails === 'number' && v.fails >= 0 ? Math.min(v.fails, 16) : 0;
-    const next = typeof v?.next === 'number' && v.next <= now + PRESENCE_BACKOFF_MAX_MS ? v.next : 0;
+    const next = typeof v?.next === 'number' && v.next <= now + 60 * MINUTE_MS ? v.next : 0;   // a later value is a changed clock
     return { sent, fails, next };
   } catch { return { sent: [], fails: 0, next: 0 }; }
 }
@@ -85,11 +85,12 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     s?.close();
     deps.friends.clearPresence();
   }
-  function retry(gen: number): void {
+  /** `atLeast`: the server's Retry-After of a refused pass (429, 503); the backoff never undercuts it. */
+  function retry(gen: number, atLeast = 0): void {
     if (gen !== generation) return;
     connecting = false; socket = null;
     const now = deps.now(), log = readLog(deps.kv, now);
-    const delay = Math.min(PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS * 2 ** log.fails) * (0.5 + deps.random() / 2);
+    const delay = Math.max(atLeast, Math.min(PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS * 2 ** log.fails) * (0.5 + deps.random() / 2));
     save({ ...log, fails: log.fails + 1, next: now + delay });
     later(gen, delay);
   }
@@ -106,10 +107,10 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       const res = await api.send(ROUTES.presencePass, { errorBody: true });
       if (gen !== generation) return;
       if (res.kind !== 'ok' || !ROUTES.presencePass.res(res.body)) {
-        // Signed out, or no published entry (409): no presence until the next `update`; anything else retries.
+        // Signed out, or no published entry (409): no presence until a sign-in or the first publish; anything else retries.
         if (res.kind === 'failed' && res.status === 409) refused = deps.published();
         if (res.kind === 'signed-out' || res.kind === 'unauthorized' || refused !== null) { connecting = false; return; }
-        retry(gen); return;
+        retry(gen, res.kind === 'failed' ? res.retryAfterMs ?? 0 : 0); return;
       }
       pass = res.body.pass;
     } catch {

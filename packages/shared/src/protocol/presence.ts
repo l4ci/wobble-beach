@@ -1,4 +1,4 @@
-import { bool, int, lit, obj, str, tagged, variant, type Check } from './check';
+import { bool, exact, int, lit, obj, str, tagged, variant, type Check } from './check';
 import { isPublicId } from './profile';
 
 /**
@@ -57,4 +57,4 @@ export const isPresencePass: Check<PresencePass> = obj<PresencePass>({ pass: str
 
 /** Body of `PUT /account/presence/settings`: the 'Show my status to friends' switch. */
 export interface PresenceSettingsWrite { showStatus: boolean }
-export const isPresenceSettingsWrite: Check<PresenceSettingsWrite> = obj<PresenceSettingsWrite>({ showStatus: bool });
+export const isPresenceSettingsWrite: Check<PresenceSettingsWrite> = exact<PresenceSettingsWrite>({ showStatus: bool });
