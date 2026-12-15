@@ -1,10 +1,11 @@
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { AccountUi } from '../contracts/account';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { playerRow } from '../components/player-row';
+import { headToHeadText } from '../components/profile-card';
 import { friendRefusalText } from '../components/friend-action';
 import { toast } from '../components/toast';
 import { insertCard, type ScreenHandle } from './types';
@@ -25,14 +26,23 @@ export type FriendsTab = 'friends' | 'requests';
 
 /**
  * One friend or request (#2326, layout A): the player's small wobble, flag, name and level in one line, then the row's action.
- * The name links to the public profile and stretches over the row (CSS), so a tap anywhere but the action opens it.
+ * The name links to the public profile and stretches over the row (CSS), so a tap anywhere but the action opens it. A friend
+ * (`FriendRow`) also has the head-to-head score above the level (#2329, one cell so the name keeps its width on a phone),
+ * `won : lost` from the reader's side; requests have none.
  */
-export function friendRow(p: FriendPlayer, action: string): string {
+export function friendRow(p: FriendPlayer & { score?: HeadToHead }, action: string): string {
+  const level = `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`;
   return playerRow({
     name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row',
     lead: `<span class="fr-avatar" aria-hidden="true">${p.look ? '<canvas class="fr-look"></canvas>' : ''}</span>`,
-    tail: `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span><span class="fr-act">${action}</span>`,
+    tail: (p.score ? `<span class="fr-meta">${scoreSpan(p.score, p.name)}${level}</span>` : level) + `<span class="fr-act">${action}</span>`,
   });
+}
+
+/** The head-to-head score as `won : lost`; the label says it in words for screen readers. */
+function scoreSpan(s: HeadToHead, name: string): string {
+  const label = esc(t('screens.friends.scoreLabel', { won: s.won, lost: s.lost, name }));
+  return `<span class="fr-score" role="img" aria-label="${label}">${headToHeadText(s)}</span>`;
 }
 
 /** One action button of a row; `data-act` names the action, `data-id` the player. */

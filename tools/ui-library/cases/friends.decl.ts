@@ -7,7 +7,7 @@ export const order = 33;
 const SCREEN_STATES = ['friends-list', 'friends-empty', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
-  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look'),
+  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'request'),
 ];
 export const decl = caseDeclaration(caseDecls);
 

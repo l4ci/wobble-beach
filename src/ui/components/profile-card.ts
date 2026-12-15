@@ -1,4 +1,4 @@
-import type { LeaderboardMe, PublicProfile } from '@wobble/shared/protocol';
+import type { HeadToHead, LeaderboardMe, PublicProfile } from '@wobble/shared/protocol';
 import type { Profile, ProfileStats } from '../../config/types';
 import { formatRating } from '../../config/display-format';
 import { fmtTime } from '../../data/achievements';
@@ -52,9 +52,24 @@ function head(p: PublicProfile, level: boolean): string {
     + `<span class="pill pcard-rank">${esc(rank)}</span></div>${rating}`;
 }
 
+/** A head-to-head score (#2329) as `won : lost`, the reader's wins first; the friend row and the card write it alike. */
+export const headToHeadText = (s: HeadToHead): string => `${s.won} : ${s.lost}`;
+
+/**
+ * The head-to-head line of a friend's profile (#2329): label, `won : lost` and the number of matches (no draws: won + lost).
+ * The server sends `score` only to a friend; without it (stranger, guest) the card has no line.
+ */
+function headToHead(p: PublicProfile): string {
+  if (!p.score) return '';
+  const words = esc(t('screens.friends.scoreLabel', { won: p.score.won, lost: p.score.lost, name: p.name }));
+  return `<p class="pcard-h2h" title="${words}"><span class="pcard-h2h-label">${esc(t('screens.publicProfile.headToHead'))}</span> `
+    + `<b class="pcard-h2h-value" role="img" aria-label="${words}">${headToHeadText(p.score)}</b> `
+    + `<span class="pcard-h2h-matches">\u00b7 ${esc(t('screens.publicProfile.headToHeadMatches', { n: p.score.won + p.score.lost }))}</span></p>`;
+}
+
 function body(model: ProfileCardModel): string {
   switch (model.state) {
-    case 'public': return head(model.profile, true);
+    case 'public': return head(model.profile, true) + headToHead(model.profile);
     case 'own': return head(model.profile, model.level);
     case 'private': return name(model.name) + status(t('screens.publicProfile.private'));
     case 'not-found': return status(t('screens.publicProfile.notFound'));

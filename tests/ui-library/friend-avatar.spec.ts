@@ -6,8 +6,9 @@ import { openVerifiedFrame } from './verified-frame';
  * canvas over the screen (the court), so a row canvas that does not reset it covers the screen instead.
  */
 const LAYOUTS = [{ name: 'phone', width: 360, height: 740 }, { name: 'desktop', width: 1280, height: 800 }] as const;
-// The fixture rows with a published look: Ada and Malik on the Friends tab; Bo and Kenji received, Lea sent on the Requests tab.
-const STATES = [{ id: 'friends', state: 'friends-list', looks: 2 }, { id: 'friends', state: 'requests', looks: 3 }, { id: 'player-row', state: 'friend', looks: 1 }] as const;
+// The fixture rows with a published look: Ada and Malik on the Friends tab; Bo and Kenji received, Lea sent on the Requests tab;
+// Ada, Malik (unplayed friend) and Bo (request) in the player-row atom, which draws all its states in one frame.
+const STATES = [{ id: 'friends', state: 'friends-list', looks: 2 }, { id: 'friends', state: 'requests', looks: 3 }, { id: 'player-row', state: 'friend', looks: 3 }] as const;
 
 /** Each drawn canvas against the inner box (inside the border) of its frame, in CSS pixels. */
 async function lookBoxes(page: Page, looks: number): Promise<{ canvas: number[]; frame: number[] }[]> {

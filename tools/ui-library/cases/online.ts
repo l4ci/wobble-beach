@@ -213,7 +213,7 @@ const friendListed = (list: 'friends' | 'outgoing') => (): void => {
   if (!reply) throw new Error('No online-end-friend case is mounted');
   friendFor = publicId;
   const player = { publicId, name: 'Malik', country: 'DE', level: 4, look: null };
-  Object.assign(friendList, { reply: list === 'friends' ? { ...reply, friends: [player] } : { ...reply, outgoing: [{ player, at: 1 }] } });
+  Object.assign(friendList, { reply: list === 'friends' ? { ...reply, friends: [{ ...player, score: { won: 1, lost: 0 } }] } : { ...reply, outgoing: [{ player, at: 1 }] } });
   cur().render();
 };
 const title = (id: TextKey) => ({ selector: '#online-end-title', text: key(id) });

@@ -7,6 +7,9 @@
 .pcard-name{margin:0;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
 .pcard .rule-pills{justify-content:flex-start}
 .pcard-rating{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+/* A friend's card (#2329): the head-to-head score under the rating, in the rating's type. */
+.pcard-h2h{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
+.pcard-h2h-value{white-space:nowrap}
 .pcard-status{margin:0;font-size:15px;line-height:1.4}
 .pcard-wobble.drawn{border-style:solid;overflow:hidden;display:grid;place-items:center}
 /* base.css fixes every canvas over the screen (the court): the look is a static picture that hands touch on. */

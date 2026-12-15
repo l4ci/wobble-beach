@@ -12,6 +12,10 @@
 /* base.css fixes every canvas over the screen (the court): the look is a static picture inside the frame that hands touch on (#2493). */
 .fr-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
 .fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
+/* A friend's head-to-head score (#2329), `won : lost` above the level in one cell: a column of its own would squeeze the name
+   to nothing on a phone. Small and tabular so the numbers line up down the list. */
+.fr-meta{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.fr-score{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
 .fr-act .btn{min-height:36px;padding:4px 10px;font-size:14px}

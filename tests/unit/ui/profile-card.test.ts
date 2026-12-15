@@ -84,3 +84,24 @@ describe('2325 profileCard', () => {
     expect(offline).toContain(`<button class="pcard-retry btn" type="button">${t('screens.publicProfile.retry')}</button>`);
   });
 });
+
+describe('2329 head-to-head line', () => {
+  it('a friend\'s profile shows won : lost and the number of matches, labelled in words with the escaped name', () => {
+    const html = profileCard({ state: 'public', profile: { ...PROFILE, score: { won: 12, lost: 9 } } });
+    expect(text(html, 'pcard-h2h-label')).toBe(t('screens.publicProfile.headToHead'));
+    expect(text(html, 'pcard-h2h-value')).toBe('12 : 9');
+    expect(text(html, 'pcard-h2h-matches')).toBe(`· ${t('screens.publicProfile.headToHeadMatches', { n: 21 })}`);
+    const words = t('screens.friends.scoreLabel', { won: 12, lost: 9, name: 'Ada &lt;b&gt;&amp;' });
+    expect(html).toContain(`aria-label="${words}"`);
+    expect(html).not.toContain('Ada <b>&:');
+  });
+  it('a friend who never played shows 0 : 0 and zero matches', () => {
+    const html = profileCard({ state: 'public', profile: { ...PROFILE, score: { won: 0, lost: 0 } } });
+    expect(text(html, 'pcard-h2h-value')).toBe('0 : 0');
+    expect(text(html, 'pcard-h2h-matches')).toBe(`· ${t('screens.publicProfile.headToHeadMatches', { n: 0 })}`);
+  });
+  it('without a score (stranger, guest) and on the own card there is no line', () => {
+    expect(profileCard({ state: 'public', profile: PROFILE })).not.toContain('pcard-h2h');
+    expect(profileCard({ state: 'own', profile: { ...PROFILE, score: { won: 1, lost: 0 } }, level: true })).not.toContain('pcard-h2h');
+  });
+});

@@ -7,7 +7,7 @@ import type { AccountReply } from '../../../src/app/account-request';
 const ID = 'AbCdEfGhIjKlMnOpQrStUv';
 const player = (name: string, publicId = ID) => ({ publicId, name, country: 'DE', level: 7, look: null });
 const REPLY: FriendsReply = {
-  friends: [player('Ada')], incoming: [{ player: player('Bo', 'BoBoBoBoBoBoBoBoBoBoBo'), at: 5 }], outgoing: [], allowRequests: true,
+  friends: [{ ...player('Ada'), score: { won: 2, lost: 1 } }], incoming: [{ player: player('Bo', 'BoBoBoBoBoBoBoBoBoBoBo'), at: 5 }], outgoing: [], allowRequests: true,
 };
 
 function setup(answer: (s: SentRequest) => AccountReply | Promise<AccountReply> = () => reply(200, REPLY), opts: { signedIn?: boolean; api?: boolean } = {}) {
