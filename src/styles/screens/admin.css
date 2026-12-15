@@ -55,6 +55,8 @@
 .admin-bots-table caption{text-align:left;font-size:13px;font-weight:600;margin-bottom:8px;overflow-wrap:anywhere}
 .admin-bots-table th,.admin-bots-table td{padding:8px 3px;border-bottom:1px solid var(--ink);vertical-align:top;text-align:center;overflow-wrap:anywhere}
 .admin-bots-table th:first-child{width:27%;text-align:left}
+/* #2406: a rate from fewer matches than the server minimum; the cell text says "small sample" too. Ink on this tint: 12.9:1. */
+.admin-bots-table td.admin-bots-small{background:#ffe9a8;color:var(--ink)}
 #admin-bots .admin-periods{justify-content:flex-start;margin:10px 0}
 #admin-bots .admin-periods button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 

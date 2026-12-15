@@ -4,7 +4,7 @@ import { isAdminBots, isAdminStats } from '@wobble/shared/protocol';
 import { adminBots, adminBotsChart, adminBotsFigures } from '../../../src/ui/screens/admin-bots';
 import { adminCharts, adminFigures, mountAdmin } from '../../../src/ui/screens/admin';
 import { lineChartHtml } from '../../../src/ui/components/line-chart';
-import { setLang, t } from '../../../src/i18n';
+import { LANGS, loadLang, setLang, t } from '../../../src/i18n';
 import type { UiContext } from '../../../src/ui/context';
 import { stubDocument } from './fake-dom';
 
@@ -23,7 +23,7 @@ const DATA = [
   row('2026-11-02', 'smasher', 2, 10, 2), // 20 %
   row('2026-10-20', 'classic', 0, 20, 5), // only in the 30-day window
   row('2026-10-08', 'classic', 0, 50, 50), // outside both windows
-  row('2026-11-05', 'wall', 1, 3, 1), // too few
+  row('2026-11-05', 'wall', 1, 3, 1), // 33 %, small sample
 ];
 
 it('2159 reports 7/30-day counts and weighted player win rates', () => {
@@ -51,7 +51,7 @@ describe('2159 bot matches: wire guard', () => {
 });
 
 describe('2159 bot matches: model', () => {
-  it('adds the days of the period into personality x level cells, with too few below the minimum', () => {
+  it('adds the days of the period into personality x level cells, with a rate from one match on', () => {
     const m = adminBots(bots(DATA), AS_OF, 7)!;
     expect(m.minMatches).toBe(10);
     expect(m.total).toBe(25);
@@ -59,31 +59,33 @@ describe('2159 bot matches: model', () => {
     const cell = (p: string, level: number) => m.table.find(r => r.personality === p)!.cells[level];
     expect(cell('classic', 0)).toEqual({ matches: 12, playerWins: 9, rate: 75 });
     expect(cell('smasher', 2)).toEqual({ matches: 10, playerWins: 2, rate: 20 });
-    expect(cell('wall', 1)).toEqual({ matches: 3, playerWins: 1, rate: null });
+    expect(cell('wall', 1)).toEqual({ matches: 3, playerWins: 1, rate: 33 });
     expect(cell('lobber', 1)).toEqual({ matches: 0, playerWins: 0, rate: null });
     const month = adminBots(bots(DATA), AS_OF, 30)!;
     expect(month.total).toBe(45);
     expect(month.table[0].cells[0]).toEqual({ matches: 32, playerWins: 14, rate: 44 });
   });
-  it('uses the server minimum', () => {
-    expect(adminBots(bots(DATA, 3), AS_OF, 7)!.table[1].cells[1].rate).toBe(33);
+  it('marks rates from fewer matches than the server minimum as a small sample', () => {
+    const marked = (min: number) => adminBotsFigures({ ...base, bots: bots(DATA, min) }, 7).match(/<td[^>]*data-bots-cell="wall-1"[^>]*>/)![0];
+    expect(marked(10)).toContain('admin-bots-small');
+    expect(marked(3)).not.toContain('admin-bots-small');
   });
   it('buckets the last 7 UTC days, or ISO weeks for 30 days named by their first day in the window', () => {
     expect(adminBots(bots([]), AS_OF, 7)!.buckets).toEqual(['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07']);
     expect(adminBots(bots([]), AS_OF, 30)!.buckets).toEqual(['2026-10-09', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02']);
   });
-  it('gives one series per personality with the player win rate per bucket, a gap below the minimum', () => {
+  it('gives one series per personality with the player win rate per bucket, a gap only without a match', () => {
     const days = [row('2026-11-07', 'classic', 0, 6, 3), row('2026-11-07', 'classic', 2, 4, 4), row('2026-11-06', 'classic', 0, 9, 9), row('2026-11-01', 'trickster', 1, 10, 1)];
     const all = adminBots(bots(days), AS_OF, 7)!;
     expect(all.series.map(s => s.personality)).toEqual(['classic', 'wall', 'smasher', 'lobber', 'trickster', 'sprinter']);
-    expect(all.series[0].values).toEqual([null, null, null, null, null, null, 70]);
+    expect(all.series[0].values).toEqual([null, null, null, null, null, 100, 70]);
     expect(all.series[4].values).toEqual([10, null, null, null, null, null, null]);
     expect(all.series[1].values.every(v => v === null)).toBe(true);
     // The level filter narrows the chart only; the table keeps every level.
     const easy = adminBots(bots(days), AS_OF, 7, 0)!;
-    expect(easy.series[0].values[6]).toBeNull();
+    expect(easy.series[0].values.slice(5)).toEqual([100, 50]);
     expect(easy.series[4].values[0]).toBeNull();
-    expect(easy.table[0].cells[2]).toEqual({ matches: 4, playerWins: 4, rate: null });
+    expect(easy.table[0].cells[2]).toEqual({ matches: 4, playerWins: 4, rate: 100 });
     const weeks = adminBots(bots([row('2026-11-02', 'wall', 1, 6, 6), row('2026-11-07', 'wall', 2, 4, 0), row('2026-10-09', 'wall', 0, 10, 5)]), AS_OF, 30)!;
     expect(weeks.series[1].values).toEqual([50, null, null, null, 60]);
   });
@@ -106,20 +108,47 @@ describe('2159 bot matches: section', () => {
     expect(html).toContain(t('admin.bots.name.smasher'));
     expect(html).toContain(t('menu.diff.2'));
     expect(html).toMatch(/data-bots-cell="classic-0"[^>]*>[^<]*12[^<]*75\s?%/);
-    expect(html).toMatch(/data-bots-cell="wall-1"[^>]*>[^<]*3[^<]*zu wenige/);
+    expect(html).toMatch(/data-bots-cell="wall-1"[^>]*>[^<]*3[^<]*33\s?%[^<]*kleine Stichprobe/);
+    expect(html).toMatch(/<td class="admin-bots-small" data-bots-cell="wall-1"/);
+    expect(html).toMatch(/<td data-bots-cell="smasher-2"/);
+    expect(html).toMatch(/data-bots-cell="lobber-1"[^>]*>0 Matches · keine Daten</);
     expect(html).toMatch(/<button id="admin-bots-level-all"[^>]*aria-pressed="true"/);
     expect(html).toMatch(/<button id="admin-bots-level-2"[^>]*aria-pressed="false"/);
     expect(html).toContain('id="admin-bots-chart"');
   });
-  it('preserves sample counts and suppressed rates in the accessible chart values', () => {
+  it('preserves sample counts and names small samples in the accessible chart values', () => {
     const html = lineChartHtml(adminBotsChart({ ...base, bots: bots(DATA) }, 7)!, 560);
     const values = html.slice(html.indexOf('<tbody>'));
     expect(values).toContain('5. Nov.');
-    expect(values).toContain('3 Matches · zu wenige');
-    expect(values).toContain('10 Matches · 20 %');
+    expect(values).toContain('3 Matches · 33 %, kleine Stichprobe');
+    expect(values).toContain('10 Matches · 20 %<');
+    expect(values).toContain('0 Matches · keine Daten');
+    expect(values).not.toMatch(/>0 %|[^0-9]0 %/);
     const sparse = lineChartHtml(adminBotsChart({ ...base, bots: bots([row('2026-11-07', 'wall', 1, 3, 1)]) }, 7)!, 560);
-    expect(sparse).not.toContain('33 %');
-    expect(sparse).toContain('<table>');
+    expect(sparse).toContain('class="chart-marker"');
+    expect(sparse).toContain('class="chart-mark"');
+    expect(sparse).toContain('3 Matches · 33 %, kleine Stichprobe');
+  });
+  it('rings small-sample chart points only', () => {
+    const spec = adminBotsChart({ ...base, bots: bots(DATA) }, 7)!;
+    expect(spec.series![1].marked).toEqual([false, false, false, false, true, false, false]);
+    expect(spec.series![2].marked).toEqual(Array(7).fill(false));
+    const rings = (s: typeof spec) => lineChartHtml(s, 560).match(/class="chart-mark"/g)?.length ?? 0;
+    expect(rings(spec)).toBe(3); // classic 11-06 and 11-07, wall 11-05; smasher 11-02 has 10 matches
+    expect(rings({ ...spec, series: spec.series!.map(s => ({ ...s, marked: undefined })) })).toBe(0);
+  });
+  it('says no "too few" in any language; the minimum note names the small-sample mark', async () => {
+    for (const lang of LANGS) {
+      await loadLang(lang);
+      setLang(lang);
+      const html = section({ ...base, bots: bots(DATA) });
+      expect(html, lang).not.toContain('tooFew');
+      expect(html, lang).toContain(t('admin.bots.small', { value: '33 %' }));
+      expect(t('admin.bots.minimum', { n: 10 }), lang).toContain('10');
+    }
+    setLang('en');
+    expect(t('admin.bots.minimum', { n: 10 })).toMatch(/fewer than 10 matches are marked as a small sample/);
+    expect(section({ ...base, bots: bots(DATA) })).not.toMatch(/too few/i);
   });
   it('states signed-in verification, exclusions, minimum and UTC weeks in both primary languages', () => {
     const stats = { ...base, bots: bots(DATA) };
@@ -162,7 +191,7 @@ describe('2159 bot matches: section', () => {
     expect(spec.series).toHaveLength(6);
     expect(new Set(spec.series!.map(s => `${s.style.color}|${s.style.dash}|${s.style.marker}`)).size).toBe(6);
     expect(spec.series![0].label).toBe(t('admin.bots.name.classic'));
-    expect(spec.series![0].values).toEqual([null, null, null, null, null, null, null]);
+    expect(spec.series![0].values).toEqual([null, null, null, null, null, 75, 75]);
     expect(spec.series![2].values[1]).toBe(20);
     expect(lineChartHtml(spec, 560)).toContain('class="chart-line"');
     expect(adminCharts({ ...base, bots: bots(DATA) }, 'statistics', 7, { botLevel: 1 }).find(c => c.spec.id === 'admin-bots-chart')).toBeTruthy();

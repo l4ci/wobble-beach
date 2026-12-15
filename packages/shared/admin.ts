@@ -80,7 +80,7 @@ export interface AdminStats {
   /**
    * Optional for older servers and missing when the bot read failed (#2159). Verified `mode: 'bot'` tickets of live signed-in
    * accounts (free bot matches, events, career) over the same 30 UTC days as `growth`, counted on the day of verification.
-   * Sparse: only day, personality and level groups with a match. `minMatches`: the server's "too few" threshold.
+   * Sparse: only day, personality and level groups with a match. `minMatches`: rates from fewer matches are marked as a small sample.
    */
   bots?: { window: 'utc-days'; minMatches: number; days: AdminBotDay[] };
 }

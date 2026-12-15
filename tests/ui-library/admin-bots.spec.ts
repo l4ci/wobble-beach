@@ -10,11 +10,14 @@ for (const locale of ['de', 'en']) {
       await openVerifiedFrame(page, 'admin-bots', state, 'noon', { locale });
       await expect(page.locator('#admin-bots')).not.toContainText(/admin\./);
       if (state === 'sparse') {
+        // #2406: a rate from fewer than 10 matches is shown and marked, in text as well as colour.
+        const small = locale === 'de' ? 'kleine Stichprobe' : 'small sample';
         const cell = page.locator('[data-bots-cell="wall-1"]');
-        await expect(cell).toContainText('3');
-        await expect(cell).not.toContainText('%');
-        await expect(page.locator('#admin-bots-chart .sr-only tbody')).toContainText('3');
-        await expect(page.locator('#admin-bots-chart .sr-only tbody')).not.toContainText('%');
+        await expect(cell).toContainText(`33 %, ${small}`);
+        await expect(cell).toHaveClass(/admin-bots-small/);
+        await expect(page.locator('#admin-bots-chart .sr-only tbody')).toContainText(`33 %, ${small}`);
+        await expect(page.locator('#admin-bots-chart circle.chart-mark')).toHaveCount(1);
+        await expect(page.locator('#admin-bots')).not.toContainText(/zu wenige|too few|(^|[^0-9])0 %/);
       }
     }
   });
@@ -41,8 +44,8 @@ for (const locale of ['de', 'en']) {
         await expect(finalDay.locator('td').first()).toContainText('25 %');
         await expect(finalDay.locator('td').nth(2)).not.toContainText('%');
       } else if (level === 1) {
-        await expect(valueTable.locator('tbody')).not.toContainText('%');
-        await expect(chart.locator('path.chart-line')).toHaveCount(0);
+        await expect(valueTable.locator('tbody')).toContainText('33 %');
+        await expect(chart.locator('circle.chart-mark')).toHaveCount(1);
       } else {
         await expect(finalDay.locator('td').first()).not.toContainText('%');
         await expect(finalDay.locator('td').nth(2)).toContainText('40 %');
@@ -83,6 +86,17 @@ for (const locale of ['de', 'en']) {
       return issues;
     });
     expect(overflow).toEqual([]);
+    // #2406 AC-8: the small-sample cell keeps 4.5:1 against its own tint; the unmarked cell has none.
+    const contrast = await page.locator('#admin-bots').evaluate(root => {
+      const rgb = (css: string) => css.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = (css: string) => { const [r, g, b] = rgb(css).map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (cell: Element) => { const s = getComputedStyle(cell), a = lum(s.color), b = lum(s.backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+      const small = root.querySelector('td.admin-bots-small')!, plain = root.querySelector('[data-bots-cell="classic-0"]')!;
+      return { ratio: ratio(small), smallBg: getComputedStyle(small).backgroundColor, plainBg: getComputedStyle(plain).backgroundColor };
+    });
+    console.log(`AC-8 small-sample cell contrast (${locale}):`, contrast.ratio.toFixed(2));
+    expect(contrast.ratio).toBeGreaterThanOrEqual(4.5);
+    expect(contrast.smallBg).not.toBe(contrast.plainBg);
     const chart = page.locator('#admin-bots-chart');
     await expect(chart.locator('.sr-only table')).toBeAttached();
     await chart.scrollIntoViewIfNeeded();

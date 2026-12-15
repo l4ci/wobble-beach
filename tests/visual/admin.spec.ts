@@ -240,8 +240,8 @@ for (const lang of ['de', 'en'] as const) {
     const section = page.locator('#admin-bots');
     await expect(section).toContainText('10');
     await expect(section.locator('[data-bots-cell="classic-0"]')).toContainText('75');
-    await expect(section.locator('[data-bots-cell="wall-1"]')).toContainText(lang === 'de' ? 'zu wenige' : 'too few');
-    await expect(section.locator('[data-bots-cell="wall-1"]')).not.toContainText('100');
+    await expect(section.locator('[data-bots-cell="wall-1"]')).toContainText(lang === 'de' ? '100 %, kleine Stichprobe' : '100 %, small sample');
+    await expect(section.locator('[data-bots-cell="wall-1"]')).toHaveClass(/admin-bots-small/);
     await expect(section.locator('#admin-bots-chart .chart-legend li')).toHaveCount(6);
     await page.locator('#admin-bots-level-2').click();
     await expect(page.locator('#admin-bots-level-2')).toBeFocused();

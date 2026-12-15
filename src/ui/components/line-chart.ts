@@ -31,6 +31,8 @@ export interface LineSeries {
   values: readonly (number | null)[];
   /** Optional sample counts or units, used by the table and pointer readout. */
   valueLabels?: readonly string[];
+  /** Points drawn with a ring (a small sample, say); `valueLabels` must name the reason, so the mark is not shape alone. */
+  marked?: readonly boolean[];
   /** The legend offers a button that shows or hides this series. */
   toggle?: boolean;
   hidden?: boolean;
@@ -133,7 +135,9 @@ export function lineChartHtml(spec: LineChartSpec, width: number): string {
       if (v === null) { pen = false; continue; }
       d += `${pen ? 'L' : 'M'}${f(g.x(i))} ${f(y(v))}`;
       const alone = value(s.values[i - 1]) === null && value(s.values[i + 1]) === null;
-      if (alone || (g.n - 1 - i) % every === 0) marks += marker(s.style.marker, g.x(i), y(v), s.style.color);
+      const ring = s.marked?.[i] === true;
+      if (ring || alone || (g.n - 1 - i) % every === 0) marks += marker(s.style.marker, g.x(i), y(v), s.style.color);
+      if (ring) marks += `<circle class="chart-mark" cx="${f(g.x(i))}" cy="${f(y(v))}" r="7.5" fill="none" stroke="${s.style.color}" stroke-width="1.6" stroke-dasharray="2.5 2"/>`;
       pen = true;
     }
     out += `<path class="chart-line" fill="none" stroke="${s.style.color}" stroke-width="${s.style.width ?? 2}" stroke-dasharray="${s.style.dash}" stroke-linejoin="round" stroke-linecap="round" d="${d}"/>${marks}`;
