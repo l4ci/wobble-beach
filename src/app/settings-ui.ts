@@ -11,9 +11,12 @@ import type { Menu } from './menu';
 import { createSettingsNavigation } from './navigation/settings-navigation';
 import { matchLiveness } from '../game/match-liveness';
 import { isMatchLive, isMatchPresent } from '../sim/phase-class';
+import { isOnlinePaused } from '../game/match-rules';
+import type { OnlinePhase } from '../config/online-view';
 
 const TOOLBAR_SCREENS: readonly string[] = screensWhere('toolbar');
-const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
+/** The online pause note shows during a pause and while the link reconnects. */
+const onlinePauseNote = (p: OnlinePhase): boolean => isOnlinePaused(p) || p === 'reconnecting';
 
 interface SettingsUiDeps {
   app: AppState;
@@ -103,10 +106,10 @@ export function createSettingsUi(d: SettingsUiDeps) {
       && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
     d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });
     const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-profile')
-      && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
+      && s.mode === 'online' && onlinePauseNote(s.online.phase);
     doc.body.classList.toggle('settings-online-pause', withNote);
     // The pause card (#1204) leaves the note in its corner, where no toast lands, and ends above it.
-    const pauseNote = containerVisible && id === 'm-pause' && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
+    const pauseNote = containerVisible && id === 'm-pause' && s.mode === 'online' && onlinePauseNote(s.online.phase);
     doc.body.classList.toggle('pause-online-note', pauseNote);
     if (withNote || pauseNote) {
       d.onlinePause.render();
