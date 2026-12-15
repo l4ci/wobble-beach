@@ -1,5 +1,5 @@
 import { BOARD_NAME_MAX, isBoardCountry, isProfileLook, type ProfileLook } from './board';
-import { bool, int, lit, list, nullable, obj, opt, str, type Check } from './check';
+import { bool, exact, int, lit, list, nullable, obj, opt, str, type Check } from './check';
 import { isFriendRelation, isHeadToHead, isPublicId, type FriendRelation, type HeadToHead } from './profile';
 
 /**
@@ -62,7 +62,7 @@ export const isFriendsReply: Check<FriendsReply> = obj<FriendsReply>({
 
 /** Body of `POST /account/friends/requests`. */
 export interface FriendRequestWrite { publicId: string }
-export const isFriendRequestWrite: Check<FriendRequestWrite> = obj<FriendRequestWrite>({ publicId: isPublicId });
+export const isFriendRequestWrite: Check<FriendRequestWrite> = exact<FriendRequestWrite>({ publicId: isPublicId });
 
 /**
  * What `POST /account/friends/requests` did: `sent`, or `accepted` when the receiver had already asked the sender (the two
@@ -89,7 +89,7 @@ export const isFriendRefusal: Check<FriendRefusal> = obj<FriendRefusal>({ error:
 
 /** Body of `PUT /account/friends/settings`. */
 export interface FriendSettingsWrite { allowRequests: boolean }
-export const isFriendSettingsWrite: Check<FriendSettingsWrite> = obj<FriendSettingsWrite>({ allowRequests: bool });
+export const isFriendSettingsWrite: Check<FriendSettingsWrite> = exact<FriendSettingsWrite>({ allowRequests: bool });
 
 /**
  * The 403 body of `GET /profiles/:publicId` for a Friends profile read by someone who is not a friend: the name only, and whether

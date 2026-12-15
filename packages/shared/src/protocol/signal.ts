@@ -2,7 +2,7 @@ import { isEventPlaylist, isWeeklyEventDescriptor, type EventPlaylist, type Week
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
 import { isIceReply, type IceServerEntry } from './ice';
 import { isMatchTicket, type MatchTicket } from './match';
-import { isObj, lit, opt, str, tagged, variant, type Check } from './check';
+import { exact, isObj, lit, opt, str, tagged, unchecked, variant, type Check } from './check';
 import { playerName } from './player-name';
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
@@ -104,11 +104,29 @@ function cleanPlaylist(value: unknown): EventPlaylist | null {
   } : null;
 }
 
-/** The client message in `raw`, or null when it is not JSON or not a client message. */
+/**
+ * The top-level keys each client message may carry (#2475): a message with any other key is refused. Values stay with
+ * `parseClientMsg` (an invalid optional field is dropped, not refused); nested `playlist` and `data` keep their own rules.
+ */
+const any = opt(unchecked());
+const CLIENT_KEYS: Record<ClientMsg['t'], Check<object>> = {
+  'event-info': exact({ t: any }),
+  leave: exact({ t: any }),
+  playlist: exact({ t: any, playlist: any }),
+  turn: exact({ t: any, turnUser: any, request: any }),
+  match: exact({ t: any, running: any }),
+  create: exact({ t: any, turnUser: any, playlist: any, name: any, lang: any }),
+  join: exact({ t: any, code: any, turnUser: any, seat: any }),
+  quick: exact({ t: any, build: any, turnUser: any, playlist: any }),
+  ranked: exact({ t: any, build: any, pass: any, turnUser: any }),
+  signal: exact({ t: any, data: any }),
+};
+
+/** The client message in `raw`, or null when it is not JSON, not a client message or carries an unlisted top-level key. */
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
-  if (!isObj(v)) return null;
+  if (!isObj(v) || typeof v.t !== 'string' || !Object.hasOwn(CLIENT_KEYS, v.t) || !CLIENT_KEYS[v.t as ClientMsg['t']](v)) return null;
   const turnUser = typeof v.turnUser === 'string' && v.turnUser.length > 0 && v.turnUser.length <= 128 ? { turnUser: v.turnUser } : {};
   switch (v.t) {
     case 'event-info': return { t: 'event-info' };

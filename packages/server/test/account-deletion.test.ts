@@ -142,6 +142,25 @@ describe('2031 deletion mail language',()=>{
   }finally{await f.close();}
  });
 });
+describe('2475 deletion bodies refuse unknown top-level keys',()=>{
+ it('refuses delete-link with an extra key and sends no mail; a request without a body still gets its link',async()=>{
+  const f=await fixture();try{
+   const before=f.links.length;
+   const r=await f.app.inject({method:'POST',url:'/account/delete-link',headers:f.headers,payload:{lang:'de',extra:1}});
+   expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'invalid-request'});expect(f.links).toHaveLength(before);
+   const bare=await f.app.inject({method:'POST',url:'/account/delete-link',headers:f.headers});
+   expect(bare.statusCode).toBe(202);expect(f.links).toHaveLength(before+1);
+  }finally{await f.close();}
+ });
+ it('refuses delete with an extra key and deletes nothing; the same token then deletes',async()=>{
+  const f=await fixture();try{
+   const {token}=await f.link();
+   const r=await f.app.inject({method:'POST',url:'/account/delete',headers:f.headers,payload:{token,confirm:true,extra:1}});
+   expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'confirmation-required'});
+   expect((await f.remove(token!)).statusCode).toBe(204);
+  }finally{await f.close();}
+ });
+});
 describe('951 one readiness source for the cloud gate and healthz',()=>{
  it('reports cloud:false on healthz once a deletion lock closes the cloud routes',async()=>{
   const f=await fixture({afterCommit:async()=>{throw new Error('lost response');}});try{

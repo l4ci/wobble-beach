@@ -4,6 +4,7 @@ import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { click, fastConfirm, until } from '../acts';
 import { toastMatchStart } from '../../../src/ui/components/match-start-notice';
+import { toastResultNotSaved } from '../../../src/ui/components/result-notice';
 import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
 
@@ -52,6 +53,7 @@ export const feedback: LibraryCase[] = [
       ...(['needs-connection', 'stale-quote', 'out-of-season', 'not-booked'] as const).map(kind => ({
         state: `${kind}-toast`, selector: '#toast.show .achtoast .tt', text: () => t(COMMAND_TOASTS[kind]), act: () => click(`button[data-toast="${kind}"]`),
       })),
+      { state: 'result-not-saved-toast', selector: '#toast.show .achtoast .tt', text: () => t('toast.resultNotSaved'), act: () => click('button[data-toast="result-not-saved"]') },
       { state: 'merged-toast', selector: '#toast .toast-item:only-child .tt', text: () => t('screens.ach.claimedTitle', { gold: 70 }), act: () => click('button[data-toast="merged"]') },
       { state: 'three-stacked', selector: '#toast .toast-item:nth-child(3)', act: () => click('button[data-toast="stack"]') },
       { state: 'queue-draining', selector: '#toast .toast-item[data-title="Queued"]', act: async () => { click('button[data-toast="queue"]'); await until('#toast .toast-item[data-title="Queued"]'); } },
@@ -63,7 +65,7 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['result-not-saved', 'Show result not saved'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
@@ -72,6 +74,7 @@ export const feedback: LibraryCase[] = [
             const [refusal, blocked, wait] = TICKET_NOTICES[kind as keyof typeof TICKET_NOTICES];
             toastMatchStart(refusal, blocked, wait);
           }
+          else if (kind === 'result-not-saved') toastResultNotSaved();
           else if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });
           else if (kind === 'reward') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture', note: unlockToastNote(50) });

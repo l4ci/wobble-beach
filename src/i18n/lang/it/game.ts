@@ -36,6 +36,7 @@ export const itGame = {
   'hud.mouseLocked': 'Mouse catturato: muovi = corri, clic = salta · Esc libera il mouse',
   'toast.cloudFailing': 'Backup cloud non disponibile, salvato in locale',
   'toast.saveFailed': 'Salvataggio non riuscito',
+  'toast.resultNotSaved': 'Risultato non salvato',
   'boot.error': 'Wobble Beach non si è avviato. Ricarica la pagina. ({detail})',
   'boot.reload': 'Ricarica',
   'loading.messages': ['Gonfiamo la palla…', 'Rastrelliamo la sabbia…', 'Tendiamo la rete…', 'Spalmiamo la crema solare…', 'Scacciamo i gabbiani…', 'Stendiamo gli asciugamani…', 'Proviamo il servizio…', 'Contiamo le onde…', 'Apriamo l’ombrellone…', 'Inseguiamo il gelataio…', 'Seppelliamo i piedi…', 'Teniamo il posto migliore…'],

@@ -103,6 +103,28 @@ describe('GET /signal', () => {
     c.send({ t: 'create' });
     expect(await c.next()).toMatchObject({ t: 'room' });
   });
+  // 2475: every client message type refuses a top-level key outside its list. The event-info probe after it proves the
+  // refusal is the answer to this message and the socket stays usable.
+  const playlist = weeklyEventAt(Date.now());
+  it.each([
+    { t: 'create', turnUser: 'u1', playlist, name: 'Nina', lang: 'en' },
+    { t: 'event-info' },
+    { t: 'leave' },
+    { t: 'playlist', playlist },
+    { t: 'turn', turnUser: 'u1', request: 1 },
+    { t: 'match', running: true },
+    { t: 'join', code: 'ABCDEF', turnUser: 'u1', seat: 's1' },
+    { t: 'quick', build: 'b1', turnUser: 'u1', playlist },
+    { t: 'ranked', build: 'b1', pass: 'p1', turnUser: 'u1' },
+    { t: 'signal', data: { kind: 'offer', sdp: 'v=0' } },
+  ])('refuses $t with an unknown top-level key with bad-request', async msg => {
+    const a = await start();
+    const c = await connect(a);
+    c.send({ ...msg, extra: 1 });
+    expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
+    c.send({ t: 'event-info' });
+    expect(await c.next()).toMatchObject({ t: 'event-info' });
+  });
 
   it('needs no device token and limits connections per IP', async () => {
     const a = await start({ signalConnectsPerMinutePerIp: 2 });
@@ -389,13 +411,15 @@ describe('event code room lifecycle over signaling', () => {
     const client = await connect(a);
     const event = weeklyEventAt(now);
     for (const t of ['create', 'quick']) {
+      // Only quick carries a build; create refuses it as an unlisted key (#2475).
+      const build = t === 'quick' ? { build: 'abcdef123456' } : {};
       for (const playlist of [null, { ...event, catalogVersion: 99 }, { ...event, eventId: 'unknown' }]) {
-        client.send({ t, build: 'abcdef123456', playlist });
+        client.send({ t, ...build, playlist });
         expect(await client.next()).toEqual({ t: 'error', code: 'bad-request' });
       }
-      client.send({ t, build: 'abcdef123456', playlist: weeklyEventAt(event.startsAt - 1) });
+      client.send({ t, ...build, playlist: weeklyEventAt(event.startsAt - 1) });
       expect(await client.next()).toEqual({ t: 'error', code: 'event-expired' });
-      client.send({ t, build: 'abcdef123456', playlist: weeklyEventAt(event.endsAt) });
+      client.send({ t, ...build, playlist: weeklyEventAt(event.endsAt) });
       expect(await client.next()).toEqual({ t: 'error', code: 'event-unavailable' });
     }
     client.send({ t: 'create' });

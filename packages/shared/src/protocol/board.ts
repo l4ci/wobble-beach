@@ -1,4 +1,4 @@
-import { bool, int, list, lit, nullable, obj, opt, str, type Check } from './check';
+import { bool, exact, int, list, lit, nullable, obj, opt, str, type Check } from './check';
 import { PLAYER_NAME_MAX } from './player-name';
 import { MATCH_DECLARED_MAX_PARTS, isItemId } from './match';
 
@@ -39,12 +39,12 @@ export interface ProfileLook { skin: string; parts: string[]; color: string; bal
 export const isProfileLook: Check<ProfileLook> = obj<ProfileLook>({ skin: isItemId, parts: list(isItemId, MATCH_DECLARED_MAX_PARTS), color: isItemId, ball: isItemId });
 
 /**
- * Body of `PUT /account/board-entry`: what the client publishes. `hidden` is not part of it; the server ignores such a key.
+ * Body of `PUT /account/board-entry`: what the client publishes. `hidden` is not part of it; like any unlisted key it is refused (#2475).
  * `look` (#2325 T2) is optional, so a client from before it still publishes; a write without it stores no look.
  */
 export interface BoardEntryWrite { profileId: string; name: string; country: string; chosen: boolean; look?: ProfileLook }
 export const isBoardEntryWrite: Check<BoardEntryWrite> = (v): v is BoardEntryWrite =>
-  obj<BoardEntryWrite>({ profileId: isBoardProfileId, name: (x): x is string => boardName(x) !== null, country: isBoardCountry, chosen: bool, look: opt(isProfileLook) })(v);
+  exact<BoardEntryWrite>({ profileId: isBoardProfileId, name: (x): x is string => boardName(x) !== null, country: isBoardCountry, chosen: bool, look: opt(isProfileLook) })(v);
 
 /** From the account's first ranked duel on, its board country changes at most once in this many days (#1699, ruling 6); before it, freely. */
 export const BOARD_COUNTRY_CHANGE_DAYS = 30;
@@ -78,7 +78,7 @@ export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryL
 
 /** Body of `PUT /account/board-entry/visibility`. */
 export interface BoardVisibilityWrite { visibility: BoardVisibility }
-export const isBoardVisibilityWrite: Check<BoardVisibilityWrite> = obj<BoardVisibilityWrite>({ visibility: isBoardVisibility });
+export const isBoardVisibilityWrite: Check<BoardVisibilityWrite> = exact<BoardVisibilityWrite>({ visibility: isBoardVisibility });
 /** Body of `PUT /account/board-entry/hidden`, the visibility of clients from before #2325 T3 (`true` is private); goes in a later release. */
 export interface BoardHiddenWrite { hidden: boolean }
-export const isBoardHiddenWrite: Check<BoardHiddenWrite> = obj<BoardHiddenWrite>({ hidden: bool });
+export const isBoardHiddenWrite: Check<BoardHiddenWrite> = exact<BoardHiddenWrite>({ hidden: bool });

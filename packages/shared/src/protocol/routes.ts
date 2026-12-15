@@ -1,5 +1,8 @@
 import { isAdminAccounts, isAdminStats } from './admin';
-import { isAccountSave, isAccountSaveCandidates, isAccountSavePoll, isSentReply, isSessionReply } from './account';
+import {
+  isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
+  isAccountSaveCandidates, isAccountSavePoll, isAccountSaveWriteRequest, isAccountSelectionRequest, isSentReply, isSessionReply,
+} from './account';
 import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
@@ -41,20 +44,20 @@ export const ROUTES = {
   syncPush: { method: 'POST', path: `${SAVE_ROUTE_PREFIX}/sync`, req: isPushRequest, res: isPushReply },
   syncPull: { method: 'GET', path: `${SAVE_ROUTE_PREFIX}/sync`, res: isPullReply },
   accountSession: { method: 'GET', path: '/account', res: isSessionReply },
-  accountLogin: { method: 'POST', path: '/account/login', res: isSentReply },
-  accountConfirm: { method: 'POST', path: '/account/confirm', res: isSessionReply },
+  accountLogin: { method: 'POST', path: '/account/login', req: isAccountLoginRequest, res: isSentReply },
+  accountConfirm: { method: 'POST', path: '/account/confirm', req: isAccountConfirmRequest, res: isSessionReply },
   /** Completes a login with the 6-digit code from the mail, in the browser that requested it. */
-  accountLoginCode: { method: 'POST', path: '/account/login/code', res: isSessionReply },
+  accountLoginCode: { method: 'POST', path: '/account/login/code', req: isAccountLoginCodeRequest, res: isSessionReply },
   accountLogout: { method: 'POST', path: '/account/logout' },
   /** Slow keep-alive of a signed-in, visible page: records last-online. Session cookie and CSRF token like logout; 204. */
   accountHeartbeat: { method: 'POST', path: '/account/heartbeat' },
-  accountDeleteLink: { method: 'POST', path: '/account/delete-link', res: isSentReply },
-  accountDelete: { method: 'POST', path: '/account/delete' },
+  accountDeleteLink: { method: 'POST', path: '/account/delete-link', req: isAccountDeleteLinkRequest, res: isSentReply },
+  accountDelete: { method: 'POST', path: '/account/delete', req: isAccountDeleteRequest },
   accountSavesRead: { method: 'GET', path: SAVES, res: isAccountSaveCandidates },
   /** Cheap idle poll of `accountSavesRead`: the query carries the revisions the client holds; equal revisions answer `{ unchanged: true }`. */
   accountSavesPoll: { method: 'GET', path: `${SAVES}/poll`, res: isAccountSavePoll },
-  accountSavesWrite: { method: 'PUT', path: SAVES, res: isAccountSave },
-  accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, res: isAccountSave },
+  accountSavesWrite: { method: 'PUT', path: SAVES, req: isAccountSaveWriteRequest, res: isAccountSave },
+  accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, req: isAccountSelectionRequest, res: isAccountSave },
   adminAccounts: { method: 'GET', path: '/admin/accounts', res: isAdminAccounts },
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },

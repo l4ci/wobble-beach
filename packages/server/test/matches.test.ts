@@ -870,6 +870,10 @@ describe('match tickets: online seats', () => {
     const bad = await check(a, t.id, 'short');
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toEqual({ error: 'invalid-public-id-check' });
+    // 2475: an unknown top-level key next to a valid id is refused the same way.
+    const extra = await r.post(a, routePath(ROUTES.matchPublicId.path, { id: t.id }), { publicId: pb, extra: 1 });
+    expect(extra.statusCode).toBe(400);
+    expect(extra.json()).toEqual({ error: 'invalid-public-id-check' });
     // A local ticket has no other account: its own id is not confirmed for "the other seat".
     const bot = await issue(r, a, fixtureOf('bot-hard-win'));
     expect((await check(a, bot.id, pa)).json()).toEqual({ confirmed: false });

@@ -31,7 +31,7 @@ export function boardEntryRoutes(app:FastifyInstance,deps:DepsOf<'hashSecret','a
     }
   };
   app.get(ROUTES.boardEntryRead.path,options,(req,reply)=>run(req,reply,(proof,device)=>store.read(proof,device)));
-  // Only the guard's fields reach the store: `hidden`, `visibility` or anything else in the body is dropped here. The look keeps only the
+  // Only the guard's fields reach the store: the guard refuses `hidden`, `visibility` or any other unlisted key (#2475). The look keeps only the
   // items the profile owns (#2325 T2), read after the session check and before the store's own transaction, as the save fence does.
   app.put(ROUTES.boardEntryWrite.path,options,(req,reply)=>run(req,reply,(proof,device)=>{
     if(!isBoardEntryWrite(req.body))return null;

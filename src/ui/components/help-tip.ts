@@ -1,6 +1,7 @@
 import { readSafeAreaInsets } from '../dom';
 import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
+import { dismissStack } from '../dismiss-stack';
 
 /** Help tooltip: hover shows it, click/tap keeps it open (touch), Escape/outside click/second click closes it. */
 export interface TipState { open: boolean; sticky: boolean }
@@ -18,20 +19,14 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 }
 
 let seq = 0;
-/** Closes the open tooltip: at most one is open per page (bindTip swallows the click that would otherwise close it as an outside click). */
-let closeActive: (() => boolean) | null = null;
-
-/** Back dismisses a help panel before leaving its screen or closing the surrounding dialog. */
-export function dismissHelpTip(): boolean {
-  return closeActive?.() ?? false;
-}
 
 /**
  * Wires trigger and panel into a help tooltip. `inside` says whether a click target belongs to the tooltip (else outside click). `attach` mounts the panel before opening.
  * `floating`: the panel is fixed over the page (`placeFloating`); on scroll or window resize it is placed again and closes once `place` reports false.
  */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): void {
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): () => boolean {
   let state: TipState = CLOSED;
+  let leaveStack: (() => void) | null = null;
   const unbind = () => {
     document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey, true);
     if (floating) {
@@ -54,8 +49,9 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
     const was = state.open; state = nextTipState(state, e);
     panel.hidden = !state.open; trigger.setAttribute('aria-expanded', String(state.open));
     if (state.open && !was) {
-      if (closeActive && closeActive !== close) closeActive();
-      closeActive = close;
+      // Back dismisses the tip before it leaves the screen or closes the dialog around it. At most one tip is open per page:
+      // this push closes the other (bindTip swallows the click that would otherwise close it as an outside click).
+      leaveStack = dismissStack.push({ kind: 'help-tip', close });
       if (place) place();
       else {
         panel.classList.remove('up');
@@ -67,7 +63,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
         document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove);
         document.addEventListener('animationend', onSettle, true); document.addEventListener('transitionend', onSettle, true);
       }
-    } else if (!state.open && was) { unbind(); if (closeActive === close) closeActive = null; }
+    } else if (!state.open && was) { unbind(); leaveStack?.(); leaveStack = null; }
   }
   function close(): boolean {
     const visible = trigger.isConnected && !trigger.closest('[hidden]');
@@ -80,6 +76,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
   }
   // Enter/Space fire a native `click` on a <button>: no own keydown handler (else it fires twice)
   trigger.addEventListener('click', ev => { ev.stopImmediatePropagation(); send('click'); });
+  return close;
 }
 
 function makePanel(): HTMLDivElement {
@@ -168,7 +165,7 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
  * Until then `aria-description` gives the explanation, so assistive technology knows it without opening.
  * A text getter plus refresh() keeps a language-dependent explanation current before and after the first opening.
  */
-export function mountChipTip(chip: HTMLElement, text: string | (() => string)): { refresh(): void } {
+export function mountChipTip(chip: HTMLElement, text: string | (() => string)): { refresh(): void; close(): void } {
   const panel = makePanel(); panel.classList.add('chiptip');
   let shownText: string | null = null;
   const refresh = () => {
@@ -204,8 +201,8 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
     const c = chip.getBoundingClientRect();
     panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width - 14, c.left + c.width / 2 - (r.left + dx)))}px`);
   };
-  bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
-  return { refresh };
+  const close = bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
+  return { refresh, close: () => { close(); } };
 }
 
 

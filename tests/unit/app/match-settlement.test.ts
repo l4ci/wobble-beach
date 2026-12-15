@@ -38,7 +38,7 @@ function fixture(server?: ServerEconomy) {
   const hour = vi.fn(() => 12), reportSave = vi.fn();
   const economy = economyPortOf({ S, persistence: { saveProfile, saveStatsOf: vi.fn() }, server });
   const booking = createSettlement({ session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy });
-  const afterPlayed = vi.fn();
+  const afterPlayed = vi.fn(), announceUnsaved = vi.fn();
   const settlement = createMatchSettlement({
     session: S, repo, reportSave, settlement: booking, afterPlayed, forfeitFull: () => true,
     // The played seats as profile-service builds them: this device's profile at its side.
@@ -48,8 +48,9 @@ function fixture(server?: ServerEconomy) {
       return base ? [{ p: S.profile!, side, input: { kind: 'game' as const, result: matchResultOf(finished, played), base, full: true } }] : [];
     },
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
+    now: () => Date.now(), announceUnsaved,   // the fake timers drive both clocks
   });
-  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave, afterPlayed };
+  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave, afterPlayed, announceUnsaved };
 }
 
 /** The game's end event of an AFK or departure outcome. */
@@ -598,5 +599,78 @@ describe('retry bounds of an unlimited retry', () => {
     await vi.advanceTimersByTimeAsync(2000);   // one retry tick
     expect(save).toHaveBeenCalledTimes(3);
     expect(announceUnlocks).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('#2511 the retry stops after about 10 minutes and tells the player once', () => {
+  const afk = (id: string): MatchEnd => ({ kind: 'afk', outcome: { kind: 'scored', id, winner: 0, basis: 'points', evidence: { sets: [0, 0], score: [8, 3], setScores: [] } } });
+  const TEN_MINUTES = 10 * 60_000;
+
+  it('AC-1 stops retrying one pending result 10 minutes after its first try', async () => {
+    const { repo, settlement } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES - 1);
+    const tries = save.mock.calls.length;
+    expect(tries).toBeGreaterThan(10);   // it kept trying until the limit
+    await vi.advanceTimersByTimeAsync(60 * 60_000);   // one more hour
+    expect(save).toHaveBeenCalledTimes(tries);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('AC-2 tells the player once at the stop when the result belongs to the current match', async () => {
+    const { S, repo, settlement, announceUnsaved } = fixture();
+    vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    S.match.phase = 'over';
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES - 1);
+    expect(announceUnsaved).not.toHaveBeenCalled();   // AC-3: silent before the stop
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(announceUnsaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-2 never covers a newer match: the message waits for the menu', async () => {
+    const { S, repo, settlement, announceUnsaved } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    S.matchIdentity++; S.match.phase = 'play';   // match B runs when A's retry stops
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES + 60_000);
+    const tries = save.mock.calls.length;
+    expect(announceUnsaved).not.toHaveBeenCalled();
+    S.match.phase = 'menu';   // the player leaves B
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(announceUnsaved).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(announceUnsaved).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledTimes(tries);   // waiting for the menu writes nothing
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a result that lands before the stop says nothing', async () => {
+    const { repo, settlement, announceUnsaved } = fixture();
+    vi.spyOn(repo, 'saveStats').mockResolvedValueOnce({ ok: false, reason: 'local' }).mockResolvedValueOnce({ ok: false, reason: 'local' });
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES * 2);
+    expect(announceUnsaved).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the limit counts from each result\'s own first try', async () => {
+    const { S, repo, settlement, announceUnsaved } = fixture();
+    const save = vi.spyOn(repo, 'saveStats').mockResolvedValue({ ok: false, reason: 'local' });
+    S.match.phase = 'menu';
+    await settlement.end(afk('a:1'));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    S.matchIdentity++;
+    S.stats.other = newProfileStats(); S.profile = { ...S.profile!, id: 'other' }; S.profiles = [S.profile];
+    await settlement.end(afk('b:1'));
+    await vi.advanceTimersByTimeAsync(5 * 60_000 + 30_000);   // A stopped, B still retries
+    expect(announceUnsaved).toHaveBeenCalledTimes(1);
+    const tries = save.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(save.mock.calls.length).toBeGreaterThan(tries);
+    expect(save.mock.calls.slice(tries).every(([id]) => id === 'other')).toBe(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(announceUnsaved).toHaveBeenCalledTimes(2);
   });
 });

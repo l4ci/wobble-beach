@@ -1,6 +1,7 @@
 import { $ } from './dom';
 import { screenMeta, type ScreenId } from '../config/screens';
 import type { ScreenRouter } from './router';
+import { dismissStack } from './dismiss-stack';
 
 /** What Esc does in a view: click the view's Back button (in the pause, the X that resumes) or nothing. */
 export type BackStep = { click: string } | null;
@@ -13,11 +14,11 @@ export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   return click ? { click } : null;   // main menu: nothing; onboarding names its Back per view (ScreenDef.back, #2306)
 }
 
-/** Esc = one level back: runs the step of the visible view. */
+/** Esc = one level back: closes the topmost open layer, else runs the step of the visible view. */
 export function menuBack(d: { router: ScreenRouter; tourDone(): boolean }): void {
-  // An open modal dialog (the weekly event popup) takes Back first: it closes, the screen stays.
-  const id = d.router.visible(), dialog = id ? document.getElementById(id)?.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])') : null;
-  if (dialog) { dialog.dispatchEvent(new Event('dialog-close')); return; }
+  // An open layer above the screen (help tip, modal popup, native dialog) takes Back first: it closes, the screen stays (#2221).
+  if (dismissStack.back()) return;
+  const id = d.router.visible();
   // A screen whose Back depends on its inner view names that button itself, or none (#2306).
   const own = id ? d.router.backOf(id) : null;
   if (own) { const root = document.getElementById(id!); if (root) own(root)?.click(); return; }

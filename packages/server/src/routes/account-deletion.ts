@@ -15,6 +15,9 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'de
  };
  app.post(ROUTES.accountDeleteLink.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);
+  // A missing body stays valid (legacy clients send none); an unlisted key is refused before any mail (#2475).
+  const body=req.body??{};
+  if(!ROUTES.accountDeleteLink.req(body))return reply.code(400).send({error:'invalid-request'});
   if(!deps.deletion||!deps.auth?.mailer)return reply.code(503).send({error:'account-unavailable'});
   // proofOf already authenticated this request; the guard returns that cached session.
   const session=await app.accountGuard.requireSession(req);
@@ -23,15 +26,15 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'de
   const email=await deps.auth.store.issueDeletion(deps.hashSecret(token),proof,proof.now()+policy.loginTtlMs);
   if(!email)return reply.code(401).send({error:'unauthorized'});
   // The language the game showed when the player asked; legacy clients send none and get the fallback language.
-  const lang=requestedMailLang((req.body as {lang?:unknown}|null)?.lang);
+  const lang=requestedMailLang(body.lang);
   try{await deps.auth.mailer.sendLogin(email,`${policy.origin}/#account-delete-token=${encodeURIComponent(token)}`,'delete',undefined,lang);}
   catch{return reply.code(503).send({error:'account-unavailable'});}
   return reply.code(202).send({status:'sent'});
  });
  app.post(ROUTES.accountDelete.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);
-  const body=req.body as {token?:unknown;confirm?:unknown}|null;
-  if(body?.confirm!==true||typeof body.token!=='string'||body.token.length<1||body.token.length>256)return reply.code(400).send({error:'confirmation-required'});
+  const body=req.body;
+  if(!ROUTES.accountDelete.req(body)||body.confirm!==true||typeof body.token!=='string'||body.token.length<1||body.token.length>256)return reply.code(400).send({error:'confirmation-required'});
   app.accountGuard.allowToken(req,body.token);
   if(!deps.deletion)return reply.code(503).send({error:'account-unavailable'});
   try{await deps.store.deletions.delete(proof,deps.hashSecret(body.token),fileDeletionJournal(deps.deletion.journalPath),deps.deletion);}

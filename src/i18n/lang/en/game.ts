@@ -37,6 +37,7 @@ export const enGame = {
   'hud.mouseLocked': 'Mouse captured: move = run, click = jump · Esc releases the mouse',
   'toast.cloudFailing': 'Cloud backup unavailable, saved locally',
   'toast.saveFailed': 'Saving failed',
+  'toast.resultNotSaved': 'Result not saved',
   'boot.error': 'Wobble Beach could not start. Please reload the page. ({detail})',
   'boot.reload': 'Reload',
   /** Rotating loading lines of the spinner; the boot screen in index.html carries the same list (a test keeps both equal). */
