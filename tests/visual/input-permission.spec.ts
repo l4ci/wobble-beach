@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 import { dismissDueFullscreenOffer } from '../support/first-match';
-import { openPlay, readSetupInputChoice, pickSetupInput } from './menu-entry';
+import { openPlay, readSetupInputChoice, setupInputChoice } from './menu-entry';
 import { finishOnboarding } from '../support/onboarding';
 
 const BUILD = '/dist/index.html';
@@ -148,7 +148,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
 
 test.describe('tournament permission', () => {
   test.use({ locale: 'de-DE' });
-  async function openTournament(page: Page, stage: 'setup' | 'pairing' | 'paused') {
+  async function openTournament(page: Page, stage: 'setup' | 'pairing' | 'paused', options: { savedTilt?: boolean } = {}) {
     await page.addInitScript(() => {
       const native = window.matchMedia.bind(window);
       window.matchMedia = query => {
@@ -158,6 +158,11 @@ test.describe('tournament permission', () => {
       };
     });
     await boot(page);
+    if (options.savedTilt) {
+      // A Tilt choice saved before the tournament: granted in onboarding, so every player slot starts with it.
+      await tilt(page).click(); await answer(page, 'granted');
+      await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true');
+    }
     await finishOnboarding(page, 'Tournament input');
     await openPlay(page); await page.locator('.modebtn[data-mode="tournament"]').click();
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
@@ -168,25 +173,24 @@ test.describe('tournament permission', () => {
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-slot-device-0');
   }
-  const selectedDevice = (picker: Locator, name: RegExp) => expect.poll(() => readSetupInputChoice(picker, name)).toMatchObject({ selected: true });
   const tourDevices = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.tourPlayers') ?? '[]').map((p: { device: string }) => p.device));
 
-  // #2439: every tournament match is two people at one device. Setup and pairing still offer Tilt and run the permission
-  // flow, but a granted Tilt shows the tilt-local conflict and Start stays disabled; the paused Settings refuse Tilt.
+  // #2457: every tournament match is two people at one device (#2439), so no tournament picker offers Tilt or asks for
+  // sensor permission. A Tilt saved before stays visible, selected and disabled, so the player sees why Start is disabled.
+  const noTilt = async (picker: Locator) => expect(await setupInputChoice(picker, /Neigung/)).toHaveCount(0);
   for (const stage of ['setup', 'pairing'] as const) {
-    test(`${stage} retains Touch until grant, then blocks the start with the tilt-local conflict @mobile`, async ({ page }) => {
+    test(`${stage} offers no Tilt and asks for no permission @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
-      const chooseTilt = () => pickSetupInput(picker, /Neigung/, { waitForSelection: false });
-      const activeTouch = () => selectedDevice(picker, /Touch/);
-      await chooseTilt();
-      expect(await page.evaluate(() => window.inputPermission.activated)).toBe(true);
-      await activeTouch();
-      await answer(page, 'denied');
-      await activeTouch();
-      await chooseTilt(); await activeTouch();
-      await answer(page, 'granted');
-      await selectedDevice(picker, /Neigung/);
-      await expect.poll(() => tourDevices(page)).toContain('tilt');
+      await expect.poll(() => readSetupInputChoice(picker, /Touch/)).toMatchObject({ selected: true });
+      await noTilt(picker);
+      expect(await page.evaluate(() => window.inputPermission.calls)).toBe(0);
+    });
+
+    test(`${stage} keeps a saved Tilt visible and blocks the start with the tilt-local conflict @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage, { savedTilt: true });
+      // The seeding decides which pairing side holds the player with the saved Tilt, so read both sides there.
+      await expect.poll(() => readSetupInputChoice(stage === 'pairing' ? page.locator('#t-next') : picker, /Neigung/))
+        .toEqual({ selected: true, disabled: true });
       if (stage === 'setup') {
         // Reverse the three seeds so the selected first player plays instead of receiving the bye.
         await page.evaluate(() => { Math.random = () => 0.25; });
@@ -195,34 +199,15 @@ test.describe('tournament permission', () => {
       await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
       await expect(page.locator('#t-input-conflict')).toHaveText(/Neigung/);
       await expect(page.locator('#t-go')).toBeDisabled();
-      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
-      await expect(page.locator('#tiltperm')).toHaveJSProperty('hidden', true);
-    });
-
-    test(`${stage} ignores a grant after a newer choice @mobile`, async ({ page }) => {
-      const picker = await openTournament(page, stage);
-      await pickSetupInput(picker, /Neigung/, { waitForSelection: false });
-      await pickSetupInput(picker, /Touch/);
-      await answer(page, 'granted');
-      await selectedDevice(picker, /Touch/);
-      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
-    });
-
-    test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
-      const picker = await openTournament(page, stage);
-      await pickSetupInput(picker, /Neigung/, { waitForSelection: false });
-      await page.click(stage === 'setup' ? '#t-start' : '#t-go');
-      await answer(page, 'granted');
-      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
-      if (stage === 'setup') await page.click('#t-go');
-      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
+      expect(await page.evaluate(() => window.inputPermission.calls)).toBe(1); // the onboarding grant only
     });
   }
 
-  test('paused Settings refuse Tilt for both sides and ask for no permission @mobile', async ({ page }) => {
+  test('paused Settings offer no Tilt to either side and ask for no permission @mobile', async ({ page }) => {
     const picker = await openTournament(page, 'paused');
-    await expect.poll(() => readSetupInputChoice(picker, /Neigung/)).toMatchObject({ disabled: true, selected: false });
-    await expect.poll(() => readSetupInputChoice(page.locator('#c-settings-dev2'), /Neigung/)).toMatchObject({ disabled: true });
+    await expect.poll(() => readSetupInputChoice(picker, /Touch/)).toMatchObject({ selected: true });
+    await noTilt(picker);
+    await noTilt(page.locator('#c-settings-dev2'));
     expect(await page.evaluate(() => window.inputPermission.calls)).toBe(0);
     await expect.poll(() => tourDevices(page)).not.toContain('tilt');
   });

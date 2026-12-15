@@ -24,8 +24,14 @@ export function gamepadOption(connected: number, selected: boolean): ChipOption<
   return { value: 'gamepad', icon: deviceIcon('gamepad'), label, tip: t('screens.device.gamepad.hint'), disabled: !selected };
 }
 
+/** Two people at one device (local co-op, every tournament match) share no sensor: Tilt is offered only as a saved, disabled choice. */
+export function localCoopDeviceOptions(ctx: Parameters<typeof profileDeviceOptions>[0], selected: Device | null = null): ChipOption<Device>[] {
+  return profileDeviceOptions({ ...ctx, hasTilt: false }, selected);
+}
+
 export function deviceOptions(ctx: DevicePorts & { session: Pick<SessionView, 'devs' | 'mode'> }, _i: number): ChipOption<Device>[] {
-  const opts = profileDeviceOptions({ ...ctx, hasTilt: ctx.hasTilt && ctx.session.mode !== '2p' }, ctx.session.devs[_i]);
+  const shared = ctx.session.mode === '2p' || ctx.session.mode === 'tournament';
+  const opts = (shared ? localCoopDeviceOptions : profileDeviceOptions)(ctx, ctx.session.devs[_i]);
   if (ctx.session.mode === '2p') {
     const env = { ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true };
     for (const option of opts) option.disabled = !canAssignInput(option.value, ctx.session.devs[1 - _i], env);

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
-import { openPlay, pickSetupInput, readSetupInputChoice } from './menu-entry';
+import { openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
 import { finishOnboarding, onboard } from '../support/onboarding';
 
 const BUILD = '/dist/index.html';
@@ -90,11 +90,8 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await expect.poll(() => readSetupInputChoice(picker, /Touch/)).toMatchObject({ selected: true });
       await expect(picker.locator('.chip.on,[role=option][aria-selected=true]')).toHaveCount(1);
       await expect(picker.getByRole('option', { name: /Gamepad/, includeHidden: true }).or(gamepad(picker))).toHaveCount(1);
-      if (hasTilt) {
-        await pickSetupInput(picker, /Neigung|Tilt/);
-        await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
-        await pickSetupInput(picker, /Touch/);
-      }
+      // #2457: a tournament match is two people at one device, so the slot offers no Tilt even with a sensor.
+      await expect(await setupInputChoice(picker, /Neigung|Tilt/)).toHaveCount(0);
     }
     await slots.first().getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();
     await shown(page, '#m-profile'); await page.click('#pf-back'); await shown(page, '#m-tour');
@@ -103,12 +100,8 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await active(left, 1); await active(right, 1);
     await expect(touch(left)).toHaveClass(/\bon\b/); await expect(touch(right)).toHaveClass(/\bon\b/);
     await expect(page.locator('#tour .tilt-sensitivity')).toHaveCount(0);
-    if (hasTilt) {
-      const tilt = left.getByRole('button', { name: /Neigung|Tilt/ });
-      await tilt.tap(); await expect(tilt).toHaveClass(/\bon\b/);
-      await expect(page.locator('#tour .tilt-sensitivity')).toHaveCount(0);
-      await touch(left).tap();
-    }
+    // #2457: the pairing offers no Tilt either.
+    await expect(left.getByRole('button', { name: /Neigung|Tilt/ })).toHaveCount(0);
     await expect(page.locator('#t-go')).toBeEnabled();
     // No pad is connected: the option is listed but cannot be chosen, so no gamepad conflict can arise.
     await expect(gamepad(left)).toBeDisabled(); await expect(gamepad(right)).toBeDisabled();

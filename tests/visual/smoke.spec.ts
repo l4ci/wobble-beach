@@ -648,7 +648,7 @@ for (const available of [true, false]) {
     await page.click('#m-settings-back');
     await openPlay(page);
     await page.click('.modebtn[data-mode="tournament"]');
-    await expect(tiltSlider(page)).toHaveCount(0); // Tilt remains an input option here.
+    await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
     await expect(tiltSlider(page)).toHaveCount(0);
@@ -660,8 +660,8 @@ for (const available of [true, false]) {
     await page.click('#p-settings');
     await shown(page, '#m-settings');
     await expect(tiltSlider(page)).toHaveCount(0);
-    // #2439: a tournament match is two people at one device, so no side can pick tilt and no slider shows.
-    if (available) await expect(page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ })).toBeDisabled();
+    // #2439, #2457: a tournament match is two people at one device, so no side is offered tilt and no slider shows.
+    await expect(page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ })).toHaveCount(0);
     await expect(tiltSlider(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });

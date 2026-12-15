@@ -26,6 +26,6 @@ A three-second startup hint explains controls. In a new player's first match (th
 
 ## Tilt controls
 
-On tilt-capable devices, sensitivity is adjustable only in Settings, from 1 to 10. Welcome, match setup, tournament setup and bracket still offer Tilt without a slider. Higher values need less tilt; default 5 preserves the previous feel. Sensitivity applies to all local profiles, survives reloads and takes effect when changed during Pause.
+On tilt-capable devices, sensitivity is adjustable only in Settings, from 1 to 10. Welcome and match setup still offer Tilt without a slider. Tournament setup, bracket and local two-player pickers do not offer it, because two people share one device; a Tilt saved before stays visible but disabled, and Start stays disabled until someone picks another input. Higher values need less tilt; default 5 preserves the previous feel. Sensitivity applies to all local profiles, survives reloads and takes effect when changed during Pause.
 
 "Recenter tilt" appears only in Settings, also accessible during matches through the top-right gear. It makes the current holding angle neutral. Label, explanation and confirmation follow the selected language; without sensor permission, recentering is disabled.

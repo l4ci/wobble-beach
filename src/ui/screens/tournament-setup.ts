@@ -20,7 +20,7 @@ import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { PRIZE_MIN_POINTS, endsSetsEarly, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
-import { tourDeviceOptions } from '../tournament-devices';
+import { localCoopDeviceOptions } from '../components/device-options';
 import { deviceSelectionChips } from '../components/input-selection';
 import { dropdown } from '../components/dropdown';
 import { closeButton } from '../components/close-button';
@@ -109,11 +109,9 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   const rules = mountModalPopup({ pop, host: el, opener: $('t-rules-edit'), closeButton: $('t-rules-close') });
   $('t-rules-edit').addEventListener('click', () => { rules.open(); });
   const saveAndRender = (): void => { ctx.actions.saveSettings(); renderTourSetup(); };
-  let renderVersion = 0;
   /** Picks and profile changes rebuild the controls; keep keyboard/pad focus on the same control. */
   function renderTourSetup(): void { keepControlFocus(el, drawTourSetup); }
   function drawTourSetup(): void {
-    renderVersion++;
     const n = tour.players.length;
     if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
@@ -141,7 +139,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
       const p = ctx.query.profileById(pl.profileId);
       if (!pl.device || pl.device === 'auto') pl.device = effectiveDevice(ctx.query.inputSelection(pl.profileId)[0], ctx.query.tiltDenied);
       const selected = effectiveDevice(pl.device, ctx.query.tiltDenied);
-      const devOpts = tourDeviceOptions(ctx, selected);
+      const devOpts = localCoopDeviceOptions(ctx, selected);
       const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '', icon: { id: 'mark:dice' as const, registry: marks }, title: t('menu.tsetup.colorsRandom') }]
         : poolOf(pl).map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
@@ -160,18 +158,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
             deviceSelectionChips(picker, ctx, devOpts, selected, pickDevice, () => !el.hidden && tour.players[i] === pl);
             return;
           }
-          dropdown(picker, devOpts, selected, value => {
-            if (value !== 'tilt') { pickDevice(value); return; }
-            // Request inside the gesture, then restore the committed value while permission is pending.
-            try {
-              const request = ctx.actions.requestTilt();
-              renderTourSetup();
-              const version = renderVersion;
-              void Promise.resolve(request).then(ok => {
-                if (ok && !el.hidden && renderVersion === version && tour.players[i] === pl) pickDevice(value);
-              }).catch(() => {});
-            } catch { renderTourSetup(); }
-          }, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input') });
+          dropdown(picker, devOpts, selected, pickDevice, { ariaLabel: t('menu.playerN', { n: i + 1 }) + ': ' + t('screens.common.input') });
           picker.querySelectorAll<HTMLElement>('[role=option]').forEach((row, index) => { if (devOpts[index].tip) row.title = devOpts[index].tip; });
         },
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); } : null
