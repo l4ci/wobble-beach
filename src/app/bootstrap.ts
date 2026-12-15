@@ -4,6 +4,7 @@ import { DIFF } from '../config/difficulty';
 import * as G from '../game/session';
 import { startLoop } from '../game/loop';
 import { onlineView } from '../game/online-match';
+import { isOnlinePaused } from '../game/match-rules';
 import { applySettings } from '../game/settings-store';
 import { newPlayerStats } from '../tournament/model';
 import { view, resize } from '../render/view';
@@ -60,7 +61,7 @@ export async function boot(wireApp: (core: AppCore) => Wired, makeCore: () => Pr
 
 async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Promise<AppCore>): Promise<void> {
   const core = await makeCore(), host = core.host;
-  const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } = host;
+  const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions, menuReady } = host;
   const { collectSettings, saveProfile } = core.persistence;
   const { applyProfileToPlayer1, refreshProfileButton } = core.profiles;
   const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
@@ -122,7 +123,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     () => {
       const phase = onlineView(S).phase;
       if (!S.replayPlayer && S.mode === 'online' && phase !== 'idle') {
-        return phase === 'paused-local' || phase === 'paused-remote' || phase === 'ended' ? 'resting' : 'display';
+        return isOnlinePaused(phase) || phase === 'ended' ? 'resting' : 'display';
       }
       return S.match.phase === 'paused' || S.match.phase === 'over' ? 'resting' : S.match.phase === 'menu' ? 'menu' : 'display';
     });
@@ -134,7 +135,6 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   onAccountCollectionChange(async reason => {
     if (reason !== 'incoming') { replaceQuestCollection(); prepareCollectionReload(); location.reload(); return false; }
-    const menuReady = (): boolean => S.match.phase === 'menu' && S.tour.stage !== 'running';
     if (!accountCloud || !menuReady()) return false;
     const { scope, epoch } = accountCloud.view;
     const profiles = await repo.loadProfiles();

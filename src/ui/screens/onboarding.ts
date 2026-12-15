@@ -88,8 +88,6 @@ export interface OnboardingHandle extends ScreenHandle {
   readonly previewColor: ColorName | null;
   /** The visible view inside the card; the attract match runs behind the start and login views (#1240). */
   readonly view: OnboardView;
-  /** Tilt was denied: a draft with "tilt" becomes touch. */
-  demoteTilt(): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -319,5 +317,5 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     screenToast(t('screens.onboard.toast', { name: profile.name }), $('m-step1'));   // closes on the next screen (#2160)
   });
   applyI18n(el);
-  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, get view() { return view; }, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, get view() { return view; } };
 }

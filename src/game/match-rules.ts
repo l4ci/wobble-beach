@@ -103,3 +103,5 @@ export function resetMatchHud(app: AppState): void {
 
 /** A match is on: playing, or held by a pause or a lost link. */
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
+/** An online pause holds the match, asked by this side or the other. A reconnect is no pause. */
+export const isOnlinePaused = (p: OnlinePhase): boolean => p === 'paused-local' || p === 'paused-remote';
