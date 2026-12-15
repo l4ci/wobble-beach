@@ -342,6 +342,16 @@ const wardrobeShowcases: LibraryCase[] = [
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
   },
+  {
+    ...invMeta, ...decl('wardrobe-season-no-sets'), title: 'Wardrobe · Valentine · season without sets',
+    description: `A season without sets (#2491 AC-3) shows its countdown and single items only: no Sets or Items heading and no empty set section. ${NOTE}`,
+    expectations: [
+      { state: 'valentine-tab', selector: '#inv-cats [data-chip="seasonal:valentine"].on' },
+      { state: 'no-set-section', selector: '#inv-grid > .inv-countdown[data-season="valentine"] + .inv-tile', absent: '#inv-season-sets, #inv-season-items, #inv-grid > h2, #inv-grid .inv-set' },
+      { state: 'season-items', selector: '#inv-grid .inv-tile [data-part="heartantennae"]' },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['valentine'], tab: 'seasonal:valentine' }),
+  },
 ];
 async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, withHome = false, live?: { mode: 'live' | 'offline'; busy?: boolean; xp?: number }): Promise<void> {
   const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), ...options })]);

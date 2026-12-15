@@ -595,7 +595,7 @@ export const ctxScreens = {
   'screens.shop.owned': 'Badge on a shop card the player already owns. Max ~14 characters.',
   'screens.shop.notOwned': 'Screen-reader state of one part of a cosmetic set the player does not own yet, read after the part name ("Santa hat: Not owned"). Counterpart of screens.shop.owned.',
   'screens.shop.new': 'Shop tab that lists the items of the newest game version (a showcase of what is new). Max ~16 characters.',
-  'screens.shop.sets': 'Shop tab for cosmetic sets: items that belong together (hat, beard, outfit) sold as one discounted offer. Not the volleyball set. Max ~16 characters.',
+  'screens.shop.sets': 'Shop and wardrobe tab for cosmetic sets: items that belong together (hat, beard, outfit) sold as one discounted offer. Also the heading above a season\'s sets in a wardrobe season tab. Not the volleyball set. Max ~16 characters.',
   'screens.shop.setPrice': 'Screen-reader text of a set price: {price} is the discounted set price, {full} the struck-through sum of the single prices, both already formatted as "N Gold".',
   'screens.shop.setSave': 'Saving of a cosmetic set in the shop buy bar and its screen-reader line: buying the set costs this much less than buying its missing parts alone. {gold} is already formatted as "N Gold". Max ~22 characters.',
   'screens.shop.setItems': 'Accessible name of the list of a set\'s parts (each with its single price) in the shop buy bar. Max ~20 characters.',

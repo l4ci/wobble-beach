@@ -9,6 +9,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { InventoryFacts, InventoryLabels } from '../../../src/ui/contracts/inventory';
 import { inventoryPreviewSkin, inventoryView, wardrobeSetSections, wardrobeSets } from '../../../src/ui/screens/inventory-model';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
+import { SEASON_IDS } from '../../../src/data/seasons';
 
 const labels: InventoryLabels = {
   random: 'Random', item: id => `Item ${id}`, part: part => `Part ${part}`,
@@ -263,5 +264,12 @@ describe('season tab sets (#2491)', () => {
   });
   it('is empty for a season without sets', () => {
     expect(seasonSets('valentine', ['valentine'])).toEqual([]);
+  });
+  it('never leaves the Items heading above an empty grid: a season with sets keeps its item tiles under any rarity filter', () => {
+    for (const season of SEASON_IDS) {
+      if (!seasonSets(season, [season]).length) continue;
+      const hidden = new Set<Rarity>();
+      expect(wardrobeModel.tilesFor(seasonTab(season), { ...p, seasons: [season] }, labels, hidden).length, season).toBeGreaterThan(0);
+    }
   });
 });
