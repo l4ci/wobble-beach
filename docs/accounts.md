@@ -77,6 +77,8 @@ All rows below previously used the strict 60/minute session bucket. `read` means
 | `PUT /account/replays/:id`, `DELETE /account/replays/:id` | strict | — |
 | `POST /account/friends/requests`, `/account/friends/requests/:publicId/accept`, `/account/friends/requests/:publicId/decline` | strict | `f:c` 30/min, 300/hour |
 | `DELETE /account/friends/requests/:publicId`, `/account/friends/:publicId`; `PUT /account/friends/settings` | strict | `f:c` 30/min, 300/hour |
+| `POST /account/presence/pass` | strict | existing `p:p` 10/min, 300/hour |
+| `PUT /account/presence/settings` | strict | existing `p:s` 10/min, 120/hour |
 | `POST /account/matches/tickets`, `/account/matches/ranked`, `/account/matches/tickets/:id/join` | strict | `m:ij` 10/min, 120/hour |
 | `POST /account/matches/tickets/:id/checkpoint` | strict | `m:c` 120/min, 7200/hour |
 | `POST /account/matches/tickets/:id/result` | strict | `m:s` 6/min, 60/hour |

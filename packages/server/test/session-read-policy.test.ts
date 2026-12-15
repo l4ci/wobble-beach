@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { FastifyInstance, HTTPMethods } from 'fastify';
+import type { FastifyInstance, FastifyServerOptions, HTTPMethods } from 'fastify';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { ROUTES, previousSavePath } from '@wobble/shared';
@@ -12,8 +12,8 @@ import { testApp, testHash } from './test-app';
 const registered = vi.hoisted(() => [] as { method: HTTPMethods; url: string }[]);
 vi.mock('fastify', async importOriginal => {
   const real = await importOriginal<typeof import('fastify')>();
-  return { ...real, default: (...args: Parameters<typeof real.default>) => {
-    const app = real.default(...args);
+  return { ...real, default: (options?: FastifyServerOptions) => {
+    const app = real.default(options);
     app.addHook('onRoute', route => {
       for (const method of Array.isArray(route.method) ? route.method : [route.method]) registered.push({ method, url: route.url });
     });
@@ -54,8 +54,10 @@ function readPassivePolicy(): ReadonlySet<string> {
   return new Function('ROUTES', 'previousSavePath', `${code}\nreturn passiveRoutes;`)(ROUTES, previousSavePath) as ReadonlySet<string>;
 }
 const passiveRoutes = readPassivePolicy();
+const presenceWrites = ['POST /account/presence/pass', 'PUT /account/presence/settings'];
 it('pins the exact passive method + route patterns, so adding a write fails', () => {
   expect([...passiveRoutes].sort()).toEqual(expectedPassive);
+  expect(presenceWrites.filter(route => passiveRoutes.has(route))).toEqual([]);
 });
 
 const apps: FastifyInstance[] = [];
@@ -95,5 +97,6 @@ it('every registered cookie-authenticated route outside the allowlist spends the
     expect((await app.inject({ url: '/account', headers })).statusCode, 'strict refusal leaves the read allowance intact').toBe(200);
   }
   expect(checked.length).toBeGreaterThan(0);
+  expect(checked).toEqual(expect.arrayContaining(presenceWrites));
   console.info('2529 registered strict cookie routes', JSON.stringify(checked));
 });
