@@ -139,7 +139,7 @@ describe('wardrobeSetSections (#1734)', () => {
 
 it('wardrobe sets require the owned colour and ball to be worn, with Random off', () => {
   const p = { skin: { id: 'bumps', parts: ['carrotnose', 'charcoaleyes', 'bobblebeanie'] }, inventory: ['carrotnose', 'charcoaleyes', 'bobblebeanie', 'color:Schneemann', 'ball:snowball'], color: 'Schneemann' as const, ball: 'ball:snowball' as const };
-  const worn = (profile: Parameters<typeof wardrobeSets>[0]) => wardrobeSets(profile, COSMETIC_SETS).find(s => s.id === 'snowman')?.worn;
+  const worn = (profile: Parameters<typeof wardrobeSets>[0]) => wardrobeSets(profile, COSMETIC_SETS, ['winter']).find(s => s.id === 'snowman')?.worn;
   expect(worn(p)).toBe(true);
   expect(worn({ ...p, color: 'Blau' })).toBe(false);
   expect(worn({ ...p, ball: 'ball:logo' })).toBe(false);
@@ -148,7 +148,7 @@ it('wardrobe sets require the owned colour and ball to be worn, with Random off'
   expect(worn({ ...p, ballRandom: true })).toBe(false);
   expect(worn({ ...p, skin: { id: 'bumps', parts: [] }, inventory: ['color:Schneemann'] })).toBe(false);
   for (const missing of p.inventory) {
-    expect(wardrobeSets({ ...p, inventory: p.inventory.filter(id => id !== missing) }, COSMETIC_SETS).find(set => set.id === 'snowman'), `missing ${missing}`).toMatchObject({ complete: false, worn: false });
+    expect(wardrobeSets({ ...p, inventory: p.inventory.filter(id => id !== missing) }, COSMETIC_SETS, ['winter']).find(set => set.id === 'snowman'), `missing ${missing}`).toMatchObject({ complete: false, worn: false });
   }
 });
 
@@ -201,14 +201,17 @@ it('formats a season countdown as days plus clock, with a zero floor (#2296)', (
 });
 
 
-it('seasonal set visibility follows season availability or ownership of any member (#2296 relay2)', () => {
+it('shows a seasonal set in season, else only when every part is owned (#2344)', () => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
   const p = profile();
+  const some = { ...p, inventory: [...p.inventory, 'santabeard'] };
   expect(wardrobeSets(p, [santa], ['winter'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
+  expect(wardrobeSets(some, [santa], ['winter'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
+  expect(wardrobeSets(some, [santa], ['winter'])[0].price).toBeGreaterThan(0);
   expect(wardrobeSets(p, [santa], [])).toEqual([]);
-  expect(wardrobeSets({ ...p, inventory: [...p.inventory, 'santabeard'] }, [santa], [])).toMatchObject([
-    { id: 'santa', complete: false, offered: false, parts: expect.arrayContaining([expect.objectContaining({ id: 'santabeard', owned: true })]) },
-  ]);
+  expect(wardrobeSets(some, [santa], [])).toEqual([]);
+  expect(wardrobeModel.tilesFor('mouth', some, labels).some(tile => tile.id === 'santabeard' && tile.owned)).toBe(true);
+  expect(wardrobeSets({ ...p, inventory: [...p.inventory, ...santa.items] }, [santa], [])).toMatchObject([{ id: 'santa', complete: true }]);
 });
 
 
