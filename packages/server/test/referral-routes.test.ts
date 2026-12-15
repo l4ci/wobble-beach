@@ -92,7 +92,11 @@ describe('1703 PUT /v4/referral/pending', () => {
     const f = await fixture(), a = await f.inviter(), b = await f.login('second@example.com', 'second-device');
     const codeB = (await f.read(b.headers)).json().code as string;
     const guest = await f.store.createDevice(hash('guest'));
-    expect((await f.pending('guest', { code: a.code, at: 0 })).statusCode).toBe(204);
+    // 2475: a client cannot date the code; a body with its own `at` is refused and stores nothing.
+    const dated = await f.pending('guest', { code: a.code, at: 0 });
+    expect(dated.statusCode).toBe(400); expect(dated.json()).toEqual({ error: 'invalid-referral' });
+    expect(f.store.referrals.pending(guest)).toBeNull();
+    expect((await f.pending('guest', { code: a.code })).statusCode).toBe(204);
     f.advance(30 * DAY);
     expect((await f.pending('guest', { code: codeB })).statusCode).toBe(204);
     expect(f.store.referrals.pending(guest)).toEqual({ code: codeB, at: f.now() });
@@ -109,7 +113,7 @@ describe('1703 PUT /v4/referral/pending', () => {
     expect((await f.pending(null, { code: a.code })).statusCode).toBe(401);
     expect((await f.pending('nobody', { code: a.code })).statusCode).toBe(401);
     await f.store.createDevice(hash('guest'));
-    for (const body of [{}, { code: 'abc' }, { code: lettered.toLowerCase() }, { code: 'O0000000' }, { code: 12345678 }]) {
+    for (const body of [{}, { code: 'abc' }, { code: lettered.toLowerCase() }, { code: 'O0000000' }, { code: 12345678 }, { code: a.code, extra: 1 }]) {
       const r = await f.pending('guest', body); expect(r.statusCode, JSON.stringify(body)).toBe(400); expect(r.json()).toEqual({ error: 'invalid-referral' });
     }
     for (const code of [a.code, lettered]) { await f.store.createDevice(hash(`guest-${code}`)); expect((await f.pending(`guest-${code}`, { code })).statusCode, code).toBe(204); }

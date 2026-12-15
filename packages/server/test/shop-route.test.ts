@@ -83,9 +83,10 @@ describe('shop purchase route', () => {
     expect((await r.store.ledger.entries(a.id)).filter(e => e.source === 'purchase')).toEqual([]);
   });
 
+  // The field rules are tested on the guard (tests/unit/shared/shop-wire.test.ts); here only that the route refuses what it refuses.
   it('refuses malformed requests', async () => {
     const r = await setup(), a = await r.account('shop-shape');
-    for (const bad of [{}, body({ quoteVersion: '1' }), body({ requestId: '' }), body({ requestId: 'x'.repeat(65) }), body({ itemId: 'a b' }), body({ profileId: 'p/1' }), body({ extra: 1 })]) {
+    for (const bad of [{}, body({ quoteVersion: '1' }), body({ extra: 1 })]) {
       const res = await r.post(a, bad);
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'invalid-purchase' }]);
     }
@@ -152,7 +153,7 @@ describe('shop set purchase route', () => {
 
   it('refuses malformed requests', async () => {
     const r = await setup(true, {}, WINTER), a = await r.account('set-shape');
-    for (const bad of [{}, setBody({ quoteVersion: '1' }), setBody({ requestId: 'a/b' }), setBody({ setId: 'Santa' }), setBody({ setId: 'x'.repeat(33) }), body(), setBody({ extra: 1 })]) {
+    for (const bad of [{}, setBody({ setId: 'Santa' }), body(), setBody({ extra: 1 })]) {
       const res = await r.postSet(a, bad);
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'invalid-purchase' }]);
     }

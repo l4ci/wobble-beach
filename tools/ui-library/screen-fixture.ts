@@ -78,11 +78,11 @@ export const demoStats = (gold: number, xp = 1450): ProfileStats => ({
 
 export { adminPorts };
 
-/** All four economy ports, as production wires them; `offline` defaults to the active profile's `offline` mode (the toolbar's fallback). */
+/** All economy ports, as production wires them; `offline` defaults to the active profile's `offline` mode (the toolbar's fallback). */
 export function economyPorts(session: Pick<SessionView, 'profile'>, ports: Partial<EconomyPorts> = {}): Required<EconomyPorts> {
   const mode = ports.mode ?? ((): 'local' => 'local');
   return {
-    shown: ports.shown ?? (() => null), mode, busy: ports.busy ?? (() => false),
+    shown: ports.shown ?? (() => null), mode, busy: ports.busy ?? (() => false), unconfirmed: ports.unconfirmed ?? (() => false),
     offline: ports.offline ?? (() => { const p = session.profile; return !!p && mode(p.id) === 'offline'; }),
   };
 }

@@ -2,10 +2,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { ScreenRouter } from '../../../src/ui/router';
 import { stubDocument } from './fake-dom';
+import { dismissStack } from '../../../src/ui/dismiss-stack';
 
-afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); while (dismissStack.back()); });
 
-function setup() {
+function setup(back?: () => void) {
   const doc = { activeElement: null as unknown, getElementById: (id: string): unknown => nodes[id] ?? null };
   const bounds = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
   const element = (id: string, left: number, top: number) => ({ id, tagName: 'BUTTON', disabled: false,
@@ -22,7 +23,7 @@ function setup() {
   let keyboardMode = false;
   const menuState = { hidden: false };
   const menu = { classList: { contains: (c: string) => c === 'hidden' ? menuState.hidden : keyboardMode, add() { keyboardMode = true; }, remove() { keyboardMode = false; } } } as unknown as HTMLElement;
-  return { menuState, menu, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router) };
+  return { menuState, menu, primary, tile, gear, view, router, nodes, keyboard: createMenuKeyboard(menu, router, back) };
 }
 
 it('pad directions share spatial navigation and show the ring until pointer input', () => {
@@ -272,4 +273,39 @@ it('still moves a focus that stayed where it was when the refocus was scheduled'
   t.keyboard.kbRefocus();
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.primary);
+});
+
+it('pad Back closes the top dismiss layer first and goes back only without one (#2221)', () => {
+  vi.useFakeTimers();
+  const back = vi.fn(), t = setup(back), popup = vi.fn(() => true), tip = vi.fn(() => true);
+  dismissStack.push({ close: popup });
+  dismissStack.push({ close: tip });
+  t.keyboard.menuAction('back');
+  expect(tip).toHaveBeenCalledTimes(1);
+  expect(popup).not.toHaveBeenCalled();
+  expect(back).not.toHaveBeenCalled();
+  t.keyboard.menuAction('back');
+  expect(popup).toHaveBeenCalledTimes(1);
+  expect(back).not.toHaveBeenCalled();
+  t.keyboard.menuAction('back');
+  expect(back).toHaveBeenCalledTimes(1);
+});
+
+it('pad Start closes the top dismiss layer; without one it goes back only from the pause list (#2221)', () => {
+  vi.useFakeTimers();
+  const back = vi.fn(), t = setup(back), popup = vi.fn(() => true);
+  dismissStack.push({ close: popup });
+  t.keyboard.menuAction('pause');
+  expect(popup).toHaveBeenCalledTimes(1);
+  t.keyboard.menuAction('pause');   // m-step1 is not the pause list: nothing
+  expect(back).not.toHaveBeenCalled();
+});
+
+it('a layer that closed nothing visible passes pad Back on to the screen (#2221)', () => {
+  vi.useFakeTimers();
+  const back = vi.fn(), t = setup(back), gone = vi.fn(() => false);
+  dismissStack.push({ close: gone });
+  t.keyboard.menuAction('back');
+  expect(gone).toHaveBeenCalledTimes(1);
+  expect(back).toHaveBeenCalledTimes(1);
 });

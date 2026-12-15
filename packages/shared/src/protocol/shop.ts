@@ -1,3 +1,6 @@
+import { exact, int, list, obj, pattern, wireId, type Check } from './check';
+import { isItemId } from './match';
+
 /**
  * Shop purchases on the server (#1344): the client names the item, the catalogue version its price came from and a request id
  * of its own; the server prices the item from its catalogue and books the purchase once per request id in the shadow ledger.
@@ -22,19 +25,13 @@ export type ShopPurchaseRefusal =
 /** Body limit of the purchase route: four short fields. */
 export const SHOP_PURCHASE_BODY_LIMIT = 1024;
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const PROFILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** An item id: letters (any script, colours are German), digits, `_`, `:`, `-`; at most 48 characters. */
-const ITEM_ID = /^[\p{L}\p{N}][\p{L}\p{N}_:-]{0,47}$/u;
-const str = (v: unknown, re: RegExp): v is string => typeof v === 'string' && re.test(v);
+const quoteVersion = int(0, 1_000_000);
+/** Price and gold of a reply: a positive integer, no upper bound. */
+const amount = int(1, Infinity);
 
-export const isShopPurchaseRequest = (v: unknown): v is ShopPurchaseRequest =>
-  isObj(v) && Object.keys(v).length === 4 && str(v.profileId, PROFILE_ID) && str(v.itemId, ITEM_ID) && str(v.requestId, REQUEST_ID)
-  && typeof v.quoteVersion === 'number' && Number.isInteger(v.quoteVersion) && v.quoteVersion >= 0 && v.quoteVersion <= 1_000_000;
+export const isShopPurchaseRequest: Check<ShopPurchaseRequest> = exact<ShopPurchaseRequest>({ profileId: wireId, itemId: isItemId, quoteVersion, requestId: wireId });
 
-export const isShopPurchaseReply = (v: unknown): v is ShopPurchaseReply =>
-  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.itemId, ITEM_ID) && typeof v.price === 'number' && Number.isInteger(v.price) && v.price > 0;
+export const isShopPurchaseReply: Check<ShopPurchaseReply> = obj<ShopPurchaseReply>({ requestId: wireId, profileId: wireId, itemId: isItemId, price: amount });
 
 /**
  * A set purchase (#1511): the client names the set instead of an item; the server prices the set's missing parts with the set
@@ -51,16 +48,13 @@ export interface ShopSetPurchaseRequest {
 /** A booked set purchase: the parts it added and the set price it charged; also the answer to every repeat of its request id. */
 export interface ShopSetPurchaseReply { requestId: string; profileId: string; setId: string; items: string[]; price: number }
 
-const SET_ID = /^[a-z0-9_-]{1,32}$/;
+const setId = pattern(/^[a-z0-9_-]{1,32}$/);
+const someItems: Check<string[]> = (v): v is string[] => list(isItemId)(v) && v.length > 0;
 
-export const isShopSetPurchaseRequest = (v: unknown): v is ShopSetPurchaseRequest =>
-  isObj(v) && Object.keys(v).length === 4 && str(v.profileId, PROFILE_ID) && str(v.setId, SET_ID) && str(v.requestId, REQUEST_ID)
-  && typeof v.quoteVersion === 'number' && Number.isInteger(v.quoteVersion) && v.quoteVersion >= 0 && v.quoteVersion <= 1_000_000;
+export const isShopSetPurchaseRequest: Check<ShopSetPurchaseRequest> = exact<ShopSetPurchaseRequest>({ profileId: wireId, setId, quoteVersion, requestId: wireId });
 
-export const isShopSetPurchaseReply = (v: unknown): v is ShopSetPurchaseReply =>
-  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.setId, SET_ID)
-  && Array.isArray(v.items) && v.items.length > 0 && v.items.every(i => str(i, ITEM_ID))
-  && typeof v.price === 'number' && Number.isInteger(v.price) && v.price > 0;
+export const isShopSetPurchaseReply: Check<ShopSetPurchaseReply> =
+  obj<ShopSetPurchaseReply>({ requestId: wireId, profileId: wireId, setId, items: someItems, price: amount });
 
 /**
  * An achievement claim (#1409): one tier of one achievement, booked in the shadow ledger with the gold of the shared tier table
@@ -81,15 +75,13 @@ export interface AchievementClaimReply { requestId: string; profileId: string; i
 /** Body limit of the claim route: four short fields. */
 export const ACHIEVEMENT_CLAIM_BODY_LIMIT = 1024;
 
-const ACH_ID = /^[a-z0-9]{1,32}$/;
-const tierOk = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 100;
+const achId = pattern(/^[a-z0-9]{1,32}$/);
+const tier = int(1, 100);
 
-export const isAchievementClaimRequest = (v: unknown): v is AchievementClaimRequest =>
-  isObj(v) && Object.keys(v).length === 4 && str(v.profileId, PROFILE_ID) && str(v.id, ACH_ID) && tierOk(v.tier) && str(v.requestId, REQUEST_ID);
+export const isAchievementClaimRequest: Check<AchievementClaimRequest> = exact<AchievementClaimRequest>({ profileId: wireId, id: achId, tier, requestId: wireId });
 
-export const isAchievementClaimReply = (v: unknown): v is AchievementClaimReply =>
-  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.id, ACH_ID) && tierOk(v.tier)
-  && typeof v.gold === 'number' && Number.isInteger(v.gold) && v.gold > 0;
+export const isAchievementClaimReply: Check<AchievementClaimReply> =
+  obj<AchievementClaimReply>({ requestId: wireId, profileId: wireId, id: achId, tier, gold: amount });
 
 /**
  * A quest claim (#1408 AC-5): the gold of one finished quest of the current daily or weekly period, booked in the shadow ledger
@@ -108,11 +100,8 @@ export interface QuestClaimReply { requestId: string; profileId: string; questId
 /** Body limit of the quest claim route: three short fields. */
 export const QUEST_CLAIM_BODY_LIMIT = 1024;
 
-const QUEST_ID = /^[A-Za-z0-9_-]{1,64}:(?:daily|weekly):\d{4}-\d{2}-\d{2}:[A-Z]$/;
+const questId = pattern(/^[A-Za-z0-9_-]{1,64}:(?:daily|weekly):\d{4}-\d{2}-\d{2}:[A-Z]$/);
 
-export const isQuestClaimRequest = (v: unknown): v is QuestClaimRequest =>
-  isObj(v) && Object.keys(v).length === 3 && str(v.profileId, PROFILE_ID) && str(v.questId, QUEST_ID) && str(v.requestId, REQUEST_ID);
+export const isQuestClaimRequest: Check<QuestClaimRequest> = exact<QuestClaimRequest>({ profileId: wireId, questId, requestId: wireId });
 
-export const isQuestClaimReply = (v: unknown): v is QuestClaimReply =>
-  isObj(v) && str(v.requestId, REQUEST_ID) && str(v.profileId, PROFILE_ID) && str(v.questId, QUEST_ID)
-  && typeof v.gold === 'number' && Number.isInteger(v.gold) && v.gold > 0;
+export const isQuestClaimReply: Check<QuestClaimReply> = obj<QuestClaimReply>({ requestId: wireId, profileId: wireId, questId, gold: amount });

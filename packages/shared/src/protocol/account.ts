@@ -1,3 +1,4 @@
+import { exact, opt, unchecked, type Check } from './check';
 import type { SyncDoc } from './sync';
 
 /** Atomic, input-free account save. Client timestamps never decide account conflicts. */
@@ -75,3 +76,26 @@ export function normalizeLoginCode(raw: string): string | null {
 }
 /** `POST /account/login` and `/account/delete-link` (202). */
 export const isSentReply = (v: unknown): v is { status: 'sent' } => obj(v) && v.status === 'sent';
+
+/*
+ * Request bodies of the account routes (#2475): only the keys, the routes check the values themselves and keep their own 400
+ * replies. A body with an unlisted top-level key is refused before any side effect.
+ */
+/** `POST /account/login`. */
+export const isAccountLoginRequest: Check<{ email: unknown; lang?: unknown }> = exact({ email: unchecked(), lang: opt(unchecked()) });
+/** `POST /account/confirm`. */
+export const isAccountConfirmRequest: Check<{ token: unknown }> = exact({ token: unchecked() });
+/** `POST /account/login/code`. */
+export const isAccountLoginCodeRequest: Check<{ code: unknown }> = exact({ code: unchecked() });
+/** `POST /account/delete-link`; the route reads a missing body as `{}`. */
+export const isAccountDeleteLinkRequest: Check<{ lang?: unknown }> = exact({ lang: opt(unchecked()) });
+/** `POST /account/delete`. */
+export const isAccountDeleteRequest: Check<{ token: unknown; confirm: unknown }> = exact({ token: unchecked(), confirm: unchecked() });
+/** `PUT` of the account save. */
+export const isAccountSaveWriteRequest: Check<{ collection: unknown; revision: unknown }> = exact({ collection: unchecked(), revision: unchecked() });
+/**
+ * `POST` of the save choice. `localBackups`: released client v0.13.0 sends it; the server takes the key and ignores its value,
+ * so that client keeps working.
+ */
+export const isAccountSelectionRequest: Check<{ local: unknown; accountRevision: unknown; deviceRevision: unknown; choice: unknown; localBackups?: unknown }> =
+  exact({ local: unchecked(), accountRevision: unchecked(), deviceRevision: unchecked(), choice: unchecked(), localBackups: opt(unchecked()) });

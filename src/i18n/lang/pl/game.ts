@@ -37,6 +37,7 @@ export const plGame = {
   'hud.mouseLocked': "Mysz przechwycona: ruch = bieg, kliknięcie = skok · Esc uwalnia kursor",
   'toast.cloudFailing': "Chmura niedostępna, zapisano lokalnie",
   'toast.saveFailed': "Błąd zapisu",
+  'toast.resultNotSaved': "Wynik nie został zapisany",
   'boot.error': "Nie udało się uruchomić Wobble Beach. Odśwież stronę. ({detail})",
   'boot.reload': 'Odśwież',
   /** Rotating loading lines of the spinner; the boot screen in index.html carries the same list (a test keeps both equal). */

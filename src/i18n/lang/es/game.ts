@@ -37,6 +37,7 @@ export const esGame = {
   'hud.mouseLocked': 'Ratón capturado: mover = correr, clic = saltar · Esc libera el ratón',
   'toast.cloudFailing': 'Copia en la nube no disponible; guardado en el dispositivo',
   'toast.saveFailed': 'No se ha podido guardar',
+  'toast.resultNotSaved': 'Resultado no guardado',
   'boot.error': 'Wobble Beach no ha podido iniciarse. Recarga la página. ({detail})',
   'boot.reload': 'Recargar',
   'loading.messages': ['Inflando el balón…', 'Rastrillando la arena…', 'Tensando la red…', 'Repartiendo crema solar…', 'Espantando las gaviotas…', 'Extendiendo las toallas…', 'Practicando el saque…', 'Contando las olas…', 'Abriendo la sombrilla…', 'Buscando al heladero…', 'Enterrando los pies…', 'Reservando el mejor sitio…'],

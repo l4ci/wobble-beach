@@ -14,8 +14,8 @@ import type { SaveRepository, SaveResult } from '../storage/repository';
 export type MatchEnd = OnlineEvent | { kind: 'played'; winner: Side; stats: MatchStats; unpaid?: boolean };
 
 /**
- * `settled`: written and shown. `retrying`: counted and in memory, the stats write is retried until it lands (an AFK or
- * departure end shows then). `duplicate`: this match, or this outcome id, was already settled. `not-counted`: nothing to settle.
+ * `settled`: written and shown. `retrying`: counted and in memory, the stats write is retried until it lands or about
+ * 10 minutes pass (an AFK or departure end shows once it lands). `duplicate`: this match, or this outcome id, was already settled. `not-counted`: nothing to settle.
  */
 export type SettleOutcome = 'settled' | 'retrying' | 'duplicate' | 'not-counted';
 
@@ -23,6 +23,10 @@ export interface MatchSettlementDeps {
   session: Session;
   repo: Pick<SaveRepository, 'saveStats'>;
   schedule: (ms: number, run: () => void) => () => void;
+  /** Milliseconds of a monotonic clock: the retry limit counts from a result's first try. */
+  now: () => number;
+  /** Tells the player that a result was not saved (#2511); called once per stop, never over a newer match. */
+  announceUnsaved: () => void;
   reportSave: (saved: Promise<SaveResult>) => void;
   /** The one write protocol of every result kind (#2108): guard, stats and profile write, end card and toasts. */
   settlement: Pick<SettlementService, 'settle'>;
@@ -36,13 +40,14 @@ export interface MatchSettlementDeps {
 
 export type MatchSettlement = ReturnType<typeof createMatchSettlement>;
 
-const RETRY_MIN_MS = 2000, RETRY_MAX_MS = 30_000;
+const RETRY_MIN_MS = 2000, RETRY_MAX_MS = 30_000, RETRY_LIMIT_MS = 10 * 60_000;
 
 /**
  * Settles every match end exactly once. The key is the session's `matchIdentity` (advanced by `newGame` and every online
  * start or rematch): the first end of an identity claims it, any later one is a duplicate, whatever its kind. An AFK or
  * departure end also carries an outcome id whose receipt goes into the stats document with the credit, so a reload does not
- * count it again. A stats write that fails stays in memory and is retried until it lands.
+ * count it again. A stats write that fails stays in memory and is retried until it lands; after about 10 minutes the retry
+ * stops and the player learns that the result was not saved.
  */
 export function createMatchSettlement(deps: MatchSettlementDeps) {
   const S = deps.session, match = S.match, repo = deps.repo;
@@ -123,23 +128,36 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   /**
    * A settled result whose stats write failed: its documents stay in memory with the credit (and receipt). `identity` is the
    * match it settled; `publish` (AFK and departure only) shows it once written, the end cards only while that match is current.
+   * `since`: the clock at its first try, where the retry limit starts.
    */
-  interface Pending { ids: readonly string[]; identity: number; publish: ((cards: boolean) => void) | null }
+  interface Pending { ids: readonly string[]; identity: number; publish: ((cards: boolean) => void) | null; since: number }
   let pending: Pending[] = [], retryTimer: (() => void) | null = null, retryMs = RETRY_MIN_MS;
   function armRetry(): void {
     if (retryTimer || !pending.length) return;
     retryTimer = deps.schedule(retryMs, () => { retryTimer = null; void retryPending(); });
     retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
   }
+
+  // ---------- Unsaved notice ----------
+  /** Match identities of stopped results whose notice waits: it shows over their own match or the menu, never over a newer match. */
+  let unsaved: number[] = [], noticeTimer: (() => void) | null = null;
+  function announceStopped(): void {
+    const shown = unsaved.filter(identity => identity === S.matchIdentity || match.phase === 'menu');
+    if (shown.length) { unsaved = unsaved.filter(identity => !shown.includes(identity)); deps.announceUnsaved(); }
+    if (unsaved.length && !noticeTimer) noticeTimer = deps.schedule(RETRY_MIN_MS, () => { noticeTimer = null; announceStopped(); });
+  }
   /**
    * Writes each pending document once more, once per tick however many ends wait on it (the same object, never a second
    * credit); then publishes every end whose documents all landed. The failure was reported with the end's first write, so a
-   * retry reports nothing: one save-failed toast per match end, not one per retry.
+   * retry reports nothing: one save-failed toast per match end, not one per retry. An end pending for the retry limit stops
+   * without another write; its documents keep the credit in memory, and the player hears once that the result was not saved.
    */
   async function retryPending(): Promise<void> {
-    const batch = pending.map(p => ({ ...p, ids: p.ids.filter(id => S.stats[id]) }))   // a removed document has nothing left to write
+    const at = deps.now(), live = pending.map(p => ({ ...p, ids: p.ids.filter(id => S.stats[id]) }))   // a removed document has nothing left to write
       .filter(p => p.ids.length);
     pending = [];
+    const batch = live.filter(p => at - p.since < RETRY_LIMIT_MS), stopped = live.filter(p => !batch.includes(p));
+    if (stopped.length) { unsaved.push(...new Set(stopped.map(p => p.identity))); announceStopped(); }
     const ids = [...new Set(batch.flatMap(p => p.ids))];
     const written = new Map(await Promise.all(ids.map(async id => [id, (await repo.saveStats(id, S.stats[id]!)).ok] as const)));
     for (const pend of batch) {
@@ -152,13 +170,13 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   async function end(e: MatchEnd): Promise<SettleOutcome> {
     const seats = admit(e);
     if (typeof seats === 'string') return seats;
-    const identity = S.matchIdentity, booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
+    const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
     const early = e.kind === 'afk' || e.kind === 'departure';
     if (!early) booked.publish();
     if (e.kind === 'played') deps.afterPlayed(e.winner, e.stats);
     const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
     if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
-    pending.push({ ids: seats.map(s => s.p.id), identity, publish });
+    pending.push({ ids: seats.map(s => s.p.id), identity, publish, since });
     armRetry();
     return 'retrying';
   }

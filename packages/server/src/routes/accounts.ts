@@ -24,8 +24,10 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   const loginCookie = (secret: string, maxAge = Math.ceil(policy.loginTtlMs/1000)) => `${LOGIN_COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   app.post(ROUTES.accountLogin.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); app.accountGuard.requireOrigin(req);
-    const body = req.body as {email?: unknown; lang?: unknown} | null;
-    const email=normalizedEmail(body?.email);
+    // An unlisted key is refused like a bad address, before any mail or bucket (#2475).
+    if (!ROUTES.accountLogin.req(req.body)) return reply.code(400).send({error:'email'});
+    const body = req.body;
+    const email=normalizedEmail(body.email);
     if (!email) return reply.code(400).send({error:'email'});
     // The lookup comes first: mail to an address without an account is charged to its own global caps.
     // The reply is the same either way.
@@ -65,7 +67,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); app.accountGuard.requireOrigin(req);
     if (req.headers['x-wobble-confirm']!=='1') return reply.code(403).send({error:'confirmation-required'});
-    const token=(req.body as {token?: unknown}|null)?.token;
+    const token=ROUTES.accountConfirm.req(req.body)?req.body.token:undefined;
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
     app.accountGuard.allowConfirmIp(req);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
@@ -79,7 +81,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   });
   app.post(ROUTES.accountLoginCode.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); app.accountGuard.requireOrigin(req);
-    const code=(req.body as {code?: unknown}|null)?.code;
+    const code=ROUTES.accountLoginCode.req(req.body)?req.body.code:undefined;
     if (!isLoginCode(code)) return reply.code(400).send({error:'code'});
     const requestSecret=loginRequestSecret(req);
     // Only the per-IP confirm budget. The per-request limit is the attempt limit, so a rate-limit answer cannot come before it.

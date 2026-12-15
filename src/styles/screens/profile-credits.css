@@ -331,6 +331,8 @@
   .inv-setsec:first-child{margin-top:0}
   .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
   .inv-set-prices s{color:var(--text-hint)}
+  /* Each price stays whole; a narrow card puts the old price on its own line instead of splitting "190 / Gold" (#2512). */
+  .inv-set-prices > *{white-space:nowrap}
 
   .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */

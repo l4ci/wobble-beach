@@ -166,13 +166,23 @@ test.describe('tournament permission', () => {
     await finishOnboarding(page, 'Tournament input');
     await openPlay(page); await page.locator('.modebtn[data-mode="tournament"]').click();
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
-    if (stage !== 'setup') await page.click('#t-start');
+    if (stage !== 'setup') await startSeeded(page);
     if (stage === 'paused') {
       await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-settings');
       return page.locator('#c-settings-dev1');
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-slot-device-0');
   }
+  // Start seeds the bracket with Math.random. Pin it for that one click only, then restore it (#2526). With three players,
+  // 0.25 seeds [1, 2, 0]: player 1 gets the bye and the first player, the profile, plays as the right side (#t-dev-1).
+  const startSeeded = async (page: Page) => {
+    await page.evaluate(seed => {
+      const native = Math.random;
+      Math.random = () => seed;
+      document.getElementById('t-start')!.addEventListener('click', () => { Math.random = native; }, { once: true });
+    }, 0.25);
+    await page.click('#t-start');
+  };
   const tourDevices = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.tourPlayers') ?? '[]').map((p: { device: string }) => p.device));
 
   // #2457: every tournament match is two people at one device (#2439), so no tournament picker offers Tilt or asks for
@@ -188,14 +198,10 @@ test.describe('tournament permission', () => {
 
     test(`${stage} keeps a saved Tilt visible and blocks the start with the tilt-local conflict @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage, { savedTilt: true });
-      // The seeding decides which pairing side holds the player with the saved Tilt, so read both sides there.
-      await expect.poll(() => readSetupInputChoice(stage === 'pairing' ? page.locator('#t-next') : picker, /Neigung/))
+      // The pinned seeding puts the player with the saved Tilt on the right pairing side.
+      await expect.poll(() => readSetupInputChoice(stage === 'pairing' ? page.locator('#t-dev-1') : picker, /Neigung/))
         .toEqual({ selected: true, disabled: true });
-      if (stage === 'setup') {
-        // Reverse the three seeds so the selected first player plays instead of receiving the bye.
-        await page.evaluate(() => { Math.random = () => 0.25; });
-        await page.click('#t-start');
-      }
+      if (stage === 'setup') await startSeeded(page);
       await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
       await expect(page.locator('#t-input-conflict')).toHaveText(/Neigung/);
       await expect(page.locator('#t-go')).toBeDisabled();

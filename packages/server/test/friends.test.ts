@@ -88,6 +88,9 @@ describe('2326 friends routes, Friends profiles and the board', () => {
     // A malformed body or id, and no session.
     expect((await w.call('POST', ROUTES.friendRequestSend.path, 'ann', { publicId: 'short' })).statusCode).toBe(400);
     expect((await w.call('PUT', ROUTES.friendSettings.path, 'ann', { allowRequests: 'yes' })).statusCode).toBe(400);
+    // 2475: an unknown top-level key next to a valid body.
+    await refusal(await w.call('POST', ROUTES.friendRequestSend.path, 'ann', { publicId: w.ids.ben, extra: 1 }), 400, 'invalid-friend-request');
+    await refusal(await w.call('PUT', ROUTES.friendSettings.path, 'ann', { allowRequests: true, extra: 1 }), 400, 'invalid-friend-request');
     expect((await w.call('GET', ROUTES.friendsRead.path)).statusCode).toBe(401);
     expect((await w.call('POST', ROUTES.friendRequestSend.path, undefined, { publicId: w.ids.ben })).statusCode).toBe(401);
   });
