@@ -139,6 +139,10 @@ In deiner Freundesliste und bei Anfragen siehst du von der anderen Person die ö
 
 In den Profileinstellungen schaltest du „Freundschaftsanfragen erlauben“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, kann dir niemand eine Anfrage schicken, und der Absender bekommt dieselbe Antwort wie für eine unbekannte ID. Bestehende Freundschaften bleiben, und Anfragen, die schon offen sind, kannst du weiter annehmen. Den Schalter und die Sichtbarkeit deines Profils speichert der Server bei deinem Eintrag. Freundschaften und Anfragen werden mit dem Konto gelöscht (Abschnitt 10).
 
+Online-Status: Bist du angemeldet, hat dein Eintrag einen Namen und ist das Spiel offen und sichtbar, hält das Spiel eine Verbindung zum Server. Darüber sehen deine Freunde, ob du online bist und ob du gerade eine Partie spielst, auch bei Partien auf deinem Gerät, etwa gegen Bots, in der Karriere oder im Turnier. Den Modus, den Gegner und den Spielstand sehen sie nicht. Niemand sonst sieht deinen Status: weder Spieler, deren Anfrage offen ist oder abgelehnt wurde, noch eine öffentliche Adresse. Über dieselbe Verbindung erfährt das Spiel, wenn sich deine Freunde oder Anfragen ändern. Für die Verbindung holt das Spiel zuerst einen einmal gültigen Schlüssel, den der Server höchstens 60 Sekunden im Arbeitsspeicher hält. Deinen Status hält der Server nur im Arbeitsspeicher, solange du verbunden bist, und noch 15 Sekunden nach dem Ende deiner letzten Verbindung, damit dich ein Neuladen nicht als offline zeigt. Einen Verlauf deiner Online-Zeiten speichert er nicht.
+
+In den Profileinstellungen schaltest du „Meinen Status Freunden zeigen“ ein oder aus; am Anfang ist der Schalter an. Ist er aus, sehen dich alle deine Freunde als offline. Den Schalter speichert der Server bei deinem Eintrag; er wird mit dem Konto gelöscht (Abschnitt 10).
+
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 8. Geteilte Wiederholungen
@@ -192,5 +196,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 14. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 15. Dezember 2026.
 `;

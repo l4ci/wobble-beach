@@ -9,6 +9,7 @@ import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply }
 import { isLeaderboardReply } from './leaderboard';
 import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from './profile';
 import { isFriendRequestReply, isFriendRequestWrite, isFriendSettingsWrite, isFriendsReply } from './friends';
+import { isPresencePass, isPresenceSettingsWrite } from './presence';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
@@ -133,6 +134,10 @@ export const ROUTES = {
   friendRemove: { method: 'DELETE', path: '/account/friends/:publicId' },
   /** Sets 'Allow friend requests'; 204. */
   friendSettings: { method: 'PUT', path: '/account/friends/settings', req: isFriendSettingsWrite },
+  /** A single-use pass for the presence socket (#2327, `/presence`); the account proves itself here, the socket redeems it with `hello`. 201. */
+  presencePass: { method: 'POST', path: '/account/presence/pass', res: isPresencePass },
+  /** Sets 'Show my status to friends' (#2327); off reads as offline to every friend. 204. */
+  presenceSettings: { method: 'PUT', path: '/account/presence/settings', req: isPresenceSettingsWrite },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
   visit: { method: 'POST', path: '/visit', req: isVisitMessage },

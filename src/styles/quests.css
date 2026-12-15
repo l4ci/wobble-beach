@@ -5,7 +5,9 @@
 #m-quests-badge.done,#m-quests-badge.saving{display:flex;align-items:center;justify-content:center;padding:0;background:var(--ok-fill)}
 #m-quests-badge.saving{background:var(--sun)}
 #m-quests-badge.done .quest-check,#m-quests-badge.saving .quest-saving{position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
-#m-quests[hidden],#m-quests-badge[hidden],#m-ach1-badge[hidden],#m-friends1-badge[hidden]{display:none}
+#m-quests[hidden],#m-quests-badge[hidden],#m-ach1-badge[hidden],#m-friends1-badge[hidden],#m-friends1-online[hidden]{display:none}
+/* Friends online or in a match (#2327): quieter than the requests mark, a small green dot with the number on the tile's other corner. */
+#m-friends1-online{position:absolute;left:2px;top:-4px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border:2px solid var(--ink);border-radius:9px;background:#2ecc71;color:var(--ink);font:700 11px/14px Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
 #quest-participants:not(:empty){margin-bottom:12px}.quest-profile-label{display:block;font-size:13px;margin-bottom:4px}
 #quest-profile{box-sizing:border-box;width:100%;min-height:var(--ctl-h);padding:0 32px 0 8px;border:2px solid var(--ink);border-radius:8px;font:inherit;color:var(--ink)}
 /* One line per quest in the popup (values of the mockup docs/design/2026-11-15-overlay-home.html, .qs-*): icon, name, progress with a thin bar, gold, help button. */

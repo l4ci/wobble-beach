@@ -4,10 +4,10 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'friends-empty', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
+const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
-  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'request'),
+  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request'),
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -26,6 +26,9 @@ export const obligations: readonly Obligation[] = [
   at(XF, 'state:FriendsView.status.loading', 'friends status', ['loading'], ['friends']),
   at(XF, 'state:FriendsView.status.ready', 'friends status', ['friends-list'], ['friends']),
   at(XF, 'state:FriendsView.status.error', 'friends status', ['offline'], ['friends']),
+  // Presence (#2327): the friends grouped Online, In a match, Offline, each row with its status dot.
+  ...(['online', 'match', 'offline'] as const).map(st => at(F, `registry:PRESENCE_LABEL.${st}`, 'friend status', ['presence-groups'], ['friends'])),
+  ...(['online', 'match', 'offline'] as const).map(st => at(F, `registry:PRESENCE_LABEL.${st}`, 'friend status dot', [`friend-${st}`], ['player-row'])),
   // The row both lists share (#2326): the leaderboard's rank and rating, the friend's wobble, level and action.
   at(`${C}player-row.ts`, 'ui-module', 'player row', ['leaderboard', 'friend'], ['player-row']),
   at(`${C}player-row.ts`, 'control:a.lb-name', 'player profile link', ['leaderboard', 'friend'], ['player-row']),
