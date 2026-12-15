@@ -3,6 +3,7 @@
 .chart>svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
 .chart text{font:600 11.5px Fredoka,"Fredoka Fallback",system-ui,sans-serif;fill:var(--text-hint);font-variant-numeric:tabular-nums}
 .chart .chart-grid{stroke:var(--panel-line)}
+.chart .chart-mark{fill:none;stroke-width:1.6;stroke-dasharray:2.5 2}
 .chart .chart-guide{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
 .chart .chart-slice{stroke:var(--ink)}
 .chart .chart-leader{stroke:var(--ink)}

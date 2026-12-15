@@ -3,7 +3,7 @@
   "stages": {
     "menu": { "gzipBytes": 562800 },
     "game-view": { "gzipBytes": 11000 },
-    "screen": { "gzipBytes": 9000 },
+    "screen": { "gzipBytes": 10000 },
     "language": { "gzipBytes": 30000 },
     "parts": { "gzipBytes": 3000 }
   }

@@ -7,7 +7,8 @@ import { esc } from '../dom';
 import { CHART_STYLES, chartNumber, type LineChartSpec } from '../components/line-chart';
 
 export type BotLevelFilter = 'all' | 0 | 1 | 2;
-export interface BotCell { matches: number; playerWins: number; rate: number | null }
+/** `small`: a rate from fewer matches than the server minimum (#2406, one mark level). */
+export interface BotCell { matches: number; playerWins: number; rate: number | null; small: boolean }
 export interface AdminBotsModel {
   minMatches: number;
   total: number;
@@ -17,9 +18,9 @@ export interface AdminBotsModel {
 }
 const PERSONALITIES = Object.keys(BOT_PERSONALITIES) as BotPersonalityId[];
 const DAY = 86_400_000;
-const emptyCell = (): BotCell => ({ matches: 0, playerWins: 0, rate: null });
+const emptyCell = (): BotCell => ({ matches: 0, playerWins: 0, rate: null, small: false });
 
-/** Counts are combined before rounding percentages; only the chart is narrowed by level. */
+/** Counts are combined before rounding percentages; only the chart is narrowed by level. Every cell with a match has a rate. */
 export function adminBots(bots: unknown, asOf: string, period: 7 | 30, level: BotLevelFilter = 'all'): AdminBotsModel | null {
   const asOfTime = Date.parse(asOf);
   if (!isAdminBots(bots) || !Number.isFinite(asOfTime)) return null;
@@ -42,7 +43,10 @@ export function adminBots(bots: unknown, asOf: string, period: 7 | 30, level: Bo
     const point = series[index].cells[buckets.indexOf(bucketFor(time))];
     point.matches += row.matches; point.playerWins += row.playerWins;
   }
-  const finish = (cell: BotCell): number | null => cell.rate = cell.matches >= bots.minMatches ? Math.round(cell.playerWins / cell.matches * 100) : null;
+  const finish = (cell: BotCell): number | null => {
+    cell.small = cell.matches > 0 && cell.matches < bots.minMatches;
+    return cell.rate = cell.matches > 0 ? Math.round(cell.playerWins / cell.matches * 100) : null;
+  };
   for (const row of table) row.cells.forEach(finish);
   for (const line of series) line.values = line.cells.map(finish);
   return { minMatches: bots.minMatches, total, table, buckets, series };
@@ -52,10 +56,13 @@ const STYLES = Object.values(CHART_STYLES);
 export function adminBotsChart(stats: AdminStats, period: 7 | 30, level?: BotLevelFilter): LineChartSpec | null {
   const model = adminBots(stats.bots, stats.asOf, period, level);
   if (!model?.total) return null;
-  return { id: 'admin-bots-chart', title: t('admin.bots.chart'), days: model.buckets, emptyText: t('admin.bots.tooFew'),
-    series: model.series.map((s, i) => ({ id: s.personality, label: t(`admin.bots.name.${s.personality}`), style: STYLES[i], values: s.values, valueLabels: s.cells.map(cellText) })) };
+  return { id: 'admin-bots-chart', title: t('admin.bots.chart'), days: model.buckets, emptyText: t('admin.bots.none'),
+    series: model.series.map((s, i) => ({ id: s.personality, label: t(`admin.bots.name.${s.personality}`), style: STYLES[i], values: s.values,
+      valueLabels: s.cells.map(cellText), marked: s.cells.map(cell => cell.small) })) };
 }
-const cellText = (cell: BotCell): string => t('admin.bots.cell', { n: chartNumber(cell.matches), value: cell.rate === null ? t('admin.bots.tooFew') : `${cell.rate} %` });
+/** The same words in the table, the pointer readout and the chart's value table, so the mark never rests on colour alone. */
+const cellText = (cell: BotCell): string => t('admin.bots.cell', { n: chartNumber(cell.matches),
+  value: cell.rate === null ? t('admin.chart.noData') : cell.small ? t('admin.bots.small', { value: `${cell.rate} %` }) : `${cell.rate} %` });
 
 export function adminBotsFigures(stats: AdminStats, period: 7 | 30, level: BotLevelFilter = 'all'): string {
   const model = adminBots(stats.bots, stats.asOf, period, level);
@@ -63,7 +70,7 @@ export function adminBotsFigures(stats: AdminStats, period: 7 | 30, level: BotLe
   if (!model) return section(`<p>${esc(t('admin.unavailable'))}</p>`);
   const notes = `<p>${esc(t('admin.bots.minimum', { n: model.minMatches }))}</p><p>${esc(t('admin.bots.utc'))}</p>`;
   if (!model.total) return section(`${notes}<p>${esc(t('admin.bots.none'))}</p>`);
-  const table = `<table class="admin-bots-table"><caption>${esc(t('admin.bots.caption', { days: period }))}</caption><thead><tr><th scope="col">${esc(t('admin.bots.personality'))}</th>${([0, 1, 2] as const).map(n => `<th scope="col">${esc(t(`menu.diff.${n}`))}</th>`).join('')}</tr></thead><tbody>${model.table.map(row => `<tr><th scope="row">${esc(t(`admin.bots.name.${row.personality}`))}</th>${row.cells.map((cell, i) => `<td data-bots-cell="${row.personality}-${i}">${esc(cellText(cell))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const table = `<table class="admin-bots-table"><caption>${esc(t('admin.bots.caption', { days: period }))}</caption><thead><tr><th scope="col">${esc(t('admin.bots.personality'))}</th>${([0, 1, 2] as const).map(n => `<th scope="col">${esc(t(`menu.diff.${n}`))}</th>`).join('')}</tr></thead><tbody>${model.table.map(row => `<tr><th scope="row">${esc(t(`admin.bots.name.${row.personality}`))}</th>${row.cells.map((cell, i) => `<td${cell.small ? ' class="admin-bots-small"' : ''} data-bots-cell="${row.personality}-${i}">${esc(cellText(cell))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const filters = `<div class="admin-periods" role="group" aria-label="${esc(t('admin.bots.level'))}">${(['all', 0, 1, 2] as const).map(n => `<button id="admin-bots-level-${n}" type="button" class="chip" aria-pressed="${level === n}">${esc(n === 'all' ? t('admin.bots.all') : t(`menu.diff.${n}`))}</button>`).join('')}</div>`;
   return section(`${notes}${table}<figure class="admin-chart"><figcaption>${esc(t('admin.bots.chart'))}</figcaption><p>${esc(t(period === 7 ? 'admin.bots.daily' : 'admin.bots.weekly'))}</p>${filters}<div class="chart" id="admin-bots-chart"></div></figure>`);
 }

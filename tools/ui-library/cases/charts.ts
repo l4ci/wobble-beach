@@ -59,8 +59,8 @@ function lineSpec(state: string, styles: typeof import('../../../src/ui/componen
     case 'gaps': return { ...base, series: [series('visits', t('admin.tracking.visits'), styles.blue, visits.map((v, i) => i < 9 || (i > 17 && i < 21) ? null : v)), series('direct', t('admin.tracking.direct'), styles.orange, direct.map((v, i) => i < 9 || (i > 17 && i < 21) || i === 24 ? null : v))] };
     case 'one-point': return { ...base, days: DAYS.slice(-1), series: [series('visits', t('admin.tracking.visits'), styles.blue, [12]), series('direct', t('admin.tracking.direct'), styles.orange, [3])] };
     case 'all-zero': return { ...base, days: DAYS.slice(-7), series: [series('visits', t('admin.tracking.visits'), styles.blue, Array(7).fill(0)), series('direct', t('admin.tracking.direct'), styles.orange, Array(7).fill(0))] };
-    case 'formatted-values': return { ...base, title: t('admin.bots.chart'), days: DAYS.slice(-2), series: [series('classic', t('admin.bots.name.classic'), styles.blue, [20, null], { valueLabels: [t('admin.bots.cell', { n: 10, value: '20 %' }), t('admin.bots.cell', { n: 3, value: t('admin.bots.tooFew') })] })] };
-    case 'formatted-empty': return { ...base, title: t('admin.bots.chart'), days: DAYS.slice(-1), emptyText: t('admin.bots.tooFew'), series: [series('classic', t('admin.bots.name.classic'), styles.blue, [null], { valueLabels: [t('admin.bots.cell', { n: 3, value: t('admin.bots.tooFew') })] })] };
+    case 'formatted-values': return { ...base, title: t('admin.bots.chart'), days: DAYS.slice(-2), series: [series('classic', t('admin.bots.name.classic'), styles.blue, [20, 33], { marked: [false, true], valueLabels: [t('admin.bots.cell', { n: 10, value: '20 %' }), t('admin.bots.cell', { n: 3, value: t('admin.bots.small', { value: '33 %' }) })] })] };
+    case 'formatted-empty': return { ...base, title: t('admin.bots.chart'), days: DAYS.slice(-1), emptyText: t('admin.bots.none'), series: [series('classic', t('admin.bots.name.classic'), styles.blue, [null], { valueLabels: [t('admin.bots.cell', { n: 0, value: t('admin.chart.noData') })] })] };
     case 'empty': return { ...base, days: DAYS.slice(-7), series: [series('visits', t('admin.tracking.visits'), styles.blue, Array(7).fill(null))] };
     case 'unavailable': return { ...base, series: null };
     case 'long-labels': return { ...base, title: LONG, series: [series('a', LONG, styles.blue, visits.map(v => v * 120)), series('b', `${LONG} (2)`, styles.orange, direct.map(v => v * 90))] };
@@ -90,10 +90,11 @@ const lineChartCase: LibraryCase = {
     at('phone', { selector: 'svg' }),
     at('readout', { selector: '.chart-tip:not([hidden])', text: () => t('admin.tracking.visits') }),
     at('formatted-values', { selector: '.sr-only table', text: () => t('admin.bots.cell', { n: 10, value: '20 %' }) }),
-    { state: 'formatted-values', selector: '[data-state="formatted-values"] .chart-tip:not([hidden])', text: () => t('admin.bots.cell', { n: 3, value: t('admin.bots.tooFew') }) },
-    at('formatted-empty', { selector: '.chart-state', text: () => t('admin.bots.tooFew') }),
+    at('formatted-values', { selector: 'circle.chart-mark' }),
+    { state: 'formatted-values', selector: '[data-state="formatted-values"] .chart-tip:not([hidden])', text: () => t('admin.bots.cell', { n: 3, value: t('admin.bots.small', { value: '33 %' }) }) },
+    at('formatted-empty', { selector: '.chart-state', text: () => t('admin.bots.none') }),
     at('formatted-empty', { selector: '.chart-legend', text: () => t('admin.bots.name.classic') }),
-    at('formatted-empty', { selector: '.sr-only table', text: () => t('admin.bots.cell', { n: 3, value: t('admin.bots.tooFew') }), absent: '[data-state="formatted-empty"] path.chart-line' }),
+    at('formatted-empty', { selector: '.sr-only table', text: () => t('admin.bots.cell', { n: 0, value: t('admin.chart.noData') }), absent: '[data-state="formatted-empty"] path.chart-line' }),
     at('locale-en', { selector: '.chart-legend', text: 'Direct visits' }),
   ],
   async mount({ card, emit }) {

@@ -30,7 +30,7 @@ export interface AdminBotDay {
   playerWins: number;
 }
 
-/** Fewer matches than this in a table cell or chart point read as "too few", not as a win rate. */
+/** A win rate from fewer matches than this in a table cell or chart point is marked as a small sample. */
 export const ADMIN_BOT_MIN_MATCHES = 10;
 
 /** Server aggregates only. No account/device identifiers or private save contents. */
@@ -80,7 +80,7 @@ export interface AdminStats {
   /**
    * Optional for older servers and missing when the bot read failed (#2159). Verified `mode: 'bot'` tickets of live signed-in
    * accounts (free bot matches, events, career) over the same 30 UTC days as `growth`, counted on the day of verification.
-   * Sparse: only day, personality and level groups with a match. `minMatches`: the server's "too few" threshold.
+   * Sparse: only day, personality and level groups with a match. `minMatches`: rates from fewer matches are marked as a small sample.
    */
   bots?: { window: 'utc-days'; minMatches: number; days: AdminBotDay[] };
 }

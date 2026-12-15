@@ -259,21 +259,23 @@ const adminCases: LibraryCase[] = [
     { state: 'growth', selector: '#admin-chart-growth path.chart-line', act: () => click('#admin-tab-accounts') },
     { state: 'growth', selector: '#admin-chart-growth .chart-legend', text: key('admin.chart.newGuests') },
   ]),
-  adminCase('admin-bots', 'Admin · verified bot match balance', 'Production Statistics table and win-rate chart for verified signed-in bot matches, with minimum-count gaps and a chart-only level filter.', [
+  adminCase('admin-bots', 'Admin · verified bot match balance', 'Production Statistics table and win-rate chart for verified signed-in bot matches; rates from fewer matches than the minimum are marked as a small sample (cell tint and text, chart ring); a chart-only level filter.', [
     { state: 'data', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '40', act: setAdmin({ stats: demoBotStats() }) },
     { state: 'data', selector: '#admin-bots [data-bots-cell="classic-0"]', text: '50' },
     { state: 'data', selector: '#admin-bots', text: key('admin.bots.source') },
     { state: 'data', selector: '#admin-bots', text: () => t('admin.bots.minimum', { n: 10 }) },
     { state: 'data', selector: '#admin-bots-chart path.chart-line' },
     { state: 'data', selector: '#admin-bots-chart .sr-only table', text: key('admin.bots.name.smasher') },
+    { state: 'data', selector: '#admin-bots td.admin-bots-small[data-bots-cell="wall-1"]', text: () => t('admin.bots.small', { value: '33 %' }) },
+    { state: 'data', selector: '#admin-bots td:not(.admin-bots-small)[data-bots-cell="classic-0"]', text: '50 %' },
     { state: 'sparse', selector: '#admin-bots [data-bots-cell="wall-1"]', text: '3', act: () => {
       const stats = demoBotStats();
       stats.bots!.days = stats.bots!.days.filter(row => row.personality === 'wall');
       setAdmin({ stats })();
     } },
-    { state: 'sparse', selector: '#admin-bots [data-bots-cell="wall-1"]', text: key('admin.bots.tooFew') },
-    { state: 'sparse', selector: '#admin-bots-chart .sr-only table', text: key('admin.bots.tooFew') },
-    { state: 'sparse', selector: '#admin-bots-chart', absent: '#admin-bots-chart path.chart-line' },
+    { state: 'sparse', selector: '#admin-bots td.admin-bots-small[data-bots-cell="wall-1"]', text: () => t('admin.bots.small', { value: '33 %' }) },
+    { state: 'sparse', selector: '#admin-bots-chart .sr-only table', text: () => t('admin.bots.small', { value: '33 %' }) },
+    { state: 'sparse', selector: '#admin-bots-chart circle.chart-mark' },
     { state: 'none', selector: '#admin-bots', text: key('admin.bots.none'), absent: '#admin-bots table', act: () => {
       const stats = demoBotStats(); stats.bots!.days = []; setAdmin({ stats })();
     } },
