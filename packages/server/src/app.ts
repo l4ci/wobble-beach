@@ -30,6 +30,7 @@ import { achievementRoutes, type ClaimLimits } from './routes/achievements';
 import { questClaimRoutes } from './routes/quest-claims';
 import { friendsRoutes } from './routes/friends';
 import { presenceRoutes } from './routes/presence';
+import type { Presence } from './presence';
 import { tournamentRoutes, type TournamentLimits } from './routes/tournaments';
 import type { MatchLimits, StartResimulation } from './match-verifier';
 import type { matchDigest } from './match-digest';
@@ -178,7 +179,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   visitRoutes(app, visits, now);
   accountsRoutes(app, deps);
   accountSavesRoutes(app, deps, deviceOf);
-  accountDeletionRoutes(app,deps,()=>{runtimeReady=false;});
+  // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327).
+  let presence: Presence | undefined;
+  accountDeletionRoutes(app,deps,()=>{runtimeReady=false;},accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
@@ -190,7 +193,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
   publicProfileRoutes(app, deps, board, deviceOf);
-  const presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS });
+  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS });
   friendsRoutes(app, deps, deviceOf, presence);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);

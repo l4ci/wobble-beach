@@ -37,7 +37,8 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
    */
   const tell = async (actor: string, publicId: string, event: 'request' | 'friends-changed', befriended = false): Promise<void> => {
     if (!presence) return;
-    if (befriended) { const own = await store.presence(actor); if (own) presence.setFriends(actor, own.friends); }
+    // The friendships themselves, read without the entry filter: an actor without a live entry still ends the pair for both sides.
+    if (befriended) presence.setFriends(actor, await store.friendIds(actor));
     presence.notify(publicId, event);
   };
   const admit = commandAdmission(app, deps, deviceOf);
@@ -60,16 +61,19 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
     return { result } satisfies FriendRequestReply;
   });
   /** A route on the pair (actor, `:publicId`). */
-  /** A route on the pair (actor, `:publicId`); a done command tells the other player (`befriended`: the friendship began or ended). */
-  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>, befriended: boolean) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
+  /**
+   * A route on the pair (actor, `:publicId`); a done command tells the other player (`befriended`: the friendship began or ended),
+   * except a decline (`silent`): the requester is no friend and must not learn that the receiver is active.
+   */
+  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>, befriended: boolean, silent = false) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
     const { proof } = await admit(req, reply, command);
     if (!isPublicId(req.params.publicId)) return refuse(reply, 'no-request');
     const result = await action(proof.accountId, req.params.publicId);
-    if (result === 'ok') await tell(proof.accountId, req.params.publicId, 'friends-changed', befriended);
+    if (result === 'ok' && !silent) await tell(proof.accountId, req.params.publicId, 'friends-changed', befriended);
     return done(reply, result);
   };
   app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now()), true));
-  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now()), false));
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now()), false, true));
   app.delete<{ Params: { publicId: string } }>(ROUTES.friendRequestWithdraw.path, options, onPair((a, p) => store.withdraw(a, p), false));
   app.delete<{ Params: { publicId: string } }>(ROUTES.friendRemove.path, options, onPair((a, p) => store.remove(a, p), true));
   app.put(ROUTES.friendSettings.path, options, async (req, reply) => {

@@ -33,6 +33,8 @@ export interface FriendsStore {
    * account without a published, live entry: it has no presence (guests never reach here).
    */
   presence(accountId: string): Promise<{ publicId: string; friends: string[]; showStatus: boolean } | null>;
+  /** The account ids of every friend of `accountId`, whatever its or their entries (#2327: presence after a friendship ended). */
+  friendIds(accountId: string): Promise<string[]>;
   /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
   relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
 }
@@ -174,6 +176,7 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
     },
     async setAllowRequests(accountId, allow) { if (allow) noRequests.delete(accountId); else noRequests.add(accountId); },
     async setShowStatus(accountId, show) { if (show) hiddenStatus.delete(accountId); else hiddenStatus.add(accountId); },
+    async friendIds(accountId) { return friendsOf(accountId); },
     async presence(accountId) {
       const found = entryOf(accountId);
       if (!found || !published(accountId)) return null;

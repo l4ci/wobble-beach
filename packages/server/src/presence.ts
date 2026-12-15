@@ -20,6 +20,8 @@ export interface PresenceAccount {
 /** One open presence socket of an account. */
 export interface PresenceConnection {
   send(msg: PresenceServerMsg): void;
+  /** Ends the socket (account deletion); absent in tests that only read messages. */
+  close?(): void;
 }
 
 export interface PresenceOptions {
@@ -57,6 +59,8 @@ export interface Presence {
   connections(accountId: string): number;
   /** Turns accounts offline whose grace time is over. */
   sweep(): void;
+  /** The account is gone (deletion): its friends see it offline at once, its sockets close and no friend set keeps it. */
+  drop(accountId: string): void;
 }
 
 interface Entry {
@@ -165,6 +169,16 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
       return n;
     },
     connections: accountId => entries.get(accountId)?.conns.size ?? 0,
+    drop(accountId) {
+      const e = entries.get(accountId);
+      if (e) {
+        publish(e, 'offline');
+        entries.delete(accountId);
+        if (byPublic.get(e.publicId) === accountId) byPublic.delete(e.publicId);
+        for (const c of e.conns.keys()) c.close?.();
+      }
+      for (const other of entries.values()) other.friends.delete(accountId);
+    },
     sweep() {
       const t = now();
       changes.prune();

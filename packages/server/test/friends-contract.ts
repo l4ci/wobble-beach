@@ -196,6 +196,9 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await f.store.friends.presence(ben.proof.accountId)).toEqual({ publicId: ben.id, friends: [ann.proof.accountId], showStatus: false });
       expect(await f.store.friends.presence(ann.proof.accountId)).toEqual({ publicId: ann.id, friends: [ben.proof.accountId], showStatus: true });
       expect((await f.store.friends.list(ben.proof.accountId)).showStatus).toBe(false);
+      // The friendships whatever the entries: an account without a published entry still has them.
+      expect(await f.store.friends.friendIds(ann.proof.accountId)).toEqual([ben.proof.accountId]);
+      expect(await f.store.friends.friendIds(bare.proof.accountId)).toEqual([]);
       // The switch survives a publish, and one set before the first publish is kept.
       await f.store.boardEntries.publish(ben.proof, ben.device, { profileId: 'prof-ben', name: 'ben', country: 'DE', chosen: false });
       await f.store.friends.setShowStatus(bare.proof.accountId, false, now(f));

@@ -76,9 +76,11 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
     const id = `p${nextConnection++}`;
     const live: Live = { socket, alive: true, heard: clock.now(), dead: false };
     sockets.add(live);
-    const conn: PresenceConnection = { send: msg => sendBounded(socket, JSON.stringify(msg), PRESENCE_MAX_BUFFERED_BYTES) };
+    const conn: PresenceConnection = { send: msg => sendBounded(socket, JSON.stringify(msg), PRESENCE_MAX_BUFFERED_BYTES), close: () => socket.close(4410, 'gone') };
     /** The redeemed account; null until `hello`, 'pending' while its store read runs. */
     let account: string | null | 'pending' = null, closed = false;
+    /** The last `state` sent while the account was read: the client sends it right after `hello` (a match already running). */
+    let early: 'online' | 'match' | null = null;
     const hello = setTimeout(() => { if (account === null || account === 'pending') socket.close(4401, 'no-hello'); }, PRESENCE_HELLO_MS);
     const heard = (): void => { live.alive = true; live.heard = clock.now(); };
     socket.on('pong', heard);
@@ -99,10 +101,12 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
           account = accountId;
           clearTimeout(hello);
           presence.connect({ accountId, ...found }, conn);
+          if (early) presence.report(accountId, conn, early);
         }, () => { if (!closed) socket.close(1011, 'unavailable'); });
         return;
       }
-      if (account === null || account === 'pending') { socket.close(1008, 'bad-request'); return; }
+      if (account === 'pending') { early = msg.state; return; }
+      if (account === null) { socket.close(1008, 'bad-request'); return; }
       // A change over the per-minute limit is dropped (AC-8).
       presence.report(account, conn, msg.state);
     });
