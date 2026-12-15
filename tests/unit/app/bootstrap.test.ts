@@ -35,6 +35,7 @@ const core = async (): Promise<AppCore> => ({
     startCloud: vi.fn(async () => { calls.push('startCloud'); }),
     accountCloud, onAccountCollectionChange,
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
+    menuReady: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   },
   persistence: { collectSettings: defaultSettings, saveProfile },
   profiles: { profileById: (id: string | null) => S.profiles.find(p => p.id === id) ?? null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() },

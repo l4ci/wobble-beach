@@ -13,7 +13,7 @@ import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
 import { fitView } from '../../render/view';
 import { createHudPresentation, type HudPresentation } from '../hud-presentation';
 import * as G from '../../game/session';
-import { catchUpOn, speedUpOn, timeLimitTicks } from '../../config/rules';
+import { ruleFlags } from '../../config/rules';
 import { mountOnlinePause } from '../../ui/screens/online-pause';
 import { mountMatchSetup } from '../../ui/screens/match-setup';
 import { mountTournamentSetup } from '../../ui/screens/tournament-setup';
@@ -295,9 +295,9 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   const hud = createHudPresentation();
   const scoreBox = () => {
     const phase = app.session.match.phase;
-    const rules = G.ruleInputs(app.session);
+    const flags = ruleFlags(G.ruleInputs(app.session));
     const scoreBlockBox = gameView.current()?.scoreBlockBox;   // the HUD's code: there once a match or replay started (#2088)
-    return phase === 'menu' || phase === 'tourney' || !scoreBlockBox ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!timeLimitTicks(rules) || catchUpOn(rules) || speedUpOn(rules));
+    return phase === 'menu' || phase === 'tourney' || !scoreBlockBox ? null : scoreBlockBox(fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp);
   };
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);

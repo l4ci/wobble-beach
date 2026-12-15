@@ -12,6 +12,7 @@ import type { SeasonId } from '../data/seasons';
 import type { Gimmick, GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
+import { isLive } from '../game/match-rules';
 import type { Session } from '../game/state';
 import type { MatchStats } from '../sim/types';
 import { nextMatch, recordResult } from '../tournament/run';
@@ -163,7 +164,7 @@ export function createDebugApi(
       ticks: () => o.runner?.ticks ?? 0,
       netStats: () => o.runner?.netStats() ?? null,
       setProfile, setFixture,
-      world: () => { const m = o.phase !== 'ended' && o.phase !== 'idle' ? o.runner?.preview ?? session.match : session.match; return { server: m.server, ballBySide: [...session.ballBySide], renderedBall: decor.scene ? renderedBall(decor.scene().ballStyle) : null, frame: m.frame, ball: { x: m.ball.x, y: m.ball.y }, blobs: m.blobs.map(b => ({ x: b.x, y: b.y })), score: [...m.score], confirmedScore: [...session.match.score], phase: m.phase }; },
+      world: () => { const m = isLive(o.phase) ? o.runner?.preview ?? session.match : session.match; return { server: m.server, ballBySide: [...session.ballBySide], renderedBall: decor.scene ? renderedBall(decor.scene().ballStyle) : null, frame: m.frame, ball: { x: m.ball.x, y: m.ball.y }, blobs: m.blobs.map(b => ({ x: b.x, y: b.y })), score: [...m.score], confirmedScore: [...session.match.score], phase: m.phase }; },
       checksum: (tick = 599) => { const sum = o.checkpoints.get(tick); return sum === undefined ? null : `0x${sum.toString(16).padStart(8, '0')}`; },
       opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
       blobX: i => session.match.blobs[i].x,

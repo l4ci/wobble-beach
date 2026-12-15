@@ -7,7 +7,6 @@ import { createSettingsUi } from '../settings-ui';
 import { attachViewport } from '../viewport';
 import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
-import { effectiveInputs } from '../../profile/input-selection';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
 import { usesSource } from '../../input/devices';
@@ -17,7 +16,7 @@ import { createFxRng } from '../fx-rng';
 import { mountReactionWheel } from '../../ui/components/reaction-wheel';
 import { skipAwardAnimations } from '../../ui/components/award-presenter';
 import { resize, view } from '../../render/view';
-import { menuBtn, menuEl, localInputCapabilities } from '../../ui/device';
+import { menuBtn, menuEl } from '../../ui/device';
 import type { MatchGroup } from './match';
 import type { MenuGroup } from './menu';
 import type { RoutingGroup } from './routing';
@@ -43,11 +42,11 @@ interface InputInputs {
 /** Input, settings UI, the frame loop callbacks and the viewport handler. */
 export function buildInput(h: InputInputs): InputGroup {
   const { app, S, canvas, devs, match, blobs, isBot, twoHumans } = h.core.host;
-  const { inputSelection, secret } = h.core.profiles;
+  const { effectiveSelection, secret } = h.core.profiles;
   const { session } = h.match;
   const { menu } = h.menu;
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu: session.toMainMenu, pauseGame: session.pauseGame });
-  const inputEnv = { devs, isBot, twoHumans, selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) };
+  const inputEnv = { devs, isBot, twoHumans, selection: effectiveSelection };
   const inputApi = attachInput({
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,
