@@ -216,7 +216,9 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     uiCtx.screens.mainMenu.render();
   } });
   const news = lazy.screen<LazyNews>(NEWS_DEF, () => import('../../ui/screens/news').then(m => () => m.mountNews(cardwrap, uiCtx, texts)), { current: () => null }).handle;
-  news.onChange = () => h.match.navigation.schedule();
+  // A step between posts replaces the card's history entry (#2541): one push per step overran the browser's session
+  // history cap (50 in Chromium), so Close walked back to an entry that was gone. Browser Back closes the card.
+  news.onChange = () => h.match.navigation.changed(true);
   // Wardrobe and replay viewer draw any part (thumbnails, swatches, previews, stored looks): their module counts as
   // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
