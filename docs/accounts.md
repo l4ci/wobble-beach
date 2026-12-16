@@ -269,6 +269,16 @@ The registry is in memory, in the one API process (`packages/server/src/presence
 
 The client (`src/app/presence.ts`) holds the socket while the player is signed in and the page is visible, closes it when the page hides, and reconnects with backoff from 1 s, doubling to 30 s, with jitter. The friends list groups friends Online, In a match and Offline with a status dot; the home Friends tile shows the number online or in a match beside the request mark.
 
+## Friend challenges (#2328)
+
+An online friend can be challenged from the Friends list. Both accounts must show their status and have a live presence connection, and neither may be in a match. Challenges currently use Standard rules. The receiver sees the challenger's name, rules, an unranked label, a countdown, Accept and Decline. The challenger waits with Cancel. The offer expires after 20 seconds. Accept starts the normal unranked room match for both players without entering a code; its host issues the existing match ticket and its guest joins that ticket.
+
+Challenges use the existing authenticated presence socket, with no new HTTP route or polling read. Client messages are `challenge-send { publicId }`, `challenge-answer { id, accept }` and `challenge-cancel { id }`. Replies are `challenge-pending` and `challenge-offer` (id, public id, deadline and server time), `challenge-accepted` (id, room code, role and private seat token), `challenge-ended` (id and outcome), or `challenge-error` (refusal). Display names come from the friends list; account ids and email addresses stay off this channel.
+
+Each account may attempt at most five sends in any rolling 60 seconds, across all its tabs; refused sends count. One pair has at most one open challenge. While either player has a challenge prompt or wait, another friend's offer is refused immediately as busy. There is no queue or explanation of who the friend is busy with. This spends the challenger's send budget and none of the receiver's budgets. The existing presence message, byte, connection and state-change limits stay unchanged.
+
+The server checks current friendship and shown status in the friends store on send and accept, then rechecks live connections, challenge identity and deadline after the reads. Disconnect, hidden status, match start, friendship removal and account deletion end pending offers. Unclaimed private seats expire 60 seconds after acceptance. Each seat token has 192 random bits, is compared in constant time and is consumed on a successful claim; the room returns a fresh token for a later reconnect. Tokens travel only in socket messages, never in URLs or logs. A missing, wrong, used or expired token answers `not-found`, like an unknown room. Challenge state and reservations are in memory; no migration or deployment setting is needed.
+
 ## Invite friends (#1703)
 
 A signed-in account shares an invite link `https://wobble-beach.gg/?ref=<Code>` (origin from `PUBLIC_ORIGIN`). If a new player opens an account via this link and then finishes `REFERRAL_GAMES` server-verified games, the server books `REFERRAL_GOLD` gold to both accounts, once per invite, with no cap per inviter. The code exists only via the link; there is no input field.
