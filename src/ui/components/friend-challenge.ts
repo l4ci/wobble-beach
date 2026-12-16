@@ -105,7 +105,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     accept.disabled = view.seconds <= 0;
     cancel.hidden = view.state !== 'waiting';
     dismiss.hidden = view.state === 'incoming' || view.state === 'sending' || !cancel.hidden;
-    const first = !decline.hidden ? decline : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;
+    const first = !decline.hidden ? (accept.disabled ? decline : accept) : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;
     if (!shown) {
       origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       for (const node of [...root.children] as HTMLElement[]) if (node !== host) { background.set(node, node.inert); node.inert = true; }

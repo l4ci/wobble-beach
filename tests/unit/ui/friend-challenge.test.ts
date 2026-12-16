@@ -85,9 +85,9 @@ describe('2328 friend challenge dialog', () => {
     expect(s.port.dismiss).toHaveBeenCalledOnce(); expect(s.port.cancel).not.toHaveBeenCalled();
     handle.dispose();
   });
-  it('keeps the focused Accept button through countdown renders and shows the Standard unranked rules', () => {
+  it('defaults to Accept, keeps its focus through countdown renders and shows Standard unranked rules', () => {
     const d = dom(), s = service(), handle = mountFriendChallenge(d.root, s.port);
-    const accept = d.q('fc-accept'); accept.focus();
+    const accept = d.q('fc-accept'); expect(d.active()?.id).toBe('fc-accept');
     expect(d.q('friend-challenge').attrs.get('role')).toBe('dialog');
     expect(d.q('friend-challenge').attrs.get('aria-modal')).toBe('true');
     expect(d.q('fc-message').textContent).toBe(t('screens.challenge.incoming', { name: '<Ada>' }));

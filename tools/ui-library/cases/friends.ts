@@ -235,7 +235,7 @@ const challengeCase: LibraryCase = {
       { state, selector: '#fc-message', text: () => t(CHALLENGE_MESSAGE[phase], { name: 'Ada' }) },
     ]),
     ...(phase === 'incoming' ? [
-      { state, selector: '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept') },
+      { state, selector: '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), focused: true },
       { state, selector: '#fc-decline:not([hidden])', text: key('screens.friends.decline') },
       { state, selector: '#fc-countdown:not([hidden])', text: () => t('screens.challenge.remaining', { n: seconds }) },
     ] : phase === 'waiting' ? [

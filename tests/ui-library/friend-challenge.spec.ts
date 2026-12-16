@@ -12,7 +12,7 @@ for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-    await page.locator('#fc-accept').focus();
+    await expect(page.locator('#fc-accept')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('#fc-decline')).toBeFocused();
     await page.keyboard.press('Tab');
@@ -24,6 +24,21 @@ for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
     await expect(host).toBeHidden();
   });
 }
+
+test('2328 incoming challenge defaults to Accept for gamepad confirmation', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'incoming-standard');
+  await expect(page.locator('#fc-accept')).toBeFocused();
+  await page.evaluate(async () => {
+    const keyboardPath = '/src/ui/keyboard-nav.ts', routerPath = '/src/ui/router.ts';
+    const { createMenuKeyboard } = await import(/* @vite-ignore */ keyboardPath) as typeof import('../../src/ui/keyboard-nav');
+    const { ScreenRouter } = await import(/* @vite-ignore */ routerPath) as typeof import('../../src/ui/router');
+    const background = document.createElement('div'); background.id = 'm-step1';
+    document.getElementById('cardwrap')!.append(background);
+    const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu' }, background);
+    createMenuKeyboard(document.getElementById('menu')!, router).menuAction('confirm');
+  });
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});
 
 test('2328 challenge incoming Escape declines and returns focus to the opener', async ({ page }) => {
   await openVerifiedFrame(page, 'friend-challenge', 'idle');
