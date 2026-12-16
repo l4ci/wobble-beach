@@ -106,6 +106,12 @@ for (const locale of LANGS) {
       await openVerifiedFrame(page, 'item-bar', `${screen}-part-plain-buyable`, 'noon', { locale });
       await expect(page.locator('.item-bar-earning')).toHaveCount(0);
     }
+    // #2404: after a purchase the unaffordable bar has no hint, and the disabled button describes nothing.
+    await openVerifiedFrame(page, 'item-bar', 'wardrobe-part-plain-too-dear-bought', 'noon', { locale });
+    await expect(page.locator('.item-foot-price.short')).toBeVisible();
+    await expect(page.locator('.item-bar-buy')).toBeDisabled();
+    await expect(page.locator('.item-bar-earning')).toHaveCount(0);
+    await expect(page.locator('.item-bar-buy')).not.toHaveAttribute('aria-describedby', /./);
   });
 }
 

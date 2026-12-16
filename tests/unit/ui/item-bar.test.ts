@@ -29,6 +29,16 @@ describe('itemBarHtml', () => {
     expect(itemBarHtml(view(), IDS)).not.toContain('item-bar-earning');
   });
 
+  it('leaves out the earning hint for a profile that has bought an item (#2404)', () => {
+    const short = { line: { ...line, priceShort: true }, button: { label: 'Too dear', disabled: true, data: {} } };
+    const html = itemBarHtml(view({ ...short, earning: false }), IDS);
+    expect(html).not.toContain('item-bar-earning');
+    expect(html).not.toContain('aria-describedby');
+    expect(html).toMatch(/class="item-foot-price short" id="bar-price">/);
+    expect(html).toMatch(/id="bar-buy" disabled>Too dear</);
+    expect(itemBarHtml(view({ ...short, earning: true }), IDS)).toContain('aria-describedby="bar-buy-earning"');
+  });
+
   it('hides an empty strip when there are no colours', () => {
     expect(stripTag(itemBarHtml(view(), IDS))).toMatch(/ hidden>$/);
   });

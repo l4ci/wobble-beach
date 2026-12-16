@@ -6,7 +6,8 @@ import type { Obligation } from '../types.ts';
 /** One selected-item bar, compared between showcase and category tabs. */
 export const ITEM_BAR_CONTENTS = ['part-colours', 'part-plain', 'colour', 'ball'] as const;
 export const ITEM_BAR_SHOWCASE_STATES = ['buyable', 'too-dear', 'seasonal', 'offline'] as const;
-export const ITEM_BAR_WARDROBE_STATES = ['buyable', 'too-dear', 'owned', 'worn', 'offline'] as const;
+/** `too-dear`: a profile that has bought nothing yet, with the earning hint; `too-dear-bought`: after a purchase, without it (#2404). */
+export const ITEM_BAR_WARDROBE_STATES = ['buyable', 'too-dear', 'too-dear-bought', 'owned', 'worn', 'offline'] as const;
 /** Per content the showcase states, then the category states. */
 export const ITEM_BAR_STATES = ITEM_BAR_CONTENTS.flatMap(content => [
   ...ITEM_BAR_SHOWCASE_STATES.map(state => `showcase-${content}-${state}`), ...ITEM_BAR_WARDROBE_STATES.map(state => `wardrobe-${content}-${state}`),

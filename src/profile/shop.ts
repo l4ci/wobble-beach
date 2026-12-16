@@ -15,6 +15,18 @@ export function shopItems(seasons: readonly SeasonId[] = []): CosmeticItem[] {
   return [...ITEM_SLOT_ORDER.flatMap((slot) => ITEMS.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id) && i.level === undefined && itemInSeason(i, seasons))), ...BALL_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && itemInSeason(i, seasons))];
 }
 
+/**
+ * Whether the profile has bought an item (#2404): it owns an item with a price. Free items and milestone rewards have none, so they
+ * never count. No save records a purchase, so ownership stands in for it. Known gap: a priced item that arrived without a purchase
+ * (a kept guest save, or the upgrade of an old save without inventory, which grants the worn parts and ball) also counts.
+ */
+export function hasBoughtItem(inventory: readonly string[]): boolean {
+  return inventory.some(id => {
+    const item = cosmeticById(id);
+    return !!item && item.price > 0 && !FREE_ITEMS.includes(id) && !('level' in item && item.level !== undefined);
+  });
+}
+
 function itemOrThrow(id: string): CosmeticItem {
   const item = cosmeticById(id);
   if (!item) throw new Error(`Unknown item: ${id}`);
