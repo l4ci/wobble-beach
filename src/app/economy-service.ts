@@ -124,8 +124,14 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   const inFlight = new Set<string>();
   /** Accounts whose economy answered in this page load, or whose stored answer was fresh when this page load first asked. */
   const answered = new Set<string>();
-  /** The account whose last economy read got no answer (429, 5xx, network, an invalid reply); null after an answer. */
+  /**
+   * The session whose last economy read got no answer (429, 5xx, network, an invalid reply); null after an answer. Keyed like an
+   * identity change (account and CSRF token), so a sign-out and a new sign-in start without the indicator (#2520 rule).
+   */
   let failedFor: string | null = null;
+  const sessionKey = (s: { accountId: string; csrfToken: string } | null): string | null => (s ? `${s.accountId}:${s.csrfToken}` : null);
+  /** No retry reads before this time: the last refusal's Retry-After (the rule of `identity-retry.ts`). */
+  let notBefore = 0;
   const nowOf = (): number => deps.now?.() ?? Date.now();
   /** The cache holds an answer for this account that still counts: a live profile, or a recent `offAt` (#2531). */
   const known = (accountId: string): boolean => {
@@ -153,7 +159,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
    */
   const offline = (): boolean => {
     if (!deps.online() || failedNetwork) return true;
-    return failedFor !== null && failedFor === deps.session()?.accountId && waiting();
+    return failedFor !== null && failedFor === sessionKey(deps.session()) && waiting();
   };
   /**
    * A device holding an account's save whose identity read got no answer (#2520). The server may own the numbers, so this
@@ -165,11 +171,17 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   function armRetry(): void {
     if (retryArmed || !deps.schedule || lastProfile === null) return;
     retryArmed = true;
-    deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
-      retryArmed = false;
-      // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
-      if ((failedNetwork || waiting()) && lastProfile !== null) void service.refresh(lastProfile);
-    });
+    const backoff = OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!;
+    deps.schedule(Math.max(backoff, notBefore - nowOf()), fireRetry);
+  }
+  function fireRetry(): void {
+    retryArmed = false;
+    // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
+    if (!(failedNetwork || waiting()) || lastProfile === null) return;
+    // A refusal after this timer was armed set a later Retry-After: wait out the rest, with no read inside the window.
+    const rest = notBefore - nowOf();
+    if (rest > 0 && deps.schedule) { retryArmed = true; deps.schedule(rest, fireRetry); return; }
+    void service.refresh(lastProfile);
   }
   /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */
   function heard(status: number): void {
@@ -184,6 +196,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     const res = await deps.api.send(ROUTES.accountEconomy, { params: { profileId }, errorBody: true });
     unreadable = res.kind === 'signed-out';
     if (res.kind === 'signed-out') return { kind: 'keep' };
+    if (res.kind !== 'ok' && res.retryAfterMs !== null) notBefore = Math.max(notBefore, nowOf() + res.retryAfterMs);
     heard(res.status);
     if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
     if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep' };
@@ -223,7 +236,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
     const shownBefore = `${offline()}:${waiting()}`;
     let changed = false;
     if (out.kind === 'keep') {
-      if (!unreadable) failedFor = session.accountId;
+      if (!unreadable) failedFor = sessionKey(session);
       if (waiting()) armRetry();
     } else {
       failedFor = null; retryStep = 0;
