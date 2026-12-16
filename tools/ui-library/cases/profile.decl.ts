@@ -93,7 +93,7 @@ export const obligations: readonly Obligation[] = [
   at(REF, 'ui-module', 'invite tab of the profile', ['link', 'empty', ...INVITE_ROW_STATES, 'loading', 'error', 'reward'], ['profile-invite', 'profile-invite-rows', 'profile-invite-loading', 'profile-invite-error', 'profile-invite-toast']),
   at(REF, 'control:button~referral.copy', 'copy invite link', ['link'], ['profile-invite']),
   at(REF, 'control:button~referral.share', 'share invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:button.btn', 'retry reading the invitations', ['error'], ['profile-invite-error']),
+  at(REF, 'control:button.ref-retry', 'retry reading the invitations', ['error'], ['profile-invite-error']),
   at(REF_VIEW, 'state:ReferralView.status.loading', 'invitation status', ['loading'], ['profile-invite-loading']),
   at(REF_VIEW, 'state:ReferralView.status.ready', 'invitation status', ['link', 'empty'], ['profile-invite']),
   at(REF_VIEW, 'state:ReferralView.status.error', 'invitation status', ['error'], ['profile-invite-error']),

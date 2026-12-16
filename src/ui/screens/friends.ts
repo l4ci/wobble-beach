@@ -131,15 +131,18 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
     const hadFocus = body.contains(document.activeElement);
     const offer = !el.hidden && tab === 'friends' && v.reply?.friends.length === 0 && inviteOffered(ctx);
-    // "Invite friends" under the empty line (#2524); it reads the invitations each time it appears.
-    if (!offer) invitePane.hidden = true;
-    else if (invitePane.hidden) { invitePane.hidden = false; invite.activate(); }
-    else invite.render();
+    // "Invite friends" under the empty line (#2524), with the invitations already loaded; it reads only when none are.
+    invitePane.hidden = !offer;
+    if (offer) invite.show();
     body.setAttribute('aria-busy', String(v.status === 'loading'));
     const html = friendsBody(v, tab, confirming);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
-    if (shown === html) return;
-    shown = html; listEl.innerHTML = html;
+    if (shown !== html) { shown = html; listEl.innerHTML = html; drawLooks(v); }
+    // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
+    const active = document.activeElement;
+    if (hadFocus && (!body.contains(active) || active?.closest('[hidden]'))) (listEl.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
+  }
+  function drawLooks(v: FriendsView): void {
     // The friends draw in the grouped order the body shows them.
     const grouped = (v.reply?.friends ?? []).slice().sort((a, b) => PRESENCE_ORDER.indexOf(v.presence?.[a.publicId] ?? 'offline') - PRESENCE_ORDER.indexOf(v.presence?.[b.publicId] ?? 'offline'));
     const players = tab === 'friends' ? grouped : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
@@ -149,9 +152,6 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       const canvas = canvases[i];
       if (canvas && p.look) drawProfileWobble(canvas, p.look).then(() => { canvas.dataset.ready = ''; }, () => {});
     });
-    // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
-    const active = document.activeElement;
-    if (hadFocus && (!body.contains(active) || active?.closest('[hidden]'))) (listEl.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
   }
   async function run(id: string, action: (id: string) => Promise<FriendActionResult>): Promise<void> {
     const result = await action(id);
@@ -175,7 +175,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   });
   function open(): void {
     if (!ctx.account?.view.session) { ctx.home.to('m-step1'); return; }
-    confirming = null; invitePane.hidden = true;
+    confirming = null;
     ctx.router.show(FRIENDS_DEF.id);
     render();
     void ctx.friends?.refresh();

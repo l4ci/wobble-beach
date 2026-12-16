@@ -38,7 +38,7 @@ export function referralRow(row: ReferralRow): string {
 export function referralBody(view: ReferralView, p = 'ref'): string {
   const status = (text: string) => `<p class="ref-status" role="status" aria-live="polite">${esc(text)}</p>`;
   const head = view.status === 'loading' ? status(t('referral.loading'))
-    : view.status === 'error' ? status(t('referral.error')) + `<button class="btn ref-retry" id="${p}-retry" type="button">${esc(t('referral.retry'))}</button>`
+    : view.status === 'error' ? status(t('referral.error')) + `<button class="ref-retry btn" id="${p}-retry" type="button">${esc(t('referral.retry'))}</button>`
     : '';
   const reply = view.reply;
   if (!reply) return head;
@@ -69,11 +69,16 @@ export interface ReferralTabHandle {
   render(): void;
   /** The tab became visible: render and read the invitations again. */
   activate(): void;
+  /**
+   * Shown by the empty Friends tab (#2524), which can appear on every tab switch: render the loaded view at once and read only when
+   * nothing is loaded yet (one read at a time, started after the caller's render pass). The session's other reads keep it current.
+   */
+  show(): void;
 }
 
 export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref'): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
-  let shown: string | null = null;
+  let shown: string | null = null, reading = false;
   const link = (): string | null => ctx.referrals?.view().reply?.link ?? null;
   function render(): void {
     applyI18n(pane);
@@ -110,5 +115,12 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
   return {
     render,
     activate() { render(); void ctx.referrals?.refresh(); },
+    show() {
+      render();
+      const referrals = ctx.referrals;
+      if (!referrals || referrals.view().reply || reading) return;
+      reading = true;
+      queueMicrotask(() => { void referrals.refresh().finally(() => { reading = false; }); });
+    },
   };
 }
