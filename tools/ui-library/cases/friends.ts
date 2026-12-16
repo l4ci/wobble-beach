@@ -7,6 +7,8 @@ import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import type { FriendsPorts } from '../../../src/ui/screens/friends';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
+import type { ChallengesUi, ChallengeView } from '../../../src/ui/contracts/challenges';
+import { CHALLENGE_MESSAGE } from '../../../src/ui/components/friend-challenge';
 import { screenModel } from '../screen-fixture';
 import { specimen } from '../scaffold';
 import { click } from '../acts';
@@ -43,11 +45,12 @@ const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
-let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; referrals: FriendsPorts['referrals']; render(): void; pad(dir: 'down'): void } | null = null;
+let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; referrals: FriendsPorts['referrals']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
 /** `invite`: the profile offers "Invite friends" (the referral port is there); without it the empty tab has its line only. */
 const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
   live.ctx.referrals = invite ? live.referrals : undefined;
+  live.eligibility.value = false;
   Object.assign(live.view, { status, reply, presence: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
@@ -55,11 +58,19 @@ const inviteShown = set('ready', EMPTY, 'friends', true);
 
 async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const view: Mutable<FriendsView> = { status: 'ready', reply: FULL, pending: [] };
+  const eligibility = { value: false };
   const [{ mountFriends }, model] = await Promise.all([
     import('../../../src/ui/screens/friends'),
     screenModel(fixture, { profile: true, account: 'signed-in', friends: view, referral: INVITE }),
   ]);
-  const ctx: Mutable<FriendsPorts> = { ...model.ctx, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
+  const challenges: ChallengesUi = {
+    view: () => ({ state: 'idle', name: '', seconds: 0 }),
+    canChallenge: id => eligibility.value && view.presence?.[id] === 'online' && !!view.reply?.friends.some(p => p.publicId === id),
+    send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
+    accept: () => fixture.emit({ name: 'challenge.accept' }), decline: () => fixture.emit({ name: 'challenge.decline' }),
+    cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
+  };
+  const ctx: Mutable<FriendsPorts> = { ...model.ctx, challenges, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
   const referrals = ctx.referrals;
   ctx.referrals = undefined;
   const handle = mountFriends(cardRoot(), ctx);
@@ -67,14 +78,22 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   handle.open();
   // The game's keyboard and pad navigation over the open card (#2524: the pad reaches Copy link).
   const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router);
-  live = { view, ctx, referrals, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
+  live = { view, ctx, referrals, eligibility, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
 }
+
+const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden'] as const;
+const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => (): void => {
+  if (!live) throw new Error('No friends case is mounted');
+  live.eligibility.value = state === 'challenge-online';
+  Object.assign(live.view, { status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
+  live.render(); click('#fr-tab-friends');
+};
 
 const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
   viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name and level, and one action; a tap on the row opens the profile. Friends have Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible) and Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
@@ -84,6 +103,7 @@ const friendsCase: LibraryCase = {
   obligations: ['The reads, the actions, the refusal mapping and the stale-reply guard are covered by tests/unit/app/friends.test.ts; the HTML per state by tests/unit/ui/friends-screen.test.ts; the /friends route and the guest redirect by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real friends screen factory, tab row, shared player rows, the game\'s wobble renderer, flags and close X; the friends port is the fixture one.',
   expectations: [
+    ...FRIEND_CHALLENGE_STATES.map(state => ({ state, selector: `#fr-body button[data-act="challenge"][data-id="${ADA.publicId}"]${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requestsCount', { n: 2 }) },
@@ -183,4 +203,74 @@ const rowCase: LibraryCase = {
   },
 };
 
-export const catalogCases = [friendsCase, rowCase];
+
+/** One canonical menu dialog, with controlled service state; no copied prompt markup. */
+let liveChallenge: { view: ChallengeView; render(): void } | null = null;
+const challengeState = (state: ChallengeView['state'], seconds = 20) => (): void => {
+  if (!liveChallenge) throw new Error('No challenge case is mounted');
+  Object.assign(liveChallenge.view, { state, name: 'Ada', seconds }); liveChallenge.render();
+};
+const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number][] = [
+  ['idle', 'idle', 0], ['sending', 'sending', 20], ['waiting', 'waiting', 20],
+  ['incoming-standard', 'incoming', 20], ['incoming-expiring', 'incoming', 2],
+  ['accepted', 'accepted', 0], ['declined', 'declined', 0], ['no-answer', 'no-answer', 0],
+  ['friend-offline', 'offline', 0], ['friend-busy', 'busy', 0], ['cancelled', 'cancelled', 0],
+  ['rate-limited', 'rate-limited', 0], ['unavailable', 'unavailable', 0],
+];
+const challengeCase: LibraryCase = {
+  ...decl('friend-challenge'), title: 'Friend challenge · standard rules', group: 'Screens',
+  owners: ['m-friends'], presentation: 'composition',
+  description: 'The production menu-only friend challenge dialog. Standard rules, unranked match, challenger name and server-clock countdown. Accept and Decline answer an incoming challenge; Cancel withdraws an outgoing one. The fixture supplies state and emits actions; it never opens a connection.',
+  sources: [
+    { file: 'src/ui/components/friend-challenge.ts', symbol: 'mountFriendChallenge', selector: '#friend-challenge' },
+    { file: 'src/ui/contracts/challenges.ts', symbol: 'ChallengesUi / ChallengeView' },
+    { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#fc-rules .pill' },
+  ],
+  capabilities: 'Canonical production component, rule pills, modal focus and dismissal stack; controlled challenge service.',
+  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds]) => [
+    { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds) },
+    ...(phase === 'idle' ? [] : [
+      { state, selector: '#fc-rules .pill', text: key('menu.setup.standard') },
+      { state, selector: '#fc-unranked', text: key('screens.challenge.unranked') },
+      { state, selector: '#fc-message', text: () => t(CHALLENGE_MESSAGE[phase], { name: 'Ada' }) },
+    ]),
+    ...(phase === 'incoming' ? [
+      { state, selector: '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), focused: true },
+      { state, selector: '#fc-decline:not([hidden])', text: key('screens.friends.decline') },
+      { state, selector: '#fc-countdown:not([hidden])', text: () => t('screens.challenge.remaining', { n: seconds }) },
+    ] : phase === 'waiting' ? [
+      { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
+    ] : phase === 'sending' ? [
+      { state, selector: '#friend-challenge', absent: '#friend-challenge button:not([hidden])' },
+    ] : phase === 'idle' ? [] : [
+      { state, selector: '#fc-dismiss:not([hidden])', text: key('screens.common.close') },
+    ]),
+  ]),
+  async mount(fixture) {
+    const { mountFriendChallenge } = await import('../../../src/ui/components/friend-challenge');
+    const { card } = fixture;
+    specimen(card, 'Friend challenge');
+    const trigger = document.createElement('button'); trigger.className = 'btn'; trigger.id = 'fc-fixture-opener';
+    trigger.textContent = t('screens.challenge.action'); trigger.setAttribute('aria-haspopup', 'dialog');
+    card.querySelector('#library-specimen')!.append(trigger);
+    const view: ChallengeView = { state: 'idle', name: 'Ada', seconds: 20 };
+    let render = (): void => {};
+    const change = (state: ChallengeView['state'], event: string): void => { view.state = state; fixture.emit({ name: event }); render(); };
+    const ports: ChallengesUi = {
+      view: () => view, canChallenge: () => view.state === 'idle',
+      send: () => change('waiting', 'challenge.send'),
+      accept: () => change('accepted', 'challenge.accept'),
+      decline: () => change('idle', 'challenge.decline'),
+      cancel: () => change('idle', 'challenge.cancel'),
+      dismiss: () => change('idle', 'challenge.dismiss'),
+    };
+    const handle = mountFriendChallenge(document.getElementById('menu')!, ports);
+    render = handle.render; liveChallenge = { view, render };
+    trigger.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; render(); });
+    const requested = new URLSearchParams(location.search).get('state');
+    const selected = CHALLENGE_CASE_STATES.find(([state]) => state === requested);
+    if (selected) challengeState(selected[1], selected[2])();
+  },
+};
+
+export const catalogCases = [friendsCase, challengeCase, rowCase];

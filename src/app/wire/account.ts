@@ -54,6 +54,8 @@ export interface AccountGroup {
   publicProfiles: PublicProfilesUi;
   /** The signed-in account's friends and requests (#2326). */
   friends: FriendsService;
+  /** The existing authenticated socket, also carrying friend challenges (#2328). */
+  presence: ReturnType<typeof createPresence>;
   /** The own rating for the Ranked search (`GET /account/rating`). */
   rating: RatingCache;
   account: { ready: boolean };
@@ -77,6 +79,8 @@ export interface AccountGroup {
 }
 
 interface AccountInputs {
+  /** Reset the app-owned challenge UI through the one ordered identity lifecycle. */
+  resetChallenges?(): void;
   core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
   menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
@@ -264,12 +268,13 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
     leaderboard: who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); },
     friends: () => { friends.connect(); presence.reset(); },
+    challenges: h.resetChallenges,
     economy: economyConsumer,
     // A sign-in drops an open offer: an account takes no invite code.
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */

@@ -7,6 +7,8 @@ export interface OnlineActions {
   host(rules: RuleInputs, playlist?: EventPlaylist): void;
   /** `viaLink`: the code came from a room link (`?room=CODE`), which the host's invite achievement counts; typing a code does not. */
   join(code: string, viaLink?: boolean): void;
+  /** Claims a friend challenge's private seat; acceptance already authorizes starting the unranked match. */
+  challenge?(room: { code: string; seat: string; role: 'host' | 'guest' }): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(playlist?: EventPlaylist): void;
   /** Ranked (#1330): a signed-in account takes a pass and the server pairs two accounts; a guest ends in `failed('signin')`. Never switches to Quick match by itself. */

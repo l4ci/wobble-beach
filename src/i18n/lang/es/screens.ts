@@ -700,4 +700,21 @@ export const esScreens = {
   'screens.go.levelItem': 'Nuevo: {name}',
   'screens.inv.levelLocked': 'Nivel {n}',
   'screens.msg.tiltDenied': 'Inclinación no permitida – control táctil',
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Desafiar",
+  "screens.challenge.title": "Desafío entre amigos",
+  "screens.challenge.incoming": "{name} te desafía.",
+  "screens.challenge.waiting": "Esperando a {name}…",
+  "screens.challenge.sending": "Enviando…",
+  "screens.challenge.unranked": "Partido sin clasificación",
+  "screens.challenge.remaining": "{n} {n|segundo restante|segundos restantes}",
+  "screens.challenge.accepted": "Desafío aceptado. Entrando al partido…",
+  "screens.challenge.declined": "{name} ha rechazado el desafío.",
+  "screens.challenge.noAnswer": "Sin respuesta de {name}.",
+  "screens.challenge.offline": "{name} se ha desconectado.",
+  "screens.challenge.busy": "{name} no está disponible ahora.",
+  "screens.challenge.cancelled": "Desafío cancelado.",
+  "screens.challenge.rateLimited": "Demasiados desafíos. Inténtalo en un minuto.",
+  "screens.challenge.unavailable": "Este desafío ya no está disponible.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

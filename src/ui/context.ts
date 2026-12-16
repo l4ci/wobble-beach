@@ -29,6 +29,7 @@ import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { OnlineView } from '../config/online-view';
 import type { OnlineActions, RatingPorts } from './contracts/online';
 import type { FriendsUi } from './contracts/friends';
+import type { ChallengesUi } from './contracts/challenges';
 import type { QuestUi } from './contracts/quests';
 import type { AccountUi } from './contracts/account';
 import type { BoardUi } from './contracts/board';
@@ -282,6 +283,7 @@ export interface UiContext {
   publicProfiles?: PublicProfilesUi;
   /** The signed-in account's friends and requests (#2326); absent without the account service. */
   friends?: FriendsUi;
+  challenges?: ChallengesUi;
   /** Add friend on the online end board (#2326); absent without the account service. */
   friendOffer?: { publicId(): string | null; send(publicId: string): ReturnType<FriendsUi['send']> };
   /** Invite friends (#1703): the profile's invite tab; absent without the account service. */

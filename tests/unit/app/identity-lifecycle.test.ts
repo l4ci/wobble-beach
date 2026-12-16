@@ -15,7 +15,7 @@ import { memoryAccount, replyOf } from './memory-account';
  * sign in again, delete. Every consumer (account cloud, replay cloud, admin, profile screen, main menu) logs into one
  * event list, together with the requests the server sees, so the order of side effects is pinned.
  */
-async function rig() {
+async function rig(withChallenges = false) {
   const s = server();
   const c = await client(s);
   const events: string[] = [];
@@ -50,6 +50,7 @@ async function rig() {
     replays: who => { reaction('replays')(who); replayService.connect(who); events.push('replays:render'); },
     cloud: who => { reaction('cloud')(who); events.push(`cloud:connect:${who?.accountId ?? 'guest'}`); return c.cloud.connect(who); },
     board: reaction('board'), leaderboard: reaction('leaderboard'), friends: reaction('friends'), economy: reaction('economy'),
+    ...(withChallenges ? { challenges: reaction('challenges') } : {}),
     referralOffer: reaction('referralOffer'), referralUi: reaction('referralUi'),
   });
   return { s, c, service, replayService, hooks, take: () => events.splice(0), reactions: () => reactions.splice(0), settle: () => service.settled() };
@@ -75,6 +76,17 @@ describe('account identity lifecycle', () => {
     r.s.web.nextAccount = { accountId: 'b', isAdmin: false, csrfToken: 'csrf-b' };
     await signIn(r);
     expect(r.reactions()).toEqual(order('b'));
+  });
+
+  it('resets challenges after friends on guest boot, sign-in and sign-out', async () => {
+    const r = await rig(true);
+    const order = (who: string) => ['replays', 'cloud', 'board', 'leaderboard', 'friends', 'challenges', 'economy', 'referralOffer', 'referralUi'].map(n => `${n}:${who}`);
+    await r.service.refresh(); await r.settle();
+    expect(r.reactions()).toEqual(order('guest'));
+    await signIn(r);
+    expect(r.reactions()).toEqual(order('a'));
+    await r.service.logout(); await r.settle();
+    expect(r.reactions()).toEqual(order('guest'));
   });
 
   it('only bindIdentityConsumers subscribes to identity changes', () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
+import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
@@ -44,6 +45,19 @@ describe('2326 friend row', () => {
 });
 
 describe('2326 friends body', () => {
+  it('2328 online friends can be challenged while other friend rows remain disabled', () => {
+    const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'online' } }, 'friends', null, { canChallenge: id => id === A });
+    expect(html).toContain(`data-act="challenge" data-id="${A}">`);
+    expect(html).toContain(`id="fr-challenge-${A}"`);
+    expect(html).toContain(`data-act="challenge" data-id="${B}" disabled>`);
+    expect(html).toContain(`data-act="remove" data-id="${A}"`);
+    expect(html).toContain(`id="fr-remove-${A}"`);
+  });
+  it('2328 friend requests never expose a challenge action', () => {
+    const html = friendsBody(ready(reply({ incoming: [{ player: p('Ada', A), at: 1 }] })), 'requests', null, { canChallenge: () => true });
+    expect(html).not.toContain('data-act="challenge"');
+  });
+
   it('loading, error with Retry and off each draw their status line', () => {
     expect(friendsBody({ status: 'loading', reply: null, pending: [] }, 'friends')).toContain(t('screens.friends.loading'));
     const error = friendsBody({ status: 'error', reply: null, pending: [] }, 'friends');
@@ -132,12 +146,12 @@ function fakeDom() {
 }
 
 describe('2326 friends screen', () => {
-  function mount(signedIn: boolean) {
+  function mount(signedIn: boolean, challenges?: ChallengesUi) {
     const dom = fakeDom();
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
     const home = { to: vi.fn(), back: vi.fn() };
-    const ctx = { router: { show }, home, friends, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } } as unknown as FriendsPorts;
+    const ctx = { router: { show }, home, friends, challenges, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } } as unknown as FriendsPorts;
     return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home };
   }
   it('opens the screen and reads the lists', () => {
@@ -145,6 +159,19 @@ describe('2326 friends screen', () => {
     s.handle.open();
     expect(s.show).toHaveBeenCalledWith('m-friends');
     expect(s.friends.refresh).toHaveBeenCalledOnce();
+  });
+  it('2328 sends directly only while the selected player is still an eligible friend', () => {
+    const challenges: ChallengesUi = {
+      view: () => ({ state: 'idle', name: '', seconds: 0 }), canChallenge: vi.fn(() => true),
+      send: vi.fn(), accept: vi.fn(), decline: vi.fn(), cancel: vi.fn(), dismiss: vi.fn(),
+    };
+    const s = mount(true, challenges);
+    s.friends.view = () => ready(reply({ friends: [f('Ada', A)] }));
+    const click = (id: string) => s.get('fr-body').fire('click', { target: { closest: (selector: string) => selector === 'button[data-act]' ? { disabled: false, dataset: { act: 'challenge', id } } : null } });
+    click(A); expect(challenges.send).toHaveBeenCalledExactlyOnceWith(A);
+    click(B); expect(challenges.send).toHaveBeenCalledTimes(1);
+    vi.mocked(challenges.canChallenge).mockReturnValue(false);
+    click(A); expect(challenges.send).toHaveBeenCalledTimes(1);
   });
   it('a guest never reaches it: open returns home and reads nothing', () => {
     const s = mount(false);

@@ -758,4 +758,21 @@ export const ctxScreens = {
 
   // ----- messages -----
   'screens.msg.tiltDenied': 'Toast when the browser refuses the motion sensor: tilt control is off and touch is used instead. Keep the dash. Max ~50 characters.',
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Friend-row button that sends a standard-rule, unranked challenge immediately. Keep short for a phone.",
+  "screens.challenge.title": "Title of the menu-only friend challenge dialog.",
+  "screens.challenge.incoming": "Incoming challenge. {name} is the challenger; keep the placeholder.",
+  "screens.challenge.waiting": "Waiting for the challenged friend. {name} is the friend; keep the placeholder.",
+  "screens.challenge.sending": "Challenge send or answer is awaiting acknowledgement over the presence connection; keep generic.",
+  "screens.challenge.unranked": "Short note that this match does not affect ranked rating.",
+  "screens.challenge.remaining": "Visible server-clock countdown. {n} is the number of seconds remaining. Keep the placeholder.",
+  "screens.challenge.accepted": "Challenge was accepted and the clients are joining the match.",
+  "screens.challenge.declined": "Challenge was declined. {name} is the challenged friend.",
+  "screens.challenge.noAnswer": "Challenge expired without an answer. {name} is the challenged friend.",
+  "screens.challenge.offline": "Challenge ended because the friend disconnected. {name} is the friend.",
+  "screens.challenge.busy": "Friend is busy, either in a match or with another challenge. {name} is the friend. Keep neutral.",
+  "screens.challenge.cancelled": "Status message shown after a pending friend challenge was cancelled.",
+  "screens.challenge.rateLimited": "Challenge send budget was exhausted; asks the player to retry in one minute.",
+  "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer or changed eligibility.",
 } as const satisfies Record<keyof typeof deScreens, string>;

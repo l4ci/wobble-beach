@@ -1,0 +1,130 @@
+import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import type { PresenceConnection } from './presence';
+import type { Rooms } from './rooms';
+
+type Reason = Extract<ChallengeServerMsg, { t: 'challenge-ended' }>['reason'];
+export interface ChallengePeer { publicId: string; connections: readonly PresenceConnection[] }
+export interface ChallengesOptions {
+  now(): number;
+  newId(): string;
+  rooms: Pick<Rooms, 'reserveChallenge'>;
+  peer(account: string): ChallengePeer | undefined;
+  account(publicId: string): string | undefined;
+  eligible(a: string, b: string): Reason | undefined;
+}
+export interface ChallengeCheck { readonly accounts: readonly [string, string]; complete(allowed: boolean): void }
+
+interface Pending { id: string; from: string; to: string; sender: PresenceConnection; receivers: readonly PresenceConnection[]; expiresAt: number; answering?: PresenceConnection }
+
+/** Clock-injected synchronous challenge transitions; socket/account lifecycle belongs to presence. */
+export function createChallenges({ now, newId, rooms, peer, account, eligible }: ChallengesOptions) {
+  const pending = new Map<string, Pending>();
+  const occupied = new Map<string, number>();
+  const sends = new Map<string, number[]>();
+  const finish = (p: Pending, reason: Reason): void => {
+    if (!pending.delete(p.id)) return;
+    const msg: ChallengeServerMsg = { t: 'challenge-ended', id: p.id, reason };
+    p.sender.send(msg);
+    for (const c of p.receivers) c.send(msg);
+  };
+  const sweep = (): void => {
+    const t = now();
+    for (const [id, until] of occupied) if (until <= t) occupied.delete(id);
+    for (const p of pending.values()) if (p.expiresAt <= t) finish(p, 'no-answer');
+    for (const [id, times] of sends) {
+      const live = times.filter(at => t - at < 60_000);
+      if (live.length) sends.set(id, live); else sends.delete(id);
+    }
+  };
+  const refusal = (id: string, target: string): 'unavailable' | 'pending' | 'busy' | undefined => {
+    if (eligible(id, target)) return 'unavailable';
+    for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
+    const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
+    if (occupied.has(id) || occupied.has(target) || active) return 'busy';
+    return undefined;
+  };
+  const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {
+    sweep();
+    if (!peer(id)?.connections.includes(conn)) return;
+    if (msg.t === 'challenge-send') {
+      const target = account(msg.publicId);
+      const reason = !target || target === id ? 'unavailable' : refusal(id, target);
+      if (reason || !target) { conn.send({ t: 'challenge-error', reason: reason ?? 'unavailable' }); return; }
+      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)!.connections], expiresAt: now() + CHALLENGE_TIMEOUT_MS };
+      pending.set(p.id, p);
+      conn.send({ t: 'challenge-pending', id: p.id, publicId: msg.publicId, expiresAt: p.expiresAt, serverTime: now() });
+      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now() });
+      return;
+    }
+    const p = pending.get(msg.id);
+    if (!p) return;
+    if (msg.t === 'challenge-cancel') { if (p.from === id && p.sender === conn) finish(p, 'cancelled'); return; }
+    if (p.to !== id || !p.receivers.includes(conn)) return;
+    const reason = occupied.has(p.from) || occupied.has(p.to) ? 'busy' : eligible(p.from, p.to);
+    if (reason) { finish(p, reason); return; }
+    if (!msg.accept) { finish(p, 'declined'); return; }
+    const room = rooms.reserveChallenge();
+    if ('error' in room) { finish(p, 'unavailable'); return; }
+    pending.delete(p.id);
+    occupied.set(p.from, now() + CHALLENGE_RESERVATION_MS); occupied.set(p.to, now() + CHALLENGE_RESERVATION_MS);
+    p.sender.send({ t: 'challenge-accepted', id: p.id, code: room.code, role: 'host', seat: room.hostSeat });
+    conn.send({ t: 'challenge-accepted', id: p.id, code: room.code, role: 'guest', seat: room.guestSeat });
+    for (const c of p.receivers) if (c !== conn) c.send({ t: 'challenge-ended', id: p.id, reason: 'cancelled' });
+    for (const other of pending.values()) if ([p.from, p.to].includes(other.from) || [p.from, p.to].includes(other.to)) finish(other, 'busy');
+  };
+  const prepare = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): ChallengeCheck | null => {
+    sweep();
+    if (!peer(id)?.connections.includes(conn)) return null;
+    if (msg.t === 'challenge-cancel') { deliver(id, conn, msg); return null; }
+    if (msg.t === 'challenge-answer' && !msg.accept) {
+      const p = pending.get(msg.id);
+      if (p && p.to === id && p.receivers.includes(conn) && !p.answering) deliver(id, conn, msg);
+      return null;
+    }
+    let target: string | undefined;
+    let expected: Pending | undefined;
+    if (msg.t === 'challenge-send') {
+      const times = sends.get(id) ?? [];
+      times.push(now()); sends.set(id, times);
+      if (times.length > CHALLENGE_SENDS_PER_MINUTE) { times.shift(); conn.send({ t: 'challenge-error', reason: 'rate-limited' }); return null; }
+      target = account(msg.publicId);
+      if (!target || target === id) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
+      const reason = refusal(id, target);
+      if (reason) { conn.send({ t: 'challenge-error', reason }); return null; }
+    } else {
+      expected = pending.get(msg.id);
+      if (!expected || expected.to !== id || !expected.receivers.includes(conn) || expected.answering) return null;
+      expected.answering = conn;
+      target = expected.from;
+    }
+    let completed = false;
+    return {
+      accounts: [id, target],
+      complete(allowed) {
+        if (completed) return;
+        completed = true;
+        sweep();
+        if (!peer(id)?.connections.includes(conn)) return;
+        if (msg.t === 'challenge-answer' && pending.get(msg.id) !== expected) return;
+        if (!allowed) {
+          if (msg.t === 'challenge-send') conn.send({ t: 'challenge-error', reason: 'unavailable' });
+          else if (expected) finish(expected, 'unavailable');
+          return;
+        }
+        deliver(id, conn, msg);
+      },
+    };
+  };
+  return {
+    sweep, prepare,
+    message(id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void { prepare(id, conn, msg)?.complete(true); },
+    enterMatch(id: string): void { occupied.delete(id); },
+    invalidate(id: string, reason: Reason, conn?: PresenceConnection): void {
+      for (const p of pending.values()) {
+        if (p.from !== id && p.to !== id) continue;
+        if (!conn || p.sender === conn || p.receivers.includes(conn)) finish(p, reason);
+      }
+    },
+    recheck(): void { for (const p of pending.values()) { const reason = eligible(p.from, p.to); if (reason) finish(p, reason); } },
+  };
+}

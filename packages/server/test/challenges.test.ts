@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import type { ChallengeClientMsg, ChallengeServerMsg, PresenceServerMsg } from '@wobble/shared';
+import { createPresence, type PresenceConnection } from '../src/presence';
+import { createRooms, type Member } from '../src/rooms';
+
+function setup() {
+  let time = 0;
+  const rooms = createRooms({ now: () => time, idleMs: 120_000 });
+  const presence = createPresence({ now: () => time, rooms });
+  const tabs: Record<string, PresenceConnection & { got: PresenceServerMsg[] }> = {};
+  const add = (id: string, key = id, friends = ['a', 'b', 'c'].filter(x => x !== id)) => {
+    const got: PresenceServerMsg[] = [];
+    const tab = { got, send: (msg: PresenceServerMsg) => { got.push(msg); } };
+    tabs[key] = tab;
+    presence.connect({ accountId: id, publicId: id.repeat(22), showStatus: true, friends }, tab);
+    return tab;
+  };
+  for (const id of ['a', 'b', 'c']) add(id);
+  const action = (id: string, msg: ChallengeClientMsg, key = id) => presence.challenge(id, tabs[key]!, msg);
+  const messages = (key: string) => tabs[key]!.got.filter((m): m is ChallengeServerMsg => m.t.startsWith('challenge-'));
+  const offer = (key = 'b') => { const m = messages(key).find(m => m.t === 'challenge-offer'); if (!m || m.t !== 'challenge-offer') throw new Error('missing offer'); return m; };
+  const send = (from = 'a', to = 'b', key = from) => action(from, { t: 'challenge-send', publicId: to.repeat(22) }, key);
+  return { rooms, presence, tabs, add, action, messages, offer, send, at: (at: number) => { time = at; } };
+}
+const member = (): Member => ({ send() {} });
+
+describe('friend challenges', () => {
+  it('accept sends the same unranked room with distinct private role seats only to participating tabs', () => {
+    const w = setup();
+    w.add('a', 'a2'); w.add('b', 'b2');
+    w.send();
+    const offer = w.offer();
+    expect(offer).toMatchObject({ publicId: 'aaaaaaaaaaaaaaaaaaaaaa', expiresAt: 20_000, serverTime: 0 });
+    w.action('b', { t: 'challenge-answer', id: offer.id, accept: true }, 'b2');
+    const host = w.messages('a').find(m => m.t === 'challenge-accepted');
+    const guest = w.messages('b2').find(m => m.t === 'challenge-accepted');
+    if (host?.t !== 'challenge-accepted' || guest?.t !== 'challenge-accepted') throw new Error('not accepted');
+    expect(host.code).toBe(guest.code);
+    expect([host.role, guest.role]).toEqual(['host', 'guest']);
+    expect(host.seat).not.toBe(guest.seat);
+    expect(w.messages('a2')).toEqual([]);
+    expect(w.messages('b').at(-1)).toEqual({ t: 'challenge-ended', id: offer.id, reason: 'cancelled' });
+    expect(w.rooms.join(host.code, member(), host.seat)).toMatchObject({ role: 'host', peer: false });
+    expect(w.rooms.join(guest.code, member(), guest.seat)).toMatchObject({ role: 'guest', peer: true });
+    w.action('b', { t: 'challenge-answer', id: offer.id, accept: true });
+    expect(w.rooms.size).toBe(1);
+    expect(w.messages('b').filter(m => m.t === 'challenge-accepted')).toHaveLength(0);
+  });
+  it('is pending at 19999ms and expires exactly at 20000ms, once despite a late accepted read', () => {
+    const w = setup(); w.send();
+    const id = w.offer().id;
+    const checking = w.presence.prepareChallenge('b', w.tabs.b!, { t: 'challenge-answer', id, accept: true });
+    expect(checking?.accounts).toEqual(['b', 'a']);
+    w.at(19_999); w.presence.sweep();
+    expect(w.messages('a').filter(m => m.t === 'challenge-ended')).toHaveLength(0);
+    w.at(20_000); w.presence.sweep();
+    checking!.complete(true);
+    w.action('a', { t: 'challenge-cancel', id });
+    w.presence.sweep();
+    expect(w.messages('a').filter(m => m.t === 'challenge-ended')).toEqual([{ t: 'challenge-ended', id, reason: 'no-answer' }]);
+    expect(w.messages('b').filter(m => m.t === 'challenge-ended')).toHaveLength(1);
+    expect(w.rooms.size).toBe(0);
+  });
+
+  it('accepts at 19999ms and holds both participants unavailable until joining a match', () => {
+    const w = setup(); w.send(); const id = w.offer().id;
+    w.at(19_999); w.action('b', { t: 'challenge-answer', id, accept: true });
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-accepted');
+    w.send('c', 'b');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.action('b', { t: 'challenge-answer', id, accept: true });
+    expect(w.messages('b').filter(m => m.t === 'challenge-accepted')).toHaveLength(1);
+    expect(w.rooms.size).toBe(1);
+  });
+
+  it('admits five sends per account across tabs, refuses the sixth and resets at 60000ms', () => {
+    const w = setup(); w.add('a', 'a2');
+    for (let i = 0; i < 5; i++) {
+      w.send('a', 'b', i % 2 ? 'a2' : 'a');
+      const p = [...w.messages(i % 2 ? 'a2' : 'a')].reverse().find(m => m.t === 'challenge-pending');
+      if (p?.t !== 'challenge-pending') throw new Error('send refused');
+      w.action('a', { t: 'challenge-cancel', id: p.id }, i % 2 ? 'a2' : 'a');
+    }
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(5);
+    w.send('a', 'b', 'a2');
+    expect(w.messages('a2').at(-1)).toEqual({ t: 'challenge-error', reason: 'rate-limited' });
+    w.at(60_000); w.send();
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(6);
+  });
+
+  it('counts refused sends in a rolling window rather than resetting at the first attempt boundary', () => {
+    const w = setup(); w.presence.setFriends('a', []);
+    for (let i = 0; i < 5; i++) w.send();
+    expect(w.messages('a')).toEqual(Array.from({ length: 5 }, () => ({ t: 'challenge-error', reason: 'unavailable' })));
+    w.at(59_999);
+    for (let i = 0; i < 5; i++) w.send();
+    w.at(60_000); w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'rate-limited' });
+    w.at(120_000); w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
+  });
+
+  it('keeps at most one unordered pair under repeated and crossed sends', () => {
+    const w = setup(); w.send();
+    for (let i = 0; i < 4; i++) { w.send(); w.send('b', 'a'); }
+    expect(w.messages('a').filter(m => m.t === 'challenge-pending')).toHaveLength(1);
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(1);
+    expect(w.messages('a').filter(m => m.t === 'challenge-offer')).toHaveLength(0);
+    expect(w.messages('b').filter(m => m.t === 'challenge-error')).toEqual(Array.from({ length: 4 }, () => ({ t: 'challenge-error', reason: 'pending' })));
+  });
+
+  it('refuses another friend as busy while prompting or waiting without charging the receiver', () => {
+    const w = setup(); w.send();
+    w.send('a', 'c');
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    for (let i = 0; i < 5; i++) w.send('c', i % 2 ? 'a' : 'b');
+    expect(w.messages('c')).toEqual(Array.from({ length: 5 }, () => ({ t: 'challenge-error', reason: 'busy' })));
+    w.send('c', 'b');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'rate-limited' });
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
+    for (let i = 0; i < 5; i++) {
+      w.send('b', 'a');
+      const p = [...w.messages('b')].reverse().find(m => m.t === 'challenge-pending');
+      if (p?.t !== 'challenge-pending') throw new Error('receiver budget spent by incoming offers');
+      w.action('b', { t: 'challenge-cancel', id: p.id });
+    }
+    expect(w.messages('b').filter(m => m.t === 'challenge-pending')).toHaveLength(5);
+  });
+
+  it.each(['declined', 'cancelled', 'offline', 'busy', 'hidden', 'unfriend', 'drop'] as const)('settles %s once, including a late accepted read', outcome => {
+    const w = setup(); w.send(); const id = w.offer().id;
+    const checking = outcome === 'declined' ? null : w.presence.prepareChallenge('b', w.tabs.b!, { t: 'challenge-answer', id, accept: true });
+    if (outcome === 'declined') w.action('b', { t: 'challenge-answer', id, accept: false });
+    if (outcome === 'cancelled') w.action('a', { t: 'challenge-cancel', id });
+    if (outcome === 'offline') w.presence.disconnect('b', w.tabs.b!);
+    if (outcome === 'busy') w.presence.report('b', w.tabs.b!, 'match');
+    if (outcome === 'hidden') w.presence.setShowStatus('b', false);
+    if (outcome === 'unfriend') w.presence.setFriends('a', []);
+    if (outcome === 'drop') w.presence.drop('b');
+    checking?.complete(true); checking?.complete(true);
+    w.action('b', { t: 'challenge-answer', id, accept: true });
+    const reason = outcome === 'hidden' || outcome === 'unfriend' ? 'unavailable' : outcome === 'drop' ? 'offline' : outcome;
+    expect(w.messages('a').filter(m => m.t === 'challenge-ended')).toEqual([{ t: 'challenge-ended', id, reason }]);
+    expect(w.rooms.size).toBe(0);
+  });
+
+  it('rejects nonfriends, hidden, match and grace-only peers, and checks both players', () => {
+    for (const kind of ['nonfriend', 'hidden', 'match', 'grace', 'sender-hidden', 'sender-match']) {
+      const w = setup();
+      if (kind === 'nonfriend') w.presence.setFriends('a', []);
+      if (kind === 'hidden') w.presence.setShowStatus('b', false);
+      if (kind === 'match') w.presence.report('b', w.tabs.b!, 'match');
+      if (kind === 'grace') w.presence.disconnect('b', w.tabs.b!);
+      if (kind === 'sender-hidden') w.presence.setShowStatus('a', false);
+      if (kind === 'sender-match') w.presence.report('a', w.tabs.a!, 'match');
+      w.send();
+      expect(w.messages('a').at(-1), kind).toEqual({ t: 'challenge-error', reason: 'unavailable' });
+      expect(w.messages('b').filter(m => m.t === 'challenge-offer'), kind).toHaveLength(0);
+    }
+  });
+
+  it('only the initiating socket can cancel and only a socket offered the challenge can answer', () => {
+    const w = setup(); w.add('a', 'a2'); w.send(); const id = w.offer().id;
+    w.add('b', 'b-late');
+    w.action('a', { t: 'challenge-cancel', id }, 'a2');
+    w.action('b', { t: 'challenge-answer', id, accept: true }, 'b-late');
+    w.action('c', { t: 'challenge-answer', id, accept: true });
+    expect(w.rooms.size).toBe(0);
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
+    w.action('b', { t: 'challenge-answer', id, accept: false });
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-ended', id, reason: 'declined' });
+  });
+
+  it('does not publish an in-flight send after its originating socket disconnects or authoritative refusal', () => {
+    const w = setup(); w.add('a', 'a2');
+    const checking = w.presence.prepareChallenge('a', w.tabs.a!, { t: 'challenge-send', publicId: 'bbbbbbbbbbbbbbbbbbbbbb' });
+    w.presence.disconnect('a', w.tabs.a!); checking!.complete(true);
+    expect(w.messages('b')).toEqual([]);
+    const other = setup();
+    const refused = other.presence.prepareChallenge('a', other.tabs.a!, { t: 'challenge-send', publicId: 'bbbbbbbbbbbbbbbbbbbbbb' });
+    refused!.complete(false);
+    expect(other.messages('a')).toEqual([{ t: 'challenge-error', reason: 'unavailable' }]);
+    expect(other.messages('b')).toEqual([]);
+  });
+
+  it('the first answering socket claims acceptance before asynchronous validation completes', () => {
+    const w = setup(); w.add('b', 'b2'); w.send(); const id = w.offer().id;
+    const first = w.presence.prepareChallenge('b', w.tabs.b!, { t: 'challenge-answer', id, accept: true });
+    const second = w.presence.prepareChallenge('b', w.tabs.b2!, { t: 'challenge-answer', id, accept: true });
+    expect(first).not.toBeNull(); expect(second).toBeNull();
+    w.action('b', { t: 'challenge-answer', id, accept: false }, 'b2');
+    first!.complete(true);
+    expect(w.messages('b').filter(m => m.t === 'challenge-accepted')).toHaveLength(1);
+    expect(w.messages('b2').filter(m => m.t === 'challenge-accepted')).toHaveLength(0);
+    expect(w.messages('b2').at(-1)).toEqual({ t: 'challenge-ended', id, reason: 'cancelled' });
+    expect(w.rooms.size).toBe(1);
+  });
+
+  it('refuses busy sends before any asynchronous validation can queue them', () => {
+    const w = setup(); w.send(); const id = w.offer().id;
+    const queued = w.presence.prepareChallenge('c', w.tabs.c!, { t: 'challenge-send', publicId: 'bbbbbbbbbbbbbbbbbbbbbb' });
+    expect(queued).toBeNull();
+    expect(w.messages('c')).toEqual([{ t: 'challenge-error', reason: 'busy' }]);
+    w.action('a', { t: 'challenge-cancel', id });
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(1);
+  });
+
+});

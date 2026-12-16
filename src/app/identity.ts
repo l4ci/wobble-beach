@@ -75,6 +75,8 @@ export interface IdentityConsumers {
   /** After the cloud: the board entry resets on a real identity change. */
   board: Reaction;
   leaderboard: Reaction; friends: Reaction;
+  /** After friends/presence reset: discard prompts belonging to the previous account. */
+  challenges?: Reaction;
   /** The server economy: its queue drains and the active profile is read. Absent without an account API. */
   economy?: Reaction;
   /** A sign-in drops an open invite offer; the invite tab resets and reads again. */
@@ -83,11 +85,11 @@ export interface IdentityConsumers {
 
 /**
  * The one place that subscribes to identity changes (shared by `wire()` and the lifecycle test). Order: views first, then
- * replays, cloud, board, leaderboard, friends, economy, referral offer, referral UI.
+ * replays, cloud, board, leaderboard, friends, challenges, economy, referral offer, referral UI.
  */
 export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers): void {
   identity.onChange(c.profile);
   identity.onChange(c.admin);
   identity.onChange(c.menu);
-  for (const fn of [c.replays, c.cloud, c.board, c.leaderboard, c.friends, c.economy, c.referralOffer, c.referralUi]) if (fn) identity.subscribe(fn);
+  for (const fn of [c.replays, c.cloud, c.board, c.leaderboard, c.friends, c.challenges, c.economy, c.referralOffer, c.referralUi]) if (fn) identity.subscribe(fn);
 }

@@ -4,9 +4,11 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
+const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden'];
+const CHALLENGE_STATES = ['idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
+  kase('friend-challenge', ...CHALLENGE_STATES),
   kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request'),
 ];
 export const decl = caseDeclaration(caseDecls);
@@ -15,11 +17,24 @@ const F = `${U}friends.ts`;
 const XF = 'src/ui/contracts/friends.ts';
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
+  at(`${C}friend-challenge.ts`, 'ui-module', 'friend challenge dialog', CHALLENGE_STATES, ['friend-challenge']),
+  at(`${C}friend-challenge.ts`, 'control:button#fc-accept', 'accept challenge', ['incoming-standard', 'incoming-expiring'], ['friend-challenge']),
+  at(`${C}friend-challenge.ts`, 'control:button#fc-decline', 'decline challenge', ['incoming-standard'], ['friend-challenge']),
+  at(`${C}friend-challenge.ts`, 'control:button#fc-cancel', 'cancel challenge', ['waiting'], ['friend-challenge']),
+  at(`${C}friend-challenge.ts`, 'control:button#fc-dismiss', 'dismiss outcome', ['accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'], ['friend-challenge']),
+  ...(['idle', 'sending', 'waiting', 'incoming', 'accepted', 'declined', 'no-answer', 'offline', 'busy', 'cancelled', 'rate-limited', 'unavailable'] as const).map(state => {
+    const states = state === 'incoming' ? ['incoming-standard', 'incoming-expiring'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
+    return at('src/ui/contracts/challenges.ts', `state:ChallengeView.state.${state}`, 'challenge lifecycle', states, ['friend-challenge']);
+  }),
+  ...(['sending', 'waiting', 'incoming', 'accepted', 'declined', 'no-answer', 'offline', 'busy', 'cancelled', 'rate-limited', 'unavailable'] as const).map(state => {
+    const states = state === 'incoming' ? ['incoming-standard'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
+    return at(`${C}friend-challenge.ts`, `registry:CHALLENGE_MESSAGE.${state}`, 'challenge message', states, ['friend-challenge']);
+  }),
   // The friends list (#2326): tabs Friends and Requests over the shared player rows.
   at(F, 'ui-module', 'screen module', ['friends-list'], ['friends']),
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),
   at(F, 'control:button#fr-retry', 'retry button', ['offline'], ['friends']),
-  at(F, 'control:button.btn', 'row action button', ['friends-list', 'requests', 'remove-confirm'], ['friends']),
+  at(F, 'control:button.btn', 'row action button', ['friends-list', 'requests', 'remove-confirm', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden'], ['friends']),
   at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty', 'friends-empty-invite'], ['friends']),
   at(F, 'state:FriendsTab.requests', 'friends tab', ['requests', 'requests-empty', 'requests-full'], ['friends']),
   at(XF, 'state:FriendsView.status.off', 'friends status', ['signed-out'], ['friends']),

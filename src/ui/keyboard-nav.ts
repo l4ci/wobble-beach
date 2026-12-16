@@ -23,7 +23,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
     // An open modal dialog owns the focus: only its controls count, and nothing inert does (focus() on it does nothing).
-    const dialog = v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
+    const dialog = menuEl.querySelector?.(':scope > [role="dialog"][aria-modal="true"]:not([hidden])')
+      ?? v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
     // The shared toolbar and the search indicator (#1719) sit over every screen: arrows and the pad reach them too.
     const shared = dialog ? [] : [$opt('app-controls'), $opt('online-quick-bar')].flatMap(host => [...host?.querySelectorAll('button') ?? []]);
     return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {

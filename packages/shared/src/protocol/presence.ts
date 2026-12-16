@@ -1,4 +1,4 @@
-import { bool, exact, int, lit, obj, str, tagged, variant, type Check } from './check';
+import { bool, exact, int, lit, obj, pattern, str, tagged, variant, wireId, type Check } from './check';
 import { isPublicId } from './profile';
 
 /**
@@ -15,14 +15,33 @@ export const PRESENCE_CONNECTIONS_MAX = 5;
 /** The largest presence message either side accepts, in bytes. */
 export const PRESENCE_MAX_BYTES = 256;
 
+export const CHALLENGE_TIMEOUT_MS = 20_000;
+export const CHALLENGE_SENDS_PER_MINUTE = 5;
+export const CHALLENGE_RESERVATION_MS = 60_000;
+
+/** Standard-rule, unranked challenges use the authenticated presence channel. */
+export type ChallengeClientMsg =
+  | { t: 'challenge-send'; publicId: string }
+  | { t: 'challenge-answer'; id: string; accept: boolean }
+  | { t: 'challenge-cancel'; id: string };
+export type ChallengeServerMsg =
+  | { t: 'challenge-pending'; id: string; publicId: string; expiresAt: number; serverTime: number }
+  | { t: 'challenge-offer'; id: string; publicId: string; expiresAt: number; serverTime: number }
+  | { t: 'challenge-accepted'; id: string; code: string; role: 'host' | 'guest'; seat: string }
+  | { t: 'challenge-ended'; id: string; reason: 'declined' | 'no-answer' | 'offline' | 'busy' | 'cancelled' | 'unavailable' }
+  | { t: 'challenge-error'; reason: 'unavailable' | 'pending' | 'rate-limited' | 'busy' };
+
 /**
  * What a client sends on the presence socket. `hello` comes first and redeems a single-use pass (`presencePass`); `state`
  * reports a match of any mode starting (`match`) or ending (`online`).
  */
-export type PresenceClientMsg =
+export type PresenceClientMsg = ChallengeClientMsg
   | { t: 'hello'; pass: string }
   | { t: 'state'; state: Exclude<PresenceState, 'offline'> };
 const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 't'>('t', {
+  'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId }),
+  'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
+  'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
   hello: variant({ pass: str(1, 64) }),
   state: variant({ state: lit('online', 'match') }),
 });
@@ -34,11 +53,16 @@ export type PresenceEvent = 'request' | 'friends-changed';
  * What the server sends: a friend's state, named by the friend's public id only (no account id or e-mail reaches another
  * client), or a friends event after which the client reads its friends list again.
  */
-export type PresenceServerMsg =
+export type PresenceServerMsg = ChallengeServerMsg
   | { t: 'friend-state'; publicId: string; state: PresenceState }
   | { t: 'request' }
   | { t: 'friends-changed' };
 const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 't'>('t', {
+  'challenge-pending': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0) }),
+  'challenge-offer': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0) }),
+  'challenge-accepted': variant({ id: wireId, code: pattern(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/), role: lit('host', 'guest'), seat: wireId }),
+  'challenge-ended': variant({ id: wireId, reason: lit('declined', 'no-answer', 'offline', 'busy', 'cancelled', 'unavailable') }),
+  'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),
   'friend-state': variant({ publicId: isPublicId, state: isPresenceState }),
   request: variant({}),
   'friends-changed': variant({}),

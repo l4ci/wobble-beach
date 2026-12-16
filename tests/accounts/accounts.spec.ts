@@ -52,7 +52,7 @@ test.beforeEach(async () => {
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2328 standard friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -1292,4 +1292,74 @@ test('2521 a gamepad press while the session loads drops the held Friends addres
     await page.waitForTimeout(500);
     await expect(page.locator('#m-friends')).toBeHidden();
   } finally { await ctx.close(); }
+});
+
+test('2328 standard friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
+  test.setTimeout(110_000);
+  const a = await browser.newContext({ locale: 'en-US' });
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage(), second = await b.newPage();
+    for (const [page, name, email] of [[first, 'Challenge Ada', 'challenge-ada@example.test'], [second, 'Challenge Ben', 'challenge-ben@example.test']] as const) {
+      await profile(page, name, true);
+      await account(page);
+      await confirmLink(page, await requestLink(page, email));
+      await closeProfile(page);
+    }
+    const publicId = (page: Page) => page.evaluate(async () => {
+      const token = localStorage.getItem('bv.sync.token');
+      const response = await fetch('/api/account/board-entry', { headers: { Authorization: `Bearer ${token}` } });
+      const body = await response.json() as { publicId?: string };
+      return body.publicId ?? null;
+    });
+    await expect.poll(() => publicId(first)).not.toBeNull();
+    await expect.poll(() => publicId(second)).not.toBeNull();
+    const firstId = (await publicId(first))!, secondId = (await publicId(second))!;
+    const command = (page: Page, path: string, body?: { publicId: string }) => page.evaluate(async ({ path, body }) => {
+      const authorization = `Bearer ${localStorage.getItem('bv.sync.token')}`;
+      const session = await (await fetch('/api/account', { headers: { Authorization: authorization } })).json() as { csrfToken: string };
+      const response = await fetch(`/api${path}`, { method: 'POST', headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      return response.status;
+    }, { path, body });
+    expect(await command(first, '/account/friends/requests', { publicId: secondId })).toBe(200);
+    expect(await command(second, `/account/friends/requests/${firstId}/accept`)).toBe(204);
+    await first.evaluate(() => { location.hash = '#/friends'; });
+    await second.evaluate(() => { location.hash = '#/friends'; });
+    // Fresh sign-in/reloads may spend the four-per-minute presence pass budget before publication.
+    // Establish the real Online precondition through the unchanged socket/timer path, then test Challenge.
+    await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 65_000 })));
+    const challenge = first.locator(`button[data-act="challenge"][data-id="${secondId}"]`);
+    await expect(challenge).toBeEnabled();
+    await expect(second.locator(`button[data-act="challenge"][data-id="${firstId}"]`)).toBeEnabled();
+    const readsBefore = requests.filter(r => r.method === 'GET' && r.path === '/api/account/friends').length;
+    await challenge.click();
+    await expect(first.locator('#friend-challenge')).toHaveAttribute('data-state', 'waiting');
+    await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+    await expect(second.locator('#fc-message')).toContainText('Challenge Ada');
+    await expect(second.locator('#fc-rules')).toContainText('Standard');
+    await expect(second.locator('#fc-unranked')).toContainText('Unranked');
+    await first.locator('#fc-cancel').click();
+    await expect(first.locator('#friend-challenge')).toHaveAttribute('data-state', 'cancelled');
+    await first.locator('#fc-dismiss').click();
+    await expect(challenge).toBeFocused();
+    await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'cancelled');
+    await second.locator('#fc-dismiss').click();
+    await challenge.click();
+    await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+    await second.locator('#fc-accept').click();
+    for (const page of [first, second]) {
+      await expect.poll(() => harness(page, h => h.online().phase)).toBe('playing');
+      await expect.poll(() => harness(page, h => h.online().ticks)).toBeGreaterThan(0);
+      const match = await harness(page, h => h.online());
+      expect(match.seed).toBe(11);
+      expect(match.rated).toBe(false);
+      expect(match.rules).toMatchObject({ mode: 'online', turbo: false, setsMode: 1, custom: { on: false } });
+      await expect(page.locator('#friend-challenge')).toBeHidden();
+    }
+    expect((await harness(first, h => h.online())).side).toBe(0);
+    expect((await harness(second, h => h.online())).side).toBe(1);
+    expect(requests.some(r => r.method === 'POST' && r.path === '/api/account/matches/tickets')).toBe(true);
+    expect(requests.some(r => r.method === 'POST' && /^\/api\/account\/matches\/tickets\/[^/]+\/join$/.test(r.path))).toBe(true);
+    expect(requests.filter(r => r.method === 'GET' && r.path === '/api/account/friends')).toHaveLength(readsBefore);
+  } finally { await a.close(); await b.close(); }
 });

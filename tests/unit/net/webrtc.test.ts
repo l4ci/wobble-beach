@@ -115,6 +115,63 @@ describe('connectPeer: failures', () => {
   });
 });
 
+describe('connectPeer: reserved challenge', () => {
+  it('claims the host reservation through join instead of creating another room', () => {
+    const sig = fakeSignaling();
+    const options = { signaling: sig, iceServers: ICE, timeoutMs: 15_000, role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' } } as ConnectOptions;
+    track(connectPeer(options));
+    expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'private-host-seat' }]);
+  });
+  it.each([false, true])('offers from the reserved host seat when the peer is present (%s first arrival)', async first => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' } }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'host', peer: !first });
+    await flush();
+    if (first) {
+      expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'private-host-seat' }]);
+      sig.emit({ t: 'peer-joined' });
+      await flush();
+    }
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+    FakePeerConnection.all[0]!.channel!.open(); await flush();
+    expect(r.state).toBe('ok');
+  });
+
+  it.each([false, true])('answers from the reserved guest seat regardless of arrival order (%s first arrival)', async first => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD', reserved: { seat: 'private-guest-seat' } }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', peer: !first });
+    if (first) sig.emit({ t: 'peer-joined' });
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'host-offer' } }); await flush();
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'answer-sdp' } });
+    const dc = new FakeDataChannel('wobble'); FakePeerConnection.all[0]!.incoming(dc); dc.open(); await flush();
+    expect(r.state).toBe('ok');
+  });
+
+  it('waits for the other reserved seat before requesting TURN', async () => {
+    const sig = fakeSignaling();
+    track(start(sig, { role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' }, turn: {} }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'host', peer: false }); await flush();
+    expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'private-host-seat' }]);
+    sig.emit({ t: 'peer-joined' });
+    const request = sig.sent.find(m => m.t === 'turn');
+    expect(request?.t).toBe('turn');
+    if (request?.t !== 'turn') throw new Error('TURN request missing');
+    sig.emit({ t: 'turn', request: request.request, ice: [{ urls: 'turn:relay.test', username: 'u', credential: 'p' }] }); await flush();
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+    expect(FakePeerConnection.all[0]!.config).toMatchObject({ iceServers: [ICE[0], { urls: 'turn:relay.test', username: 'u', credential: 'p' }] });
+  });
+
+  it('refuses a reserved join if the server assigns the other role', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' } }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', peer: true }); await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'not-found' } });
+    expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD', seat: 'private-host-seat' }]);
+  });
+
+});
+
 describe('connectPeer: host', () => {
   it('creates a room, offers when the guest arrives and resolves when the channel opens', async () => {
     const sig = fakeSignaling();

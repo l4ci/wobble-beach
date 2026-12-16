@@ -718,4 +718,21 @@ export const enScreens = {
 
   // ----- messages -----
   'screens.msg.tiltDenied': 'Tilt not allowed – using touch',
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Challenge",
+  "screens.challenge.title": "Friend challenge",
+  "screens.challenge.incoming": "{name} challenges you.",
+  "screens.challenge.waiting": "Waiting for {name}…",
+  "screens.challenge.sending": "Sending…",
+  "screens.challenge.unranked": "Unranked match",
+  "screens.challenge.remaining": "{n} {n|second|seconds} left",
+  "screens.challenge.accepted": "Challenge accepted. Joining match…",
+  "screens.challenge.declined": "{name} declined the challenge.",
+  "screens.challenge.noAnswer": "No answer from {name}.",
+  "screens.challenge.offline": "{name} went offline.",
+  "screens.challenge.busy": "{name} is busy right now.",
+  "screens.challenge.cancelled": "Challenge cancelled.",
+  "screens.challenge.rateLimited": "Too many challenges. Try again in a minute.",
+  "screens.challenge.unavailable": "This challenge is no longer available.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

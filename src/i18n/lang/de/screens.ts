@@ -717,4 +717,21 @@ export const deScreens = {
 
   // ----- Messages -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Herausfordern",
+  "screens.challenge.title": "Freundschaftsduell",
+  "screens.challenge.incoming": "{name} fordert dich heraus.",
+  "screens.challenge.waiting": "Warte auf {name}…",
+  "screens.challenge.sending": "Wird gesendet…",
+  "screens.challenge.unranked": "Match ohne Rangwertung",
+  "screens.challenge.remaining": "Noch {n} {n|Sekunde|Sekunden}",
+  "screens.challenge.accepted": "Herausforderung angenommen. Match wird gestartet…",
+  "screens.challenge.declined": "{name} hat die Herausforderung abgelehnt.",
+  "screens.challenge.noAnswer": "Keine Antwort von {name}.",
+  "screens.challenge.offline": "{name} ist offline gegangen.",
+  "screens.challenge.busy": "{name} ist gerade beschäftigt.",
+  "screens.challenge.cancelled": "Herausforderung abgebrochen.",
+  "screens.challenge.rateLimited": "Zu viele Herausforderungen. Versuche es in einer Minute erneut.",
+  "screens.challenge.unavailable": "Diese Herausforderung ist nicht mehr verfügbar.",
 } as const satisfies Record<string, Msg>;
