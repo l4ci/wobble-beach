@@ -101,8 +101,6 @@ export const daMenu = {
   'menu.setup.colors': "Farver",
   'menu.setup.kickoff': "AFSPARK!",
   'menu.setup.resume': "FORTSÆT",
-  'menu.setup.mainMenu': "Hovedmenu",
-  'menu.setup.continue': "Fortsæt",
   'menu.setup.header': "KAMPOPSÆTNING",
   'menu.setup.headerPause': "KAMPOPSÆTNING · PAUSE",
   'menu.setup.lockedHint': 'Reglerne kan ikke ændres under en kamp.',

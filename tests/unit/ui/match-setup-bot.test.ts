@@ -115,3 +115,13 @@ describe('match setup vs bot: no input and player row (#545)', () => {
     expect(dom.get('m-play').disabled).toBe(false);
   });
 });
+
+describe('match setup: no control that no state can show (#2238)', () => {
+  it('the markup holds no hidden-for-good controls', () => {
+    const { dom } = mount(owner(), 'bot');
+    for (const id of ['m-main', 'm-resume', 'r-prof2', 'pf-chip2', 'pf-edit2', 'pf-detach1', 'pf-detach2', 'pf-pick1', 'pf-pick2', 'r-name2', 'n-name2', 'n-rnd2']) {
+      expect(dom.markup(), id).not.toContain(`id="${id}"`);
+    }
+    for (const id of ['r-prof1', 'pf-chip1', 'pf-edit1', 'r-name1', 'n-name1', 'n-rnd1', 'm-play']) expect(dom.markup(), id).toContain(`id="${id}"`);
+  });
+});

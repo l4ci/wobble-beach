@@ -96,8 +96,6 @@ export const esMenu = {
   'menu.setup.colors': 'Colores',
   'menu.setup.kickoff': '¡A JUGAR!',
   'menu.setup.resume': 'CONTINUAR',
-  'menu.setup.mainMenu': 'Menú principal',
-  'menu.setup.continue': 'Siguiente',
   'menu.setup.header': 'AJUSTES DEL PARTIDO',
   'menu.setup.headerPause': 'AJUSTES DEL PARTIDO · PAUSA',
   'menu.setup.lockedHint': 'Las reglas no se pueden cambiar durante el partido.',
