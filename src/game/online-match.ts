@@ -524,6 +524,13 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
  */
 export const onlineView = (s: Pick<Session, 'online'>): OnlineView => s.online;
 
+/** Serializable integration evidence; the runner and mutable online state stay inside their game owner. */
+export function onlineMatchEvidence(s: Pick<Session, 'online' | 'match'>) {
+  const online = s.online;
+  return { phase: online.phase, side: online.side, seed: online.seed, ticks: online.runner?.ticks ?? 0,
+    matchPhase: s.match.phase, rated: online.conn.policy.rated, rules: structuredClone(online.rules) };
+}
+
 /** The one module that writes online match state. Everything else reads `view()` (or `onlineView`, `matchLiveness`) and calls these. */
 export interface OnlineMatch {
   /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */

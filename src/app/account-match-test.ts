@@ -4,6 +4,7 @@ import type { MatchGroup } from './wire/match';
 import type { InputFrame, MatchStats } from '../sim/types';
 import { selectCareer } from '../game/career';
 import { tickGame } from '../game/session';
+import { onlineMatchEvidence } from '../game/online-match';
 
 /** What the core contributes to the accounts match port (#2455). */
 export interface AccountMatchCore {
@@ -24,11 +25,7 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
   const result = () => ({ ...structuredClone(S.stats[S.profile!.id]!), careerGold: S.lastAwards[0]?.careerGold ?? 0 });
   return {
     /** Read-only online tracer evidence: both accounts reached the same standard, unranked first serve. */
-    online() {
-      const online = S.online;
-      return { phase: online.phase, side: online.side, seed: online.seed, ticks: online.runner?.ticks ?? 0,
-        matchPhase: S.match.phase, rated: online.conn.policy.rated, rules: structuredClone(online.rules) };
-    },
+    online: () => onlineMatchEvidence(S),
     holdMatch() { S.match.phase = 'paused'; },
     startCareer(opponent: string) {
       manual();

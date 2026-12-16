@@ -64,8 +64,10 @@ export function wire(core: AppCore): Wired {
   const navigationSlot = late<NavigationGroup>('navigation callbacks');
 
   const visits = buildVisits({ core });
+  let resetChallengeIdentity: (() => void) | undefined;
   const account = buildAccount({
     core, visits, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
+    resetChallenges: () => resetChallengeIdentity?.(),
   });
   const dest = createDestinations(account.accountLinks);
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
@@ -97,7 +99,7 @@ export function wire(core: AppCore): Wired {
     },
   });
   account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
-  account.identity.subscribe(() => { challenges.reset(); });
+  resetChallengeIdentity = challenges.reset;
   const context = buildUiContext({
     challenges,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
