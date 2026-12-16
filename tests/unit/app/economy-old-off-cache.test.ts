@@ -13,17 +13,18 @@ const refusal = (retryAfter: string | null) => (async () => new Response('{"erro
  * #2531: a device whose economy cache holds a `live: false` answer of an earlier page load (`accounts[id] = {}`), on a server
  * whose economy is live now. `answers` decides each economy read in turn: `fail` is the 429 of the per-IP cap, `pass` the server.
  */
-async function oldOffCache(opts: { offAt?: number; answers: ('fail' | 'pass' | { retryAfter: string })[]; now?: number; retryAfter?: string | null }) {
+async function oldOffCache(opts: { offAt?: number; answers: ('fail' | 'pass' | 'unauthorized' | { retryAfter: string })[]; now?: number; retryAfter?: string | null; noCache?: boolean }) {
   const r = await economyRig({ economyLive: true });
   const a: Held = await r.account('old-off', 'p1');
   const kv = memory();
-  kv.set('bv.economy.v1', JSON.stringify({ version: 1, accounts: { [a.id]: {} }, ...(opts.offAt === undefined ? {} : { offAt: { [a.id]: opts.offAt } }) }));
+  if (!opts.noCache) kv.set('bv.economy.v1', JSON.stringify({ version: 1, accounts: { [a.id]: {} }, ...(opts.offAt === undefined ? {} : { offAt: { [a.id]: opts.offAt } }) }));
   const pass = fetchVia(r.app, a), answers = [...opts.answers], fail = refusal(opts.retryAfter === undefined ? null : opts.retryAfter);
   const reads = { n: 0 }, requests: string[] = [];
   const f = ((url: string | URL | Request, init?: RequestInit) => {
     reads.n++;
     requests.push(`${init?.method ?? 'GET'} ${new URL(String(url)).pathname.replace(/^\/api/, '').replace(a.id, ':id')}`);
     const next = answers.shift();
+    if (next === 'unauthorized') return Promise.resolve(new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }));
     return next === 'pass' ? pass(url, init) : typeof next === 'object' ? refusal(next.retryAfter)(url, init) : fail(url, init);
   }) as typeof fetch;
   const timers: { ms: number; fn: () => void }[] = [], changes = { n: 0 }, clock = { now: opts.now ?? 1_000_000_000 };
@@ -205,5 +206,17 @@ describe('#2531 an old live: false economy cache plus a failed read', () => {
     expect(JSON.parse(kv.get('bv.economy.v1')!)).toEqual({ version: 1, accounts: { [a.id]: {} }, offAt: { [a.id]: now } });
     now += 10 * OFF_TRUST_MS;
     expect(service.mode('p1')).toBe('local');
+  });
+
+  // Train 18: the signed-in Konto scenarios answer every unrouted API path with 401, and the chip showed on all of them.
+  describe('a 401 is an answer of the server, not a lost connection (the #2520 rule)', () => {
+    for (const noCache of [true, false]) {
+      it(`${noCache ? 'no economy cache' : 'an old live: false cache'}: guarded, but no indicator`, async () => {
+        const { service } = await oldOffCache({ answers: ['unauthorized'], noCache });
+        await service.refresh('p1');
+        expect(service.guarded('p1'), 'expected no local award while the economy is not known').toBe(true);
+        expect(service.offline(), 'expected no offline indicator after a 401').toBe(false);
+      });
+    }
   });
 });
