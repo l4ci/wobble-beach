@@ -70,15 +70,15 @@ export interface ReferralTabHandle {
   /** The tab became visible: render and read the invitations again. */
   activate(): void;
   /**
-   * Shown by the empty Friends tab (#2524), which can appear on every tab switch: render the loaded view at once and read only when
-   * nothing is loaded yet (one read at a time, started after the caller's render pass). The session's other reads keep it current.
+   * Shown by the empty Friends tab (#2524), which can appear on every tab switch: render the loaded view at once, then let the service
+   * freshen it (a read only when nothing is loaded, the reply is old or a pause after a failure has passed), after the caller's render pass.
    */
   show(): void;
 }
 
 export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref'): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
-  let shown: string | null = null, reading = false;
+  let shown: string | null = null;
   const link = (): string | null => ctx.referrals?.view().reply?.link ?? null;
   function render(): void {
     applyI18n(pane);
@@ -118,9 +118,7 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
     show() {
       render();
       const referrals = ctx.referrals;
-      if (!referrals || referrals.view().reply || reading) return;
-      reading = true;
-      queueMicrotask(() => { void referrals.refresh().finally(() => { reading = false; }); });
+      if (referrals) queueMicrotask(() => { void referrals.freshen(); });
     },
   };
 }

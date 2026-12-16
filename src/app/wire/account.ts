@@ -246,7 +246,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // Every signed-in visit reads the invitations; a paid one not seen yet is announced once (not in Purist), and its toast opens the tab.
   const shown = () => visibleFeatures(S).progression;
   const referralUi = createReferralUi({
-    referrals, shown,
+    referrals, shown, now: () => Date.now(),
     // The profile's invite tab and the empty Friends tab (#2524) show the same invitations.
     changed: () => { h.profileScreens.profileScreen.renderInvite(); if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render(); },
     reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.profileScreen.reopen('invite'); }, shown)),

@@ -114,7 +114,7 @@ export type FriendsHandle = ScreenHandle & {
  * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
  * lists when it opens; the service reads again after each action and with the heartbeat. Only a signed-in player reaches it.
  * With no friends the Friends tab shows "Invite friends" under its empty line (#2524), the profile's component mounted again, where the
- * profile offers it; the invitations are read each time it appears.
+ * profile offers it; it shows the loaded invitations and the service reads only when none are loaded or they are old (`freshen`).
  */
 export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandle {
   const el = insertCard(root, FRIENDS_DEF.id, HTML);

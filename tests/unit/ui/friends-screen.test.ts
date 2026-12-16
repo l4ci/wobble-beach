@@ -159,11 +159,9 @@ describe('2524 the empty Friends tab offers the invite', () => {
   const LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
   const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
   /** A signed-in player with a profile; `offered` false leaves out one condition of the profile's invite gate. */
-  const notRead: ReferralView = { status: 'loading', reply: null };
-  /** `loaded` false: no invitations read yet this session (the service's view before its first reply). */
-  function mount(list: FriendsReply, opts: { referrals?: boolean; progression?: boolean; loaded?: boolean } = {}) {
+  function mount(list: FriendsReply, opts: { referrals?: boolean; progression?: boolean } = {}) {
     const dom = fakeDom();
-    const referrals = { view: () => opts.loaded === false ? notRead : invite, refresh: vi.fn(async () => {}) };
+    const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
     const ctx = {
       router: { show: (id: string) => { dom.get(id).hidden = false; } }, home: { to: vi.fn() },
       friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
@@ -182,18 +180,14 @@ describe('2524 the empty Friends tab offers the invite', () => {
     expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
   });
-  it('10 switches Requests -> Friends with a loaded reply: no read, no loading line', async () => {
+  it('each appearance asks the service to freshen after the render pass, never to read outright', async () => {
     const s = mount(reply());
+    expect(s.referrals.freshen).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(s.referrals.freshen).toHaveBeenCalled();
     for (let i = 0; i < 10; i++) { tabTo('requests'); tabTo('friends'); }
     await Promise.resolve();
     expect(s.referrals.refresh).not.toHaveBeenCalled();
-    expect(s.get('fr-ref-body').innerHTML).not.toContain(t('referral.loading'));
-  });
-  it('nothing read yet: one read, started after the render pass', async () => {
-    const s = mount(reply(), { loaded: false });
-    expect(s.referrals.refresh).not.toHaveBeenCalled();
-    await Promise.resolve();
-    expect(s.referrals.refresh).toHaveBeenCalledOnce();
   });
   it('the gate closing while Copy link has focus moves focus out of the hidden invite', () => {
     const s = mount(reply());
