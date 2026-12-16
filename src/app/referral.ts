@@ -207,6 +207,11 @@ export function createReferralOffer(deps: ReferralOfferDeps): ReferralOffer {
   };
 }
 
+/** `freshen` re-reads a reply older than this (#2524: the invited players on the empty Friends tab stay current within a session). */
+export const REFERRALS_FRESH_MS = 5 * 60_000;
+/** After a failed read `freshen` waits this long, so renders do not retry in a loop; Retry (`refresh`) reads at once. */
+export const REFERRALS_RETRY_PAUSE_MS = 30_000;
+
 export interface ReferralUiDeps {
   /** `createReferrals`: read the invitations, mark the paid ones seen. */
   referrals: { read(): Promise<ReferralsReply | null>; seen(): Promise<boolean> };
@@ -216,6 +221,8 @@ export interface ReferralUiDeps {
   shown(): boolean;
   /** Shows the reward toast for `unseen` paid invitations. */
   reward(unseen: number): void;
+  /** Milliseconds now, for the age of the last reply and the pause after a failed read. */
+  now(): number;
 }
 
 export interface ReferralUiService extends ReferralUi {
@@ -231,26 +238,43 @@ export interface ReferralUiService extends ReferralUi {
  */
 export function createReferralUi(d: ReferralUiDeps): ReferralUiService {
   let view: ReferralView = { status: 'loading', reply: null };
-  let generation = 0;
+  let generation = 0, readAt = -Infinity, failedAt = -Infinity;
+  /** The read in flight: every caller (Retry, a visit, `freshen`) shares it, so one moment costs one request. */
+  let inflight: Promise<ReferralsReply | null | undefined> | null = null;
   const set = (next: ReferralView): void => { view = next; d.changed(); };
   /** One read; `undefined` when the account changed meanwhile (the reply belongs to the previous account). */
-  async function read(): Promise<ReferralsReply | null | undefined> {
+  function read(): Promise<ReferralsReply | null | undefined> {
+    if (inflight) return inflight;
     const at = generation;
+    const run = (async () => {
+      const reply = await d.referrals.read();
+      if (at !== generation) return undefined;
+      if (reply) readAt = d.now(); else failedAt = d.now();
+      set(reply ? { status: 'ready', reply } : { status: 'error', reply: view.reply });
+      return reply;
+    })();
+    const clear = (): void => { if (inflight === run) inflight = null; };
+    inflight = run;
+    run.then(clear, clear);
+    // Loading shows once the read is the one in flight: the repaint it triggers may ask for a read and must join this one.
     set({ status: 'loading', reply: view.reply });
-    const reply = await d.referrals.read();
-    if (at !== generation) return undefined;
-    set(reply ? { status: 'ready', reply } : { status: 'error', reply: view.reply });
-    return reply;
+    return run;
   }
   return {
     view: () => view,
     async refresh() { await read(); },
+    async freshen() {
+      const t = d.now();
+      if (!inflight && view.reply && t - readAt < REFERRALS_FRESH_MS) return;
+      if (!inflight && t - failedAt < REFERRALS_RETRY_PAUSE_MS) return;
+      await read();
+    },
     async visit() {
       const reply = await read();
       if (!reply || reply.unseen === 0 || !d.shown()) return;
       d.reward(reply.unseen);
       await d.referrals.seen();
     },
-    reset() { generation++; set({ status: 'loading', reply: null }); },
+    reset() { generation++; inflight = null; readAt = failedAt = -Infinity; set({ status: 'loading', reply: null }); },
   };
 }

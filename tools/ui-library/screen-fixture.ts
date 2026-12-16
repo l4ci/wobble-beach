@@ -41,7 +41,7 @@ export interface ScreenOptions {
   leaderboardScope?: LeaderboardScope;
   /** The friends port (#2326): `view()` returns this object, so a case may mutate it and re-render; reads and actions emit `friends.*` events and change nothing (a request answers `sent`). */
   friends?: FriendsView;
-  /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh` and changes nothing. */
+  /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh`, `freshen()` (#2524) `referrals.freshen`; neither changes it. */
   referral?: ReferralView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
   weeklyEvent?: boolean;
@@ -244,7 +244,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.referral) {
     const view = options.referral;
-    ctx.referrals = { view: () => view, refresh: async () => emit('referrals.refresh') };
+    ctx.referrals = { view: () => view, refresh: async () => emit('referrals.refresh'), freshen: async () => emit('referrals.freshen') };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
