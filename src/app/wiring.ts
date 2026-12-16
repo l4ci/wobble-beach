@@ -88,7 +88,7 @@ export function wire(core: AppCore): Wired {
   const menu = menuSlot.bind(buildMenu({
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
-  const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens }));
+  const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
     ...menuScreens, ...profileScreens, ...matchScreens, ...menu, ...input,
@@ -101,7 +101,7 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => { h.frame.step(); audio.frame(); },
     openRoomLink: () => { h.navigation.start(); },
-    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeAdmin: navigation.resumeAdmin }),
+    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },

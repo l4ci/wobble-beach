@@ -36,6 +36,8 @@ interface InputInputs {
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
+  /** Player input that supersedes a held session-gated address (#2521); pointer and keys report it in navigation. */
+  userActed(): void;
   matchScreens: Pick<MatchScreens, 'controlHint' | 'rotateHint' | 'tournamentOverlay' | 'onlinePause' | 'appControls' | 'gameOver' | 'onlineEnd' | 'quickBar' | 'linkStatus' | 'tiltHud' | 'hud'>;
 }
 
@@ -75,7 +77,7 @@ export function buildInput(h: InputInputs): InputGroup {
     pauseGame: session.pauseGame,
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     // A pad press skips the result board's XP bar like a key or a tap (#2300); the press still does its own job.
-    padPress: skipAwardAnimations,
+    padPress: () => { h.userActed(); skipAwardAnimations(); },
     autoPause: inputActions.autoPause,
     gamepadActive: a => h.matchScreens.controlHint.setGamepad(a),
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(h.routing.tiltDenied)(state); },

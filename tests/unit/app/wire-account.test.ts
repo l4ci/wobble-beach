@@ -86,11 +86,16 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(replayService.signedIn()).toBe(true);
   expect(renderAccount).toHaveBeenCalled();
   // A held Admin entry opens once the account is known (the rule itself: destinations.test.ts, account-ready).
-  const resumeAdmin = vi.fn(() => { expect(group.account.ready).toBe(true); });
-  await startAccount(group, { core, mainMenu: { render: renderMenu }, resumeAdmin });
+  const resumeSession = vi.fn(() => { expect(group.account.ready).toBe(true); });
+  await startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession });
   expect(group.account.ready).toBe(true);
-  expect(resumeAdmin).toHaveBeenCalledOnce();
+  expect(resumeSession).toHaveBeenCalledOnce();
   expect(registered).toHaveBeenCalledOnce();
+  // #2521: a read that throws still resolves the held entry instead of parking it for the page life; the error still reaches the caller.
+  vi.spyOn(group.identity, 'settled').mockRejectedValueOnce(new Error('settle failed'));
+  const resumeAfterThrow = vi.fn();
+  await expect(startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession: resumeAfterThrow })).rejects.toThrow('settle failed');
+  expect(resumeAfterThrow).toHaveBeenCalledExactlyOnceWith(true);
 });
 
 it('passes the current UI language to each login email request', async () => {
@@ -196,7 +201,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
     inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
-  const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeAdmin() {} });
+  const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeSession() {} });
   return { group, renderMenu, accountCloud, stats, started, reads: () => reads };
 }
 

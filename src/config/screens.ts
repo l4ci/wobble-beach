@@ -28,6 +28,8 @@ export interface ScreenMeta {
   readonly deviceBound?: true;
   /** Redraws on language and account change when visible. */
   readonly rerender?: true;
+  /** The account session decides whether the address opens: a first load waits until the account is known (#2521). */
+  readonly session?: true;
 }
 
 const SCREEN_META = {
@@ -38,12 +40,12 @@ const SCREEN_META = {
   'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },
   'm-online-status': { group: 'menu', primary: { back: true }, path: '/play/online/status', backButton: 'os-back', toolbar: true },
   'm-settings': { group: 'menu', primary: { back: true }, path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
-  'm-admin': { group: 'menu', primary: { back: true }, path: '/admin', backButton: 'admin-back', rerender: true },
+  'm-admin': { group: 'menu', primary: { back: true }, path: '/admin', backButton: 'admin-back', rerender: true, session: true },
   'm-leaderboard': { group: 'menu', primary: { back: true }, path: '/leaderboard', backButton: 'lb-back', rerender: true },
   // Public player profile (#2325): `route()` writes `/p/<publicId>`; opened from a leaderboard name or a shared link.
   'm-player': { route: 'player', group: 'menu', primary: { back: true }, backButton: 'pl-back', rerender: true },
   // The friends list (#2326), opened by the home Friends tile; signed-in players only.
-  'm-friends': { group: 'menu', primary: { back: true }, path: '/friends', backButton: 'fr-back', rerender: true },
+  'm-friends': { group: 'menu', primary: { back: true }, path: '/friends', backButton: 'fr-back', rerender: true, session: true },
   'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { group: 'menu', primary: { back: true }, path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
@@ -81,7 +83,9 @@ export const SCREEN_IDS = Object.keys(SCREEN_META) as readonly ScreenId[];
 export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
 /** All views (in registration order) that carry a flag. */
-export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender' | 'session'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+/** Whether the session decides this static address (`session`): a first load holds it until the account is known. */
+export const sessionGatedPath = (path: string): boolean => screensWhere('session').some(id => screenMeta(id).path === path);
 
 /** CSS selector of the Back buttons whose click goes through history (`navigation.back`): all with `backButton`, except `directBack`. */
 export const historyBackSelector = (): string => SCREEN_IDS.flatMap(id => { const m = screenMeta(id); return m.backButton && !m.directBack ? [`#${m.backButton}`] : []; }).join(', ');

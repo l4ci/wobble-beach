@@ -308,7 +308,7 @@ describe('route parsing and history transactions', () => {
 /** The Back rules themselves are tables in destinations.test.ts; here the profile parent drives the history walk. */
 describe('profile Close parent', () => {
   const facts: NavFacts = {
-    href: 'https://wobble.test/', hasProfile: true, accountEnabled: true, accountReady: true, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
+    href: 'https://wobble.test/', hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
     visible: 'm-profile', route: '/profile', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
     from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
   };
