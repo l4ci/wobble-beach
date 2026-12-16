@@ -207,16 +207,19 @@ const rowCase: LibraryCase = {
 
 
 /** One canonical menu dialog, with controlled service state; no copied prompt markup. */
-let liveChallenge: { view: ChallengeView; render(): void } | null = null;
+let liveChallenge: { view: ChallengeView; clock: { now: number }; render(): void } | null = null;
 const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.55, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
-const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false) => (): void => {
+const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false, guarded = false) => (): void => {
   if (!liveChallenge) throw new Error('No challenge case is mounted');
   // Catalog states are independent snapshots; the explicit incoming trigger exercises a live replacement.
+  liveChallenge.clock.now = 0;
   liveChallenge.view.state = 'idle'; liveChallenge.render();
+  if (guarded) { liveChallenge.view.state = 'choosing'; liveChallenge.render(); }
   Object.assign(liveChallenge.view, { state, name: 'Ada', seconds, rules: custom ? { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_CHALLENGE.custom } } : undefined }); liveChallenge.render();
   if (state === 'choosing' && custom) document.querySelectorAll<HTMLButtonElement>('#fc-rule-rules button')[1].click();
 };
-const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?][] = [
+const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?, boolean?][] = [
+  ['incoming-guarded', 'incoming', 20, true, true],
   ['rules-standard', 'choosing', 0], ['rules-custom', 'choosing', 0, true], ['incoming-custom', 'incoming', 20, true], ['waiting-custom', 'waiting', 20, true],
   ['idle', 'idle', 0], ['sending', 'sending', 20], ['waiting', 'waiting', 20],
   ['incoming-standard', 'incoming', 20], ['incoming-expiring', 'incoming', 2],
@@ -235,8 +238,8 @@ const challengeCase: LibraryCase = {
     { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#fc-rules .pill' },
   ],
   capabilities: 'Canonical production component, rule pills, modal focus and dismissal stack; controlled challenge service.',
-  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds, custom]) => [
-    { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds, custom) },
+  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds, custom, guarded]) => [
+    { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds, custom, guarded) },
     ...(phase === 'idle' ? [] : [
       ...(phase === 'choosing' ? [{ state, selector: '#fc-editor:not([hidden])' }] : [{ state, selector: '#fc-rules .pill', ...(custom ? {} : { text: key('menu.setup.standard') }) }]),
       { state, selector: '#fc-unranked', text: key('screens.challenge.unranked') },
@@ -247,8 +250,9 @@ const challengeCase: LibraryCase = {
       { state, selector: custom ? '#fc-rule-custom:not([hidden])' : '#fc-rule-speed:not([hidden])' },
       { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
     ] : phase === 'incoming' ? [
-      { state, selector: '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), focused: true },
-      { state, selector: '#fc-decline:not([hidden])', text: key('screens.friends.decline') },
+      { state, selector: guarded ? '#fc-accept:not([hidden]):disabled' : '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), ...(!guarded ? { focused: true } : {}) },
+      ...(guarded ? [{ state, selector: '#fc-message[tabindex="0"]', focused: true }] : []),
+      { state, selector: '#fc-decline:not([hidden]):not(:disabled)', text: key('screens.friends.decline') },
       { state, selector: '#fc-countdown:not([hidden])', text: () => t('screens.challenge.remaining', { n: seconds }) },
     ] : phase === 'waiting' ? [
       { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
@@ -277,14 +281,17 @@ const challengeCase: LibraryCase = {
       cancel: () => change('idle', 'challenge.cancel'),
       dismiss: () => change('idle', 'challenge.dismiss'),
     };
-    const handle = mountFriendChallenge(document.getElementById('menu')!, ports);
-    render = handle.render; liveChallenge = { view, render };
+    const clock = { now: 0 };
+    const handle = mountFriendChallenge(document.getElementById('menu')!, ports, () => clock.now);
+    render = handle.render; liveChallenge = { view, render, clock };
+    const tick = document.createElement('button'); tick.id = 'fc-fixture-tick'; tick.hidden = true; card.append(tick);
+    tick.addEventListener('click', () => { clock.now = Number(tick.dataset.now ?? 0); render(); });
     const incoming = document.createElement('button'); incoming.id = 'fc-fixture-incoming'; incoming.hidden = true;
     card.append(incoming); incoming.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; view.rules = CUSTOM_CHALLENGE; render(); });
     trigger.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; render(); });
     const requested = new URLSearchParams(location.search).get('state');
     const selected = CHALLENGE_CASE_STATES.find(([state]) => state === requested);
-    if (selected) challengeState(selected[1], selected[2], selected[3])();
+    if (selected) challengeState(selected[1], selected[2], selected[3], selected[4])();
   },
 };
 

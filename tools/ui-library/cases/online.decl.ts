@@ -34,7 +34,6 @@ export const caseDecls = [
 export const decl = caseDeclaration(caseDecls);
 
 const L = `${U}online-lobby.ts`;
-const R = `${C}rule-controls.ts`;
 const S = `${U}online-status.ts`;
 const P = `${U}online-pause.ts`;
 const Q = `${U}online-quick-bar.ts`;
@@ -47,10 +46,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
   ...([['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['rating-change', 'rating-change', 'gain'], ['rule-pills', 'rule-pills', 'turbo']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
-  at(R, 'ui-module', 'shared room rule controls', ['default', 'custom-rules'], ['online-lobby']),
   at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
-  at(R, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
-  at(R, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
   at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
   at(L, 'control:input#ol-code', 'code field', ['join-disabled', 'join-ready'], ['online-lobby']),
   at(L, 'control:button#ol-join', 'primary button', ['join-disabled', 'join-ready'], ['online-lobby']),

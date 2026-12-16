@@ -61,10 +61,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       const code = encodeChallengeRules(draft);
       const accepted = code === null ? null : decodeChallengeRules(code);
       if (!accepted) { end('unavailable'); return; }
-      rules = copyRules({ ...accepted, mode: 'online' });
+      // T1 servers accept the default Standard shape only. Inactive Custom draft values do not change that pick.
+      const standard = !accepted.custom.on && !accepted.turbo && accepted.setsMode === 1;
+      rules = copyRules(standard ? QUICK_RULES : { ...accepted, mode: 'online' });
       deadline = d.now() + CHALLENGE_TIMEOUT_MS;
       show('sending', view.name, CHALLENGE_TIMEOUT_MS / 1_000);
-      send({ t: 'challenge-send', publicId, rules: code! });
+      send({ t: 'challenge-send', publicId, ...(standard ? {} : { rules: code! }) });
     },
     accept() {
       if (view.state !== 'incoming' || !id || !available()) return;

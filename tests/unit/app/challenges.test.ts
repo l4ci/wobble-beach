@@ -23,6 +23,24 @@ describe('2328 friend challenge rule choice', () => {
     expect(r.service.view().state).toBe('choosing');
     expect(r.sent).toEqual([]);
   });
+  it('sends default Standard in the T1-compatible shape without a rules key', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
+  });
+  it('normalizes inactive Custom draft values when sending default Standard to T1', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const draft: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, points: 5, gravity: .55 } };
+    r.service.confirm(draft);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+    expect(draft.custom.gravity).toBe(.55);
+  });
+  it.each([{ turbo: true }, { setsMode: 3 as const }])('keeps the rule code for chosen Standard modifiers %j', modifiers => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const chosen = { ...QUICK_RULES, ...modifiers, custom: { ...QUICK_RULES.custom } };
+    r.service.confirm(chosen);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(chosen) }]);
+  });
   it('only enables online friends while our shown, connected account is outside a match', () => {
     const r = rig();
     expect(r.service.canChallenge(ID)).toBe(false);
@@ -41,7 +59,7 @@ describe('2328 friend challenge rule choice', () => {
   it('sends once, waits for its server id and cancels without another account read', () => {
     const r = rig(); r.service.connected(true);
     r.service.send(ID); r.service.send(ID); r.service.confirm(QUICK_RULES); r.service.confirm(QUICK_RULES);
-    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(QUICK_RULES) }]);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
     expect(r.service.view()).toMatchObject({ state: 'sending', name: 'Ada', seconds: 20, rules: QUICK_RULES });
     r.pending();
     expect(r.service.view().state).toBe('waiting');
@@ -59,8 +77,9 @@ describe('2328 friend challenge rule choice', () => {
     r.advance(1);
     expect(r.service.view().state).toBe('no-answer');
   });
-  it('starts the assigned unranked room once after accepting and ignores a repeated acceptance', () => {
+  it('accepts a T1 offer without rules as Standard and starts its assigned unranked room once', () => {
     const r = rig(); r.service.connected(true); r.offer();
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
     r.service.accept(); r.service.accept();
     expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: true }]);
     const accepted = { t: 'challenge-accepted' as const, id: 'offer-1', code: 'ABCD', role: 'guest' as const, seat: 'fake-seat-1' };
@@ -89,7 +108,7 @@ describe('2328 friend challenge rule choice', () => {
   });
   it('remembers cancellation before the server allocates the challenge id', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.service.cancel(); r.pending();
-    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(QUICK_RULES) }, { t: 'challenge-cancel', id: 'send-1' }]);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }, { t: 'challenge-cancel', id: 'send-1' }]);
   });
   it('cancels a draft locally, and starts every new chooser at Standard', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);

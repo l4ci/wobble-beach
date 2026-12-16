@@ -64,7 +64,10 @@ function dom() {
     closest(selector: string): ElementDouble | null { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null; }
     focus(): void { active = this; }
     remove(): void { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
-    fire(name: string, key = ''): void { this.listeners.get(name)?.({ key, stopPropagation() {}, preventDefault() {} } as KeyboardEvent); }
+    fire(name: string, key = ''): KeyboardEvent {
+      const event = { key, code: key, stopPropagation: vi.fn(), preventDefault: vi.fn() } as unknown as KeyboardEvent;
+      this.listeners.get(name)?.(event); return event;
+    }
   }
   const root = new ElementDouble(), opener = new ElementDouble(), inertSibling = new ElementDouble();
   opener.id = 'opener'; root.append(opener); root.append(inertSibling); inertSibling.inert = true; opener.focus();
@@ -85,6 +88,53 @@ function service(initial: ChallengeView['state'] = 'incoming') {
 }
 
 describe('2328 friend challenge dialog', () => {
+  it('keeps replacement Accept visibly disabled at 999 ms and enables it at exactly 1000 ms', () => {
+    let now = 1000;
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => now);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      expect(d.q('fc-accept').disabled).toBe(true);
+      expect(d.q('fc-decline').disabled).toBe(false);
+      expect(d.active()?.id).toBe('fc-message');
+      now += 999; handle.render();
+      expect(d.q('fc-accept').disabled).toBe(true);
+      d.q('fc-accept').fire('click'); expect(s.port.accept).not.toHaveBeenCalled();
+      now += 1; handle.render();
+      expect(d.q('fc-accept').disabled).toBe(false);
+      d.q('fc-accept').focus(); d.q('fc-accept').fire('click');
+      expect(s.port.accept).toHaveBeenCalledOnce();
+    } finally { handle.dispose(); }
+  });
+  it('automatically enables replacement Accept at 1000 ms without a service countdown render', () => {
+    vi.useFakeTimers(); let now = 0;
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => now);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      now = 999; vi.advanceTimersByTime(999);
+      expect(d.q('fc-accept').disabled).toBe(true);
+      now = 1000; vi.advanceTimersByTime(1);
+      expect(d.q('fc-accept').disabled).toBe(false);
+    } finally { handle.dispose(); vi.useRealTimers(); }
+  });
+  it('allows immediate Decline while replacement Accept is locked', () => {
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => 0);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      expect(d.q('fc-accept').disabled).toBe(true);
+      d.q('fc-decline').fire('click');
+      expect(s.port.decline).toHaveBeenCalledOnce(); expect(s.port.accept).not.toHaveBeenCalled();
+    } finally { handle.dispose(); }
+  });
+  it('lets chooser arrows bubble to spatial menu navigation while trapping Tab', () => {
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
+    try {
+      for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+        expect(d.q('friend-challenge').fire('keydown', key).stopPropagation).not.toHaveBeenCalled();
+      }
+      expect(d.q('friend-challenge').fire('keydown', 'Tab').stopPropagation).toHaveBeenCalledOnce();
+    } finally { handle.dispose(); }
+  });
+
   it('uses the canonical pill container for selected rules', () => {
     const d = dom(), s = service(), handle = mountFriendChallenge(d.root, s.port);
     try { expect(d.q('fc-rules').classList.contains('rule-pills')).toBe(true); }
@@ -127,14 +177,14 @@ describe('2328 friend challenge dialog', () => {
     } finally { handle.dispose(); }
   });
   it('blocks stale chooser Send and held confirm on replacement, then allows a deliberate incoming answer', () => {
-    let now = 1000; vi.stubGlobal('performance', { now: () => now });
-    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
+    let now = 1000;
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => now);
     try {
       s.view.state = 'incoming'; handle.render();
       expect(d.active()?.id).toBe('fc-message');
       d.q('fc-send').fire('click'); d.q('fc-accept').fire('click');
       expect(s.port.confirm).not.toHaveBeenCalled(); expect(s.port.accept).not.toHaveBeenCalled();
-      now += 400; handle.render();
+      now += 1000; handle.render();
       expect(d.active()?.id).toBe('fc-message');
       d.q('fc-accept').focus(); d.q('fc-accept').fire('click');
       expect(s.port.accept).toHaveBeenCalledOnce();

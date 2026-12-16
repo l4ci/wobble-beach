@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChallengeClientMsg, ChallengeServerMsg, PresenceServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, encodeChallengeRules, type ChallengeClientMsg, type ChallengeServerMsg, type PresenceServerMsg } from '@wobble/shared';
 import { createPresence, type PresenceConnection } from '../src/presence';
 import { createRooms, type Member } from '../src/rooms';
 
@@ -25,6 +25,32 @@ function setup() {
 const member = (): Member => ({ send() {} });
 
 describe('friend challenges', () => {
+  it('omits encoded default Standard rules from offers for a T1 receiver', () => {
+    const w = setup();
+    const rules = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 });
+    expect(rules).not.toBeNull();
+    w.action('a', { t: 'challenge-send', publicId: 'b'.repeat(22), rules: rules! });
+    expect(w.offer()).not.toHaveProperty('rules');
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-accepted');
+  });
+
+  it('preserves Turbo, best-of-three, best-of-five and Custom offers verbatim', () => {
+    for (const choice of [
+      { custom: CUSTOM_DEFAULT, turbo: true, setsMode: 1 },
+      { custom: CUSTOM_DEFAULT, turbo: false, setsMode: 3 },
+      { custom: CUSTOM_DEFAULT, turbo: false, setsMode: 5 },
+      { custom: { ...CUSTOM_DEFAULT, on: true }, turbo: false, setsMode: 1 },
+      { custom: { ...CUSTOM_DEFAULT, speed: 1.5 }, turbo: false, setsMode: 1 },
+    ]) {
+      const w = setup();
+      const rules = encodeChallengeRules(choice);
+      expect(rules).not.toBeNull();
+      w.action('a', { t: 'challenge-send', publicId: 'b'.repeat(22), rules: rules! });
+      expect(w.offer().rules).toBe(rules);
+    }
+  });
+
   it('forwards exactly the validated chosen code and keeps accepted messages unchanged', () => {
     const w = setup();
     const rules = '1121102000200000000';

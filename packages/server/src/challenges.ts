@@ -1,4 +1,4 @@
-import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, isStandardChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
 import type { PresenceConnection } from './presence';
 import type { Rooms } from './rooms';
 
@@ -53,7 +53,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)!.connections], expiresAt: now() + CHALLENGE_TIMEOUT_MS, ...(msg.rules === undefined ? {} : { rules: msg.rules }) };
       pending.set(p.id, p);
       conn.send({ t: 'challenge-pending', id: p.id, publicId: msg.publicId, expiresAt: p.expiresAt, serverTime: now() });
-      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined ? {} : { rules: p.rules }) });
+      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined || isStandardChallengeRulesCode(p.rules) ? {} : { rules: p.rules }) });
       return;
     }
     const p = pending.get(msg.id);

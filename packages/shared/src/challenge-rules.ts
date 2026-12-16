@@ -1,4 +1,4 @@
-import { CUSTOM_FIELDS, CUSTOM_KEYS, type CustomRules } from './custom-rules';
+import { CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, type CustomRules } from './custom-rules';
 
 export interface ChallengeRules { custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5 }
 
@@ -36,3 +36,7 @@ export function decodeChallengeRules(value: unknown): ChallengeRules | null {
 }
 
 export const isChallengeRulesCode = (value: unknown): value is string => decodeChallengeRules(value) !== null;
+
+/** The legacy Standard selection has no rules field, so T1 clients can still exchange it during rollout. */
+export const isStandardChallengeRulesCode = (value: unknown): boolean => typeof value === 'string'
+  && value === encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 });

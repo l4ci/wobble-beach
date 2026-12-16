@@ -24,7 +24,7 @@ export const CHALLENGE_MESSAGE: Record<Exclude<ChallengeView['state'], 'idle'>, 
 };
 
 /** Mount once under #menu. Countdown renders keep buttons mounted and never move the player's focus. */
-export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi): { render(): void; dispose(): void } {
+export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi, now: () => number = () => performance.now()): { render(): void; dispose(): void } {
   const host = document.createElement('div');
   host.id = 'friend-challenge'; host.className = 'modal-pop friend-challenge'; host.hidden = true;
   host.tabIndex = -1;
@@ -47,11 +47,17 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
   applyI18n(q('fc-editor'));
   let previousState: ChallengeView['state'] = 'idle', handoff = false, guardUntil = 0;
   const blockedKeys = new Set<string>();
+  let guardTimer: ReturnType<typeof setTimeout> | null = null;
+  function clearGuardTimer(): void {
+    if (guardTimer !== null) clearTimeout(guardTimer);
+    guardTimer = null;
+  }
   const cancel = q<HTMLButtonElement>('fc-cancel'), dismiss = q<HTMLButtonElement>('fc-dismiss');
   let origin: HTMLElement | null = null, offStack: (() => void) | null = null, shown = false;
   const background = new Map<HTMLElement, boolean>();
   const write = (id: string, value: string): void => { const node = q(id); if (node.textContent !== value) node.textContent = value; };
   function hide(restoreFocus: boolean): void {
+    clearGuardTimer();
     host.hidden = true;
     if (!shown) return;
     shown = false; offStack?.(); offStack = null;
@@ -87,18 +93,20 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     if (challenges.view().state === 'choosing') act(() => challenges.confirm({ ...draft, custom: { ...draft.custom } }));
   });
   accept.addEventListener('click', () => {
-    if (challenges.view().state === 'incoming' && !accept.disabled && performance.now() >= guardUntil) act(() => challenges.accept());
+    if (challenges.view().state === 'incoming' && !accept.disabled && now() >= guardUntil) act(() => challenges.accept());
   });
   decline.addEventListener('click', () => act(() => challenges.decline()));
   cancel.addEventListener('click', () => act(() => challenges.cancel()));
   dismiss.addEventListener('click', () => act(() => challenges.dismiss()));
   host.addEventListener('keydown', event => {
+    // Child dropdowns/tabs already own their arrows; unhandled arrows reach spatial menu navigation.
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     // Native button activation stays local; gameplay's global Enter/Space handler must not see it.
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); back(); return; }
     // A held chooser key must not activate the incoming prompt that replaced it.
     if (handoff && (event.key === 'Enter' || event.key === ' ')) {
-      if (event.repeat || document.activeElement === q('fc-message') || performance.now() < guardUntil) { blockedKeys.add(event.key); event.preventDefault(); return; }
+      if (event.repeat || document.activeElement === q('fc-message') || now() < guardUntil) { blockedKeys.add(event.key); event.preventDefault(); return; }
       blockedKeys.delete(event.key);
     }
     if (event.key !== 'Tab') return;
@@ -120,8 +128,14 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
       Object.assign(draft, { turbo: false, setsMode: 1 });
       Object.assign(draft.custom, CUSTOM_DEFAULT);
     }
-    if (replacingChooser) { handoff = true; guardUntil = performance.now() + 350; blockedKeys.add('Enter'); blockedKeys.add(' '); }
-    else if (view.state !== 'incoming') { handoff = false; guardUntil = 0; blockedKeys.clear(); host.tabIndex = -1; }
+    if (replacingChooser) {
+      handoff = true; guardUntil = now() + 1000; blockedKeys.add('Enter'); blockedKeys.add(' ');
+      clearGuardTimer();
+      // Enable independently of the service's countdown-second boundary; frozen fixture clocks stay guarded.
+      guardTimer = setTimeout(() => { guardTimer = null; render(); }, 1000);
+    } else if (view.state !== 'incoming') {
+      clearGuardTimer(); handoff = false; guardUntil = 0; blockedKeys.clear(); host.tabIndex = -1;
+    }
     q('fc-message').tabIndex = handoff ? 0 : -1;
     previousState = view.state;
     host.dataset.state = view.state;
@@ -143,7 +157,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     write('fc-accept', t('screens.friends.accept')); write('fc-decline', t('screens.friends.decline'));
     write('fc-cancel', t('screens.common.cancel')); write('fc-dismiss', t('screens.common.close'));
     accept.hidden = decline.hidden = view.state !== 'incoming';
-    accept.disabled = view.seconds <= 0;
+    accept.disabled = view.seconds <= 0 || now() < guardUntil;
     cancel.hidden = view.state !== 'waiting' && view.state !== 'choosing';
     dismiss.hidden = view.state === 'incoming' || view.state === 'sending' || !cancel.hidden;
     const first = view.state === 'choosing' ? q('fc-rule-rules').querySelector<HTMLButtonElement>('button')! : handoff ? q('fc-message') : !decline.hidden ? (accept.disabled ? decline : accept) : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;

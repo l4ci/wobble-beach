@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, encodeChallengeRules, PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, PRESENCE_PING_MS, parsePresenceClientMsg, parsePresenceServerMsg, type ChallengeClientMsg, type ChallengeRules, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, encodeChallengeRules, exact, isPublicId, isStandardChallengeRulesCode, lit, PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, PRESENCE_PING_MS, parsePresenceClientMsg, parsePresenceServerMsg, type ChallengeClientMsg, type ChallengeRules, type ChallengeServerMsg } from '@wobble/shared';
 import { PRESENCE_CHANGES_PER_MINUTE, PRESENCE_GRACE_MS, PRESENCE_PASS_TTL_MS } from '../src/presence';
 import { PRESENCE_CONNECTS_PER_MINUTE_PER_IP, PRESENCE_HELLO_MS, PRESENCE_MAX_BUFFERED_BYTES, PRESENCE_MESSAGES_PER_MINUTE, PRESENCE_PASSES_PER_HOUR, PRESENCE_PASSES_PER_MINUTE, PRESENCE_SETTINGS_PER_HOUR, PRESENCE_SETTINGS_PER_MINUTE, PRESENCE_SWEEP_MS } from '../src/routes/presence';
 
@@ -7,6 +7,27 @@ describe('challenge presence protocol', () => {
   it('parses a compact rule selection on a challenge send', () => {
     const message = { t: 'challenge-send', publicId: 'p'.repeat(22), rules: '1020102000200000000' };
     expect(parsePresenceClientMsg(JSON.stringify(message))).toEqual(message);
+  });
+
+  it('keeps new Standard sends readable by the frozen T1 request shape and T1 offers readable by the new parser', () => {
+    // T1's exact challenge-send validator, pinned to 51ae0eff7 (no rules field).
+    const t1Send = exact({ t: lit('challenge-send'), publicId: isPublicId });
+    const send = { t: 'challenge-send', publicId: 'p'.repeat(22) };
+    expect(t1Send(JSON.parse(JSON.stringify(send)))).toBe(true);
+    expect(parsePresenceClientMsg(JSON.stringify(send))).toEqual(send);
+    const standard = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 });
+    expect(isStandardChallengeRulesCode(standard)).toBe(true);
+    expect(t1Send({ ...send, rules: standard })).toBe(false);
+    const offer = { t: 'challenge-offer', id: 'legacy', publicId: 'p'.repeat(22), expiresAt: 20_000, serverTime: 0 };
+    expect(parsePresenceServerMsg(JSON.stringify(offer))).toEqual(offer);
+    expect(parsePresenceServerMsg(JSON.stringify(offer))).not.toHaveProperty('rules');
+    for (const invalid of [undefined, null, '', '2' + '0'.repeat(18), {}]) expect(isStandardChallengeRulesCode(invalid)).toBe(false);
+    for (const choice of [
+      { custom: CUSTOM_DEFAULT, turbo: true, setsMode: 1 },
+      { custom: CUSTOM_DEFAULT, turbo: false, setsMode: 3 },
+      { custom: { ...CUSTOM_DEFAULT, on: true }, turbo: false, setsMode: 1 },
+      { custom: { ...CUSTOM_DEFAULT, speed: 1.5 }, turbo: false, setsMode: 1 },
+    ]) expect(isStandardChallengeRulesCode(encodeChallengeRules(choice))).toBe(false);
   });
 
   it('round-trips legacy standard-rule variants with maximum envelopes at 201 bytes', () => {
