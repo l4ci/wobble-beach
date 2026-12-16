@@ -106,7 +106,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     if (event.key === 'Escape') { event.preventDefault(); back(); return; }
     // A held chooser key must not activate the incoming prompt that replaced it.
     if (handoff && (event.key === 'Enter' || event.key === ' ')) {
-      if (event.repeat || document.activeElement === q('fc-message') || now() < guardUntil) { blockedKeys.add(event.key); event.preventDefault(); return; }
+      if (event.repeat || document.activeElement === q('fc-message') || (document.activeElement !== decline && now() < guardUntil)) { blockedKeys.add(event.key); event.preventDefault(); return; }
       blockedKeys.delete(event.key);
     }
     if (event.key !== 'Tab') return;

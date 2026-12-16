@@ -244,11 +244,22 @@ test('2328 replacement Accept is disabled for pointer keyboard and pad at 999 ms
   await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
 });
 
-test('2328 replacement Decline works immediately during the one-second Accept lock', async ({ page }) => {
-  await openVerifiedFrame(page, 'friend-challenge', 'incoming-guarded');
-  await expect(page.locator('#fc-accept')).toBeDisabled();
-  await page.locator('#fc-decline').click();
-  await expect(page.locator('#friend-challenge')).toBeHidden();
+test('2328 replacement Decline works immediately for pointer keyboard and pad during the Accept lock', async ({ page }) => {
+  for (const input of ['pointer', 'Enter', 'Space', 'pad']) {
+    await openVerifiedFrame(page, 'friend-challenge', 'incoming-guarded');
+    await expect(page.locator('#fc-accept')).toBeDisabled();
+    if (input === 'pointer') await page.locator('#fc-decline').click();
+    else if (input === 'pad') {
+      await installKeyboard(page);
+      await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('down'));
+      await expect(page.locator('#fc-decline')).toBeFocused();
+      await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+    } else {
+      await page.keyboard.press('Tab'); await expect(page.locator('#fc-decline')).toBeFocused();
+      await page.keyboard.press(input);
+    }
+    await expect(page.locator('#friend-challenge')).toBeHidden();
+  }
 });
 
 test('2328 real keyboard arrows move between chooser rows and child controls retain their arrows', async ({ page }) => {

@@ -121,6 +121,9 @@ describe('2328 friend challenge dialog', () => {
     try {
       s.view.state = 'incoming'; handle.render();
       expect(d.q('fc-accept').disabled).toBe(true);
+      d.q('fc-decline').focus();
+      expect(d.q('friend-challenge').fire('keydown', ' ').preventDefault).not.toHaveBeenCalled();
+      expect(d.q('friend-challenge').fire('keyup', ' ').preventDefault).not.toHaveBeenCalled();
       d.q('fc-decline').fire('click');
       expect(s.port.decline).toHaveBeenCalledOnce(); expect(s.port.accept).not.toHaveBeenCalled();
     } finally { handle.dispose(); }

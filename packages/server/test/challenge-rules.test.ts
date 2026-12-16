@@ -57,7 +57,8 @@ describe('compact challenge rules', () => {
   });
 
   it('fails closed if a future allowlist cannot fit one base36 character', () => {
-    const choices = CUSTOM_FIELDS.speed.choices as number[];
+    // This test deliberately mutates and restores the allowlist to exercise the fail-closed limit.
+    const choices = CUSTOM_FIELDS.speed.choices as unknown as number[];
     const original = [...choices];
     const code = encodeChallengeRules(standard())!;
     try {
