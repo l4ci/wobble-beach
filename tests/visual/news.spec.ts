@@ -116,6 +116,48 @@ test.describe('news icon on the home', () => {
     expect(await hash(page)).toBe('');
   });
 
+  test('stepping keeps the card one history entry: browser Back closes it wherever it stepped to @desktop', async ({ page }) => {
+    await boot(page);
+    const entries = () => page.evaluate(() => history.length);
+    await page.click('#m-news-icon');
+    await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
+    const opened = await entries();
+    await page.click('#m-news-prev');
+    await page.click('#m-news-prev');
+    await page.click('#m-news-next');
+    await expect(page.locator('#m-news-headline')).toHaveText(POSTS[1].en.headline);
+    expect(await hash(page)).toBe(`#/news/${POSTS[1].id}`);
+    expect(await entries()).toBe(opened);
+    await page.goBack();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    expect(await hidden(page, '#m-news')).toBe(true);
+    expect(await hash(page)).toBe('');
+  });
+
+  test('Escape closes the card after stepping through many more posts than the browser keeps history entries @desktop', async ({ page }) => {
+    await boot(page);
+    const GENERATED = 60;   // with the real posts, the steps exceed Chromium's 50 session history entries
+    await page.evaluate(([count, before]) => {
+      for (let i = 0; i < count; i++) {
+        const date = new Date(Date.parse(`${before}T00:00:00Z`) - (i + 1) * 86_400_000).toISOString().slice(0, 10);
+        const text = { headline: `Generated ${i}`, extract: `Generated ${i} extract`, body: `Body of generated ${i}.` };
+        window.__wbDebug!.addNews!({ id: `generated-${i}`, date, de: text, en: text });
+      }
+    }, [GENERATED, OLDEST_POST.date] as const);
+    await page.click('#m-news-icon');
+    const headline = page.locator('#m-news-headline');
+    const stepOnce = async (button: string) => { const was = await headline.textContent(); await page.click(button); await expect(headline).not.toHaveText(was!); };
+    for (let i = 0; i < POSTS.length + GENERATED - 1; i++) await stepOnce('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText(`Generated ${GENERATED - 1}`);
+    await expect(page.locator('#m-news-prev')).toBeDisabled();
+    for (let i = 0; i < POSTS.length + GENERATED - 1; i++) await stepOnce('#m-news-next');
+    await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
+    await expect(page.locator('#m-news-next')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    expect(await hash(page)).toBe('');
+  });
+
   test('Newer and Older step through the entries in date order and update the fragment @desktop', async ({ page }) => {
     await boot(page);
     await addPosts(page);
