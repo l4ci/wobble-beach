@@ -576,7 +576,11 @@ for (const state of ['private-waiting', 'private-connecting', 'private-found', '
     const board = page.locator('#cardwrap');
     const box = (await board.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // The close X intentionally overhangs the frame; horizontal content fit belongs to the scrolling card.
+    expect(await page.locator('#m-online-status').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const close = (await page.locator('#os-back').boundingBox())!;
+    expect(close.x).toBeGreaterThanOrEqual(0); expect(close.x + close.width).toBeLessThanOrEqual(width);
+    expect(close.y).toBeGreaterThanOrEqual(0); expect(close.y + close.height).toBeLessThanOrEqual(800);
     await page.screenshot({ path: test.info().outputPath(`private-status-${state}-${locale}-${width}.png`), animations: 'disabled' });
   });
 }
