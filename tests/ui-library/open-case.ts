@@ -19,20 +19,24 @@ interface FailedRequests {
  */
 function watchFailedRequests(page: Page): FailedRequests {
   const failed: string[] = [];
-  let dropped = false;
+  const droppedScripts = new Set<string>(), answered = new Set<string>();
   const onFailed = (request: Request) => {
     // Only a dropped module boots again: the dev server serves every import (CSS and `?url` assets too) as a script,
     // while fonts also sit under /src/ and a cancelled font, image or fetch is no reason to boot again.
-    if (request.resourceType() === 'script') dropped = true;
+    if (request.resourceType() === 'script') droppedScripts.add(request.url());
     failed.push(`${request.url()} ${request.failure()?.errorText ?? 'failed'}`);
   };
   const onResponse = (response: Response) => {
-    if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/src/')) failed.push(`${response.url()} HTTP ${response.status()}`);
+    if (response.status() < 400) return;
+    // Chromium also reports a module answered with an error status as a failed request (net::ERR_ABORTED); that is the
+    // server's answer, not a dropped request.
+    answered.add(response.url());
+    if (new URL(response.url()).pathname.startsWith('/src/')) failed.push(`${response.url()} HTTP ${response.status()}`);
   };
   page.on('requestfailed', onFailed); page.on('response', onResponse);
   return {
     report: () => failed.length ? `\nfailed requests:\n${failed.join('\n')}` : '',
-    dropped: () => dropped,
+    dropped: () => [...droppedScripts].some(url => !answered.has(url)),
     stop: () => { page.off('requestfailed', onFailed); page.off('response', onResponse); },
   };
 }
