@@ -17,7 +17,7 @@ import { profileLook } from '../../profile/model';
 import { drawProfileWobble } from '../../render/skins/item-image';
 import { t } from '../../i18n';
 import { OWN_PROFILE_DEF } from './defs';
-import { resolveProfileTab } from './profile';
+import { inviteOffered } from './referral';
 
 const HTML = `<div id="m-me" class="cv" hidden>
   <div id="me-body"></div>
@@ -86,8 +86,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     return !!ctx.account?.view.session && !!board && board.status !== 'off' && board.boardProfileId === profileId;
   };
   const share = (): OwnShare => (ctx.session.profile ? ownShare(!!ctx.account?.view.session, ctx.board, ctx.session.profile.id) : { state: 'none' });
-  const canInvite = (): boolean => resolveProfileTab('invite', !!ctx.account?.view.enabled, !!ctx.session.profile,
-    !!ctx.referrals && !!ctx.account?.view.session && ctx.query.features.progression) === 'invite';
+  const canInvite = (): boolean => inviteOffered(ctx);
   function render(): void {
     applyI18n(el);
     $('me-invite').hidden = !canInvite();

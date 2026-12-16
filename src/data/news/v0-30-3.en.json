@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.30.3: friends online status, a score against each friend, sign-in fixes",
+  "extract": "See which friends are online, keep a score against each friend, and stay signed in after a reload.",
+  "body": [
+    "## New",
+    "",
+    "- The friends list shows each friend as online, in a match or offline, and updates within seconds. The Friends tile on the home screen counts the friends who are online or in a match",
+    "- A switch on the profile screen hides your status from your friends",
+    "- Each friend row shows your score from online matches against that friend. The friend's profile shows the same score with the number of matches",
+    "- A season or event tab in the wardrobe lists that season's sets first, then its single items",
+    "",
+    "## Improved",
+    "",
+    "- If an online result cannot be saved for 10 minutes, the game stops trying and shows \"Result not saved\"",
+    "- Back (Escape, gamepad B, the X button) closes an open help tip, popup or dialog first, then leaves the screen",
+    "- Out of season, the Sets tab shows a seasonal set only when you own all of its parts. Single parts you own stay in their item tabs",
+    "- The wear quest counts any colour of the item it names",
+    "- The privacy policy now describes the online status",
+    "",
+    "## Fixed",
+    "",
+    "- A signed-in player stays signed in after a page reload, with coins and items. If the game cannot reach the server, it shows the offline mark and tries again",
+    "- A reload on the Friends screen opens Friends again and no longer shows \"destination unavailable\"",
+    "- The old price on a discounted set card stays on one line",
+    "- The wobble in a friend row stays inside its round frame",
+    "- Security, performance and server optimisations."
+  ]
+}

@@ -25,7 +25,7 @@ import { levelRing } from '../components/level-ring';
 import { closeButton, closeLabel } from '../components/close-button';
 import { enterScreen, insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
-import { mountReferralTab, referralDate } from './referral';
+import { inviteOffered, mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
 import { applyI18n } from '../i18n-dom';
 import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
@@ -213,7 +213,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   const inviteTab = mountReferralTab($('pf-invite'), ctx);
   const accountOn = () => !!ctx.account?.view.enabled;
   /** The invite tab (#1703): a signed-in account outside Purist. */
-  const inviteOn = () => !!ctx.referrals && !!ctx.account?.view.session && ctx.query.features.progression;
+  const inviteOn = () => inviteOffered(ctx);
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
   let shownHead: string | null = null;

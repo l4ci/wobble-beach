@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.30.3: Online-Status für Freunde, Spielstand gegen jeden Freund, Korrekturen bei der Anmeldung",
+  "extract": "Sieh, welche Freunde online sind, führe einen Spielstand gegen jeden Freund und bleib nach dem Neuladen angemeldet.",
+  "body": [
+    "## Neu",
+    "",
+    "- Die Freundesliste zeigt für jeden Freund, ob er online, in einem Spiel oder offline ist, und aktualisiert sich in wenigen Sekunden. Die Kachel Freunde auf dem Startbildschirm zählt die Freunde, die online oder in einem Spiel sind",
+    "- Ein Schalter im Profil verbirgt deinen Status vor deinen Freunden",
+    "- Jede Zeile in der Freundesliste zeigt deinen Spielstand aus Online-Spielen gegen diesen Freund. Das Profil des Freundes zeigt denselben Stand mit der Anzahl der Spiele",
+    "- Ein Saison- oder Event-Tab in der Garderobe zeigt zuerst die Sets dieser Saison, danach die einzelnen Teile",
+    "",
+    "## Verbessert",
+    "",
+    "- Lässt sich ein Online-Ergebnis 10 Minuten lang nicht speichern, hört das Spiel auf, es zu versuchen, und zeigt „Ergebnis nicht gespeichert“",
+    "- Zurück (Escape, Gamepad B, die X-Schaltfläche) schließt zuerst einen offenen Hilfetipp, ein Popup oder einen Dialog und verlässt erst dann den Bildschirm",
+    "- Außerhalb der Saison zeigt der Tab Sets ein Saison-Set nur, wenn du alle Teile besitzt. Einzelne Teile, die dir gehören, bleiben in ihren Tabs",
+    "- Die Trage-Quest zählt jede Farbe des genannten Teils",
+    "- Die Datenschutzerklärung beschreibt jetzt den Online-Status",
+    "",
+    "## Behoben",
+    "",
+    "- Wer angemeldet ist, bleibt nach dem Neuladen der Seite angemeldet, mit Münzen und Teilen. Erreicht das Spiel den Server nicht, zeigt es das Offline-Zeichen und versucht es erneut",
+    "- Neuladen auf dem Bildschirm Freunde öffnet wieder Freunde und zeigt nicht mehr „Dieses Ziel ist nicht verfügbar“",
+    "- Der alte Preis auf einer reduzierten Set-Karte bleibt in einer Zeile",
+    "- Der Wobble in einer Freundeszeile bleibt in seinem runden Rahmen",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

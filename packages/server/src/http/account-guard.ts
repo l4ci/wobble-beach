@@ -1,4 +1,4 @@
-import { ROUTES } from '@wobble/shared';
+import { ROUTES, previousSavePath } from '@wobble/shared';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DepsOf } from '../app';
@@ -29,10 +29,23 @@ export interface AccountGuard {
 declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuard } }
 const HOUR = 3600000, DAY = 86400000;
 
+// Explicit method + registered route patterns, never a URL prefix or a command family's name.
+// In particular GET match status can settle/void tickets; admin aggregates keep their existing strict cap.
+// Unknown routes stay strict. HEAD runs the same handler and pays the same bucket as GET.
+const passiveRoutes = new Set([
+  ROUTES.accountSession, ROUTES.accountSavesRead, ROUTES.accountSavesPoll, ROUTES.accountEconomy,
+  ROUTES.achievementRewards, ROUTES.friendsRead, ROUTES.boardEntryRead, ROUTES.accountRating,
+  ROUTES.leaderboard, ROUTES.publicProfile, ROUTES.accountReferrals, ROUTES.accountReplays,
+  ROUTES.accountReplayRead, ROUTES.accountHeartbeat, ROUTES.matchPublicId,
+].map(route => `${route.method} ${route.path}`));
+for (const route of [ROUTES.accountSavesRead, ROUTES.accountSavesPoll]) passiveRoutes.add(`GET ${previousSavePath(route.path)}`);
+
 /** Decorates `app.accountGuard` and adds the session check of mutating requests. Register it before any route. */
 export function registerAccountGuard(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'deviceBySecretHash'>): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
+  // Read traffic cannot occupy the bounded registry protecting changes, mail and failed authentication.
+  const readBudgets = new AuthBudgets(policy.bucketCapacity);
   const addressBudgets = new AuthBudgets(policy.mailAddressBucketCapacity, 'skip-new');
   const hash = deps.hashSecret;
   const origin = (req: FastifyRequest): void => {
@@ -90,7 +103,12 @@ export function registerAccountGuard(app: FastifyInstance, deps: DepsOf<'auth' |
     if (!session) { limit([sessionFailKey(req)]); return unauthorized(req); }
     // Before the budget check: a live session's refused requests (429) count for that session in the log too.
     logged.set(req,createHmac('sha256',logKey).update(secret).digest('hex').slice(0,10));
-    limit([sessionKey(secret)]);
+    const method=req.method==='HEAD'?'GET':req.method;
+    if (passiveRoutes.has(`${method} ${req.routeOptions.url}`)) {
+      if (!readBudgets.take([['session-read:'+hash(secret),policy.sessionReadsPerSession]],now())) {
+        throw new AuthError(429,'rate-limit',{'Retry-After':'60'});
+      }
+    } else limit([sessionKey(secret)]);
     const csrf=req.headers['x-csrf-token'];
     if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');
     authenticated.set(req,session); return session;

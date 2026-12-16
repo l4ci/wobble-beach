@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { handleSimEvents, type EffectSinks } from '../../../src/game/effects-bridge';
-import { createHud } from '../../../src/game/hud-state';
+import { clearZoom, createHud, showZoom, syncPendingZoom, tickHud } from '../../../src/game/hud-state';
+import { t } from '../../../src/i18n';
+import { POINT_PAUSE_TICKS } from '../../../src/sim/rules';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
 import { tickFaces, type FaceState } from '../../../src/game/faces';
@@ -101,6 +103,67 @@ describe('handleSimEvents', () => {
     handleSimEvents([{ kind: 'serveStart' }], sinks);
     expect(hud.zoomFx?.text).toBe("LOS GEHT'S!");
     expect(calls[1]).toEqual(['serveSound']);
+  });
+  describe('match point announcement (#2527)', () => {
+    const point = { kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 1, y: 2 } as const;
+    it('shows the reason first, then MATCHPOINT when the point pause ends, before the serve', () => {
+      const { hud, sinks } = setup();
+      sinks.matchPoint = () => true;
+      handleSimEvents([point], sinks);
+      const quip = hud.zoomFx?.text;
+      expect(hud.reason).not.toBe('');
+      for (let i = 1; i < POINT_PAUSE_TICKS; i++) tickHud(hud);
+      expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+      expect(quip).not.toBe(t('hud.matchPoint'));
+      tickHud(hud);
+      expect(hud.zoomFx).toMatchObject({ text: t('hud.matchPoint'), t: 0 });
+    });
+    it('each time the condition holds: a second match point announces again', () => {
+      const { hud, sinks } = setup();
+      sinks.matchPoint = () => true;
+      for (let n = 0; n < 2; n++) {
+        handleSimEvents([point], sinks);
+        for (let i = 0; i < POINT_PAUSE_TICKS; i++) tickHud(hud);
+        expect(hud.zoomFx?.text).toBe(t('hud.matchPoint'));
+      }
+    });
+    it('no announcement without a match point, or on a point that ends the set or the game', () => {
+      for (const [mp, ends] of [[false, undefined], [true, 'set'], [true, 'game']] as const) {
+        const { hud, sinks } = setup();
+        sinks.matchPoint = () => mp;
+        handleSimEvents([{ ...point, ...(ends && { ends }) }], sinks);
+        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) tickHud(hud);
+        expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+      }
+    });
+    it('another zoom or a cleared zoom drops the queued announcement', () => {
+      for (const drop of [(h: ReturnType<typeof createHud>) => showZoom(h, '3', '#fff'), clearZoom]) {
+        const { hud, sinks } = setup();
+        sinks.matchPoint = () => true;
+        handleSimEvents([point], sinks);
+        drop(hud);
+        for (let i = 0; i < POINT_PAUSE_TICKS + 5; i++) tickHud(hud);
+        expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+      }
+    });
+    it('follows the confirmed point pause: a held sim holds the announcement', () => {
+      const { hud, sinks } = setup();
+      sinks.matchPoint = () => true;
+      handleSimEvents([point], sinks);
+      for (let i = 0; i < POINT_PAUSE_TICKS * 2; i++) { tickHud(hud); syncPendingZoom(hud, 'point', 40); }
+      expect(hud.zoomFx?.text ?? null).not.toBe(t('hud.matchPoint'));
+      for (let i = 0; i < 40; i++) tickHud(hud);
+      expect(hud.zoomFx?.text).toBe(t('hud.matchPoint'));
+    });
+    it('takes the place of the pre-serve text when the serve starts on a match point', () => {
+      const { hud, sinks } = setup();
+      sinks.matchPoint = () => true;
+      handleSimEvents([{ kind: 'serveStart' }], sinks);
+      expect(hud.zoomFx?.text).toBe(t('hud.matchPoint'));
+      sinks.matchPoint = () => false;
+      handleSimEvents([{ kind: 'serveStart' }], sinks);
+      expect(hud.zoomFx?.text).toBe(t('hud.serve'));
+    });
   });
   it('matchRestarted and tournamentDue call their sinks', () => {
     const { calls, sinks } = setup();

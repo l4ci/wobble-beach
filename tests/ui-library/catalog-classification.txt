@@ -29,6 +29,7 @@ canvas-faces single-sheet-atom
 canvas-gold single-sheet-atom
 canvas-hud composition
 canvas-hud-live composition
+canvas-hud-match-point composition
 canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
 canvas-loose-parts single-sheet-atom

@@ -4,7 +4,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
+const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
   kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request'),
@@ -20,7 +20,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),
   at(F, 'control:button#fr-retry', 'retry button', ['offline'], ['friends']),
   at(F, 'control:button.btn', 'row action button', ['friends-list', 'requests', 'remove-confirm'], ['friends']),
-  at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty'], ['friends']),
+  at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty', 'friends-empty-invite'], ['friends']),
   at(F, 'state:FriendsTab.requests', 'friends tab', ['requests', 'requests-empty', 'requests-full'], ['friends']),
   at(XF, 'state:FriendsView.status.off', 'friends status', ['signed-out'], ['friends']),
   at(XF, 'state:FriendsView.status.loading', 'friends status', ['loading'], ['friends']),

@@ -12,6 +12,8 @@ export interface MatchStatusView {
   server: 0 | 1;
   /** The match has ended. */
   over: boolean;
+  /** Sides one point from winning the match (#2527); read with the point announcement. */
+  matchPoint: readonly (0 | 1)[];
 }
 
 let sequence = 0;
@@ -45,7 +47,7 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
   // Everything the text depends on; an unchanged key means the previous render already wrote the same text.
   let lastKey = '';
   const keyOf = (view: MatchStatusView): string => JSON.stringify([
-    getLang(), view.identity, view.active, view.maxSets, view.server, view.over, view.score, view.sets, view.names, view.setScores,
+    getLang(), view.identity, view.active, view.maxSets, view.server, view.over, view.score, view.sets, view.names, view.setScores, view.matchPoint,
   ]);
 
   function render(): void {
@@ -95,6 +97,9 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
         player: gained + 1, name: view.names[gained], x: view.score[0], y: view.score[1],
         server: view.server + 1, servername: view.names[view.server],
       }));
+      const mp = view.matchPoint;
+      if (mp.length > 1) announcements.push(t('matchStatus.matchPointBoth'));
+      else if (mp.length === 1) announcements.push(t('matchStatus.matchPoint', { player: mp[0]! + 1, name: view.names[mp[0]!] }));
     }
     if (view.over && !overAnnounced && view.sets[0] !== view.sets[1]) {
       const winner = view.sets[0] > view.sets[1] ? 0 : 1;

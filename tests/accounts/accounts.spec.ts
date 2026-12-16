@@ -29,7 +29,9 @@ let api: Awaited<ReturnType<typeof buildApp>>;
 let journalDirectory: string;
 let authOffset: number;
 let matchOffset: number;
+let frozenAuthTime: number | undefined;
 const requests: { method: string; path: string }[] = [];
+const sessionRequests: { method: string; route: string; status: number }[] = [];
 type Harness = import('./match-harness').AccountMatchTest;
 const harness = <T>(page: Page, run: (h: Harness) => T) => page.evaluate(`(${run.toString()})(window.accountMatchTest)`) as Promise<Awaited<T>>;
 
@@ -37,8 +39,10 @@ test.beforeEach(async () => {
   mail.length = 0;
   codes.length = 0;
   requests.length = 0;
+  sessionRequests.length = 0;
   authOffset = 0;
   matchOffset = 0;
+  frozenAuthTime = undefined;
   journalDirectory = await mkdtemp(join(tmpdir(), 'wobble-browser-journal-w2-'));
   const journalPath = join(journalDirectory, 'journal.jsonl');
   await initializeDeletionJournal(journalPath);
@@ -48,9 +52,13 @@ test.beforeEach(async () => {
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    requestLog: line => {
+      const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
+      if (row.session) sessionRequests.push(row);
+    },
     store: guestStore, newSecret: () => randomBytes(32).toString('base64url'),
-    now: () => Date.now() + authOffset + matchOffset,
+    now: () => frozenAuthTime ?? Date.now() + authOffset + matchOffset,
     auth: { store: auth, policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
       mailer: { async sendLogin(_email, link, _purpose, code) { mail.push(link); codes.push(code ?? ''); } } },
   });
@@ -344,6 +352,63 @@ async function confirmLinkToPopup(page: Page, link: string): Promise<void> {
   await page.locator('[data-action="confirm"]').click();
   await expect(popupOf(page)).toBeVisible({ timeout: 30_000 });
 }
+
+test('2529 measures a signed-in boot and the first 60 seconds', async ({ page }) => {
+  test.setTimeout(100_000);
+  await profile(page, 'Budget measurement');
+  await account(page);
+  await confirmLink(page, await requestLink(page, 'budget@example.test'));
+  await closeProfile(page);
+  // Start with a settled, linked save; the sample excludes onboarding and sign-in.
+  sessionRequests.length = 0;
+  const start = Date.now();
+  await page.goto('/');
+  await expect(page.locator('#boot-loading')).toHaveCount(0);
+  await expect(page.locator('#m-profile1')).toContainText('Budget measurement');
+  // Boot includes the asynchronous identity consumers, before the first idle save poll (15 s).
+  await page.waitForTimeout(2000);
+  const boot = [...sessionRequests];
+  await page.waitForTimeout(Math.max(0, 60_000 - (Date.now() - start)));
+  const routes = [...new Set(sessionRequests.map(r => `${r.method} ${r.route}`))].sort();
+  const table = routes.map(route => ({ route, boot: boot.filter(r => `${r.method} ${r.route}` === route).length,
+    first60s: sessionRequests.filter(r => `${r.method} ${r.route}` === route).length }));
+  console.log('2529 measurement', JSON.stringify(table));
+  await test.info().attach('session-requests.json', { body: JSON.stringify({ table, requests: sessionRequests }, null, 2), contentType: 'application/json' });
+  expect(sessionRequests.filter(r => r.status === 429)).toEqual([]);
+  expect(boot.some(r => r.route === '/account')).toBe(true);
+  expect(sessionRequests.filter(r => r.route.endsWith('/saves/poll')).length).toBeGreaterThan(boot.filter(r => r.route.endsWith('/saves/poll')).length);
+});
+
+test('2529 ten reloads with three open tabs keep every session and passive read available', async ({ page, context }) => {
+  test.setTimeout(100_000);
+  await profile(page, 'Reload budget');
+  await account(page);
+  await confirmLink(page, await requestLink(page, 'reload-budget@example.test'));
+  await closeProfile(page);
+  // Every navigation lands in one server budget window, regardless of machine speed.
+  frozenAuthTime = Date.now() + 60_000;
+  sessionRequests.length = 0;
+  const refusals: string[] = [];
+  const sessionStatuses: number[] = [];
+  context.on('response', response => { if (response.status() === 429 && response.url().includes('/api/')) refusals.push(response.url()); });
+  const tabs = [page, await context.newPage(), await context.newPage()];
+  for (const tab of tabs) { await tab.goto('/'); await tab.waitForLoadState('networkidle'); }
+  for (let reload = 0; reload < 10; reload++) {
+    const tab = tabs[reload % tabs.length]!;
+    const session = tab.waitForResponse(r => r.url().endsWith('/api/account'));
+    await tab.reload();
+    sessionStatuses.push((await session).status());
+    await expect(tab.locator('#boot-loading')).toHaveCount(0);
+    await expect(tab.locator('#m-profile1')).toContainText('Reload budget');
+    await tab.waitForLoadState('networkidle');
+  }
+  console.log('2529 reloads', JSON.stringify({ requests: sessionRequests.length, changes: sessionRequests.filter(r => !['GET', 'HEAD'].includes(r.method) && r.route !== '/account/heartbeat').length, sessionStatuses, refusals }));
+  expect(sessionStatuses).toEqual(Array(10).fill(200));
+  // Visit telemetry is a POST with its own unchanged IP cap (10/minute). AC-2 protects session/passive reads;
+  // AC-4 forbids raising that independent cap. Keep its refusals in the measurement, outside the read assertion.
+  expect(refusals.filter(url => new URL(url).pathname !== '/api/visit')).toEqual([]);
+  expect(sessionRequests.filter(r => r.route === '/account').length).toBeGreaterThanOrEqual(13);
+});
 /** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
 async function openProfileTab(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
