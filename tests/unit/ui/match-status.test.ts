@@ -35,7 +35,7 @@ beforeEach(() => {
   stubDocument({ createElement: () => { const el = new Element(); created.push(el); return el; } });
   canvas = new Element();
   new Element().append(canvas);
-  view = { identity: 1, active: true, maxSets: 5, score: [4, 7], sets: [0, 0], setScores: [], names: ['Alex <b>One</b>', 'Beatrice Full Name'], server: 0, over: false };
+  view = { identity: 1, active: true, maxSets: 5, score: [4, 7], sets: [0, 0], setScores: [], names: ['Alex <b>One</b>', 'Beatrice Full Name'], server: 0, over: false, matchPoint: [] };
 });
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 const mount = () => mountMatchStatus(canvas as unknown as HTMLCanvasElement, () => view);
@@ -148,6 +148,20 @@ describe('semantic match status', () => {
     view = { ...view, score: [5, 8], server: 1 };
     status.render();
     expect(live.textContent).toBe('Point for player 2, Beatrice Full Name. Score 5–8. Player 2, Beatrice Full Name, serves.');
+  });
+
+  it('names the match point in the point announcement (#2527)', () => {
+    const status = mount();
+    const { live } = regions();
+    view = { ...view, score: [4, 8], server: 1, matchPoint: [1] };
+    status.render();
+    expect(live.textContent).toBe('Point for player 2, Beatrice Full Name. Score 4–8. Player 2, Beatrice Full Name, serves. Match point for player 2, Beatrice Full Name.');
+    view = { ...view, score: [5, 8], server: 0, matchPoint: [0, 1] };
+    status.render();
+    expect(live.textContent).toBe('Point for player 1, Alex <b>One</b>. Score 5–8. Player 1, Alex <b>One</b>, serves. Match point for both players.');
+    view = { ...view, score: [6, 8], server: 0, matchPoint: [] };
+    status.render();
+    expect(live.textContent).toBe('Point for player 1, Alex <b>One</b>. Score 6–8. Player 1, Alex <b>One</b>, serves.');
   });
 
   it('leaves a set-winning point to the set announcement and stays quiet on a score reset (#837)', () => {

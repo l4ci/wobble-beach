@@ -23,6 +23,7 @@ import { recordStartedPlay } from '../play-history';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
 import { mathRng } from '../../sim/rng';
+import { matchPointSides } from '../../sim/rules';
 import { createBotIdentity } from '../../profile/bot-identity';
 import { newId } from '../../profile/model';
 import { equippedBall } from '../../data/balls';
@@ -192,6 +193,7 @@ function createSinks(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'deps' | 'seaso
   const { fxRng } = h;
   return {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
+    matchPoint: () => matchPointSides(S.match, G.matchConfig(app)).length > 0,   // the post-tick (online: confirmed) match
     ...gameSounds, buzz,
     pointSound: () => gameSounds.pointSound(S.pointSound), matchEndSound: () => gameSounds.matchEndSound(S.pointSound),   // style device-wide from the settings
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),

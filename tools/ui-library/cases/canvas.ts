@@ -11,6 +11,7 @@ import { W, H } from '../../../src/config/constants';
 import { createFxState } from '../../../src/fx/state';
 import { PATTERN_IDS } from '../obligations';
 import { showToolbar } from '../case-setup';
+import { t } from '../../../src/i18n';
 
 /** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
 function sheet(title: string): HTMLElement {
@@ -78,7 +79,7 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
     decor: sceneDecor(createSandTexture(seededRng(490))),
     ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
   };
-  mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
+  mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false, matchPoint: [] }));
   const render = () => { resize(target); scene.hudObstruction = toolbar.bounds(); drawFrame(paint, scene); };
   render();
   window.addEventListener('resize', render);
@@ -101,6 +102,37 @@ const hudBase: LibraryCase[] = [{
   capabilities: 'Frozen scene, seeded visual RNG, actual browser canvas and resize. No live match, sensors, or transport.',
   async mount(fixture) { await mountMatchBackdrop(fixture); },
 }];
+
+/** Match point (#2527): the production MATCHPOINT zoom over the settled match, at a desktop and a phone size. */
+const MATCH_POINT_SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } } as const;
+const canvasHudMatchPoint: LibraryCase = {
+  ...decl('canvas-hud-match-point'), title: 'Canvas · match point announcement', group: 'Canvas',
+  description: 'The MATCHPOINT zoom (#2527) from matchPointZoom(), shown by showZoom() over the settled match of canvas-hud at 14:10 in the deciding set. One frame per target size: desktop 1280×800 and phone 390×844. The zoom is frozen at its hold tick (ZOOM_HOLD_T), the settled size after entry and wobble; no timer advances.',
+  sources: [
+    { file: 'src/game/effects-bridge.ts', symbol: 'matchPointZoom' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom' },
+    { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx' }, { file: 'src/render/draw.ts', symbol: 'drawFrame' },
+  ],
+  owners: ['gameplay'],
+  obligations: ['When the zoom shows (after the point pause, or in place of the pre-serve text) is covered by unit tests.', 'The entry slap, wobble and fade over time are not shown; the state is the settled hold frame.'],
+  capabilities: 'Real renderer, real resize and view on #c; no simulation runs and no timers advance.',
+  viewports: MATCH_POINT_SIZES,
+  expectations: Object.keys(MATCH_POINT_SIZES).map((state): StateExpectation => ({ state, selector: 'canvas#c[data-drawn="true"]', attribute: ['data-zoom', () => t('hud.matchPoint')] })),
+  async mount(fixture) {
+    const [{ scene }, { matchPointZoom }, { showZoom, ZOOM_HOLD_T }, { drawFrame }, { resize }] = await Promise.all([
+      mountMatchBackdrop(fixture), import('../../../src/game/effects-bridge'), import('../../../src/game/hud-state'),
+      import('../../../src/render/draw'), import('../../../src/render/view'),
+    ]);
+    scene.match.score = [14, 10];
+    const zoom = matchPointZoom();
+    showZoom(scene.hud, zoom.text, zoom.color);
+    // t = 0 is the oversized, half-transparent entry; the hold tick is the settled look the player reads.
+    scene.hud.zoomFx!.t = ZOOM_HOLD_T;
+    const target = document.getElementById('c') as HTMLCanvasElement;
+    // The backdrop's own render runs again on resize; this one makes the zoom visible in the settled frame.
+    resize(target); drawFrame(target.getContext('2d')!, scene);
+    target.dataset.zoom = zoom.text; drawn(target);
+  },
+};
 
 // ---------------------------------------------------------------- Live HUD states
 const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
@@ -723,7 +755,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasInterpolation, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;
