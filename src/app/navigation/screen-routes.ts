@@ -213,7 +213,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === screenPath('m-friends')) {
-      // Guests cannot have friends (#2326): their address leads home with the notice.
+      // Guests cannot have friends (#2326): their address leads home with the notice. A first load waits for the session (#2521).
       if (d.signedIn()) { d.menu.showContainer(); d.friends.open(); } else unavailable();
       return;
     }

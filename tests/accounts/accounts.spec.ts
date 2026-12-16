@@ -1082,3 +1082,149 @@ test('1725 replay of an imported career step pays no career gold', async ({ brow
     await expect.poll(async () => (await accountStats(page))?.careerStep).toBe(2);
   } finally { await b.close(); }
 });
+
+test('2521 reload on Friends waits for the session and opens Friends again', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const notice = 'This destination is unavailable';
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Reload');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-reload@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    // Hold the boot session request: until it answers, the address waits instead of routing a guest.
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    const entries = await page.evaluate(() => history.length);
+    // The Friends code is a lazy chunk: wait for it, so the resume opens the screen at once (a cold open is the same rule, later).
+    const chunk = page.waitForResponse(r => /\/assets\/friends-[^/]*\.js$/.test(r.url()));
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    await expect(page.locator('body')).not.toContainText(notice);
+    expect(new URL(page.url()).hash).toBe('#/friends');
+    await chunk;
+    release();
+    await expect(page.locator('#m-friends')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#/friends');
+    await expect(page.locator('body')).not.toContainText(notice);
+    // The delayed open writes no entry of its own: the reload's one entry stays the only one, as for a direct open of a mounted screen.
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    // Back leaves the delayed Friends screen as it leaves a directly opened one.
+    await page.locator('#fr-back').click();
+    await expect(page.locator('#m-friends')).toBeHidden();
+    await expect(page.locator('body')).not.toContainText(notice);
+  } finally { await ctx.close(); }
+});
+
+test('2521 an address change while the session loads drops the held Friends address', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Step');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-step@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    // The player goes elsewhere before the account is known (hashchange and popstate): that choice stands when the session arrives.
+    await page.evaluate(() => { location.hash = '#/play'; });
+    await expect(page.locator('#m-sub')).toBeVisible();
+    const answered = page.waitForResponse(/\/api\/account(?:\?|$)/);
+    release();
+    await answered;
+    // A negative check: give the account-ready step a moment to run, then the player must still be where they went.
+    await page.waitForTimeout(500);
+    await expect(page.locator('#m-friends')).toBeHidden();
+    await expect(page.locator('#m-sub')).toBeVisible();
+    expect(new URL(page.url()).hash).toBe('#/play');
+  } finally { await ctx.close(); }
+});
+
+for (const late of [200, 401] as const) {
+  test(`2521 a failed boot read keeps Friends held until the retry answers ${late}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'en-US' });
+    const notice = 'This destination is unavailable';
+    try {
+      const page = await ctx.newPage();
+      await profile(page, `Friend Retry ${late}`);
+      await account(page);
+      await confirmLink(page, await requestLink(page, `friend-retry-${late}@example.test`));
+      await closeProfile(page);
+      await page.evaluate(() => { location.hash = '#/friends'; });
+      await expect(page.locator('#m-friends')).toBeVisible();
+      // The boot read gets a 429 (#2520); every later read gets the real session (200) or a definite 401.
+      let reads = 0;
+      await page.route(/\/api\/account(?:\?|$)/, async route => {
+        reads++;
+        if (reads === 1) await route.fulfill({ status: 429, body: '' });
+        else if (late === 401) await route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' });
+        else await route.continue();
+      });
+      await page.reload();
+      await expect.poll(() => reads).toBe(1);
+      // While who plays is unknown: the normal boot menu (no route ran yet, so `#m-step1` stays unrouted), the address kept, no notice.
+      await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+      await expect(page.locator('#m-friends')).toBeHidden();
+      expect(new URL(page.url()).hash).toBe('#/friends');
+      await expect(page.locator('body')).not.toContainText(notice);
+      // Going online wakes the retry at once instead of after its first wait.
+      await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+      await expect.poll(() => reads, { timeout: 15_000 }).toBeGreaterThan(1);
+      if (late === 200) {
+        await expect(page.locator('#m-friends')).toBeVisible();
+        expect(new URL(page.url()).hash).toBe('#/friends');
+        await expect(page.locator('body')).not.toContainText(notice);
+      } else {
+        await expect(page.locator('.toast-item', { hasText: notice })).toHaveCount(1);
+        await expect(page.locator('#m-friends')).toBeHidden();
+        await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+      }
+    } finally { await ctx.close(); }
+  });
+}
+
+test('2521 a gamepad press while the session loads drops the held Friends address', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Pad');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-pad@example.test'));
+    await closeProfile(page);
+    await page.evaluate(() => { location.hash = '#/friends'; });
+    await expect(page.locator('#m-friends')).toBeVisible();
+    // A scripted pad: none until the test presses a button that has no menu job (3), so only the press itself counts.
+    await page.addInitScript(() => {
+      const w = window as unknown as { testPad: Gamepad | null };
+      w.testPad = null;
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [w.testPad] });
+    });
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let asked = false;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { asked = true; await held; await route.continue(); });
+    await page.reload();
+    await expect.poll(() => asked).toBe(true);
+    await page.evaluate(() => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 3, touched: i === 3, value: i === 3 ? 1 : 0 }));
+      (window as unknown as { testPad: unknown }).testPad = { index: 0, id: 'test pad', mapping: 'standard', connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0], buttons, vibrationActuator: null };
+    });
+    // The press lands on the next input poll; give it a few frames before the session answers.
+    await page.evaluate(() => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))); }));
+    const answered = page.waitForResponse(/\/api\/account(?:\?|$)/);
+    release();
+    await answered;
+    await page.waitForTimeout(500);
+    await expect(page.locator('#m-friends')).toBeHidden();
+  } finally { await ctx.close(); }
+});

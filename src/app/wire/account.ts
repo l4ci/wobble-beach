@@ -97,8 +97,8 @@ interface AccountInputs {
 interface AccountStartInputs {
   core: AppCore;
   mainMenu: { render(): void };
-  /** Opens an Admin entry held until the account is known. */
-  resumeAdmin(): void;
+  /** Opens a session-gated entry (Admin, Friends) held until the account is known. */
+  resumeSession(failed?: boolean): void;
 }
 
 /** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
@@ -270,8 +270,12 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
-/** Resolves the account once at startup; a pending admin link waits for it. */
+/** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */
 export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
+  try { await resolveAccount(group, h); } catch (error) { h.resumeSession(true); throw error; }
+  h.resumeSession();
+}
+async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
   const { accountCloud } = h.core.host;
   const { identity, account } = group;
   if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
@@ -288,5 +292,4 @@ export async function startAccount(group: AccountGroup, h: AccountStartInputs): 
   void group.resultQueue?.drain();
   const active = h.core.host.S.profile;
   if (active && active.id !== group.economyVisited()) void group.economy?.refresh(active.id);
-  h.resumeAdmin();
 }
