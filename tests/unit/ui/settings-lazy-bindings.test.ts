@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals());
 type BindingsModule = typeof import('../../../src/ui/screens/settings-bindings');
 
 function setup() {
-  const { root } = fakeDom();
+  const { root } = fakeDom({ hidden: true });
   vi.stubGlobal('MutationObserver', class { observe() {} });
   vi.stubGlobal('navigator', {});
   const render = vi.fn();

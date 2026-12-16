@@ -9,7 +9,7 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function dom() {
-  return fakeDom({ extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 
 function mount(opts: { signedIn: boolean; incoming?: number; online?: number; friends?: boolean }) {

@@ -28,9 +28,7 @@ export interface FakeDomOptions<X extends object> {
  * Id-keyed DOM double for mount tests. A node exists once its id appears in inserted markup or on
  * first lookup, except the ids declared `absent`. `html()` returns all markup inserted so far.
  */
-// `{}` is the empty extension when a test adds no members.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export function fakeDom<X extends object = {}>(opts: FakeDomOptions<X> = {}) {
+export function fakeDom<X extends object = Record<never, never>>(opts: FakeDomOptions<X> = {}) {
   const nodes = new Map<string, ReturnType<typeof node>>();
   let markup = '';
   const isAbsent = (id: string) => (opts.absent ?? []).some(a => typeof a === 'string' ? a === id : a.test(id));

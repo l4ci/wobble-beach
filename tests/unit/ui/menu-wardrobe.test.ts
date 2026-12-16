@@ -10,7 +10,7 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function dom() {
-  return fakeDom({ extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function context(profile: object | null, inventory = true) {
   const openInventory = vi.fn();

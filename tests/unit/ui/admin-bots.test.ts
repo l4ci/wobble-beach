@@ -202,7 +202,7 @@ describe('2159 bot matches: section', () => {
 describe('2159 bot matches: screen', () => {
   function dom() {
     const appended = new Map<string, FakeNode>();
-    const d = fakeDom({ extend: () => {
+    const d = fakeDom({ hidden: true, extend: () => {
       let focused = 0;
       return { get focused() { return focused; }, focus() { focused++; },
         appendChild(child: unknown) { const element = child as FakeNode; appended.set(element.id, element); } };

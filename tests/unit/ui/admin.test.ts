@@ -11,7 +11,7 @@ const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 function dom() {
   const appended = new Map<string, FakeNode>();
-  const d = fakeDom({ extend: () => ({
+  const d = fakeDom({ hidden: true, extend: () => ({
     appendChild(child: unknown) { const element = child as FakeNode; appended.set(element.id, element); },
   }), document: { getElementById: (id: string): FakeNode => get(id) } });
   type FakeNode = ReturnType<typeof d.get>;

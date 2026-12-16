@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** Same fake DOM as the wardrobe tests: ids found in inserted HTML become nodes. */
 function dom() {
-  return fakeDom({ extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {
   const d = dom();

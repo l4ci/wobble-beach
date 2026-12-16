@@ -13,7 +13,7 @@ import { setLang } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
 
 function dom() {
-  return fakeDom({ extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();

@@ -10,7 +10,7 @@ type FakeNode = ReturnType<ReturnType<typeof fakeDom>['get']>;
 function setup() {
   type Listener = (e: Record<string, unknown>) => void;
   const global = new Map<string, Listener>();
-  const d = fakeDom({ extend: () => {
+  const d = fakeDom({ hidden: true, extend: () => {
     const listeners = new Map<string, Listener>();
     return { children: [] as FakeNode[], focus: vi.fn(),
       addEventListener: (name: string, handler: Listener) => { listeners.set(name, handler); },

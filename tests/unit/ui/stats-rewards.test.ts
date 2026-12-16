@@ -10,7 +10,7 @@ import { fakeDom } from './fake-dom';
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function dom() {
-  const d = fakeDom({ extend: () => ({ add() {} }) });
+  const d = fakeDom({ hidden: true, extend: () => ({ add() {} }) });
   vi.stubGlobal('Option', class {});
   return d;
 }
