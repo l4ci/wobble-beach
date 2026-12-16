@@ -66,10 +66,12 @@ test('openCase boots the preview frame after one aborted module request', async 
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
 });
 
-test('openCase does not boot again for an HTTP error beside an unrelated dropped font', async ({ page }) => {
+test('openCase does not boot again for an HTTP error beside an unrelated dropped request', async ({ page }) => {
   let fetched = 0;
   await page.route('**/src/render/background.ts', route => { fetched++; return route.fulfill({ status: 500, body: '' }); });
-  await page.route('**/fonts/*.woff2', route => route.abort());
+  // A request the boot does not need, dropped by the browser under the catalog path.
+  await page.route('**/tools/ui-library/unrelated-probe.json', route => route.abort());
+  await page.addInitScript(() => { void fetch('/tools/ui-library/unrelated-probe.json').catch(() => undefined); });
   await expect(openCase(page, 'replays-long', { frame: true })).rejects.toThrow(/src\/render\/background\.ts HTTP 500/);
   expect(fetched).toBe(1);
   expect(test.info().annotations.filter(annotation => annotation.type === 'boot-retry')).toEqual([]);
