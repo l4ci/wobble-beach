@@ -6,7 +6,7 @@ import { adminCharts, adminFigures, mountAdmin } from '../../../src/ui/screens/a
 import { lineChartHtml } from '../../../src/ui/components/line-chart';
 import { LANGS, loadLang, setLang, t } from '../../../src/i18n';
 import type { UiContext } from '../../../src/ui/context';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
@@ -201,19 +201,15 @@ describe('2159 bot matches: section', () => {
 
 describe('2159 bot matches: screen', () => {
   function dom() {
-    const nodes = new Map<string, ReturnType<typeof node>>();
-    function node() {
-      const listeners = new Map<string, () => void>();
-      return { id: '', hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, title: '', dataset: {}, focused: 0,
-        classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
-        focus() { this.focused++; }, appendChild(child: unknown) { const element = child as ReturnType<typeof node>; nodes.set(element.id, element); },
-        addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
-        querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
-    }
-    function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-    function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-    stubDocument({ createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
-    return { get, root: node() as unknown as HTMLElement };
+    const appended = new Map<string, FakeNode>();
+    const d = fakeDom({ hidden: true, extend: () => {
+      let focused = 0;
+      return { get focused() { return focused; }, focus() { focused++; },
+        appendChild(child: unknown) { const element = child as FakeNode; appended.set(element.id, element); } };
+    }, document: { getElementById: (id: string): FakeNode => get(id) } });
+    type FakeNode = ReturnType<typeof d.get>;
+    const get = (id: string) => appended.get(id) ?? d.get(id);
+    return { ...d, get };
   }
   it('keeps the level filter across period switch and refresh, resets it on open', () => {
     const d = dom(), refresh = vi.fn(async () => {});

@@ -3,29 +3,15 @@ import { mountSettings } from '../../../src/ui/screens/settings';
 import { mountTiltHud } from '../../../src/ui/screens/tilt-hud';
 import type { UiContext } from '../../../src/ui/context';
 import { setLang } from '../../../src/i18n';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
 afterEach(() => { setLang('de'); vi.unstubAllGlobals(); });
 
 function dom() {
-  function node() {
-    const listeners = new Map<string, () => void>();
-    return {
-      hidden: true, disabled: false, textContent: '', style: {}, id: '', classList: { add() {} },
-      addEventListener: (name: string, callback: () => void) => listeners.set(name, callback),
-      fire: (name: string) => listeners.get(name)?.(),
-      querySelectorAll: () => [], querySelector: (selector: string): unknown => get(selector.slice(1)),
-      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute() {},
-    };
-  }
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  stubDocument({ getElementById: get, createElement: node });
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
-  return { get, root: node() as unknown as HTMLElement };
+  return fakeDom({ hidden: true });
 }
 
 describe('Settings tilt calibration', () => {

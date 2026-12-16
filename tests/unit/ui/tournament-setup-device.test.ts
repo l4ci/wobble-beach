@@ -7,7 +7,7 @@ import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { preferredInputs, type InputPreferences } from '../../../src/profile/input-selection';
 import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
-import { stubDocument } from './fake-dom';
+import { elementDom, stubDocument } from './fake-dom';
 
 /** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
 function setup(tiltDenied: boolean, preferences: InputPreferences) {
@@ -52,44 +52,8 @@ describe('tournament profile input projection', () => {
   });
 });
 
-class ElementFake {
-  children: ElementFake[] = [];
-  parentElement: ElementFake | null = null;
-  style: Record<string, string> = {};
-  classList = { toggle() {}, add() {}, remove() {} };
-  attrs = new Map<string, string>();
-  dataset: Record<string, string> = {};
-  hidden = false;
-  disabled = false;
-  title = '';
-  textContent = '';
-  private listeners = new Map<string, () => void>();
-  html = '';
-  set innerHTML(html: string) { this.html = html; this.children = []; }
-  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
-  click() { if (!this.disabled) this.listeners.get('click')?.(); }
-  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
-  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
-  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
-  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
-  insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
-  getAttribute(k: string) { return this.attrs.get(k) ?? null; }
-  removeAttribute(k: string) { this.attrs.delete(k); }
-  descendants(): ElementFake[] { return this.children.flatMap(c => [c, ...c.descendants()]); }
-  after() {}
-  querySelectorAll() { return []; }
-  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
-}
-
-
 function renderedSetup() {
-  const nodes = new Map<string, ElementFake>();
-  const element = (id: string) => { if (!nodes.has(id)) nodes.set(id, new ElementFake()); return nodes.get(id)!; };
-  stubDocument({ getElementById: element, createElement: () => new ElementFake(), createTextNode: () => new ElementFake() });
-  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
-  let markup = '';
-  const root = { querySelector: () => null, insertAdjacentHTML(_at: string, html: string) { markup += html; } } as unknown as HTMLElement;
+  const { root, get: element, markup } = elementDom();
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.tour.players = [0, 1].map(i => ({ name: `Guest ${i}`, color: i ? 'Blau' : 'Rot', device: 'wasd', profileId: null, stats: newPlayerStats() })) as typeof session.tour.players;
   const shown: string[] = [];
@@ -99,7 +63,7 @@ function renderedSetup() {
     actions: { saveSettings() {} }, router: { show(id: string) { shown.push(id); } }, home: { to(id: string) { shown.push(`home:${id}`); } },
   } as unknown as UiContext;
   const handle = mountTournamentSetup(root, ctx); handle.render();
-  return { element, markup, shown, session };
+  return { element, markup: markup(), shown, session };
 }
 
 describe('tournament setup board', () => {

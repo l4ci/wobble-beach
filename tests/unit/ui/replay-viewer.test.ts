@@ -4,33 +4,24 @@ import type { UiContext } from '../../../src/ui/context';
 import type { ReplayViewerUi } from '../../../src/ui/contracts/replay';
 import { backStep } from '../../../src/ui/menu-nav';
 import { replayFixture } from '../../support/replay-fixture';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
-/** The screen markup as inserted, for structure checks the id-only fake DOM cannot answer. */
-let markup = '';
+type FakeNode = ReturnType<ReturnType<typeof fakeDom>['get']>;
 function setup() {
-  markup = '';
   type Listener = (e: Record<string, unknown>) => void;
-  const nodes = new Map<string, ReturnType<typeof node>>();
   const global = new Map<string, Listener>();
-  interface Child { style: Record<string, string>; attrs: Record<string, string> }
-  function node() {
+  const d = fakeDom({ hidden: true, extend: () => {
     const listeners = new Map<string, Listener>();
-    return { hidden: true, textContent: '', style: {} as Record<string, string>, title: '', className: '', children: [] as Child[],
-      attrs: {} as Record<string, string>, disabled: false, focus: vi.fn(),
-      addEventListener: (name: string, handler: Listener) => listeners.set(name, handler),
+    return { children: [] as FakeNode[], focus: vi.fn(),
+      addEventListener: (name: string, handler: Listener) => { listeners.set(name, handler); },
       fire: (name: string, e = {}) => listeners.get(name)?.({ button: 0, pointerId: 1, ...e }),
-      setAttribute(name: string, value: string) { this.attrs[name] = value; },
       setPointerCapture() {}, getBoundingClientRect: () => ({ left: 100, width: 500 }),
-      replaceChildren() { this.children = []; }, append(n: Child) { this.children.push(n); },
-      querySelectorAll: () => [], querySelector: (selector: string) => selector === '.control-bar' ? get('bar') : null,
-      insertAdjacentHTML(_where: string, html: string) { markup += html; for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
+      replaceChildren() { this.children = []; }, append(n: FakeNode) { this.children.push(n); },
+      querySelector: (selector: string) => selector === '.control-bar' ? document.getElementById('bar') : null,
     };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  } });
   let visibilityChanged = () => {};
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { visibilityChanged = cb; } observe() {} });
-  stubDocument({ getElementById: get, createElement: node });
   vi.stubGlobal('window', { addEventListener: (name: string, fn: Listener) => global.set(name, fn) });
   const { doc } = replayFixture();
   const view = { tick: 900, length: doc.length, playing: true, loading: false, doc };
@@ -39,9 +30,9 @@ function setup() {
     step: vi.fn(n => { view.tick = Math.max(0, Math.min(view.length, view.tick + n)); }),
     toggle: vi.fn(() => { view.playing = !view.playing; }), pause: vi.fn(), close: vi.fn() };
   const openReplays = vi.fn();
-  const screen = mountReplayViewer(node() as unknown as HTMLElement, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
+  const screen = mountReplayViewer(d.root, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
   screen.el.hidden = false;
-  return { get, view, playback, global, screen, openReplays, visibilityChanged: () => visibilityChanged() };
+  return { get: d.get, html: d.html, view, playback, global, screen, openReplays, visibilityChanged: () => visibilityChanged() };
 }
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it('jumps 300 ticks per tap, repeats while held, and stops on release/cancel', () => {
@@ -63,11 +54,11 @@ it('seeks to 40 percent on pointer down and tracks drags with m:ss and accessibl
   expect(d.get('replay-time').textContent).toBe('0:24 / 1:00');
   timeline.fire('pointermove', { clientX: 500 }); expect(d.view.tick).toBe(d.view.length * .8);
   timeline.fire('pointerup', { clientX: 900 }); expect(d.view.tick).toBe(d.view.length);
-  expect(timeline.attrs['aria-valuenow']).toBe(String(d.view.length));
+  expect(timeline.attrs.get('aria-valuenow')).toBe(String(d.view.length));
   expect(d.get('replay-marks').children).toHaveLength(d.view.doc.marks.length);
   d.view.doc.marks.forEach((mark, i) => {
     const icon = d.get('replay-marks').children[i];
-    expect(icon.style.color).toBe(d.view.doc.colors[mark.side][0]); expect(icon.attrs['aria-label']).toContain(d.view.doc.names[mark.side]);
+    expect(icon.style.color).toBe(d.view.doc.colors[mark.side][0]); expect(icon.attrs.get('aria-label')).toContain(d.view.doc.names[mark.side]);
     expect(icon.style.left).toBe(`${mark.tick / d.view.length * 100}%`);
   });
 });
@@ -81,7 +72,7 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
   expect(replayTime(3723)).toBe('1:02');
 });
 it('wears the shared close X as Back at the control bar corner, out of the transport row (#2309)', () => {
-  setup();
+  const markup = setup().html();
   expect(markup).toMatch(/<div class="control-bar xhost">\s*<button id="replay-close" class="pclose" type="button"><span class="x-label" data-i18n="screens.common.back"><\/span><\/button>/);
   expect(markup.match(/<div class="control-bar-buttons">[\s\S]*?<\/div>/)?.[0]).not.toContain('replay-close');
 });
@@ -135,9 +126,9 @@ it('2365 links a player name to the public profile only when the replay carries 
   d.view.doc = { ...d.view.doc, names: ['Sunny', 'Ocean'], publicIds: [id, null] };
   d.screen.render();
   expect(players.hidden).toBe(false);
-  const [first, , second] = players.children as unknown as { attrs: Record<string, string>; textContent: string; fire(name: string): void }[];
-  expect([first.textContent, first.attrs.href]).toEqual(['Sunny', `#/p/${id}`]);
-  expect([second.textContent, second.attrs.href]).toEqual(['Ocean', undefined]);
+  const [first, , second] = players.children as unknown as { attrs: Map<string, string>; textContent: string; fire(name: string): void }[];
+  expect([first.textContent, first.attrs.get('href')]).toEqual(['Sunny', `#/p/${id}`]);
+  expect([second.textContent, second.attrs.get('href')]).toEqual(['Ocean', undefined]);
   // Following the link leaves the replay paused where it was, so Back finds it there.
   first.fire('click');
   expect(d.playback.pause).toHaveBeenCalled();

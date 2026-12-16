@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardScreenState } from '../../../src/ui/contracts/leaderboard';
 import { visibilityChoice } from '../../../src/ui/components/visibility-choice';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/visibility-choice', () => ({ visibilityChoice: vi.fn() }));
@@ -11,24 +11,11 @@ vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-/** A minimal fake DOM: every id resolves to one recorded node; a closed menu hides every node's ancestor. */
-function fakeDom() {
-  const menu = { closed: false };
-  const node = () => {
-    const listeners = new Map<string, () => void>();
-    return { hidden: true, textContent: '', innerHTML: '', addEventListener: (event: string, fn: () => void) => { listeners.set(event, fn); },
-      fire: (event: string) => listeners.get(event)?.(), querySelector: () => null, setAttribute() {}, removeAttribute() {}, append() {},
-      closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) };
-  };
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  stubDocument({ hidden: false, getElementById: get, createElement: node });
-  const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
-  return { get, setMenuClosed, root: { insertAdjacentHTML() {} } as unknown as HTMLElement };
-}
-
 function screen(board?: LeaderboardPorts['board'], view: unknown = { status: 'ready', reply: { top: [], me: { state: 'unrated' }, asOf: 1, activeDays: 30, regional: [] } }) {
-  const dom = fakeDom();
+  /** A closed menu hides every node's ancestor. */
+  const menu = { closed: false };
+  const dom = fakeDom({ hidden: true, document: { hidden: false }, extend: () => ({ closest: (sel: string) => (sel === '.hidden' && menu.closed ? {} : null) }) });
+  const setMenuClosed = (closed: boolean) => { menu.closed = closed; };
   const refresh = vi.fn(async (_opts?: { background?: boolean }) => {});
   const open = vi.fn((_state: () => LeaderboardScreenState) => {}), svcClose = vi.fn(), left = vi.fn();
   const ctx = {
@@ -40,7 +27,7 @@ function screen(board?: LeaderboardPorts['board'], view: unknown = { status: 're
   /** The router hides the screen (any way out, not only Back). */
   const close = () => { dom.get('m-leaderboard').hidden = true; };
   const back = () => { dom.get('lb-back').fire('click'); };
-  return { ...dom, handle, refresh, open, svcClose, left, close, back };
+  return { ...dom, setMenuClosed, handle, refresh, open, svcClose, left, close, back };
 }
 
 describe('leaderboard screen and its reload (#1414, #1438)', () => {

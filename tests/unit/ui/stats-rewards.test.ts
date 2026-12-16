@@ -5,26 +5,14 @@ import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { claimAchievement } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { createAchievementRewards } from '../../../src/app/achievement-rewards';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function node() {
-    const attrs = new Map<string, string>();
-    const listeners = new Map<string, ((event: unknown) => void)[]>();
-    return { appendChild() {}, append() {}, remove() {}, add() {}, hidden: true, textContent: '', innerHTML: '', className: '', value: '', style: {}, dataset: {} as Record<string, string>,
-      classList: { toggle() {}, add() {}, remove() {}, contains: () => false },
-      setAttribute: (k: string, v: string) => { attrs.set(k, v); }, getAttribute: (k: string) => attrs.get(k) ?? null, removeAttribute: (k: string) => { attrs.delete(k); },
-      addEventListener: (type: string, fn: (event: unknown) => void) => { listeners.set(type, [...listeners.get(type) ?? [], fn]); },
-      fire: (type: string, event: unknown) => { for (const fn of listeners.get(type) ?? []) fn(event); }, focus() {}, contains: () => false, closest: () => null, matches: () => false,
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML: (_p: string, h: string) => { for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  stubDocument({ createElement: node, getElementById: get, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null });
+  const d = fakeDom({ hidden: true, extend: () => ({ add() {} }) });
   vi.stubGlobal('Option', class {});
-  return { get, root: node() as unknown as HTMLElement };
+  return d;
 }
 
 const paidWins: AchievementRewardTiers = { tiers: { wins: 1 }, payableTiers: { wins: 4 } };

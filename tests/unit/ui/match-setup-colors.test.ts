@@ -9,53 +9,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
-import { stubDocument } from './fake-dom';
-
-
-/** Minimal event/element tree for the setup screen, without a browser or canvas. */
-class ElementFake {
-  children: ElementFake[] = [];
-  parentElement: ElementFake | null = null;
-  style: Record<string, string> = {};
-  classList = { toggle() {}, add() {}, remove() {} };
-  dataset: Record<string, string> = {};
-  hidden = false;
-  disabled = false;
-  title = '';
-  textContent = '';
-  private listeners = new Map<string, () => void>();
-  set innerHTML(_html: string) { this.children = []; }
-  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
-  click() { if (!this.disabled) this.listeners.get('click')?.(); }
-  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
-  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
-  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
-  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
-  insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute() {}
-  after() {}
-  querySelectorAll() { return []; }
-  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
-}
-
-function setupDom() {
-  const nodes = new Map<string, ElementFake>([["m-title", new ElementFake()]]);
-  const root = Object.assign(new ElementFake(), {
-    insertAdjacentHTML(_position: string, html: string) {
-      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
-        const node = new ElementFake(), row = new ElementFake(), section = new ElementFake();
-        section.appendChild(row); row.appendChild(node); nodes.set(id, node);
-      }
-    },
-  });
-  stubDocument({
-    getElementById: (id: string) => nodes.get(id),
-    createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
-    querySelectorAll: () => [],
-  });
-  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
-  return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
-}
+import { ElementFake, elementDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -64,7 +18,7 @@ describe('match setup: saved colors after bot vs bot', () => {
     { withProfile: false, play: false }, { withProfile: false, play: true },
     { withProfile: true, play: false }, { withProfile: true, play: true },
   ])('survives 2p → bots → 2p and reload (profile: $withProfile, game start: $play)', async ({ withProfile, play }) => {
-    const dom = setupDom(), rng = seededRng(7);
+    const dom = elementDom(), rng = seededRng(7);
     const app = createAppState({ createFxState, rng }), s = app.session;
     const repo = new MemoryRepository(() => 'id');
     const audio = { muted: false, volume: 10, uiVolume: 10, musicVolume: 10 };
@@ -124,7 +78,7 @@ describe('match setup: saved colors after bot vs bot', () => {
 describe('match setup: color pool of the local rows', () => {
   const chipTitles = (node: ElementFake) => node.children.map(c => (c.title || 'Zufall').replace(/ \(.*\)$/, ''));
   function mount(profile: Profile | null, mode: '2p' | 'bot') {
-    const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+    const dom = elementDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
     s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
     s.playerColor = 'Rot'; s.botColorChoice = 'random';
     const ctx = {

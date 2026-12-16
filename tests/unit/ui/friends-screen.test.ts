@@ -6,6 +6,7 @@ import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } 
 import { t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
@@ -131,23 +132,9 @@ describe('2326 friends body', () => {
   });
 });
 
-function fakeDom() {
-  function node() {
-    const listeners = new Map<string, (event: unknown) => void>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', parentElement: { hidden: false }, style: {},
-      classList: { toggle() {}, contains: () => false }, addEventListener: (e: string, fn: (event: unknown) => void) => listeners.set(e, fn),
-      fire: (e: string, event: unknown = { target: {} }) => listeners.get(e)?.(event), closest: () => null, contains: () => false,
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, removeAttribute() {}, focus() {} };
-  }
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  vi.stubGlobal('document', { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, addEventListener() {} });
-  return { get, root: node() as unknown as HTMLElement };
-}
-
 describe('2326 friends screen', () => {
   function mount(signedIn: boolean, challenges?: ChallengesUi) {
-    const dom = fakeDom();
+    const dom = fakeDom({ hidden: true });
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
     const home = { to: vi.fn(), back: vi.fn() };
@@ -187,7 +174,7 @@ describe('2524 the empty Friends tab offers the invite', () => {
   const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
   /** A signed-in player with a profile; `offered` false leaves out one condition of the profile's invite gate. */
   function mount(list: FriendsReply, opts: { referrals?: boolean; progression?: boolean } = {}) {
-    const dom = fakeDom();
+    const dom = fakeDom({ hidden: true });
     const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
     const ctx = {
       router: { show: (id: string) => { dom.get(id).hidden = false; } }, home: { to: vi.fn() },

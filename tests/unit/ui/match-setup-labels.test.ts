@@ -7,65 +7,12 @@ import { newProfileStats } from '../../../src/profile/model';
 import { seededRng } from '../../../src/sim/rng';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
-import { stubDocument } from './fake-dom';
-
-
-/** Minimal event/element tree for the setup screen, without a browser or canvas. */
-class ElementFake {
-  children: ElementFake[] = [];
-  parentElement: ElementFake | null = null;
-  style: Record<string, string> = {};
-  classList = { toggle() {}, add() {}, remove() {} };
-  attrs = new Map<string, string>();
-  dataset: Record<string, string> = {};
-  hidden = false;
-  disabled = false;
-  title = '';
-  textContent = '';
-  private listeners = new Map<string, () => void>();
-  html = '';
-  set innerHTML(html: string) { this.html = html; this.children = []; }
-  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
-  click() { if (!this.disabled) this.listeners.get('click')?.(); }
-  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
-  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
-  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
-  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
-  insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
-  getAttribute(k: string) { return this.attrs.get(k) ?? null; }
-  removeAttribute(k: string) { this.attrs.delete(k); }
-  descendants(): ElementFake[] { return this.children.flatMap(c => [c, ...c.descendants()]); }
-  after() {}
-  querySelectorAll() { return []; }
-  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
-}
-
-function setupDom() {
-  const nodes = new Map<string, ElementFake>([['m-title', new ElementFake()], ['m-pause', new ElementFake()], ['m-sub', new ElementFake()]]);
-  let markup = '';
-  const root = Object.assign(new ElementFake(), {
-    insertAdjacentHTML(_position: string, html: string) {
-      markup += html;
-      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
-        const node = new ElementFake(), row = new ElementFake(), section = new ElementFake();
-        section.appendChild(row); row.appendChild(node); nodes.set(id, node);
-      }
-    },
-  });
-  stubDocument({
-    getElementById: (id: string) => nodes.get(id),
-    createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
-    querySelectorAll: () => [],
-  });
-  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
-  return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)!, markup: () => markup };
-}
+import { elementDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: string[] = [], custom = false, serverXp?: number) {
-  const dom = setupDom();
+  const dom = elementDom({ ids: ['m-title', 'm-pause', 'm-sub'] });
   const app = createAppState({ createFxState, rng: seededRng(7) }), s = app.session;
   const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
   s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist; s.custom.on = custom;

@@ -1,20 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { confirmButtons, dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
   let focused = '';
-  function node(id: string) {
-    const listeners = new Map<string, () => void>();
-    return { hidden: false, disabled: false, textContent: '',
-      addEventListener: (name: string, fn: () => void) => listeners.set(name, fn),
-      click: () => listeners.get('click')?.(),
-      focus: () => { focused = id; } };
-  }
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node(id)); return nodes.get(id)!; };
-  stubDocument({ getElementById: get });
-  return { get, focused: () => focused };
+  const d = fakeDom({ extend: id => ({ focus: () => { focused = id ?? ''; } }) });
+  return { get: d.get, focused: () => focused };
 }
 
 beforeEach(() => vi.useFakeTimers());

@@ -3,26 +3,13 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
 import { NEWS } from '../../../src/data/news';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  let html = '';
-  function node() {
-    const classes = new Set<string>(), attrs = new Map<string, string>();
-    return { hidden: true, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {} as Record<string, string>,
-      classes, attrs, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
-      setAttribute: (k: string, v: string) => { attrs.set(k, v); }, getAttribute: (k: string) => attrs.get(k) ?? null, removeAttribute() {},
-      appendChild() {}, remove() {}, addEventListener() {}, focus() {}, contains: () => false, closest: () => null,
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  stubDocument({ createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
-  vi.stubGlobal('MutationObserver', class { observe() {} });
-  return { get, html: () => html, root: node() as unknown as HTMLElement };
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 
 const showSettings = vi.fn();

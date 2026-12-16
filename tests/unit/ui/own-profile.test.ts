@@ -3,7 +3,7 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/profile-card', () => ({ ownCardModel: vi.fn(() => ({})), profileCard: vi.fn(() => '<section></section>') }));
@@ -12,19 +12,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 /** A DOM double that keeps every element's click listeners, so a test can press a button. */
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function node() {
-    const listeners: (() => void)[] = [];
-    return { hidden: true, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {} as Record<string, string>, listeners,
-      classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
-      appendChild() {}, remove() {}, addEventListener: (type: string, fn: () => void) => { if (type === 'click') listeners.push(fn); }, focus() {}, contains: () => false, closest: () => null,
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); },
-      click() { for (const fn of listeners) fn(); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  stubDocument({ createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} });
-  return { get, root: node() as unknown as HTMLElement };
+  return fakeDom({ hidden: true, listenerList: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 
 describe('home profile pill (#2325 T4)', () => {

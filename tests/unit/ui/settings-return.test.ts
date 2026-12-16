@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -15,24 +15,13 @@ vi.mock('../../../src/ui/components/tilt-sensitivity', () => ({ mountTiltSensiti
 afterEach(() => vi.unstubAllGlobals());
 
 function setup(extra: Record<string, unknown> = {}) {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function node() {
-    const listeners = new Map<string, () => void>();
-    return { classList: { toggle() {}, add() {} }, hidden: true, textContent: '', style: { setProperty() {} }, disabled: false,
-      addEventListener: (k: string, f: () => void) => listeners.set(k, f), click: () => listeners.get('click')?.(),
-      querySelectorAll: () => [], querySelector: () => null,
-      insertAdjacentHTML: (_p: string, html: string) => { for (const m of html.matchAll(/id="([^"]+)"/g)) nodes.set(m[1], node()); },
-      append() {}, appendChild() {}, replaceChildren() {}, setAttribute() {}, focus() {},
-    };
-  }
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  stubDocument({ getElementById: get, createElement: node, activeElement: null });
+  const { get, root } = fakeDom({ hidden: true });
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   vi.stubGlobal('navigator', {});
   const actions = { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), ...extra };
   const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [] },
     actions, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
-  const settings = mountSettings(node() as unknown as HTMLElement, ctx);
+  const settings = mountSettings(root, ctx);
   return { get, actions, settings };
 }
 

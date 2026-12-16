@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { toast } from '../../../src/ui/components/toast';
 import type { UiContext } from '../../../src/ui/context';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
@@ -10,20 +10,7 @@ beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  let html = '';
-  function node() {
-    const listeners = new Map<string, () => void>();
-    const classes = new Set<string>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
-      classes, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
-      setAttribute() {}, removeAttribute() {},
-      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  stubDocument({ addEventListener() {}, getElementById: get, querySelector: () => null });
-  return { get, html: () => html, root: node() as unknown as HTMLElement };
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function context(profile: object | null, inventory = true) {
   const openInventory = vi.fn();

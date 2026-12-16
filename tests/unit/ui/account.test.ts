@@ -10,7 +10,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 import { setLang, t } from '../../../src/i18n';
 import type { UiContext } from '../../../src/ui/context';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -23,32 +23,22 @@ const session = { accountId: 'a1', isAdmin: false, email: 'p@example.com', csrfT
 const signedIn: AccountView = { ...guest, session };
 afterEach(() => { setLang('de'); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-type Target = { closest: () => { dataset: Record<string, string>; hasAttribute(name: string): boolean } };
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function node() {
-    const listeners = new Map<string, (event: { preventDefault(): void; target?: Target }) => void>();
-    let html = '';
-    const self = {
-      hidden: true, disabled: false, textContent: '', value: '', valid: true, style: {}, id: '', classList: { add() {} },
-      writes: 0, attrs: {} as Record<string, string>,
-      get innerHTML() { return html; }, set innerHTML(v: string) { html = v; self.writes++; },
-      addEventListener: (name: string, callback: (event: { preventDefault(): void; target?: Target }) => void) => listeners.set(name, callback),
-      fire: (name: string, target?: Target) => listeners.get(name)?.({ preventDefault() {}, target }),
-      checkValidity() { return this.valid; },
-      querySelectorAll: () => [], querySelector: () => ({ insertAdjacentHTML: insert }),
-      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute(name: string, value: string) { self.attrs[name] = value; }, focus: vi.fn(), select: vi.fn(),
-    };
-    return self;
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  stubDocument({ getElementById: get, createElement: node });
+  const d = fakeDom({
+    hidden: true,
+    extend: () => {
+      let html = '';
+      return {
+        writes: 0, get innerHTML() { return html; }, set innerHTML(v: string) { html = v; this.writes++; },
+        checkValidity: () => true, querySelector: () => document.createElement('div'), focus: vi.fn(), select: vi.fn(),
+      };
+    },
+  });
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
-  const root = node();
+  const root = d.document.createElement();
   /** Click a delegated control inside the pane, described by its data attributes. */
-  const press = (dataset: Record<string, string>) => root.fire('click', { closest: () => ({ dataset, hasAttribute: (name: string) => name === 'data-back' && 'back' in dataset }) });
-  return { get, nodes, root: root as unknown as HTMLElement, press, rootNode: root };
+  const press = (dataset: Record<string, string>) => root.fire('click', { preventDefault() {}, target: { closest: () => ({ dataset, hasAttribute: (name: string) => name === 'data-back' && 'back' in dataset }) } });
+  return { get: d.get, has: d.has, root: root as unknown as HTMLElement, press };
 }
 
 const noActions = { refresh: async () => {}, resolve: async () => {}, newDevice: async () => {} };
@@ -183,7 +173,7 @@ describe('"Konto" tab render', () => {
     for (const enabled of [false, true]) {
       const d = dom(); const c = context({ ...guest, enabled });
       mountSettings(d.root, c.ctx);
-      expect(d.nodes.has('m-settings-account')).toBe(false);
+      expect(d.has('m-settings-account')).toBe(false);
     }
   });
   it('shows exactly one action button where the state names one, and none otherwise', () => {
@@ -206,14 +196,14 @@ describe('"Konto" tab render', () => {
     expect(d.get('account-send').textContent).toBe('Link erneut senden');
     d.press({ action: 'confirm' }); expect(c.actions.confirm).toHaveBeenCalledOnce();
     // The profile's Close serves the Konto tab; the account has no Back of its own.
-    expect(d.nodes.has('account-back')).toBe(false);
+    expect(d.has('account-back')).toBe(false);
     expect(backStep('m-profile', false)).toEqual({ click: 'pf-back' });
   });
   it.each(EMAIL_SAMPLES)('uses the server address rule for %s and keeps rejected input', (raw, expected) => {
     const d = dom(), c = context();
     const tab = mountAccountTab(d.root, c.ctx); tab.render();
     const email = d.get('account-email'); email.value = raw;
-    d.get('account-form').fire('submit');
+    d.get('account-form').fire('submit', { preventDefault() {} });
     if (expected === null) {
       expect(c.actions.requestLink).not.toHaveBeenCalled();
       expect(d.get('account-status').innerHTML).toContain(t('account.status.email'));
@@ -228,12 +218,12 @@ describe('"Konto" tab render', () => {
     c.ctx.account = { ...c.ctx.account!, view: service.view, actions: service };
     const tab = mountAccountTab(d.root, c.ctx); tab.render();
     const email = d.get('account-email'); email.value = 'player@example.com';
-    d.get('account-form').fire('submit');
+    d.get('account-form').fire('submit', { preventDefault() {} });
     expect(email.value).toBe('player@example.com');
     await vi.waitFor(() => expect(service.view.status).toBe('email'));
     expect(d.get('account-status').innerHTML).toContain(t('account.status.email'));
     expect(email.value).toBe('player@example.com');
-    d.get('account-form').fire('submit');
+    d.get('account-form').fire('submit', { preventDefault() {} });
     await vi.waitFor(() => expect(email.value).toBe(''));
     expect(service.view.status).toBe('sent');
     expect(mem.requests).toHaveLength(2);
@@ -276,14 +266,14 @@ describe('"Konto" tab render', () => {
     const d = dom(); const c = context(signedIn, { view: saveView('paused') });
     const tab = mountAccountTab(d.root, c.ctx);
     const live = d.get('account-status');
-    tab.render(); expect(live.writes).toBe(1); expect(live.attrs['aria-live']).toBe('polite');
+    tab.render(); expect(live.writes).toBe(1); expect(live.getAttribute('aria-live')).toBe('polite');
     tab.render(); expect(live.writes).toBe(1);
     // Same text, different button state: rewritten silently.
     (c.ctx.account as { view: AccountView }).view = { ...signedIn, busy: true };
-    tab.render(); expect(live.writes).toBe(2); expect(live.attrs['aria-live']).toBe('off');
+    tab.render(); expect(live.writes).toBe(2); expect(live.getAttribute('aria-live')).toBe('off');
     // New text: announced.
     (c.ctx.account as { saves: { view: AccountSaveView } }).saves.view = saveView('error');
-    tab.render(); expect(live.writes).toBe(3); expect(live.attrs['aria-live']).toBe('polite');
+    tab.render(); expect(live.writes).toBe(3); expect(live.getAttribute('aria-live')).toBe('polite');
   });
 });
 
@@ -317,7 +307,7 @@ describe('sign-in code field in the Konto tab', () => {
       finish = () => { Object.assign(view, signedIn); resolve(); };
     }));
     const tab = mountAccountTab(d.root, c.ctx); tab.render();
-    d.get('account-code').value = '123456'; d.get('account-code-form').fire('submit');
+    d.get('account-code').value = '123456'; d.get('account-code-form').fire('submit', { preventDefault() {} });
     expect(newDevice).not.toHaveBeenCalled();
     finish();
     await vi.waitFor(() => expect(newDevice).toHaveBeenCalledOnce());
@@ -331,7 +321,7 @@ describe('sign-in code field in the Konto tab', () => {
     const d = dom(), c = context(view, { view: saveView('device-bound'), actions: { newDevice } });
     c.actions.submitCode.mockImplementation(async () => { view.status = status; });
     mountAccountTab(d.root, c.ctx).render();
-    d.get('account-code').value = '000000'; d.get('account-code-form').fire('submit');
+    d.get('account-code').value = '000000'; d.get('account-code-form').fire('submit', { preventDefault() {} });
     await c.actions.submitCode.mock.results[0].value;
     expect(newDevice).not.toHaveBeenCalled();
   });
@@ -349,7 +339,7 @@ describe('sign-in code field in the Konto tab', () => {
     mountAccountTab(d.root, c.ctx).render();
     expect(d.get('account-code-form').hidden).toBe(false);
     d.get('account-code').value = '123 456';
-    d.get('account-code-form').fire('submit');
+    d.get('account-code-form').fire('submit', { preventDefault() {} });
     expect(c.actions.submitCode).toHaveBeenCalledWith('123 456');
     const idle = dom(), ci = context(guest); mountAccountTab(idle.root, ci.ctx).render();
     expect(idle.get('account-code-form').hidden).toBe(true);
@@ -358,7 +348,7 @@ describe('sign-in code field in the Konto tab', () => {
     const d = dom(), c = context({ ...guest, status: 'sent' });
     mountAccountTab(d.root, c.ctx).render();
     d.get('account-code').value = '  ';
-    d.get('account-code-form').fire('submit');
+    d.get('account-code-form').fire('submit', { preventDefault() {} });
     expect(c.actions.submitCode).not.toHaveBeenCalled();
   });
   it('locks the field while busy and, after a wrong code, keeps it usable with its digits selected', () => {

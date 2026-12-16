@@ -6,27 +6,14 @@ import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { CAREER_LENGTH } from '../../../src/data/career';
 import { careerState } from '../../../src/profile/career';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
 
 /** Same fake DOM as the wardrobe tests: ids found in inserted HTML become nodes. */
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  let html = '';
-  function node() {
-    const listeners = new Map<string, () => void>();
-    const classes = new Set<string>();
-    return { appendChild() {}, remove() {}, hidden: true, disabled: false, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {},
-      classes, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); } },
-      attrs: new Map<string, string>(), setAttribute(name: string, value: string) { this.attrs.set(name, value); }, removeAttribute() {},
-      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  stubDocument({ createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
-  return { get, html: () => html, root: node() as unknown as HTMLElement };
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {
   const d = dom();

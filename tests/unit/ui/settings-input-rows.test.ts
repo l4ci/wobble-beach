@@ -4,7 +4,7 @@ import type { UiContext } from '../../../src/ui/context';
 import { reactionHint } from '../../../src/ui/components/reaction-hint';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 import * as i18n from '../../../src/i18n';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -13,30 +13,23 @@ vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function dom() {
-  const focused: string[] = [], inserted: string[] = [];
-  const nodes = new Map<string, Record<string, unknown>>();
-  function node(): Record<string, unknown> {
-    const children: Record<string, unknown>[] = [];
-    const listeners = new Map<string, () => void>();
-    let html = '';
-    const attrs = new Map<string, string>();
-    const self: Record<string, unknown> = {
-      children, prepend: (...items: Record<string, unknown>[]) => children.unshift(...items), click: () => listeners.get('click')?.(), contains: (child: Record<string, unknown>) => children.includes(child),
-      hidden: true, disabled: false, textContent: '', style: { setProperty() {} }, className: '', id: '',
-      get innerHTML() { return html; }, set innerHTML(value: string) { html = value; children.length = 0; },
-      addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
-      setAttribute: (k: string, v: string) => attrs.set(k, v), getAttribute: (k: string) => attrs.get(k) ?? null, append() {}, appendChild: (child: Record<string, unknown>) => children.push(child), replaceChildren() {},
-      querySelectorAll: () => [], querySelector: (s: string) => get(s.slice(1)),
-      insertAdjacentHTML(_p: string, markup: string) { inserted.push(markup); for (const m of markup.matchAll(/id="([^"]+)"/g)) get(m[1]); },
-      isConnected: true, closest: () => null, classList: { toggle() {}, add() {}, remove() {} }, focus() { focused.push(self.id as string); },
-    };
-    return self;
-  }
-  function get(id: string) { if (!nodes.has(id)) { const n = node(); n.id = id; nodes.set(id, n); } return nodes.get(id)!; }
-  stubDocument({ getElementById: get, createElement: node, createTextNode: () => node(), activeElement: null });
+  const focused: string[] = [];
+  const d = fakeDom({
+    hidden: true,
+    extend: () => {
+      const children: unknown[] = [];
+      let html = '';
+      return {
+        children, prepend: (...items: unknown[]) => { children.unshift(...items); }, contains: (child: unknown) => children.includes(child),
+        get innerHTML() { return html; }, set innerHTML(value: string) { html = value; children.length = 0; },
+        appendChild<T>(child: T) { children.push(child); return child; }, isConnected: true, focus(this: { id: string }) { focused.push(this.id); },
+      };
+    },
+    document: { createTextNode: () => document.createElement('span') },
+  });
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   vi.stubGlobal('navigator', {});
-  return { get, focused, html: inserted, root: node() as unknown as HTMLElement };
+  return { ...d, focused };
 }
 
 function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
@@ -68,7 +61,7 @@ describe('Settings input-dependent rows', () => {
   it.each([[['touch'], true, ''], [['mouse'], true, 'none'], [['touch'], false, 'none']])(
     'touch jump row for %j (coarse=%s) display=%j', (inputs, hasCoarse, display) => {
       const d = render(inputs, { hasTilt: true, hasCoarse });
-      expect((d.get('r-tj').style as { display: string }).display).toBe(display);
+      expect(d.get('r-tj').style.display).toBe(display);
     });
 });
 
@@ -260,7 +253,7 @@ describe('settings tabs (#1101)', () => {
 
   /** The template's rows per panel, read from the markup the screen inserted. */
   function panelOf(d: ReturnType<typeof dom>, rowId: string): string {
-    const markup = d.html.join('');
+    const markup = d.html();
     for (const m of markup.matchAll(/<div class="sect" id="s-(\w+)"[\s\S]*?(?=<div class="sect" id="s-|<button[^>]*m-settings-back|$)/g)) if (m[0].includes(`id="${rowId}"`)) return m[1];
     return '';
   }
@@ -277,7 +270,7 @@ describe('settings tabs (#1101)', () => {
 
   it('links each tab to its panel and each panel back to its tab', () => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
-    const markup = d.html.join('');
+    const markup = d.html();
     for (const [i, id] of ['general', 'input', 'display', 'sound'].entries()) {
       const tab = tabs(d)[i] as unknown as { id: string; getAttribute(k: string): string | null };
       expect(tab.getAttribute('aria-controls')).toBe('s-' + id);
@@ -304,7 +297,7 @@ describe('Display grouping (#1625)', () => {
   it('groups only the five graphics chips, before named Gimmicks and FPS switches', () => {
     const f = mount();
     expect(f.buttons('c-fx').map(b => b.textContent.replace('✓ ', ''))).toEqual(['Wolken', 'Sonne', 'Meer', 'Schatten', 'Partikel']);
-    const html = f.d.html.join('');
+    const html = f.d.html();
     expect(html).toContain('data-i18n="screens.settings.graphics"');
     expect(html).not.toContain('screens.settings.extras');
     expect(html.indexOf('id="c-fx"')).toBeLessThan(html.indexOf('id="c-gimmicks"'));
