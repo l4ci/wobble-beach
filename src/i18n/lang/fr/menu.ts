@@ -96,8 +96,6 @@ export const frMenu = {
   "menu.setup.colors": "Couleurs",
   "menu.setup.kickoff": "C’EST PARTI !",
   "menu.setup.resume": "REPRENDRE",
-  "menu.setup.mainMenu": "Menu principal",
-  "menu.setup.continue": "Continuer",
   "menu.setup.header": "RÉGLAGES DU MATCH",
   "menu.setup.headerPause": "RÉGLAGES DU MATCH · PAUSE",
   "menu.setup.lockedHint": "Les règles ne peuvent pas être modifiées pendant le match.",

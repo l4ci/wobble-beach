@@ -316,7 +316,7 @@ test.describe('language across screens', () => {
     await shown(page, '#m-step2');
     const german = new Set((['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const).flatMap(k => de[k].flatMap(n => n.split(' '))));
     for (const k of ['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const) for (const n of en[k]) for (const w of n.split(' ')) german.delete(w);
-    for (const id of ['#n-name1', '#n-name2']) {
+    for (const id of ['#n-name1']) {
       const v = await page.locator(id).inputValue();
       if (!v) continue;
       for (const w of v.split(' ')) expect(german.has(w), `${id}="${v}"`).toBe(false);

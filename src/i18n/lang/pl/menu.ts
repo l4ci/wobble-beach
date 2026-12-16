@@ -107,8 +107,6 @@ export const plMenu = {
   'menu.setup.colors': "Kolory",
   'menu.setup.kickoff': "ZACZYNAMY!",
   'menu.setup.resume': "WZNÓW",
-  'menu.setup.mainMenu': "Menu główne",
-  'menu.setup.continue': "Dalej",
   'menu.setup.header': "USTAWIENIA MECZU",
   'menu.setup.headerPause': "USTAWIENIA MECZU · PAUZA",
   'menu.setup.lockedHint': 'Zasad nie można zmienić w trakcie meczu.',

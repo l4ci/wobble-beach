@@ -100,8 +100,6 @@ export const ctxMenu = {
   'menu.setup.colors': 'Section heading for player colour choice. Keep under 16 characters.',
   'menu.setup.kickoff': 'Large primary button on match setup that starts the match (referee whistle "kickoff"). Upper case and exclamation mark stay. Keep under 14 characters.',
   'menu.setup.resume': 'Primary button on match setup opened from pause; returns to the running match. Upper case. Keep under 12 characters.',
-  'menu.setup.mainMenu': 'Button on match setup that leaves to the main menu. Keep under 16 characters.',
-  'menu.setup.continue': 'Button that moves to the next step of setup (to tournament setup). Mixed case, not the same as "resume". Keep under 12 characters.',
   'menu.setup.header': 'Screen heading of match setup. Upper case. Keep under 20 characters.',
   'menu.setup.headerPause': 'Screen heading of match setup when opened from the pause menu; keep the " · " separator. Upper case. Keep under 28 characters.',
   'menu.setup.lockedHint': 'Hint above the locked rule rows of match setup when it is opened from the pause menu; a lock icon marks each locked row. One short sentence.',

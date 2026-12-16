@@ -96,8 +96,6 @@ export const trMenu = {
   "menu.setup.colors": "Renkler",
   "menu.setup.kickoff": "BAŞLA!",
   "menu.setup.resume": "DEVAM",
-  "menu.setup.mainMenu": "Ana menü",
-  "menu.setup.continue": "Devam",
   "menu.setup.header": "MAÇ AYARLARI",
   "menu.setup.headerPause": "MAÇ AYARLARI · DURAKLATILDI",
   "menu.setup.lockedHint": "Kurallar maç sırasında değiştirilemez.",
