@@ -54,12 +54,25 @@ test('openCase boots a direct frame after one aborted module request', async ({ 
   await page.route('**/src/render/background.ts', route => route.abort(), { times: 1 });
   await openCase(page, 'replays-long', { frame: true });
   expect(await page.evaluate(() => (Reflect.get(window, '__caseBoot') as { type: string }).type)).toBe('rendered');
+  // The passing retry leaves its first error and request list in the report.
+  const retries = test.info().annotations.filter(annotation => annotation.type === 'boot-retry');
+  expect(retries).toHaveLength(1);
+  expect(retries[0].description).toMatch(/Failed to fetch dynamically imported module[\s\S]*src\/render\/background\.ts net::ERR_FAILED/);
 });
 
 test('openCase boots the preview frame after one aborted module request', async ({ page }) => {
   await page.route('**/src/render/background.ts', route => route.abort(), { times: 1 });
   await openCase(page, 'replays-long');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
+});
+
+test('openCase does not boot again for an HTTP error beside an unrelated dropped font', async ({ page }) => {
+  let fetched = 0;
+  await page.route('**/src/render/background.ts', route => { fetched++; return route.fulfill({ status: 500, body: '' }); });
+  await page.route('**/fonts/*.woff2', route => route.abort());
+  await expect(openCase(page, 'replays-long', { frame: true })).rejects.toThrow(/src\/render\/background\.ts HTTP 500/);
+  expect(fetched).toBe(1);
+  expect(test.info().annotations.filter(annotation => annotation.type === 'boot-retry')).toEqual([]);
 });
 
 test('the dev server logs failed requests into the kept output folder', async ({ request }, testInfo) => {
