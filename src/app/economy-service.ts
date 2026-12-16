@@ -130,8 +130,14 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
    */
   let failedFor: string | null = null;
   const sessionKey = (s: { accountId: string; csrfToken: string } | null): string | null => (s ? `${s.accountId}:${s.csrfToken}` : null);
-  /** No retry reads before this time: the last refusal's Retry-After (the rule of `identity-retry.ts`). */
+  /**
+   * No economy read and no visit before this time: the last refusal's Retry-After, on every path (the retry timer and the wakes:
+   * `online`, a visible tab, an activation), as in `identity-retry.ts`. Kept across sessions: the cap is per IP.
+   */
   let notBefore = 0;
+  const held = (): boolean => nowOf() < notBefore;
+  /** A read asked for inside the Retry-After window: the retry timer reads once the window is over. */
+  let deferred = false;
   const nowOf = (): number => deps.now?.() ?? Date.now();
   /** The cache holds an answer for this account that still counts: a live profile, or a recent `offAt` (#2531). */
   const known = (accountId: string): boolean => {
@@ -167,8 +173,11 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
    */
   const unconfirmed = (): boolean => deps.session() === null && deps.unconfirmed?.() === true;
   // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
-  let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
+  let lastProfile: string | null = null, retryArmed = false, retryStep = 0, retryKey: string | null = null;
   function armRetry(): void {
+    // A new session starts the back-off again; the Retry-After window (`notBefore`) stays.
+    const key = sessionKey(deps.session());
+    if (key !== retryKey) { retryKey = key; retryStep = 0; }
     if (retryArmed || !deps.schedule || lastProfile === null) return;
     retryArmed = true;
     const backoff = OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!;
@@ -177,7 +186,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   function fireRetry(): void {
     retryArmed = false;
     // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
-    if (!(failedNetwork || waiting()) || lastProfile === null) return;
+    if (!(failedNetwork || waiting() || deferred) || lastProfile === null) return;
     // A refusal after this timer was armed set a later Retry-After: wait out the rest, with no read inside the window.
     const rest = notBefore - nowOf();
     if (rest > 0 && deps.schedule) { retryArmed = true; deps.schedule(rest, fireRetry); return; }
@@ -231,6 +240,9 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   async function readInto(profileId: string): Promise<void> {
     const session = deps.session();
     if (!session) return;
+    // Inside the Retry-After window a wake keeps or arms the timer and sends nothing.
+    if (held()) { lastProfile = profileId; deferred = true; armRetry(); return; }
+    deferred = false;
     const out = await read(profileId);
     // The session may have changed while the request ran: the answer belongs to the account that asked.
     const shownBefore = `${offline()}:${waiting()}`;
@@ -254,7 +266,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   };
   const visits = createEconomyVisits({
     accountId: () => deps.session()?.accountId ?? null,
-    guarded: profileId => service.guarded(profileId), live: profileId => service.live(profileId), offline,
+    guarded: profileId => service.guarded(profileId), live: profileId => service.live(profileId), offline, held,
     quests: profileId => view(profileId)?.quests, stale, read: readInto, now: nowOf, zone: zoneOf, schedule: deps.schedule,
     async sendVisit(profileId) {
       const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });

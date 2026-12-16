@@ -19,9 +19,10 @@ async function oldOffCache(opts: { offAt?: number; answers: ('fail' | 'pass' | {
   const kv = memory();
   kv.set('bv.economy.v1', JSON.stringify({ version: 1, accounts: { [a.id]: {} }, ...(opts.offAt === undefined ? {} : { offAt: { [a.id]: opts.offAt } }) }));
   const pass = fetchVia(r.app, a), answers = [...opts.answers], fail = refusal(opts.retryAfter === undefined ? null : opts.retryAfter);
-  const reads = { n: 0 };
+  const reads = { n: 0 }, requests: string[] = [];
   const f = ((url: string | URL | Request, init?: RequestInit) => {
     reads.n++;
+    requests.push(`${init?.method ?? 'GET'} ${new URL(String(url)).pathname.replace(/^\/api/, '').replace(a.id, ':id')}`);
     const next = answers.shift();
     return next === 'pass' ? pass(url, init) : typeof next === 'object' ? refusal(next.retryAfter)(url, init) : fail(url, init);
   }) as typeof fetch;
@@ -34,7 +35,7 @@ async function oldOffCache(opts: { offAt?: number; answers: ('fail' | 'pass' | {
   });
   /** Runs the next timer at its time. */
   const fire = (): void => { const t = timers.shift()!; clock.now += t.ms; t.fn(); };
-  return { service, timers, changes, kv, a, clock, fire, reads, signIn(next: { accountId: string; csrfToken: string } | null) { session = next; } };
+  return { service, timers, changes, kv, a, clock, fire, reads, requests, signIn(next: { accountId: string; csrfToken: string } | null) { session = next; } };
 }
 
 describe('#2531 an old live: false economy cache plus a failed read', () => {
@@ -96,7 +97,7 @@ describe('#2531 an old live: false economy cache plus a failed read', () => {
   });
 
   it('a new sign-in on the same page shows no indicator and owes no visit while its first read is pending', async () => {
-    const { service, a, signIn } = await oldOffCache({ answers: ['fail'] });
+    const { service, a, signIn, requests } = await oldOffCache({ answers: ['fail'] });
     await service.refresh('p1');
     expect(service.offline()).toBe(true);
     signIn(null);
@@ -104,6 +105,73 @@ describe('#2531 an old live: false economy cache plus a failed read', () => {
     signIn({ accountId: a.id, csrfToken: 'a-new-session' });
     expect(service.mode('p1')).toBe('offline');
     expect(service.offline(), 'expected no indicator while the new first read is pending').toBe(false);
+    // The new session's activation sends its W01 visit at once instead of holding it as owed (economy-visits.ts `owed`).
+    requests.length = 0;
+    await service.visit('p1');
+    expect(requests[0], 'expected the visit POST, not an owed visit').toBe('POST /account/quests/visit');
+  });
+
+  it('a new session starts the retry back-off again; the Retry-After window stays (the cap is per IP)', async () => {
+    const { service, timers, fire, a, signIn, requests } = await oldOffCache({ answers: ['fail', 'fail', 'fail', 'fail', { retryAfter: '60' }] });
+    await service.refresh('p1');
+    for (let i = 0; i < 2; i++) { fire(); await vi.waitFor(() => { expect(timers).toHaveLength(1); }); }
+    expect(timers.map(t => t.ms)).toEqual([OFFLINE_RETRY_MS[2]]);
+    signIn({ accountId: a.id, csrfToken: 'session-b' });
+    fire();
+    await vi.waitFor(() => { expect(timers).toHaveLength(1); });
+    expect(timers.map(t => t.ms), 'expected the first back-off step for the new session').toEqual([OFFLINE_RETRY_MS[0]]);
+    // Session B meets a 429 with Retry-After: session C on the same page keeps that window.
+    fire();
+    await vi.waitFor(() => { expect(timers.map(t => t.ms)).toEqual([60_000]); });
+    signIn({ accountId: a.id, csrfToken: 'session-c' });
+    requests.length = 0;
+    await service.refresh('p1');
+    expect(requests).toEqual([]);
+  });
+
+  describe('a wake inside the Retry-After window sends nothing (the rule of identity-retry.ts: timer and wakes)', () => {
+    it('online (a plain refresh): no request inside the window, one read after it', async () => {
+      const { service, timers, fire, clock, requests } = await oldOffCache({ answers: [{ retryAfter: '60' }, 'pass'] });
+      await service.refresh('p1');
+      expect(timers.map(t => t.ms)).toEqual([60_000]);
+      requests.length = 0;
+      clock.now += 10_000;
+      await service.refresh('p1');
+      expect(requests, 'expected no request inside the window').toEqual([]);
+      expect(timers).toHaveLength(1);
+      fire();
+      await vi.waitFor(() => { expect(service.mode('p1')).toBe('live'); });
+      expect(requests).toEqual(['GET /account/economy/p1']);
+    });
+
+    it('visible (an activation): no visit POST and no read inside the window; the visit goes out after it', async () => {
+      const { service, timers, fire, clock, requests } = await oldOffCache({ answers: [{ retryAfter: '60' }, 'pass', 'pass', 'pass'] });
+      await service.refresh('p1');
+      requests.length = 0;
+      clock.now += 10_000;
+      await service.visit('p1');
+      expect(requests, 'expected no visit POST and no read inside the window').toEqual([]);
+      expect(timers).toHaveLength(1);
+      fire();
+      await vi.waitFor(() => { expect(requests).toContain('POST /account/quests/visit'); });
+      expect(requests[0]).toBe('GET /account/economy/p1');
+      expect(requests.filter(r => r === 'POST /account/quests/visit')).toHaveLength(1);
+    });
+
+    it('a live device: a wake inside the window is read once after it', async () => {
+      const { service, timers, fire, clock, requests } = await oldOffCache({ answers: ['pass', { retryAfter: '60' }, 'pass'] });
+      await service.refresh('p1');
+      expect(service.mode('p1')).toBe('live');
+      await service.refresh('p1');
+      expect(timers).toEqual([]);
+      requests.length = 0;
+      clock.now += 10_000;
+      await service.refresh('p1');
+      expect(requests).toEqual([]);
+      expect(timers.map(t => t.ms)).toEqual([50_000]);
+      fire();
+      await vi.waitFor(() => { expect(requests).toEqual(['GET /account/economy/p1']); });
+    });
   });
 
   it('AC-1: before the first read of this page load answers, the device waits; no indicator while it is pending', async () => {
