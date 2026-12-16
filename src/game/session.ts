@@ -23,7 +23,7 @@ import type { SimEvent } from '../sim/events';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
-import { clearReason, clearZoom, showReason, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
+import { clearReason, clearZoom, showReason, showZoom, tickHud, syncPendingZoom, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { onlineMatch } from './online-match';
 import { applyCustomRules, deviceLost, drawPersonalities, isBot, isLive, matchConfig, matchReplayRules, nameOf, resetMatchHud, ruleInputs, startPersonality, twoHumans, type PersonalityPick } from './match-rules';
@@ -282,6 +282,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     handleSimEvents(events, deps.sinks);
   }
   syncSetAnnouncement(hud, R.setBreakTicks(ruleInputs(app.session)), match.timer);
+  syncPendingZoom(hud, match.phase, match.timer);
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
