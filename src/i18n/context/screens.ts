@@ -759,11 +759,13 @@ export const ctxScreens = {
   // ----- messages -----
   'screens.msg.tiltDenied': 'Toast when the browser refuses the motion sensor: tilt control is off and touch is used instead. Keep the dash. Max ~50 characters.',
 
-  // Standard-rule friend challenge (#2328).
-  "screens.challenge.action": "Friend-row button that sends a standard-rule, unranked challenge immediately. Keep short for a phone.",
+  // Friend challenge and rule chooser (#2328).
+  "screens.challenge.action": "Friend-row button that opens the rules chooser for an unranked challenge. Keep short for a phone.",
   "screens.challenge.title": "Title of the menu-only friend challenge dialog.",
   "screens.challenge.incoming": "Incoming challenge. {name} is the challenger; keep the placeholder.",
   "screens.challenge.waiting": "Waiting for the challenged friend. {name} is the friend; keep the placeholder.",
+  "screens.challenge.choosing": "Instruction above the rule chooser before sending. {name} is the challenged friend; keep the placeholder.",
+  "screens.challenge.send": "Primary button that sends the chosen rules as an unranked friend challenge. Keep short for a phone.",
   "screens.challenge.sending": "Challenge send or answer is awaiting acknowledgement over the presence connection; keep generic.",
   "screens.challenge.unranked": "Short note that this match does not affect ranked rating.",
   "screens.challenge.remaining": "Visible server-clock countdown. {n} is the number of seconds remaining. Keep the placeholder.",

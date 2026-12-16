@@ -65,6 +65,9 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
  * Everything mapped nowhere is a visible `unmapped-candidate` gap; nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
+  // The same Standard/Custom controls serve room creation and friend challenges.
+  ...['ui-module', 'control:button.chip', 'control:button.chip@2'].map(id =>
+    at(`${C}rule-controls.ts`, id, 'shared room rule controls', ['default', 'custom-rules', 'rules-standard', 'rules-custom'], ['online-lobby', 'friend-challenge'])),
   exclusion(`${C}sole-profile-save.ts#ui-module`, 'Account-save selection coordinator with no markup, styles or rendered output; its callers own the account/onboarding views.'),
   at(`${C}participant-mark.ts`, 'ui-module', 'component module', ['found-host', 'bot'], ['online-status-views', 'setup-bot']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal', 'difficulty-0', 'difficulty-1', 'difficulty-2'], ['chips-basic', 'weekly-event-supported']),

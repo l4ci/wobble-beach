@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
@@ -99,3 +99,184 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
     } else await expect(challenge).toBeDisabled();
   });
 }
+
+
+// Chosen rules use the production editor and summary, in both languages and board widths.
+for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'incoming-guarded']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+  test(`2328 chosen challenge rules layout ${state} (${locale} ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openVerifiedFrame(page, 'friend-challenge', state, 'noon', { locale });
+    const host = page.locator('#friend-challenge'), board = host.locator('.board');
+    const box = (await board.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(800);
+    expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (state.startsWith('rules-')) {
+      await expect(page.locator('#fc-send')).toBeVisible();
+      await expect(page.locator('#fc-cancel')).toBeVisible();
+      if (state === 'rules-custom') {
+        await expect(page.locator('#rules-fccu- [role=tab]')).toHaveCount(3);
+        await page.locator('#tab-fccu-environment').click();
+        await expect(page.locator('#fccu-grav [role=combobox]')).toBeVisible();
+      }
+    } else {
+      await expect(page.locator('#fc-rules .pill')).toHaveCount(10);
+      await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-radius', '999px');
+      await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-top-style', 'solid');
+      await expect(page.locator('#fc-editor')).toBeHidden();
+      if (state === 'incoming-guarded') await expect(page.locator('#fc-accept')).toHaveCSS('opacity', '0.45');
+    }
+    await page.screenshot({ path: test.info().outputPath(`challenge-${state}-${locale}-${width}.png`), animations: 'disabled' });
+  });
+}
+
+test('2328 chooser keeps drafts, sends chosen Custom rules and cancels without sending', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard', 'noon', { locale: 'en' });
+  await page.locator('#fc-rule-speed button').last().click();
+  const sets = page.locator('#fc-rule-sets [role=combobox]');
+  await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
+  await page.locator('#fc-rule-rules button').last().click();
+  const points = page.locator('#fccu-points [role=combobox]');
+  await points.press('Enter'); await points.press('Home'); await points.press('Enter');
+  await page.locator('#fc-rule-rules button').first().click();
+  await expect(page.locator('#fc-rule-speed .on')).toContainText('Turbo');
+  await expect(sets).toContainText('Best of 5');
+  await page.locator('#fc-rule-rules button').last().click();
+  await expect(points).toHaveText('to 5');
+  await page.locator('#fc-send').click();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'waiting');
+  await expect(page.locator('#fc-rules')).toContainText('to 5');
+  await expect(page.locator('#fc-rules')).not.toContainText('Turbo');
+  await page.locator('#fc-cancel').click();
+  await expect(page.locator('#friend-challenge')).toBeHidden();
+});
+
+async function replaceChooser(page: Page): Promise<void> {
+  await page.locator('#fc-fixture-incoming').evaluate((node: HTMLButtonElement) => node.click());
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await expect(page.locator('#fc-message')).toBeFocused();
+}
+async function setClock(page: Page, elapsed: number): Promise<void> {
+  await page.locator('#fc-fixture-tick').evaluate((node: HTMLButtonElement, now) => { node.dataset.now = String(now); node.click(); }, elapsed);
+}
+async function afterGuard(page: Page): Promise<void> {
+  await setClock(page, 1000);
+  await expect(page.locator('#fc-accept')).toBeEnabled();
+}
+async function installKeyboard(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const path = '/src/ui/keyboard-nav.ts', routerPath = '/src/ui/router.ts';
+    const { createMenuKeyboard } = await import(/* @vite-ignore */ path) as typeof import('../../src/ui/keyboard-nav');
+    const { ScreenRouter } = await import(/* @vite-ignore */ routerPath) as typeof import('../../src/ui/router');
+    const background = document.createElement('div'); background.id = 'm-step1'; document.getElementById('cardwrap')!.append(background);
+    const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu' }, background);
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, router);
+    document.getElementById('menu')!.addEventListener('keydown', keyboard.menuKey);
+    Reflect.set(window, '__challengeKeyboard', keyboard);
+  });
+}
+
+for (const key of ['Enter', 'Space']) {
+  test(`2328 chooser replacement does not accept a held ${key} and allows a deliberate keyboard answer`, async ({ page }) => {
+    await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+    await page.locator('#fc-rule-rules button').first().focus();
+    await page.keyboard.down(key);
+    await replaceChooser(page);
+    await afterGuard(page);
+    await page.keyboard.down(key); await page.keyboard.up(key);
+    await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#fc-accept')).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+  });
+}
+
+test('2328 chooser replacement keeps delayed gamepad refocus neutral and allows explicit navigation', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+  await page.evaluate(async () => {
+    const path = '/src/ui/keyboard-nav.ts', routerPath = '/src/ui/router.ts';
+    const { createMenuKeyboard } = await import(/* @vite-ignore */ path) as typeof import('../../src/ui/keyboard-nav');
+    const { ScreenRouter } = await import(/* @vite-ignore */ routerPath) as typeof import('../../src/ui/router');
+    const background = document.createElement('div'); background.id = 'm-step1'; document.getElementById('cardwrap')!.append(background);
+    const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu' }, background);
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, router);
+    Reflect.set(window, '__challengeKeyboard', keyboard);
+    keyboard.menuAction('confirm');
+    document.getElementById('fc-fixture-incoming')!.click();
+  });
+  await afterGuard(page);
+  const started = await page.evaluate(() => performance.now());
+  await page.waitForFunction(time => performance.now() - time >= 40, started);
+  await expect(page.locator('#fc-message')).toBeFocused();
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('down'));
+  await expect(page.locator('#fc-accept')).toBeFocused();
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});
+
+test('2328 chooser replacement blocks a stale pointer release and accepts a fresh pointer action', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+  await page.locator('#fc-send').hover(); await page.mouse.down();
+  await replaceChooser(page); await page.mouse.up();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await afterGuard(page); await page.locator('#fc-accept').click();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});
+
+
+test('2328 replacement Accept is disabled for pointer keyboard and pad at 999 ms, enabled at 1000 ms', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'incoming-guarded');
+  await installKeyboard(page);
+  const accept = page.locator('#fc-accept');
+  await expect(accept).toBeDisabled(); await expect(page.locator('#fc-decline')).toBeEnabled();
+  await setClock(page, 999);
+  await expect(accept).toBeDisabled();
+  const box = (await accept.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await setClock(page, 1000); await expect(accept).toBeEnabled();
+  await accept.click();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});
+
+test('2328 replacement Decline works immediately for pointer keyboard and pad during the Accept lock', async ({ page }) => {
+  for (const input of ['pointer', 'Enter', 'Space', 'pad']) {
+    await openVerifiedFrame(page, 'friend-challenge', 'incoming-guarded');
+    await expect(page.locator('#fc-accept')).toBeDisabled();
+    if (input === 'pointer') await page.locator('#fc-decline').click();
+    else if (input === 'pad') {
+      await installKeyboard(page);
+      await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('down'));
+      await expect(page.locator('#fc-decline')).toBeFocused();
+      await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+    } else {
+      await page.keyboard.press('Tab'); await expect(page.locator('#fc-decline')).toBeFocused();
+      await page.keyboard.press(input);
+    }
+    await expect(page.locator('#friend-challenge')).toBeHidden();
+  }
+});
+
+test('2328 real keyboard arrows move between chooser rows and child controls retain their arrows', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard', 'noon', { locale: 'en' });
+  await installKeyboard(page);
+  const standard = page.locator('#fc-rule-rules button').first();
+  await standard.focus(); await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#fc-rule-speed button').first()).toBeFocused();
+  const sets = page.locator('#fc-rule-sets [role=combobox]');
+  await sets.focus(); await page.keyboard.press('ArrowDown');
+  await expect(sets).toBeFocused(); await expect(sets).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'choosing');
+  await page.locator('#fc-cancel').focus(); await page.keyboard.press('Tab'); await expect(standard).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(page.locator('#fc-cancel')).toBeFocused();
+  await page.locator('#fc-rule-rules button').last().click();
+  await page.locator('#tab-fccu-basic').focus(); await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#tab-fccu-environment')).toBeFocused();
+  await expect(page.locator('#tab-fccu-environment')).toHaveAttribute('aria-selected', 'true');
+});

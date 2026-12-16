@@ -4,7 +4,7 @@ import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService, failureOf, TICKET_DEADLINE_MS, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
 import { RECONNECT_MS } from '../../../src/config/net';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
@@ -13,7 +13,8 @@ import { onlineMatch } from '../../../src/game/online-match';
 import { onlineSky } from '../../../src/game/session';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { QUICK_START_MS } from '../../../src/app/online/quick-match';
-import type { SeatTimers, TicketClient } from '../../../src/app/online/match-ticket';
+import { createTicketClient, type SeatTimers, type TicketClient } from '../../../src/app/online/match-ticket';
+import { memoryAccount, replyOf } from './memory-account';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
@@ -1352,6 +1353,67 @@ describe('the injected timer port (#2200)', () => {
 });
 
 describe('accepted friend challenge', () => {
+  it('keeps accepted custom rules through async loading, ticket issue/join and both match starts', async () => {
+    const rules: RuleInputs = { mode: 'bot', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
+    const expected = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
+    const ticket = { id: 'challenge-ticket', side: 0, mode: 'online', seed: 777, rules: { ...expected, level: 1 }, initialFrame: 0, version: 'v', expiresAt: 60_000,
+      declared: { loadout: { skin: 'plain', parts: [], color: 'Blau', ball: 'standard' }, questPeriod: { daily: '2026-11-21', weekly: '2026-11-16' } } };
+    const hostApi = memoryAccount(() => replyOf(201, ticket));
+    const guestApi = memoryAccount(() => replyOf(200, { ...ticket, side: 1 }));
+    let release!: () => void;
+    const loaded = new Promise<void>(resolve => { release = resolve; });
+    const host = setup(() => {}, undefined, undefined, () => loaded, { tickets: createTicketClient({ api: hostApi.api }) });
+    const guest = setup(() => {}, undefined, undefined, () => loaded, { tickets: createTicketClient({ api: guestApi.api }) });
+    host.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat', rules });
+    guest.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat', rules });
+    rules.turbo = false; rules.setsMode = 1; rules.custom.points = 25; rules.custom.gravity = 1;
+    expect(host.app.session.online.rules).toEqual(expected);
+    expect(guest.app.session.online.rules).toEqual(expected);
+    expect(host.attempts).toEqual([]);
+    release(); await flush();
+    const wire = fakeChannelLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 });
+    for (const [peer, end] of [[host, 0], [guest, 1]] as const) peer.attempts[0]!.resolve({
+      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), remoteFingerprint: `sha-256 END${end}`,
+    });
+    for (let n = 0; n < 30; n++) { await vi.advanceTimersByTimeAsync(100); wire.advance(); }
+    expect(hostApi.requests).toHaveLength(1);
+    expect(hostApi.requests[0]).toMatchObject({ method: 'POST', path: '/account/matches/tickets', body: { mode: 'online', rules: expected } });
+    expect(guestApi.requests).toHaveLength(1);
+    expect(guestApi.requests[0]).toMatchObject({ method: 'POST', path: '/account/matches/tickets/challenge-ticket/join' });
+    for (const peer of [host, guest]) {
+      expect(peer.app.session.online.phase).toBe('playing');
+      expect(peer.app.session.online.rules).toEqual(expected);
+      expect(peer.app.session.online.seed).toBe(777);
+      expect(peer.app.session.online.conn.policy).toMatchObject({ rated: false, ticket: 'issued' });
+    }
+  });
+
+  it.each(['turbo', 'setsMode', 'gravity'] as const)('rejects a host changing accepted custom challenge %s', async field => {
+    const t = setup();
+    const rules: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
+    t.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat', rules });
+    const malicious: RuleInputs = { ...rules, custom: { ...rules.custom } };
+    if (field === 'turbo') { malicious.turbo = false; rules.turbo = false; }
+    else if (field === 'setsMode') { malicious.setsMode = 5; rules.setsMode = 5; }
+    else { malicious.custom.gravity = 1.4; rules.custom.gravity = 1.4; }
+    const link = fakeLink(); t.attempts[0]!.resolve(link); await flush();
+    link.channel.deliver({ t: 'hello', build: 'b', rules: malicious, seed: 5, daytime: 'dusk', seasons: [], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
+    await flush();
+    expect(link.channel.sent).toContainEqual({ t: 'reject', reason: 'invalid' });
+    expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(false);
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'room-expired' });
+    expect(t.app.session.online.phase).not.toBe('playing');
+  });
+
+  it('previews the accepted custom rules before the challenge transport resolves', () => {
+    const t = setup();
+    const room = { role: 'host' as const, code: 'ABCD', seat: 'private-host-seat', rules: {
+      mode: 'bot' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT, on: true, points: 10 },
+    } };
+    t.svc.challenge(room);
+    expect(t.app.session.online.rules).toEqual({ mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10 } });
+  });
+
   it('starts both accepted seats on the same standard unranked match without a Start click', async () => {
     const host = setup(), guest = setup();
     const wire = fakeChannelLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 });

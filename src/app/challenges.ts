@@ -1,8 +1,9 @@
-import { CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
+import { decodeChallengeRules, encodeChallengeRules, CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
+import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { ChallengesUi, ChallengeView } from '../ui/contracts/challenges';
 import type { FriendsView } from '../ui/contracts/friends';
 
-export interface ChallengeRoom { code: string; seat: string; role: 'host' | 'guest' }
+export interface ChallengeRoom { code: string; seat: string; role: 'host' | 'guest'; rules: RuleInputs }
 export interface ChallengeDeps {
   friends(): FriendsView;
   signedIn(): boolean;
@@ -23,18 +24,21 @@ export interface ChallengeService extends ChallengesUi {
 /** A tab's challenge UI over the existing presence connection. No account reads or timers: the app supplies its clock/tick. */
 export function createChallenges(d: ChallengeDeps): ChallengeService {
   let view: ChallengeView = { state: 'idle', name: '', seconds: 0 };
+  let rules: RuleInputs | null = null;
+  const copyRules = (r: RuleInputs): RuleInputs => ({ ...r, mode: 'online', custom: { ...r.custom } });
   let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
-  const active = (): boolean => view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
+  const active = (): boolean => view.state === 'choosing' || view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
   const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
   const available = (): boolean => ready && d.signedIn() && d.visible() && !d.inMatch() && d.friends().reply?.showStatus !== false;
   const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && d.friends().presence?.[who] === 'online';
-  function show(state: ChallengeView['state'], name = view.name, seconds = 0): void {
-    view = { state, name, seconds };
+  function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
+    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
     d.changed();
   }
   function end(state: ChallengeView['state']): void {
-    id = null; publicId = null; deadline = 0; cancelPending = false;
-    show(state, state === 'idle' ? '' : view.name);
+    const displayRules = state === 'idle' ? null : rules;
+    id = null; publicId = null; deadline = 0; cancelPending = false; rules = null;
+    show(state, state === 'idle' ? '' : view.name, 0, displayRules);
   }
   function send(message: ChallengeClientMsg): boolean {
     if (ready && d.send(message)) return true;
@@ -48,9 +52,21 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     send(who) {
       if (!canChallenge(who)) return;
       publicId = who; id = null;
+      rules = copyRules(QUICK_RULES);
+      show('choosing', player(who)!.name);
+    },
+    confirm(draft) {
+      if (view.state !== 'choosing' || !publicId) return;
+      if (!available() || !player(publicId) || d.friends().presence?.[publicId] !== 'online') { end('unavailable'); return; }
+      const code = encodeChallengeRules(draft);
+      const accepted = code === null ? null : decodeChallengeRules(code);
+      if (!accepted) { end('unavailable'); return; }
+      // T1 servers accept the default Standard shape only. Inactive Custom draft values do not change that pick.
+      const standard = !accepted.custom.on && !accepted.turbo && accepted.setsMode === 1;
+      rules = copyRules(standard ? QUICK_RULES : { ...accepted, mode: 'online' });
       deadline = d.now() + CHALLENGE_TIMEOUT_MS;
-      show('sending', player(who)!.name, CHALLENGE_TIMEOUT_MS / 1_000);
-      send({ t: 'challenge-send', publicId: who });
+      show('sending', view.name, CHALLENGE_TIMEOUT_MS / 1_000);
+      send({ t: 'challenge-send', publicId, ...(standard ? {} : { rules: code! }) });
     },
     accept() {
       if (view.state !== 'incoming' || !id || !available()) return;
@@ -65,6 +81,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       send({ t: 'challenge-answer', id: answer, accept: false });
     },
     cancel() {
+      if (view.state === 'choosing') { end('idle'); return; }
       if (!active() || cancelPending) return;
       // A send may be cancelled before the server assigns its id. Its pending reply completes the cancellation.
       if (!id) { cancelPending = true; show('sending', view.name, remaining()); return; }
@@ -89,6 +106,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     update() {
       if (!active()) return;
       if (!available()) { svc.cancel(); end(d.inMatch() ? 'busy' : 'offline'); return; }
+      if (view.state === 'choosing') return;
       const seconds = remaining();
       if (seconds === 0 && (view.state === 'incoming' || (view.state === 'sending' && id === null))) { end('no-answer'); return; }
       if (seconds !== view.seconds) show(view.state, view.name, seconds);
@@ -103,7 +121,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
             return;
           }
           // The server refuses competing offers as busy before delivery; no receiver command/budget is spent.
-          if (active()) return;
+          if (active() && view.state !== 'choosing') return;
+          const offered = message.rules === undefined ? QUICK_RULES : decodeChallengeRules(message.rules);
+          if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
+          // An unsent chooser has no server reservation. Replace its draft rather than reporting false busy.
+          rules = copyRules({ ...offered, mode: 'online' });
+          cancelPending = false;
           id = message.id; publicId = message.publicId;
           deadline = d.now() + Math.max(0, Math.min(CHALLENGE_TIMEOUT_MS, message.expiresAt - message.serverTime));
           show('incoming', friend.name, remaining());
@@ -119,8 +142,10 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
         case 'challenge-accepted':
           if (message.id !== id || !active()) return;
           if (!available()) { end('busy'); return; }
+          if (!rules) { end('unavailable'); return; }
+          const acceptedRules = copyRules(rules);
           end('accepted');
-          d.start({ code: message.code, seat: message.seat, role: message.role });
+          d.start({ code: message.code, seat: message.seat, role: message.role, rules: acceptedRules });
           return;
         case 'challenge-ended':
           if (message.id === id) { cancelPending = false; end(message.reason); }

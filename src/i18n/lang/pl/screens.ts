@@ -724,6 +724,8 @@ export const plScreens = {
   "screens.challenge.title": "Wyzwanie",
   "screens.challenge.incoming": "{name} wyzywa cię na pojedynek.",
   "screens.challenge.waiting": "Czekamy na {name}…",
+  "screens.challenge.choosing": "Wybierz zasady meczu z {name}.",
+  "screens.challenge.send": "Wyślij wyzwanie",
   "screens.challenge.sending": "Wysyłanie…",
   "screens.challenge.unranked": "Mecz nierankingowy",
   "screens.challenge.remaining": "{n} {n|sekunda|sekundy|sekund} do końca",

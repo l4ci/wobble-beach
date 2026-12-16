@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ChallengeClientMsg } from '@wobble/shared/protocol';
+import { encodeChallengeRules, type ChallengeClientMsg } from '@wobble/shared/protocol';
+import { QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import { createChallenges } from '../../../src/app/challenges';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 
@@ -15,7 +16,31 @@ function rig() {
   return { service, view, sent, start, changed, offer, pending, advance: (ms: number) => { now += ms; service.update(); }, busy: (v = true) => { busy = v; }, signOut: () => { signedIn = false; }, hide: () => { visible = false; } };
 }
 
-describe('2328 standard friend challenges', () => {
+describe('2328 friend challenge rule choice', () => {
+  it('opens a standard rule draft without spending a challenge send', () => {
+    const r = rig(); r.service.connected(true);
+    r.service.send(ID);
+    expect(r.service.view().state).toBe('choosing');
+    expect(r.sent).toEqual([]);
+  });
+  it('sends default Standard in the T1-compatible shape without a rules key', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
+  });
+  it('normalizes inactive Custom draft values when sending default Standard to T1', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const draft: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, points: 5, gravity: .55 } };
+    r.service.confirm(draft);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+    expect(draft.custom.gravity).toBe(.55);
+  });
+  it.each([{ turbo: true }, { setsMode: 3 as const }])('keeps the rule code for chosen Standard modifiers %j', modifiers => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const chosen = { ...QUICK_RULES, ...modifiers, custom: { ...QUICK_RULES.custom } };
+    r.service.confirm(chosen);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(chosen) }]);
+  });
   it('only enables online friends while our shown, connected account is outside a match', () => {
     const r = rig();
     expect(r.service.canChallenge(ID)).toBe(false);
@@ -33,9 +58,9 @@ describe('2328 standard friend challenges', () => {
   });
   it('sends once, waits for its server id and cancels without another account read', () => {
     const r = rig(); r.service.connected(true);
-    r.service.send(ID); r.service.send(ID);
+    r.service.send(ID); r.service.send(ID); r.service.confirm(QUICK_RULES); r.service.confirm(QUICK_RULES);
     expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
-    expect(r.service.view()).toEqual({ state: 'sending', name: 'Ada', seconds: 20 });
+    expect(r.service.view()).toMatchObject({ state: 'sending', name: 'Ada', seconds: 20, rules: QUICK_RULES });
     r.pending();
     expect(r.service.view().state).toBe('waiting');
     r.service.cancel();
@@ -45,21 +70,22 @@ describe('2328 standard friend challenges', () => {
   });
   it('uses the server duration despite wall-clock skew and removes the prompt after 20000ms', () => {
     const r = rig(); r.service.connected(true); r.offer();
-    expect(r.service.view()).toEqual({ state: 'incoming', name: 'Ada', seconds: 20 });
+    expect(r.service.view()).toMatchObject({ state: 'incoming', name: 'Ada', seconds: 20, rules: QUICK_RULES });
     r.advance(19_999);
     expect(r.service.view().state).toBe('incoming');
     expect(r.service.view().seconds).toBe(1);
     r.advance(1);
     expect(r.service.view().state).toBe('no-answer');
   });
-  it('starts the assigned unranked room once after accepting and ignores a repeated acceptance', () => {
+  it('accepts a T1 offer without rules as Standard and starts its assigned unranked room once', () => {
     const r = rig(); r.service.connected(true); r.offer();
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
     r.service.accept(); r.service.accept();
     expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: true }]);
     const accepted = { t: 'challenge-accepted' as const, id: 'offer-1', code: 'ABCD', role: 'guest' as const, seat: 'fake-seat-1' };
     r.service.receive(accepted); r.service.receive(accepted);
     expect(r.start).toHaveBeenCalledOnce();
-    expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-seat-1' });
+    expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-seat-1', rules: QUICK_RULES });
   });
   it('never accepts into a match after local busy, disconnect or an identity reset', () => {
     const r = rig(); r.service.connected(true); r.offer();
@@ -75,13 +101,84 @@ describe('2328 standard friend challenges', () => {
     const r = rig(); r.service.connected(true);
     // Another device's status is unknown locally; the authoritative server still refuses the send.
     expect(r.service.canChallenge(ID)).toBe(true);
-    r.service.send(ID);
+    r.service.send(ID); r.service.confirm(QUICK_RULES);
     r.service.receive({ t: 'challenge-error', reason });
-    expect(r.service.view()).toEqual({ state: reason, name: 'Ada', seconds: 0 });
+    expect(r.service.view()).toMatchObject({ state: reason, name: 'Ada', seconds: 0, rules: QUICK_RULES });
     expect(r.sent).toHaveLength(1);
   });
   it('remembers cancellation before the server allocates the challenge id', () => {
-    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.cancel(); r.pending();
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.service.cancel(); r.pending();
     expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }, { t: 'challenge-cancel', id: 'send-1' }]);
   });
+  it('cancels a draft locally, and starts every new chooser at Standard', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+    r.service.view().rules!.custom.points = 5;
+    r.service.cancel();
+    expect(r.service.view().state).toBe('idle');
+    expect(r.sent).toEqual([]);
+    r.service.send(ID);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+    r.advance(40_000);
+    expect(r.service.view().state).toBe('choosing');
+  });
+  it('rechecks friendship and shown Online at Send, and refuses invalid rule choices', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    Object.assign(r.view, { presence: { [ID]: 'match' } });
+    r.service.confirm(QUICK_RULES);
+    expect(r.service.view().state).toBe('unavailable');
+    expect(r.sent).toEqual([]);
+    Object.assign(r.view, { presence: { [ID]: 'online' } });
+    r.service.send(ID);
+    r.service.confirm({ ...QUICK_RULES, custom: { ...QUICK_RULES.custom, points: 999 } });
+    expect(r.service.view().state).toBe('unavailable');
+    expect(r.sent).toEqual([]);
+    r.service.send(ID);
+    Object.assign(r.view.reply!, { friends: [] });
+    r.service.confirm(QUICK_RULES);
+    expect(r.sent).toEqual([]);
+  });
+  it('retains the sent rule snapshot despite caller and view mutation until host acceptance', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const draft: RuleInputs = { ...QUICK_RULES, turbo: true, setsMode: 5, custom: { ...QUICK_RULES.custom, on: true, gravity: .55, points: 5, jump: 1.25 } };
+    const expected = structuredClone(draft);
+    r.service.confirm(draft); r.pending();
+    draft.custom.gravity = 1.4; draft.setsMode = 1;
+    r.service.view().rules!.custom.gravity = 1;
+    expect(r.sent[0]).toEqual({ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(expected) });
+    r.service.receive({ t: 'challenge-accepted', id: 'send-1', code: 'ABCD', role: 'host', seat: 'fake-host-seat' });
+    expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'host', seat: 'fake-host-seat', rules: expected });
+  });
+  it.each(['declined', 'no-answer', 'cancelled'] as const)('replaces an unsent chooser and drops its draft after incoming %s', reason => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const incoming: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, ball: 1.6 } };
+    r.service.receive({ t: 'challenge-offer', id: 'offer-2', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
+    expect(r.service.view()).toMatchObject({ state: 'incoming', name: 'Ada', rules: incoming });
+    expect(r.sent).toEqual([]);
+    r.service.receive({ t: 'challenge-ended', id: 'offer-2', reason });
+    r.service.dismiss();
+    expect(r.service.view().state).toBe('idle');
+    r.service.send(ID);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+  });
+  it('retains accepted incoming rules independently of the displayed rule object', () => {
+    const r = rig(); r.service.connected(true);
+    const incoming: RuleInputs = { ...QUICK_RULES, turbo: true, custom: { ...QUICK_RULES.custom, on: true, time: 90, touches: 99 } };
+    r.service.receive({ t: 'challenge-offer', id: 'offer-2', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
+    r.service.view().rules!.custom.time = 60;
+    r.service.accept();
+    r.service.receive({ t: 'challenge-accepted', id: 'offer-2', code: 'ABCD', role: 'guest', seat: 'fake-guest-seat' });
+    expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-guest-seat', rules: incoming });
+  });
+
+  it('keeps the selected rules on the cancelled outcome without reusing them for a new draft', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const chosen: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
+    r.service.confirm(chosen); r.pending(); r.service.cancel();
+    r.service.receive({ t: 'challenge-ended', id: 'send-1', reason: 'cancelled' });
+    expect(r.service.view().rules).toEqual(chosen);
+    r.service.dismiss(); r.service.send(ID);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
+  });
+
 });

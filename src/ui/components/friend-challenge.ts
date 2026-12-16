@@ -1,10 +1,15 @@
 import type { ChallengesUi, ChallengeView } from '../contracts/challenges';
 import { dismissStack } from '../dismiss-stack';
-import { rulePills } from './rule-pills';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
+import { applyI18n } from '../i18n-dom';
+import { keepControlFocus } from './chips';
+import { mountRuleControls, ruleControlsHtml } from './rule-controls';
+import { customRulePills, ruleChanges, rulePills } from './rule-pills';
 import { t, type TextKey } from '../../i18n';
 
-/** Standard-rule tracer; the service supplies eligibility, the server clock and menu-only visibility. */
+/** The service supplies eligibility, chosen rules, the server clock and menu-only visibility. */
 export const CHALLENGE_MESSAGE: Record<Exclude<ChallengeView['state'], 'idle'>, TextKey> = {
+  choosing: 'screens.challenge.choosing',
   sending: 'screens.challenge.sending',
   waiting: 'screens.challenge.waiting',
   incoming: 'screens.challenge.incoming',
@@ -19,7 +24,7 @@ export const CHALLENGE_MESSAGE: Record<Exclude<ChallengeView['state'], 'idle'>, 
 };
 
 /** Mount once under #menu. Countdown renders keep buttons mounted and never move the player's focus. */
-export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi): { render(): void; dispose(): void } {
+export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi, now: () => number = () => performance.now()): { render(): void; dispose(): void } {
   const host = document.createElement('div');
   host.id = 'friend-challenge'; host.className = 'modal-pop friend-challenge'; host.hidden = true;
   host.tabIndex = -1;
@@ -28,18 +33,31 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
   host.innerHTML = `<section class="board narrow">
     <div class="ptitle"><h1 id="fc-title"></h1></div>
     <div class="board-body"><p id="fc-message" role="status" aria-live="polite"></p>
-      <div id="fc-rules" class="fc-rules"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
-    <div class="actions board-foot"><button type="button" class="btn primary" id="fc-accept"></button>
+      <div id="fc-editor">${ruleControlsHtml('fc-rule-', 'fccu-')}</div>
+      <div id="fc-rules" class="fc-rules rule-pills"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
+    <div class="actions board-foot"><button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
       <button type="button" class="btn" id="fc-decline"></button><button type="button" class="btn" id="fc-cancel"></button>
       <button type="button" class="btn" id="fc-dismiss"></button></div></section>`;
   root.append(host);
   const q = <T extends HTMLElement = HTMLElement>(id: string): T => host.querySelector<T>(`#${id}`)!;
   const accept = q<HTMLButtonElement>('fc-accept'), decline = q<HTMLButtonElement>('fc-decline');
+  const send = q<HTMLButtonElement>('fc-send');
+  const draft: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+  const drawRules = mountRuleControls('fc-rule-', 'fccu-', draft, () => keepControlFocus(host, drawRules));
+  applyI18n(q('fc-editor'));
+  let previousState: ChallengeView['state'] = 'idle', handoff = false, guardUntil = 0;
+  const blockedKeys = new Set<string>();
+  let guardTimer: ReturnType<typeof setTimeout> | null = null;
+  function clearGuardTimer(): void {
+    if (guardTimer !== null) clearTimeout(guardTimer);
+    guardTimer = null;
+  }
   const cancel = q<HTMLButtonElement>('fc-cancel'), dismiss = q<HTMLButtonElement>('fc-dismiss');
   let origin: HTMLElement | null = null, offStack: (() => void) | null = null, shown = false;
   const background = new Map<HTMLElement, boolean>();
   const write = (id: string, value: string): void => { const node = q(id); if (node.textContent !== value) node.textContent = value; };
   function hide(restoreFocus: boolean): void {
+    clearGuardTimer();
     host.hidden = true;
     if (!shown) return;
     shown = false; offStack?.(); offStack = null;
@@ -58,7 +76,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     const state = challenges.view().state;
     act(() => {
       if (state === 'incoming') challenges.decline();
-      else if (state === 'waiting') challenges.cancel();
+      else if (state === 'waiting' || state === 'choosing') challenges.cancel();
       else challenges.dismiss();
     });
   }
@@ -71,41 +89,79 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
       return true;
     } });
   }
-  accept.addEventListener('click', () => { if (!accept.disabled) act(() => challenges.accept()); });
+  send.addEventListener('click', () => {
+    if (challenges.view().state === 'choosing') act(() => challenges.confirm({ ...draft, custom: { ...draft.custom } }));
+  });
+  accept.addEventListener('click', () => {
+    if (challenges.view().state === 'incoming' && !accept.disabled && now() >= guardUntil) act(() => challenges.accept());
+  });
   decline.addEventListener('click', () => act(() => challenges.decline()));
   cancel.addEventListener('click', () => act(() => challenges.cancel()));
   dismiss.addEventListener('click', () => act(() => challenges.dismiss()));
   host.addEventListener('keydown', event => {
+    // Child dropdowns/tabs already own their arrows; unhandled arrows reach spatial menu navigation.
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     // Native button activation stays local; gameplay's global Enter/Space handler must not see it.
     event.stopPropagation();
     if (event.key === 'Escape') { event.preventDefault(); back(); return; }
+    // A held chooser key must not activate the incoming prompt that replaced it.
+    if (handoff && (event.key === 'Enter' || event.key === ' ')) {
+      if (event.repeat || document.activeElement === q('fc-message') || (document.activeElement !== decline && now() < guardUntil)) { blockedKeys.add(event.key); event.preventDefault(); return; }
+      blockedKeys.delete(event.key);
+    }
     if (event.key !== 'Tab') return;
-    const buttons = [accept, decline, cancel, dismiss].filter(button => !button.hidden && !button.disabled);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button, input, select, [tabindex="0"]')].filter(button => !button.disabled && button.tabIndex !== -1 && !button.closest('[hidden], [inert]'));
     const first = buttons[0], last = buttons[buttons.length - 1], active = document.activeElement;
     if (!first) { event.preventDefault(); host.focus(); return; }
     if (event.shiftKey ? active === first || !host.contains(active) : active === last || !host.contains(active)) {
       event.preventDefault(); (event.shiftKey ? last : first).focus();
     }
   });
+  host.addEventListener('keyup', event => {
+    if (blockedKeys.delete(event.key)) { event.preventDefault(); event.stopPropagation(); }
+  });
   function render(): void {
     const view = challenges.view();
+    const replacingChooser = previousState === 'choosing' && view.state === 'incoming';
+    if (view.state === 'choosing' && previousState !== 'choosing') {
+      // mountRuleControls captures this custom object: reset its fields, never replace it.
+      Object.assign(draft, { turbo: false, setsMode: 1 });
+      Object.assign(draft.custom, CUSTOM_DEFAULT);
+    }
+    if (replacingChooser) {
+      handoff = true; guardUntil = now() + 1000; blockedKeys.add('Enter'); blockedKeys.add(' ');
+      clearGuardTimer();
+      // Enable independently of the service's countdown-second boundary; frozen fixture clocks stay guarded.
+      guardTimer = setTimeout(() => { guardTimer = null; render(); }, 1000);
+    } else if (view.state !== 'incoming') {
+      clearGuardTimer(); handoff = false; guardUntil = 0; blockedKeys.clear(); host.tabIndex = -1;
+    }
+    q('fc-message').tabIndex = handoff ? 0 : -1;
+    previousState = view.state;
     host.dataset.state = view.state;
     if (view.state === 'idle') { hide(true); return; }
     write('fc-title', t('screens.challenge.title'));
     write('fc-message', t(CHALLENGE_MESSAGE[view.state], { name: view.name }));
-    const ruleMarkup = rulePills([{ label: t('menu.setup.standard') }]);
+    q('fc-editor').hidden = view.state !== 'choosing';
+    q('fc-rules').hidden = view.state === 'choosing';
+    if (view.state === 'choosing') drawRules();
+    const changes = view.rules ? (view.rules.custom.on ? customRulePills(view.rules.custom) : ruleChanges(view.rules)) : [];
+    const ruleMarkup = rulePills(changes.length ? changes : [{ label: t('menu.setup.standard') }]);
     if (q('fc-rules').innerHTML !== ruleMarkup) q('fc-rules').innerHTML = ruleMarkup;
     write('fc-unranked', t('screens.challenge.unranked'));
     const counting = view.state === 'incoming' || view.state === 'waiting';
     q('fc-countdown').hidden = !counting;
     write('fc-countdown', t('screens.challenge.remaining', { n: Math.max(0, Math.ceil(view.seconds)) }));
+    write('fc-send', t('screens.challenge.send'));
+    send.hidden = view.state !== 'choosing';
     write('fc-accept', t('screens.friends.accept')); write('fc-decline', t('screens.friends.decline'));
     write('fc-cancel', t('screens.common.cancel')); write('fc-dismiss', t('screens.common.close'));
     accept.hidden = decline.hidden = view.state !== 'incoming';
-    accept.disabled = view.seconds <= 0;
-    cancel.hidden = view.state !== 'waiting';
+    accept.disabled = view.seconds <= 0 || now() < guardUntil;
+    cancel.hidden = view.state !== 'waiting' && view.state !== 'choosing';
     dismiss.hidden = view.state === 'incoming' || view.state === 'sending' || !cancel.hidden;
-    const first = !decline.hidden ? (accept.disabled ? decline : accept) : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;
+    const first = view.state === 'choosing' ? q('fc-rule-rules').querySelector<HTMLButtonElement>('button')! : handoff ? q('fc-message') : !decline.hidden ? (accept.disabled ? decline : accept) : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;
+    if (replacingChooser) q('fc-message').focus();
     if (!shown) {
       origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       for (const node of [...root.children] as HTMLElement[]) if (node !== host) { background.set(node, node.inert); node.inert = true; }

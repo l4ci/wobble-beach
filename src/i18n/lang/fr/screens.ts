@@ -706,6 +706,8 @@ export const frScreens = {
   "screens.challenge.title": "Défi entre amis",
   "screens.challenge.incoming": "{name} te lance un défi.",
   "screens.challenge.waiting": "En attente de {name}…",
+  "screens.challenge.choosing": "Choisis les règles de ton match contre {name}.",
+  "screens.challenge.send": "Envoyer le défi",
   "screens.challenge.sending": "Envoi…",
   "screens.challenge.unranked": "Match non classé",
   "screens.challenge.remaining": "Encore {n} {n|seconde|secondes}",

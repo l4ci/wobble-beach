@@ -159,7 +159,7 @@ type OnlineAttempt = Attempt<OnlineAttemptState>;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
-  challenge(room: { code: string; seat: string; role: 'host' | 'guest' }): void;
+  challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs }): void;
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -650,19 +650,21 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       });
     },
     challenge(reserved) {
+      const accepted = reserved.rules ?? QUICK_RULES;
+      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } };
       // A reservation is single-use: neither automatic retries nor the status action may replay it.
       lastStart = null;
       reset();
       const g = attempts.current();
-      g.run(r => { r.challengeRules = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom } }; });
+      g.run(r => { r.challengeRules = rules; });
       if (reserved.role === 'host') {
         match.conn.apply({ type: 'hosting' });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
       } else match.conn.apply({ type: 'joining', code: reserved.code });
-      match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
+      match.preview({ rules, cosmetics: [own(), own()], playlist: null });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)
-        .then(l => reserved.role === 'host' ? hostLink(g, l, QUICK_RULES) : guestLink(g, l))
+        .then(l => reserved.role === 'host' ? hostLink(g, l, rules) : guestLink(g, l))
         .catch(e => fail(g, e));
     },
     quick(playlist) {
