@@ -1,0 +1,17 @@
+{
+  "headline": "Version 0.30.4: challenge a friend, MATCHPOINT on the court, invite link in the friends list",
+  "extract": "Challenge an online friend to a match, see MATCHPOINT on the court, and invite friends from an empty friends list.",
+  "body": [
+    "## New",
+    "",
+    "- An online friend now has a Challenge button in the friends list. The friend has 20 seconds to accept or decline. An accepted challenge starts an unranked match with standard rules",
+    "- The court shows \"MATCHPOINT\" before a rally that can decide the match. Screen readers announce it too",
+    "- An empty friends list shows your invite link and code, with Copy link and Share",
+    "",
+    "## Fixed",
+    "",
+    "- After several quick reloads, a signed-in player keeps coins, items and friends. Before, they could be missing for up to a minute",
+    "- If the game cannot read your coins and items from the server, it waits and tries again without a reload. It no longer falls back to old data stored on the device",
+    "- Security, performance and server optimisations."
+  ]
+}

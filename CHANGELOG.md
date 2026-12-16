@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.30.4 — 2026-12-16
+
+Challenge an online friend to a match, see MATCHPOINT on the court, and invite friends from an empty friends list.
+
+## New
+- An online friend now has a Challenge button in the friends list. The friend has 20 seconds to accept or decline. An accepted challenge starts an unranked match with standard rules.
+- The court shows "MATCHPOINT" before a rally that can decide the match. Screen readers announce it too.
+- An empty friends list shows your invite link and code, with Copy link and Share.
+
+## Fixed
+- After several quick reloads, a signed-in player keeps coins, items and friends. Before, they could be missing for up to a minute.
+- If the game cannot read your coins and items from the server, it waits and tries again without a reload. It no longer falls back to old data stored on the device.
+- Security, performance and server optimisations.
+
+## Stats
+38 commits, 108 files changed, +3477 −242 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.30.3...v0.30.4
+
 ## v0.30.3 — 2026-12-16
 
 See which friends are online, keep a score against each friend, and stay signed in after a reload.

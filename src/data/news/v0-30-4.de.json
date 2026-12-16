@@ -1,0 +1,17 @@
+{
+  "headline": "Version 0.30.4: Freunde herausfordern, MATCHBALL auf dem Feld, Einladungslink in der Freundesliste",
+  "extract": "Fordere einen Freund heraus, der online ist, sieh MATCHBALL auf dem Feld und lade Freunde aus einer leeren Freundesliste ein.",
+  "body": [
+    "## Neu",
+    "",
+    "- Ein Freund, der online ist, hat in der Freundesliste jetzt die Schaltfläche Herausfordern. Der Freund hat 20 Sekunden, um anzunehmen oder abzulehnen. Eine angenommene Herausforderung startet ein Match ohne Rangwertung mit Standardregeln",
+    "- Das Feld zeigt „MATCHBALL“ vor einem Ballwechsel, der das Match entscheiden kann. Screenreader sagen es ebenfalls an",
+    "- Eine leere Freundesliste zeigt deinen Einladungslink und Code, mit Link kopieren und Teilen",
+    "",
+    "## Behoben",
+    "",
+    "- Nach mehrmaligem schnellen Neuladen behält ein angemeldeter Spieler Münzen, Gegenstände und Freunde. Vorher konnten sie bis zu einer Minute fehlen",
+    "- Wenn das Spiel deine Münzen und Gegenstände nicht vom Server lesen kann, wartet es und versucht es ohne Neuladen erneut. Es greift nicht mehr auf alte Daten vom Gerät zurück",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
