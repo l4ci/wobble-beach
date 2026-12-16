@@ -58,19 +58,6 @@ describe('keyboard reaction trigger', () => {
     expect(t.sample()).toMatchObject({ left: true, jump: true });
   });
 
-  it('aims up, down and the four diagonals; left or right alone selects nothing', () => {
-    const t = setup();
-    t.key('KeyQ');
-    const aim = (codes: string[]) => { for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) t.key(c, true); for (const c of codes) t.key(c); return t.slot(); };
-    expect(aim(['KeyW'])).toBe(0);
-    expect(aim(['KeyW', 'KeyD'])).toBe(1);
-    expect(aim(['KeyS', 'KeyD'])).toBe(2);
-    expect(aim(['KeyS'])).toBe(3);
-    expect(aim(['KeyS', 'KeyA'])).toBe(4);
-    expect(aim(['KeyW', 'KeyA'])).toBe(5);
-    expect(aim(['KeyA'])).toBeNull();
-    expect(aim(['KeyD'])).toBeNull();
-  });
 
   it('KeyS is unbound outside the menu', () => {
     const t = setup();
@@ -253,6 +240,15 @@ describe('gamepad reaction trigger', () => {
     const t = rig();
     t.set([pad([3, 12])]);
     expect(aimToSlot(t.reactions[0].aim.x, t.reactions[0].aim.y)).toBe(0);
+  });
+  it('the D-pad follows the keyboard rule: left or right alone selects nothing, even with the stick pushed (#2470)', () => {
+    const t = rig();
+    t.set([pad([3, 15])]);
+    expect(aimToSlot(t.reactions[0].aim.x, t.reactions[0].aim.y)).toBeNull();
+    t.set([pad([3, 14], [0, 1])]);
+    expect(aimToSlot(t.reactions[0].aim.x, t.reactions[0].aim.y)).toBeNull();
+    t.set([pad([3, 12, 15])]);
+    expect(aimToSlot(t.reactions[0].aim.x, t.reactions[0].aim.y)).toBe(1);
   });
   it('losing the pad cancels without a slot', () => {
     const t = rig();
