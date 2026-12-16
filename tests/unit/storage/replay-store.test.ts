@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REPLAY_BODY_BYTES } from '@wobble/shared';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { KEYS } from '../../../src/storage/keys';
 import { KvRepository, type KeyValueStore } from '../../../src/storage/kv-repository';
@@ -11,7 +12,8 @@ import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame } from '../../../src/sim/types';
 import { ReplayStore } from '../../../src/storage/replay-store';
 
-const DOC_BYTES = 1024 * 1024, STORE_BYTES = 2 * 1024 * 1024, RESERVE_BYTES = 512 * 1024;
+const STORE_BYTES = 2 * 1024 * 1024, RESERVE_BYTES = 512 * 1024;
+const utf8 = (s: string): number => new TextEncoder().encode(s).length;
 const size = (values: Map<string, string>) => [...values].reduce((n, [k, v]) => n + 2 * (k.length + v.length), 0);
 function fixture(id: string, padding = 0) {
   return encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
@@ -59,8 +61,7 @@ describe('bounded replay persistence', () => {
     restartMatch(m, cfg, rng);
     for (const frame of log.frames) stepMatch(m, cfg, frame, rng);
     const doc: ReplayDoc = encodeReplay({ ...log, initialFrame: 0 }, metaOf('1', checksumMatch(m)));
-    const stored = JSON.stringify(doc).length * 2;
-    expect(stored).toBeLessThanOrEqual(DOC_BYTES);
+    expect(utf8(JSON.stringify(doc))).toBeLessThanOrEqual(REPLAY_BODY_BYTES);
     expect(store.save(doc)).toBe(true);
     const back = store.load('1')!;
     expect(decodeReplay(back)).toEqual({ ...log, initialFrame: 0 });
@@ -70,7 +71,18 @@ describe('bounded replay persistence', () => {
   it('refuses a recording beyond the per-document cap without consuming storage', () => {
     const { kv, values } = storage(), store = new ReplayStore(kv);
     const doc = encodeReplay({ ...touchMatch(100_000), initialFrame: 0 }, metaOf('1', 0));
-    expect(JSON.stringify(doc).length * 2).toBeGreaterThan(DOC_BYTES);
+    expect(utf8(JSON.stringify(doc))).toBeGreaterThan(REPLAY_BODY_BYTES);
+    expect(store.save(doc)).toBe(false);
+    expect(values.size).toBe(0);
+  });
+
+  it('refuses a body the server would refuse: UTF-8 bytes against the shared limit', () => {
+    const { kv, values } = storage(), store = new ReplayStore(kv);
+    const doc = fixture('1', 0);
+    doc.build = 'é'.repeat(300_000);
+    const body = JSON.stringify(doc);
+    expect(body.length * 2).toBeLessThan(1024 * 1024);
+    expect(utf8(body)).toBeGreaterThan(REPLAY_BODY_BYTES);
     expect(store.save(doc)).toBe(false);
     expect(values.size).toBe(0);
   });

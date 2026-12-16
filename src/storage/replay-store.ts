@@ -1,11 +1,11 @@
+import { REPLAY_BODY_BYTES } from '@wobble/shared';
 import type { KeyValueStore } from './kv-repository';
 import { KEYS } from './keys';
 import { validateReplayDoc, type ReplayDoc } from './replay-codec';
 
 // UTF-16 bytes, including keys/index: keep replay storage well below the origin quota.
 // Measured: a 10-minute (36,000 tick) match where both sides change dragX and axis every tick
-// (random walk, the densest input) is about 859 KB; one moving side or a calmer hand is about half.
-const MAX_DOC_BYTES = 1024 * 1024;
+// (random walk, the densest input) is about 859 KB in UTF-16 (about 430 KB of UTF-8); one moving side or a calmer hand is about half.
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
 const MAX_ENTRIES = 5;
 const RESERVE_KEY = KEYS.replaysReserve;
@@ -16,6 +16,8 @@ const lastEvictable = (ids: string[], owners: Record<string, string>): number =>
   return -1;
 };
 const bytes = (key: string, value: string): number => 2 * (key.length + value.length);
+/** A body the server takes: its UTF-8 bytes within `REPLAY_BODY_BYTES`, the unit and limit of the upload and share check. */
+const uploadable = (body: string): boolean => new TextEncoder().encode(body).length <= REPLAY_BODY_BYTES;
 
 /** Device-local replay bodies and a small id index, independent of profile sync. */
 export class ReplayStore {
@@ -110,7 +112,7 @@ export class ReplayStore {
     try {
       if (!validateReplayDoc(doc)) return false;
       const body = JSON.stringify(doc), key = KEYS.replay(doc.id);
-      if (bytes(key, body) > MAX_DOC_BYTES) return false;
+      if (!uploadable(body)) return false;
       const owners = this.pendingOwners();
       // Protect the new upload before a seventh match can evict an earlier pending body.
       if (accountId) {
@@ -120,7 +122,7 @@ export class ReplayStore {
       const sizes = new Map<string, number>();
       for (const id of this.ids()) {
         const raw = this.kv.get(KEYS.replay(id));
-        if (id !== doc.id && raw !== null && bytes(KEYS.replay(id), raw) <= MAX_DOC_BYTES && this.load(id)) {
+        if (id !== doc.id && raw !== null && uploadable(raw) && this.load(id)) {
           ids.push(id); sizes.set(id, bytes(KEYS.replay(id), raw));
         } else {
           // A listed id without a body is another tab between its index write and its body write: keep it listed.
