@@ -46,6 +46,15 @@ describe('economy cache', () => {
     kv.set(KEYS.economy, JSON.stringify({ version: 1, accounts: { a1: { p1: { gold: 5, xp: 6, owned: ['cap:rot'], revision: 2 }, p2: { gold: 'x' } }, a2: 'bad' } }));
     expect(readEconomyCache(kv)).toEqual(cache);
   });
+
+  it('#2531 keeps the time of a no-live answer per cached account; drops a bad time or an account the cache does not hold', () => {
+    const kv = memory();
+    const cache = { version: 1 as const, accounts: { a1: {} }, offAt: { a1: 1_000 } };
+    writeEconomyCache(kv, cache);
+    expect(readEconomyCache(kv)).toEqual(cache);
+    kv.set(KEYS.economy, JSON.stringify({ version: 1, accounts: { a1: {}, a2: {} }, offAt: { a1: -1, a2: 'x', a3: 5 } }));
+    expect(readEconomyCache(kv)).toEqual({ version: 1, accounts: { a1: {}, a2: {} } });
+  });
 });
 
 describe('result queue', () => {

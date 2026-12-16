@@ -95,14 +95,22 @@ export interface EconomyDeps {
 export const ECONOMY_DEADLINE_MS = 10_000;
 /** While offline after a network error, the economy is read again after these delays; the last one repeats until an answer comes. */
 export const OFFLINE_RETRY_MS = [5_000, 15_000, 30_000, 60_000] as const;
+/**
+ * How long a stored answer that left the account without a live profile (`live: false`) is trusted by a later page load (#2531):
+ * long enough for a reload or a short gap in the connection, short enough that a device which saw the economy closed (before the
+ * switch, or during a failed opening) does not award locally for long after it opened. An answer of this page load always counts.
+ */
+export const OFF_TRUST_MS = 10 * 60_000;
 /** `gone`: the server does not hold this profile (not pushed yet, or deleted): only its entry goes. `off`: the switch or the routes are off. */
-type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep' };
+/** `keep` with `failed`: no answer came (429, 5xx, network, an invalid reply); a 401 or an unsent read is no failed read (#2520 rule). */
+type Outcome = { kind: 'live'; entry: EconomyEntry } | { kind: 'gone' } | { kind: 'off' } | { kind: 'keep'; failed: boolean };
 
 /**
  * The live economy of the signed-in account, device-local (`bv.economy.v1`, never synced). `live: false` or a 404 without the
  * route (`MATCH_VERIFY` off) drop the account's whole cache (no number survives a switch back). An `unknown-profile` 404 drops
  * only that profile: the others stay live, so none of them plays on local gold while the server books its tickets too. A network
- * error, a timeout, 5xx, 401 or an invalid reply keep the cache as it is.
+ * error, a timeout, 5xx, 401 or an invalid reply keep the cache as it is. An account left without a live profile is a known
+ * answer only for this page load, or for `OFF_TRUST_MS` after it was stored (#2531); older, the device waits for a read again.
  */
 export function createEconomyService(deps: EconomyDeps): EconomyService {
   const view = (profileId: string): EconomyView | null => {
@@ -115,79 +123,143 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   /** A read could not be sent at all: this device holds no secret for the signed-in account, so no answer can come. */
   let unreadable = false;
   const inFlight = new Set<string>();
+  /** Accounts whose economy answered in this page load, or whose stored answer was fresh when this page load first asked. */
+  const answered = new Set<string>();
   /**
-   * Signed in and no economy answer of this account cached yet (#1347 T9, maintainer decision of 2026-11-25 "Wait for first
-   * read"): the economy may be live, so the profile pays nothing locally and sends no command until a read answers.
+   * The session whose last economy read got no answer (429, 5xx, network, an invalid reply); null after an answer (a 401 is one) or an
+   * unsent read. Keyed like an identity change (account and CSRF token), so a sign-out and a new sign-in start without the indicator (#2520 rule).
+   */
+  let failedFor: string | null = null;
+  const sessionKey = (s: { accountId: string; csrfToken: string } | null): string | null => (s ? `${s.accountId}:${s.csrfToken}` : null);
+  /**
+   * No economy read and no visit before this time: the last refusal's Retry-After, on every path (the retry timer and the wakes:
+   * `online`, a visible tab, an activation), as in `identity-retry.ts`. Kept across sessions: the cap is per IP.
+   */
+  let notBefore = 0;
+  const held = (): boolean => nowOf() < notBefore;
+  /** A read asked for inside the Retry-After window: the retry timer reads once the window is over. */
+  let deferred = false;
+  const nowOf = (): number => deps.now?.() ?? Date.now();
+  /** The cache holds an answer for this account that still counts: a live profile, or a recent `offAt` (#2531). */
+  const known = (accountId: string): boolean => {
+    if (answered.has(accountId)) return true;
+    const cache = readEconomyCache(deps.kv), mine = cache.accounts[accountId];
+    if (!mine) return false;
+    if (Object.keys(mine).length > 0) return true;
+    const at = cache.offAt?.[accountId], age = at === undefined ? -1 : nowOf() - at;
+    // Trusted once, then for the whole page load: a page kept open past the window does not start waiting with no new news.
+    if (age >= 0 && age < OFF_TRUST_MS) { answered.add(accountId); return true; }
+    return false;
+  };
+  /**
+   * Signed in and no economy answer of this account that still counts (#1347 T9, maintainer decision of 2026-11-25 "Wait for
+   * first read"; #2531 for an old `live: false`): the economy may be live, so the profile pays nothing locally and sends no
+   * command until a read answers.
    */
   const waiting = (): boolean => {
     const session = deps.session();
-    return session !== null && !unreadable && !(session.accountId in readEconomyCache(deps.kv).accounts);
+    return session !== null && !unreadable && !known(session.accountId);
   };
-  const offline = (): boolean => !deps.online() || failedNetwork;
+  /**
+   * No connection: the browser says so, the last economy request ended in a network error or past the deadline, or the device
+   * waits for its first answer and the last read got none (#2531, the indicator rule of #2520: never while that read is pending).
+   */
+  const offline = (): boolean => {
+    if (!deps.online() || failedNetwork) return true;
+    return failedFor !== null && failedFor === sessionKey(deps.session()) && waiting();
+  };
   /**
    * A device holding an account's save whose identity read got no answer (#2520). The server may own the numbers, so this
    * device pays, claims and sells nothing (`offline`) until the identity answers. Never true for a guest or a pending read.
    */
   const unconfirmed = (): boolean => deps.session() === null && deps.unconfirmed?.() === true;
   // The re-read after a network error (#1515 review): offline ends by itself once the server answers, with no player action.
-  let lastProfile: string | null = null, retryArmed = false, retryStep = 0;
+  let lastProfile: string | null = null, retryArmed = false, retryStep = 0, retryKey: string | null = null;
   function armRetry(): void {
+    // A new session starts the back-off again; the Retry-After window (`notBefore`) stays.
+    const key = sessionKey(deps.session());
+    if (key !== retryKey) { retryKey = key; retryStep = 0; }
     if (retryArmed || !deps.schedule || lastProfile === null) return;
     retryArmed = true;
-    deps.schedule(OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!, () => {
-      retryArmed = false;
-      // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
-      if ((failedNetwork || waiting()) && lastProfile !== null) void service.refresh(lastProfile);
-    });
+    const backoff = OFFLINE_RETRY_MS[Math.min(retryStep++, OFFLINE_RETRY_MS.length - 1)]!;
+    deps.schedule(Math.max(backoff, notBefore - nowOf()), fireRetry);
+  }
+  function fireRetry(): void {
+    retryArmed = false;
+    // The profile read last, not the one this timer started on: the player may have switched meanwhile (#1347 T9).
+    if (!(failedNetwork || waiting() || deferred) || lastProfile === null) return;
+    // A refusal after this timer was armed set a later Retry-After: wait out the rest, with no read inside the window.
+    const rest = notBefore - nowOf();
+    if (rest > 0 && deps.schedule) { retryArmed = true; deps.schedule(rest, fireRetry); return; }
+    void service.refresh(lastProfile);
   }
   /** A reply with a status is an answer from the server; status 0 is a network error or the deadline. */
   function heard(status: number): void {
     const was = offline();
     failedNetwork = status === 0;
-    if (failedNetwork) armRetry(); else retryStep = 0;
+    // The back-off restarts only on an answer (`readInto`): a 429 or a 5xx must not bring the next read forward (#2531).
+    if (failedNetwork) armRetry();
     if (offline() !== was) deps.changed();
   }
   async function read(profileId: string): Promise<Outcome> {
     lastProfile = profileId;
     const res = await deps.api.send(ROUTES.accountEconomy, { params: { profileId }, errorBody: true });
     unreadable = res.kind === 'signed-out';
-    if (res.kind === 'signed-out') return { kind: 'keep' };
+    if (res.kind === 'signed-out') return { kind: 'keep', failed: false };
+    if (res.kind !== 'ok' && res.retryAfterMs !== null) notBefore = Math.max(notBefore, nowOf() + res.retryAfterMs);
     heard(res.status);
     if (res.status === 404) return (res.body as { error?: unknown } | undefined | null)?.error === 'unknown-profile' ? { kind: 'gone' } : { kind: 'off' };
-    if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep' };
+    // A 401 is the server's answer that this session is not valid: the identity read signs out, the connection is fine.
+    if (res.kind === 'unauthorized') return { kind: 'keep', failed: false };
+    if (res.kind !== 'ok' || !ROUTES.accountEconomy.res(res.body)) return { kind: 'keep', failed: true };
     const body = res.body;
     if (!body.live) return { kind: 'off' };
     const entry: EconomyEntry = { gold: body.gold, xp: body.xp, owned: body.owned, revision: body.revision };
     if (body.quests !== undefined) entry.quests = parseQuestState(body.quests);
     return { kind: 'live', entry };
   }
+  /** Stores an answer of the account; true when a profile's numbers changed (a stamp alone is no news for the screens). */
+  function store(accountId: string, profileId: string, out: Exclude<Outcome, { kind: 'keep' }>): boolean {
+    const cache = readEconomyCache(deps.kv), offAt = cache.offAt ?? {};
+    let mine = cache.accounts[accountId], changed = false;
+    if (out.kind === 'off') {
+      // `off` stays cached as an empty account: the answer is known, and not live.
+      if (!mine || Object.keys(mine).length > 0) { mine = cache.accounts[accountId] = {}; changed = true; }
+    } else if (out.kind === 'gone') {
+      if (!mine) { mine = cache.accounts[accountId] = {}; changed = true; } else if (profileId in mine) { delete mine[profileId]; changed = true; }
+    } else {
+      mine ??= cache.accounts[accountId] = {};
+      const old = mine[profileId];
+      if (!old || JSON.stringify(old) !== JSON.stringify(out.entry)) { mine[profileId] = out.entry; changed = true; }
+    }
+    const before = offAt[accountId];
+    if (Object.keys(mine).length === 0) offAt[accountId] = nowOf(); else delete offAt[accountId];
+    if (!changed && offAt[accountId] === before) return false;
+    if (Object.keys(offAt).length > 0) cache.offAt = offAt; else delete cache.offAt;
+    writeEconomyCache(deps.kv, cache);
+    return changed;
+  }
   /** Reads the route once and updates the cache. */
   async function readInto(profileId: string): Promise<void> {
     const session = deps.session();
     if (!session) return;
+    // Inside the Retry-After window a wake keeps or arms the timer and sends nothing.
+    if (held()) { lastProfile = profileId; deferred = true; armRetry(); return; }
+    deferred = false;
     const out = await read(profileId);
-    if (out.kind === 'keep') { if (waiting()) armRetry(); return; }
     // The session may have changed while the request ran: the answer belongs to the account that asked.
-    const cache = readEconomyCache(deps.kv);
-    // `off` stays cached as an empty account: the answer is known, and not live.
-    if (out.kind === 'off') {
-      const mine = cache.accounts[session.accountId];
-      if (mine && Object.keys(mine).length === 0) return;
-      cache.accounts[session.accountId] = {};
-    } else if (out.kind === 'gone') {
-      const mine = cache.accounts[session.accountId];
-      if (mine && !(profileId in mine)) return;
-      if (mine) delete mine[profileId]; else cache.accounts[session.accountId] = {};
+    const shownBefore = `${offline()}:${waiting()}`;
+    let changed = false;
+    if (out.kind === 'keep') {
+      failedFor = out.failed ? sessionKey(session) : null;
+      if (waiting()) armRetry();
     } else {
-      const mine = cache.accounts[session.accountId] ?? (cache.accounts[session.accountId] = {});
-      const old = mine[profileId];
-      if (old && JSON.stringify(old) === JSON.stringify(out.entry)) return;
-      mine[profileId] = out.entry;
+      failedFor = null; retryStep = 0;
+      answered.add(session.accountId);
+      changed = store(session.accountId, profileId, out);
     }
-    writeEconomyCache(deps.kv, cache);
-    deps.changed();
+    if (changed || `${offline()}:${waiting()}` !== shownBefore) deps.changed();
   }
-  const nowOf = (): number => deps.now?.() ?? Date.now();
   const zoneOf = (): string => deps.zone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   /** The server's quests show a past daily or weekly period: a visit draws the current ones. */
   const stale = (q: QuestState | null | undefined): boolean => {
@@ -197,7 +269,7 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
   };
   const visits = createEconomyVisits({
     accountId: () => deps.session()?.accountId ?? null,
-    guarded: profileId => service.guarded(profileId), live: profileId => service.live(profileId), offline,
+    guarded: profileId => service.guarded(profileId), live: profileId => service.live(profileId), offline, held,
     quests: profileId => view(profileId)?.quests, stale, read: readInto, now: nowOf, zone: zoneOf, schedule: deps.schedule,
     async sendVisit(profileId) {
       const res = await deps.api.send(ROUTES.questVisit, { body: { profileId } });

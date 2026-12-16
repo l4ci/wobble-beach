@@ -163,7 +163,7 @@ it('repaints visible account surfaces on connectivity and career confirmation', 
 });
 
 /** #2520: a real account group on a device whose account root holds an account scope; `account` answers each GET /account. */
-function bootScoped(account: (read: number, json: (body: unknown, status?: number, headers?: Record<string, string>) => Response, session: { accountId: string; isAdmin: boolean; csrfToken: string }) => Response | Promise<Response>) {
+function bootScoped(account: (read: number, json: (body: unknown, status?: number, headers?: Record<string, string>) => Response, session: { accountId: string; isAdmin: boolean; csrfToken: string }) => Response | Promise<Response>, opts: { connect?(S: ReturnType<typeof createAppState>['session']): Promise<void> } = {}) {
   vi.useFakeTimers();
   vi.stubEnv('VITE_API_ORIGIN', '/api');
   vi.stubGlobal('location', new URL('https://game.test/'));
@@ -178,7 +178,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
   const fetch = vi.fn<typeof globalThis.fetch>(async url => {
     const path = new URL(String(url), 'https://game.test').pathname;
     if (path === '/api/account') return account(++reads, json, session);
-    if (path === '/api/account/economy/p1') return json({ live: true, gold: 500, xp: 0, owned: [], revision: 3 });
+    if (path === '/api/account/economy/p1' || path === '/api/account/economy/p2') return json({ live: true, gold: 500, xp: 0, owned: [], revision: 3 });
     if (path === '/api/account/achievements/p1') return json({ live: true, tiers: { games: 1 }, payableTiers: { games: 1 } });
     return json({ error: 'not-found' }, 404);
   });
@@ -188,7 +188,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
   S.profile = { id: 'p1', name: 'P1', inventory: [] } as unknown as Profile; S.profiles = [S.profile];
   // The device's account root holds an account scope: the save of an account that has not answered yet.
   // `signOut` keeps the scope: a sign-out the repository refused (a failed write or a pending save choice).
-  const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => {}), signOut: vi.fn(async () => {}) };
+  const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => { await opts.connect?.(S); }), signOut: vi.fn(async () => {}) };
   const profiles = { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(), announceBookedRarities: vi.fn() };
   const quests = { quests: { serverChanged: vi.fn() } };
   const scopedCore = { ...core, profiles, quests, host: { ...core.host, S, accountCloud } } as unknown as AppCore;
@@ -202,8 +202,29 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
   const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeSession() {} });
-  return { group, renderMenu, accountCloud, stats, started, reads: () => reads };
+  const economyReads = (id = 'p1') => fetch.mock.calls.filter(([url]) => new URL(String(url), 'https://game.test').pathname === `/api/account/economy/${id}`).length;
+  return { group, renderMenu, accountCloud, stats, started, reads: () => reads, economyReads };
 }
+
+it('#2531 AC-5: a signed-in boot reads the economy once, after the visit of the identity change', async () => {
+  const b = bootScoped((_n, json, session) => json(session));
+  await b.started;
+  await vi.advanceTimersByTimeAsync(0);
+  expect(b.group.economy!.mode('p1')).toBe('live');
+  // The identity change's visit reads it (economyConsumer); the start's own refresh read the same route again.
+  expect(b.economyReads()).toBe(1);
+});
+
+it('#2531: an incoming collection that changes the active profile during the cloud connect still gets its economy read', async () => {
+  const b = bootScoped((_n, json, session) => json(session), {
+    // The cloud reaction runs before the economy's; the collection arrives after the economy's visit started (bootstrap.ts `incoming`).
+    async connect(S) { await Promise.resolve(); S.profile = { id: 'p2', name: 'P2', inventory: [] } as unknown as Profile; S.profiles = [S.profile]; },
+  });
+  await b.started;
+  await vi.advanceTimersByTimeAsync(0);
+  expect(b.economyReads('p1')).toBe(1);
+  expect(b.economyReads('p2'), 'expected one read of the profile the collection made active').toBe(1);
+});
 
 it('#2520 AC-4: a boot read answered 429 is tried again after Retry-After (nothing changes while it is pending); the session, the menu and the server claim state follow without a reload', async () => {
   let answer!: (r: Response) => void;

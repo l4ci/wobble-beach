@@ -9,7 +9,11 @@ import { parseQuestState } from './quest-codec';
  * sent one this codec cannot read. Absent when the server sent no key (an older server): the client then shows its own.
  */
 export interface EconomyEntry { gold: number; xp: number; owned: string[]; revision: number; quests?: QuestState | null }
-export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>> }
+/**
+ * `offAt` (#2531): per account, when an answer left it with no live profile (`live: false`, a 404 without the route, an
+ * `unknown-profile` 404), in ms since the epoch. Absent in caches written before #2531.
+ */
+export interface EconomyCache { version: 1; accounts: Record<string, Record<string, EconomyEntry>>; offAt?: Record<string, number> }
 export interface ResultParticipant { profileId: string; estimate: { gold: number; xp: number } }
 export interface CareerConfirmation { profileId: string; opponentId: string }
 export interface QueuedResult {
@@ -51,6 +55,10 @@ export function readEconomyCache(kv: KeyValueStore): EconomyCache {
       if (isEntry(e)) kept[profileId] = { gold: e.gold, xp: e.xp, owned: [...e.owned], revision: e.revision, ...(e.quests === undefined ? {} : { quests: parseQuestState(e.quests) }) };
     }
     out.accounts[accountId] = kept;
+  }
+  if (isObj(root.offAt)) {
+    const offAt = Object.fromEntries(Object.entries(root.offAt).filter(([id, at]) => id in out.accounts && isNonNegInt(at))) as Record<string, number>;
+    if (Object.keys(offAt).length > 0) out.offAt = offAt;
   }
   return out;
 }
