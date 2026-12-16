@@ -1410,6 +1410,15 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   })),
+  // #2404: a profile that has bought nothing still sees the earn-gold hint below a price it cannot pay.
+  { name: 'inventory-earning-hint', preset: 'wardrobeUnbought', viewport: 'desktop', compare: 'ref', run: async page => {
+    await click(page, '#m-inv1');
+    await settleMenuScene(page);
+    await click(page, '[data-chip="body"]');
+    await settleMenuScene(page);
+    await click(page, '.inv-main[data-part="herocape"]');
+    await tick(page, 2);
+  } },
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: `inventory-ball-preview-${viewport}`, preset: 'wardrobeGold', viewport, compare: 'ref',
     run: async page => {

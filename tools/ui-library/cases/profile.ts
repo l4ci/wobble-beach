@@ -772,7 +772,7 @@ const BAR_ITEMS: Record<BarContent, { buy: string; showcaseBuy: string; seasonal
 /** Pin the New showcase samples so future releases do not move them. */
 const BAR_NEW_RELEASE = '0.23.0';
 const BAR_OWNED = ['bumps', 'napoleon', 'headband', 'headband:rot', 'whitescarf', 'goldmedal', 'color:Sand', 'color:Pfirsich', 'ball:beach', 'ball:panels'];
-/** A profile that has bought nothing (#2404): only the free items, so the too-dear bar keeps its earning hint. */
+/** A profile that has bought nothing (#2404): only the free head shape `bumps` and no priced item, so the too-dear bar keeps its earning hint. */
 const BAR_UNBOUGHT = ['bumps'];
 const BAR_GOLD = 9999;
 /** The mounted frame's handles and its two mutable inputs (gold, connection); each state's act sets them, then opens its screen and picks. */
