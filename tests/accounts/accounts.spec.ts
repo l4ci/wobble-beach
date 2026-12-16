@@ -1328,6 +1328,18 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     // Fresh sign-in/reloads may spend the four-per-minute presence pass budget before publication.
     // Establish the real Online precondition through the unchanged socket/timer path, then test Challenge.
     await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 65_000 })));
+    // The presence warm-up can leave the existing 60-second Friends poll almost due. Re-enter through
+    // the normal UI so both lists finish a fresh read before measuring Challenge's no-extra-reads window.
+    for (const page of [first, second]) {
+      await page.locator('#fr-back').click();
+      const refreshed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/account/friends');
+      await page.locator('#m-friends1').click();
+      const response = await refreshed;
+      expect(response.status()).toBe(200);
+      await response.finished();
+      await expect(page.locator('#fr-body')).toHaveAttribute('aria-busy', 'false');
+      await expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible();
+    }
     const challenge = first.locator(`button[data-act="challenge"][data-id="${secondId}"]`);
     await expect(challenge).toBeEnabled();
     await expect(second.locator(`button[data-act="challenge"][data-id="${firstId}"]`)).toBeEnabled();
