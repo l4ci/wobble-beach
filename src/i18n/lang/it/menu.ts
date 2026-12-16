@@ -96,8 +96,6 @@ export const itMenu = {
   'menu.setup.colors': 'Colori',
   'menu.setup.kickoff': 'SI GIOCA!',
   'menu.setup.resume': 'RIPRENDI',
-  'menu.setup.mainMenu': 'Menu principale',
-  'menu.setup.continue': 'Avanti',
   'menu.setup.header': 'PREPARA LA PARTITA',
   'menu.setup.headerPause': 'PREPARA LA PARTITA · PAUSA',
   'menu.setup.lockedHint': 'Le regole non si possono cambiare a partita in corso.',
