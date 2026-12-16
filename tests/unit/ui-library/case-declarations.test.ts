@@ -71,7 +71,7 @@ function declareLocal(obligations = mappings, states = ['idle']): void {
 const check = () => spawnSync(process.execPath, ['scripts/check-ui-library.mjs'], { cwd: fixture, encoding: 'utf8' });
 
 beforeAll(() => {
-  for (const directory of ['src', 'tools/ui-library', 'tests/support']) cpSync(directory, join(fixture, directory), { recursive: true });
+  for (const directory of ['src', 'packages/shared/src/protocol', 'tools/ui-library', 'tests/support']) cpSync(directory, join(fixture, directory), { recursive: true });
   mkdirSync(join(fixture, 'scripts'));
   for (const name of ['check-ui-library.mjs', 'asset-boot.mjs']) cpSync(`scripts/${name}`, join(fixture, 'scripts', name));
   cpSync('index.html', join(fixture, 'index.html'));

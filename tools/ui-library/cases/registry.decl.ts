@@ -23,7 +23,7 @@ export const obligations: readonly Obligation[] = [
   // COLORS and ColorName derive from PALETTES and an internal order list (#2260); PALETTES is the one scanned table.
   ...members('src/data/colors.ts', ['registry:PALETTES.*'], COLORS, 'colour', 'registry-colors'),
   ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
-  ...members('src/data/countries.ts', ['registry:COUNTRY_CODES.*'], COUNTRIES, 'country', 'registry-countries'),
+  ...members('packages/shared/src/protocol/countries.ts', ['registry:BOARD_COUNTRIES.*'], COUNTRIES, 'country', 'registry-countries'),
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
   // The text-free tier table under ACH (#1409, shared with the server): same ids, same case.
   ...members('src/data/achievement-tiers.ts', ['registry:ACH_TIERS.*'], ACHIEVEMENTS, 'achievement tier', 'registry-achievements'),

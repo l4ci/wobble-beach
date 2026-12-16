@@ -1,9 +1,10 @@
+import { BOARD_COUNTRIES } from '@wobble/shared/protocol';
 import { getLang, t, type TextKey } from '../i18n';
 import { deCountries } from '../i18n/lang/de/countries';
 import { enCountries } from '../i18n/lang/en/countries';
 
-/** Country list in display order: code (stored, language-independent). The name lives in the dictionary (`country.<Code>`), the flag is a drawing (`flag:<Code>`). `XX` is the neutral flag. */
-export const COUNTRY_CODES = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'] as const;
+/** Country list in display order: code (stored, language-independent). The name lives in the dictionary (`country.<Code>`), the flag is a drawing (`flag:<Code>`). `XX` is the neutral flag. The shared board list, so every code the client offers is one the board takes. */
+export const COUNTRY_CODES = BOARD_COUNTRIES;
 export type CountryCode = typeof COUNTRY_CODES[number];
 
 /** Only for reading old saves: there the flag is an emoji, alone or before the name. Never show it. */

@@ -6,6 +6,7 @@ import type { Candidate } from './types';
 export const SOURCE_ROOTS = [
   'src/render/icons', 'index.html', 'src/app/boot-error.ts', 'src/input/stick.ts', 'src/ui',
   'src/data', 'src/config/balls.ts', 'src/config/online-view.ts', 'src/config/sky.ts', 'src/profile/input-selection.ts', 'src/storage/replay-codec.ts',
+  'packages/shared/src/protocol/countries.ts',
 ] as const;
 
 function* walk(root: string, path: string): Generator<string> {
