@@ -46,10 +46,8 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     </div>
     <div class="sect" id="m-names">
       <div class="label" data-i18n="menu.setup.players"></div>
-      <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick1"></span></div>
-      <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
-      <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" aria-labelledby="l-name2" maxlength="${PLAYER_NAME_MAX}" autocomplete="off" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button><span class="chips" id="pf-pick2"></span></div>
+      <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button></div>
+      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
     </div>
     <div class="slots" id="m-slots" hidden></div>
     <div class="sect" id="m-input">
@@ -64,8 +62,6 @@ const HTML = `<div id="m-step2" class="cv" hidden>
     </div>
     <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
     <div class="actions">
-      <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
-      <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
       <button class="primary big" id="m-play" aria-describedby="m-input-conflict"></button>
     </div>
     ${closeButton('m-back', 'menu.back')}
@@ -77,7 +73,7 @@ export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
 export interface MatchSetupPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'resumeGame' | 'saveSettings' | 'showProfile' | 'startMatch' | 'toMainMenu'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'saveSettings' | 'showProfile' | 'startMatch'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'blobColor' | 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'tiltDenied' | 'twoHumans'>;
   session: SessionView;
@@ -155,12 +151,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     // Solo: one player row (profile or name)
     const p0 = view.soloProfile;
     $('r-prof1').hidden = !layout.profileChip; $('r-name1').hidden = !layout.nameField;
-    $('r-prof2').hidden = true; $('r-name2').hidden = true;
     $('l-prof1').textContent = t('menu.player'); $('l-name1').textContent = t('menu.player');
     if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>${personIcon()} ${esc(p0.name)} ${flagOf(p0.country)}`;
-    $('pf-edit1').hidden = p0 !== s.profile; $('pf-detach1').hidden = true;
+    $('pf-edit1').hidden = p0 !== s.profile;
     if (document.activeElement !== $('n-name1')) input('n-name1').value = s.playerNames[0];
-    chips($('pf-pick1'), [], null, () => {});
     // Local co-op: two slots side by side
     $('m-slots').hidden = !coop;
     const pool = ownedColors(ctx.session.profile);   // local rows offer only the host profile's colours
@@ -236,17 +230,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv() })) { renderStep2(); return; }
     a.startMatch();
   });
-  $('m-resume').addEventListener('click', () => a.resumeGame());
-  $('m-main').addEventListener('click', () => a.toMainMenu());
-  [1, 2].forEach(i => {
-    $('pf-edit' + i).addEventListener('click', () => a.showProfile('step2'));
-    $('pf-detach' + i).addEventListener('click', () => { s.coopProf[i - 1] = null; s.playerNames[i - 1] = randomName(Math.random); if (i === 2) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); });
-  });
-  [1, 2].forEach(i => {
-    $('n-name' + i).addEventListener('input', e => { s.playerNames[i - 1] = (e.target as HTMLInputElement).value.trim() || s.playerNames[i - 1]; a.saveSettings(); });
-    $('n-name' + i).addEventListener('blur', () => { if (!input('n-name' + i).value.trim()) input('n-name' + i).value = s.playerNames[i - 1]; });
-    $('n-rnd' + i).addEventListener('click', () => { s.playerNames[i - 1] = randomName(Math.random); input('n-name' + i).value = s.playerNames[i - 1]; a.saveSettings(); renderStep2(); });
-  });
+  $('pf-edit1').addEventListener('click', () => a.showProfile('step2'));
+  $('n-name1').addEventListener('input', e => { s.playerNames[0] = (e.target as HTMLInputElement).value.trim() || s.playerNames[0]; a.saveSettings(); });
+  $('n-name1').addEventListener('blur', () => { if (!input('n-name1').value.trim()) input('n-name1').value = s.playerNames[0]; });
+  $('n-rnd1').addEventListener('click', () => { s.playerNames[0] = randomName(Math.random); input('n-name1').value = s.playerNames[0]; a.saveSettings(); renderStep2(); });
 
   applyI18n(el);
   const handle: PreparedScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2, prepare };

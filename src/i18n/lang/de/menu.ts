@@ -106,8 +106,6 @@ export const deMenu = {
   'menu.setup.colors': 'Farben',
   'menu.setup.kickoff': 'ANPFIFF!',
   'menu.setup.resume': 'WEITER',
-  'menu.setup.mainMenu': 'Hauptmenü',
-  'menu.setup.continue': 'Weiter',
   'menu.setup.header': 'MATCH-SETUP',
   'menu.setup.headerPause': 'MATCH-SETUP · PAUSE',
   'menu.setup.lockedHint': 'Regeln lassen sich im laufenden Spiel nicht ändern.',

@@ -107,8 +107,6 @@ export const enMenu = {
   'menu.setup.colors': 'Colors',
   'menu.setup.kickoff': 'KICK OFF!',
   'menu.setup.resume': 'RESUME',
-  'menu.setup.mainMenu': 'Main menu',
-  'menu.setup.continue': 'Resume',
   'menu.setup.header': 'MATCH SETUP',
   'menu.setup.headerPause': 'MATCH SETUP · PAUSED',
   'menu.setup.lockedHint': "Rules can't be changed during a match.",
