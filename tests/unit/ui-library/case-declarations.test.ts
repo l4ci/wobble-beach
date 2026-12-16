@@ -8,7 +8,7 @@ vi.hoisted(() => { (globalThis as { matchMedia?: unknown }).matchMedia = () => (
 vi.mock('virtual:ui-library-scaffold', () => ({ default: '' }));
 
 import { loadCaseCatalog } from '../../../tools/ui-library/case-declarations';
-import { LEDGER_PATH, caseDeclDrift } from '../../../tools/ui-library/reconcile';
+import { LEDGER_PATH } from '../../../tools/ui-library/reconcile';
 
 const directory = 'tools/ui-library/cases';
 const groups = readdirSync(directory).filter(name => name.endsWith('.ts') && !name.endsWith('.decl.ts'));
@@ -19,7 +19,7 @@ describe('case group declarations', () => {
     // Load the manifest from the same module registry as the declarations: after another test's
     // vi.resetModules, a static import would still hold the old graph's state arrays.
     const { cases } = await import('../../../tools/ui-library/manifest');
-    expect(caseDeclDrift(declarations, cases)).toEqual([]);
+    expect(cases.map(c => c.id).sort()).toEqual(declarations.map(c => c.id).sort());
     for (const entry of declarations) expect(cases.find(c => c.id === entry.id)?.states, entry.id).toBe(entry.states);
   });
   it('rejects groups with missing or duplicate order or missing catalogCases', async () => {

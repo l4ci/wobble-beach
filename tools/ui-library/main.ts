@@ -1,9 +1,9 @@
 import './catalog.css';
 import { cases, findCase, assertTracerCases } from './manifest';
 import candidates from 'virtual:ui-library-candidates';
-import { evaluateCoverage, caseDeclDrift } from './reconcile';
+import { evaluateCoverage } from './reconcile';
 import { obligations as sourceObligations } from './obligations';
-import type { CaseDecl, Obligation, FrameMessage, LibraryCase, StateVerification } from './types';
+import type { Obligation, FrameMessage, LibraryCase, StateVerification } from './types';
 import { COMPLETE_LANGS, DEFAULT_LANG, isCompleteLang, LANGUAGES } from '../../src/i18n/registry';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -78,18 +78,16 @@ const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string
   for (const [name, value] of Object.entries(attrs)) item.setAttribute(name, value);
   parent.append(item); return item;
 };
-const declarations = Object.values(import.meta.glob<{ caseDecls: readonly CaseDecl[]; obligations?: readonly Obligation[] }>('./cases/*.decl.ts', { eager: true }));
-const caseDecls = declarations.flatMap(group => group.caseDecls);
+const declarations = Object.values(import.meta.glob<{ obligations?: readonly Obligation[] }>('./cases/*.decl.ts', { eager: true }));
 const obligations = [...sourceObligations, ...declarations.flatMap(group => group.obligations ?? [])];
 function coverage(): void {
   const declared = cases.map(item => ({ id: item.id, states: item.states }));
-  const drift = caseDeclDrift(caseDecls, declared);
   // Runtime evidence is per visit: only cases rendered here count as rendered, only fully passing ones as verified.
   const report = evaluateCoverage({ candidates, obligations, cases: declared, rendered, verified });
-  const total = report.gaps.length + drift.length;
+  const total = report.gaps.length;
   const { counts } = report;
   const summary = element('coverage-summary');
-  for (const [name, value] of Object.entries({ ...counts, gaps: total, drift: drift.length })) summary.dataset[name] = String(value);
+  for (const [name, value] of Object.entries({ ...counts, gaps: total })) summary.dataset[name] = String(value);
   summary.textContent = `Strict coverage: ${total ? 'failing' : 'passing'} · discovered ${counts.discovered} source candidates · declared ${counts.declared} mapped (case + states exist) · rendered ${counts.rendered} in this visit · behavior verified ${counts.verified} in this visit · ${total} open gaps.`;
   element('coverage').textContent = `Open: ${total} source candidates, states or runtime proofs for this visit. Declared is not rendered, and rendered is not behavior verified; a case with several state frames counts as rendered when every frame rendered and as verified when every state passed. Counts are per source occurrence, never per file; no owner is claimed complete. Not yet done: the parity run against the running game, the maintainer consistency review across screens, and the library-first rule for new UI.`;
   const list = element('coverage-gaps'); list.replaceChildren();
@@ -98,7 +96,6 @@ function coverage(): void {
     const link = document.createElement('a'); link.href = `/${gapItem.key.split('#')[0]}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = gapItem.key;
     item.prepend(link);
   }
-  for (const line of drift) addItem(list, line, { 'data-kind': 'case-drift', 'data-key': 'cases/*.decl.ts' });
 }
 /** Specimen cells are narrow by default; compositions keep the desktop viewport. A cell is resized to its content once it rendered. */
 function frameSize(): [string, string] {

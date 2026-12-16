@@ -1,4 +1,4 @@
-import type { CaseDecl, CoverageInput, CoverageReport, Gap, LibraryCase, Obligation } from './types';
+import type { CoverageInput, CoverageReport, Gap, LibraryCase, Obligation } from './types';
 
 const BLANKET = /^(default|covered|n\/?a|todo|tbd|none)\b|covered elsewhere|default[- ]covered/i;
 const MIN_REASON = 20;
@@ -36,18 +36,6 @@ export function evaluateCoverage(input: CoverageInput): CoverageReport {
   }
   for (const c of input.candidates) if (!mapped.has(c.key)) gap('unmapped-candidate', c.key, `${c.kind} ${c.label} has no family occurrence mapping.`);
   return { gaps, counts };
-}
-
-/** Declared-case parity between the Node-readable mirror and the browser manifest; empty = in sync. */
-export function caseDeclDrift(mirror: readonly CaseDecl[], actual: readonly CaseDecl[]): string[] {
-  const out: string[] = [];
-  const a = new Map(actual.map(c => [c.id, c.states.join('|')]));
-  for (const c of mirror) {
-    if (!a.has(c.id)) out.push(`mirror case ${c.id} is not in the manifest`);
-    else if (a.get(c.id) !== c.states.join('|')) out.push(`mirror states of ${c.id} differ from the manifest`);
-  }
-  for (const id of a.keys()) if (!mirror.some(c => c.id === id)) out.push(`manifest case ${id} is missing from the mirror`);
-  return out;
 }
 
 /** The classification ledger, one `<id> <class>` line per case; `#` lines are comments. */
