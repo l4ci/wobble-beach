@@ -49,6 +49,19 @@ test('openCase names an aborted module request of a direct frame', async ({ page
   await expect(openCase(page, 'replays-long', { frame: true })).rejects.toThrow(/src\/render\/background\.ts net::ERR_FAILED/);
 });
 
+// #2535: a host suspend cancels every in-flight request once (net::ERR_NETWORK_IO_SUSPENDED); one reload boots the case.
+test('openCase boots a direct frame after one aborted module request', async ({ page }) => {
+  await page.route('**/src/render/background.ts', route => route.abort(), { times: 1 });
+  await openCase(page, 'replays-long', { frame: true });
+  expect(await page.evaluate(() => (Reflect.get(window, '__caseBoot') as { type: string }).type)).toBe('rendered');
+});
+
+test('openCase boots the preview frame after one aborted module request', async ({ page }) => {
+  await page.route('**/src/render/background.ts', route => route.abort(), { times: 1 });
+  await openCase(page, 'replays-long');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+});
+
 test('the dev server logs failed requests into the kept output folder', async ({ request }, testInfo) => {
   // The catalog origin refuses service routes (tools/ui-library/vite.config.ts), so this request always fails.
   const refused = `/api/log-check-${testInfo.testId}`;
