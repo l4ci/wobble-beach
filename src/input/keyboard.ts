@@ -1,3 +1,4 @@
+import { buttonAim } from './button-aim';
 import { usesKeys } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 import type { KeyBindings } from '../config/bindings';
@@ -28,10 +29,8 @@ export function attachKeyboard(core: InputCore): void {
     const inp = sourceInputs(core, set)[i], b = keys(set);
     for (const k of ['left', 'right', 'jump'] as const) inp[k] = open[set] < 0 && [...held[set]].some(code => moveOf(b, code) === k);
     if (open[set] >= 0 && core.reactions) {
-      const has = (code: string | null) => code !== null && held[set].has(code) ? 1 : 0;
-      const x = has(b.aimRight) - has(b.aimLeft), y = has(b.aimDown) - has(b.aimUp);
-      // Left or right alone points at the seam between two slots: no aim.
-      core.reactions[open[set]].aim = y === 0 ? { x: 0, y: 0 } : { x: x * Math.SQRT1_2, y: y * (x === 0 ? 1 : Math.SQRT1_2) };
+      const has = (code: string | null) => code !== null && held[set].has(code);
+      core.reactions[open[set]].aim = buttonAim({ up: has(b.aimUp), down: has(b.aimDown), left: has(b.aimLeft), right: has(b.aimRight) });
     }
   }
   function release(set: KeySet): void {

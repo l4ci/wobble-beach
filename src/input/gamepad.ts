@@ -1,3 +1,4 @@
+import { buttonAim } from './button-aim';
 import { usesSource } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type ReactionIntents, type SourceInputs } from './types';
 import { isMatchRunning } from '../sim/phase-class';
@@ -169,8 +170,9 @@ export function createGamepad(
         if (react && (host.reactionsOn?.() ?? true) && pressed(b.trigger)) {
           // Menu open: stick or D-pad aim, the wobble gets neutral input.
           if (!padHeld[i]) { padHeld[i] = true; openReaction(react); }
-          const dx = (pressed(b.aimRight) ? 1 : 0) - (pressed(b.aimLeft) ? 1 : 0), dy = (pressed(b.aimDown) ? 1 : 0) - (pressed(b.aimUp) ? 1 : 0);
-          react.aim.x = dx || dy ? dx : p.axes[0] ?? 0; react.aim.y = dx || dy ? dy : p.axes[1] ?? 0;
+          const dpad = { up: pressed(b.aimUp), down: pressed(b.aimDown), left: pressed(b.aimLeft), right: pressed(b.aimRight) };
+          const aim = dpad.up !== dpad.down || dpad.left !== dpad.right ? buttonAim(dpad) : { x: p.axes[0] ?? 0, y: p.axes[1] ?? 0 };
+          react.aim.x = aim.x; react.aim.y = aim.y;
           inp.axis = 0; inp.jump = false; inp.jumpPressed = false;
           continue;
         }
