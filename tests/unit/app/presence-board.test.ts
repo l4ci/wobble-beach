@@ -27,7 +27,7 @@ function rig() {
   const data = new Map<string, string>();
   const presenceDeps: PresenceDeps = {
     api, signedIn: () => true, visible: () => true, published: () => board.published(),
-    friends: { setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) },
+    friends: { setOwnPresence: vi.fn(), setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) },
     open: () => ({ send: m => { sent.push(m); }, onOpen: cb => { opens.push(cb); }, onMessage: () => {}, onClose: () => {}, close: () => {} }) satisfies PresenceSocket,
     setTimeout: () => 0, clearTimeout: () => {}, random: () => 1, now: () => 0,
     kv: { get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); } },

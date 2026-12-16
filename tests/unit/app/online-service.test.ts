@@ -1353,6 +1353,14 @@ describe('the injected timer port (#2200)', () => {
 });
 
 describe('accepted friend challenge', () => {
+  it.each(['host', 'guest'] as const)('T3 marks a reserved %s private, then clears the flag for an ordinary room', role => {
+    const t = setup();
+    t.svc.challenge({ role, code: 'ABCD', seat: 'private-seat' });
+    expect(t.app.session.online.conn).toMatchObject({ privateRoom: true });
+    t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+    expect(t.app.session.online.conn).toMatchObject({ privateRoom: false });
+  });
+
   it('keeps accepted custom rules through async loading, ticket issue/join and both match starts', async () => {
     const rules: RuleInputs = { mode: 'bot', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
     const expected = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };

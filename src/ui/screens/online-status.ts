@@ -122,23 +122,24 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
       };
     }
     case 'waiting':
+      if (conn.privateRoom) return { ...base, title: t('online.status.waiting') };
       if (conn.quick) {
         const alt = conn.alternatives;
         return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', code: alt && conn.code ? conn.code : null, canShare: alt && !!conn.code, canBot: alt };
       }
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
-      return { ...base, busy: true, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
+      return { ...base, busy: true, title: t('online.status.connecting'), detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
       return {
         ...base, title: t('online.status.found'),
-        detail: host || conn.quick ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
-        code: host && !conn.quick ? conn.code || null : null,
+        detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
+        code: host && !conn.quick && !conn.privateRoom ? conn.code || null : null,
         players: v.cosmetics.map(c => {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
           return { name: c.name, color: c.color, label: participantLabel(p, { showLevel }), spoken: accessibleParticipantLabel(p, { showLevel }) };
         }),
-        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
+        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick && !conn.privateRoom,
       };
     default:
       return base;

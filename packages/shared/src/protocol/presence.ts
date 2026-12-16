@@ -9,6 +9,9 @@ import { isPublicId } from './profile';
 export type PresenceState = 'offline' | 'online' | 'match';
 export const isPresenceState: Check<PresenceState> = lit('offline', 'online', 'match');
 
+/** Authenticated account's aggregate before its visibility switch; only its own sockets receive it. */
+export interface OwnPresence { state: PresenceState; showStatus: boolean }
+
 /** The server pings every presence socket this often; a socket that missed one ping is dropped. */
 export const PRESENCE_PING_MS = 10_000;
 /** Most presence sockets (tabs) one account may hold open; one more closes with `too-many`. */
@@ -55,6 +58,7 @@ export type PresenceEvent = 'request' | 'friends-changed';
  * client), or a friends event after which the client reads its friends list again.
  */
 export type PresenceServerMsg = ChallengeServerMsg
+  | ({ t: 'self-state' } & OwnPresence)
   | { t: 'friend-state'; publicId: string; state: PresenceState }
   | { t: 'request' }
   | { t: 'friends-changed' };
@@ -64,6 +68,7 @@ const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 
   'challenge-accepted': variant({ id: wireId, code: pattern(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/), role: lit('host', 'guest'), seat: wireId }),
   'challenge-ended': variant({ id: wireId, reason: lit('declined', 'no-answer', 'offline', 'busy', 'cancelled', 'unavailable') }),
   'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),
+  'self-state': variant({ state: isPresenceState, showStatus: bool }),
   'friend-state': variant({ publicId: isPublicId, state: isPresenceState }),
   request: variant({}),
   'friends-changed': variant({}),

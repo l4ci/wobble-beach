@@ -27,7 +27,7 @@ const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'v
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 /** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
 const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };
-const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -116,6 +116,12 @@ const statusCases: LibraryCase[] = [
     ])),
   status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
      [
+      ...([
+        ['private-waiting', 'waiting', 'host', 'online.status.waiting'],
+        ['private-connecting', 'connecting', 'guest', 'online.status.connecting'],
+        ['private-found', 'found', 'host', 'online.status.found'],
+        ['private-found-guest', 'found', 'guest', 'online.status.found'],
+      ] as const).map(([state, phase, role, title]) => ({ state, selector: '#os-title', text: key(title), absent: '#os-code:not([hidden]), #os-url:not([hidden]), #os-share:not([hidden]), #os-start:not([hidden])', act: setConn({ phase, role, code: CODE, privateRoom: true }, FOUND_RULES) })),
       { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: () => setConn({ phase: 'waiting', quick: true, role: 'host', searchSince: performance.now() - 65000 })() },
       { state: 'quick-searching', selector: '#os-detail', text: '1:05' },
       { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },

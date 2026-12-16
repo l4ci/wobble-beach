@@ -29,7 +29,7 @@ export interface PresenceConnection {
 
 export interface PresenceOptions {
   now(): number;
-  rooms?: Pick<Rooms, 'reserveChallenge'>;
+  rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
   graceMs?: number;
   changesPerMinute?: number;
 }
@@ -98,6 +98,10 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
   };
   const visible = (e: Entry): PresenceState => e.showStatus ? raw(e) : 'offline';
   const sendTo = (accountId: string, msg: PresenceServerMsg): void => { for (const c of entries.get(accountId)?.conns.keys() ?? []) c.send(msg); };
+  /** Own account status reaches all its sockets, including hidden status and aggregate match changes. */
+  const publishOwn = (e: Entry, state: PresenceState = raw(e)): void => {
+    for (const c of e.conns.keys()) c.send({ t: 'self-state', state, showStatus: e.showStatus });
+  };
   /** Sends the account's state to its connected friends when it differs from what they were last sent. */
   const publish = (e: Entry, state: PresenceState = visible(e)): void => {
     if (state === e.shown) return;
@@ -109,7 +113,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
 
   const challenges = createChallenges({
     now, newId: () => randomBytes(16).toString('base64url'),
-    rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }) },
+    rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }), hasChallengeReservation: () => false },
     account: publicId => byPublic.get(publicId),
     peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()] } : undefined; },
     eligible: (a, b) => {
@@ -136,6 +140,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       e.showStatus = account.showStatus;
       e.closedAt = null;
       e.conns.set(conn, 'online');
+      publishOwn(e);
       for (const f of e.friends) {
         const s = stateOf(f), other = entries.get(f);
         if (s !== 'offline' && other) conn.send({ t: 'friend-state', publicId: other.publicId, state: s });
@@ -149,6 +154,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       if (e.conns.size === 1) { e.held = e.conns.get(conn)!; e.closedAt = at; }
       e.conns.delete(conn);
       challenges.invalidate(accountId, 'offline', conn);
+      publishOwn(e);
       publish(e);
     },
     report(accountId, conn, state) {
@@ -157,6 +163,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       if (!changes.take(accountId, 0)) return false;
       e.conns.set(conn, state);
       if (state === 'match') { challenges.enterMatch(accountId); challenges.invalidate(accountId, 'busy'); }
+      publishOwn(e);
       publish(e);
       return true;
     },
@@ -165,6 +172,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       if (!e) return;
       e.showStatus = show;
       if (!show) challenges.invalidate(accountId, 'unavailable');
+      publishOwn(e);
       publish(e);
     },
     setFriends(accountId, friends) {
@@ -203,6 +211,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
       challenges.invalidate(accountId, 'offline');
       const e = entries.get(accountId);
       if (e) {
+        publishOwn(e, 'offline');
         publish(e, 'offline');
         entries.delete(accountId);
         if (byPublic.get(e.publicId) === accountId) byPublic.delete(e.publicId);

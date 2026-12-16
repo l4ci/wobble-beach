@@ -19,6 +19,49 @@ function setup(answer: (s: SentRequest) => AccountReply | Promise<AccountReply> 
 }
 
 describe('2327 friends presence', () => {
+  it('publishes own aggregate changes once without a read and clears them even without friend states', () => {
+    const s = setup();
+    const snapshot = { state: 'match' as const, showStatus: false };
+    s.svc.setOwnPresence(snapshot);
+    snapshot.showStatus = true;
+    expect(s.svc.view().ownPresence).toEqual({ state: 'match', showStatus: false });
+    s.svc.setOwnPresence({ state: 'match', showStatus: false });
+    expect(s.changed).toHaveBeenCalledTimes(1);
+    expect(s.sent).toEqual([]);
+    s.svc.clearPresence();
+    expect(s.svc.view().ownPresence).toBeUndefined();
+    expect(s.changed).toHaveBeenCalledTimes(2);
+    s.svc.setOwnPresence({ state: 'online', showStatus: true });
+    s.svc.connect();
+    expect(s.svc.view().ownPresence).toBeUndefined();
+  });
+
+  it('overlays the socket visibility setting when an older HTTP read finishes after it', async () => {
+    let release!: (r: AccountReply) => void;
+    const s = setup(() => new Promise<AccountReply>(resolve => { release = resolve; }));
+    const read = s.svc.refresh();
+    s.svc.setOwnPresence({ state: 'match', showStatus: false });
+    release(reply(200, { ...REPLY, showStatus: true })); await read;
+    expect(s.svc.view().reply?.showStatus).toBe(false);
+    expect(s.svc.view().ownPresence).toEqual({ state: 'match', showStatus: false });
+    s.svc.setOwnPresence({ state: 'online', showStatus: true });
+    const next = s.svc.refresh();
+    release(reply(200, { ...REPLY, showStatus: false })); await next;
+    expect(s.svc.view().reply?.showStatus).toBe(true);
+    expect(s.sent).toHaveLength(2);
+    s.svc.setOwnPresence(undefined);
+    expect(s.svc.view().ownPresence).toBeUndefined();
+    expect(s.svc.view().reply?.showStatus).toBe(false);
+  });
+
+  it('keeps own aggregate absent with an older server and hides it when signed out', async () => {
+    const s = setup(); await s.svc.refresh();
+    expect(s.svc.view()).not.toHaveProperty('ownPresence');
+    s.svc.setOwnPresence({ state: 'online', showStatus: true });
+    s.signOut();
+    expect(s.svc.view()).not.toHaveProperty('ownPresence');
+  });
+
   it('counts friends online or in a match, keeps no offline entry and clears on an identity change', async () => {
     const s = setup();
     await s.svc.refresh();

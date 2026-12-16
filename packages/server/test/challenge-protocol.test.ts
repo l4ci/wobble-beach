@@ -4,6 +4,26 @@ import { PRESENCE_CHANGES_PER_MINUTE, PRESENCE_GRACE_MS, PRESENCE_PASS_TTL_MS } 
 import { PRESENCE_CONNECTS_PER_MINUTE_PER_IP, PRESENCE_HELLO_MS, PRESENCE_MAX_BUFFERED_BYTES, PRESENCE_MESSAGES_PER_MINUTE, PRESENCE_PASSES_PER_HOUR, PRESENCE_PASSES_PER_MINUTE, PRESENCE_SETTINGS_PER_HOUR, PRESENCE_SETTINGS_PER_MINUTE, PRESENCE_SWEEP_MS } from '../src/routes/presence';
 
 describe('challenge presence protocol', () => {
+  it('round-trips own account notifications within the unchanged 256-byte cap', () => {
+    const sizes: number[] = [];
+    for (const state of ['offline', 'online', 'match'] as const) for (const showStatus of [false, true]) {
+      const message = { t: 'self-state', state, showStatus };
+      expect(parsePresenceServerMsg(JSON.stringify(message))).toEqual(message);
+      sizes.push(Buffer.byteLength(JSON.stringify(message)));
+      expect(parsePresenceClientMsg(JSON.stringify(message))).toBeNull();
+    }
+    expect(Math.max(...sizes)).toBe(55);
+    expect(PRESENCE_MAX_BYTES).toBe(256);
+    for (const invalid of [
+      { t: 'self-state', state: 'busy', showStatus: true },
+      { t: 'self-state', state: 'online', showStatus: 'true' },
+      { t: 'self-state', state: 'online' },
+      { t: 'self-state', showStatus: false },
+    ]) expect(parsePresenceServerMsg(JSON.stringify(invalid))).toBeNull();
+    // Legacy transports ignore parse-null messages; a future unknown reply remains non-dispatchable.
+    expect(parsePresenceServerMsg(JSON.stringify({ t: 'future-self-state' }))).toBeNull();
+  });
+
   it('parses a compact rule selection on a challenge send', () => {
     const message = { t: 'challenge-send', publicId: 'p'.repeat(22), rules: '1020102000200000000' };
     expect(parsePresenceClientMsg(JSON.stringify(message))).toEqual(message);

@@ -25,6 +25,90 @@ function setup() {
 const member = (): Member => ({ send() {} });
 
 describe('friend challenges', () => {
+  it('holds a declined receiver busy for 20000ms across challengers without charging their send budget', () => {
+    const w = setup(); w.send();
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
+    w.send('c', 'b');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.at(19_999); w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.at(20_000); w.send();
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(2);
+  });
+
+  it('does not let match reports cycle an unclaimed reservation for either account', () => {
+    const w = setup(); w.send();
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    for (const id of ['a', 'b']) {
+      w.presence.report(id, w.tabs[id]!, 'match');
+      w.presence.report(id, w.tabs[id]!, 'online');
+    }
+    w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.send('c', 'b');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    expect(w.rooms.size).toBe(1);
+  });
+
+  it('a declined receiver can still initiate five challenges during their incoming cooldown', () => {
+    const w = setup(); w.send();
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
+    for (let i = 0; i < 5; i++) {
+      w.send('b', 'a');
+      const p = w.messages('b').at(-1);
+      expect(p?.t).toBe('challenge-pending');
+      if (p?.t !== 'challenge-pending') throw new Error('receiver send budget was charged');
+      w.action('b', { t: 'challenge-cancel', id: p.id });
+    }
+    expect(w.messages('b').filter(m => m.t === 'challenge-pending')).toHaveLength(5);
+  });
+
+  it('late authoritative sends recheck a receiver cooldown established while reads were pending', () => {
+    const w = setup();
+    const late = w.presence.prepareChallenge('c', w.tabs.c!, { t: 'challenge-send', publicId: 'b'.repeat(22) });
+    expect(late).not.toBeNull();
+    w.send(); w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
+    late!.complete(true);
+    expect(w.messages('c')).toEqual([{ t: 'challenge-error', reason: 'busy' }]);
+    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(1);
+  });
+
+  it('an account reservation acquired during acceptance reads wins before room creation', () => {
+    const w = setup(); w.send();
+    const check = w.presence.prepareChallenge('b', w.tabs.b!, { t: 'challenge-answer', id: w.offer().id, accept: true });
+    expect(w.rooms.reserveChallenge(['a', 'c'])).not.toHaveProperty('error');
+    check!.complete(true);
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-ended', id: w.offer().id, reason: 'busy' });
+    expect(w.rooms.size).toBe(1);
+    expect(w.messages('a').some(m => m.t === 'challenge-accepted')).toBe(false);
+  });
+
+  it.each([true, false])('the first completed accept/cancel decision wins (cancel first: %s)', cancelFirst => {
+    const w = setup(); w.send(); const id = w.offer().id;
+    const check = w.presence.prepareChallenge('b', w.tabs.b!, { t: 'challenge-answer', id, accept: true });
+    if (cancelFirst) w.action('a', { t: 'challenge-cancel', id });
+    check!.complete(true);
+    if (!cancelFirst) w.action('a', { t: 'challenge-cancel', id });
+    check!.complete(true);
+    expect(w.rooms.size).toBe(cancelFirst ? 0 : 1);
+    for (const key of ['a', 'b']) {
+      const results = w.messages(key).filter(m => m.t === 'challenge-ended' || m.t === 'challenge-accepted');
+      expect(results).toHaveLength(1);
+      expect(results[0]?.t).toBe(cancelFirst ? 'challenge-ended' : 'challenge-accepted');
+      if (cancelFirst) expect(results[0]).toMatchObject({ reason: 'cancelled' });
+    }
+  });
+
+  it('reservation expiry releases a pair despite repeated presence match reports', () => {
+    const w = setup(); w.send(); w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    for (const id of ['a', 'b']) { w.presence.report(id, w.tabs[id]!, 'match'); w.presence.report(id, w.tabs[id]!, 'online'); }
+    w.at(59_999); w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.at(60_000); w.send();
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
+  });
+
   it('omits encoded default Standard rules from offers for a T1 receiver', () => {
     const w = setup();
     const rules = encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 });

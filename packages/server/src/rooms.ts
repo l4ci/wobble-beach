@@ -40,7 +40,9 @@ export type RankedResult = { code: string; role: SignalRole; waiting: boolean; s
 
 export interface Rooms {
   /** Unlisted, unranked pair. Each initial secret claims its role once in either arrival order. */
-  reserveChallenge(): { code: string; hostSeat: string; guestSeat: string } | { error: 'bad-request' };
+  reserveChallenge(accounts: readonly [string, string]): { code: string; hostSeat: string; guestSeat: string } | { error: 'bad-request' | 'busy' };
+  /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
+  hasChallengeReservation(account: string): boolean;
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
   create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist): CreateResult;
   /**
@@ -82,7 +84,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { challenge?: { until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 const challengeToken = (): string => randomBytes(24).toString('base64url');
@@ -155,12 +157,16 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   }
 
   const self: Rooms = {
-    reserveChallenge() {
+    hasChallengeReservation(account) {
+      return [...rooms.values()].some(room => room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length > 0 && room.challenge.accounts.includes(account));
+    },
+    reserveChallenge(accounts) {
       self.sweep();
+      if (accounts.some(account => self.hasChallengeReservation(account))) return { error: 'busy' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       const hostSeat = challengeToken(), guestSeat = challengeToken();
-      rooms.set(code, { host: null, guest: null, lastActivity: now(), seats: { host: challengeToken(), guest: challengeToken() }, challenge: { until: now() + CHALLENGE_RESERVATION_MS, initial: { host: hostSeat, guest: guestSeat } } });
+      rooms.set(code, { host: null, guest: null, lastActivity: now(), seats: { host: challengeToken(), guest: challengeToken() }, challenge: { accounts: [...accounts], until: now() + CHALLENGE_RESERVATION_MS, initial: { host: hostSeat, guest: guestSeat } } });
       return { code, hostSeat, guestSeat };
     },
     create(member, card, turnUser, playlist) {

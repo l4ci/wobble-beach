@@ -9,11 +9,59 @@ const member = (): Member & { got: ServerMsg[] } => {
 function setup() {
   let time = 0;
   const rooms = createRooms({ now: () => time, idleMs: 1_000 });
-  const reserve = () => { const r = rooms.reserveChallenge(); if ('error' in r) throw new Error(r.error); return r; };
+  const reserve = (accounts: readonly [string, string] = ['a', 'b']) => { const r = rooms.reserveChallenge(accounts); if ('error' in r) throw new Error(r.error); return r; };
   return { rooms, reserve, at: (at: number) => { time = at; } };
 }
 
 describe('protected challenge rooms', () => {
+  it('caps each account at one unclaimed reservation even in another pair or role', () => {
+    const w = setup(); w.reserve();
+    for (const accounts of [['a', 'c'], ['c', 'a'], ['b', 'c'], ['c', 'b']] as const) expect(w.rooms.reserveChallenge(accounts)).toEqual({ error: 'busy' });
+    expect(w.rooms.size).toBe(1);
+    expect(w.rooms.reserveChallenge(['c', 'd'])).not.toHaveProperty('error');
+    expect(w.rooms.size).toBe(2);
+  });
+
+  it.each(['host', 'guest'] as const)('releases the account cap after both initial claims with %s arriving first, retaining the completed room', first => {
+    const w = setup(), r = w.reserve(), host = member(), guest = member();
+    expect(w.rooms.hasChallengeReservation('a')).toBe(true);
+    expect(w.rooms.hasChallengeReservation('b')).toBe(true);
+    expect(w.rooms.hasChallengeReservation('c')).toBe(false);
+    const order = first === 'host' ? [[host, r.hostSeat], [guest, r.guestSeat]] as const : [[guest, r.guestSeat], [host, r.hostSeat]] as const;
+    w.rooms.join(r.code, order[0][0], order[0][1]);
+    expect(w.rooms.hasChallengeReservation('a')).toBe(true);
+    expect(w.rooms.reserveChallenge(['a', 'c'])).toEqual({ error: 'busy' });
+    w.rooms.join(r.code, order[1][0], order[1][1]);
+    w.rooms.relay(host, { kind: 'offer', sdp: 'paired' });
+    w.rooms.setMatch(host, true); w.rooms.setMatch(host, false);
+    expect(w.rooms.hasChallengeReservation('a')).toBe(false);
+    expect(w.rooms.hasChallengeReservation('b')).toBe(false);
+    expect(w.rooms.reserveChallenge(['a', 'b'])).not.toHaveProperty('error');
+    expect(w.rooms.size).toBe(2);
+    expect(w.rooms.has(host)).toBe(true);
+    expect(w.rooms.has(guest)).toBe(true);
+  });
+
+  it('releases expired unclaimed caps exactly at 60000ms without needing a timer sweep', () => {
+    const w = setup(); w.reserve();
+    w.at(59_999);
+    expect(w.rooms.hasChallengeReservation('a')).toBe(true);
+    expect(w.rooms.reserveChallenge(['a', 'c'])).toEqual({ error: 'busy' });
+    w.at(60_000);
+    expect(w.rooms.hasChallengeReservation('a')).toBe(false);
+    expect(w.rooms.reserveChallenge(['a', 'c'])).not.toHaveProperty('error');
+    expect(w.rooms.size).toBe(1);
+  });
+
+  it('room cleanup does not leave an account cap behind', () => {
+    const w = setup(), r = w.reserve(), host = member(), guest = member();
+    w.rooms.join(r.code, host, r.hostSeat); w.rooms.join(r.code, guest, r.guestSeat);
+    w.rooms.leave(host); w.rooms.leave(guest);
+    expect(w.rooms.size).toBe(0);
+    expect(w.rooms.hasChallengeReservation('a')).toBe(false);
+    expect(w.rooms.reserveChallenge(['a', 'b'])).not.toHaveProperty('error');
+  });
+
   it.each(['host', 'guest'] as const)('claims %s first, rotates initial tokens and relays like an ordinary unranked room', first => {
     const w = setup(), r = w.reserve(), host = member(), guest = member();
     const order = first === 'host' ? [host, guest] : [guest, host];

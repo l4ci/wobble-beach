@@ -2,12 +2,15 @@ import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT
 import type { PresenceConnection } from './presence';
 import type { Rooms } from './rooms';
 
+/** An explicit decline gives the receiver a short pause from new incoming challenges. */
+export const CHALLENGE_DECLINE_COOLDOWN_MS = 20_000;
+
 type Reason = Extract<ChallengeServerMsg, { t: 'challenge-ended' }>['reason'];
 export interface ChallengePeer { publicId: string; connections: readonly PresenceConnection[] }
 export interface ChallengesOptions {
   now(): number;
   newId(): string;
-  rooms: Pick<Rooms, 'reserveChallenge'>;
+  rooms: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
   peer(account: string): ChallengePeer | undefined;
   account(publicId: string): string | undefined;
   eligible(a: string, b: string): Reason | undefined;
@@ -21,6 +24,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   const pending = new Map<string, Pending>();
   const occupied = new Map<string, number>();
   const sends = new Map<string, number[]>();
+  const declinedUntil = new Map<string, number>();
   const finish = (p: Pending, reason: Reason): void => {
     if (!pending.delete(p.id)) return;
     const msg: ChallengeServerMsg = { t: 'challenge-ended', id: p.id, reason };
@@ -29,6 +33,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   };
   const sweep = (): void => {
     const t = now();
+    for (const [id, until] of declinedUntil) if (until <= t) declinedUntil.delete(id);
     for (const [id, until] of occupied) if (until <= t) occupied.delete(id);
     for (const p of pending.values()) if (p.expiresAt <= t) finish(p, 'no-answer');
     for (const [id, times] of sends) {
@@ -40,7 +45,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (eligible(id, target)) return 'unavailable';
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
     const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
-    if (occupied.has(id) || occupied.has(target) || active) return 'busy';
+    if (occupied.has(id) || occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(id) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
   const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {
@@ -60,11 +65,11 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (!p) return;
     if (msg.t === 'challenge-cancel') { if (p.from === id && p.sender === conn) finish(p, 'cancelled'); return; }
     if (p.to !== id || !p.receivers.includes(conn)) return;
-    const reason = occupied.has(p.from) || occupied.has(p.to) ? 'busy' : eligible(p.from, p.to);
+    const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to);
     if (reason) { finish(p, reason); return; }
-    if (!msg.accept) { finish(p, 'declined'); return; }
-    const room = rooms.reserveChallenge();
-    if ('error' in room) { finish(p, 'unavailable'); return; }
+    if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
+    const room = rooms.reserveChallenge([p.from, p.to]);
+    if ('error' in room) { finish(p, room.error === 'busy' ? 'busy' : 'unavailable'); return; }
     pending.delete(p.id);
     occupied.set(p.from, now() + CHALLENGE_RESERVATION_MS); occupied.set(p.to, now() + CHALLENGE_RESERVATION_MS);
     p.sender.send({ t: 'challenge-accepted', id: p.id, code: room.code, role: 'host', seat: room.hostSeat });

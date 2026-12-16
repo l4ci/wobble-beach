@@ -7,9 +7,9 @@ const validCode = (raw: string | null): string | null => {
   return CODE.test(code) ? code : null;
 };
 
-/** A live code-room stays visible through the match/rematch; quick seats never appear in the address bar. */
-export function roomCodeForAddress(conn: Pick<OnlineView['conn'], 'phase' | 'quick' | 'code'>): string | null {
-  return conn.quick || conn.phase === 'failed' || conn.phase === 'idle' ? null : validCode(conn.code);
+/** A live code-room stays visible through the match/rematch; quick seats and private reservations never appear in the address bar. */
+export function roomCodeForAddress(conn: Pick<OnlineView['conn'], 'phase' | 'quick' | 'code' | 'privateRoom'>): string | null {
+  return conn.privateRoom || conn.quick || conn.phase === 'failed' || conn.phase === 'idle' ? null : validCode(conn.code);
 }
 
 /** Replace only room identity, leaving coordinator state and unrelated query/fragment intact. */

@@ -33,6 +33,20 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
   ...rest,
 });
 
+describe('T3 private reservation status', () => {
+  it.each(['waiting', 'connecting', 'found'] as const)('never exposes a private code or room controls while %s', phase => {
+    for (const role of ['host', 'guest'] as const) {
+      const privateView = view({ phase, role, code: 'ABCD' });
+      Object.assign(privateView.conn, { privateRoom: true });
+      const model = statusModel(privateView, true);
+      expect(model.code).toBeNull();
+      expect(model.detail).not.toContain('ABCD');
+      if (phase === 'found' && role === 'guest') expect(model.detail).toBe('');
+      expect(model).toMatchObject({ canStart: false, canShare: false, showLink: false });
+    }
+  });
+});
+
 describe('statusModel: Ranked (#1330)', () => {
   const waiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
   it('waits with the elapsed m:ss and offers Quick match only from 30 s, never by itself', () => {

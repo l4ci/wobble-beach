@@ -83,11 +83,11 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   live = { view, ctx, referrals, eligibility, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
 }
 
-const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden'] as const;
+const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'] as const;
 const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => (): void => {
   if (!live) throw new Error('No friends case is mounted');
   live.eligibility.value = state === 'challenge-online';
-  Object.assign(live.view, { status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
+  Object.assign(live.view, { ownPresence: { state: state === 'challenge-own-match' ? 'match' : 'online', showStatus: state !== 'challenge-own-hidden' }, status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
   live.render(); click('#fr-tab-friends');
 };
 
@@ -146,7 +146,7 @@ const friendsCase: LibraryCase = {
     // Presence (#2327): Juno online, Ada in a match, Malik offline; each group by name, each friend with its dot.
     { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(1)', text: key('screens.friends.groupOnline'), act: async () => {
       if (!live) throw new Error('No friends case is mounted');
-      Object.assign(live.view, { status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' } }); live.render();
+      Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' } }); live.render();
       click('#fr-tab-friends');
     } },
     { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(2)', text: key('screens.friends.groupMatch') },
@@ -209,17 +209,17 @@ const rowCase: LibraryCase = {
 /** One canonical menu dialog, with controlled service state; no copied prompt markup. */
 let liveChallenge: { view: ChallengeView; clock: { now: number }; render(): void } | null = null;
 const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.55, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
-const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false, guarded = false) => (): void => {
+const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false, guarded?: 'choosing' | 'sending') => (): void => {
   if (!liveChallenge) throw new Error('No challenge case is mounted');
   // Catalog states are independent snapshots; the explicit incoming trigger exercises a live replacement.
   liveChallenge.clock.now = 0;
   liveChallenge.view.state = 'idle'; liveChallenge.render();
-  if (guarded) { liveChallenge.view.state = 'choosing'; liveChallenge.render(); }
+  if (guarded) { liveChallenge.view.state = guarded; liveChallenge.render(); }
   Object.assign(liveChallenge.view, { state, name: 'Ada', seconds, rules: custom ? { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_CHALLENGE.custom } } : undefined }); liveChallenge.render();
   if (state === 'choosing' && custom) document.querySelectorAll<HTMLButtonElement>('#fc-rule-rules button')[1].click();
 };
-const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?, boolean?][] = [
-  ['incoming-guarded', 'incoming', 20, true, true],
+const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?, ('choosing' | 'sending')?][] = [
+  ['incoming-guarded', 'incoming', 20, true, 'choosing'], ['incoming-crossed-guarded', 'incoming', 20, true, 'sending'],
   ['rules-standard', 'choosing', 0], ['rules-custom', 'choosing', 0, true], ['incoming-custom', 'incoming', 20, true], ['waiting-custom', 'waiting', 20, true],
   ['idle', 'idle', 0], ['sending', 'sending', 20], ['waiting', 'waiting', 20],
   ['incoming-standard', 'incoming', 20], ['incoming-expiring', 'incoming', 2],
