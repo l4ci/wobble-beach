@@ -3,7 +3,7 @@ import { ORIGIN_HOME, type HomeReturn, type ScreenRouter } from '../router';
 import { $, esc } from '../dom';
 import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import type { CareerOpponent } from '../../data/career';
@@ -77,7 +77,7 @@ export function mountCareer(root: HTMLElement, ctx: CareerScreenPorts): ScreenHa
     const p = s.profile, html = careerHtml(p ? s.stats[p.id]?.careerStep ?? 0 : 0, !!p && !!ctx.career);
     // An unchanged list keeps its nodes: a replaced button loses a click in progress (WebKit).
     if (html !== shown) { list.innerHTML = html; shown = html; paintItemThumbs(list, CAREER_LOOK_COLOR, 40); }
-    if (!el.hidden) $('m-title').textContent = t('screens.career.title');
+    if (!el.hidden) setCardTitle(t('screens.career.title'));
   }
   list.addEventListener('click', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-career]')?.dataset.career;

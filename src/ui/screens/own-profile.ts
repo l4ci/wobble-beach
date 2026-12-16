@@ -8,7 +8,7 @@ import type { ReferralUi } from '../contracts/referral';
 import { closeButton } from '../components/close-button';
 import { ownCardModel, profileCard } from '../components/profile-card';
 import { toast } from '../components/toast';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { profileLink } from '../entry-link';
@@ -92,7 +92,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     $('me-invite').hidden = !canInvite();
     const profile = ctx.session.profile;
     if (!profile) return;
-    if (!el.hidden) { const title = $('m-title'), text = t('screens.ownProfile.title'); if (title.textContent !== text) title.textContent = text; }
+    if (!el.hidden) setCardTitle(t('screens.ownProfile.title'));
     const stats = ctx.session.stats[profile.id];
     const listed = onBoard(profile.id);
     const me = listed ? ctx.leaderboard?.view().reply?.me ?? null : null;

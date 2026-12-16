@@ -2,7 +2,7 @@ import type { ScreenRegistry, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { NEWS_DEF } from './defs';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
@@ -71,7 +71,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
     $<HTMLButtonElement>('m-news-prev').disabled = !prev;
     $<HTMLButtonElement>('m-news-next').disabled = !next;
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
-    if (!el.hidden) $('m-title').textContent = t('menu.news.title');
+    if (!el.hidden) setCardTitle(t('menu.news.title'));
   }
   /** Fetches the text of `entry` in the shown language, then runs `then` unless another post was asked for meanwhile. */
   function withText(entry: NewsEntry, then: (text: NewsText) => void): void {
