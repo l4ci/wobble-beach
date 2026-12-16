@@ -61,6 +61,8 @@ export interface AccountGroup {
   matchTickets: TicketClient | null;
   /** The server's economy of the signed-in account (#1346); null without an account API. */
   economy: EconomyService | null;
+  /** The profile the last identity change's economy visit read (#2531); null before one ran. */
+  economyVisited(): string | null;
   achievementRewards?: UiContext['achievementRewards'];
   /** Finished matches whose log the server has not taken yet; null without an account API. */
   resultQueue: ResultQueue | null;
@@ -194,6 +196,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   let achievementRewards: UiContext['achievementRewards'];
   let economy: EconomyService | null = null, resultQueue: ResultQueue | null = null;
   let economyConsumer: IdentityConsumers['economy'];
+  let economyVisited: string | null = null;
   if (requests && matchTickets) {
     const session = () => identity.view.session;
     // The numbers or the connection changed: every screen that shows them or disables a button for them repaints while open.
@@ -232,7 +235,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     h.core.connectServer({ economy: svc, queue });
     // A sign-in, a sign-out or an account switch: the queue of the new account drains and its economy is read. The session
     // resolves after the start's quest activation, so the visit of that activation is sent here (#1549).
-    economyConsumer = () => { void queue.drain(); if (S.profile) void svc.visit(S.profile.id); };
+    economyConsumer = () => { void queue.drain(); economyVisited = S.profile?.id ?? null; if (S.profile) void svc.visit(S.profile.id); };
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => { void queue.drain(); if (S.profile) void svc.refresh(S.profile.id); changed(); });
       window.addEventListener('offline', changed);
@@ -266,7 +269,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */
@@ -285,7 +288,10 @@ async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promi
   await identity.settled();
   account.ready = true; h.mainMenu.render();
   void group.board.sync();
-  // The account is known: results left from an earlier visit go out and the active profile's economy is read.
+  // The account is known: results left from an earlier visit go out. The identity change's visit (`economyConsumer`) read the
+  // active profile's economy after its W01 visit; a second read of the same profile only duplicated it (#2531). The cloud
+  // connect may have made another profile active meanwhile (an incoming collection, bootstrap.ts): that one is read here.
   void group.resultQueue?.drain();
-  if (h.core.host.S.profile) void group.economy?.refresh(h.core.host.S.profile.id);
+  const active = h.core.host.S.profile;
+  if (active && active.id !== group.economyVisited()) void group.economy?.refresh(active.id);
 }

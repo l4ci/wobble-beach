@@ -11,6 +11,8 @@ interface VisitDeps {
   guarded(profileId: string): boolean;
   live(profileId: string): boolean;
   offline(): boolean;
+  /** Inside a refusal's Retry-After window (#2531): the visit waits like an offline one, for the read after the window. */
+  held?(): boolean;
   quests(profileId: string): QuestState | null | undefined;
   stale(quests: QuestState | null | undefined): boolean;
   read(profileId: string): Promise<void>;
@@ -32,7 +34,7 @@ export function createEconomyVisits(deps: VisitDeps) {
   function attemptVisit(profileId: string): Promise<boolean> {
     const accountId = deps.accountId();
     if (accountId === null || !deps.guarded(profileId)) return Promise.resolve(false);
-    if (deps.offline()) { owed.add(profileId); return Promise.resolve(false); }
+    if (deps.offline() || deps.held?.()) { owed.add(profileId); return Promise.resolve(false); }
     const key = dayKey(accountId, profileId), day = days.get(key) ?? { done: false, attempts: 0, next: 0, timer: false };
     const running = visiting.get(key);
     if (running) return running;

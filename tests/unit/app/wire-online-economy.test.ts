@@ -21,7 +21,9 @@ const entry = { gold: 10, xp: 5, owned: [], revision: 1 };
 function seatClosedWith(accounts: Record<string, Record<string, typeof entry>>): ReturnType<typeof vi.fn> {
   const values = new Map<string, string>();
   const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
-  writeEconomyCache(kv, { version: 1, accounts });
+  // An account with no profile is a `live: false` answer; stamped now, so it still counts (#2531).
+  const off = Object.keys(accounts).filter(id => Object.keys(accounts[id]!).length === 0);
+  writeEconomyCache(kv, { version: 1, accounts, ...(off.length ? { offAt: Object.fromEntries(off.map(id => [id, Date.now()])) } : {}) });
   const send = vi.fn(async () => ({ kind: 'error' as const, status: 0 }));
   const economy = createEconomyService({
     kv, api: { send } as never, online: () => true, newRequestId: () => 'r', session: () => session, changed() {}, pending: () => 0,
