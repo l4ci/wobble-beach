@@ -75,6 +75,7 @@ const cases = [
     ['confirmRetryMs', 'AUTH_CONFIRM_RETRY_MS', 120000, 1, 600000],
     ['sessionPerIp', 'AUTH_SESSION_PER_IP', 120, 1, 10000],
     ['sessionPerSession', 'AUTH_SESSION_PER_SESSION', 60, 1, 10000],
+    ['sessionReadsPerSession', 'AUTH_SESSION_READS_PER_SESSION', 360, 1, 10000],
     ['bucketCapacity', 'AUTH_BUCKET_CAPACITY', 10000, 1, 1000000],
     ['mailAddressBucketCapacity', 'AUTH_MAIL_ADDRESS_BUCKET_CAPACITY', 10000, 1, 1000000],
     ['loginCodeAttempts', 'AUTH_LOGIN_CODE_ATTEMPTS', 5, 1, 20],

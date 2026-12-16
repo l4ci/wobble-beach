@@ -8,7 +8,7 @@ export interface AuthPolicy {
   mailNewGlobalPerHour: number; mailNewGlobalPerDay: number;
   /** How long the browser that redeemed a login link may retry it when the response was lost. */
   confirmRetryMs: number;
-  sessionPerIp: number; sessionPerSession: number; bucketCapacity: number;
+  sessionPerIp: number; sessionPerSession: number; sessionReadsPerSession: number; bucketCapacity: number;
   /** Separate capacity for the minute/hour/day mail buckets keyed by address. */
   mailAddressBucketCapacity: number;
   /** Guesses allowed against the sign-in code of one login request; the grant is dead for the code after this many. */
@@ -30,6 +30,7 @@ export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>
     mailNewGlobalPerHour: bounded('AUTH_MAIL_NEW_GLOBAL_PER_HOUR', 500, 1000000), mailNewGlobalPerDay: bounded('AUTH_MAIL_NEW_GLOBAL_PER_DAY', 2000, 10000000),
     confirmRetryMs: bounded('AUTH_CONFIRM_RETRY_MS', 120000, 600000),
     sessionPerIp: bounded('AUTH_SESSION_PER_IP', 120, 10000), sessionPerSession: bounded('AUTH_SESSION_PER_SESSION', 60, 10000),
+    sessionReadsPerSession: bounded('AUTH_SESSION_READS_PER_SESSION', 360, 10000),
     bucketCapacity: bounded('AUTH_BUCKET_CAPACITY', 10000, 1000000),
     mailAddressBucketCapacity: bounded('AUTH_MAIL_ADDRESS_BUCKET_CAPACITY', 10000, 1000000),
     loginCodeAttempts: bounded('AUTH_LOGIN_CODE_ATTEMPTS', 5, 20) };

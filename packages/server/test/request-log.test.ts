@@ -17,7 +17,7 @@ async function fixture() {
   const { store, auth } = memoryWorld();
   const app = await testApp({
     store, newSecret: () => randomBytes(32).toString('base64url'), requestLog: l => lines.push(l),
-    auth: { store: auth, policy: loadAuthPolicy({}), mailer: { async sendLogin(email, link) { mails.push({ email, token: decodeURIComponent(link.split('=')[1]!.split('&')[0]!) }); } } },
+    auth: { store: auth, policy: loadAuthPolicy({ AUTH_SESSION_READS_PER_SESSION: '60' }), mailer: { async sendLogin(email, link) { mails.push({ email, token: decodeURIComponent(link.split('=')[1]!.split('&')[0]!) }); } } },
   });
   const login = async (email: string) => {
     const r = await app.inject({ method: 'POST', url: '/account/login', headers: { origin }, payload: { email }, remoteAddress: IP });

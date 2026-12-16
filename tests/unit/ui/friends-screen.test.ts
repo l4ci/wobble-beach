@@ -3,6 +3,8 @@ import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type Fr
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { t } from '../../../src/i18n';
+import { tabRow } from '../../../src/ui/components/tab-row';
+import type { ReferralView } from '../../../src/ui/contracts/referral';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
@@ -150,5 +152,75 @@ describe('2326 friends screen', () => {
     expect(s.show).not.toHaveBeenCalled();
     expect(s.home.to).toHaveBeenCalledWith('m-step1');
     expect(s.friends.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('2524 the empty Friends tab offers the invite', () => {
+  const LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
+  const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
+  /** A signed-in player with a profile; `offered` false leaves out one condition of the profile's invite gate. */
+  function mount(list: FriendsReply, opts: { referrals?: boolean; progression?: boolean } = {}) {
+    const dom = fakeDom();
+    const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
+    const ctx = {
+      router: { show: (id: string) => { dom.get(id).hidden = false; } }, home: { to: vi.fn() },
+      friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
+      account: { view: { enabled: true, session: { accountId: 'a' } } }, session: { profile: { id: 'p1' } },
+      query: { features: { progression: opts.progression ?? true } },
+      ...(opts.referrals === false ? {} : { referrals }),
+    } as unknown as FriendsPorts;
+    const handle = mountFriends(dom.root, ctx);
+    handle.open();
+    return { ...dom, handle, referrals, ctx: ctx as unknown as { query: { features: { progression: boolean } } } };
+  }
+  const tabTo = (id: 'friends' | 'requests'): void => (vi.mocked(tabRow).mock.calls.at(-1)![3] as (id: string) => void)(id);
+  it('with no friends the tab shows the loaded invite link at once and reads nothing', () => {
+    const s = mount(reply());
+    expect(s.get('fr-invite').hidden).toBe(false);
+    expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
+    expect(s.referrals.refresh).not.toHaveBeenCalled();
+  });
+  it('each appearance asks the service to freshen after the render pass, never to read outright', async () => {
+    const s = mount(reply());
+    expect(s.referrals.freshen).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(s.referrals.freshen).toHaveBeenCalled();
+    for (let i = 0; i < 10; i++) { tabTo('requests'); tabTo('friends'); }
+    await Promise.resolve();
+    expect(s.referrals.refresh).not.toHaveBeenCalled();
+  });
+  it('the gate closing while Copy link has focus moves focus out of the hidden invite', () => {
+    const s = mount(reply());
+    const copy = s.get('fr-ref-copy') as unknown as { closest: (sel: string) => unknown };
+    copy.closest = (sel: string) => sel === '[hidden]' && s.get('fr-invite').hidden ? s.get('fr-invite') : null;
+    const body = s.get('fr-body') as unknown as { contains: (el: unknown) => boolean };
+    body.contains = () => true;
+    (document as unknown as { activeElement: unknown }).activeElement = copy;
+    const back = vi.spyOn(s.get('fr-back'), 'focus');
+    s.ctx.query.features.progression = false;
+    s.handle.render();
+    expect(s.get('fr-invite').hidden).toBe(true);
+    expect(back).toHaveBeenCalled();
+  });
+  it('the hint how to add a friend stays beside it', () => {
+    const s = mount(reply());
+    expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));
+    expect(s.get('fr-invite').hidden).toBe(false);
+  });
+  it('one friend: the list shows as before, no invite', () => {
+    const s = mount(reply({ friends: [f('Ada', A)] }));
+    expect(s.get('fr-invite').hidden).toBe(true);
+    expect(s.referrals.refresh).not.toHaveBeenCalled();
+  });
+  it.each([['no referral service', { referrals: false }], ['progression off', { progression: false }]] as const)('%s: only the empty line', (_, opts) => {
+    const s = mount(reply(), opts);
+    expect(s.get('fr-invite').hidden).toBe(true);
+    expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));
+  });
+  it('the Requests tab stays as it is: no invite there', () => {
+    const s = mount(reply({ incoming: [{ player: p('Bo', B), at: 1 }] }));
+    tabTo('requests');
+    expect(s.get('fr-invite').hidden).toBe(true);
+    expect(s.get('fr-list').innerHTML).toContain('data-act="accept"');
   });
 });

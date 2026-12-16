@@ -1,6 +1,7 @@
 import { configFromRules, type InputLog } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
+import { matchPointSides } from '../sim/rules';
 import { snapshotMatch, restoreMatch, type MatchSnapshot } from '../sim/snapshot';
 import type { MatchConfig } from '../sim/types';
 import type { SimEvent } from '../sim/events';
@@ -78,7 +79,7 @@ export class ReplayPlayer {
     const noop = () => {};
     // Only presentation sinks exist here. Live callbacks cannot be passed to the player.
     const sinks: EffectSinks = { hud: this.hud, faces: this.faces, mode: () => doc.rules.mode, rand: () => 0,
-      nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0],
+      nameOf: i => doc.names[i], blobColor: i => doc.colors[i][0], matchPoint: () => matchPointSides(this.match, this.config!).length > 0,
       hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
       buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop,
       onGameOver: noop, onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };

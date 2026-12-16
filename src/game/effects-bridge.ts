@@ -5,11 +5,14 @@ import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import type { OnlineEvent } from './online-terminal';
 import { pointReasonText } from './hud-text';
-import { clearReason, clearZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
+import { clearReason, clearZoom, queueZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
+import { POINT_PAUSE_TICKS } from '../sim/rules';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
 /** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
 const POINT_FACE_FRAMES = 85;
+/** MATCHPOINT zoom (#2527), in the announcement yellow apart from the white serve and countdown texts. */
+export const matchPointZoom = (): { text: string; color: string } => ({ text: t('hud.matchPoint'), color: '#ffd21f' });
 
 /**
  * Everything `handleSimEvents` may touch. The host (app wiring) supplies the browser-side functions;
@@ -24,6 +27,8 @@ export interface EffectSinks {
   rand(): number;
   blobColor(i: number): string;
   nameOf(i: number): string;
+  /** The post-tick match leaves a side one point from winning the match (#2527, `matchPointSides`). Absent: never. */
+  matchPoint?(): boolean;
   /** Sound per event: audio/ decides pitch, length and waveform. */
   hitSound(idx: Side, smash: boolean, speed?: number): void;
   wallSound(): void;
@@ -82,6 +87,8 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
         showZoom(hud, quip(list, s.rand), s.blobColor(idx));
         showReason(hud, pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf));
+        // #2527: the reason first, MATCHPOINT when the point pause ends (presentation only, the sim timing stays).
+        if (!e.ends && s.matchPoint?.()) { const z = matchPointZoom(); queueZoom(hud, z.text, z.color, POINT_PAUSE_TICKS); }
         break;
       }
       case 'setEnd': {
@@ -94,7 +101,13 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;
-      case 'serveStart': resetFaces(s.faces); showZoom(hud, t('hud.serve'), '#ffffff'); s.serveSound(); break;
+      case 'serveStart': {
+        resetFaces(s.faces);
+        // On a match point MATCHPOINT takes the place of the pre-serve text (#2527).
+        const z = s.matchPoint?.() ? matchPointZoom() : { text: t('hud.serve'), color: '#ffffff' };
+        showZoom(hud, z.text, z.color);
+        s.serveSound(); break;
+      }
       // Bot vs. Bot: the sim restarted the match state (restartMatch); the host does the rest of newGame()
       case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;

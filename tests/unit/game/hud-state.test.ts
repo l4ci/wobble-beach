@@ -5,7 +5,7 @@ const ticks = (h: ReturnType<typeof createHud>, n: number) => { for (let i = 0; 
 
 describe('hud-state', () => {
   it('createHud starts empty', () => {
-    expect(createHud()).toEqual({ message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null });
+    expect(createHud()).toEqual({ message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null, pendingZoom: null });
   });
 
   describe('zoomFx lifecycle', () => {
