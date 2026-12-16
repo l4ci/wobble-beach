@@ -41,7 +41,7 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 const lobby: LibraryCase = {
   ...decl('online-lobby'), title: 'Online lobby · rules and join code', group: 'Screens',
   description: `Create-with-rules and join-by-code cards (Quick-Match, Ranked and the leaderboard live on the Online card of the play screen); custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
-  sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
+  sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online'), { file: 'src/ui/components/rule-controls.ts', symbol: 'ruleControlsHtml / mountRuleControls', selector: '#ol-rules, #ol-speed, #ol-sets, #ol-custom' }], owners: ['m-online'],
    obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [

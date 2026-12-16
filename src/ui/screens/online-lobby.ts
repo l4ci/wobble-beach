@@ -1,27 +1,22 @@
 import { screenDef } from './defs';
-import { ruleLabel } from '../components/rule-icons';
 import type { ScreenRegistry, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
-import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
+import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $ } from '../dom';
-import { renderChipLabel, chips, keepControlFocus } from '../components/chips';
+import { keepControlFocus } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
-import { dropdown } from '../components/dropdown';
 
 const HTML = `<div id="m-online" class="cv" hidden>
     ${closeButton('ol-back', 'menu.back')}
     <div class="olcols">
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
-        <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
-        <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="ol-speed"></span></div>
-        <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span id="ol-sets"></span></div>
-        <div id="ol-custom">${customRuleRowsHtml('olcu-')}</div>
+        ${ruleControlsHtml('ol-', 'olcu-')}
         <button class="btn primary" id="ol-create" data-i18n="online.create.go"></button>
       </div>
       <div class="olcard" id="ol-join-card">
@@ -56,29 +51,13 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const code = $<HTMLInputElement>('ol-code'), join = $<HTMLButtonElement>('ol-join');
   const custom = rules.custom;
 
-  // Keep these controls mounted: rebuilding chips would remove keyboard focus.
-  const modeButtons = [...$('ol-rules').querySelectorAll('button')];
-  modeButtons.forEach((button, i) => button.addEventListener('click', () => {
-    custom.on = i === 1;
-    render();
-  }));
+  const drawRules = mountRuleControls('ol-', 'olcu-', rules, render);
 
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
   function render(): void { keepControlFocus(el, draw); }
   function draw(): void {
     if (!el.hidden) $('m-title').textContent = t('online.title');
-    modeButtons.forEach((button, i) => {
-      const selected = custom.on === (i === 1);
-      renderChipLabel(button, ruleLabel(i === 1 ? 'menu.setup.custom' : 'menu.setup.standard'));
-      button.classList.toggle('on', selected);
-      button.setAttribute('aria-pressed', String(selected));
-    });
-    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; render(); });
-    dropdown($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; render(); }, { ariaLabel: t('menu.setup.sets') });
-    $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
-    const box = $('ol-custom');
-    box.hidden = !custom.on;
-    if (custom.on) renderCustomRuleControls('olcu-', custom, false, render);
+    drawRules();
   }
 
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
