@@ -85,6 +85,12 @@ function service(initial: ChallengeView['state'] = 'incoming') {
 }
 
 describe('2328 friend challenge dialog', () => {
+  it('uses the canonical pill container for selected rules', () => {
+    const d = dom(), s = service(), handle = mountFriendChallenge(d.root, s.port);
+    try { expect(d.q('fc-rules').classList.contains('rule-pills')).toBe(true); }
+    finally { handle.dispose(); }
+  });
+
   it('opens a Standard rules chooser without confirming or sending anything', () => {
     const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
     try {

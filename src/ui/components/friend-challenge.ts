@@ -34,7 +34,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     <div class="ptitle"><h1 id="fc-title"></h1></div>
     <div class="board-body"><p id="fc-message" role="status" aria-live="polite"></p>
       <div id="fc-editor">${ruleControlsHtml('fc-rule-', 'fccu-')}</div>
-      <div id="fc-rules" class="fc-rules"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
+      <div id="fc-rules" class="fc-rules rule-pills"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
     <div class="actions board-foot"><button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
       <button type="button" class="btn" id="fc-decline"></button><button type="button" class="btn" id="fc-cancel"></button>
       <button type="button" class="btn" id="fc-dismiss"></button></div></section>`;

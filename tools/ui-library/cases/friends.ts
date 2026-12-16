@@ -211,6 +211,8 @@ let liveChallenge: { view: ChallengeView; render(): void } | null = null;
 const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.55, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
 const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false) => (): void => {
   if (!liveChallenge) throw new Error('No challenge case is mounted');
+  // Catalog states are independent snapshots; the explicit incoming trigger exercises a live replacement.
+  liveChallenge.view.state = 'idle'; liveChallenge.render();
   Object.assign(liveChallenge.view, { state, name: 'Ada', seconds, rules: custom ? { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_CHALLENGE.custom } } : undefined }); liveChallenge.render();
   if (state === 'choosing' && custom) document.querySelectorAll<HTMLButtonElement>('#fc-rule-rules button')[1].click();
 };
@@ -219,7 +221,7 @@ const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, b
   ['idle', 'idle', 0], ['sending', 'sending', 20], ['waiting', 'waiting', 20],
   ['incoming-standard', 'incoming', 20], ['incoming-expiring', 'incoming', 2],
   ['accepted', 'accepted', 0], ['declined', 'declined', 0], ['no-answer', 'no-answer', 0],
-  ['friend-offline', 'offline', 0], ['friend-busy', 'busy', 0], ['cancelled', 'cancelled', 0],
+  ['friend-offline', 'offline', 0], ['friend-busy', 'busy', 0], ['cancelled', 'cancelled', 0], ['cancelled-custom', 'cancelled', 0, true],
   ['rate-limited', 'rate-limited', 0], ['unavailable', 'unavailable', 0],
 ];
 const challengeCase: LibraryCase = {

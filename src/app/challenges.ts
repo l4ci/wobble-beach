@@ -31,13 +31,14 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
   const available = (): boolean => ready && d.signedIn() && d.visible() && !d.inMatch() && d.friends().reply?.showStatus !== false;
   const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && d.friends().presence?.[who] === 'online';
-  function show(state: ChallengeView['state'], name = view.name, seconds = 0): void {
-    view = { state, name, seconds, ...(rules ? { rules: copyRules(rules) } : {}) };
+  function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
+    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
     d.changed();
   }
   function end(state: ChallengeView['state']): void {
+    const displayRules = state === 'idle' ? null : rules;
     id = null; publicId = null; deadline = 0; cancelPending = false; rules = null;
-    show(state, state === 'idle' ? '' : view.name);
+    show(state, state === 'idle' ? '' : view.name, 0, displayRules);
   }
   function send(message: ChallengeClientMsg): boolean {
     if (ready && d.send(message)) return true;

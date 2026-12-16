@@ -102,7 +102,7 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
 
 
 // Chosen rules use the production editor and summary, in both languages and board widths.
-for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
   test(`2328 chosen challenge rules layout ${state} (${locale} ${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openVerifiedFrame(page, 'friend-challenge', state, 'noon', { locale });
@@ -121,9 +121,11 @@ for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiti
       }
     } else {
       await expect(page.locator('#fc-rules .pill')).toHaveCount(10);
+      await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-radius', '999px');
+      await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-top-style', 'solid');
       await expect(page.locator('#fc-editor')).toBeHidden();
     }
-    await page.screenshot({ path: test.info().outputPath(`challenge-${state}-${locale}-${width}.png`) });
+    await page.screenshot({ path: test.info().outputPath(`challenge-${state}-${locale}-${width}.png`), animations: 'disabled' });
   });
 }
 
@@ -191,7 +193,8 @@ test('2328 chooser replacement keeps delayed gamepad refocus neutral and allows 
   await expect(page.locator('#fc-message')).toBeFocused();
   await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
   await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
-  await page.locator('#fc-accept').focus();
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('down'));
+  await expect(page.locator('#fc-accept')).toBeFocused();
   await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
   await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
 });

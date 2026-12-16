@@ -84,7 +84,7 @@ describe('2328 friend challenge rule choice', () => {
     expect(r.service.canChallenge(ID)).toBe(true);
     r.service.send(ID); r.service.confirm(QUICK_RULES);
     r.service.receive({ t: 'challenge-error', reason });
-    expect(r.service.view()).toEqual({ state: reason, name: 'Ada', seconds: 0 });
+    expect(r.service.view()).toMatchObject({ state: reason, name: 'Ada', seconds: 0, rules: QUICK_RULES });
     expect(r.sent).toHaveLength(1);
   });
   it('remembers cancellation before the server allocates the challenge id', () => {
@@ -150,6 +150,16 @@ describe('2328 friend challenge rule choice', () => {
     r.service.accept();
     r.service.receive({ t: 'challenge-accepted', id: 'offer-2', code: 'ABCD', role: 'guest', seat: 'fake-guest-seat' });
     expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-guest-seat', rules: incoming });
+  });
+
+  it('keeps the selected rules on the cancelled outcome without reusing them for a new draft', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const chosen: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
+    r.service.confirm(chosen); r.pending(); r.service.cancel();
+    r.service.receive({ t: 'challenge-ended', id: 'send-1', reason: 'cancelled' });
+    expect(r.service.view().rules).toEqual(chosen);
+    r.service.dismiss(); r.service.send(ID);
+    expect(r.service.view().rules).toEqual(QUICK_RULES);
   });
 
 });
