@@ -148,6 +148,34 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect(await names(f, ben)).toMatchObject({ incoming: ['ann'] });
     });
 
+    it('2485 deletes a decline when its cooldown ends; open requests stay and the sender may ask again', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid'), dan = await account(f, 'dan');
+      await f.store.friends.send(ann.proof.accountId, ben.id, now(f));
+      expect(await f.store.friends.decline(ben.proof.accountId, ann.id, now(f))).toBe('ok');
+      // An open request older than the cooldown is no decline: it stays.
+      await f.store.friends.send(dan.proof.accountId, ben.id, now(f));
+      f.advance(DAY);
+      await f.store.friends.send(cid.proof.accountId, ben.id, now(f));
+      expect(await f.store.friends.decline(ben.proof.accountId, cid.id, now(f))).toBe('ok');
+      f.advance(FRIEND_DECLINE_COOLDOWN_MS - DAY - 1);
+      // Inside the cooldown nothing goes and the decline still blocks the sender.
+      expect(await f.store.friends.purgeDeclined(now(f))).toBe(0);
+      expect(await f.store.friends.send(ann.proof.accountId, ben.id, now(f))).toBe('cooldown');
+      f.advance(1);
+      // Ann's cooldown ends now: her decline goes, cid's (one day younger) stays.
+      expect(await f.store.friends.purgeDeclined(now(f))).toBe(1);
+      expect(await f.store.friends.purgeDeclined(now(f))).toBe(0);
+      expect(await f.store.friends.send(cid.proof.accountId, ben.id, now(f))).toBe('cooldown');
+      expect(await f.store.friends.relation(ann.proof.accountId, ben.proof.accountId, now(f))).toEqual({ relation: 'none', canRequest: true });
+      expect(await f.store.friends.send(ann.proof.accountId, ben.id, now(f))).toBe('sent');
+      expect(await names(f, ben)).toMatchObject({ incoming: ['ann', 'dan'] });
+      f.advance(DAY);
+      expect(await f.store.friends.purgeDeclined(now(f))).toBe(1);
+      expect(await f.store.friends.send(cid.proof.accountId, ben.id, now(f))).toBe('sent');
+      expect(await names(f, ben)).toMatchObject({ incoming: ['cid', 'ann', 'dan'] });
+    });
+
     it('withdraws an open request; withdraw after accept and remove without a friendship are refused', async () => {
       const f = await make();
       const ann = await account(f, 'ann'), ben = await account(f, 'ben');

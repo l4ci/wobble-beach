@@ -126,6 +126,12 @@ describe('legal pages', () => {
       expect(board).toContain('„Öffentlich“, „Freunde“ oder „Privat“');
       expect(board).toMatch(/Freundschaftsanfrage[\s\S]*Zeitpunkt/);
       expect(board).toContain('„Freundschaftsanfragen erlauben“');
+      expect(board).toMatch(/Steht es auf „Freunde“[\s\S]*nur du und deine Freunde/);
+      expect(board).toMatch(/In deiner Freundesliste[\s\S]*Das gilt auch, wenn ein Profil auf „Freunde“ oder „Privat“ steht/);
+      // #2485: the server deletes a decline when its 30-day cooldown ends.
+      expect(board).toMatch(/30 Tage lang kann der Absender[\s\S]*Spätestens eine Stunde nach Ablauf dieser 30 Tage löscht der Server die Ablehnung/);
+      expect(board).not.toContain('bleibt gespeichert, bis');
+      expect(section(4)).toContain('außer dein Profil steht auf „Freunde“ oder „Privat“');
       expect(deleted).toMatch(/Freundschaften[\s\S]*Freundschaftsanfragen/);
     } else {
       expect(stored).toContain('friendships');
@@ -135,6 +141,12 @@ describe('legal pages', () => {
       expect(board).toContain('“Public”, “Friends” or “Private”');
       expect(board).toMatch(/friend request[\s\S]*time/);
       expect(board).toContain('“Allow friend requests”');
+      expect(board).toMatch(/If it is set to “Friends”[\s\S]*only by you and your friends/);
+      expect(board).toMatch(/In your friends list[\s\S]*This also applies if a profile is set to “Friends” or “Private”/);
+      // #2485: the server deletes a decline when its 30-day cooldown ends.
+      expect(board).toMatch(/for 30 days the sender[\s\S]*At the latest one hour after these 30 days end, the server deletes the decline/);
+      expect(board).not.toContain('stays stored until');
+      expect(section(4)).toContain('unless your profile is set to “Friends” or “Private”');
       expect(deleted).toMatch(/friendships[\s\S]*friend requests/);
     }
   });
