@@ -3,6 +3,7 @@ import { AccountSaveError, type AccountProof } from './account-save-store';
 import { withTransaction } from './pg-transaction';
 import { lockOwnAccount } from './pg-locks';
 import { CloudUnavailableError } from './store';
+import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 
 interface DeviceState { readonly revision:number; readonly linked:boolean }
 
@@ -40,4 +41,12 @@ export async function withAccountTransaction<T>(pool:pg.Pool,proof:AccountProof,
 export async function withAccountsTransaction<T>(pool:pg.Pool,seats:readonly {proof:AccountProof;device:string}[],run:(client:pg.PoolClient)=>Promise<T>):Promise<T> {
  const ordered=[...seats].sort((a,b)=>(a.proof.accountId<b.proof.accountId?-1:a.proof.accountId>b.proof.accountId?1:0));
  return withTransaction(pool,async client=>{for(const s of ordered)await authorizeIn(client,s.proof,s.device,'FOR NO KEY UPDATE');return run(client);});
+}
+
+/** `holdsProfile` of `account-save-view` on the account's stored collection, in SQL. Read inside the caller's account transaction. */
+export async function holdsProfile(client: Pick<pg.PoolClient, 'query'>, accountId: string, id: string): Promise<boolean> {
+  const res = await client.query<{ ok: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
+      WHERE c.account_id=$1 AND d->>'key'=$2 AND ${LIVE_PROFILE_DOC_SQL('d')}) AS ok`, [accountId, `profile:${id}`]);
+  return res.rows[0]?.ok === true;
 }

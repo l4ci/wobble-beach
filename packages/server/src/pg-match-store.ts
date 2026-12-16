@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
-import { withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
+import { holdsProfile, withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
 import { bookSettled, epochOpenIn, lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
@@ -12,7 +12,6 @@ import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
-import { LIVE_PROFILE_DOC_SQL } from './account-save-view';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
 import { CloudUnavailableError } from './store';
@@ -79,14 +78,6 @@ async function load(client: Client, id: string, lock: boolean): Promise<StoredTi
 async function assertNotParked(client: Client, id: string): Promise<void> {
   if ((await client.query('SELECT 1 FROM match_tickets WHERE id=$1 AND settlement_parked_at IS NOT NULL', [id])).rowCount)
     throw new CloudUnavailableError();
-}
-
-/** `holdsProfile` of `account-save-view` on the account's stored collection, in SQL. Read inside the caller's account transaction. */
-export async function holdsProfile(client: Client, accountId: string, id: string): Promise<boolean> {
-  const res = await client.query<{ ok: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM account_collections c CROSS JOIN LATERAL jsonb_array_elements(c.body::jsonb) d
-      WHERE c.account_id=$1 AND d->>'key'=$2 AND ${LIVE_PROFILE_DOC_SQL('d')}) AS ok`, [accountId, `profile:${id}`]);
-  return res.rows[0]?.ok === true;
 }
 
 /**

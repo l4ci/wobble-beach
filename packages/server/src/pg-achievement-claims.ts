@@ -1,11 +1,9 @@
 import type pg from 'pg';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { claimEntry, claimOf, claimReceipt, decideClaim, type AchievementClaimStore } from './achievement-claims';
-import { withAccountTransaction } from './pg-account-transaction';
-import { holdsProfile } from './account-save-view';
+import { holdsProfile, withAccountTransaction } from './pg-account-transaction';
 import { priorUnder } from './ledger';
 import { lockBalances, pgPostEntries, priorEntryIn } from './pg-ledger';
-import { storedDocs } from './pg-quest-ledger';
 import { freezeBaseline, purchased, readProgress } from './pg-achievement-progress';
 
 /**
@@ -27,11 +25,10 @@ export function pgAchievementClaimStore(pool: pg.Pool): AchievementClaimStore {
         const me = proof.accountId, receipt = claimReceipt(input.id, input.tier);
         // Any source: a request id is unique per account across commands (025's index), so a purchase's id is taken.
         const prior = priorUnder(await priorEntryIn(client, me, input.requestId), 'achievement', claimOf);
-        const docs = prior ? [] : await storedDocs(client, me, input.profileId);
         const booked = !prior && (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND ticket_id=$3 AND source='achievement'", [me, input.profileId, receipt])).rowCount !== 0;
         // Read before the decision whenever it may get that far: the decision itself is synchronous.
         const facts = prior || booked ? null : { row: await readProgress(client, me, input.profileId), purchased: await purchased(client, me, input.profileId) };
-        const result = decideClaim(input, { prior, holdsProfile: !!prior || holdsProfile(docs, input.profileId), booked, facts: () => facts! });
+        const result = decideClaim(input, { prior, holdsProfile: !!prior || await holdsProfile(client, me, input.profileId), booked, facts: () => facts! });
         if (result.kind !== 'ok' || prior) return result;
         await lockBalances(client, [[me, input.profileId]], input.at);
         const e = claimEntry(me, result.claim, ECONOMY_VERSION);

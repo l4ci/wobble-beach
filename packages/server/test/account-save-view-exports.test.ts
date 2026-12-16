@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 // #2237: "which profiles does this stored save hold" has one definition. The collection readers live in
 // `account-save-view.ts` only; no other server module exports one of their names with its own meaning.
-// `pg-match-store.ts`'s `holdsProfile` is the SQL twin of the same rule (it reads `LIVE_PROFILE_DOC_SQL`).
+// `pg-account-transaction.ts`'s `holdsProfile` is the SQL twin of the same rule (it reads `LIVE_PROFILE_DOC_SQL`).
 const SRC = join(__dirname, '..', 'src');
 const VIEW_NAMES = ['profileIdOf', 'profileIdsOf', 'holdsProfile', 'liveProfiles', 'statsProfileIds', 'namedProfileIds'];
-const SQL_TWINS = new Set(['pg-match-store.ts:holdsProfile']);
+const SQL_TWINS = new Set(['pg-account-transaction.ts:holdsProfile']);
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []);
