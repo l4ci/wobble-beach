@@ -1295,6 +1295,7 @@ test('2521 a gamepad press while the session loads drops the held Friends addres
 });
 
 test('2328 standard friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
+  test.setTimeout(110_000);
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
   try {
@@ -1324,6 +1325,9 @@ test('2328 standard friend challenge starts both accounts through the unranked t
     expect(await command(second, `/account/friends/requests/${firstId}/accept`)).toBe(204);
     await first.evaluate(() => { location.hash = '#/friends'; });
     await second.evaluate(() => { location.hash = '#/friends'; });
+    // Fresh sign-in/reloads may spend the four-per-minute presence pass budget before publication.
+    // Establish the real Online precondition through the unchanged socket/timer path, then test Challenge.
+    await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 65_000 })));
     const challenge = first.locator(`button[data-act="challenge"][data-id="${secondId}"]`);
     await expect(challenge).toBeEnabled();
     await expect(second.locator(`button[data-act="challenge"][data-id="${firstId}"]`)).toBeEnabled();
