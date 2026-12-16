@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountFriendChallenge } from '../../../src/ui/components/friend-challenge';
 import type { ChallengesUi, ChallengeView } from '../../../src/ui/contracts/challenges';
 import { dismissStack } from '../../../src/ui/dismiss-stack';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t } from '../../../src/i18n';
 import { stubDocument } from './fake-dom';
 
@@ -11,25 +12,56 @@ afterEach(() => vi.unstubAllGlobals());
 function dom() {
   let active: ElementDouble | null = null;
   class ElementDouble {
+    tagName = 'DIV'; tabIndex = 0; style = {}; scrollTop = 0; scrollLeft = 0;
+    classList = { toggle: (name: string, on: boolean) => { const names = new Set(this.className.split(' ')); if (on) names.add(name); else names.delete(name); this.className = [...names].join(' '); }, add: (...names: string[]) => { this.className += ' ' + names.join(' '); }, remove: () => {}, contains: (name: string) => this.className.split(' ').includes(name) };
     id = ''; className = ''; hidden = false; disabled = false; inert = false; textContent = '';
     dataset: Record<string, string> = {}; children: ElementDouble[] = []; parent: ElementDouble | null = null;
     attrs = new Map<string, string>(); listeners = new Map<string, (event: KeyboardEvent) => void>();
     private markup = '';
     get innerHTML(): string { return this.markup; }
     set innerHTML(html: string) {
-      this.markup = html; this.children = [];
-      for (const match of html.matchAll(/id="([^"]+)"/g)) { const child = new ElementDouble(); child.id = match[1]; this.append(child); }
+      this.markup = html; for (const child of this.children) child.parent = null; this.children = [];
+      const stack: ElementDouble[] = [this];
+      for (const token of html.matchAll(/<\/?([\w-]+)([^>]*?)>/g)) {
+        if (token[0].startsWith('</')) { if (stack.length > 1) stack.pop(); continue; }
+        const child = new ElementDouble(); child.tagName = token[1].toUpperCase();
+        for (const attr of token[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)) child.setAttribute(attr[1], attr[2] ?? '');
+        stack[stack.length - 1].append(child);
+        if (!token[0].endsWith('/>') && !['INPUT', 'IMG', 'BR', 'HR', 'PATH'].includes(child.tagName)) stack.push(child);
+      }
     }
+    get parentElement(): ElementDouble | null { return this.parent; }
+    get firstElementChild(): ElementDouble | null { return this.children[0] ?? null; }
+    appendChild(child: ElementDouble): void { this.append(child); }
+    prepend(...children: ElementDouble[]): void { for (const child of children.reverse()) { child.parent = this; this.children.unshift(child); } }
+
     get isConnected(): boolean { return this === root || !!this.parent?.isConnected; }
-    append(child: ElementDouble): void { this.children.push(child); child.parent = this; }
-    querySelector(selector: string): ElementDouble | null {
-      for (const child of this.children) { if (selector === `#${child.id}`) return child; const found = child.querySelector(selector); if (found) return found; }
-      return null;
+    append(...children: ElementDouble[]): void { for (const child of children) { this.children.push(child); child.parent = this; } }
+    matches(selector: string): boolean {
+      return selector.split(',').some(part => {
+        part = part.trim();
+        if (part === '[hidden]') return this.hidden;
+        if (part === '[inert]') return this.inert;
+        if (part === '[id]:not(button)') return !!this.id && this.tagName !== 'BUTTON';
+        if (part.startsWith('#')) return part === `#${this.id}`;
+        if (part.startsWith('.')) return this.classList.contains(part.slice(1));
+        const attr = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(part);
+        return attr ? this.attrs.has(attr[1]) && (attr[2] === undefined || this.attrs.get(attr[1]) === attr[2]) : part.toUpperCase() === this.tagName;
+      });
     }
-    setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
+    querySelectorAll(selector: string): ElementDouble[] { return this.children.flatMap(child => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]); }
+    querySelector(selector: string): ElementDouble | null { return this.querySelectorAll(selector)[0] ?? null; }
+    setAttribute(name: string, value: string): void {
+      this.attrs.set(name, value);
+      if (name === 'id') this.id = value; if (name === 'class') this.className = value;
+      if (name === 'hidden') this.hidden = true;
+      if (name.startsWith('data-')) this.dataset[name.slice(5)] = value;
+    }
+    getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
+    removeAttribute(name: string): void { this.attrs.delete(name); }
     addEventListener(name: string, fn: (event: KeyboardEvent) => void): void { this.listeners.set(name, fn); }
     contains(node: ElementDouble | null): boolean { return node === this || this.children.some(child => child.contains(node)); }
-    closest(): ElementDouble | null { return this.hidden || this.inert ? this : this.parent?.closest() ?? null; }
+    closest(selector: string): ElementDouble | null { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null; }
     focus(): void { active = this; }
     remove(): void { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
     fire(name: string, key = ''): void { this.listeners.get(name)?.({ key, stopPropagation() {}, preventDefault() {} } as KeyboardEvent); }
@@ -37,7 +69,8 @@ function dom() {
   const root = new ElementDouble(), opener = new ElementDouble(), inertSibling = new ElementDouble();
   opener.id = 'opener'; root.append(opener); root.append(inertSibling); inertSibling.inert = true; opener.focus();
   vi.stubGlobal('HTMLElement', ElementDouble);
-  stubDocument({ createElement: () => new ElementDouble(), getElementById: (id: string) => root.querySelector(`#${id}`), get activeElement() { return active; } });
+  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
+  stubDocument({ createElement: (tag: string) => { const el = new ElementDouble(); el.tagName = tag.toUpperCase(); return el; }, createTextNode: () => new ElementDouble(), getElementById: (id: string) => root.querySelector(`#${id}`), get activeElement() { return active; } });
   const q = (id: string): ElementDouble => root.querySelector(`#${id}`)!;
   return { root: root as unknown as HTMLElement, q, opener, inertSibling, active: () => active,
     replaceOpener: () => { const replacement = new ElementDouble(); replacement.id = opener.id; opener.remove(); root.append(replacement); return replacement; },
@@ -47,11 +80,60 @@ function dom() {
 function service(initial: ChallengeView['state'] = 'incoming') {
   const view: ChallengeView = { state: initial, name: '<Ada>', seconds: 20 };
   const settle = (state: ChallengeView['state']) => vi.fn(() => { view.state = state; });
-  const port: ChallengesUi = { view: () => view, canChallenge: () => false, send: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
+  const port: ChallengesUi = { view: () => view, canChallenge: () => false, send: vi.fn(), confirm: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
   return { port, view };
 }
 
 describe('2328 friend challenge dialog', () => {
+  it('opens a Standard rules chooser without confirming or sending anything', () => {
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
+    try {
+      expect(d.q('fc-send')).not.toBeNull();
+      expect(d.q('fc-editor').hidden).toBe(false);
+      expect(s.port.confirm).not.toHaveBeenCalled();
+      expect(s.port.send).not.toHaveBeenCalled();
+    } finally { handle.dispose(); }
+  });
+
+  it('keeps both drafts local, confirms a snapshot, and starts the next chooser at Standard', () => {
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
+    s.port.confirm = vi.fn(rules => { s.view.rules = rules; s.view.state = 'waiting'; });
+    try {
+      d.q('fc-rule-speed').querySelectorAll('button')[1].fire('click');
+      d.q('fc-rule-sets').querySelectorAll('[role="option"]')[2].fire('click');
+      d.q('fc-rule-rules').querySelectorAll('button')[1].fire('click');
+      d.q('fccu-points').querySelectorAll('[role="option"]')[0].fire('click');
+      d.q('fc-rule-rules').querySelectorAll('button')[0].fire('click');
+      expect(d.q('fc-rule-speed').querySelectorAll('button')[1].classList.contains('on')).toBe(true);
+      d.q('fc-rule-rules').querySelectorAll('button')[1].fire('click');
+      expect(s.port.confirm).not.toHaveBeenCalled();
+      d.q('fc-send').fire('click');
+      expect(s.port.confirm).toHaveBeenCalledOnce();
+      const sent = s.view.rules!;
+      expect(sent).toMatchObject({ turbo: true, setsMode: 5, custom: { on: true, points: 5 } });
+      expect(d.q('fc-rules').innerHTML).toContain(t('menu.setup.to', { n: 5 }));
+      s.view.state = 'idle'; handle.render(); s.view.state = 'choosing'; handle.render();
+      expect(d.q('fc-rule-custom').hidden).toBe(true);
+      d.q('fc-rule-rules').querySelectorAll('button')[1].fire('click');
+      d.q('fc-send').fire('click');
+      expect(s.view.rules).toEqual({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true } });
+      expect(sent.custom.points).toBe(5);
+    } finally { handle.dispose(); }
+  });
+  it('blocks stale chooser Send and held confirm on replacement, then allows a deliberate incoming answer', () => {
+    let now = 1000; vi.stubGlobal('performance', { now: () => now });
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      expect(d.active()?.id).toBe('fc-message');
+      d.q('fc-send').fire('click'); d.q('fc-accept').fire('click');
+      expect(s.port.confirm).not.toHaveBeenCalled(); expect(s.port.accept).not.toHaveBeenCalled();
+      now += 400; handle.render();
+      expect(d.active()?.id).toBe('fc-message');
+      d.q('fc-accept').focus(); d.q('fc-accept').fire('click');
+      expect(s.port.accept).toHaveBeenCalledOnce();
+    } finally { handle.dispose(); }
+  });
   it('keeps Back and action focus through pending server acknowledgements', () => {
     const d = dom(), s = service('sending');
     s.port.cancel = vi.fn(() => { s.view.state = 'sending'; });

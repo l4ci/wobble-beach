@@ -1,4 +1,5 @@
-import { bool, exact, int, lit, obj, pattern, str, tagged, variant, wireId, type Check } from './check';
+import { bool, exact, int, lit, obj, opt, pattern, str, tagged, variant, wireId, type Check } from './check';
+import { isChallengeRulesCode } from '../challenge-rules';
 import { isPublicId } from './profile';
 
 /**
@@ -19,14 +20,14 @@ export const CHALLENGE_TIMEOUT_MS = 20_000;
 export const CHALLENGE_SENDS_PER_MINUTE = 5;
 export const CHALLENGE_RESERVATION_MS = 60_000;
 
-/** Standard-rule, unranked challenges use the authenticated presence channel. */
+/** Unranked challenges use the authenticated presence channel. */
 export type ChallengeClientMsg =
-  | { t: 'challenge-send'; publicId: string }
+  | { t: 'challenge-send'; publicId: string; rules?: string }
   | { t: 'challenge-answer'; id: string; accept: boolean }
   | { t: 'challenge-cancel'; id: string };
 export type ChallengeServerMsg =
   | { t: 'challenge-pending'; id: string; publicId: string; expiresAt: number; serverTime: number }
-  | { t: 'challenge-offer'; id: string; publicId: string; expiresAt: number; serverTime: number }
+  | { t: 'challenge-offer'; id: string; publicId: string; expiresAt: number; serverTime: number; rules?: string }
   | { t: 'challenge-accepted'; id: string; code: string; role: 'host' | 'guest'; seat: string }
   | { t: 'challenge-ended'; id: string; reason: 'declined' | 'no-answer' | 'offline' | 'busy' | 'cancelled' | 'unavailable' }
   | { t: 'challenge-error'; reason: 'unavailable' | 'pending' | 'rate-limited' | 'busy' };
@@ -39,7 +40,7 @@ export type PresenceClientMsg = ChallengeClientMsg
   | { t: 'hello'; pass: string }
   | { t: 'state'; state: Exclude<PresenceState, 'offline'> };
 const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 't'>('t', {
-  'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId }),
+  'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeRulesCode) }),
   'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
   'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
   hello: variant({ pass: str(1, 64) }),
@@ -59,7 +60,7 @@ export type PresenceServerMsg = ChallengeServerMsg
   | { t: 'friends-changed' };
 const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 't'>('t', {
   'challenge-pending': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0) }),
-  'challenge-offer': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0) }),
+  'challenge-offer': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0), rules: opt(isChallengeRulesCode) }),
   'challenge-accepted': variant({ id: wireId, code: pattern(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/), role: lit('host', 'guest'), seat: wireId }),
   'challenge-ended': variant({ id: wireId, reason: lit('declined', 'no-answer', 'offline', 'busy', 'cancelled', 'unavailable') }),
   'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),

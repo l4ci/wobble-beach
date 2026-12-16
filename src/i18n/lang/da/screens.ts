@@ -706,6 +706,8 @@ export const daScreens = {
   "screens.challenge.title": "Venneudfordring",
   "screens.challenge.incoming": "{name} udfordrer dig.",
   "screens.challenge.waiting": "Venter på {name}…",
+  "screens.challenge.choosing": "Vælg regler til din kamp mod {name}.",
+  "screens.challenge.send": "Send udfordring",
   "screens.challenge.sending": "Sender…",
   "screens.challenge.unranked": "Kamp uden rangering",
   "screens.challenge.remaining": "{n} {n|sekund|sekunder} tilbage",

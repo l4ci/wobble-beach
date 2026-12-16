@@ -723,6 +723,8 @@ export const deScreens = {
   "screens.challenge.title": "Freundschaftsduell",
   "screens.challenge.incoming": "{name} fordert dich heraus.",
   "screens.challenge.waiting": "Warte auf {name}…",
+  "screens.challenge.choosing": "Regeln für das Duell mit {name} wählen.",
+  "screens.challenge.send": "Herausforderung senden",
   "screens.challenge.sending": "Wird gesendet…",
   "screens.challenge.unranked": "Match ohne Rangwertung",
   "screens.challenge.remaining": "Noch {n} {n|Sekunde|Sekunden}",

@@ -25,6 +25,31 @@ function setup() {
 const member = (): Member => ({ send() {} });
 
 describe('friend challenges', () => {
+  it('forwards exactly the validated chosen code and keeps accepted messages unchanged', () => {
+    const w = setup();
+    const rules = '1121102000200000000';
+    const msg: ChallengeClientMsg = { t: 'challenge-send', publicId: 'b'.repeat(22), rules };
+    const check = w.presence.prepareChallenge('a', w.tabs.a!, msg);
+    expect(check).not.toBeNull();
+    msg.rules = 'invalid';
+    check!.complete(true);
+    expect(w.offer().rules).toBe(rules);
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    const accepted = w.messages('a').find(m => m.t === 'challenge-accepted');
+    expect(accepted).toMatchObject({ t: 'challenge-accepted', id: w.offer().id, role: 'host' });
+    expect(accepted).not.toHaveProperty('rules');
+  });
+
+  it('refuses invalid rules before preparing an authoritative read even through a typed bypass', () => {
+    for (const rules of ['custom', '', '2' + '0'.repeat(18), '1' + 'z'.repeat(18), {}, null, 3]) {
+      const w = setup();
+      const msg = { t: 'challenge-send', publicId: 'b'.repeat(22), rules } as unknown as ChallengeClientMsg;
+      expect(w.presence.prepareChallenge('a', w.tabs.a!, msg)).toBeNull();
+      expect(w.messages('a')).toEqual([{ t: 'challenge-error', reason: 'unavailable' }]);
+      expect(w.messages('b')).toEqual([]);
+    }
+  });
+
   it('accept sends the same unranked room with distinct private role seats only to participating tabs', () => {
     const w = setup();
     w.add('a', 'a2'); w.add('b', 'b2');

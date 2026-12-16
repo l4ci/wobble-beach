@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, PRESENCE_PING_MS, parsePresenceClientMsg, parsePresenceServerMsg, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, encodeChallengeRules, PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, PRESENCE_PING_MS, parsePresenceClientMsg, parsePresenceServerMsg, type ChallengeClientMsg, type ChallengeRules, type ChallengeServerMsg } from '@wobble/shared';
 import { PRESENCE_CHANGES_PER_MINUTE, PRESENCE_GRACE_MS, PRESENCE_PASS_TTL_MS } from '../src/presence';
 import { PRESENCE_CONNECTS_PER_MINUTE_PER_IP, PRESENCE_HELLO_MS, PRESENCE_MAX_BUFFERED_BYTES, PRESENCE_MESSAGES_PER_MINUTE, PRESENCE_PASSES_PER_HOUR, PRESENCE_PASSES_PER_MINUTE, PRESENCE_SETTINGS_PER_HOUR, PRESENCE_SETTINGS_PER_MINUTE, PRESENCE_SWEEP_MS } from '../src/routes/presence';
 
 describe('challenge presence protocol', () => {
-  it('round-trips standard-rule variants with maximum envelopes at 201 bytes', () => {
+  it('parses a compact rule selection on a challenge send', () => {
+    const message = { t: 'challenge-send', publicId: 'p'.repeat(22), rules: '1020102000200000000' };
+    expect(parsePresenceClientMsg(JSON.stringify(message))).toEqual(message);
+  });
+
+  it('round-trips legacy standard-rule variants with maximum envelopes at 201 bytes', () => {
     const id = 'i'.repeat(64), publicId = 'p'.repeat(22), expiresAt = Number.MAX_SAFE_INTEGER, serverTime = Number.MAX_SAFE_INTEGER;
     const clients: ChallengeClientMsg[] = [{ t: 'challenge-send', publicId }, { t: 'challenge-answer', id, accept: false }, { t: 'challenge-cancel', id }];
     const servers: ChallengeServerMsg[] = [
@@ -18,6 +23,35 @@ describe('challenge presence protocol', () => {
     for (const msg of servers) expect(parsePresenceServerMsg(JSON.stringify(msg))).toEqual(msg);
     expect(Math.max(...[...clients, ...servers].map(msg => Buffer.byteLength(JSON.stringify(msg))))).toBe(201);
     expect([CHALLENGE_TIMEOUT_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_RESERVATION_MS]).toEqual([20_000, 5, 60_000]);
+  });
+
+  it('round-trips every legal field choice and simultaneous extremes in maximum compact envelopes', () => {
+    const selections: ChallengeRules[] = [];
+    for (const turbo of [false, true]) for (const setsMode of [1, 3, 5] as const) for (const on of [false, true]) {
+      for (const key of CUSTOM_KEYS) for (const choice of CUSTOM_FIELDS[key].choices) selections.push({ custom: { ...CUSTOM_DEFAULT, on, [key]: choice }, turbo, setsMode });
+      const custom = { ...CUSTOM_DEFAULT, on };
+      for (const key of CUSTOM_KEYS) Object.assign(custom, { [key]: CUSTOM_FIELDS[key].choices.at(-1) });
+      selections.push({ custom, turbo, setsMode });
+    }
+    for (const selection of selections) {
+      const rules = encodeChallengeRules(selection);
+      expect(rules).not.toBeNull();
+      if (rules === null) throw new Error('legal selection failed to encode');
+      const offer = { t: 'challenge-offer', id: 'i'.repeat(64), publicId: 'p'.repeat(22), expiresAt: Number.MAX_SAFE_INTEGER, serverTime: Number.MAX_SAFE_INTEGER, rules };
+      const send = { t: 'challenge-send', publicId: offer.publicId, rules };
+      expect(parsePresenceClientMsg(JSON.stringify(send))).toEqual(send);
+      expect(parsePresenceServerMsg(JSON.stringify(offer))).toEqual(offer);
+      expect(Buffer.byteLength(JSON.stringify(send))).toBe(88);
+      expect(Buffer.byteLength(JSON.stringify(offer))).toBe(220);
+      expect(Buffer.byteLength(JSON.stringify(offer))).toBeLessThanOrEqual(PRESENCE_MAX_BYTES);
+    }
+    const rules = encodeChallengeRules(selections.at(-1))!;
+    const offer = { t: 'challenge-offer', id: 'i'.repeat(64), publicId: 'p'.repeat(22), expiresAt: Number.MAX_SAFE_INTEGER, serverTime: Number.MAX_SAFE_INTEGER, rules };
+    const send = { t: 'challenge-send', publicId: offer.publicId, rules };
+    for (const bad of ['', 'custom', rules + '0', '2' + rules.slice(1), '1' + 'z'.repeat(18), {}, null, 1, 'é'.repeat(19)]) {
+      expect(parsePresenceClientMsg(JSON.stringify({ ...send, rules: bad }))).toBeNull();
+      expect(parsePresenceServerMsg(JSON.stringify({ ...offer, rules: bad }))).toBeNull();
+    }
   });
 
   it('rejects invalid public IDs, malformed answers, rule fields, unknown tags and oversized data', () => {

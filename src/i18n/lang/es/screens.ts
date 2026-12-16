@@ -706,6 +706,8 @@ export const esScreens = {
   "screens.challenge.title": "Desafío entre amigos",
   "screens.challenge.incoming": "{name} te desafía.",
   "screens.challenge.waiting": "Esperando a {name}…",
+  "screens.challenge.choosing": "Elige las reglas para tu partido con {name}.",
+  "screens.challenge.send": "Enviar desafío",
   "screens.challenge.sending": "Enviando…",
   "screens.challenge.unranked": "Partido sin clasificación",
   "screens.challenge.remaining": "{n} {n|segundo restante|segundos restantes}",

@@ -25,3 +25,4 @@ export * from './visit';
 export * from '../weekly-event';
 export * from '../custom-rules';
 export * from './email';
+export * from '../challenge-rules';

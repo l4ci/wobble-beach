@@ -1,3 +1,4 @@
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { decl } from './friends.decl';
 export { order } from './friends.decl';
 import type { FixtureContext, LibraryCase, Mutable } from '../types';
@@ -67,6 +68,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
     view: () => ({ state: 'idle', name: '', seconds: 0 }),
     canChallenge: id => eligibility.value && view.presence?.[id] === 'online' && !!view.reply?.friends.some(p => p.publicId === id),
     send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
+    confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }),
     accept: () => fixture.emit({ name: 'challenge.accept' }), decline: () => fixture.emit({ name: 'challenge.decline' }),
     cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
   };
@@ -206,11 +208,14 @@ const rowCase: LibraryCase = {
 
 /** One canonical menu dialog, with controlled service state; no copied prompt markup. */
 let liveChallenge: { view: ChallengeView; render(): void } | null = null;
-const challengeState = (state: ChallengeView['state'], seconds = 20) => (): void => {
+const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.55, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
+const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false) => (): void => {
   if (!liveChallenge) throw new Error('No challenge case is mounted');
-  Object.assign(liveChallenge.view, { state, name: 'Ada', seconds }); liveChallenge.render();
+  Object.assign(liveChallenge.view, { state, name: 'Ada', seconds, rules: custom ? { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_CHALLENGE.custom } } : undefined }); liveChallenge.render();
+  if (state === 'choosing' && custom) document.querySelectorAll<HTMLButtonElement>('#fc-rule-rules button')[1].click();
 };
-const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number][] = [
+const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?][] = [
+  ['rules-standard', 'choosing', 0], ['rules-custom', 'choosing', 0, true], ['incoming-custom', 'incoming', 20, true], ['waiting-custom', 'waiting', 20, true],
   ['idle', 'idle', 0], ['sending', 'sending', 20], ['waiting', 'waiting', 20],
   ['incoming-standard', 'incoming', 20], ['incoming-expiring', 'incoming', 2],
   ['accepted', 'accepted', 0], ['declined', 'declined', 0], ['no-answer', 'no-answer', 0],
@@ -218,30 +223,35 @@ const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number][]
   ['rate-limited', 'rate-limited', 0], ['unavailable', 'unavailable', 0],
 ];
 const challengeCase: LibraryCase = {
-  ...decl('friend-challenge'), title: 'Friend challenge · standard rules', group: 'Screens',
+  ...decl('friend-challenge'), title: 'Friend challenge · chosen rules', group: 'Screens',
   owners: ['m-friends'], presentation: 'composition',
-  description: 'The production menu-only friend challenge dialog. Standard rules, unranked match, challenger name and server-clock countdown. Accept and Decline answer an incoming challenge; Cancel withdraws an outgoing one. The fixture supplies state and emits actions; it never opens a connection.',
+  description: 'The production menu-only friend challenge dialog. Standard/Custom chooser, chosen rules, unranked match, challenger name and server-clock countdown. Accept and Decline answer an incoming challenge; Cancel withdraws an outgoing one. The fixture supplies state and emits actions; it never opens a connection.',
   sources: [
     { file: 'src/ui/components/friend-challenge.ts', symbol: 'mountFriendChallenge', selector: '#friend-challenge' },
     { file: 'src/ui/contracts/challenges.ts', symbol: 'ChallengesUi / ChallengeView' },
+    { file: 'src/ui/components/rule-controls.ts', symbol: 'ruleControlsHtml / mountRuleControls', selector: '#fc-editor' },
     { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#fc-rules .pill' },
   ],
   capabilities: 'Canonical production component, rule pills, modal focus and dismissal stack; controlled challenge service.',
-  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds]) => [
-    { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds) },
+  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds, custom]) => [
+    { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds, custom) },
     ...(phase === 'idle' ? [] : [
-      { state, selector: '#fc-rules .pill', text: key('menu.setup.standard') },
+      ...(phase === 'choosing' ? [{ state, selector: '#fc-editor:not([hidden])' }] : [{ state, selector: '#fc-rules .pill', ...(custom ? {} : { text: key('menu.setup.standard') }) }]),
       { state, selector: '#fc-unranked', text: key('screens.challenge.unranked') },
       { state, selector: '#fc-message', text: () => t(CHALLENGE_MESSAGE[phase], { name: 'Ada' }) },
     ]),
-    ...(phase === 'incoming' ? [
+    ...(phase === 'choosing' ? [
+      { state, selector: '#fc-send:not([hidden])', text: key('screens.challenge.send') },
+      { state, selector: custom ? '#fc-rule-custom:not([hidden])' : '#fc-rule-speed:not([hidden])' },
+      { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
+    ] : phase === 'incoming' ? [
       { state, selector: '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), focused: true },
       { state, selector: '#fc-decline:not([hidden])', text: key('screens.friends.decline') },
       { state, selector: '#fc-countdown:not([hidden])', text: () => t('screens.challenge.remaining', { n: seconds }) },
     ] : phase === 'waiting' ? [
       { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
     ] : phase === 'sending' ? [
-      { state, selector: '#friend-challenge', absent: '#friend-challenge button:not([hidden])' },
+      { state, selector: '#friend-challenge', absent: '#friend-challenge .board-foot button:not([hidden])' },
     ] : phase === 'idle' ? [] : [
       { state, selector: '#fc-dismiss:not([hidden])', text: key('screens.common.close') },
     ]),
@@ -258,7 +268,8 @@ const challengeCase: LibraryCase = {
     const change = (state: ChallengeView['state'], event: string): void => { view.state = state; fixture.emit({ name: event }); render(); };
     const ports: ChallengesUi = {
       view: () => view, canChallenge: () => view.state === 'idle',
-      send: () => change('waiting', 'challenge.send'),
+      send: () => change('choosing', 'challenge.send'),
+      confirm: rules => { view.rules = { ...rules, custom: { ...rules.custom } }; change('waiting', 'challenge.confirm'); },
       accept: () => change('accepted', 'challenge.accept'),
       decline: () => change('idle', 'challenge.decline'),
       cancel: () => change('idle', 'challenge.cancel'),
@@ -266,10 +277,12 @@ const challengeCase: LibraryCase = {
     };
     const handle = mountFriendChallenge(document.getElementById('menu')!, ports);
     render = handle.render; liveChallenge = { view, render };
+    const incoming = document.createElement('button'); incoming.id = 'fc-fixture-incoming'; incoming.hidden = true;
+    card.append(incoming); incoming.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; view.rules = CUSTOM_CHALLENGE; render(); });
     trigger.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; render(); });
     const requested = new URLSearchParams(location.search).get('state');
     const selected = CHALLENGE_CASE_STATES.find(([state]) => state === requested);
-    if (selected) challengeState(selected[1], selected[2])();
+    if (selected) challengeState(selected[1], selected[2], selected[3])();
   },
 };
 

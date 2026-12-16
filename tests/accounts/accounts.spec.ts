@@ -52,7 +52,7 @@ test.beforeEach(async () => {
   api = await testApp({
     ...deletion,
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2328 standard friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2328 chosen-rule friend challenge') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -1294,7 +1294,7 @@ test('2521 a gamepad press while the session loads drops the held Friends addres
   } finally { await ctx.close(); }
 });
 
-test('2328 standard friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
+test('2328 chosen-rule friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
   test.setTimeout(110_000);
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
@@ -1333,6 +1333,12 @@ test('2328 standard friend challenge starts both accounts through the unranked t
     await expect(second.locator(`button[data-act="challenge"][data-id="${firstId}"]`)).toBeEnabled();
     const readsBefore = requests.filter(r => r.method === 'GET' && r.path === '/api/account/friends').length;
     await challenge.click();
+    await expect(first.locator('#friend-challenge')).toHaveAttribute('data-state', 'choosing');
+    await expect(first.locator('#fc-rule-rules button').first()).toHaveAttribute('aria-pressed', 'true');
+    // An unsent chooser has no server reservation: an incoming offer replaces it.
+    await second.locator(`button[data-act="challenge"][data-id="${firstId}"]`).click();
+    await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'choosing');
+    await first.locator('#fc-send').click();
     await expect(first.locator('#friend-challenge')).toHaveAttribute('data-state', 'waiting');
     await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
     await expect(second.locator('#fc-message')).toContainText('Challenge Ada');
@@ -1344,8 +1350,24 @@ test('2328 standard friend challenge starts both accounts through the unranked t
     await expect(challenge).toBeFocused();
     await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'cancelled');
     await second.locator('#fc-dismiss').click();
+    await expect(second.locator('#friend-challenge')).toBeHidden();
     await challenge.click();
+    await expect(first.locator('#fc-rule-rules button').first()).toHaveAttribute('aria-pressed', 'true');
+    await first.locator('#fc-rule-speed button').last().click();
+    await first.locator('#fc-rule-sets [role="combobox"]').click();
+    await first.locator('#fc-rule-sets [role="option"]').filter({ hasText: /^Best of 5$/ }).click();
+    await first.locator('#fc-rule-rules button').last().click();
+    for (const [id, label] of [['fccu-sets', /^Best of 3$/], ['fccu-points', /^to 5$/], ['fccu-touch', /^∞$/]] as const) {
+      await first.locator(`#${id} [role="combobox"]`).click();
+      await first.locator(`#${id} [role="option"]`).filter({ hasText: label }).click();
+    }
+    await first.locator('#tab-fccu-environment').click();
+    await first.locator('#fccu-grav [role="combobox"]').click();
+    await first.locator('#fccu-grav [role="option"]').nth(1).click();
+    await first.locator('#fc-send').click();
     await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+    await expect(second.locator('#fc-rules')).toContainText('0.55');
+    await expect(second.locator('#fc-rules')).toContainText('Best of 3');
     await second.locator('#fc-accept').click();
     for (const page of [first, second]) {
       await expect.poll(() => harness(page, h => h.online().phase)).toBe('playing');
@@ -1353,9 +1375,10 @@ test('2328 standard friend challenge starts both accounts through the unranked t
       const match = await harness(page, h => h.online());
       expect(match.seed).toBe(11);
       expect(match.rated).toBe(false);
-      expect(match.rules).toMatchObject({ mode: 'online', turbo: false, setsMode: 1, custom: { on: false } });
+      expect(match.rules).toMatchObject({ mode: 'online', turbo: true, setsMode: 5, custom: { on: true, sets: 3, points: 5, touches: 99, gravity: .55 } });
       await expect(page.locator('#friend-challenge')).toBeHidden();
     }
+    expect((await harness(first, h => h.online())).rules).toEqual((await harness(second, h => h.online())).rules);
     expect((await harness(first, h => h.online())).side).toBe(0);
     expect((await harness(second, h => h.online())).side).toBe(1);
     expect(requests.some(r => r.method === 'POST' && r.path === '/api/account/matches/tickets')).toBe(true);

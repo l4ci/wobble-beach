@@ -706,6 +706,8 @@ export const trScreens = {
   "screens.challenge.title": "Arkadaş mücadelesi",
   "screens.challenge.incoming": "{name} sana meydan okuyor.",
   "screens.challenge.waiting": "{name} bekleniyor…",
+  "screens.challenge.choosing": "{name} ile maçının kurallarını seç.",
+  "screens.challenge.send": "Meydan okuma gönder",
   "screens.challenge.sending": "Gönderiliyor…",
   "screens.challenge.unranked": "Sıralamasız maç",
   "screens.challenge.remaining": "{n} {n|saniye|saniye} kaldı",

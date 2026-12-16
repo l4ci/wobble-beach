@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
@@ -99,3 +99,108 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
     } else await expect(challenge).toBeDisabled();
   });
 }
+
+
+// Chosen rules use the production editor and summary, in both languages and board widths.
+for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+  test(`2328 chosen challenge rules layout ${state} (${locale} ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openVerifiedFrame(page, 'friend-challenge', state, 'noon', { locale });
+    const host = page.locator('#friend-challenge'), board = host.locator('.board');
+    const box = (await board.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(800);
+    expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (state.startsWith('rules-')) {
+      await expect(page.locator('#fc-send')).toBeVisible();
+      await expect(page.locator('#fc-cancel')).toBeVisible();
+      if (state === 'rules-custom') {
+        await expect(page.locator('#rules-fccu- [role=tab]')).toHaveCount(3);
+        await page.locator('#tab-fccu-environment').click();
+        await expect(page.locator('#fccu-grav [role=combobox]')).toBeVisible();
+      }
+    } else {
+      await expect(page.locator('#fc-rules .pill')).toHaveCount(10);
+      await expect(page.locator('#fc-editor')).toBeHidden();
+    }
+    await page.screenshot({ path: test.info().outputPath(`challenge-${state}-${locale}-${width}.png`) });
+  });
+}
+
+test('2328 chooser keeps drafts, sends chosen Custom rules and cancels without sending', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard', 'noon', { locale: 'en' });
+  await page.locator('#fc-rule-speed button').last().click();
+  const sets = page.locator('#fc-rule-sets [role=combobox]');
+  await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
+  await page.locator('#fc-rule-rules button').last().click();
+  const points = page.locator('#fccu-points [role=combobox]');
+  await points.press('Enter'); await points.press('Home'); await points.press('Enter');
+  await page.locator('#fc-rule-rules button').first().click();
+  await expect(page.locator('#fc-rule-speed .on')).toContainText('Turbo');
+  await expect(sets).toContainText('Best of 5');
+  await page.locator('#fc-rule-rules button').last().click();
+  await expect(points).toHaveText('to 5');
+  await page.locator('#fc-send').click();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'waiting');
+  await expect(page.locator('#fc-rules')).toContainText('to 5');
+  await expect(page.locator('#fc-rules')).not.toContainText('Turbo');
+  await page.locator('#fc-cancel').click();
+  await expect(page.locator('#friend-challenge')).toBeHidden();
+});
+
+async function replaceChooser(page: Page): Promise<void> {
+  await page.locator('#fc-fixture-incoming').evaluate((node: HTMLButtonElement) => node.click());
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await expect(page.locator('#fc-message')).toBeFocused();
+}
+async function afterGuard(page: Page): Promise<void> {
+  // Wait for the deliberately short input-handoff guard, without changing production clocks.
+  const start = await page.evaluate(() => performance.now());
+  await page.waitForFunction(time => performance.now() - time >= 360, start);
+}
+for (const key of ['Enter', 'Space']) {
+  test(`2328 chooser replacement does not accept a held ${key} and allows a deliberate keyboard answer`, async ({ page }) => {
+    await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+    await page.locator('#fc-rule-rules button').first().focus();
+    await page.keyboard.down(key);
+    await replaceChooser(page);
+    await afterGuard(page);
+    await page.keyboard.down(key); await page.keyboard.up(key);
+    await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#fc-accept')).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+  });
+}
+
+test('2328 chooser replacement keeps delayed gamepad refocus neutral and allows explicit navigation', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+  await page.evaluate(async () => {
+    const path = '/src/ui/keyboard-nav.ts', routerPath = '/src/ui/router.ts';
+    const { createMenuKeyboard } = await import(/* @vite-ignore */ path) as typeof import('../../src/ui/keyboard-nav');
+    const { ScreenRouter } = await import(/* @vite-ignore */ routerPath) as typeof import('../../src/ui/router');
+    const background = document.createElement('div'); background.id = 'm-step1'; document.getElementById('cardwrap')!.append(background);
+    const router = new ScreenRouter(); router.register({ id: 'm-step1', group: 'menu' }, background);
+    const keyboard = createMenuKeyboard(document.getElementById('menu')!, router);
+    Reflect.set(window, '__challengeKeyboard', keyboard);
+    keyboard.menuAction('confirm');
+    document.getElementById('fc-fixture-incoming')!.click();
+  });
+  await afterGuard(page);
+  await expect(page.locator('#fc-message')).toBeFocused();
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await page.locator('#fc-accept').focus();
+  await page.evaluate(() => (Reflect.get(window, '__challengeKeyboard') as { menuAction(action: string): void }).menuAction('confirm'));
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});
+
+test('2328 chooser replacement blocks a stale pointer release and accepts a fresh pointer action', async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', 'rules-standard');
+  await page.locator('#fc-send').hover(); await page.mouse.down();
+  await replaceChooser(page); await page.mouse.up();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
+  await afterGuard(page); await page.locator('#fc-accept').click();
+  await expect(page.locator('#friend-challenge')).toHaveAttribute('data-state', 'accepted');
+});

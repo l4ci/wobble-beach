@@ -705,6 +705,8 @@ export const itScreens = {
   "screens.challenge.title": "Sfida tra amici",
   "screens.challenge.incoming": "{name} ti sfida.",
   "screens.challenge.waiting": "In attesa di {name}…",
+  "screens.challenge.choosing": "Scegli le regole della partita con {name}.",
+  "screens.challenge.send": "Invia sfida",
   "screens.challenge.sending": "Invio…",
   "screens.challenge.unranked": "Partita non classificata",
   "screens.challenge.remaining": "{n} {n|secondo rimasto|secondi rimasti}",

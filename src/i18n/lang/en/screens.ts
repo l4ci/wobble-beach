@@ -724,6 +724,8 @@ export const enScreens = {
   "screens.challenge.title": "Friend challenge",
   "screens.challenge.incoming": "{name} challenges you.",
   "screens.challenge.waiting": "Waiting for {name}…",
+  "screens.challenge.choosing": "Choose rules for your match with {name}.",
+  "screens.challenge.send": "Send challenge",
   "screens.challenge.sending": "Sending…",
   "screens.challenge.unranked": "Unranked match",
   "screens.challenge.remaining": "{n} {n|second|seconds} left",

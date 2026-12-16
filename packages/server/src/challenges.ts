@@ -1,4 +1,4 @@
-import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
 import type { PresenceConnection } from './presence';
 import type { Rooms } from './rooms';
 
@@ -14,7 +14,7 @@ export interface ChallengesOptions {
 }
 export interface ChallengeCheck { readonly accounts: readonly [string, string]; complete(allowed: boolean): void }
 
-interface Pending { id: string; from: string; to: string; sender: PresenceConnection; receivers: readonly PresenceConnection[]; expiresAt: number; answering?: PresenceConnection }
+interface Pending { id: string; from: string; to: string; sender: PresenceConnection; receivers: readonly PresenceConnection[]; expiresAt: number; rules?: string; answering?: PresenceConnection }
 
 /** Clock-injected synchronous challenge transitions; socket/account lifecycle belongs to presence. */
 export function createChallenges({ now, newId, rooms, peer, account, eligible }: ChallengesOptions) {
@@ -50,10 +50,10 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       const target = account(msg.publicId);
       const reason = !target || target === id ? 'unavailable' : refusal(id, target);
       if (reason || !target) { conn.send({ t: 'challenge-error', reason: reason ?? 'unavailable' }); return; }
-      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)!.connections], expiresAt: now() + CHALLENGE_TIMEOUT_MS };
+      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)!.connections], expiresAt: now() + CHALLENGE_TIMEOUT_MS, ...(msg.rules === undefined ? {} : { rules: msg.rules }) };
       pending.set(p.id, p);
       conn.send({ t: 'challenge-pending', id: p.id, publicId: msg.publicId, expiresAt: p.expiresAt, serverTime: now() });
-      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now() });
+      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined ? {} : { rules: p.rules }) });
       return;
     }
     const p = pending.get(msg.id);
@@ -87,6 +87,8 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       const times = sends.get(id) ?? [];
       times.push(now()); sends.set(id, times);
       if (times.length > CHALLENGE_SENDS_PER_MINUTE) { times.shift(); conn.send({ t: 'challenge-error', reason: 'rate-limited' }); return null; }
+      if (msg.rules !== undefined && !isChallengeRulesCode(msg.rules)) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
+      msg = { ...msg };
       target = account(msg.publicId);
       if (!target || target === id) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
       const reason = refusal(id, target);

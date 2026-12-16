@@ -34,7 +34,7 @@
 .fr-dot-online{background:#2ecc71}
 .fr-dot-match{background:#3a8dde}
 
-/* Standard-rule friend challenge: menu-root modal, shared beach board and rule pills. */
+/* Friend challenge chooser and incoming prompt: menu-root modal, shared beach board and rule pills. */
 .friend-challenge{z-index:40;overflow:clip}
 .friend-challenge .board-body{overflow:auto;overflow-wrap:anywhere}
 .friend-challenge .board-body p{margin:12px 0}
@@ -48,3 +48,15 @@
   .fr-row:has([data-act="challenge"]) .fr-act{grid-column:3 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
   .fr-row:has([data-act="challenge"]) .fr-act .btn{min-height:44px}
 }
+
+/* The chooser uses the canonical rule controls inside the same scrolling modal body. */
+#fc-editor{display:grid;gap:12px;min-width:0}
+#fc-editor[hidden],#fc-rules[hidden],#fc-rule-custom[hidden]{display:none}
+#fc-editor > .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
+#fc-editor > .row[hidden]{display:none}
+#fc-editor .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
+#fc-editor > .row > .rl{flex:1 1 80px}
+#fc-rule-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
+#fc-rule-sets{max-width:100%}
+#fc-rule-sets .dd{display:block;width:min(180px,100%)}
+#fc-rule-sets .dd-btn{width:100%}
