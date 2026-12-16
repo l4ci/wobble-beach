@@ -193,7 +193,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
   publicProfileRoutes(app, deps, board, deviceOf);
-  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS });
+  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms);
   friendsRoutes(app, deps, deviceOf, presence);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);

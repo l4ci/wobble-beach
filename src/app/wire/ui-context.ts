@@ -13,6 +13,7 @@ import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
 import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
+import type { ChallengesUi } from '../../ui/contracts/challenges';
 import { createReplayPlayback } from '../replay-playback';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
@@ -33,6 +34,7 @@ export interface UiContextGroup {
 }
 
 interface UiContextInputs {
+  challenges?: ChallengesUi;
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
@@ -123,6 +125,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     publicProfiles: h.account.publicProfiles,
     friends: h.account.friends,
+    challenges: h.challenges,
     // Add friend on the online end board (#2326): the opponent's public id the server confirmed for the match.
     friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },
     rating: h.account.rating,

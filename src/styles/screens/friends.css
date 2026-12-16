@@ -19,6 +19,8 @@
 .fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
 .fr-act .btn{min-height:36px;padding:4px 10px;font-size:14px}
+.fr-act [data-act="challenge"].primary{background:linear-gradient(#fff09a,var(--sun))}
+.fr-act [data-act="challenge"]:disabled{opacity:.45;cursor:default}
 /* The friend action on a profile page and on the online end board (`friendActionHtml`). */
 .pl-friend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0}
 .pl-friend:empty{display:none}
@@ -31,3 +33,18 @@
 .fr-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid var(--panel-light);border-radius:50%;box-sizing:border-box;background:#9aa3ad}
 .fr-dot-online{background:#2ecc71}
 .fr-dot-match{background:#3a8dde}
+
+/* Standard-rule friend challenge: menu-root modal, shared beach board and rule pills. */
+.friend-challenge{z-index:40;overflow:clip}
+.friend-challenge .board-body{overflow:auto;overflow-wrap:anywhere}
+.friend-challenge .board-body p{margin:12px 0}
+.fc-rules{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#fc-unranked{font-size:14px}
+#fc-countdown{font-variant-numeric:tabular-nums}
+.friend-challenge .board-foot{flex-wrap:wrap}
+.friend-challenge .btn{min-height:44px}
+@media (max-width:520px){
+  .fr-row:has([data-act="challenge"]){grid-template-columns:36px 1.6em minmax(0,1fr) auto}
+  .fr-row:has([data-act="challenge"]) .fr-act{grid-column:3 / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap}
+  .fr-row:has([data-act="challenge"]) .fr-act .btn{min-height:44px}
+}

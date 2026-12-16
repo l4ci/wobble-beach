@@ -47,6 +47,19 @@ function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', e
 }
 
 describe('2327 presence service', () => {
+  it('routes challenge messages without spending another friends-list read', async () => {
+    const challengeMessage = vi.fn();
+    const s = setup();
+    const observable = s.svc as typeof s.svc & { subscribe?(observer: { challenge: (message: unknown) => void; connected: (ready: boolean) => void }): () => void };
+    observable.subscribe?.({ challenge: challengeMessage, connected: () => {} });
+    s.svc.update();
+    await s.flush();
+    s.sockets[0]!.open();
+    const message = { t: 'challenge-offer', id: 'challenge-1', publicId: ID, expiresAt: 20_000 };
+    s.sockets[0]!.server(message as unknown as PresenceServerMsg);
+    expect(s.friends.refresh).not.toHaveBeenCalled();
+    expect(challengeMessage).toHaveBeenCalledWith(message);
+  });
   it('takes a pass, says hello on open and hands friends states and events on', async () => {
     const s = setup();
     s.svc.update();
@@ -116,6 +129,18 @@ describe('2327 presence service', () => {
     s.signOut();
     s.svc.update();
     expect(s.sockets[1]!.closed()).toBe(true);
+  });
+
+  it('connects when the first publish finishes while a no-entry pass reply is in flight', async () => {
+    let calls = 0;
+    const s = setup(() => ++calls === 1 ? reply(409, { error: 'no-entry' }) : reply(201, { pass: 'published', expiresAt: 9 }));
+    s.svc.update();
+    s.publish();
+    s.svc.update(); // The publish notification arrives while the first pass is still pending.
+    await s.flush();
+    expect(s.sockets).toHaveLength(1);
+    expect(s.m.requests).toHaveLength(2);
+    expect(s.timers).toEqual([]);
   });
 
   it('an account without a published entry (409) asks again only after its first publish, not on every board change', async () => {

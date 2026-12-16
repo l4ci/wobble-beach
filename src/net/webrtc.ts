@@ -109,14 +109,16 @@ type Without<K extends string> = { [P in K]?: undefined };
  * - `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id. The
  *   deadline starts at the pairing, not at the call: waiting for someone has no end here.
  * - `ranked`: a `quick` pairing in the server's ranked queue, on a pass and without a playlist (#1437: never both at once).
+ * - A reservation (`reserved` set) claims a private role in an existing room through `join`; either side may arrive first.
  * - A rejoin (`rejoin` set) is a host or guest finding the other side again in the room `code`.
  */
 export type ConnectOptions = ConnectCommon & (
-  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin'>
-  | { role: 'guest'; code: string } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom'>
-  | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'ranked' | 'rejoin' | 'card' | 'onRoom'>
-  | { role: 'ranked'; ranked: RankedOptions } & Without<'code' | 'quick' | 'rejoin' | 'card' | 'onRoom' | 'playlist'>
-  | { role: 'host' | 'guest'; code: string; rejoin: RejoinOptions } & Without<'quick' | 'ranked' | 'card' | 'onRoom'>
+  | { role: 'host' | 'guest'; code: string; reserved: { seat: string } } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'playlist'>
+  | { role: 'host'; card?: { name: string; lang: SignalLang }; onRoom?: (code: string) => void } & Without<'code' | 'quick' | 'ranked' | 'rejoin' | 'reserved'>
+  | { role: 'guest'; code: string } & Without<'quick' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
+  | { role: 'quick'; quick: QuickOptions } & Without<'code' | 'ranked' | 'rejoin' | 'card' | 'onRoom' | 'reserved'>
+  | { role: 'ranked'; ranked: RankedOptions } & Without<'code' | 'quick' | 'rejoin' | 'card' | 'onRoom' | 'playlist' | 'reserved'>
+  | { role: 'host' | 'guest'; code: string; rejoin: RejoinOptions } & Without<'quick' | 'ranked' | 'card' | 'onRoom' | 'reserved'>
 );
 
 const CHANNEL_LABEL = 'wobble';
@@ -408,7 +410,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         signalBuffer.push(msg);
         return;
       }
-      if ((msg.t === 'joined' || msg.t === 'peer-joined') && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
+      if ((msg.t === 'joined' || msg.t === 'peer-joined') && (!options.reserved || msg.t !== 'joined' || msg.peer !== false) && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
         if (!metadata(msg, true)) return;
         pairingTurnRequested = true;
         refreshPair = msg;
@@ -432,6 +434,11 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
             if (!isCurrent()) { fail('signaling-closed'); break; }
             if (settled) break;
             startClock(); listen(); break;
+          }
+          if (options.reserved) {
+            if (msg.role !== role) { fail('not-found'); break; }
+            if (role === 'host') { if (msg.peer !== false) guard(offer()); } else listen();
+            break;
           }
           if (role === 'host') break;   // a rejoining host: the guest says `ready`
           // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
@@ -510,6 +517,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
       signaling.onMessage(msg => { if (msg.t === 'ticket' && isCurrent()) onTicket(msg.ticket); });
       signaling.send({ t: 'ranked', build: options.ranked.build, pass, ...reuseHint });
     } else if (options.role === 'quick') signaling.send({ t: 'quick', build: options.quick.build, ...reuseHint, ...(playlist ? { playlist } : {}) });
+    else if (options.reserved) signaling.send({ t: 'join', code: options.code, seat: options.reserved.seat, ...reuseHint });
     else if (options.rejoin) {
       if (!options.rejoin.reuse) signaling.send({ t: 'join', code: options.code, seat: options.rejoin.seat, ...reuseHint });
       else {

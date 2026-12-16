@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
 import type { DepsOf } from '../app';
+import type { Rooms } from '../rooms';
 import { clientKey } from '../client-ip';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
 import { createPresence, createPresencePasses, type Presence, type PresenceConnection } from '../presence';
@@ -27,9 +28,9 @@ export const PRESENCE_MAX_BUFFERED_BYTES = 16 * 1024;
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }): Presence {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms): Presence {
   const store = deps.store.friends;
-  const presence = createPresence({ now: clock.now });
+  const presence = createPresence({ now: clock.now, rooms });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
   const admit = commandAdmission(app, deps, deviceOf);
   const passBudget: CommandBudget = { family: 'p:p', perMinute: PRESENCE_PASSES_PER_MINUTE, perHour: PRESENCE_PASSES_PER_HOUR };
@@ -105,10 +106,19 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 
         }, () => { if (!closed) socket.close(1011, 'unavailable'); });
         return;
       }
-      if (account === 'pending') { early = msg.state; return; }
+      if (account === 'pending') { if (msg.t === 'state') early = msg.state; return; }
       if (account === null) { socket.close(1008, 'bad-request'); return; }
       // A change over the per-minute limit is dropped (AC-8).
-      presence.report(account, conn, msg.state);
+      if (msg.t === 'state') presence.report(account, conn, msg.state);
+      else {
+        const check = presence.prepareChallenge(account, conn, msg);
+        if (!check) return;
+        // Validate current friendship and visibility authoritatively. Completion rechecks the original socket,
+        // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
+        void Promise.all(check.accounts.map(id => store.presence(id))).then(([a, b]) => {
+          check.complete(Boolean(a?.showStatus && b?.showStatus && a.friends.includes(check.accounts[1]) && b.friends.includes(check.accounts[0])));
+        }, () => { check.complete(false); });
+      }
     });
     socket.on('close', () => {
       closed = true;

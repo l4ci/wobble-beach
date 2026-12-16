@@ -54,6 +54,8 @@ export interface AccountGroup {
   publicProfiles: PublicProfilesUi;
   /** The signed-in account's friends and requests (#2326). */
   friends: FriendsService;
+  /** The existing authenticated socket, also carrying friend challenges (#2328). */
+  presence: ReturnType<typeof createPresence>;
   /** The own rating for the Ranked search (`GET /account/rating`). */
   rating: RatingCache;
   account: { ready: boolean };
@@ -266,7 +268,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, publicProfiles, friends, presence, rating, account, matchTickets, economy, resultQueue, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */

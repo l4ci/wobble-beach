@@ -700,4 +700,21 @@ export const daScreens = {
   'screens.go.levelItem': "Ny: {name}",
   'screens.inv.levelLocked': "Level {n}",
   'screens.msg.tiltDenied': "Hældning ikke tilladt – bruger touch",
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Udfordr",
+  "screens.challenge.title": "Venneudfordring",
+  "screens.challenge.incoming": "{name} udfordrer dig.",
+  "screens.challenge.waiting": "Venter på {name}…",
+  "screens.challenge.sending": "Sender…",
+  "screens.challenge.unranked": "Kamp uden rangering",
+  "screens.challenge.remaining": "{n} {n|sekund|sekunder} tilbage",
+  "screens.challenge.accepted": "Udfordring accepteret. Tilslutter kampen…",
+  "screens.challenge.declined": "{name} afviste udfordringen.",
+  "screens.challenge.noAnswer": "Intet svar fra {name}.",
+  "screens.challenge.offline": "{name} gik offline.",
+  "screens.challenge.busy": "{name} er optaget lige nu.",
+  "screens.challenge.cancelled": "Udfordring annulleret.",
+  "screens.challenge.rateLimited": "For mange udfordringer. Prøv igen om et minut.",
+  "screens.challenge.unavailable": "Denne udfordring er ikke længere tilgængelig.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

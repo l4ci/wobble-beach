@@ -75,6 +75,96 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 describe('2327 presence socket', () => {
+  it('challenge reaches an authenticated online friend', async () => {
+    const w = await world();
+    await w.befriend('ann', 'ben');
+    const ann = await w.open('ann'), ben = await w.open('ben');
+    await until(() => ann.inbox.length === 1 && ben.inbox.length === 1);
+    ann.send({ t: 'challenge-send', publicId: w.ids.ben });
+    await until(() => ben.inbox.some(m => String(m.t) === 'challenge-offer') || ann.closed() !== null);
+    expect(ben.inbox.some(m => String(m.t) === 'challenge-offer')).toBe(true);
+  });
+
+
+  it.each(['send', 'accept'] as const)('checks authoritative friendship on %s while registry refresh is delayed', async action => {
+    const w = await world(); await w.befriend('ann', 'ben');
+    const ann = await w.open('ann'), ben = await w.open('ben');
+    await until(() => ann.inbox.length === 1 && ben.inbox.length === 1);
+    let id = '';
+    if (action === 'accept') {
+      ann.send({ t: 'challenge-send', publicId: w.ids.ben });
+      await until(() => ben.inbox.some(m => m.t === 'challenge-offer'));
+      const offer = ben.inbox.find(m => m.t === 'challenge-offer');
+      if (offer?.t !== 'challenge-offer') throw new Error('no offer');
+      id = offer.id;
+    }
+    const store = w.store.friends, original = store.friendIds.bind(store);
+    let release!: () => void, entered = false;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    store.friendIds = async account => { entered = true; await blocked; return original(account); };
+    const removal = w.remove('ann', 'ben');
+    // Start the injected HTTP request: the removal commits before its notification's read is released.
+    const removed = Promise.resolve(removal);
+    try {
+      await until(() => entered);
+      if (action === 'send') ann.send({ t: 'challenge-send', publicId: w.ids.ben });
+      else ben.send({ t: 'challenge-answer', id, accept: true });
+      await until(() => [...ann.inbox, ...ben.inbox].some(m => m.t === 'challenge-error' || m.t === 'challenge-ended'));
+      expect(ann.inbox.at(-1)).toMatchObject(action === 'send' ? { t: 'challenge-error', reason: 'unavailable' } : { t: 'challenge-ended', id, reason: 'unavailable' });
+      expect(ben.inbox.filter(m => m.t === 'challenge-accepted')).toHaveLength(0);
+      expect(ben.inbox.filter(m => m.t === 'challenge-offer')).toHaveLength(action === 'send' ? 0 : 1);
+    } finally { release(); store.friendIds = original; }
+    expect((await removed).statusCode).toBe(204);
+  });
+
+  it('checks authoritative hidden status on accept before a registry notification', async () => {
+    const w = await world(); await w.befriend('ann', 'ben');
+    const ann = await w.open('ann'), ben = await w.open('ben');
+    await until(() => ann.inbox.length === 1 && ben.inbox.length === 1);
+    ann.send({ t: 'challenge-send', publicId: w.ids.ben });
+    await until(() => ben.inbox.some(m => m.t === 'challenge-offer'));
+    const offer = ben.inbox.find(m => m.t === 'challenge-offer');
+    if (offer?.t !== 'challenge-offer') throw new Error('no offer');
+    await w.store.friends.setShowStatus(w.accounts.ben!, false, w.app.now());
+    ben.send({ t: 'challenge-answer', id: offer.id, accept: true });
+    await until(() => ann.inbox.some(m => m.t === 'challenge-ended'));
+    expect(ann.inbox.at(-1)).toEqual({ t: 'challenge-ended', id: offer.id, reason: 'unavailable' });
+    expect(ben.inbox.some(m => m.t === 'challenge-accepted')).toBe(false);
+  });
+
+  it('a delayed authoritative accept cannot revive a cancelled challenge', async () => {
+    const w = await world(); await w.befriend('ann', 'ben');
+    const ann = await w.open('ann'), ben = await w.open('ben');
+    await until(() => ann.inbox.length === 1 && ben.inbox.length === 1);
+    ann.send({ t: 'challenge-send', publicId: w.ids.ben });
+    await until(() => ben.inbox.some(m => m.t === 'challenge-offer'));
+    const offer = ben.inbox.find(m => m.t === 'challenge-offer');
+    if (offer?.t !== 'challenge-offer') throw new Error('no offer');
+    const store = w.store.friends, original = store.presence.bind(store);
+    let release!: () => void, entered = 0, finished = 0;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    store.presence = async account => { const result = await original(account); entered++; await blocked; finished++; return result; };
+    ben.send({ t: 'challenge-answer', id: offer.id, accept: true });
+    await until(() => entered === 2);
+    ann.send({ t: 'challenge-cancel', id: offer.id });
+    await until(() => ben.inbox.some(m => m.t === 'challenge-ended'));
+    release(); await until(() => finished === 2);
+    expect(ann.inbox.filter(m => m.t === 'challenge-ended')).toEqual([{ t: 'challenge-ended', id: offer.id, reason: 'cancelled' }]);
+    expect([...ann.inbox, ...ben.inbox].filter(m => m.t === 'challenge-accepted')).toHaveLength(0);
+    store.presence = original;
+  });
+
+  it('challenge requires hello and preserves the 60-message socket budget including hello', async () => {
+    const w = await world();
+    const unauth = await w.open(); unauth.send({ t: 'challenge-send', publicId: w.ids.ben });
+    await until(() => unauth.closed() === 1008);
+    const ann = await w.open('ann');
+    for (let i = 0; i < 59; i++) ann.send({ t: 'state', state: 'online' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(ann.closed()).toBeNull();
+    ann.send({ t: 'state', state: 'online' }); await until(() => ann.closed() === 1008);
+  });
+
   it('two friends hear each other online; a non-friend hears nothing; a match reaches the friend', async () => {
     const w = await world();
     await w.befriend('ann', 'ben');

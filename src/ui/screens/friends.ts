@@ -1,6 +1,7 @@
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
+import type { ChallengesUi } from '../contracts/challenges';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { playerRow } from '../components/player-row';
@@ -51,9 +52,11 @@ function scoreSpan(s: HeadToHead, name: string): string {
   return `<span class="fr-score" role="img" aria-label="${label}">${headToHeadText(s)}</span>`;
 }
 
-/** One action button of a row; `data-act` names the action, `data-id` the player. */
-const actButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string =>
-  `<button class="btn${cls} fr-btn" type="button" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
+/** One row action; its stable id lets a dialog restore this same action after a row redraw. */
+const actButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string => {
+  const buttonId = `fr-${act}-${id}`;
+  return `<button class="btn${cls} fr-btn" id="${buttonId}" type="button"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
+};
 
 /**
  * The tabs (#2326): Friends and Requests; the Requests tab names the number of received requests while some wait.
@@ -71,7 +74,7 @@ export function friendsTabs(view: FriendsView): TabSpec[] {
  * (`confirming` turns that row's action into Really remove and Cancel). Requests: received ones with Accept and Decline, sent ones
  * with Withdraw. Each tab has its empty line. A player with an action in flight has its buttons disabled.
  */
-export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null): string {
+export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
   if (view.status === 'off') return status('screens.friends.signin');
   const head = view.status === 'loading' && !view.reply ? status('screens.friends.loading')
@@ -88,7 +91,8 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
-      : actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)), state)))).join('');
+      : (challenges ? actButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId), ' primary') : '')
+        + actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + status('screens.friends.requestsEmpty');
   return head
@@ -104,6 +108,7 @@ export interface FriendsPorts extends InviteGatePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   friends?: FriendsUi;
+  challenges?: ChallengesUi;
 }
 export type FriendsHandle = ScreenHandle & {
   /** Shows the list and reads it; a guest (no session) returns home instead. */
@@ -135,7 +140,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     invitePane.hidden = !offer;
     if (offer) invite.show();
     body.setAttribute('aria-busy', String(v.status === 'loading'));
-    const html = friendsBody(v, tab, confirming);
+    const html = friendsBody(v, tab, confirming, ctx.challenges);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     if (shown !== html) { shown = html; listEl.innerHTML = html; drawLooks(v); }
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
@@ -165,6 +170,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     if (!button || button.disabled || !friends) return;
     const id = button.dataset.id ?? '';
     switch (button.dataset.act) {
+      case 'challenge':
+        if (ctx.challenges?.canChallenge(id) && view().reply?.friends.some(p => p.publicId === id)) ctx.challenges.send(id);
+        render(); return;
       case 'remove': confirming = id; render(); return;
       case 'remove-cancel': confirming = null; render(); return;
       case 'remove-go': confirming = null; void run(id, friends.remove); return;

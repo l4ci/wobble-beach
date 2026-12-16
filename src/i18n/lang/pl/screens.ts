@@ -718,4 +718,21 @@ export const plScreens = {
 
   // ----- messages -----
   'screens.msg.tiltDenied': "Brak zgody na przechylanie – użyj dotyku",
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Wyzwij",
+  "screens.challenge.title": "Wyzwanie",
+  "screens.challenge.incoming": "{name} wyzywa cię na pojedynek.",
+  "screens.challenge.waiting": "Czekamy na {name}…",
+  "screens.challenge.sending": "Wysyłanie…",
+  "screens.challenge.unranked": "Mecz nierankingowy",
+  "screens.challenge.remaining": "{n} {n|sekunda|sekundy|sekund} do końca",
+  "screens.challenge.accepted": "Wyzwanie przyjęte. Dołączanie do meczu…",
+  "screens.challenge.declined": "{name} odrzuca wyzwanie.",
+  "screens.challenge.noAnswer": "Brak odpowiedzi od {name}.",
+  "screens.challenge.offline": "{name} jest już offline.",
+  "screens.challenge.busy": "{name} nie jest teraz dostępny.",
+  "screens.challenge.cancelled": "Wyzwanie anulowane.",
+  "screens.challenge.rateLimited": "Za dużo wyzwań. Spróbuj ponownie za minutę.",
+  "screens.challenge.unavailable": "To wyzwanie nie jest już dostępne.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

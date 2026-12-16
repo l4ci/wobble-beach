@@ -699,5 +699,22 @@ export const frScreens = {
   "screens.go.levelGold": "+{n} or pour ton niveau",
   "screens.go.levelItem": "Nouveau : {name}",
   "screens.inv.levelLocked": "Niveau {n}",
-  "screens.msg.tiltDenied": "Inclinaison refusée – passage au tactile"
+  "screens.msg.tiltDenied": "Inclinaison refusée – passage au tactile",
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Défier",
+  "screens.challenge.title": "Défi entre amis",
+  "screens.challenge.incoming": "{name} te lance un défi.",
+  "screens.challenge.waiting": "En attente de {name}…",
+  "screens.challenge.sending": "Envoi…",
+  "screens.challenge.unranked": "Match non classé",
+  "screens.challenge.remaining": "Encore {n} {n|seconde|secondes}",
+  "screens.challenge.accepted": "Défi accepté. Connexion au match…",
+  "screens.challenge.declined": "{name} a refusé le défi.",
+  "screens.challenge.noAnswer": "Aucune réponse de {name}.",
+  "screens.challenge.offline": "{name} est hors ligne.",
+  "screens.challenge.busy": "{name} n’est pas disponible pour le moment.",
+  "screens.challenge.cancelled": "Défi annulé.",
+  "screens.challenge.rateLimited": "Trop de défis. Réessaie dans une minute.",
+  "screens.challenge.unavailable": "Ce défi n’est plus disponible.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

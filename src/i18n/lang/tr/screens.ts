@@ -700,4 +700,21 @@ export const trScreens = {
   "screens.go.levelItem": "Yeni: {name}",
   "screens.inv.levelLocked": "Seviye {n}",
   "screens.msg.tiltDenied": "Eğim izni yok – dokunmatik kullanılıyor",
+
+  // Standard-rule friend challenge (#2328).
+  "screens.challenge.action": "Meydan oku",
+  "screens.challenge.title": "Arkadaş mücadelesi",
+  "screens.challenge.incoming": "{name} sana meydan okuyor.",
+  "screens.challenge.waiting": "{name} bekleniyor…",
+  "screens.challenge.sending": "Gönderiliyor…",
+  "screens.challenge.unranked": "Sıralamasız maç",
+  "screens.challenge.remaining": "{n} {n|saniye|saniye} kaldı",
+  "screens.challenge.accepted": "Meydan okuma kabul edildi. Maça bağlanılıyor…",
+  "screens.challenge.declined": "{name} meydan okumayı reddetti.",
+  "screens.challenge.noAnswer": "{name} yanıt vermedi.",
+  "screens.challenge.offline": "{name} çevrimdışı oldu.",
+  "screens.challenge.busy": "{name} şu anda meşgul.",
+  "screens.challenge.cancelled": "Meydan okuma iptal edildi.",
+  "screens.challenge.rateLimited": "Çok fazla meydan okuma. Bir dakika sonra tekrar dene.",
+  "screens.challenge.unavailable": "Bu meydan okuma artık geçerli değil.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

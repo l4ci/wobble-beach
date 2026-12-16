@@ -1350,3 +1350,71 @@ describe('the injected timer port (#2200)', () => {
     expect(link.close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('accepted friend challenge', () => {
+  it('starts both accepted seats on the same standard unranked match without a Start click', async () => {
+    const host = setup(), guest = setup();
+    const wire = fakeChannelLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 });
+    host.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat' });
+    guest.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat' });
+    for (const [peer, end] of [[host, 0], [guest, 1]] as const) peer.attempts[0]!.resolve({
+      channel: wire.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), remoteFingerprint: `sha-256 END${end}`,
+    });
+    for (let n = 0; n < 30; n++) { await vi.advanceTimersByTimeAsync(100); wire.advance(); }
+    for (const peer of [host, guest]) {
+      expect(peer.app.session.online.phase).toBe('playing');
+      expect(peer.app.session.online.rules).toEqual({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+      expect(peer.app.session.online.conn.policy.rated).toBe(false);
+    }
+    expect(host.app.session.online.seed).toBe(guest.app.session.online.seed);
+    expect(host.app.session.online.side).toBe(0);
+    expect(guest.app.session.online.side).toBe(1);
+  });
+
+  it('auto-starts an unranked standard host match without invite attribution', async () => {
+    const record = vi.fn();
+    const t = setup(() => {}, undefined, undefined, undefined, {
+      invite: { token: () => 'invite-token', guestId: () => 'guest-profile', record },
+    });
+    t.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat' });
+    expect(t.attempts[0]!.opts).toMatchObject({ role: 'host', code: 'ABCD', reserved: { seat: 'private-host-seat' } });
+    const link = fakeLink(); t.attempts[0]!.resolve(link); await flush();
+    const hello = link.channel.sent.find(m => m.t === 'hello') as Extract<NetMsg, { t: 'hello' }>;
+    expect(hello.rules).toEqual({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+    expect(hello).not.toHaveProperty('invite');
+    expect(t.app.session.online.phase).not.toBe('playing');
+    link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics, linkJoin: { id: 'forged-invite' } });
+    for (let n = 0; n < 5; n++) link.channel.deliver({ t: 'pong', n });
+    await flush();
+    expect(link.channel.sent).toContainEqual({ t: 'start', delay: 2, maxPredictionTicks: 8 });
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(t.app.session.online.conn).toMatchObject({ quick: false, policy: { rated: false, ticket: 'issued' } });
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('rejects a host whose rules differ from the accepted standard challenge', async () => {
+    const t = setup();
+    t.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat' });
+    const link = fakeLink(); t.attempts[0]!.resolve(link); await flush();
+    link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: true, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: [], cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
+    await flush();
+    expect(link.channel.sent).toContainEqual({ t: 'reject', reason: 'invalid' });
+    expect(link.channel.sent.some(m => m.t === 'welcome')).toBe(false);
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'room-expired' });
+    expect(t.app.session.online.phase).not.toBe('playing');
+    t.svc.retry();
+    expect(t.attempts).toHaveLength(1);
+  });
+
+  it('does not replay the private seat after a failed connection, even over an earlier retryable room', async () => {
+    const t = setup();
+    t.svc.join('OLD1');
+    t.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat' });
+    t.attempts[1]!.reject(new ConnectError('ice-failed')); await flush();
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'room-expired' });
+    t.svc.retry();
+    expect(t.attempts).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.attempts).toHaveLength(2);
+  });
+});

@@ -37,6 +37,17 @@ it('pad directions share spatial navigation and show the ring until pointer inpu
   expect(t.menu.classList.contains('kb')).toBe(false);
 });
 
+it('keeps pad navigation inside a shared challenge dialog above the screen', () => {
+  const t = setup();
+  const dialog = { querySelectorAll: () => [t.tile] };
+  Object.assign(t.menu, { querySelector: () => dialog });
+  t.keyboard.menuAction('down');
+  expect(document.activeElement).toBe(t.tile);
+  t.keyboard.menuAction('confirm');
+  expect(t.tile.click).toHaveBeenCalledOnce();
+  expect(t.primary.click).not.toHaveBeenCalled();
+});
+
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
   vi.useFakeTimers();   // Enter on a button schedules the refocus timer; afterEach clears it
   const t = setup(), preventDefault = vi.fn();

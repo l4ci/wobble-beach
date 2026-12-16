@@ -71,6 +71,7 @@ foundation-motion per-state-atom
 foundation-range-number per-state-atom
 foundation-selection per-state-atom
 foundation-text per-state-atom
+friend-challenge composition
 friends composition
 fullscreen-offer per-state-atom
 game-over-awards composition

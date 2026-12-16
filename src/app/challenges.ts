@@ -1,0 +1,134 @@
+import { CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
+import type { ChallengesUi, ChallengeView } from '../ui/contracts/challenges';
+import type { FriendsView } from '../ui/contracts/friends';
+
+export interface ChallengeRoom { code: string; seat: string; role: 'host' | 'guest' }
+export interface ChallengeDeps {
+  friends(): FriendsView;
+  signedIn(): boolean;
+  visible(): boolean;
+  inMatch(): boolean;
+  now(): number;
+  send(message: ChallengeClientMsg): boolean;
+  changed(): void;
+  start(room: ChallengeRoom): void;
+}
+export interface ChallengeService extends ChallengesUi {
+  receive(message: ChallengeServerMsg): void;
+  connected(ready: boolean): void;
+  update(): void;
+  reset(): void;
+}
+
+/** A tab's challenge UI over the existing presence connection. No account reads or timers: the app supplies its clock/tick. */
+export function createChallenges(d: ChallengeDeps): ChallengeService {
+  let view: ChallengeView = { state: 'idle', name: '', seconds: 0 };
+  let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
+  const active = (): boolean => view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
+  const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
+  const available = (): boolean => ready && d.signedIn() && d.visible() && !d.inMatch() && d.friends().reply?.showStatus !== false;
+  const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && d.friends().presence?.[who] === 'online';
+  function show(state: ChallengeView['state'], name = view.name, seconds = 0): void {
+    view = { state, name, seconds };
+    d.changed();
+  }
+  function end(state: ChallengeView['state']): void {
+    id = null; publicId = null; deadline = 0; cancelPending = false;
+    show(state, state === 'idle' ? '' : view.name);
+  }
+  function send(message: ChallengeClientMsg): boolean {
+    if (ready && d.send(message)) return true;
+    end('offline');
+    return false;
+  }
+  function remaining(): number { return Math.max(0, Math.ceil((deadline - d.now()) / 1_000)); }
+  const svc: ChallengeService = {
+    view: () => view,
+    canChallenge,
+    send(who) {
+      if (!canChallenge(who)) return;
+      publicId = who; id = null;
+      deadline = d.now() + CHALLENGE_TIMEOUT_MS;
+      show('sending', player(who)!.name, CHALLENGE_TIMEOUT_MS / 1_000);
+      send({ t: 'challenge-send', publicId: who });
+    },
+    accept() {
+      if (view.state !== 'incoming' || !id || !available()) return;
+      const answer = id;
+      show('sending', view.name, remaining());
+      send({ t: 'challenge-answer', id: answer, accept: true });
+    },
+    decline() {
+      if (view.state !== 'incoming' || !id) return;
+      const answer = id;
+      show('sending', view.name, remaining());
+      send({ t: 'challenge-answer', id: answer, accept: false });
+    },
+    cancel() {
+      if (!active() || cancelPending) return;
+      // A send may be cancelled before the server assigns its id. Its pending reply completes the cancellation.
+      if (!id) { cancelPending = true; show('sending', view.name, remaining()); return; }
+      cancelPending = true;
+      show('sending', view.name, remaining());
+      send({ t: 'challenge-cancel', id });
+    },
+    dismiss() {
+      if (active()) { svc.cancel(); return; }
+      end('idle');
+    },
+    connected(next) {
+      if (ready === next) return;
+      ready = next;
+      if (!ready && active()) end('offline');
+      else d.changed();
+    },
+    reset() {
+      ready = false; cancelPending = false;
+      end('idle');
+    },
+    update() {
+      if (!active()) return;
+      if (!available()) { svc.cancel(); end(d.inMatch() ? 'busy' : 'offline'); return; }
+      const seconds = remaining();
+      if (seconds === 0 && (view.state === 'incoming' || (view.state === 'sending' && id === null))) { end('no-answer'); return; }
+      if (seconds !== view.seconds) show(view.state, view.name, seconds);
+    },
+    receive(message) {
+      if (!ready) return;
+      switch (message.t) {
+        case 'challenge-offer': {
+          const friend = player(message.publicId);
+          if (!friend || !available()) {
+            send({ t: 'challenge-answer', id: message.id, accept: false });
+            return;
+          }
+          // The server refuses competing offers as busy before delivery; no receiver command/budget is spent.
+          if (active()) return;
+          id = message.id; publicId = message.publicId;
+          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_TIMEOUT_MS, message.expiresAt - message.serverTime));
+          show('incoming', friend.name, remaining());
+          return;
+        }
+        case 'challenge-pending':
+          if (message.publicId !== publicId || view.state !== 'sending' || id !== null) return;
+          id = message.id;
+          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_TIMEOUT_MS, message.expiresAt - message.serverTime));
+          show('waiting', view.name, remaining());
+          if (cancelPending) { cancelPending = false; svc.cancel(); }
+          return;
+        case 'challenge-accepted':
+          if (message.id !== id || !active()) return;
+          if (!available()) { end('busy'); return; }
+          end('accepted');
+          d.start({ code: message.code, seat: message.seat, role: message.role });
+          return;
+        case 'challenge-ended':
+          if (message.id === id) { cancelPending = false; end(message.reason); }
+          return;
+        case 'challenge-error':
+          if (active()) { cancelPending = false; end(message.reason === 'pending' ? 'unavailable' : message.reason); }
+      }
+    },
+  };
+  return svc;
+}

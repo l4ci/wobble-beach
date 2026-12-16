@@ -23,6 +23,12 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
   const { app, S, accountCloud } = core.host;
   const result = () => ({ ...structuredClone(S.stats[S.profile!.id]!), careerGold: S.lastAwards[0]?.careerGold ?? 0 });
   return {
+    /** Read-only online tracer evidence: both accounts reached the same standard, unranked first serve. */
+    online() {
+      const online = S.online;
+      return { phase: online.phase, side: online.side, seed: online.seed, ticks: online.runner?.ticks ?? 0,
+        matchPhase: S.match.phase, rated: online.conn.policy.rated, rules: structuredClone(online.rules) };
+    },
     holdMatch() { S.match.phase = 'paused'; },
     startCareer(opponent: string) {
       manual();

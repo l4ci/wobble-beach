@@ -20,6 +20,9 @@ import type { OnlineGroup } from './wire/online';
 import type { NavigationGroup } from './navigation/wire';
 import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
+import { createChallenges } from './challenges';
+import { mountFriendChallenge } from '../ui/components/friend-challenge';
+import { inMatch } from '../game/in-match';
 
 /** What the bootstrap needs from the built game. */
 export interface Wired {
@@ -74,7 +77,29 @@ export function wire(core: AppCore): Wired {
   const routing = buildRouting({
     core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
   });
+  let challengePrompt: ReturnType<typeof mountFriendChallenge> | undefined;
+  const challenges = createChallenges({
+    friends: account.friends.view, signedIn: () => !!account.identity.view.session,
+    visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), now: () => Date.now(),
+    send: message => account.presence.sendChallenge(message),
+    changed: () => {
+      const closing = challenges.view().state === 'idle';
+      // Capture the initiating row before its enabled state redraws; restore it after the closing redraw.
+      if (!closing) challengePrompt?.render();
+      if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render();
+      if (closing) challengePrompt?.render();
+    },
+    start: room => {
+      challenges.dismiss();
+      online.onlineActions.challenge(room);
+      menuSlot.ref.menu.showContainer();
+      menuScreensSlot.ref.onlineStatus.open('lobby');
+    },
+  });
+  account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected });
+  account.identity.subscribe(() => { challenges.reset(); });
   const context = buildUiContext({
+    challenges,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     matchScreens: matchScreensSlot.ref, input: inputSlot.ref,
@@ -88,6 +113,7 @@ export function wire(core: AppCore): Wired {
   const menu = menuSlot.bind(buildMenu({
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
+  challengePrompt = mountFriendChallenge(document.getElementById('menu')!, challenges);
   const input = inputSlot.bind(buildInput({ core, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
@@ -99,7 +125,11 @@ export function wire(core: AppCore): Wired {
   const audio = wireAudio(document, core.host.S);
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
-    step: () => { h.frame.step(); audio.frame(); },
+    step: () => {
+      account.presence.match(inMatch(core.host.app)); challenges.update();
+      h.frame.step(); audio.frame();
+      account.presence.match(inMatch(core.host.app)); challenges.update();
+    },
     openRoomLink: () => { h.navigation.start(); },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },

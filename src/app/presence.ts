@@ -1,4 +1,4 @@
-import { ROUTES } from '@wobble/shared/protocol';
+import { ROUTES, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
 import type { PresenceSocket } from '../net/presence';
 import type { AccountRequests } from './account-request';
 import type { FriendsService } from './friends';
@@ -53,6 +53,15 @@ export interface PresenceService {
   reset(): void;
   /** A match of any mode started (`true`) or ended; sent at once while connected, and again on every reconnect. */
   match(inMatch: boolean): void;
+  /** Uses the authenticated presence socket; never opens an HTTP request. */
+  sendChallenge(message: ChallengeClientMsg): boolean;
+  /** Challenge messages and connection availability for the tab's challenge UI. */
+  subscribe(observer: PresenceObserver): () => void;
+}
+
+export interface PresenceObserver {
+  challenge(message: ChallengeServerMsg): void;
+  connected(ready: boolean): void;
 }
 
 /**
@@ -63,7 +72,14 @@ export interface PresenceService {
  */
 export function createPresence(deps: PresenceDeps): PresenceService {
   let socket: PresenceSocket | null = null, timer: unknown = null, generation = 0, inMatch = false, connecting = false;
-  /** After a 409: whether the entry read as published then. Null: not refused. Cleared by an identity change or a first publish. */
+  let opened = false;
+  const observers = new Set<PresenceObserver>();
+  const connection = (next: boolean): void => {
+    if (opened === next) return;
+    opened = next;
+    for (const observer of observers) observer.connected(next);
+  };
+  /** After a 409: whether the entry was published when the pass request began. Null: not refused. Cleared by an identity change or a first publish. */
   let refused: boolean | null = null;
   const wanted = (): boolean => deps.api !== null && deps.signedIn() && deps.visible();
   const save = (log: PassLog): void => { try { deps.kv.set(KEYS.presence, JSON.stringify(log)); } catch { /* storage full or off: this tab still backs off */ } };
@@ -79,6 +95,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
 
   function stop(): void {
     generation++;
+    connection(false);
     if (timer !== null) { deps.clearTimeout(timer); timer = null; }
     const s = socket;
     socket = null; connecting = false;
@@ -88,6 +105,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
   /** `atLeast`: the server's Retry-After of a refused pass (429, 503); the backoff never undercuts it. */
   function retry(gen: number, atLeast = 0): void {
     if (gen !== generation) return;
+    connection(false);
     connecting = false; socket = null;
     const now = deps.now(), log = readLog(deps.kv, now);
     const delay = Math.max(atLeast, Math.min(PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS * 2 ** log.fails) * (0.5 + deps.random() / 2));
@@ -102,13 +120,21 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     if (due > now) { later(gen, due - now); return; }
     save({ ...log, sent: [...log.sent, now] });
     connecting = true;
+    const publishedAtRequest = deps.published();
     let pass: string;
     try {
       const res = await api.send(ROUTES.presencePass, { errorBody: true });
       if (gen !== generation) return;
       if (res.kind !== 'ok' || !ROUTES.presencePass.res(res.body)) {
         // Signed out, or no published entry (409): no presence until a sign-in or the first publish; anything else retries.
-        if (res.kind === 'failed' && res.status === 409) refused = deps.published();
+        if (res.kind === 'failed' && res.status === 409) {
+          refused = publishedAtRequest;
+          connecting = false;
+          // A first publish may have notified update while this request was still connecting. Consume it once;
+          // connect keeps the existing pass budget/backoff, and its request starts published if this one did not.
+          if (wanted() && !blocked()) void connect();
+          return;
+        }
         if (res.kind === 'signed-out' || res.kind === 'unauthorized' || refused !== null) { connecting = false; return; }
         retry(gen, res.kind === 'failed' ? res.retryAfterMs ?? 0 : 0); return;
       }
@@ -120,22 +146,34 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     const s = deps.open();
     socket = s;
     s.onOpen(() => {
-      if (gen !== generation) return;
+      if (gen !== generation || socket !== s) return;
       const log = readLog(deps.kv, deps.now());
       if (log.fails || log.next) save({ ...log, fails: 0, next: 0 });
       deps.friends.clearPresence();
       s.send({ t: 'hello', pass });
       if (inMatch) s.send({ t: 'state', state: 'match' });
+      connection(true);
     });
     s.onMessage(msg => {
-      if (gen !== generation) return;
+      if (gen !== generation || socket !== s) return;
       if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
-      else void deps.friends.refresh({ background: true });
+      else if (msg.t === 'request' || msg.t === 'friends-changed') void deps.friends.refresh({ background: true });
+      else for (const observer of observers) observer.challenge(msg);
     });
     s.onClose(() => { if (gen === generation && socket === s) retry(gen); });
   }
 
   return {
+    sendChallenge(message) {
+      if (!opened || !socket || !wanted()) return false;
+      socket.send(message);
+      return true;
+    },
+    subscribe(observer) {
+      observers.add(observer);
+      observer.connected(opened);
+      return () => { observers.delete(observer); };
+    },
     update() {
       if (!wanted()) { if (socket || timer !== null || connecting) stop(); return; }
       if (!socket && timer === null && !connecting) void connect();

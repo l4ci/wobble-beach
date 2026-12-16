@@ -1,5 +1,5 @@
-import { randomInt, randomUUID } from 'node:crypto';
-import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { eventAdmissionEndsAt, weeklyEventAt, eventForWeek, isEventPlaylist, sameEventPlaylist, type EventAdmissionStage, type EventPlaylist, type WeeklyEventDescriptor, type EventSignalMetadata, CHALLENGE_RESERVATION_MS, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type IceServerEntry, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 import { TURN_PAIR_MIN_MS, type TurnConfig } from './config';
 import { createTurnCredentials, type TurnRefusal } from './turn-credentials';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
@@ -39,6 +39,8 @@ export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; s
 export type RankedResult = { code: string; role: SignalRole; waiting: boolean; seat: string; host: Member; ice?: IceServerEntry[] } | { error: 'bad-request' | 'queue-full' };
 
 export interface Rooms {
+  /** Unlisted, unranked pair. Each initial secret claims its role once in either arrival order. */
+  reserveChallenge(): { code: string; hostSeat: string; guestSeat: string } | { error: 'bad-request' };
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
   create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist): CreateResult;
   /**
@@ -80,9 +82,16 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+interface Room { challenge?: { until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build this ranked room is listed under while it waits. */ rankedKey?: string; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
+const challengeToken = (): string => randomBytes(24).toString('base64url');
+/** Tokens are fixed-length random secrets; compare equal-sized buffers in constant time. */
+const sameToken = (given: string | undefined, expected: string | undefined): boolean => {
+  if (!given || !expected) return false;
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
 export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire, reserveMs = 60_000, turn, onTurnRefused }: RoomsOptions): Rooms {
   const relay = turn?.secret && turn.urls.length && turn.metricsUrl ? createRelayOccupancy({ url: turn.metricsUrl, now, fetchText: fetchMetrics, intervalMs: 5_000, staleMs: 20_000 }) : undefined;
@@ -146,6 +155,14 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   }
 
   const self: Rooms = {
+    reserveChallenge() {
+      self.sweep();
+      const code = newCode();
+      if (!code) return { error: 'bad-request' };
+      const hostSeat = challengeToken(), guestSeat = challengeToken();
+      rooms.set(code, { host: null, guest: null, lastActivity: now(), seats: { host: challengeToken(), guest: challengeToken() }, challenge: { until: now() + CHALLENGE_RESERVATION_MS, initial: { host: hostSeat, guest: guestSeat } } });
+      return { code, hostSeat, guestSeat };
+    },
     create(member, card, turnUser, playlist) {
       const event = admit(playlist);
       if (typeof event === 'string') return { error: event };
@@ -163,6 +180,21 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
+      if (room.challenge) {
+        let role: SignalRole | undefined;
+        for (const candidate of ['host', 'guest'] as const) {
+          const initial = room.challenge.initial[candidate];
+          const initialClaim = now() < room.challenge.until && sameToken(seat, initial);
+          const reconnect = room.reserved?.role === candidate && now() < room.reserved.until && sameToken(seat, room.seats[candidate]);
+          if (room[candidate] === null && (initialClaim || reconnect)) { role = candidate; break; }
+        }
+        if (!role) return { error: 'not-found' };
+        delete room.challenge.initial[role];
+        room.seats[role] = challengeToken();
+        if (room.reserved?.role === role) room.reserved = undefined;
+        const { waiting, ice } = enter(code, room, role, member, turnUser);
+        return { role, seat: room.seats[role], peer: waiting !== null, ...(ice ? { ice } : {}) };
+      }
       // A ranked room is entered through the ranked queue only; a code never gets a stranger in, only the holder of a lost seat back.
       if (room.ranked && !(room.reserved && now() < room.reserved.until && seat === room.seats[room.reserved.role])) return { error: 'not-found' };
       if (room.host && room.guest) return { error: 'full' };
@@ -261,10 +293,10 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       room[role] = null;
       room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
-      if (!left) { delist(code, room); rooms.delete(code); return; }
+      if (!left && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();
       room.reserved = keepSeat && (room.match !== false || (room.playlist && room.paired)) ? { role, until: now() + reserveMs } : undefined;
-      left.send({ t: 'peer-left' });
+      left?.send({ t: 'peer-left' });
     },
     sweep() {
       credentials.prune();
@@ -276,7 +308,10 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         // Keep their signaling room for a later reconnect even when no match currently runs.
         const linked = room.match === true || room.handshake;
         const eventExpired = room.playlist && !room.paired && now() >= eventAdmissionEndsAt(room.playlist, 'searching');
-        if ((!alone && linked) || (!eventExpired && now() - room.lastActivity < idleMs)) continue;
+        const challengeExpired = room.challenge && Object.keys(room.challenge.initial).length > 0 && now() >= room.challenge.until;
+        const challengeWaiting = room.challenge && Object.keys(room.challenge.initial).length > 0 && now() < room.challenge.until;
+        if (challengeWaiting) continue;
+        if (!challengeExpired && ((!alone && linked) || (!eventExpired && now() - room.lastActivity < idleMs))) continue;
         const members = [room.host, room.guest].filter((m): m is Member => m !== null);
         if (eventExpired) eventExpiredMembers.push(...members);
         delist(code, room);

@@ -145,6 +145,8 @@ interface OnlineAttemptState {
   pinned: string | null;
   /** This guest attempt came from a room link; set by `join`. */
   viaLink: boolean;
+  /** Accepted challenge rules: exact guest expectation and first-link host auto-start only. */
+  challengeRules: RuleInputs | null;
   /** The failure report of the connect in progress; null once the match began. */
   report: ConnectAttempt | null;
   /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
@@ -157,6 +159,7 @@ type OnlineAttempt = Attempt<OnlineAttemptState>;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
+  challenge(room: { code: string; seat: string; role: 'host' | 'guest' }): void;
   currentEvent(): Promise<WeeklyEventDescriptor>;
   eventNow(): number;
   /** Called at the confirmed game-over boundary, once per runner. */
@@ -261,8 +264,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => { r.ticket = t; });
   }
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
-  const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer(), playlist, ...(ticket ? { ticket: ticket.id } : {}) });
+  const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => c.policy.ticket === 'paired' ? admitRanked(g, p) : admitTicket(g, p),
@@ -272,7 +275,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, report: null, ticket: null, rankedTicket: null, rankedWaiter: null }),
+    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, rankedTicket: null, rankedWaiter: null }),
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
@@ -331,6 +334,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;
+    const spentReservation = g.run(r => r.challengeRules !== null);
     const event = selected(g);
     const eventExpired = quick.searching && !!event && !eventAdmits(event, 'searching', events.now());
     const verdict = failureVerdict({
@@ -354,7 +358,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       attempts.supersede();   // the release's late handshake rejection must not replace this verdict
     }
     if (verdict.kind === 'background') { endBackground(verdict); return; }
-    match.conn.apply({ type: 'failed', error: verdict.failure });
+    const error = spentReservation && verdict.failure !== 'version' && verdict.failure !== 'signin' ? 'room-expired' : verdict.failure;
+    match.conn.apply({ type: 'failed', error });
     g.release();
   }
 
@@ -467,10 +472,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     };
   }
   /** The host makes a room and shows its code; the guest joins `code`. */
-  function connect(seat: { role: 'host' } | { role: 'guest'; code: string }, timeoutMs: number, g: OnlineAttempt): Promise<PeerLink> {
+  function connect(seat: { role: 'host' } | { role: 'guest'; code: string }, timeoutMs: number, g: OnlineAttempt, reserved?: { code: string; seat: string }): Promise<PeerLink> {
     g.run(r => { r.report = { started: d.now(), role: seat.role, stage: 'transport', finished: false }; });
     return withCertificate(g, (iceServers, certificate) => {
       const common: ConnectCommon = { ...connectCommon(g, iceServers, certificate, timeoutMs), playlist: selected(g) ?? undefined };
+      if (reserved) return d.net.connectPeer({ ...common, playlist: undefined, role: seat.role, code: reserved.code, reserved: { seat: reserved.seat } });
       return d.net.connectPeer(seat.role === 'guest' ? { ...common, role: 'guest', code: seat.code } : {
         ...common, role: 'host',
         onRoom: room => g.run(() => { match.conn.apply({ type: 'roomCode', code: room }); announceMatch(); }),
@@ -502,18 +508,19 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const host = g.run(r => {
       if (r.link !== l) return undefined;   // the link closed while the ticket was asked for
       r.ticket = ticket;
-      const host = hostShake(l, rules, ticket, r.event.room ?? undefined);
+      const host = hostShake(l, rules, ticket, r.event.room ?? undefined, r.challengeRules === null);
       r.hs = { role: 'host', shake: host };
       return host;
     });
     if (!host) { l.close(); return; }
     const result = await host.result;
     if (!g.isCurrent()) return;
-    countLinkJoin(host);
+    if (!g.run(r => r.challengeRules)) countLinkJoin(host);
     g.run(r => { r.ready = result; });
     match.preview({ ...result, playlist: room(g) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
+    if (g.run(r => r.challengeRules)) { startHost(g, result, host, l); return; }
     if (!quick.searching) return;
     if (c.background) quick.armAccept(g);   // the player is in a bot match: they decide on the bar
     else {
@@ -533,7 +540,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : quick.searching ? QUICK_RULES : undefined });
+      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? QUICK_RULES : undefined) });
       r.hs = { role: 'guest', shake: guest };
       return guest;
     });
@@ -641,6 +648,22 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
       });
+    },
+    challenge(reserved) {
+      // A reservation is single-use: neither automatic retries nor the status action may replay it.
+      lastStart = null;
+      reset();
+      const g = attempts.current();
+      g.run(r => { r.challengeRules = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom } }; });
+      if (reserved.role === 'host') {
+        match.conn.apply({ type: 'hosting' });
+        match.conn.apply({ type: 'roomCode', code: reserved.code });
+      } else match.conn.apply({ type: 'joining', code: reserved.code });
+      match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
+      const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
+      void connect(seat, GUEST_CONNECT_MS, g, reserved)
+        .then(l => reserved.role === 'host' ? hostLink(g, l, QUICK_RULES) : guestLink(g, l))
+        .catch(e => fail(g, e));
     },
     quick(playlist) {
       lastStart = () => api.quick(playlist);
@@ -763,12 +786,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const hostRematch = (ticket: MatchTicket | null) => g.run(r => {
         if (!current()) return;
         r.ticket = ticket;
-        const host = hostShake(l, rules, ticket, event);
+        const host = hostShake(l, rules, ticket, event, r.challengeRules === null);
         r.hs = { role: 'host', shake: host };
         // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
         void host.result.then(result => {
           if (!current()) return;
-          countLinkJoin(host);
+          if (!g.run(r => r.challengeRules)) countLinkJoin(host);
           if (startHost(g, result, host, l)) d.rematchStarted?.();
         }, e => { if (current()) { match.conn.apply({ type: 'rematchFailed', error: failureOf(e) }); } });
       });

@@ -1,4 +1,7 @@
-import type { PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
+import { randomBytes } from 'node:crypto';
+import { createChallenges, type ChallengeCheck } from './challenges';
+import type { Rooms } from './rooms';
+import type { ChallengeClientMsg, PresenceEvent, PresenceServerMsg, PresenceState } from '@wobble/shared';
 import { createFixedWindow } from './fixed-window';
 
 /** How long an account stays as it was after its last socket closed, so a reload does not flicker to offline (AC-3). */
@@ -26,6 +29,7 @@ export interface PresenceConnection {
 
 export interface PresenceOptions {
   now(): number;
+  rooms?: Pick<Rooms, 'reserveChallenge'>;
   graceMs?: number;
   changesPerMinute?: number;
 }
@@ -36,6 +40,10 @@ export interface PresenceOptions {
  * at the next `sweep`. Synchronous and clock-injected; the route owns the sockets, the store reads and the sweep timer.
  */
 export interface Presence {
+  /** Charge an attempt and capture an action for authoritative store validation; completion rechecks live state. */
+  prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): ChallengeCheck | null;
+  /** Synchronous registry seam for already-authorized callers; network input uses prepareChallenge. */
+  challenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): void;
   /** A socket of `account` opened: it hears the states of its friends, and its friends hear it turn online. */
   connect(account: PresenceAccount, conn: PresenceConnection): void;
   /** A socket closed; the account turns offline only after the grace time, counted from `at` (default: now). */
@@ -77,7 +85,7 @@ interface Entry {
   shown: PresenceState;
 }
 
-export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
+export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, changesPerMinute = PRESENCE_CHANGES_PER_MINUTE }: PresenceOptions): Presence {
   const entries = new Map<string, Entry>();
   const byPublic = new Map<string, string>();
   const changes = createFixedWindow(now, 60_000, { messages: changesPerMinute, bytes: Infinity }, false);
@@ -99,7 +107,24 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
   };
   const stateOf = (accountId: string): PresenceState => { const e = entries.get(accountId); return e ? visible(e) : 'offline'; };
 
+  const challenges = createChallenges({
+    now, newId: () => randomBytes(16).toString('base64url'),
+    rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }) },
+    account: publicId => byPublic.get(publicId),
+    peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()] } : undefined; },
+    eligible: (a, b) => {
+      const x = entries.get(a), y = entries.get(b);
+      if (!x || !y || !x.showStatus || !y.showStatus) return 'unavailable';
+      if (!x.conns.size || !y.conns.size) return 'offline';
+      if (!x.friends.has(b) || !y.friends.has(a)) return 'unavailable';
+      if (raw(x) === 'match' || raw(y) === 'match') return 'busy';
+      return undefined;
+    },
+  });
+
   return {
+    prepareChallenge: (accountId, conn, msg) => challenges.prepare(accountId, conn, msg),
+    challenge: (accountId, conn, msg) => challenges.message(accountId, conn, msg),
     connect(account, conn) {
       let e = entries.get(account.accountId);
       if (!e) {
@@ -116,12 +141,14 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
         if (s !== 'offline' && other) conn.send({ t: 'friend-state', publicId: other.publicId, state: s });
       }
       publish(e);
+      challenges.recheck();
     },
     disconnect(accountId, conn, at = now()) {
       const e = entries.get(accountId);
       if (!e || !e.conns.has(conn)) return;
       if (e.conns.size === 1) { e.held = e.conns.get(conn)!; e.closedAt = at; }
       e.conns.delete(conn);
+      challenges.invalidate(accountId, 'offline', conn);
       publish(e);
     },
     report(accountId, conn, state) {
@@ -129,6 +156,7 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
       if (!e || !e.conns.has(conn) || e.conns.get(conn) === state) return true;
       if (!changes.take(accountId, 0)) return false;
       e.conns.set(conn, state);
+      if (state === 'match') { challenges.enterMatch(accountId); challenges.invalidate(accountId, 'busy'); }
       publish(e);
       return true;
     },
@@ -136,6 +164,7 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
       const e = entries.get(accountId);
       if (!e) return;
       e.showStatus = show;
+      if (!show) challenges.invalidate(accountId, 'unavailable');
       publish(e);
     },
     setFriends(accountId, friends) {
@@ -155,6 +184,7 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
         }
       }
       if (e) e.friends = next;
+      challenges.recheck();
     },
     notify(publicId, event) {
       const id = byPublic.get(publicId);
@@ -170,6 +200,7 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
     },
     connections: accountId => entries.get(accountId)?.conns.size ?? 0,
     drop(accountId) {
+      challenges.invalidate(accountId, 'offline');
       const e = entries.get(accountId);
       if (e) {
         publish(e, 'offline');
@@ -182,6 +213,7 @@ export function createPresence({ now, graceMs = PRESENCE_GRACE_MS, changesPerMin
     sweep() {
       const t = now();
       changes.prune();
+      challenges.sweep();
       for (const [id, e] of entries) {
         if (e.conns.size > 0 || e.closedAt === null || t - e.closedAt < graceMs) continue;
         publish(e, 'offline');
