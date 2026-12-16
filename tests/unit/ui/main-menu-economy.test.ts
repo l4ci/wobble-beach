@@ -7,26 +7,16 @@ import { achievementRow } from '../../../src/ui/components/achievement-row';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { createAchievementRewards, type AchievementRewardSource } from '../../../src/app/achievement-rewards';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
   const observers: (() => void)[] = [];
-  let html = '';
-  function node() {
-    const classes = new Set<string>(), attrs = new Map<string, string>();
-    return { appendChild() {}, remove() {}, hidden: true, textContent: '', innerHTML: '', style: { display: '' }, title: '', dataset: {} as Record<string, string>,
-      classes, attrs, classList: { toggle: (c: string, on?: boolean) => { if (on) classes.add(c); else classes.delete(c); }, contains: (c: string) => classes.has(c) },
-      setAttribute: (k: string, v: string) => { attrs.set(k, v); }, getAttribute: (k: string) => attrs.get(k) ?? null, removeAttribute: (k: string) => { attrs.delete(k); },
-      addEventListener() {}, focus() {}, contains: () => false, closest: () => null,
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: (_p: string, h: string) => { html += h; for (const m of h.matchAll(/id="([^"]+)"/g)) get(m[1]); } };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  vi.stubGlobal('document', { createElement: node, getElementById: get, querySelector: () => null, addEventListener() {}, removeEventListener() {} });
+  const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
-  return { get, html: () => html, root: node() as unknown as HTMLElement, mutated: () => { for (const cb of observers) cb(); } };
+  return { ...d, mutated: () => { for (const cb of observers) cb(); } };
 }
 
 // #1346 T4: the home gold chip shows the server's gold while its economy is live, and a note for results not booked yet.

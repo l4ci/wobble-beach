@@ -3,7 +3,7 @@ import { mountSettings } from '../../../src/ui/screens/settings';
 import type { UiContext } from '../../../src/ui/context';
 import type { LazyPart } from '../../../src/ui/screens/types';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 // The bindings panel is the Input tab's content (#2089): Settings asks its part for it only when that tab shows.
 // Only the part may hand Settings the panel; this import must never draw it.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => { throw new Error('bindings panel drawn from a static import'); } }));
@@ -18,14 +18,7 @@ afterEach(() => vi.unstubAllGlobals());
 type BindingsModule = typeof import('../../../src/ui/screens/settings-bindings');
 
 function setup() {
-  function node() {
-    return { classList: { toggle() {}, add() {} }, hidden: true, textContent: '', style: { setProperty() {} }, disabled: false,
-      addEventListener() {}, querySelectorAll: () => [], querySelector: () => null,
-      insertAdjacentHTML() {}, append() {}, appendChild() {}, replaceChildren() {}, setAttribute() {}, focus() {} };
-  }
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  stubDocument({ getElementById: get, createElement: node, activeElement: null });
+  const { root } = fakeDom();
   vi.stubGlobal('MutationObserver', class { observe() {} });
   vi.stubGlobal('navigator', {});
   const render = vi.fn();
@@ -38,7 +31,7 @@ function setup() {
   const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS, devs: [] }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false },
     actions: {}, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   tabPicks.length = 0;
-  const settings = mountSettings(node() as unknown as HTMLElement, ctx, undefined, part);
+  const settings = mountSettings(root, ctx, undefined, part);
   return { settings, use, mountSettingsBindings, render, arrive, pick: (id: string) => tabPicks.at(-1)!(id) };
 }
 

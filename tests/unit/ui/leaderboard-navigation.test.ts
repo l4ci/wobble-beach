@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { playScreen, SIGNED_IN } from './play-screen-dom';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {}, renderChipLabel() {} }));
@@ -10,25 +10,8 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-/** A minimal fake DOM: every id resolves to one recorded node; listeners are kept so a test can fire them. */
-function fakeDom() {
-  function node() {
-    const listeners = new Map<string, (event: unknown) => void>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '', parentElement: { hidden: false },
-      style: {}, classList: { toggle() {}, contains: () => false },
-      addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
-      fire: (event: string) => listeners.get(event)?.({ target: {} }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, setAttribute() {}, removeAttribute() {}, replaceChildren() {}, focus() {},
-    };
-  }
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  stubDocument({ getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null, hidden: false, addEventListener() {} });
-  return { get, root: node() as unknown as HTMLElement };
-}
-
 function leaderboard(enabled: boolean | null) {
-  const dom = fakeDom();
+  const dom = fakeDom({ hidden: true, document: { hidden: false } });
   const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
   const open = vi.fn(), back = vi.fn();
   const ctx = {

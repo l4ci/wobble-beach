@@ -6,23 +6,17 @@ import { setLang } from '../../../src/i18n';
 import { backStep } from '../../../src/ui/menu-nav';
 import type { UiContext } from '../../../src/ui/context';
 import type { AdminView } from '../../../src/ui/contracts/admin';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 } };
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  function node() {
-    const listeners = new Map<string, () => void>();
-    return { id: '', hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, title: '', dataset: {},
-      classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
-      focus() {}, appendChild(child: unknown) { const element = child as ReturnType<typeof node>; nodes.set(element.id, element); },
-      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  stubDocument({ createElement: node, addEventListener() {}, getElementById: get, querySelector: () => null });
-  return { get, root: node() as unknown as HTMLElement };
+  const appended = new Map<string, FakeNode>();
+  const d = fakeDom({ extend: () => ({
+    appendChild(child: unknown) { const element = child as FakeNode; appended.set(element.id, element); },
+  }), document: { getElementById: (id: string): FakeNode => get(id) } });
+  type FakeNode = ReturnType<typeof d.get>;
+  const get = (id: string) => appended.get(id) ?? d.get(id);
+  return { ...d, get };
 }
 function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();

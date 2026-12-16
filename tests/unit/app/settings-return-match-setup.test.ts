@@ -23,54 +23,7 @@ import type { UiContext } from '../../../src/ui/context';
 import type { ScreenHandle } from '../../../src/ui/screens/types';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { economyPortOf } from './support/economy-port';
-import { stubDocument } from '../ui/fake-dom';
-
-/** Minimal event/element tree for the setup screen, without a browser or canvas (from match-setup-bot.test.ts). */
-class ElementFake {
-  children: ElementFake[] = [];
-  parentElement: ElementFake | null = null;
-  style: Record<string, string> = {};
-  classList = { toggle() {}, add() {}, remove() {}, contains: () => false };
-  dataset: Record<string, string> = {};
-  hidden = false;
-  disabled = false;
-  title = '';
-  textContent = '';
-  className = '';
-  private listeners = new Map<string, () => void>();
-  set innerHTML(_html: string) { this.children = []; }
-  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
-  click() { if (!this.disabled) this.listeners.get('click')?.(); }
-  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
-  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
-  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
-  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
-  insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute() {}
-  after() {}
-  querySelectorAll() { return []; }
-  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
-}
-
-function setupDom() {
-  const nodes = new Map<string, ElementFake>([['m-title', new ElementFake()]]);
-  const root = Object.assign(new ElementFake(), {
-    insertAdjacentHTML(_position: string, html: string) {
-      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
-        const node = new ElementFake(), row = new ElementFake(), section = new ElementFake();
-        section.appendChild(row); row.appendChild(node); nodes.set(id, node);
-      }
-    },
-  });
-  const doc = stubDocument({
-    getElementById: (id: string) => nodes.get(id),
-    createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
-    querySelectorAll: () => [],
-    body: { classList: { toggle() {} }, style: { setProperty() {} } },
-  });
-  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
-  return { root: root as unknown as HTMLElement, doc: doc as unknown as Document, get: (id: string) => nodes.get(id)! };
-}
+import { elementDom } from '../ui/fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -80,7 +33,7 @@ const profile = (id: string, name: string, color: Profile['color']): Profile => 
 });
 
 function fixture() {
-  const dom = setupDom();
+  const dom = elementDom({ document: { body: { classList: { toggle() {} }, style: { setProperty() {} } } } });
   const hostRng = seededRng(1);
   const app = createAppState({ createFxState, rng: hostRng }), s = app.session;
   const repo = new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8));
@@ -127,7 +80,7 @@ function fixture() {
     screens: handles,
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
-    doc: dom.doc,
+    doc: dom.document as unknown as Document,
   });
   return { dom, s, ps, A, B, setup, router, ui, target: () => token };
 }

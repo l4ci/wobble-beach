@@ -16,7 +16,7 @@ const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => !cosmeticById(colorItemId(n))?.s
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
-import { stubDocument } from './fake-dom';
+import { fakeDom, stubDocument } from './fake-dom';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -256,16 +256,7 @@ describe('ball inventory', () => {
 
 
 function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
-  const node = () => {
-    const own = new Map<string, (event: unknown) => void>();
-    return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {}, add() {} },
-      addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
-      contains: () => false, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, append() {}, focus() {} };
-  };
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  // createElement: the header's rarity filter builds its button and panel.
-  stubDocument({ getElementById: get, createElement: node, activeElement: null, addEventListener: vi.fn() });
+  const { get } = fakeDom();
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
@@ -279,12 +270,12 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   // Match the real screen lifecycle and leave these tile/action fixtures unconstrained by rarity.
   screen.show();
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-  if (pick) get('inv-cats').fire(target({ chip: pick }));
+  if (pick) get('inv-cats').fire('click', target({ chip: pick }));
   // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.
-  const press = (id: string) => get('inv-foot').fire({ target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
-  return { screen, get, live, profile, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })),
-    tapSet: (id: string, complete = false) => get('inv-grid').fire(target(complete ? { wearSet: id } : { buySet: id })),
-    select: (id: string) => get('inv-cats').fire(target({ chip: id })),
+  const press = (id: string) => get('inv-foot').fire('click', { target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
+  return { screen, get, live, profile, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire('click', target({ part })),
+    tapSet: (id: string, complete = false) => get('inv-grid').fire('click', target(complete ? { wearSet: id } : { buySet: id })),
+    select: (id: string) => get('inv-cats').fire('click', target({ chip: id })),
     no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, setColor, buyItem };
 }
 /** Reads the wardrobe's selected-item bar from its markup: the strip, the primary button and Cancel. */

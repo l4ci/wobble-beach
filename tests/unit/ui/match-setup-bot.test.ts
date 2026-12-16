@@ -6,53 +6,7 @@ import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
-import { stubDocument } from './fake-dom';
-
-
-/** Minimal event/element tree for the setup screen, without a browser or canvas. */
-class ElementFake {
-  children: ElementFake[] = [];
-  parentElement: ElementFake | null = null;
-  style: Record<string, string> = {};
-  classList = { toggle() {}, add() {}, remove() {} };
-  dataset: Record<string, string> = {};
-  hidden = false;
-  disabled = false;
-  title = '';
-  textContent = '';
-  private listeners = new Map<string, () => void>();
-  set innerHTML(_html: string) { this.children = []; }
-  addEventListener(name: string, callback: () => void) { this.listeners.set(name, callback); }
-  click() { if (!this.disabled) this.listeners.get('click')?.(); }
-  appendChild(child: ElementFake) { child.parentElement = this; this.children.push(child); return child; }
-  prepend(...children: ElementFake[]) { children.forEach(child => child.parentElement = this); this.children.unshift(...children); }
-  append(...children: ElementFake[]) { children.forEach(child => this.appendChild(child)); }
-  replaceChildren(...children: ElementFake[]) { this.children = []; this.append(...children); }
-  insertAdjacentHTML(_position: string, _html: string) {}
-  setAttribute() {}
-  after() {}
-  querySelectorAll() { return []; }
-  querySelector(selector: string) { return selector === '.rl' ? new ElementFake() : null; }
-}
-
-function setupDom() {
-  const nodes = new Map<string, ElementFake>([["m-title", new ElementFake()]]);
-  const root = Object.assign(new ElementFake(), {
-    insertAdjacentHTML(_position: string, html: string) {
-      for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
-        const node = new ElementFake(), row = new ElementFake(), section = new ElementFake();
-        section.appendChild(row); row.appendChild(node); nodes.set(id, node);
-      }
-    },
-  });
-  stubDocument({
-    getElementById: (id: string) => nodes.get(id),
-    createElement: () => new ElementFake(), createTextNode: () => new ElementFake(),
-    querySelectorAll: () => [],
-  });
-  vi.stubGlobal('MutationObserver', class { observe() {} disconnect() {} });
-  return { root: root as unknown as HTMLElement, get: (id: string) => nodes.get(id)! };
-}
+import { elementDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -67,7 +21,7 @@ type SetupMode = 'bot' | '2p' | 'bots' | 'tournament';
 /** Mounts the screen without drawing it; `applyCoopProfiles` counts its calls. */
 function mountRaw(profile: Profile | null, mode: SetupMode, devs: [Device, Device] = ['wasd', 'arrows']) {
   const startMatch = vi.fn(), applyCoopProfiles = vi.fn();
-  const dom = setupDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+  const dom = elementDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
   const ctx = {
     session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),

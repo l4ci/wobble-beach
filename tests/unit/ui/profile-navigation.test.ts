@@ -4,7 +4,7 @@ import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
@@ -21,19 +21,7 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
 }
 
 function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext['statsPreview']; openLeaderboard?: () => void } = {}) {
-  function node() {
-    const listeners = new Map<string, (event: unknown) => void>();
-    return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
-      style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
-      addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
-      fire: (event: string, value?: string, target?: unknown) => listeners.get(event)?.({ target: target ?? { value } }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, append() {}, add() {}, setAttribute() {}, removeAttribute() {}, focus() {},
-    };
-  }
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (id.startsWith('pf-reset') || ['pf-color', 'pf-board-hintrow', 'pf-board-hint'].includes(id)) throw new Error(`removed profile control: ${id}`); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-  const document = { getElementById: get, createElement: node, querySelectorAll: () => [], activeElement: null as unknown };
-  stubDocument(document);
+  const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE', inventory: [] as string[] };
@@ -51,9 +39,9 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
   let stats: ReturnType<typeof mountStats> | undefined;
-  const screen = mountProfile(node() as unknown as HTMLElement, ctx);
+  const screen = mountProfile(document.createElement() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
-  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
+  stats = mountStats(document.createElement() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
   return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
@@ -107,7 +95,7 @@ describe('profile navigation lifecycle', () => {
     const s = setup(); s.screen.show('step2');
     expect(s.screen).toHaveProperty('tab', expect.any(Function));
     const changed = vi.fn(); s.screen.onTabChange = changed;
-    s.get('pf-name').fire('input', 'Edited');
+    s.get('pf-name').fire('input', { target: { value: 'Edited' } });
     s.screen.setTab('settings'); s.screen.setTab('settings');
     expect(s.screen.tab()).toBe('settings');
     expect(s.profile.name).toBe('Edited');
@@ -116,7 +104,7 @@ describe('profile navigation lifecycle', () => {
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
     const s = setup(); s.screen.show(from);
-    s.get('pf-name').fire('input', 'Edited'); s.get('pf-del').hidden = true;
+    s.get('pf-name').fire('input', { target: { value: 'Edited' } }); s.get('pf-del').hidden = true;
     s.show.mockClear();
     expect(s.screen).toHaveProperty('leave', expect.any(Function));
     expect(() => { s.screen.leave(); s.screen.leave(); }).not.toThrow();
@@ -236,14 +224,14 @@ describe('header rank (#1388)', () => {
     const openLeaderboard = vi.fn();
     const s = setup({ openLeaderboard });
     s.screen.show('step1');
-    s.get('pf-head').fire('click', undefined, inside('#pf-rank'));
+    s.get('pf-head').fire('click', { target: inside('#pf-rank') });
     expect(openLeaderboard).toHaveBeenCalledExactlyOnceWith('profile');
   });
   it('a click elsewhere in the header opens nothing', () => {
     const openLeaderboard = vi.fn();
     const s = setup({ openLeaderboard });
     s.screen.show('step1');
-    s.get('pf-head').fire('click', undefined, inside('.lvring'));
+    s.get('pf-head').fire('click', { target: inside('.lvring') });
     expect(openLeaderboard).not.toHaveBeenCalled();
   });
 });

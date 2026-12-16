@@ -10,22 +10,10 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
 vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang } from '../../../src/i18n';
-import { stubDocument } from './fake-dom';
+import { fakeDom } from './fake-dom';
 
 function dom() {
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  let markup = '';
-  function node() {
-    const listeners = new Map<string, (ev?: unknown) => void>();
-    return { hidden: true, textContent: '', innerHTML: '', style: {} as Record<string, string>, title: '', dataset: {},
-      classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
-      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string, ev?: unknown) => listeners.get(event)?.(ev),
-      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
-  }
-  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
-  function insert(_position: string, html: string) { markup += html; for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
-  stubDocument({ addEventListener() {}, getElementById: get, querySelector: () => null });
-  return { get, markup: () => markup, root: node() as unknown as HTMLElement };
+  return fakeDom({ extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
@@ -43,11 +31,11 @@ describe('local replay list (#377)', () => {
   });
   it('places a working replays icon in the top rail, with the wardrobe beside Spielen', () => {
     const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
-    const at = (id: string) => d.markup().indexOf(`id="${id}"`);
+    const at = (id: string) => d.html().indexOf(`id="${id}"`);
     expect(at('m-replays1')).toBeGreaterThanOrEqual(0);
-    expect(at('m-replays1')).toBeLessThan(d.markup().indexOf('<nav class="home-nav'));
+    expect(at('m-replays1')).toBeLessThan(d.html().indexOf('<nav class="home-nav'));
     expect(at('m-inv1')).toBeLessThan(at('m-playbig'));
-    expect(d.markup()).not.toContain('id="m-shop1"');
+    expect(d.html()).not.toContain('id="m-shop1"');
     d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
   });
   it('updates replay visibility when purist mode changes', () => {
@@ -98,7 +86,7 @@ it.each(['de', 'en'] as const)('shows a notice on the list only while the latest
   let refused = true;
   c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, get refused() { return refused; } };
   const screen = mountReplays(d.root, c.ctx);
-  expect(d.markup()).toContain('data-i18n="screens.replays.refused"');
+  expect(d.html()).toContain('data-i18n="screens.replays.refused"');
   expect(d.get('replays-notice').hidden).toBe(false);
   refused = false; screen.open();
   expect(d.get('replays-notice').hidden).toBe(true);
