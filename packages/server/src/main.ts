@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { purgeOnStart, startReplayPurge } from './replay-store';
 import { startDeviceExpiry } from './device-expiry';
+import { startDeclinePurge } from './friend-decline-purge';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
 import { loadLeaderboardConfig, loadLimits, loadMatchConfig, loadPoolConfig, loadPort, loadReferralConfig, loadSignalBuildIds, loadTurnConfig } from './config';
@@ -72,7 +73,8 @@ const app = await buildApp({
 await purgeOnStart(store.replays);
 const stopReplayPurge=startReplayPurge(store.replays);
 const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
-app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
+const stopDeclinePurge=startDeclinePurge(store.friends);
+app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });

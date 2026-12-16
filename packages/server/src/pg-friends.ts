@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow, type FriendRow } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow, type FriendRow } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { withTransaction } from './pg-transaction';
 import { liveAccount } from './pg-read-fence';
@@ -177,6 +177,11 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       if (relation !== 'friend') return { relation, canRequest: can };
       const s = (await pool.query<{ won: number; lost: number }>(PAIR_SCORE, [viewer, target])).rows[0];
       return { relation, canRequest: can, score: s ? { won: s.won, lost: s.lost } : noScore() };
+    },
+    async purgeDeclined(now) {
+      // The cooldown's end as `inCooldown` reads it: a decline at `now - FRIEND_DECLINE_COOLDOWN_MS` no longer blocks. No lock: a send
+      // after the cooldown decides the same with and without this row, and its upsert of a deleted row is an insert.
+      return (await pool.query("DELETE FROM friend_requests WHERE state = 'declined' AND answered_at <= $1", [now - FRIEND_DECLINE_COOLDOWN_MS])).rowCount ?? 0;
     },
   };
 }

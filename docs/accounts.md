@@ -215,7 +215,7 @@ The server owns the visibility (#2325 T3): only the Public/Private choice in the
 
 ## Friends (#2326)
 
-Two account players become friends by request and consent. Players are named by their public id (#2325), never by account id. Tables (migration 052): `friendships`, one row per pair (`account_lo < account_hi`, no direction once accepted), and `friend_requests` (`sender_account_id`, `receiver_account_id`, `state` `open` or `declined`, `created_at`, `answered_at`; one row per sender and receiver). An accepted or withdrawn request is deleted; a declined one stays for the cooldown and a later request replaces it. The switch 'Allow friend requests' is `board_entries.allow_requests` (default on; a publish never writes it). All account columns cascade with the account.
+Two account players become friends by request and consent. Players are named by their public id (#2325), never by account id. Tables (migration 052): `friendships`, one row per pair (`account_lo < account_hi`, no direction once accepted), and `friend_requests` (`sender_account_id`, `receiver_account_id`, `state` `open` or `declined`, `created_at`, `answered_at`; one row per sender and receiver). An accepted or withdrawn request is deleted; a declined one stays for the cooldown and is deleted within about one hour after it ends (the API checks at start and then every hour, `startDeclinePurge`, #2485); a new request after the cooldown replaces it if it comes before the purge. The switch 'Allow friend requests' is `board_entries.allow_requests` (default on; a publish never writes it). All account columns cascade with the account.
 
 | Route | Access | Response |
 | --- | --- | --- |

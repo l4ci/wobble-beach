@@ -14,7 +14,7 @@ import { copyLook } from './look';
  * become friends (`accepted`, limits as for an accept); then `cooldown` (the target declined this sender less than
  * `FRIEND_DECLINE_COOLDOWN_MS` ago), `requests-limit`, `friends-limit` / `their-friends-limit`. An accept checks the friends limit
  * of the actor (`friends-limit`) and the other side (`their-friends-limit`). An accepted or withdrawn request is gone; a declined
- * one stays for the cooldown and a later request replaces it.
+ * one stays for the cooldown, then `purgeDeclined` deletes it (#2485) unless a later request has replaced it already.
  */
 export interface FriendsStore {
   /** The account's friends (by name, each with the score against them, #2329), open requests both ways (newest first; incoming the newest `FRIEND_REQUESTS_IN_LIST_MAX`) and its own switch; players without a published entry are left out. */
@@ -37,6 +37,11 @@ export interface FriendsStore {
   friendIds(accountId: string): Promise<string[]>;
   /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
   relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
+  /**
+   * Deletes every decline whose cooldown has ended at `now` (#2485) and answers how many; open requests stay. No rule reads such a
+   * row: a send after the cooldown is the same with and without it.
+   */
+  purgeDeclined(now: number): Promise<number>;
 }
 
 /** What a send finds, read under the pair's lock: the facts `sendRule` decides on. */
@@ -186,6 +191,11 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       const relation = relationOf(viewer, target);
       const can = canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now);
       return relation === 'friend' ? { relation, canRequest: can, score: source.headToHead(viewer, [target]).get(target) ?? noScore() } : { relation, canRequest: can };
+    },
+    async purgeDeclined(now) {
+      let deleted = 0;
+      for (const [k, r] of [...requests]) if (r.state === 'declined' && !inCooldown(r.answeredAt, now)) { requests.delete(k); deleted++; }
+      return deleted;
     },
     deleteAllForAccount(accountId) {
       for (const k of [...pairs]) if (k.split('\0').includes(accountId)) pairs.delete(k);
