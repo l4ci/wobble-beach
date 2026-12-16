@@ -10,8 +10,7 @@ import type { StoredTicket } from './match-store';
 import {
   closeAtOpening, decideQuestClaim, questClaimEntry, questClaimOf, questCreditOf, questDocsOf, questReceipt, questVisitOf, type QuestDocs, type QuestStore,
 } from './quest-ledger';
-import { withAccountTransaction } from './pg-account-transaction';
-import { holdsProfile } from './account-save-view';
+import { holdsProfile, withAccountTransaction } from './pg-account-transaction';
 
 type Client = Pick<pg.PoolClient, 'query'>;
 /** The `profile:<id>` and `stats:<id>` documents of the account's stored collection, read in the caller's transaction. */
@@ -107,10 +106,9 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
      */
     visit(proof, device, profileId, at) {
       return withAccountTransaction(pool, proof, device, async client => {
-        const docs = await storedDocs(client, proof.accountId, profileId);
-        if (!holdsProfile(docs, profileId)) return 'unknown-profile' as const;
+        if (!(await holdsProfile(client, proof.accountId, profileId))) return 'unknown-profile' as const;
         const pair = [[proof.accountId, profileId]] as const, fresh = await lockBalances(client, pair, at);
-        const credit = questVisitOf(await readQuestState(client, proof.accountId, profileId, true), profileId, questDocsOf(docs, profileId), at);
+        const credit = questVisitOf(await readQuestState(client, proof.accountId, profileId, true), profileId, await questDocs(client, proof.accountId, profileId), at);
         if (credit) await writeQuestState(client, proof.accountId, profileId, credit.state, at);
         await dropUnpaid(client, fresh, pair);
         return 'ok' as const;
@@ -129,7 +127,7 @@ export function pgQuestStore(pool: pg.Pool): QuestStore {
         // Any source: a request id is unique per account across commands (025's index), so a purchase's or a claim's id is taken.
         const prior = priorUnder(await priorEntryIn(client, me, input.requestId), 'quest', questClaimOf);
         if (prior) return decideQuestClaim(input, { prior, holdsProfile: true, state: null, booked: false }).result;
-        if (!holdsProfile(await storedDocs(client, me, input.profileId), input.profileId)) return { kind: 'unknown-profile' as const };
+        if (!(await holdsProfile(client, me, input.profileId))) return { kind: 'unknown-profile' as const };
         const pair = [[me, input.profileId]] as const, fresh = await lockBalances(client, pair, input.at);
         const state = await readQuestState(client, me, input.profileId, true);
         const booked = (await client.query("SELECT 1 FROM ledger_entries WHERE account_id=$1 AND profile_id=$2 AND ticket_id=$3 AND source='quest'", [me, input.profileId, receipt])).rowCount !== 0;

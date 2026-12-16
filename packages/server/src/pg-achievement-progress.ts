@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { VerifiedResult } from '@wobble/shared';
 import { advanceProgress, before, breaksStreak, progressSeats, statsOf, type AchievementBaseline, type ProgressRow, type TicketGap, type TicketKey } from './achievement-progress';
-import { defaultLedgerError, pairKey } from './pg-ledger';
+import { defaultLedgerError } from './pg-ledger';
 import { lockProgressRow } from './pg-locks';
 import { isLockConflict } from './store-faults';
 import type { StoredTicket, TicketStatus } from './match-store';
@@ -62,10 +62,7 @@ export async function creditProgress(client: Client, t: StoredTicket, result: Ve
   if (!seats.length) return;
   await client.query('SAVEPOINT achievement_progress');
   try {
-    const done = new Set<string>();
     for (const [a, p, side] of seats) {
-      if (done.has(pairKey(a, p))) continue;
-      done.add(pairKey(a, p));
       await client.query('INSERT INTO achievement_progress(account_id,profile_id,updated_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [a, p, at]);
       const prior = (await readProgress(client, a, p, true)).progress, key = { at: t.issuedAt, id: t.id };
       const gaps = prior?.through && before(prior.through, key) ? await gapTickets(client, a, p, prior.through, key) : [];

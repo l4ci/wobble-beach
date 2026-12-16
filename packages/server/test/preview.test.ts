@@ -4,6 +4,8 @@ import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { testApp } from './test-app';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
+import { loadAuthPolicy } from '../src/auth-config';
+import { memoryWorld } from '../src/memory-world';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
@@ -61,6 +63,15 @@ describe('GET /preview', () => {
     }
     const invalid = await a.inject({ method: 'GET', url: '/preview?room=invalid&path=/en/' });
     expect(meta(invalid.body, 'og:url')).toBe('https://wobble-beach.gg/en/');
+  });
+  it('builds the URLs on the configured public origin', async () => {
+    const { store, auth } = memoryWorld(() => 0);
+    app = await testApp({ store, newSecret: () => 'secret', now: () => 0, auth: { store: auth, policy: loadAuthPolicy({ PUBLIC_ORIGIN: 'https://staging.example' }) } });
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: '/preview?room=invalid&path=/en/' });
+    expect(meta(res.body, 'og:url')).toBe('https://staging.example/en/');
+    expect(meta(res.body, 'og:image')).toBe('https://staging.example/og-image.png');
+    expect(meta(res.body, 'twitter:image')).toBe('https://staging.example/og-image.png');
   });
   it('renders the generic page for a repeated room parameter', async () => {
     const a = await start();

@@ -3,7 +3,7 @@ import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { withAccountTransaction } from './pg-account-transaction';
 import { priorUnder } from './ledger';
 import { entryOf, pgPostEntries, priorEntryIn, type EntryRow } from './pg-ledger';
-import { holdsProfile } from './pg-match-store';
+import { holdsProfile } from './pg-account-transaction';
 import { lockBalanceRow } from './pg-locks';
 import { decide, decideSet, purchaseEntry, purchaseOf, setPurchaseEntries, setPurchaseOf, type ShopStore } from './shop';
 

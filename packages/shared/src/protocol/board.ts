@@ -1,9 +1,8 @@
 import { bool, exact, int, list, lit, nullable, obj, opt, str, type Check } from './check';
 import { PLAYER_NAME_MAX } from './player-name';
 import { MATCH_DECLARED_MAX_PARTS, isItemId } from './match';
+import { BOARD_COUNTRIES } from './countries';
 
-/** Country codes of the public board, equal to the client's `COUNTRY_CODES` (same order; `XX` = no flag). A unit test guards the parity. */
-export const BOARD_COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
 /** Continents of the regional boards (#1699). */
 export type BoardContinent = 'EU' | 'NA' | 'SA' | 'AS' | 'OC' | 'AF';
 export const BOARD_CONTINENTS: readonly BoardContinent[] = ['EU', 'NA', 'SA', 'AS', 'OC', 'AF'];
@@ -29,7 +28,7 @@ export function boardName(v: unknown): string | null {
   return REFUSED.test(name.replace(ALLOWED_FORMAT, '')) ? null : name;
 }
 export const isBoardProfileId: Check<string> = (v): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
-export const isBoardCountry: Check<string> = (v): v is string => typeof v === 'string' && BOARD_COUNTRIES.includes(v);
+export const isBoardCountry: Check<string> = (v): v is string => typeof v === 'string' && (BOARD_COUNTRIES as readonly string[]).includes(v);
 
 /**
  * What the board profile wears (#2325 T2), as the public profile shows it: head shape (`SkinRef.id`), part item ids

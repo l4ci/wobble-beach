@@ -6,14 +6,14 @@ import { previewCopy } from '../preview-copy';
 import type { Limits } from '../config';
 import type { Rooms } from '../rooms';
 
-const ORIGIN = 'https://wobble-beach.gg';
 const CODE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
 
 /**
  * `GET /preview?room=CODE`: a minimal HTML page with only the Open Graph and Twitter tags, for link-preview crawlers
  * (the web container's Caddy routes them here). Names the host of a live code room; anything else gets the generic challenge.
+ * `origin`: the configured public origin (`PUBLIC_ORIGIN`), as referral links and mails use it.
  */
-export function previewRoutes(app: FastifyInstance, rooms: Rooms, limits: Limits): void {
+export function previewRoutes(app: FastifyInstance, rooms: Rooms, limits: Limits, origin: string): void {
   // The schema declares the query but must never reject it: a crawler always gets tags. `room` therefore also admits an
   // array (`?room=a&room=b`), which the handler's `typeof` check sends to the generic page.
   const schema = { querystring: { type: 'object', properties: { room: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } }, additionalProperties: true } };
@@ -29,9 +29,9 @@ export function previewRoutes(app: FastifyInstance, rooms: Rooms, limits: Limits
     const copy = previewCopy(valid ? rooms.card(code) : null);
     const title = escapeHtml(copy.title);
     const description = escapeHtml(copy.description);
-    const url = escapeHtml(`${ORIGIN}${path}${valid ? `?room=${code}` : ''}`);
+    const url = escapeHtml(`${origin}${path}${valid ? `?room=${code}` : ''}`);
     const locale = escapeHtml(copy.locale);
-    const image = escapeHtml(`${ORIGIN}/og-image.png`);
+    const image = escapeHtml(`${origin}/og-image.png`);
     const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>${title}</title>
 <meta property="og:title" content="${title}">

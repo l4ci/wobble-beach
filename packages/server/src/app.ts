@@ -7,6 +7,7 @@ import { clientKey } from './client-ip';
 import { clientBuild } from './client-build';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
+import { loadAuthPolicy } from './auth-config';
 import { signalRoutes } from './routes/signal';
 import { syncRoutes } from './routes/sync';
 import { deviceLookup } from './http/auth';
@@ -200,7 +201,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   achievementRoutes(app, deps, deviceOf);
   questClaimRoutes(app, deps, deviceOf);
   tournamentRoutes(app, deps, deviceOf);
-  previewRoutes(app, rooms, limits);
+  previewRoutes(app, rooms, limits, (deps.auth?.policy ?? loadAuthPolicy({})).origin);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now));
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;
