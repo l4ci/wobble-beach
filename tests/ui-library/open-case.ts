@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page, type Request, type Response } from '@playwright/test';
 import type { FrameMessage } from '../../tools/ui-library/types';
 
 export interface OpenCaseOptions {
@@ -8,7 +8,7 @@ export interface OpenCaseOptions {
 
 interface FailedRequests {
   report(): string;
-  /** True once the browser itself dropped a request (a net error, not an HTTP status). */
+  /** True once the browser itself dropped a script or module request of the case (a net error, not an HTTP status). */
   dropped(): boolean;
   stop(): void;
 }
@@ -20,7 +20,12 @@ interface FailedRequests {
 function watchFailedRequests(page: Page): FailedRequests {
   const failed: string[] = [];
   let dropped = false;
-  const onFailed = (request: Request) => { dropped = true; failed.push(`${request.url()} ${request.failure()?.errorText ?? 'failed'}`); };
+  const onFailed = (request: Request) => {
+    // Only a dropped module boots again: the dev server serves every import (CSS and `?url` assets too) as a script,
+    // while fonts also sit under /src/ and a cancelled font, image or fetch is no reason to boot again.
+    if (request.resourceType() === 'script') dropped = true;
+    failed.push(`${request.url()} ${request.failure()?.errorText ?? 'failed'}`);
+  };
   const onResponse = (response: Response) => {
     if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/src/')) failed.push(`${response.url()} HTTP ${response.status()}`);
   };
@@ -51,6 +56,10 @@ async function bootCase(page: Page, id: string, options: OpenCaseOptions, reques
   // #2535: a host suspend (macOS clamshell sleep) makes the browser cancel every in-flight request once
   // (net::ERR_NETWORK_IO_SUSPENDED). A failed module import stays failed in that document, so a reload boots once more.
   if (error !== undefined && MODULE_FETCH_FAILURE.test(error) && requests.dropped()) {
+    // A retry that passes still shows in the report and the gate log, so a rising rate of dropped requests stays visible.
+    const first = `case ${id} boot retry after: ${error}${requests.report()}`;
+    test.info().annotations.push({ type: 'boot-retry', description: first });
+    console.warn(first);
     await page.reload();
     error = await waitForBoot(page, id, options);
   }
