@@ -92,7 +92,8 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * the same object). No save, no toast, no clock: the caller persists, announces `unlocks` and passes the local `hour`.
  * `ctx.career`: the id of the career opponent of a local bot game (#1725), with `ctx.careerName` its display name for the card;
  * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
- * `ctx.unpaid` true: count ordinary stats and achievement progress without rewards, reward streak or career progression.
+ * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
+ * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
@@ -111,12 +112,12 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
         return { award: null, view: null };
       }
 
+      if (ctx.unpaid) return { award: null, view: null };
       const xpBefore = st.xp;
       if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
       else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
       if (mode === 'online' && won) recordOnlineWin(st);
       if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
-      if (ctx.unpaid) return { award: null, view: null };
 
       const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
       const boosted = streaming && won ? streakAward(o.base, next) : null, beforeWeekend = boosted?.award ?? o.base;

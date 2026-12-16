@@ -68,12 +68,12 @@ describe('settlement: one write protocol per result kind', () => {
     });
   }
 
-  it('unpaid bot game #2440: saves progress and clears reward cards without granting a level item', async () => {
+  it('unpaid bot game #2440 #2443: counts no progress and clears reward cards without granting a level item', async () => {
     const { S, repo, mine, settlement, saveProfile, announceUnlocks } = fixture('bot');
     S.stats[mine.id].goldEarned = 9;
     const booked = settlement.settle([{ p: mine, side: 0, input: gameInput(S) }], true);
     expect(await booked.saved).toBe(true);
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, xp: LEVEL5 - 1, gold: 0, goldEarned: 9, rewardLevel: 4 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 0, wins: 0, xp: LEVEL5 - 1, gold: 0, goldEarned: 9, rewardLevel: 4 });
     expect(S.stats[mine.id].firstWinGold).toBeUndefined();
     expect(S.stats[mine.id].rewardStreak).toBeUndefined();
     expect(mine.inventory).not.toContain('headband:gold');
@@ -81,7 +81,7 @@ describe('settlement: one write protocol per result kind', () => {
     booked.publish();
     expect(S.lastAwards).toEqual([null, null]);
     expect(estimateFor(S, 0)).toEqual({ gold: 0, xp: 0 });
-    expect(announceUnlocks).toHaveBeenCalledWith(mine.id, expect.arrayContaining([expect.objectContaining({ id: expect.any(String) })]));
+    expect(announceUnlocks).not.toHaveBeenCalledWith(mine.id, expect.arrayContaining([expect.objectContaining({ id: expect.any(String) })]));
   });
 
   it('forfeit: saves the counted game, pays no card and leaves the end cards and the estimate as they were', async () => {

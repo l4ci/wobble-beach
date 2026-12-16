@@ -674,3 +674,27 @@ describe('#2511 the retry stops after about 10 minutes and tells the player once
     expect(announceUnsaved).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('#2443 an unpaid bot match gives no quest credit and counts no stats', () => {
+  const stats = { longest: 4, rally: 4, smashes: [2, 1] as [number, number], faults: [0, 1] as [number, number], touches: [9, 7] as [number, number] };
+  function bot() {
+    const f = fixture();
+    f.S.mode = 'bot'; f.S.match.score = [15, 10]; f.S.match.sets = [1, 0];
+    return f;
+  }
+
+  it('an unpaid played end credits no quest and leaves the stats as they were', async () => {
+    const { S, mine, settlement, afterPlayed } = bot();
+    const before = structuredClone(S.stats[mine.id]);
+    expect(await settlement.end({ kind: 'played', winner: 0, stats, unpaid: true })).toBe('settled');
+    expect(afterPlayed).not.toHaveBeenCalled();
+    expect(S.stats[mine.id]).toEqual(before);
+  });
+
+  it('a paid played end still credits the quest and counts the game', async () => {
+    const { S, mine, settlement, afterPlayed } = bot();
+    expect(await settlement.end({ kind: 'played', winner: 0, stats })).toBe('settled');
+    expect(afterPlayed).toHaveBeenCalledTimes(1);
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 1 });
+  });
+});

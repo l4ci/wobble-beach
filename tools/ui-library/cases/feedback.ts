@@ -35,7 +35,7 @@ export const feedback: LibraryCase[] = [
     capabilities: 'Production four-second timers; click, Enter or Space dismisses a popup. Geometry fixtures may request hold-toasts=1 and release the canonical queue with Resume notification timers.',
     obligations: ['Court deferral and Lobby chrome clearance are exercised by browser integration tests. Match-end rewards use game-over-awards.'],
     expectations: [
-      ...([['ticket-version', 'screens.menu.ticketVersionMismatch'], ['ticket-refused', 'screens.menu.ticketRefused'], ['ticket-offline', 'screens.menu.offlineNoReward'], ['ticket-busy', 'online.err.queue-full'], ['ticket-blocked-refused', 'screens.menu.ticketRefused'], ['ticket-server-error', 'screens.menu.ticketRefused']] as const).map(([kind, key]) => ({
+      ...([['ticket-version', 'screens.menu.ticketVersionMismatch'], ['ticket-refused', 'screens.menu.ticketRefused'], ['ticket-offline', 'screens.menu.offlineNoReward'], ['ticket-busy', 'online.err.queue-full'], ['ticket-blocked-refused', 'screens.menu.ticketStartRefused'], ['ticket-server-error', 'screens.menu.ticketRefused']] as const).map(([kind, key]) => ({
         state: `${kind}-toast`, selector: '#toast.show .toast-item', text: () => t(key), act: () => click(`button[data-toast="${kind}"]`),
       })),
       ...([['ticket-wait', 12], ['ticket-career-wait', 600]] as const).map(([kind, seconds]) => ({

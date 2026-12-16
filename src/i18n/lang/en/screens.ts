@@ -43,6 +43,7 @@ export const enScreens = {
   'screens.menu.offlineNoReward': 'Offline: this match earns no reward',
   "screens.menu.ticketVersionMismatch": "Game version changed: reload for rewards",
   "screens.menu.ticketRefused": "Match not verified: no reward",
+  "screens.menu.ticketStartRefused": "Match start refused: not verified",
   "screens.menu.ticketWait": "Verification paused: wait {seconds} s",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: matches earn no reward",

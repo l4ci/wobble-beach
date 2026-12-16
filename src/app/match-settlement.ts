@@ -32,7 +32,7 @@ export interface MatchSettlementDeps {
   settlement: Pick<SettlementService, 'settle'>;
   /** The seats a played finish settles (the profiles at both sides and their awards). */
   playedSeats(winner: Side, stats: MatchStats): readonly SeatResult[];
-  /** Runs once a played finish was settled: the quest credit. */
+  /** Runs once a paid played finish was settled: the quest credit. An unpaid one gets none (#2443); its quest match is abandoned when the match ends. */
   afterPlayed(winner: Side, stats: MatchStats): void;
   /** Whether the rules in play make a full match (the forfeit's `full`). */
   forfeitFull(): boolean;
@@ -173,7 +173,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
     const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
     const early = e.kind === 'afk' || e.kind === 'departure';
     if (!early) booked.publish();
-    if (e.kind === 'played') deps.afterPlayed(e.winner, e.stats);
+    if (e.kind === 'played' && !e.unpaid) deps.afterPlayed(e.winner, e.stats);
     const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
     if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
     pending.push({ ids: seats.map(s => s.p.id), identity, publish, since });
