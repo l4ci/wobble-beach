@@ -1,4 +1,6 @@
 import type { ReferralRow } from '@wobble/shared/protocol';
+import type { SessionQuery, SessionView } from '../context';
+import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
 import { toast, type GainToast } from '../components/toast';
 import { applyI18n } from '../i18n-dom';
@@ -6,18 +8,19 @@ import { $, esc } from '../dom';
 import { getLang, t } from '../../i18n';
 
 /**
- * Content of the profile's invite tab (#1703, "Invite friends"); the profile owns the pane, its tab and its Close button.
+ * Content of "Invite friends" (#1703): the profile's invite tab, and the empty Friends tab (#2524) mounts it again. The host owns the
+ * pane (and in the profile its tab and Close button); `p` prefixes every id so two mounts never share one.
  * The code is only a label: a new player takes it through the link alone, so there is no field to enter one.
  */
-const HTML = `
-    <p id="ref-intro" class="mute" data-i18n="referral.intro"></p>
-    <div id="ref-link" class="ref-link" role="group" aria-labelledby="ref-link-label" hidden>
-      <span id="ref-link-label" data-i18n="referral.link"></span>
-      <span id="ref-link-value"></span>
-      <span id="ref-code"></span>
-      <span class="ref-actions"><button id="ref-copy" type="button" class="btn" data-i18n="referral.copy"></button><button id="ref-share" type="button" class="btn" data-i18n="referral.share"></button></span>
+const inviteHtml = (p: string): string => `
+    <p id="${p}-intro" class="mute ref-intro" data-i18n="referral.intro"></p>
+    <div id="${p}-link" class="ref-link" role="group" aria-labelledby="${p}-link-label" hidden>
+      <span id="${p}-link-label" class="ref-link-label" data-i18n="referral.link"></span>
+      <span id="${p}-link-value" class="ref-link-value"></span>
+      <span id="${p}-code" class="ref-code"></span>
+      <span class="ref-actions"><button id="${p}-copy" type="button" class="btn" data-i18n="referral.copy"></button><button id="${p}-share" type="button" class="btn" data-i18n="referral.share"></button></span>
     </div>
-    <div id="ref-body"></div>`;
+    <div id="${p}-body"></div>`;
 
 /** The day of an invitation in the game's language. */
 export const referralDate = (ms: number): string => new Date(ms).toLocaleDateString(getLang(), { dateStyle: 'medium' });
@@ -31,17 +34,17 @@ export function referralRow(row: ReferralRow): string {
     + `<span class="ref-state">${esc(t(row.paid ? 'referral.paid' : 'referral.open'))}</span></li>`;
 }
 
-/** The per-state body under the link: status line (loading, error with Retry), then the list or the empty line. */
-export function referralBody(view: ReferralView): string {
+/** The per-state body under the link: status line (loading, error with Retry), then the list or the empty line; `p` as in `mountReferralTab`. */
+export function referralBody(view: ReferralView, p = 'ref'): string {
   const status = (text: string) => `<p class="ref-status" role="status" aria-live="polite">${esc(text)}</p>`;
   const head = view.status === 'loading' ? status(t('referral.loading'))
-    : view.status === 'error' ? status(t('referral.error')) + `<button class="btn" id="ref-retry" type="button">${esc(t('referral.retry'))}</button>`
+    : view.status === 'error' ? status(t('referral.error')) + `<button class="btn ref-retry" id="${p}-retry" type="button">${esc(t('referral.retry'))}</button>`
     : '';
   const reply = view.reply;
   if (!reply) return head;
   const list = reply.rows.length === 0 ? `<p class="ref-empty">${esc(t('referral.empty'))}</p>`
-    : `<ol class="ref-list" aria-labelledby="ref-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
-  return `${head}<h3 class="ref-title" id="ref-list-title">${esc(t('referral.list'))}</h3>${list}`;
+    : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
+  return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
 }
 
 /** The reward toast at the next visit (`unseen` paid invitations); a tap opens the invite tab. `show` hides it in Purist. */
@@ -50,39 +53,51 @@ export function referralRewardToast(unseen: number, open: () => void, show: () =
 }
 
 export interface ReferralPorts { referrals?: ReferralUi }
+/** What the invite gate reads; every host of the invite passes its full context. */
+export interface InviteGatePorts extends ReferralPorts {
+  account?: Pick<AccountUi, 'view'>;
+  session: Pick<SessionView, 'profile'>;
+  query: Pick<SessionQuery, 'features'>;
+}
+/**
+ * Whether "Invite friends" is offered (#1703): a signed-in account with a profile, the referral service and the progression feature
+ * (off in Purist). The profile's invite tab, the own profile's button and the empty Friends tab (#2524) share it.
+ */
+export const inviteOffered = (c: InviteGatePorts): boolean =>
+  !!c.referrals && !!c.account?.view.enabled && !!c.account.view.session && !!c.session.profile && c.query.features.progression;
 export interface ReferralTabHandle {
   render(): void;
   /** The tab became visible: render and read the invitations again. */
   activate(): void;
 }
 
-export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts): ReferralTabHandle {
-  pane.innerHTML = HTML;
+export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref'): ReferralTabHandle {
+  pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
   const link = (): string | null => ctx.referrals?.view().reply?.link ?? null;
   function render(): void {
     applyI18n(pane);
     const view = ctx.referrals?.view() ?? { status: 'loading', reply: null };
     const reply = view.reply;
-    $('ref-link').hidden = !reply;
+    $(`${p}-link`).hidden = !reply;
     if (reply) {
-      $('ref-link-value').textContent = reply.link;
-      $('ref-code').textContent = t('referral.code', { code: reply.code });
+      $(`${p}-link-value`).textContent = reply.link;
+      $(`${p}-code`).textContent = t('referral.code', { code: reply.code });
     }
-    const body = $('ref-body'), html = referralBody(view);
+    const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector('#ref-retry')?.addEventListener('click', () => { void ctx.referrals?.refresh(); }); }
+    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.referrals?.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
   async function copy(url: string): Promise<boolean> {
     try { await navigator.clipboard.writeText(url); toast(t('referral.copied')); return true; } catch { return false; }
   }
-  $('ref-copy').addEventListener('click', () => {
+  $(`${p}-copy`).addEventListener('click', () => {
     const url = link();
     if (url) void copy(url).then(ok => { if (!ok) toast(t('referral.copyFailed')); });
   });
   // The share sheet where the browser has one, else the clipboard.
-  $('ref-share').addEventListener('click', () => {
+  $(`${p}-share`).addEventListener('click', () => {
     const url = link();
     if (!url) return;
     void (async () => {

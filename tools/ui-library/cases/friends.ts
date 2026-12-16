@@ -4,6 +4,9 @@ import type { FixtureContext, LibraryCase, Mutable } from '../types';
 import { cardRoot } from '../case-setup';
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
+import type { ReferralView } from '../../../src/ui/contracts/referral';
+import type { FriendsPorts } from '../../../src/ui/screens/friends';
+import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { screenModel } from '../screen-fixture';
 import { specimen } from '../scaffold';
 import { click } from '../acts';
@@ -35,32 +38,47 @@ const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQ
   player: player(`Player ${i + 1}`, `Many${String(i).padStart(18, '0')}`, 'DE', 1 + (i % 40), null), at: Date.parse('2026-12-01T10:00:00Z') - i * 60_000,
 })) };
 
-/** The mounted friends screen: the view its fixture port returns and the screen's render. */
-let live: { view: Mutable<FriendsView>; render(): void } | null = null;
-const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends') => async (): Promise<void> => {
+/** Invite friends (#2524) on the empty Friends tab: the profile's invite port, a fixed link and nobody invited yet. */
+const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
+const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
+
+/** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
+let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; referrals: FriendsPorts['referrals']; render(): void; pad(dir: 'down'): void } | null = null;
+/** `invite`: the profile offers "Invite friends" (the referral port is there); without it the empty tab has its line only. */
+const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
+  live.ctx.referrals = invite ? live.referrals : undefined;
   Object.assign(live.view, { status, reply, presence: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
+const inviteShown = set('ready', EMPTY, 'friends', true);
 
 async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const view: Mutable<FriendsView> = { status: 'ready', reply: FULL, pending: [] };
   const [{ mountFriends }, model] = await Promise.all([
     import('../../../src/ui/screens/friends'),
-    screenModel(fixture, { profile: true, account: 'signed-in', friends: view }),
+    screenModel(fixture, { profile: true, account: 'signed-in', friends: view, referral: INVITE }),
   ]);
-  const handle = mountFriends(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'friends.back' }) } });
+  const ctx: Mutable<FriendsPorts> = { ...model.ctx, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
+  const referrals = ctx.referrals;
+  ctx.referrals = undefined;
+  const handle = mountFriends(cardRoot(), ctx);
   model.ctx.router.register(handle.def, handle.el);
   handle.open();
-  live = { view, render: () => handle.render() };
+  // The game's keyboard and pad navigation over the open card (#2524: the pad reaches Copy link).
+  const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router);
+  live = { view, ctx, referrals, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
 }
 
 const friendsCase: LibraryCase = {
   ...decl('friends'), title: 'Friends · list and requests', group: 'Screens', owners: ['m-friends'],
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name and level, and one action; a tap on the row opens the profile. Friends have Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
+  viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 } },
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name and level, and one action; a tap on the row opens the profile. Friends have Remove (asks first: Really remove / Cancel); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
+    { file: 'src/ui/screens/referral.ts', symbol: 'mountReferralTab / inviteOffered', selector: '#fr-invite' },
     { file: 'src/ui/contracts/friends.ts', symbol: 'FriendsView' }, { file: 'packages/shared/src/protocol/friends.ts', symbol: 'FriendsReply' },
   ],
   obligations: ['The reads, the actions, the refusal mapping and the stale-reply guard are covered by tests/unit/app/friends.test.ts; the HTML per state by tests/unit/ui/friends-screen.test.ts; the /friends route and the guest redirect by tests/unit/app/screen-routes.test.ts.'],
@@ -85,7 +103,21 @@ const friendsCase: LibraryCase = {
     { state: 'requests', selector: `#fr-body button[data-act="withdraw"][data-id="${JUNO.publicId}"]`, text: key('screens.friends.withdraw'), absent: '#fr-body .fr-score' },
     { state: 'requests-empty', selector: '#fr-body .fr-status', text: key('screens.friends.requestsEmpty'), absent: '#fr-body .lb-row', act: set('ready', EMPTY, 'requests') },
     { state: 'requests-full', selector: '#fr-body .fr-list + .fr-more', text: key('screens.friends.moreRequests'), act: set('ready', MANY, 'requests') },
-    { state: 'friends-empty', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row', act: set('ready', EMPTY) },
+    { state: 'friends-empty', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row, #fr-invite:not([hidden])', act: set('ready', EMPTY) },
+    // #2524: where the profile offers "Invite friends", the empty tab shows it under its line; the tabs stay.
+    { state: 'friends-empty-invite', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row', act: inviteShown },
+    { state: 'friends-empty-invite', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: key('referral.intro') },
+    { state: 'friends-empty-invite', selector: '#fr-ref-link:not([hidden]) #fr-ref-link-value', text: INVITE_LINK },
+    { state: 'friends-empty-invite', selector: '#fr-ref-copy', role: 'button', text: key('referral.copy') },
+    { state: 'friends-empty-invite', selector: '#fr-ref-share', role: 'button', text: key('referral.share') },
+    { state: 'friends-empty-invite', selector: '#fr-tab-requests[role="tab"]', text: key('screens.friends.requests') },
+    { state: 'invite-phone', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy'), act: inviteShown },
+    { state: 'invite-desktop', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy'), act: inviteShown },
+    { state: 'invite-pad-focus', selector: '#fr-ref-copy', focused: true, act: async () => {
+      await inviteShown();
+      document.getElementById('fr-tab-friends')!.focus();
+      live!.pad('down');
+    } },
     { state: 'loading', selector: '#fr-body[aria-busy="true"] .fr-status[role="status"]', text: key('screens.friends.loading'), act: set('loading', null) },
     { state: 'offline', selector: '#fr-body .fr-status', text: key('screens.friends.error'), act: set('error', null) },
     { state: 'offline', selector: '#fr-body button#fr-retry', role: 'button', text: key('screens.friends.retry') },

@@ -89,11 +89,11 @@ export const obligations: readonly Obligation[] = [
     'item-bar', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending', 'wardrobe-set-bar-some-owned',
   ]),
   at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
-  // Invite friends (#1703): the tab module, its controls, the view status and the profile tab id.
+  // Invite friends (#1703): the tab module, its controls (ids carry the host's prefix, so the scan keys them by text), the view status and the profile tab id.
   at(REF, 'ui-module', 'invite tab of the profile', ['link', 'empty', ...INVITE_ROW_STATES, 'loading', 'error', 'reward'], ['profile-invite', 'profile-invite-rows', 'profile-invite-loading', 'profile-invite-error', 'profile-invite-toast']),
-  at(REF, 'control:button#ref-copy', 'copy invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:button#ref-share', 'share invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:button#ref-retry', 'retry reading the invitations', ['error'], ['profile-invite-error']),
+  at(REF, 'control:button~referral.copy', 'copy invite link', ['link'], ['profile-invite']),
+  at(REF, 'control:button~referral.share', 'share invite link', ['link'], ['profile-invite']),
+  at(REF, 'control:button.btn', 'retry reading the invitations', ['error'], ['profile-invite-error']),
   at(REF_VIEW, 'state:ReferralView.status.loading', 'invitation status', ['loading'], ['profile-invite-loading']),
   at(REF_VIEW, 'state:ReferralView.status.ready', 'invitation status', ['link', 'empty'], ['profile-invite']),
   at(REF_VIEW, 'state:ReferralView.status.error', 'invitation status', ['error'], ['profile-invite-error']),

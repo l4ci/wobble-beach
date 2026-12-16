@@ -1,6 +1,5 @@
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
-import type { AccountUi } from '../contracts/account';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
@@ -8,6 +7,7 @@ import { playerRow } from '../components/player-row';
 import { headToHeadText } from '../components/profile-card';
 import { friendRefusalText } from '../components/friend-action';
 import { toast } from '../components/toast';
+import { inviteOffered, mountReferralTab, type InviteGatePorts } from './referral';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -17,7 +17,7 @@ import { drawProfileWobble } from '../../render/skins/item-image';
 
 const HTML = `<div id="m-friends" class="cv" hidden>
   <div id="fr-tabs"></div>
-  <div id="fr-body" role="tabpanel"></div>
+  <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" hidden></div></div>
   ${closeButton('fr-back', 'screens.common.close')}
 </div>`;
 export { FRIENDS_DEF } from './defs';
@@ -100,10 +100,9 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface FriendsPorts {
+export interface FriendsPorts extends InviteGatePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  account?: Pick<AccountUi, 'view'>;
   friends?: FriendsUi;
 }
 export type FriendsHandle = ScreenHandle & {
@@ -114,10 +113,13 @@ export type FriendsHandle = ScreenHandle & {
 /**
  * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
  * lists when it opens; the service reads again after each action and with the heartbeat. Only a signed-in player reaches it.
+ * With no friends the Friends tab shows "Invite friends" under its empty line (#2524), the profile's component mounted again, where the
+ * profile offers it; the invitations are read each time it appears.
  */
 export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandle {
   const el = insertCard(root, FRIENDS_DEF.id, HTML);
-  const body = $('fr-body');
+  const body = $('fr-body'), listEl = $('fr-list'), invitePane = $('fr-invite');
+  const invite = mountReferralTab(invitePane, ctx, 'fr-ref');
   let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
   const view = (): FriendsView => ctx.friends?.view() ?? { status: 'off', reply: null, pending: [] };
   function render(): void {
@@ -127,22 +129,29 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     const tabs = $('fr-tabs');
     tabs.setAttribute('aria-label', t('screens.friends.tabs'));
     tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
+    const hadFocus = body.contains(document.activeElement);
+    const offer = !el.hidden && tab === 'friends' && v.reply?.friends.length === 0 && inviteOffered(ctx);
+    // "Invite friends" under the empty line (#2524); it reads the invitations each time it appears.
+    if (!offer) invitePane.hidden = true;
+    else if (invitePane.hidden) { invitePane.hidden = false; invite.activate(); }
+    else invite.render();
+    body.setAttribute('aria-busy', String(v.status === 'loading'));
     const html = friendsBody(v, tab, confirming);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     if (shown === html) return;
-    const hadFocus = body.contains(document.activeElement);
-    shown = html; body.innerHTML = html;
-    body.setAttribute('aria-busy', String(v.status === 'loading'));
+    shown = html; listEl.innerHTML = html;
     // The friends draw in the grouped order the body shows them.
     const grouped = (v.reply?.friends ?? []).slice().sort((a, b) => PRESENCE_ORDER.indexOf(v.presence?.[a.publicId] ?? 'offline') - PRESENCE_ORDER.indexOf(v.presence?.[b.publicId] ?? 'offline'));
     const players = tab === 'friends' ? grouped : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
     // The rows draw in list order; each wobble draws once its parts are loaded (`data-ready` then).
-    const canvases = [...body.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
+    const canvases = [...listEl.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
     players.filter(p => p.look).forEach((p, i) => {
       const canvas = canvases[i];
       if (canvas && p.look) drawProfileWobble(canvas, p.look).then(() => { canvas.dataset.ready = ''; }, () => {});
     });
-    if (hadFocus && !body.contains(document.activeElement)) (body.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
+    // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
+    const active = document.activeElement;
+    if (hadFocus && (!body.contains(active) || active?.closest('[hidden]'))) (listEl.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
   }
   async function run(id: string, action: (id: string) => Promise<FriendActionResult>): Promise<void> {
     const result = await action(id);
@@ -166,7 +175,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   });
   function open(): void {
     if (!ctx.account?.view.session) { ctx.home.to('m-step1'); return; }
-    confirming = null;
+    confirming = null; invitePane.hidden = true;
     ctx.router.show(FRIENDS_DEF.id);
     render();
     void ctx.friends?.refresh();
