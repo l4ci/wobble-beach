@@ -13,6 +13,17 @@ function setup() {
 }
 
 describe('OnlineMatch.conn', () => {
+  it.each(['host', 'guest'] as const)('keeps a private %s connection marked until reset and ordinary entry clears it', role => {
+    const { c, conn } = setup();
+    const entry = role === 'host' ? { type: 'hosting' as const, privateRoom: true } : { type: 'joining' as const, code: 'ABCD', privateRoom: true };
+    conn.apply(entry);
+    expect(c).toMatchObject({ privateRoom: true });
+    conn.apply({ type: 'reset' });
+    expect(c).toMatchObject({ privateRoom: false });
+    conn.apply({ type: 'hosting' });
+    expect(c).toMatchObject({ privateRoom: false });
+  });
+
   it('refuses a handshake result before connecting', () => {
     const { c, conn } = setup();
     expect(conn.apply({ type: 'found' })).toBe(false);
@@ -141,6 +152,6 @@ describe('OnlineMatch.conn', () => {
     conn.subscribe(() => { changes++; expect(c.phase).toBe('idle'); expect(c.error).toBeNull(); });
     conn.apply({ type: 'reset' });
     expect(changes).toBe(1);
-    expect(c).toEqual({ phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 });
+    expect(c).toEqual({ phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 });
   });
 });

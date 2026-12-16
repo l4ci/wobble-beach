@@ -1295,7 +1295,7 @@ test('2521 a gamepad press while the session loads drops the held Friends addres
 });
 
 test('2328 chosen-rule friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
-  test.setTimeout(110_000);
+  test.setTimeout(55_000);
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
   try {
@@ -1315,21 +1315,41 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     await expect.poll(() => publicId(first)).not.toBeNull();
     await expect.poll(() => publicId(second)).not.toBeNull();
     const firstId = (await publicId(first))!, secondId = (await publicId(second))!;
-    const command = (page: Page, path: string, body?: { publicId: string }) => page.evaluate(async ({ path, body }) => {
+    const command = (page: Page, path: string, body?: Record<string, string | boolean>, method = 'POST') => page.evaluate(async ({ path, body, method }) => {
       const authorization = `Bearer ${localStorage.getItem('bv.sync.token')}`;
       const session = await (await fetch('/api/account', { headers: { Authorization: authorization } })).json() as { csrfToken: string };
-      const response = await fetch(`/api${path}`, { method: 'POST', headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      const response = await fetch(`/api${path}`, { method, headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
       return response.status;
-    }, { path, body });
+    }, { path, body, method });
     expect(await command(first, '/account/friends/requests', { publicId: secondId })).toBe(200);
     expect(await command(second, `/account/friends/requests/${firstId}/accept`)).toBe(204);
-    await first.evaluate(() => { location.hash = '#/friends'; });
-    await second.evaluate(() => { location.hash = '#/friends'; });
-    // Fresh sign-in/reloads may spend the four-per-minute presence pass budget before publication.
-    // Establish the real Online precondition through the unchanged socket/timer path, then test Challenge.
-    await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 65_000 })));
-    // The presence warm-up can leave the existing 60-second Friends poll almost due. Re-enter through
-    // the normal UI so both lists finish a fresh read before measuring Challenge's no-extra-reads window.
+    // These are fresh, isolated contexts. Sign-in reloads can exhaust their local pass log before
+    // publication; reset only that fixture log now and reload with an already-published entry.
+    // The real server admission, WebSocket upgrade and all production budgets remain in force.
+    for (const page of [first, second]) {
+      await page.evaluate(() => { localStorage.removeItem('bv.presence.v1'); location.hash = '#/friends'; });
+      await page.reload();
+    }
+    await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 15_000 })));
+    const firstChallenge = first.locator(`button[data-act="challenge"][data-id="${secondId}"]`);
+    // A real sibling tab reports a match through the existing presence socket. Its account's menu
+    // tab must update eligibility as well, then recover when the matching tab disconnects.
+    const sibling = await a.newPage();
+    await sibling.goto('/');
+    await expect(sibling.locator('#m-profile1')).toContainText('Challenge Ada');
+    await harness(sibling, h => h.startCareer('sunny'));
+    await expect.poll(() => harness(sibling, h => h.careerReady())).toBe(true);
+    await expect(firstChallenge).toBeDisabled();
+    await expect(second.getByRole('list', { name: 'In a match', exact: true })).toBeVisible();
+    await sibling.close();
+    await expect(firstChallenge).toBeEnabled();
+    // Hidden status is likewise account-wide, including the tab that did not change it.
+    expect(await command(first, '/account/presence/settings', { showStatus: false }, 'PUT')).toBe(204);
+    await expect(firstChallenge).toBeDisabled();
+    expect(await command(first, '/account/presence/settings', { showStatus: true }, 'PUT')).toBe(204);
+    await expect(firstChallenge).toBeEnabled();
+    // Re-enter through the normal UI so both lists finish a fresh read before measuring the
+    // challenge flow's strict no-extra-Friends-read window.
     for (const page of [first, second]) {
       await page.locator('#fr-back').click();
       const refreshed = page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/account/friends');
@@ -1385,6 +1405,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
       await expect.poll(() => harness(page, h => h.online().phase)).toBe('playing');
       await expect.poll(() => harness(page, h => h.online().ticks)).toBeGreaterThan(0);
       const match = await harness(page, h => h.online());
+      await expect(page).not.toHaveURL(/[?&]room=/);
       expect(match.seed).toBe(11);
       expect(match.rated).toBe(false);
       expect(match.rules).toMatchObject({ mode: 'online', turbo: true, setsMode: 5, custom: { on: true, sets: 3, points: 5, touches: 99, gravity: .55 } });

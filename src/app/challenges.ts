@@ -29,7 +29,11 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
   const active = (): boolean => view.state === 'choosing' || view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
   const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
-  const available = (): boolean => ready && d.signedIn() && d.visible() && !d.inMatch() && d.friends().reply?.showStatus !== false;
+  const available = (): boolean => {
+    const friends = d.friends(), own = friends.ownPresence;
+    return ready && d.signedIn() && d.visible() && !d.inMatch()
+      && (own ? own.state === 'online' && own.showStatus : friends.reply?.showStatus !== false);
+  };
   const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && d.friends().presence?.[who] === 'online';
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
     view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
@@ -105,7 +109,13 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     },
     update() {
       if (!active()) return;
-      if (!available()) { svc.cancel(); end(d.inMatch() ? 'busy' : 'offline'); return; }
+      if (!available()) {
+        const own = d.friends().ownPresence;
+        svc.cancel();
+        // Our other device changed availability; avoid claiming the friend went offline or started a match.
+        end(d.inMatch() ? 'busy' : own && (own.state !== 'online' || !own.showStatus) ? 'unavailable' : 'offline');
+        return;
+      }
       if (view.state === 'choosing') return;
       const seconds = remaining();
       if (seconds === 0 && (view.state === 'incoming' || (view.state === 'sending' && id === null))) { end('no-answer'); return; }
@@ -116,15 +126,14 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       switch (message.t) {
         case 'challenge-offer': {
           const friend = player(message.publicId);
-          if (!friend || !available()) {
-            send({ t: 'challenge-answer', id: message.id, accept: false });
-            return;
-          }
-          // The server refuses competing offers as busy before delivery; no receiver command/budget is spent.
-          if (active() && view.state !== 'choosing') return;
+          // Another eligible tab may hold this offer. Silence here must not become its explicit decline.
+          if (!friend || !available()) return;
+          // Before our send is acknowledged, the server may have selected the friend's crossed offer.
+          const crossed = view.state === 'sending' && id === null && publicId === message.publicId;
+          if (active() && view.state !== 'choosing' && !crossed) return;
           const offered = message.rules === undefined ? QUICK_RULES : decodeChallengeRules(message.rules);
           if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
-          // An unsent chooser has no server reservation. Replace its draft rather than reporting false busy.
+          // The winning incoming rules replace an unsent draft or the unacknowledged crossed send.
           rules = copyRules({ ...offered, mode: 'online' });
           cancelPending = false;
           id = message.id; publicId = message.publicId;
@@ -151,7 +160,8 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           if (message.id === id) { cancelPending = false; end(message.reason); }
           return;
         case 'challenge-error':
-          if (active()) { cancelPending = false; end(message.reason === 'pending' ? 'unavailable' : message.reason); }
+          // Refusals belong to a send without an id, never to an adopted incoming offer or its answer.
+          if (view.state === 'sending' && id === null) { cancelPending = false; end(message.reason === 'pending' ? 'unavailable' : message.reason); }
       }
     },
   };

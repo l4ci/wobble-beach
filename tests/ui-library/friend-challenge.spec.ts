@@ -73,7 +73,7 @@ for (const state of ['sending', 'incoming-expiring', 'accepted', 'declined', 'no
     await openVerifiedFrame(page, 'friend-challenge', state);
   });
 }
-for (const state of ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+for (const state of ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
   test(`2328 challenge friend eligibility ${state} (${locale} ${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openVerifiedFrame(page, 'friends', state, 'noon', { locale });
@@ -102,7 +102,7 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
 
 
 // Chosen rules use the production editor and summary, in both languages and board widths.
-for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'incoming-guarded']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'incoming-guarded', 'incoming-crossed-guarded']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
   test(`2328 chosen challenge rules layout ${state} (${locale} ${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openVerifiedFrame(page, 'friend-challenge', state, 'noon', { locale });
@@ -124,7 +124,7 @@ for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiti
       await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-radius', '999px');
       await expect(page.locator('#fc-rules .pill').first()).toHaveCSS('border-top-style', 'solid');
       await expect(page.locator('#fc-editor')).toBeHidden();
-      if (state === 'incoming-guarded') await expect(page.locator('#fc-accept')).toHaveCSS('opacity', '0.45');
+      if (state === 'incoming-guarded' || state === 'incoming-crossed-guarded') await expect(page.locator('#fc-accept')).toHaveCSS('opacity', '0.45');
     }
     await page.screenshot({ path: test.info().outputPath(`challenge-${state}-${locale}-${width}.png`), animations: 'disabled' });
   });
@@ -227,8 +227,8 @@ test('2328 chooser replacement blocks a stale pointer release and accepts a fres
 });
 
 
-test('2328 replacement Accept is disabled for pointer keyboard and pad at 999 ms, enabled at 1000 ms', async ({ page }) => {
-  await openVerifiedFrame(page, 'friend-challenge', 'incoming-guarded');
+for (const state of ['incoming-guarded', 'incoming-crossed-guarded']) test(`2328 replacement Accept ${state} is disabled for pointer keyboard and pad at 999 ms, enabled at 1000 ms`, async ({ page }) => {
+  await openVerifiedFrame(page, 'friend-challenge', state);
   await installKeyboard(page);
   const accept = page.locator('#fc-accept');
   await expect(accept).toBeDisabled(); await expect(page.locator('#fc-decline')).toBeEnabled();

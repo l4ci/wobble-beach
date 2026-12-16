@@ -56,7 +56,8 @@ async function world() {
     let closed: number | null = null;
     ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
     ws.on('close', code => { closed = code; });
-    const s = { ws, inbox, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+    // Friend/challenge assertions retain their original scope; raw messages include own-account notifications.
+    const s = { ws, messages: inbox, get inbox() { return inbox.filter(m => m.t !== 'self-state'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
     if (as) s.send({ t: 'hello', pass: await pass(as) });
     return s;
   };
@@ -75,6 +76,28 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 describe('2327 presence socket', () => {
+  it('sends authenticated own aggregate changes to every device without disclosing them to other accounts', async () => {
+    const w = await world();
+    const first = await w.open('ann'), stranger = await w.open('cid');
+    await until(() => first.messages.some(m => m.t === 'self-state'));
+    const second = await w.open('ann');
+    const own = (s: typeof first) => s.messages.filter(m => m.t === 'self-state').at(-1);
+    await until(() => second.messages.some(m => m.t === 'self-state'));
+    second.send({ t: 'state', state: 'match' });
+    await until(() => own(first)?.state === 'match');
+    expect((await w.call('PUT', ROUTES.presenceSettings.path, 'ann', { showStatus: false })).statusCode).toBe(204);
+    await until(() => [first, second].every(s => s.messages.some(m => m.t === 'self-state' && m.state === 'match' && !m.showStatus)));
+    second.ws.terminate();
+    await until(() => own(first)?.state === 'online');
+    expect(first.messages.at(-1)).toEqual({ t: 'self-state', state: 'online', showStatus: false });
+    expect((await w.call('PUT', ROUTES.presenceSettings.path, 'ann', { showStatus: true })).statusCode).toBe(204);
+    await until(() => own(first)?.showStatus === true);
+    expect(stranger.messages).toEqual([{ t: 'self-state', state: 'online', showStatus: true }]);
+    await w.deleteAccount('ann');
+    await until(() => first.closed() === 4410);
+    expect(first.messages.at(-1)).toEqual({ t: 'self-state', state: 'offline', showStatus: true });
+  });
+
   it('challenge reaches an authenticated online friend', async () => {
     const w = await world();
     await w.befriend('ann', 'ben');

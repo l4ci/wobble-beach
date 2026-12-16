@@ -122,17 +122,23 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
   });
   function render(): void {
     const view = challenges.view();
-    const replacingChooser = previousState === 'choosing' && view.state === 'incoming';
+    const replacingOutgoing = (previousState === 'choosing' || previousState === 'sending') && view.state === 'incoming';
     if (view.state === 'choosing' && previousState !== 'choosing') {
       // mountRuleControls captures this custom object: reset its fields, never replace it.
       Object.assign(draft, { turbo: false, setsMode: 1 });
       Object.assign(draft.custom, CUSTOM_DEFAULT);
     }
-    if (replacingChooser) {
+    if (replacingOutgoing) {
       handoff = true; guardUntil = now() + 1000; blockedKeys.add('Enter'); blockedKeys.add(' ');
       clearGuardTimer();
       // Enable independently of the service's countdown-second boundary; frozen fixture clocks stay guarded.
-      guardTimer = setTimeout(() => { guardTimer = null; render(); }, 1000);
+      guardTimer = setTimeout(() => {
+        guardTimer = null;
+        const left = guardUntil - now();
+        // Browser timer rounding can fire just early. One 1 ms correction avoids waiting for a countdown tick.
+        if (left > 0 && left < 1) guardTimer = setTimeout(() => { guardTimer = null; render(); }, 1);
+        else render();
+      }, 1000);
     } else if (view.state !== 'incoming') {
       clearGuardTimer(); handoff = false; guardUntil = 0; blockedKeys.clear(); host.tabIndex = -1;
     }
@@ -161,7 +167,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     cancel.hidden = view.state !== 'waiting' && view.state !== 'choosing';
     dismiss.hidden = view.state === 'incoming' || view.state === 'sending' || !cancel.hidden;
     const first = view.state === 'choosing' ? q('fc-rule-rules').querySelector<HTMLButtonElement>('button')! : handoff ? q('fc-message') : !decline.hidden ? (accept.disabled ? decline : accept) : !cancel.hidden ? cancel : view.state === 'sending' ? host : dismiss;
-    if (replacingChooser) q('fc-message').focus();
+    if (replacingOutgoing) q('fc-message').focus();
     if (!shown) {
       origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       for (const node of [...root.children] as HTMLElement[]) if (node !== host) { background.set(node, node.inert); node.inert = true; }

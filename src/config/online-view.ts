@@ -78,6 +78,8 @@ export interface OnlineView {
     readonly phase: OnlineConnPhase;
     readonly role: 'host' | 'guest' | null;
     readonly code: string;
+    /** A single-use friend-challenge room: never publish its code or offer a manual Start. */
+    readonly privateRoom?: boolean;
     readonly error: OnlineFailure | null;
     readonly turnUnavailable?: boolean;
     readonly pairType: string | null;

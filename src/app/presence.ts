@@ -37,7 +37,7 @@ export interface PresenceDeps {
   published(): boolean;
   /** Opens a presence socket to the server (`/api/presence`). */
   open(): PresenceSocket;
-  friends: Pick<FriendsService, 'setPresence' | 'clearPresence' | 'refresh'>;
+  friends: Pick<FriendsService, 'setPresence' | 'clearPresence' | 'refresh' | 'setOwnPresence'>;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   random(): number;
@@ -107,6 +107,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     if (gen !== generation) return;
     connection(false);
     connecting = false; socket = null;
+    deps.friends.setOwnPresence(undefined);
     const now = deps.now(), log = readLog(deps.kv, now);
     const delay = Math.max(atLeast, Math.min(PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS * 2 ** log.fails) * (0.5 + deps.random() / 2));
     save({ ...log, fails: log.fails + 1, next: now + delay });
@@ -156,7 +157,8 @@ export function createPresence(deps: PresenceDeps): PresenceService {
     });
     s.onMessage(msg => {
       if (gen !== generation || socket !== s) return;
-      if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
+      if (msg.t === 'self-state') deps.friends.setOwnPresence(msg);
+      else if (msg.t === 'friend-state') deps.friends.setPresence(msg.publicId, msg.state);
       else if (msg.t === 'request' || msg.t === 'friends-changed') void deps.friends.refresh({ background: true });
       else for (const observer of observers) observer.challenge(msg);
     });

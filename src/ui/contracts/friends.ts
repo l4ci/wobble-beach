@@ -1,4 +1,4 @@
-import type { FriendError, FriendsReply, PresenceState } from '@wobble/shared/protocol';
+import type { FriendError, FriendsReply, OwnPresence, PresenceState } from '@wobble/shared/protocol';
 
 /**
  * The signed-in account's friends (#2326) as the screens show them. `off`: no account server or no session (nothing is read);
@@ -11,6 +11,8 @@ export interface FriendsView {
   readonly pending: readonly string[];
   /** Each friend's state by public id (#2327); a friend without an entry, or no map at all (no presence connection), is offline. */
   readonly presence?: Readonly<Record<string, PresenceState>>;
+  /** Authenticated account aggregate; absent until a supporting server supplies it. */
+  readonly ownPresence?: Readonly<OwnPresence>;
 }
 
 /** What a friends action did: `sent` / `accepted` for a request, `done` for the rest; a refusal code, or `offline` for no usable answer. */

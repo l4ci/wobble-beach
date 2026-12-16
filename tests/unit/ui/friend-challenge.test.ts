@@ -88,6 +88,31 @@ function service(initial: ChallengeView['state'] = 'incoming') {
 }
 
 describe('2328 friend challenge dialog', () => {
+  it('T3 protects a crossed incoming offer that replaces a pending send', () => {
+    let now = 0;
+    const d = dom(), s = service('sending'), handle = mountFriendChallenge(d.root, s.port, () => now);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      expect(d.q('fc-accept').disabled).toBe(true);
+      expect(d.active()?.id).toBe('fc-message');
+      now = 999; handle.render(); d.q('fc-accept').fire('click');
+      expect(s.port.accept).not.toHaveBeenCalled();
+      now = 1000; handle.render(); d.q('fc-accept').fire('click');
+      expect(s.port.accept).toHaveBeenCalledOnce();
+    } finally { handle.dispose(); }
+  });
+  it('T3 corrects a sub-millisecond early guard timer without waiting for a countdown', () => {
+    vi.useFakeTimers(); let now = 0;
+    const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => now);
+    try {
+      s.view.state = 'incoming'; handle.render();
+      now = 999.5; vi.advanceTimersByTime(1000);
+      expect(d.q('fc-accept').disabled).toBe(true);
+      now = 1000.5; vi.advanceTimersByTime(1);
+      expect(d.q('fc-accept').disabled).toBe(false);
+    } finally { handle.dispose(); vi.useRealTimers(); }
+  });
+
   it('keeps replacement Accept visibly disabled at 999 ms and enables it at exactly 1000 ms', () => {
     let now = 1000;
     const d = dom(), s = service('choosing'), handle = mountFriendChallenge(d.root, s.port, () => now);

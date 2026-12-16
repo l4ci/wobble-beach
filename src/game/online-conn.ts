@@ -3,8 +3,10 @@ import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
 export type OnlineConnEvent =
-  | { type: 'reset' | 'hosting' | 'searching' | 'connecting' | 'found' | 'turnUnavailable' }
-  | { type: 'joining' | 'roomCode'; code: string }
+  | { type: 'reset' | 'searching' | 'connecting' | 'found' | 'turnUnavailable' }
+  | { type: 'hosting'; privateRoom?: boolean }
+  | { type: 'joining'; code: string; privateRoom?: boolean }
+  | { type: 'roomCode'; code: string }
   | { type: 'quick'; policy?: MatchPolicy; since?: number }
   | { type: 'seated'; role: 'host' | 'guest'; code: string }
   | { type: 'pairType'; value: string | null }
@@ -58,8 +60,8 @@ export function onlineConn(app: AppState): OnlineConnOps {
           o.playlist = null;
           Object.assign(c, freshOnlineConnection().conn);
           break;
-        case 'hosting': c.role = 'host'; c.phase = 'waiting'; break;
-        case 'joining': c.role = 'guest'; c.phase = 'connecting'; c.code = e.code; break;
+        case 'hosting': c.privateRoom = !!e.privateRoom; c.role = 'host'; c.phase = 'waiting'; break;
+        case 'joining': c.privateRoom = !!e.privateRoom; c.role = 'guest'; c.phase = 'connecting'; c.code = e.code; break;
         case 'searching': c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null; break;
         case 'quick': c.quick = true; c.policy = e.policy ?? UNRATED; c.searchSince = e.since ?? 0; break;
         case 'seated': c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;

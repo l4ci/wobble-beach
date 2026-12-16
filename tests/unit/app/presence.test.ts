@@ -3,6 +3,7 @@ import type { PresenceClientMsg, PresenceServerMsg } from '@wobble/shared/protoc
 import { createPresence, PRESENCE_BACKOFF_MAX_MS, PRESENCE_BACKOFF_MS, PRESENCE_PASSES_PER_MINUTE, type PresenceDeps } from '../../../src/app/presence';
 import type { PresenceSocket } from '../../../src/net/presence';
 import type { AccountReply } from '../../../src/app/account-request';
+import { createFriends } from '../../../src/app/friends';
 import { memoryAccount, replyOf as reply } from './memory-account';
 
 const ID = 'AbCdEfGhIjKlMnOpQrStUv';
@@ -26,15 +27,15 @@ function browser() {
   return { kv, clock: { now: 0 } };
 }
 
-function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', expiresAt: 9 }), at = browser()) {
+function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', expiresAt: 9 }), at = browser(), realFriends?: PresenceDeps['friends']) {
   let signedIn = true, visible = true, published = false;
   const m = memoryAccount(answer);
   const sockets: ReturnType<typeof fakeSocket>[] = [];
   const timers: { fn: () => void; ms: number; id: number }[] = [];
   let nextTimer = 0;
-  const friends = { setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) };
+  const friends = { setOwnPresence: vi.fn(), setPresence: vi.fn(), clearPresence: vi.fn(), refresh: vi.fn(async () => {}) };
   const svc = createPresence({
-    api: m.api, signedIn: () => signedIn, visible: () => visible, published: () => published, friends, random: () => 1,
+    api: m.api, signedIn: () => signedIn, visible: () => visible, published: () => published, friends: realFriends ?? friends, random: () => 1,
     open: () => { const s = fakeSocket(); sockets.push(s); return s.socket; },
     setTimeout: (fn, ms) => { const id = nextTimer++; timers.push({ fn, ms, id }); return id; },
     clearTimeout: id => { const i = timers.findIndex(t => t.id === id); if (i >= 0) timers.splice(i, 1); },
@@ -47,6 +48,36 @@ function setup(answer: () => AccountReply = () => reply(201, { pass: 'pass-1', e
 }
 
 describe('2327 presence service', () => {
+  it('updates and clears the real own-account store without another friends read or stale socket writes', async () => {
+    const api = memoryAccount(() => reply(200, { friends: [], incoming: [], outgoing: [], allowRequests: true, showStatus: true }));
+    const changed = vi.fn();
+    const friends = createFriends({ api: api.api, signedIn: () => true, changed, now: () => 0 });
+    await friends.refresh();
+    const s = setup(undefined, undefined, friends), challenge = vi.fn();
+    s.svc.subscribe({ challenge, connected: () => {} });
+    s.svc.update(); await s.flush();
+    const first = s.sockets[0]!; first.open();
+    first.server({ t: 'self-state', state: 'match', showStatus: false });
+    expect(friends.view().ownPresence).toEqual({ state: 'match', showStatus: false });
+    expect(friends.view().reply?.showStatus).toBe(false);
+    expect(api.requests).toHaveLength(1);
+    expect(challenge).not.toHaveBeenCalled();
+    first.drop();
+    expect(friends.view().ownPresence).toBeUndefined();
+    first.server({ t: 'self-state', state: 'online', showStatus: true });
+    expect(friends.view().ownPresence).toBeUndefined();
+    s.fire(); await s.flush();
+    const second = s.sockets[1]!; second.open();
+    second.server({ t: 'self-state', state: 'online', showStatus: false });
+    expect(friends.view().ownPresence).toEqual({ state: 'online', showStatus: false });
+    s.svc.reset();
+    expect(friends.view().ownPresence).toBeUndefined();
+    second.server({ t: 'self-state', state: 'match', showStatus: false });
+    expect(friends.view().ownPresence).toBeUndefined();
+    expect(api.requests).toHaveLength(1);
+    expect(s.m.requests).toHaveLength(3); // Existing pass path only: initial, dropped socket, explicit identity reset.
+  });
+
   it('routes challenge messages without spending another friends-list read', async () => {
     const challengeMessage = vi.fn();
     const s = setup();

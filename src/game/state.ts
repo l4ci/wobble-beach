@@ -48,6 +48,8 @@ export interface OnlineConn {
   role: 'host' | 'guest' | null;
   /** Room code; '' until the server made the room. */
   code: string;
+  /** Friend-challenge reservation; the code stays transport-only. */
+  privateRoom?: boolean;
   error: OnlineFailure | null;
   /** The relay credential pool refused this attempt; STUN remains available. */
   turnUnavailable?: boolean;
@@ -181,7 +183,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
-    conn: { phase: 'idle', role: null, code: '', error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
+    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: false, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, searchSince: 0 },
   };
 }
 

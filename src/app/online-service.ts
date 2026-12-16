@@ -658,9 +658,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const g = attempts.current();
       g.run(r => { r.challengeRules = rules; });
       if (reserved.role === 'host') {
-        match.conn.apply({ type: 'hosting' });
+        match.conn.apply({ type: 'hosting', privateRoom: true });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
-      } else match.conn.apply({ type: 'joining', code: reserved.code });
+      } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true });
       match.preview({ rules, cosmetics: [own(), own()], playlist: null });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)

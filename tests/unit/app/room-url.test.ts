@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { roomCodeForAddress, updateRoomAddress } from '../../../src/app/room-url';
 
 describe('room address lifecycle', () => {
+  it('T3 never publishes private challenge reservations in the address bar', () => {
+    for (const phase of ['waiting', 'connecting', 'found'] as const) {
+      const conn = { phase, quick: false, code: 'ABCD', privateRoom: true };
+      expect(roomCodeForAddress(conn)).toBeNull();
+    }
+  });
   it('retains code-room identity while waiting, connecting and found until leave', () => {
     for (const phase of ['waiting', 'connecting', 'found'] as const) {
       expect(roomCodeForAddress({ phase, quick: false, code: 'k7qd' })).toBe('K7QD');

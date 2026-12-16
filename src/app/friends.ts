@@ -1,4 +1,4 @@
-import { ROUTES, isFriendRefusal, type FriendsReply, type PresenceState } from '@wobble/shared/protocol';
+import { ROUTES, isFriendRefusal, type FriendsReply, type OwnPresence, type PresenceState } from '@wobble/shared/protocol';
 import type { AccountReply, AccountRequests } from './account-request';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../ui/contracts/friends';
 
@@ -17,6 +17,8 @@ export interface FriendsService extends FriendsUi {
   setPresence(publicId: string, state: PresenceState): void;
   /** The presence socket closed for good (hidden page, signed out): every friend reads offline until it reconnects. */
   clearPresence(): void;
+  /** Own aggregate status from the authenticated presence socket; undefined when that socket ends. */
+  setOwnPresence(value: OwnPresence | undefined): void;
 }
 /** The home menu reads the requests at most this often (#2326); the heartbeat and an opened list read them anyway. */
 export const FRIENDS_POLL_MIN_MS = 60_000;
@@ -35,6 +37,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
   const pending = new Set<string>();
   /** Friends' states by public id; offline ones are left out. */
   let presence: Record<string, PresenceState> = {};
+  let ownPresence: OwnPresence | undefined;
   /** When each entry's state last arrived (a counter): a read prunes only entries older than its own start. */
   const stamps = new Map<string, number>();
   let seq = 0;
@@ -63,7 +66,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
     act(publicId, api => api.send(route, { params: { publicId }, errorBody: true }), () => DONE);
 
   const svc: FriendsService = {
-    view: () => (on() ? { status, reply, pending: [...pending], presence } : { status: 'off', reply: null, pending: [] }),
+    view: () => (on() ? { status, reply: reply && ownPresence ? { ...reply, showStatus: ownPresence.showStatus } : reply, pending: [...pending], presence, ...(ownPresence ? { ownPresence } : {}) } : { status: 'off', reply: null, pending: [] }),
     async refresh(opts) {
       const api = deps.api, background = opts?.background === true;
       if (!api || !deps.signedIn() || (background && reading === generation)) return;
@@ -116,15 +119,20 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       presence = next;
       deps.changed();
     },
+    setOwnPresence(value) {
+      if (value?.state === ownPresence?.state && value?.showStatus === ownPresence?.showStatus) return;
+      ownPresence = value ? { state: value.state, showStatus: value.showStatus } : undefined;
+      deps.changed();
+    },
     clearPresence() {
       stamps.clear();
-      if (Object.keys(presence).length === 0) return;
-      presence = {};
+      if (Object.keys(presence).length === 0 && ownPresence === undefined) return;
+      presence = {}; ownPresence = undefined;
       deps.changed();
     },
     connect() {
       generation++;
-      reading = null; lastRead = -Infinity; pending.clear(); presence = {}; stamps.clear();
+      reading = null; lastRead = -Infinity; pending.clear(); presence = {}; ownPresence = undefined; stamps.clear();
       set('loading', null);
     },
   };

@@ -565,3 +565,22 @@ for (const [state, selector, action] of [
     await expect.poll(() => page.evaluate(() => Reflect.get(window, '__lastOnlineAction'))).toBe(action);
   });
 }
+
+
+for (const state of ['private-waiting', 'private-connecting', 'private-found', 'private-found-guest']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {
+  test(`2328 private challenge status ${state} stays plain (${locale} ${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openVerifiedFrame(page, 'online-status-views', state, 'noon', { locale });
+    await expect(page.locator('#os-title')).toBeVisible();
+    for (const id of ['os-code', 'os-url', 'os-share', 'os-start']) await expect(page.locator(`#${id}`)).toBeHidden();
+    const board = page.locator('#cardwrap');
+    const box = (await board.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);
+    // The close X intentionally overhangs the frame; horizontal content fit belongs to the scrolling card.
+    expect(await page.locator('#m-online-status').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const close = (await page.locator('#os-back').boundingBox())!;
+    expect(close.x).toBeGreaterThanOrEqual(0); expect(close.x + close.width).toBeLessThanOrEqual(width);
+    expect(close.y).toBeGreaterThanOrEqual(0); expect(close.y + close.height).toBeLessThanOrEqual(800);
+    await page.screenshot({ path: test.info().outputPath(`private-status-${state}-${locale}-${width}.png`), animations: 'disabled' });
+  });
+}

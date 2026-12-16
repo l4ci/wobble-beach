@@ -181,4 +181,61 @@ describe('2328 friend challenge rule choice', () => {
     expect(r.service.view().rules).toEqual(QUICK_RULES);
   });
 
+  it.each([{ state: 'match', showStatus: true }, { state: 'offline', showStatus: true }, { state: 'online', showStatus: false }] as const)('disables Challenge for an ineligible own aggregate %j', ownPresence => {
+    const r = rig(); r.service.connected(true);
+    Object.assign(r.view, { ownPresence });
+    expect(r.service.canChallenge(ID)).toBe(false);
+    r.service.send(ID);
+    expect(r.service.view().state).toBe('idle');
+    expect(r.sent).toEqual([]);
+  });
+  it('uses the live own aggregate instead of a stale friends-read visibility setting', () => {
+    const r = rig(); r.service.connected(true);
+    Object.assign(r.view.reply!, { showStatus: false });
+    Object.assign(r.view, { ownPresence: { state: 'online', showStatus: true } });
+    expect(r.service.canChallenge(ID)).toBe(true);
+    r.service.send(ID);
+    Object.assign(r.view, { ownPresence: { state: 'match', showStatus: true } });
+    r.service.confirm(QUICK_RULES);
+    expect(r.sent).toEqual([]);
+    expect(r.service.view().state).toBe('unavailable');
+  });
+  it.each(['booting', 'busy', 'hidden', 'unknown-friend'] as const)("does not auto-decline another tab's prompt when %s", condition => {
+    const r = rig(); r.service.connected(true);
+    if (condition === 'booting') Object.assign(r.view, { reply: undefined });
+    if (condition === 'busy') r.busy();
+    if (condition === 'hidden') Object.assign(r.view.reply!, { showStatus: false });
+    if (condition === 'unknown-friend') Object.assign(r.view.reply!, { friends: [] });
+    r.offer();
+    expect(r.service.view().state).toBe('idle');
+    expect(r.sent).toEqual([]);
+  });
+  it.each(['before', 'after'] as const)('adopts the winning crossed offer when the losing refusal arrives %s it', order => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    const own = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
+    const incoming = { ...QUICK_RULES, turbo: true, custom: { ...QUICK_RULES.custom } };
+    r.service.confirm(own);
+    if (order === 'before') r.service.receive({ t: 'challenge-error', reason: 'pending' });
+    r.service.receive({ t: 'challenge-offer', id: 'winning', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
+    if (order === 'after') r.service.receive({ t: 'challenge-error', reason: 'pending' });
+    expect(r.service.view()).toMatchObject({ state: 'incoming', rules: incoming });
+    r.service.accept();
+    r.service.receive({ t: 'challenge-accepted', id: 'winning', code: 'ABCD', role: 'guest', seat: 'fake-guest-seat' });
+    expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-guest-seat', rules: incoming });
+  });
+  it('keeps an acknowledged waiting challenge when an unrelated offer arrives', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.pending();
+    r.offer();
+    expect(r.service.view().state).toBe('waiting');
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it.each([{ state: 'match', showStatus: true }, { state: 'online', showStatus: false }] as const)('ends our own aggregate change with a neutral unavailable outcome %j', ownPresence => {
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.pending();
+    Object.assign(r.view, { ownPresence });
+    r.service.update();
+    expect(r.service.view().state).toBe('unavailable');
+    expect(r.sent.at(-1)).toEqual({ t: 'challenge-cancel', id: 'send-1' });
+  });
+
 });
