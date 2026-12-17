@@ -197,4 +197,46 @@ describe('2326 friends service', () => {
     expect(await s.svc.send(ID)).toEqual({ ok: false, error: 'offline' });
     expect(s.sent).toEqual([]);
   });
+
+  describe('an action answering after an identity change (#2578)', () => {
+    type Svc = ReturnType<typeof setup>['svc'];
+    const kinds: Array<[string, (svc: Svc) => Promise<unknown>, boolean]> = [
+      ['send', svc => svc.send(ID), true], ['accept', svc => svc.accept(ID), true], ['decline', svc => svc.decline(ID), true],
+      ['withdraw', svc => svc.withdraw(ID), true], ['remove', svc => svc.remove(ID), true],
+      ['setAllowRequests', svc => svc.setAllowRequests(false), false], ['setShowStatus', svc => svc.setShowStatus(false), false],
+    ];
+    const outcomes: Array<[string, (release: { resolve(r: AccountReply): void; reject(e: unknown): void }) => void]> = [
+      ['success', r => r.resolve(reply(200, { result: 'sent' }))], ['refusal', r => r.resolve(reply(409, { error: 'cooldown' }))], ['throw', r => r.reject(new Error('net'))],
+    ];
+    for (const [kind, call, tracked] of kinds) {
+      for (const [outcome, answer] of outcomes) {
+        it(`${kind}: a ${outcome} after connect() is stale, starts no read and leaves the new action alone`, async () => {
+          const held: Array<{ resolve(r: AccountReply): void; reject(e: unknown): void }> = [];
+          const s = setup(r => (r.method === 'GET' ? reply(200, REPLY) : new Promise<AccountReply>((resolve, reject) => { held.push({ resolve, reject }); })));
+          const old = call(s.svc);
+          s.svc.connect();
+          const next = call(s.svc);
+          expect(held).toHaveLength(2);
+          answer(held[0]!);
+          expect(await old).toEqual({ ok: false, error: 'stale' });
+          expect(s.sent.filter(r => r.method === 'GET')).toEqual([]);
+          expect(s.svc.view().pending).toEqual(tracked ? [ID] : []);
+          expect(s.svc.view().status).toBe('loading');
+          held[1]!.resolve(reply(200, { result: 'sent' }));
+          expect(await next).toMatchObject({ ok: true });
+          expect(s.svc.view().pending).toEqual([]);
+          expect(s.sent.filter(r => r.method === 'GET')).toHaveLength(1);
+        });
+      }
+    }
+    it('a refresh during a live action does not make it stale', async () => {
+      let release!: (r: AccountReply) => void;
+      const s = setup(r => (r.method === 'GET' ? reply(200, REPLY) : new Promise<AccountReply>(resolve => { release = resolve; })));
+      const p = s.svc.accept(ID);
+      await s.svc.refresh();
+      release(reply(204, null));
+      expect(await p).toEqual({ ok: true, result: 'done' });
+      expect(s.svc.view().pending).toEqual([]);
+    });
+  });
 });
