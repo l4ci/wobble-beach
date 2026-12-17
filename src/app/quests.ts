@@ -81,7 +81,16 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
     }
   }
   return {
+    /** The service for the quest screens (`view`, `subscribe`, `retry`); other callers use the narrow functions below. */
     quests,
+    /** Pays one finished quest (the claim button, the economy's claim port, the debug hook). */
+    claimQuest: quests.claim,
+    /** The server's quest state changed (an economy read): repaint and announce quests that turned claimable. */
+    questsServerChanged: quests.serverChanged,
+    /** Debug hook only: activates a profile's quests whatever the foreground state. */
+    activateQuest: quests.activate,
+    /** Debug hook only: replaces the quest collection without the `initialized` guard of `replaceQuestCollection`. */
+    replaceQuests: quests.replace,
     async initializeQuests(): Promise<void> {
       if (initialized) {
         return;

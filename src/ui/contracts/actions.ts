@@ -46,7 +46,7 @@ export interface UiActions {
   openInventory(): void;
   openWardrobe(options?: WardrobeOpenOptions): void;
   /** Inventory: move the camera onto the menu figure (`true`) or back (`false`). */
-  focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
+  focusMenuFigure(on: boolean): void;
   /** Toggles purist mode: saves and redraws skins, profile button and main menu at once. */
   setPurist(v: boolean): void;
   /** Changes the language: saves the choice, applies at once to all screens, canvas texts and the page head. Returns true if the language really changed. */

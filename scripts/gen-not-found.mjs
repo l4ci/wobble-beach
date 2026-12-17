@@ -1,8 +1,9 @@
 // Renders public/404.html: the static server 404 page (served by deploy/Caddyfile `handle_errors`, no SPA boot).
-// The 0 is the menu logo ball: markup from src/ui/components/logo.ts (ballHtml), CSS copied from main-menu.css.
+// The 0 is the menu logo ball: markup from src/ui/components/logo.ts (ballHtml), CSS read from main-menu.css.
 // Copy lives in this file (en/de); language comes from the path prefix /de/ /en/, else the browser language.
 // English is the root language (x-default): `html lang`, and the first text when no script runs.
 // Run: pnpm gen:not-found writes; pnpm gen:not-found --check fails when public/404.html drifts (part of pnpm check).
+import { readFileSync } from 'node:fs';
 import { writeOrCheck } from './generated-files.mjs';
 import { ballHtml, SPIN } from '../src/ui/components/logo.ts';
 
@@ -10,6 +11,14 @@ const COPY = {
   de: { lang: 'de', title: 'Ball im Aus!', text: 'Diese Seite ist im Sand versunken. Vielleicht hat sie jemand beim Baggern erwischt.', back: 'Zurück ans Netz', href: '/de/' },
   en: { lang: 'en', title: 'Ball out of bounds!', text: 'This page sank into the sand. Maybe someone dug it a bit too hard.', back: 'Back to the net', href: '/en/' },
 };
+
+// The ball rules come from the menu CSS, so a menu change shows up as a stale public/404.html in `--check`.
+const menuCss = readFileSync('src/styles/screens/main-menu.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/ ?([{};]) ?/g, '$1');
+const ballRules = menuCss.match(/\.logo-ball[^{}]*\{[^{}]*\}|@keyframes logo-(?:bob|spin)\{(?:[^{}]*\{[^{}]*\})*\}/g) ?? [];
+for (const needed of ['.logo-ball{', '@keyframes logo-bob{', '@keyframes logo-spin{']) {
+  if (!ballRules.some(rule => rule.startsWith(needed))) throw new Error(`main-menu.css has no ${needed} rule to copy into the 404 page`);
+}
+const ballCss = ballRules.join('\n');
 const block = c => `<section lang="${c.lang}" data-lang="${c.lang}"><h1>${c.title}</h1><p>${c.text}</p><a class="btn" href="${c.href}">${c.back}</a></section>`;
 
 const html = `<!doctype html>
@@ -29,14 +38,8 @@ main{background:#fff;border:4px solid var(--ink);border-radius:22px;padding:22px
 h1{margin:8px 0 4px;font-size:22px}p{margin:0 0 16px;font-size:16px;font-weight:500}
 .btn{display:inline-block;background:var(--sun);border:3px solid var(--ink);border-radius:999px;padding:8px 22px;font-weight:700;color:var(--ink);text-decoration:none;box-shadow:0 3px 0 var(--ink)}
 .btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-/* Ball: same rules as .logo-ball in src/styles/screens/main-menu.css */
-.logo-ball{position:relative;z-index:2;display:inline-block;width:1.23em;height:1.23em;vertical-align:-.32em;margin:0 -.155em;cursor:pointer;animation:logo-bob 2.8s ease-in-out infinite}
-.logo-ball .spin,.logo-ball svg{display:block;width:100%;height:100%;overflow:visible}
-.logo-ball .core{animation:logo-spin 15s linear infinite}
-.logo-ball::before{content:"";position:absolute;inset:2.5%;z-index:-1;border-radius:50%;background:var(--ink);filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
-.logo-ball .top{position:absolute;inset:0}
-@keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
-@keyframes logo-spin{to{transform:rotate(360deg)}}
+/* Ball: the .logo-ball rules of src/styles/screens/main-menu.css, read at generation time */
+${ballCss}
 @media (prefers-reduced-motion:reduce){.logo-ball,.logo-ball .core{animation:none}}
 </style></head>
 <body><main>

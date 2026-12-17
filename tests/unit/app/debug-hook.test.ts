@@ -28,7 +28,7 @@ describe('debug.install', () => {
     const core = {
       host: { repo: repo('guest') },
       profiles: { recordProfileGame: (winIdx: number) => { recorded.push(winIdx); } },
-      quests: { quests: { replace: () => { questCalls.push('replace'); }, activate: async (id: string) => { questCalls.push(`activate:${id}`); }, claim: async (id: string, instanceId: string) => { questCalls.push(`claim:${id}:${instanceId}`); return 5; } } },
+      quests: { replaceQuests: () => { questCalls.push('replace'); }, activateQuest: async (id: string) => { questCalls.push(`activate:${id}`); }, claimQuest: async (id: string, instanceId: string) => { questCalls.push(`claim:${id}:${instanceId}`); return 5; } },
     };
     debug.install(createDebugApi(S), t);
     debug.attach(coreDebugMembers(core));

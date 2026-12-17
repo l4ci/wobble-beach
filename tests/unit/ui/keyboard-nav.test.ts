@@ -7,6 +7,9 @@ import { dismissStack } from '../../../src/ui/dismiss-stack';
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); while (dismissStack.back()); });
 
 function setup(back?: () => void) {
+  // Pad confirm, Back and Enter schedule kbRefocus's 30 ms timer. Fake timers keep it inside the test: a real one can fire
+  // after afterEach has unstubbed `document` (#2560). afterEach clears whatever is left.
+  vi.useFakeTimers();
   const doc = { activeElement: null as unknown, getElementById: (id: string): unknown => nodes[id] ?? null };
   const bounds = (left: number, top: number) => ({ left, top, right: left + 44, bottom: top + 44, width: 44, height: 44 });
   const element = (id: string, left: number, top: number) => ({ id, tagName: 'BUTTON', disabled: false,

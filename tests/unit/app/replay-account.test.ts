@@ -88,6 +88,19 @@ it('keeps corrupt remote documents listed as unplayable and deletable', async ()
   expect(f.service.verify(f.service.list()[0])).toBe('invalid');
   expect(await f.service.remove('a')).toBe(true); expect(f.service.list()).toEqual([]);
 });
+it('drops only the row of a body that is gone (404) and keeps the rest of the account list', async () => {
+  const f = setup();
+  for (const id of ['1', '2', '3']) f.remote.set(id, make(id));
+  const gone = new ReplayRequestError(404);
+  f.cloud.load.mockImplementation(async (id: string) => { if (id === '2') throw gone; return f.remote.get(id)!; });
+  await f.service.refresh();
+  expect(f.service.source()).toBe('account');
+  expect(f.service.list().map(d => d.id)).toEqual(['3', '1']);
+  f.cloud.load.mockImplementation(async (id: string) => { throw new ReplayRequestError(id === '2' ? 404 : 500); });
+  f.service.connect(null); f.service.connect(identity);
+  await f.service.refresh();
+  expect(f.service.source()).toBe('local');
+});
 it('does not pin a body when no upload can be attempted on this device', async () => {
   const f = setup(); (f.cloud as { canUpload?: () => boolean }).canUpload = () => false;
   expect(f.service.onMatchEnd(make('1'))).toBe(true);

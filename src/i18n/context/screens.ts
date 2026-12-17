@@ -127,7 +127,7 @@ const ITEM_NOTES: Partial<Record<Extract<keyof typeof deScreens, `screens.item.$
   'screens.item.sharkhood': 'Shark hood: a grey costume hood shaped like a shark head, with a snout over the forehead and a row of white teeth above the face; the face stays free.',
   'screens.item.sharkbody': 'Shark costume: grey body suit with a white belly, gill slits and a back fin that sticks out behind (body slot); goes with the shark hood.',
   'screens.item.sandcastlehat': 'Sandcastle hat: a small sandcastle of sand (walls with battlements, towers, an arched door) worn on the head, with a little red pennant flag on top; goes with the bucket and spade belt.',
-  'screens.item.bucketspadebelt': 'Name of a body-wear cosmetic (body slot) in the wardrobe category and showcase tile captions. Noun phrase, max ~26 characters. Bucket and spade belt: a waist strap with a red toy beach bucket hanging at one side and a small toy spade tucked in at the other (body slot); goes with the sandcastle hat.',
+  'screens.item.bucketspadebelt': 'Bucket and spade belt: a waist strap with a red toy beach bucket hanging at one side and a small toy spade tucked in at the other (body slot); goes with the sandcastle hat.',
   'screens.item.frogbody': 'Frog costume: green body suit with a pale belly and darker spots; goes with the frog hood. (body slot)',
   'screens.item.pandabody': 'Panda costume: white furry body suit with black shoulders and arms; goes with the panda hood. (body slot)',
   'screens.item.catbody': 'Cat costume: black furry body suit with a lighter chest patch; goes with the cat ears. (body slot)',

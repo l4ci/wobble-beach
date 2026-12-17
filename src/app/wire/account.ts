@@ -210,7 +210,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
       for (const screen of [h.profileScreens.inventory, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
       // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.
-      if (S.profile) h.core.quests.quests.serverChanged(S.profile.id);
+      if (S.profile) h.core.quests.questsServerChanged(S.profile.id);
     };
     // The economy's own adapter: a hung request counts as no connection after ECONOMY_DEADLINE_MS.
     const economyApi = requests(credentials, ECONOMY_DEADLINE_MS);

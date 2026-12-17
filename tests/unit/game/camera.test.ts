@@ -42,25 +42,25 @@ describe('camera tween', () => {
 
 describe('wardrobe camera', () => {
   it('target depends on orientation: landscape left, portrait top', () => {
-    expect(wardrobeTarget(false, 200, 407).ax).toBeLessThan(0.3);
-    expect(wardrobeTarget(true, 200, 407)).toMatchObject({ ax: 0.5 });
-    expect(wardrobeTarget(true, 200, 407).ay).toBeLessThan(0.48);
+    expect(wardrobeTarget(false, 200).ax).toBeLessThan(0.3);
+    expect(wardrobeTarget(true, 200)).toMatchObject({ ax: 0.5 });
+    expect(wardrobeTarget(true, 200).ay).toBeLessThan(0.48);
   });
   it('rotation landscape → portrait: retarget jumps to the portrait anchors', () => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
-    retargetWardrobe(st, true, 200, 407);
-    expect(st.cur).toStrictEqual(wardrobeTarget(true, 200, 407));
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
+    retargetWardrobe(st, true, 200);
+    expect(st.cur).toStrictEqual(wardrobeTarget(true, 200));
   });
   it('rotation portrait → landscape: retarget jumps to the landscape anchors', () => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(true, 200, 407), 0);
-    retargetWardrobe(st, false, 200, 407);
-    expect(st.cur).toStrictEqual(wardrobeTarget(false, 200, 407));
+    setCameraTarget(st, wardrobeTarget(true, 200), 0);
+    retargetWardrobe(st, false, 200);
+    expect(st.cur).toStrictEqual(wardrobeTarget(false, 200));
   });
   it('resetCamera mid-tween snaps to zoom 1 with no remaining tween', () => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
+    setCameraTarget(st, wardrobeTarget(false, 200), 350, A);
     stepCamera(st, 100);
     resetCamera(st);
     expect(st.cur.zoom).toBe(1);
@@ -76,28 +76,21 @@ describe('wardrobe camera', () => {
   });
   it('resize mid opening tween: tween continues, only the target changes', () => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
+    setCameraTarget(st, wardrobeTarget(false, 200), 350, A);
     stepCamera(st, 100);
     const t = st.t;
-    retargetWardrobe(st, true, 200, 407);
+    retargetWardrobe(st, true, 200);
     expect(st.t).toBe(t);
     expect(st.dur).toBe(350);
     for (let i = 0; i < 40; i++) stepCamera(st, 1000 / 60);
-    expect(st.cur).toStrictEqual(wardrobeTarget(true, 200, 407));
+    expect(st.cur).toStrictEqual(wardrobeTarget(true, 200));
   });
-});
-
-it.each([false, true])('451 every category shares the full figure and ball target (portrait %s)', portrait => {
-  const head = wardrobeTarget(portrait, 200, 407, 'head');
-  const body = wardrobeTarget(portrait, 200, 407, 'body');
-  expect(head).toEqual(body);
-  expect(head.zoom).toBeLessThanOrEqual(3.3);
 });
 
 it.each([[1280, 800], [844, 390], [393, 851], [320, 568]])('451 fits the cosmetic envelope with 8px clearance at %sx%s', (width, height) => {
   const portrait = height > width;
   const scene = { left: 8, top: 124, right: portrait ? width - 8 : width * 0.57 - 8, bottom: portrait ? height * 0.48 - 8 : height - 8 };
-  const cam = wardrobeTarget(portrait, 200, 407, 'head', width < 1000, { width, height, scene });
+  const cam = wardrobeTarget(portrait, 200, width < 1000, { width, height, scene });
   const s = Math.min(width / 800, height / 600) * cam.zoom;
   const left = cam.ax * width + (74 - cam.x) * s, right = cam.ax * width + (256 - cam.x) * s;
   const top = cam.ay * height + (342 - cam.y) * s, bottom = cam.ay * height + (512 - cam.y) * s;

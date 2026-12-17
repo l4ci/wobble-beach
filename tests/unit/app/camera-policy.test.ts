@@ -12,27 +12,27 @@ describe('screen → camera (seam: Router.onShow)', () => {
     router.onShow = id => cameraForScreen(st, id);
     const hosts = { 'm-step1': { hidden: false }, 'm-inventory': { hidden: true }, 'm-profile': { hidden: true } };
     for (const [id, h] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, h);
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
     setCameraTarget(st, { x: 200, y: 407, zoom: 1, ax: 0.5, ay: 0.5 }, 350);   // Back: return tween
     stepCamera(st, 100);
     expect(st.cur.zoom).toBeGreaterThan(1);
     router.show('m-profile');
     expect(st.cur.zoom).toBeGreaterThan(1);
     router.show('m-step1');
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
     router.show('m-inventory');
     expect(st.cur.zoom).toBeGreaterThan(1);   // the wardrobe keeps the zoom
   });
 
   it.each(['m-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
     expect(st.cur.zoom).toBeGreaterThan(1);
   });
   it.each(['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'] as ScreenId[])('%s (Spielen) zooms to the whole court', id => {
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
     expect(st.cur.zoom).toBe(1);
   });
@@ -53,7 +53,7 @@ it('pins the camera decision for every registered screen', () => {
   for (const id of SCREEN_IDS) {
     expect(cameraDecision(id), id).toBe(DECISIONS[id]);
     const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
     expect(st.cur.zoom === 1, id).toBe(DECISIONS[id] === 'court');
   }
@@ -85,7 +85,7 @@ it('selects the same home target on direct entry and between cards without resta
 
 it('Credits inherits the camera and backdrop of its opener', () => {
   const st = createCameraState(), policy = createScreenCamera(st);
-  setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+  setCameraTarget(st, wardrobeTarget(false, 200), 0);
   policy.sync('m-step1', 'menu');
   const before = structuredClone(st);
   policy.sync('m-credits', 'menu');
