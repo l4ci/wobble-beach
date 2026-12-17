@@ -30,10 +30,6 @@ import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real AppState, a MemoryRepository and real persistence stand in for the browser host; only the DOM-bound leaves are mocked.
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
-vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
@@ -42,7 +38,9 @@ import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
 import { economyPortOf } from './support/economy-port';
 
-import { toast } from '../../../src/ui/components/toast';
+import { fakeProfileUi } from './support/profile-ui';
+
+const ui = fakeProfileUi(), toast = ui.toast;
 import { podium } from '../../../src/tournament/bracket';
 import { nextMatch, startRun } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -68,6 +66,7 @@ function hostFixture(signedIn = false) {
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
     quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
+    ui,
     economy: { ...economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }), careerGoldOnServer: () => signedIn },
   });
   return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, profileService, ...profileService };

@@ -2,10 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #1346 slice 4: the profile service spends and claims through the server while a profile is live. Real server on the memory
 // store, real economy service; only the DOM-bound leaves are mocked (as in profile-service.test.ts).
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
-vi.mock('../../../src/game/skins', async orig => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import type { AccountCollection } from '@wobble/shared';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
@@ -20,7 +16,9 @@ import { createProfileService } from '../../../src/app/profile-service';
 import { createEconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { writeEconomyCache, readEconomyCache, readEconomyCommands } from '../../../src/storage/account-economy';
-import { toast } from '../../../src/ui/components/toast';
+import { fakeProfileUi } from './support/profile-ui';
+
+const ui = fakeProfileUi(), toast = ui.toast;
 import { t } from '../../../src/i18n';
 import { economyApi, economyRig, fetchVia, oldBundle, type Held } from './economy-rig';
 import { economyPortOf } from './support/economy-port';
@@ -41,6 +39,7 @@ const serviceWith = (server?: ServerEconomy) => createProfileService({
   host: { app, repo, applyColors: vi.fn(), twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
   quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim: vi.fn(async () => 0) } },
+  ui,
   economy: economyPortOf({ S, persistence, server }),
 });
 const draft = { name: 'Shopper', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<ReturnType<typeof serviceWith>['createProfile']>[0];

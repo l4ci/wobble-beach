@@ -5,6 +5,10 @@ import { createProfileService, type ProfileService } from './profile-service';
 import { createEconomyPort, type ServerEconomy } from './economy-port';
 import type { ResultQueue } from './result-queue';
 import { statsIn } from '../profile/model';
+import { toast } from '../ui/components/toast';
+import { updateProfileButton } from '../ui/screens/profile';
+import { toastResultNotSaved } from '../ui/components/result-notice';
+import { localInputCapabilities } from '../ui/device';
 
 /** What bootstrap and wiring pass to the app modules: the host plus the services built on it. */
 export interface AppCore {
@@ -33,6 +37,7 @@ export function createCore(host: Host): AppCore {
   });
   const profiles = createProfileService({
     host, persistence, quests, boardChanged: () => boardHook.run?.(), economy: economy.port, profileDeleted: id => queue?.dropProfile(id),
+    ui: { toast, profileButton: updateProfileButton, resultNotSaved: toastResultNotSaved, inputCapabilities: localInputCapabilities },
   });
   return { host, persistence, quests, profiles, boardHook, connectServer(server) { economy.connect(server.economy); queue = server.queue; } };
 }
