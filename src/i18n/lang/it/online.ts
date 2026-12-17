@@ -33,6 +33,7 @@ export const itOnline = {
   'online.status.bot': 'SFIDA IL BOT',
   'online.status.copy': 'Copia negli appunti',
   'online.status.copied': 'Link copiato',
+  'online.qr.label': 'Codice QR del link. Inquadralo con la fotocamera del telefono.',
   'online.status.shareTitle': 'Wobble Beach: gioca con me',
   'online.bar.searching': 'Cerco un avversario …',
   'online.bar.found': '{name} · {n} s',
