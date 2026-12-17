@@ -135,6 +135,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     // The input layer is wired after the screens: read it on use.
     bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
     padClaim: {
+      fallback: () => h.input.inputApi.pad.fallback(),
       state: () => { const st = h.input.inputApi.pad.state(); return { needed: st.claimNeeded, sides: st.sides }; },
       claim: (side, onClaimed, onCancel, live) => {
         const pad = h.input.inputApi.pad;

@@ -4,6 +4,7 @@ import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { click, fastConfirm, until } from '../acts';
 import { toastMatchStart } from '../../../src/ui/components/match-start-notice';
+import { toastPadFallback } from '../../../src/ui/components/pad-fallback-notice';
 import { toastResultNotSaved } from '../../../src/ui/components/result-notice';
 import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
@@ -41,6 +42,8 @@ export const feedback: LibraryCase[] = [
       ...([['ticket-wait', 12], ['ticket-career-wait', 600]] as const).map(([kind, seconds]) => ({
         state: `${kind}-toast`, selector: '#toast.show .toast-item', text: () => t('screens.menu.ticketWait', { seconds }), act: () => click(`button[data-toast="${kind}"]`),
       })),
+      { state: 'pad-fallback-keyboard-toast', selector: '#toast.show .toast-item', text: () => t('screens.padFallback.sub', { device: '← ↑ →' }), act: () => click('button[data-toast="pad-fallback-keyboard"]') },
+      { state: 'pad-fallback-pad-toast', selector: '#toast.show .toast-item', text: () => t('screens.padFallback.sub', { device: 'Xbox Wireless Controller' }), act: () => click('button[data-toast="pad-fallback-pad"]') },
       { state: 'text-toast', selector: '#toast.show .toast-item:not(.achtoast)', text: 'Wobble Beach', act: () => click('button[data-toast="text"]') },
       { state: 'achievement-toast', selector: '#toast.show .achtoast .tt', text: 'Achievement', act: () => click('button[data-toast="achievement"]') },
       // #1406: an unlock that pays names its reward; a claim confirms the gold.
@@ -65,7 +68,7 @@ export const feedback: LibraryCase[] = [
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';
       let releaseHold: (() => void) | undefined;
-      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['result-not-saved', 'Show result not saved'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
+      for (const [kind, label] of [['ticket-version', 'Show version mismatch'], ['ticket-refused', 'Show ticket refusal'], ['ticket-offline', 'Show offline start'], ['ticket-busy', 'Show blocked start'], ['ticket-blocked-refused', 'Show blocked final refusal'], ['ticket-server-error', 'Show unverified server-error start'], ['ticket-wait', 'Show rate-limit wait'], ['ticket-career-wait', 'Show career outage wait'], ['pad-fallback-keyboard', 'Show absent gamepad, keyboard'], ['pad-fallback-pad', 'Show absent gamepad, free pad'], ['text', 'Show toast'], ['achievement', 'Show achievement toast'], ['reward', 'Show reward ready'], ['claimed', 'Show claimed reward'], ['rarity', 'Show rarity unlocked'], ['level-required', 'Show level required'], ['warning', 'Show warning'], ['purchase', 'Show purchase'], ['purchase-set', 'Show set purchase'], ['quest', 'Show quest'], ['needs-connection', 'Show no connection'], ['stale-quote', 'Show stale prices'], ['out-of-season', 'Show out of season'], ['not-booked', 'Show not booked'], ['result-not-saved', 'Show result not saved'], ['merged', 'Show merged rewards'], ['stack', 'Show three'], ['queue', 'Show queue']] as const) {
         const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => {
           releaseHold?.(); releaseHold = undefined;
@@ -74,6 +77,8 @@ export const feedback: LibraryCase[] = [
             const [refusal, blocked, wait] = TICKET_NOTICES[kind as keyof typeof TICKET_NOTICES];
             toastMatchStart(refusal, blocked, wait);
           }
+          else if (kind === 'pad-fallback-keyboard') toastPadFallback([{ side: 1, device: 'arrows', pad: null }]);
+          else if (kind === 'pad-fallback-pad') toastPadFallback([{ side: 0, device: 'gamepad', pad: 'Xbox Wireless Controller' }]);
           else if (kind === 'result-not-saved') toastResultNotSaved();
           else if (kind === 'text') toast('Wobble Beach · Your profile changes have been saved.');
           else if (kind === 'achievement') toast({ gain: 'achievement:trophy', title: 'Achievement', sub: 'Fixture' });

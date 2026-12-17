@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ACTIVE_PROFILE, resolveActiveRef, effectiveDevice, effectivePairing, inputConflict, canAssignInput } from '../../../src/profile/player-slots';
+import { ACTIVE_PROFILE, resolveActiveRef, effectiveDevice, effectivePairing, inputConflict, canAssignInput, padFallback } from '../../../src/profile/player-slots';
 import type { Device } from '../../../src/config/types';
 const all = { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 2 };
 
@@ -77,4 +77,23 @@ it('disables only occupied or unavailable choices, permitting repair beside an u
   expect(canAssignInput('wasd', 'gamepad', { ...env, gamepads: 0 })).toBe(true);
   expect(canAssignInput('gamepad', 'mouse', { ...env, gamepads: 0 })).toBe(false);
   expect(canAssignInput('wasd', 'gamepad', { ...env, hasFine: false })).toBe(false);
+});
+
+describe('padFallback (#2572)', () => {
+  const pads: [Device, Device] = ['gamepad', 'gamepad'];
+  it('changes nothing without facts or when a side is not on a pad', () => {
+    expect(padFallback(pads, null, all).devices).toEqual(pads);
+    expect(padFallback(['wasd', 'gamepad'], { absent: [true, false], free: [] }, all)).toEqual({ devices: ['wasd', 'gamepad'], notices: [] });
+  });
+  it('hands free pads to absent sides in order, then the default keyboard of the side', () => {
+    expect(padFallback(pads, { absent: [true, true], free: ['C'] }, { ...all, gamepads: 1 })).toEqual({
+      devices: ['gamepad', 'arrows'], notices: [{ side: 0, device: 'gamepad', pad: 'C' }, { side: 1, device: 'arrows', pad: null }],
+    });
+    expect(padFallback(pads, { absent: [true, false], free: [] }, { ...all, gamepads: 1 }).devices).toEqual(['wasd', 'gamepad']);
+    expect(padFallback(pads, { absent: [true, true], free: [] }, { ...all, gamepads: 0 }).devices).toEqual(['wasd', 'arrows']);
+  });
+  it('uses touch where there is no keyboard', () => {
+    const touch = { hasFine: false, hasCoarse: true, hasTilt: false, gamepads: 1 };
+    expect(padFallback(pads, { absent: [false, true], free: [] }, touch)).toEqual({ devices: ['gamepad', 'touch'], notices: [{ side: 1, device: 'touch', pad: null }] });
+  });
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
-import { twoHumans } from '../../../src/game/session';
+import { newGame, twoHumans } from '../../../src/game/session';
 import { applySettings, collectSettings, type MuteFlag } from '../../../src/game/settings-store';
 import { createGamepad } from '../../../src/input/gamepad';
 import { newReactionIntent, newSourceInputs, type InputHost } from '../../../src/input/types';
@@ -39,6 +39,7 @@ function session(stored: string | null) {
   } as unknown as InputHost;
   const pad = createGamepad({ host, sources: newSourceInputs(), reactions: [newReactionIntent(), newReactionIntent()] }, () => pads as unknown as Gamepad[]);
   const padClaim: PadClaimPort = {
+    fallback: () => pad.fallback(),
     state: () => { const st = pad.state(); return { needed: st.claimNeeded, sides: st.sides }; },
     claim: (side, onClaimed, onCancel, live) => pad.claim(p => { pad.assign(side, p.index); onClaimed(pad.state().sides); }, onCancel, live),
   };
@@ -56,11 +57,11 @@ function session(stored: string | null) {
 }
 type World = ReturnType<typeof session>;
 
-function mountSetup(w: World) {
+function mountSetup(w: World, gamepads = 2) {
   const dom = elementDom({ ids: ['m-title'] });
   const startButton = new ElementFake();
   const ctx = fakePorts<MatchSetupPorts>({
-    session: w.s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 2 }), padClaim: w.padClaim,
+    session: w.s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads }), padClaim: w.padClaim,
     query: { twoHumans: () => twoHumans(w.app), menuMode: 'start', phase: 'menu', tiltDenied: false, profileAt: () => null, inputSelection: () => ['gamepad', 'gamepad'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings: w.saveSettings, startMatch: vi.fn() },
   });
@@ -71,6 +72,7 @@ function mountSetup(w: World) {
 }
 
 const PADS = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+const collectAndEncode = (w: World): string => encodeSettings(collectSettings(w.app, audio()));
 
 describe('pad side claim in the local two-player setup (#2571)', () => {
   it('starts no claim by itself: the row is idle, Play waits and the conflict points to "Choose sides"', () => {
@@ -135,5 +137,60 @@ describe('pad side claim in the local two-player setup (#2571)', () => {
     w.press(0);
     expect(w.s.padClaims).toBeUndefined();
     expect(w.saveSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('a saved pad that is absent at match start (#2572)', () => {
+  const SAVED = JSON.stringify({ ...JSON.parse(encodeSettings(collectSettings(createAppState({ createFxState, rng: seededRng(1) }), audio()))), padClaims: ['Pad A', 'Pad B'] });
+  /** The real adapter behind the real start: `newGame` with the wiring `app/wire/match.ts` builds. */
+  function start(w: World, gamepads: number) {
+    const notices: unknown[] = [];
+    const deps = {
+      rng: seededRng(5), profileOf: () => null, closeMenu: vi.fn(), flashControlHint: vi.fn(), showTournamentUi: vi.fn(), showInputAssignments: vi.fn(),
+      inputEnvironment: () => ({ hasFine: true, hasCoarse: false, hasTilt: false, gamepads }),
+      padFallback: () => w.pad.fallback(), padFallbackNotice: (n: unknown) => notices.push(n),
+    };
+    const ok = newGame(w.app, deps);
+    return { ok, notices, deps };
+  }
+  it('with one pad left, the absent side takes its default keyboard, the toast names it, the saved claim stays', () => {
+    const w = session(SAVED);
+    w.connect([idPad(0, 'Pad A')]);
+    expect(w.s.padClaims).toEqual(['Pad A', 'Pad B']);
+    const m = mountSetup(w, 1);
+    expect(m.dom.get('m-play').disabled).toBe(false);   // no 'gamepads' conflict: the start falls back
+    const { ok, notices } = start(w, 1);
+    expect(ok).toBe(true);
+    expect(w.s.devs).toEqual(['gamepad', 'arrows']);
+    expect(notices).toEqual([[{ side: 1, device: 'arrows', pad: null }]]);
+    expect(w.s.padClaims).toEqual(['Pad A', 'Pad B']);
+    expect(JSON.parse(collectAndEncode(w)).padClaims).toEqual(['Pad A', 'Pad B']);
+  });
+  it('the same one pad without a saved claim stays a conflict: the setup blocks and the start is refused', () => {
+    const w = session(null);
+    w.connect([idPad(0, 'Pad A')]);
+    expect(mountSetup(w, 1).dom.get('m-play').disabled).toBe(true);
+    const { ok, notices, deps } = start(w, 1);
+    expect(ok).toBe(false);
+    expect(deps.showInputAssignments).toHaveBeenCalledOnce();
+    expect(notices).toEqual([]);
+  });
+  it('with a free pad, the absent side takes it and the present pad keeps its side', () => {
+    const w = session(SAVED);
+    w.connect([idPad(0, 'Pad C'), idPad(1, 'Pad B')]);
+    const { ok, notices } = start(w, 2);
+    expect(ok).toBe(true);
+    expect(w.s.devs).toEqual(['gamepad', 'gamepad']);
+    expect(notices).toEqual([[{ side: 0, device: 'gamepad', pad: 'Pad C' }]]);
+    expect(w.pad.state().sides).toEqual(['Pad C', 'Pad B']);
+    expect(w.s.padClaims).toEqual(['Pad A', 'Pad B']);
+  });
+  it('both saved pads connected: no fallback and no toast', () => {
+    const w = session(SAVED);
+    w.connect([idPad(0, 'Pad B'), idPad(1, 'Pad A')]);
+    const { ok, notices } = start(w, 2);
+    expect(ok).toBe(true);
+    expect(notices).toEqual([]);
+    expect(w.s.devs).toEqual(['gamepad', 'gamepad']);
   });
 });

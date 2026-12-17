@@ -96,6 +96,8 @@ export const esScreens = {
   'screens.padClaim.disabledHint': "Conecta dos mandos para elegir lados.",
   'screens.padClaim.left': "Izquierda",
   'screens.padClaim.right': "Derecha",
+  'screens.padFallback.title': "{side}: mando no encontrado",
+  'screens.padFallback.sub': "Ahora usa {device}.",
   'screens.device.gamepad': 'Mando',
   'screens.device.gamepad.hint': 'Conecta un mando para usarlo.',
   'screens.device.mouse': 'Ratón',

@@ -7,7 +7,7 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { canAssignInput, effectivePairing } from '../../profile/player-slots';
+import { canAssignInput, effectivePairing, padFallback } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
 import { padClaimShown, prepareSetup, setupConflict, setupSides, setupView } from './match-setup-model';
 import { padClaimRow } from '../components/pad-claim';
@@ -100,6 +100,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
    * model name with the setup's other choices; two pads of one model keep the saved claim, which could never apply to them.
    */
   let claiming = false, stopClaim: () => void = () => {};
+  /** The devices the start plays on: a side whose saved pad is absent falls back (#2572), so it is no pad conflict. */
+  const startDevices = () => padFallback([s.devs[0], s.devs[1]], ctx.padClaim.fallback(), inputEnv()).devices;
   const claimShown = (): boolean => padClaimShown({ mode: s.mode, paused: ctx.query.menuMode === 'pause', devices: s.devs, gamepads: ctx.deviceEnv().gamepads });
   function endClaim(): void { claiming = false; stopClaim(); }
   function startClaim(): void {
@@ -237,7 +239,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     if (!shown) endClaim();
     $('m-pad-claim').hidden = !shown;
     if (shown) padClaimRow($('m-pad-claim'), { phase: claiming ? 'capture' : 'idle', sides: claim.needed ? [null, null] : claim.sides }, () => { startClaim(); renderStep2(); });
-    const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv(), padClaim: shown && claim.needed });
+    const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: startDevices(), environment: inputEnv(), padClaim: shown && claim.needed });
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
@@ -251,7 +253,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
   $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
   $('m-play').addEventListener('click', () => {
     const paused = ctx.query.menuMode === 'pause';
-    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv(), padClaim: claimShown() && ctx.padClaim.state().needed })) { renderStep2(); return; }
+    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: startDevices(), environment: inputEnv(), padClaim: claimShown() && ctx.padClaim.state().needed })) { renderStep2(); return; }
     a.startMatch();
   });
   $('pf-edit1').addEventListener('click', () => a.showProfile('step2'));

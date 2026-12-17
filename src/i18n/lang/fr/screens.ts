@@ -96,6 +96,8 @@ export const frScreens = {
   'screens.padClaim.disabledHint': "Branche deux manettes pour choisir les côtés.",
   'screens.padClaim.left': "Gauche",
   'screens.padClaim.right': "Droite",
+  'screens.padFallback.title': "{side} : manette introuvable",
+  'screens.padFallback.sub': "Utilise maintenant {device}.",
   "screens.device.gamepad": "Manette",
   "screens.device.gamepad.hint": "Branche une manette pour l’utiliser.",
   "screens.device.mouse": "Souris",

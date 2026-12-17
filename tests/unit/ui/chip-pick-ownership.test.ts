@@ -68,7 +68,7 @@ function fixture() {
   const saveSettings = vi.fn();
   const ctx = fakePorts<AllScreenPorts>({
     session, hasFine: true, hasCoarse: true, hasTilt: false, hasGamepadApi: false,
-    deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 900 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
+    deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 900 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
     query: { features: { progression: false, gimmicks: true }, phase: 'menu', menuMode: 'start', tiltReady: true, tiltDenied: false,
       twoHumans: () => true, profileAt: () => null, profileById: () => null, inputSelection: () => ['touch'], botName: () => 'Bot', blobColor: () => '#000' },
     actions: { saveSettings, applyColors() {}, applyCoopProfiles() {}, requestTilt: async () => false },

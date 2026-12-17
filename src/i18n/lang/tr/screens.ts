@@ -96,6 +96,8 @@ export const trScreens = {
   'screens.padClaim.disabledHint': "Taraf seçmek için iki oyun kumandası bağla.",
   'screens.padClaim.left': "Sol",
   'screens.padClaim.right': "Sağ",
+  'screens.padFallback.title': "{side}: oyun kolu bulunamadı",
+  'screens.padFallback.sub': "Şimdi kullanılan: {device}.",
   "screens.device.gamepad": "Gamepad",
   "screens.device.gamepad.hint": "Kullanmak için bir gamepad bağla.",
   "screens.device.mouse": "Fare",

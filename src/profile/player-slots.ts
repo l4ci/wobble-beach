@@ -41,3 +41,35 @@ export function effectivePairing(a: Device, b: Device, denied: boolean, env?: In
   }
   return best; // No valid allocation: retain the choices so the validator can explain why.
 }
+
+/**
+ * Saved side claim (#2572) against the pads connected now: `absent[side]` means the pad stored for that side is not
+ * connected; `free` names the connected pads no present side owns, oldest connection first.
+ */
+export interface PadFallbackFacts { absent: readonly [boolean, boolean]; free: readonly string[] }
+/** What a side uses instead of its absent pad: `pad` names the free pad it takes, null for another device. */
+export interface PadFallbackNotice { side: 0 | 1; device: Device; pad: string | null }
+/**
+ * Match start (#2572): with both players on pads, a side whose saved pad is absent takes a free pad, else its default
+ * keyboard (WASD left, arrows right) or touch. Only the devices of this start change; the saved claim stays.
+ */
+export function padFallback(devices: readonly [Device, Device], facts: PadFallbackFacts | null, env: InputEnvironment): { devices: [Device, Device]; notices: PadFallbackNotice[] } {
+  const out: [Device, Device] = [devices[0], devices[1]], notices: PadFallbackNotice[] = [];
+  if (!facts || devices[0] !== 'gamepad' || devices[1] !== 'gamepad') return { devices: out, notices };
+  const free = [...facts.free], localEnv = { ...env, localCoop: true };
+  const pool = availableInputs(env).filter(d => d !== 'gamepad' && d !== 'tilt');
+  for (const side of [0, 1] as const) {
+    if (!facts.absent[side]) continue;
+    const pad = free.shift();
+    if (pad !== undefined) { notices.push({ side, device: 'gamepad', pad }); continue; }
+    // Side 0 reaches the keyboard only when no pad is free, so an absent side 1 follows it there.
+    const rest: Device = side === 0 && facts.absent[1] ? 'arrows' : out[1 - side];
+    const pair = (d: Device): [Device, Device] => side === 0 ? [d, rest] : [rest, d];
+    const own: Device = side === 0 ? 'wasd' : 'arrows';
+    const pick = [own, ...pool].find(d => pool.includes(d as typeof pool[number]) && !inputConflict(pair(d), localEnv));
+    if (pick === undefined) continue;   // nothing usable: the conflict check reports it
+    out[side] = pick;
+    notices.push({ side, device: pick, pad: null });
+  }
+  return { devices: out, notices };
+}
