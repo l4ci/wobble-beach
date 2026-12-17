@@ -170,7 +170,7 @@ _(no active milestones — all shipped or archived; run `/rota-vision` to plan m
 
 Hard boundaries live in `.rota/DECISIONS.md`. Consult them before acting on work that touches these topics:
 
-- _(no decisions yet — run `/rota-decide` to capture a hard boundary)_
+- UI & CSS
 
 <!-- rota-decisions-end -->
 
