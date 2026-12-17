@@ -46,8 +46,7 @@ const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
 /** The same cloud ports for a signed-out player: the invite gate (a signed-in account) is closed. */
-// The game cannot reach this state: the Friends card needs a signed-in account to open.
-const signedOut = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, account: { view: { ...cloud.account.view, session: null } } };
+const signedOut = (cloud: FriendsPorts['cloud'], ready = true): FriendsPorts['cloud'] => cloud && { ...cloud, account: { ...cloud.account, ready, view: { ...cloud.account.view, session: null } } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
 let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
@@ -161,7 +160,15 @@ const friendsCase: LibraryCase = {
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(2) a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '#fr-body .fr-dot-match' },
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(3) a.lb-name[href="#/p/${MALIK.publicId}"]`, text: 'Malik', also: '#fr-body .fr-dot-offline' },
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
-    { state: 'signed-out', selector: '#fr-body .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row', act: set('off', null) },
+    // #2542: signed out, the card holds the pitch and the sign-in action instead of the tabs; Back is the card's Close.
+    { state: 'signed-out', selector: '#fr-body .fr-pitch .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row, #fr-tabs:not([hidden])', act: set('off', null) },
+    { state: 'signed-out', selector: '#fr-body .fr-pitch button.btn.primary#fr-signin', role: 'button', text: key('screens.friends.signinAction') },
+    { state: 'signed-out', selector: '#fr-back', role: 'button' },
+    // The first session read has not answered: nothing shows (a signed-in player must not see the pitch), the body is busy.
+    { state: 'session-loading', selector: '#fr-body[aria-busy="true"]:empty', absent: '.fr-pitch, #fr-tabs:not([hidden])', act: async () => {
+      if (!live) throw new Error('No friends case is mounted');
+      live.ctx.cloud = signedOut(live.cloud, false); Object.assign(live.view, { status: 'off', reply: null }); live.render();
+    } },
   ],
   mount: mountFriendsCase,
 };

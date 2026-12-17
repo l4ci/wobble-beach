@@ -185,7 +185,7 @@ const homeCases: LibraryCase[] = [
   home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
      [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
-  home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. A guest\'s bar has no Friends tile (home-guest). The fixture friends port emits friends.poll on each render and friends.open on a click.',
+  home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. The signed-out tile is home-friends-signed-out. The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [
       { state: 'friends-tile', selector: '.home-nav-side:first-child #m-inv1 + #m-friends1:not([hidden]):not([aria-label]) .nav-label', text: () => t('menu.main.friends'), absent: '#m-friends1-badge:not([hidden])' },
       { state: 'friends-requests', selector: '#m-friends1[aria-label] #m-friends1-badge:not([hidden])', text: '2', act: () => {
@@ -204,6 +204,11 @@ const homeCases: LibraryCase[] = [
           presence: { AdaPublicId00000000002: 'online', MalikPublicId000000001: 'match' } });
         homeFriends.render();
       } },
+    ]),
+  // #2542: a signed-out player sees the same tile at the same place, with no mark; it opens the pitch (friends case, state signed-out).
+  home('home-friends-signed-out', 'Home · Friends tile, signed out', 'Accounts on, nobody signed in: the Friends tile sits at the same place and size as for a signed-in player (right after the wardrobe), with neither the request mark nor the online count. A click opens the friends pitch (friends case, state signed-out). The fixture friends port emits friends.open on a click.',
+    { profile: true, account: 'signed-out', friends: { status: 'off', reply: null, pending: [] } }, [
+      { state: 'friends-tile-signed-out', selector: '.home-nav-side:first-child #m-inv1 + #m-friends1:not([hidden]):not([aria-label]) .nav-label', text: () => t('menu.main.friends'), absent: '#m-friends1-badge:not([hidden]), #m-friends1-online:not([hidden])' },
     ]),
 ];
 

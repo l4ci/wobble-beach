@@ -495,15 +495,15 @@ describe('2521 first-load Friends held until the account is ready', () => {
     for (const fx of two.effects) if (fx.do === 'replace-address') f.routes.apply(new URL(fx.url), 'initial');
     expect(f.friends.open).toHaveBeenCalledOnce();
   });
-  it('a start that threw shows a guest the notice and home', () => {
+  it('a start that threw shows a signed-out player the pitch (#2542)', () => {
     const f = routeFixture();
     f.signOut();
     const held = stepDestination(initDestinations(NO_LINKS), first('/friends'), facts);
     const r = stepDestination(held.state, { kind: 'account-ready', failed: true }, facts);
     for (const fx of r.effects) if (fx.do === 'replace-address') f.routes.apply(new URL(fx.url), 'initial');
-    expect(f.friends.open).not.toHaveBeenCalled();
-    expect(f.notice).toHaveBeenCalledOnce();
-    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.notice).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-friends');
   });
   it.each([true, false])('a failed mid-session read and an address change to Friends route at once (signed in: %s)', signedIn => {
     const f = routeFixture();
@@ -512,18 +512,19 @@ describe('2521 first-load Friends held until the account is ready', () => {
     const r = stepDestination(booted.state, { kind: 'intake', url: at('/friends').href, source: 'history', links: NO_LINKS }, { ...facts, accountReady: true, sessionUnknown: true });
     expect(r.proceed).toBe(true);
     f.routes.apply(at('/friends'), 'history');
-    expect(f.friends.open).toHaveBeenCalledTimes(signedIn ? 1 : 0);
-    expect(f.notice).toHaveBeenCalledTimes(signedIn ? 0 : 1);
+    // Signed out opens the same card with the pitch (#2542), so both outcomes open Friends and neither shows the notice.
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.notice).not.toHaveBeenCalled();
     // Nothing is held, so a later answer opens nothing.
     expect(stepDestination(r.state, { kind: 'account-ready' }, { ...facts, accountReady: true }).effects).toEqual([]);
   });
-  it('shows the notice and home after the resume when the session is a guest', () => {
+  it('opens the pitch after the resume when the session is a guest (#2542)', () => {
     const f = routeFixture();
     f.signOut();
     f.routes.apply(resumedAddress(), 'initial');
-    expect(f.friends.open).not.toHaveBeenCalled();
-    expect(f.notice).toHaveBeenCalledOnce();
-    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.notice).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-friends');
   });
 });
 
@@ -535,9 +536,19 @@ describe('2326 friends list route', () => {
     expect(f.visibleScreen()).toBe('m-friends');
     expect(f.routes.route()).toBe('/friends');
   });
-  it('a guest gets the unavailable notice and the home screen', () => {
+  it('2542 a signed-out player opens the pitch at /friends and the address stays', () => {
     const f = routeFixture();
     f.signOut();
+    f.routes.apply(at('/friends'), 'initial');
+    expect(f.friends.open).toHaveBeenCalledOnce();
+    expect(f.notice).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-friends');
+    expect(f.routes.route()).toBe('/friends');
+  });
+  it('2542 a build without accounts keeps the unavailable notice and the home screen', () => {
+    const f = routeFixture();
+    f.signOut();
+    f.disableAccount();
     f.routes.apply(at('/friends'), 'initial');
     expect(f.friends.open).not.toHaveBeenCalled();
     expect(f.notice).toHaveBeenCalled();

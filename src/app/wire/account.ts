@@ -101,6 +101,8 @@ interface AccountInputs {
 interface AccountStartInputs {
   core: AppCore;
   mainMenu: { render(): void };
+  /** Redraws the open screens that follow the account (Friends shows nothing until the first session read has answered, #2542). */
+  rerenderVisible?(): void;
   /** Opens a session-gated entry (Admin, Friends) held until the account is known. */
   resumeSession(failed?: boolean): void;
 }
@@ -291,7 +293,7 @@ async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promi
   // No answer about the session (#2520): read it again by itself; a later answer runs the normal identity change.
   retryIdentity({ identity, now: () => Date.now(), schedule: (ms, fn) => { const id = setTimeout(fn, ms); return () => { clearTimeout(id); }; }, wake: browserWake });
   await identity.settled();
-  account.ready = true; h.mainMenu.render();
+  account.ready = true; h.mainMenu.render(); h.rerenderVisible?.();
   void group.board.sync();
   // The account is known: results left from an earlier visit go out. The identity change's visit (`economyConsumer`) read the
   // active profile's economy after its W01 visit; a second read of the same profile only duplicated it (#2531). The cloud

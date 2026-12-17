@@ -57,7 +57,7 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** The own profile card (#2325 T4). */
   ownProfile: { open(): void };
-  /** The friends list (#2326): signed-in players only. */
+  /** The friends list (#2326); a signed-out player gets the pitch (#2542). */
   friends: { open(): void };
   signedIn(): boolean;
   accountEnabled(): boolean;
@@ -213,8 +213,8 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === screenPath('m-friends')) {
-      // Guests cannot have friends (#2326): their address leads home with the notice. A first load waits for the session (#2521).
-      if (d.signedIn()) { d.menu.showContainer(); d.friends.open(); } else unavailable();
+      // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {

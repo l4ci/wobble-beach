@@ -6,6 +6,8 @@
 #fr-body{flex:1 0 auto}
 .fr-status{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
 #fr-retry{margin:4px 0 8px}
+.fr-pitch{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#fr-signin{margin:4px 0 8px}
 .fr-head{margin:12px 0 0;color:var(--ink);font-size:14px;font-weight:700}
 .lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto auto;padding:4px 10px}
 .fr-avatar{display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--panel-light);border:2px solid var(--panel-line);box-sizing:border-box}

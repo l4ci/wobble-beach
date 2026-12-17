@@ -335,14 +335,19 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${remaining}`);
   }
   /**
-   * The Friends tile (#2326) in the left half of the bar, after the wardrobe: only for a signed-in player (a guest's bar is unchanged).
-   * Its mark counts the received requests; each render reads them again (the service reads at most once a minute). A quieter
-   * green dot under it counts the friends online or in a match (#2327), hidden while none is.
+   * The Friends tile (#2326) in the left half of the bar, after the wardrobe: on every build with accounts. A signed-out player's
+   * tile opens the pitch (#2542) and carries no mark; without accounts the bar is unchanged. A signed-in player's mark counts the
+   * received requests; each render reads them again (the service reads at most once a minute). A quieter green dot under it
+   * counts the friends online or in a match (#2327), hidden while none is.
    */
   function renderFriends(): void {
-    const tile = $('m-friends1'), friends = ctx.cloud?.friends, on = !!friends && !!ctx.cloud?.account.view.session;
-    if (tile.hidden === on) tile.hidden = !on;
-    if (!on) return;
+    const tile = $('m-friends1'), friends = ctx.cloud?.friends, account = ctx.cloud?.account.view;
+    const shown = !!friends && !!account?.enabled, on = shown && !!account?.session;
+    if (tile.hidden === shown) tile.hidden = !shown;
+    if (!on) {
+      $('m-friends1-badge').hidden = true; $('m-friends1-online').hidden = true; tile.removeAttribute('aria-label');
+      return;
+    }
     friends.poll();
     const n = friends.incoming(), badge = $('m-friends1-badge'), text = n > 99 ? '99+' : String(n);
     badge.hidden = n === 0;
