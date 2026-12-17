@@ -10,6 +10,8 @@ import { specimen } from '../scaffold';
 import { showToolbar } from '../case-setup';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
+/** The Screen shake switch in both positions (#2409): the Display tab opens, the switch is set by the real control. */
+const SHAKE_STATES = [['shake-on', true], ['shake-off', false]] as const;
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
 const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({
@@ -41,6 +43,12 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: 'tab-display', selector: '#s-display #c-fx button.chip:nth-child(5):last-child' },
     { state: 'tab-display', selector: '#s-display #c-gimmicks button[role=switch]', role: 'switch' },
     { state: 'tab-display', selector: '#s-display #c-fps button[role=switch]', role: 'switch' },
+    ...SHAKE_STATES.map(([state, on]): StateExpectation => ({ state, selector: `#m-settings #s-display:not([hidden]) #c-shake button[role=switch][aria-checked=${on}]`, role: 'switch', also: '#s-display #l-shake', act: () => {
+      (document.getElementById('settings-tab-display') as HTMLButtonElement).click();
+      const sw = document.querySelector('#c-shake button[role=switch]') as HTMLButtonElement;
+      if ((sw.getAttribute('aria-checked') === 'true') !== on) sw.click();
+    } })),
+    { state: 'shake-on', selector: '#s-display #l-shake', text: () => t('screens.settings.fx.screenShake') },
     // The Purist help floats over the card (#1234): open on the General tab, not clipped by the scrolling card.
     { state: 'purist-help', selector: '#m-settings #h-purist .helppanel:not([hidden])', role: 'tooltip', act: () => {
       (document.getElementById('settings-tab-general') as HTMLButtonElement).click();

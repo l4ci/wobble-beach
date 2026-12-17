@@ -200,6 +200,7 @@ export const itScreens = {
   'screens.settings.fx.shadows': 'Ombre',
   'screens.settings.fx.particles': 'Particelle',
   'screens.settings.fx.fps': 'Contatore FPS',
+  'screens.settings.fx.screenShake': 'Tremolio schermo',
   'screens.settings.zoom': 'Livello di zoom',
   'screens.settings.zoomSet': 'Imposta zoom',
   'screens.settings.zoomNone': 'La finestra è troppo piccola per ridurre lo zoom.',

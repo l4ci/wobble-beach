@@ -209,6 +209,7 @@ export const plScreens = {
   'screens.settings.fx.shadows': "Cienie",
   'screens.settings.fx.particles': "Cząsteczki",
   'screens.settings.fx.fps': "Licznik FPS",
+  'screens.settings.fx.screenShake': "Drżenie ekranu",
   'screens.settings.zoom': 'Poziom powiększenia',
   'screens.settings.zoomSet': 'Ustaw powiększenie',
   'screens.settings.zoomNone': 'Okno jest za małe, aby pomniejszyć widok.',

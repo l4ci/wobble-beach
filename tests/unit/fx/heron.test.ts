@@ -6,7 +6,7 @@ import { createFxState } from '../../../src/fx/state';
 import { sequenceRng } from '../../../src/sim/rng';
 
 vi.mock('../../../src/audio/sfx', () => ({ heronCroak: vi.fn() }));
-const fx = { gimmicks: true, sea: true, particles: false, sun: false, clouds: false, shadows: false, fps: false };
+const fx = { gimmicks: true, sea: true, particles: false, sun: false, clouds: false, shadows: false, fps: false, screenShake: true };
 const view = { x0: 0, x1: 800, y0: 0 };
 
 describe('heron behavior survives the artwork change', () => {

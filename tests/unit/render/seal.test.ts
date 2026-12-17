@@ -12,7 +12,7 @@ vi.mock('../../../src/audio/sfx', () => ({ sealSnort: vi.fn() }));
 
 const seal = (t: number, dir: 1 | -1 = 1, snort = 0): Extract<Gimmick, { type: 'seal' }> =>
   ({ type: 'seal', t, dir, snort, x: 400, y: 580, done: false });
-const fx = { gimmicks: true, sea: true, particles: true, clouds: false, sun: false, shadows: false, fps: false };
+const fx = { gimmicks: true, sea: true, particles: true, clouds: false, sun: false, shadows: false, fps: false, screenShake: true };
 
 function paint(g: Gimmick) {
   const { ctx, methods: calls } = recordingCanvas({ keepState: false });

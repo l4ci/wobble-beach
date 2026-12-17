@@ -209,6 +209,7 @@ export const enScreens = {
   'screens.settings.fx.shadows': 'Shadows',
   'screens.settings.fx.particles': 'Particles',
   'screens.settings.fx.fps': 'FPS counter',
+  'screens.settings.fx.screenShake': 'Screen shake',
   'screens.settings.zoom': 'Zoom level',
   'screens.settings.zoomSet': 'Set zoom level',
   'screens.settings.zoomNone': 'This screen is too small to zoom out.',

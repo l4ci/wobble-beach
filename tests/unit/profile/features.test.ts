@@ -26,7 +26,7 @@ describe('shownDaytime', () => {
   });
 });
 describe('shownFx', () => {
-  const fx = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false };
+  const fx = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false, screenShake: true };
   it('switches gimmicks off in Purist and keeps the stored flags', () => {
     expect(shownFx(fx, visibleFeatures({ purist: true }))).toEqual({ ...fx, gimmicks: false });
     expect(fx.gimmicks).toBe(true);

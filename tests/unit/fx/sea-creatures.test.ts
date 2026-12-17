@@ -6,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { sceneFx } from '../../../src/fx/scene-fx';
 import * as sfx from '../../../src/audio/sfx';
 
-const fx = { gimmicks: true, sea: true, particles: true, sun: false, clouds: false, shadows: false, fps: false };
+const fx = { gimmicks: true, sea: true, particles: true, sun: false, clouds: false, shadows: false, fps: false, screenShake: true };
 const env = { fx, view: { x0: 240, x1: 560, y0: 0 } };
 const spawn = (type: string, night = false) => {
   expect(GIMMICKS).toHaveProperty(type);

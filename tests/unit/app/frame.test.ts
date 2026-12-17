@@ -806,6 +806,45 @@ it('2303 disables shake immediately with reduced motion and retains area-preserv
   expect(frame.buildScene().impactShake).toEqual({ x: 0, y: 0 });
   expect(frame.buildScene().ballDeformation!.normalScale).toBe(.8); expect(checksumMatch(s.match)).toBe(before);
 });
+async function smashFixture() {
+  const session = await import('../../../src/game/session');
+  vi.spyOn(session, 'tickGame').mockImplementation((app, deps) => {
+    app.session.match.frame++; app.session.match.ball.vx = 24;
+    deps.sinks.onBallContact?.({ kind: 'hit', idx: 0, smash: true, x: 200, y: 200 });
+  });
+  const fixture = impactFrameFixture(); fixture.s.match.phase = 'play';
+  return fixture;
+}
+it('2409 the shake switch off keeps the view still and leaves squash and the match as they are', async () => {
+  const { s, frame } = await smashFixture(); s.fx.screenShake = false;
+  frame.step();
+  const before = checksumMatch(s.match);
+  expect(frame.buildScene().impactShake).toEqual({ x: 0, y: 0 });
+  expect(frame.buildScene().ballDeformation!.normalScale).toBe(.8);
+  expect(checksumMatch(s.match)).toBe(before);
+  s.fx.screenShake = true;   // same contact, switched on again: the shake is the 2303 value
+  expect(frame.buildScene().impactShake!.x).toBe(3);
+  expect(frame.buildScene().ballDeformation!.normalScale).toBe(.8);
+});
+it('2409 reduced motion still stops the shake with the switch on', async () => {
+  const { s, frame, reduce } = await smashFixture(); s.fx.screenShake = true;
+  frame.step(); expect(frame.buildScene().impactShake!.x).toBe(3);
+  reduce();
+  expect(frame.buildScene().impactShake).toEqual({ x: 0, y: 0 });
+});
+it.each([true, false])('2409 a replay smash shakes the view only with the switch on (%s)', async on => {
+  const { ReplayPlayer } = await import('../../../src/game/replay-player');
+  const { replayFixture } = await import('../../support/replay-fixture');
+  const player = new ReplayPlayer(); await player.load(replayFixture().doc);
+  vi.spyOn(player, 'advance').mockImplementation(events => {
+    player.match.frame++; player.match.ball.vx = 24;
+    events?.([{ kind: 'hit', idx: 0, smash: true, x: 200, y: 200 }]);
+  });
+  const { app, s, frame } = impactFrameFixture(); app.session.replayPlayer = player; s.fx.screenShake = on;
+  frame.step();
+  expect(frame.buildScene().impactShake!.x).toBe(on ? 3 : 0);
+});
+
 it('2301 and 2303 observe online confirmed contacts without creating speculative contacts on rollback', async () => {
   const session = await import('../../../src/game/session');
   let confirmedContact = true, corrections = 0;

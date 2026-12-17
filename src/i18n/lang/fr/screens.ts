@@ -201,6 +201,7 @@ export const frScreens = {
   "screens.settings.fx.shadows": "Ombres",
   "screens.settings.fx.particles": "Particules",
   "screens.settings.fx.fps": "Compteur FPS",
+  "screens.settings.fx.screenShake": "Secousses de l’écran",
   "screens.settings.zoom": "Niveau de zoom",
   "screens.settings.zoomSet": "Régler le zoom",
   "screens.settings.zoomNone": "La fenêtre est trop petite pour dézoomer.",

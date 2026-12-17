@@ -201,6 +201,7 @@ export const esScreens = {
   'screens.settings.fx.shadows': 'Sombras',
   'screens.settings.fx.particles': 'Partículas',
   'screens.settings.fx.fps': 'Contador de FPS',
+  'screens.settings.fx.screenShake': 'Sacudida de pantalla',
   'screens.settings.zoom': 'Nivel de zoom',
   'screens.settings.zoomSet': 'Ajustar zoom',
   'screens.settings.zoomNone': 'La ventana es demasiado pequeña para alejar el zoom.',

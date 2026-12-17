@@ -286,7 +286,7 @@ describe('settings tabs (#1101)', () => {
 describe('Display grouping (#1625)', () => {
   function mount(purist = false, gimmicks = true) {
     const d = dom(), saveSettings = vi.fn();
-    const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false };
+    const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false, screenShake: true };
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, fx, profile: null, purist };
     const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, session,
       query: { get features() { return { gimmicks: !session.purist }; }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
@@ -304,7 +304,9 @@ describe('Display grouping (#1625)', () => {
     expect(html).not.toContain('screens.settings.extras');
     expect(html.indexOf('id="c-fx"')).toBeLessThan(html.indexOf('id="c-gimmicks"'));
     expect(html.indexOf('id="c-gimmicks"')).toBeLessThan(html.indexOf('id="c-fps"'));
-    for (const key of ['gimmicks', 'fps']) {
+    expect(html.indexOf('id="c-fps"')).toBeLessThan(html.indexOf('id="c-shake"'));
+    expect(html).toContain('data-i18n="screens.settings.fx.screenShake"');
+    for (const key of ['gimmicks', 'fps', 'shake']) {
       const b = f.buttons('c-' + key)[0];
       expect(b.className).toBe('swt');
       expect(b.getAttribute('role')).toBe('switch');
@@ -315,13 +317,13 @@ describe('Display grouping (#1625)', () => {
     const f = mount();
     const before = { ...f.fx };
     expect(f.saveSettings).not.toHaveBeenCalled();
-    const keys = ['clouds', 'sun', 'sea', 'shadows', 'particles', 'gimmicks', 'fps'] as const;
+    const keys = ['clouds', 'sun', 'sea', 'shadows', 'particles', 'gimmicks', 'fps', 'screenShake'] as const;
     keys.forEach((key, i) => {
       const previous = { ...f.fx };
-      (i < 5 ? f.buttons('c-fx')[i] : f.buttons('c-' + key)[0]).click();
+      (i < 5 ? f.buttons('c-fx')[i] : f.buttons('c-' + (key === 'screenShake' ? 'shake' : key))[0]).click();
       expect(f.fx).toEqual({ ...previous, [key]: !previous[key] });
     });
-    expect(f.saveSettings).toHaveBeenCalledTimes(7);
+    expect(f.saveSettings).toHaveBeenCalledTimes(8);
     expect(f.fx).toEqual(Object.fromEntries(Object.entries(before).map(([key, value]) => [key, !value])));
   });
   it.each([true, false])('Purist locks off without overwriting stored gimmicks=%s, then restores it', saved => {

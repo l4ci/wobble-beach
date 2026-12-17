@@ -26,7 +26,7 @@ const CHANGED: Settings = {
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
   muted: true, volume: 4, uiVolume: 3, musicVolume: 6, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
-  fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
+  fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true, screenShake: false },
   mode: 'tournament',
   playCounts: { bot: 2, online: 4, '2p': 1, tournament: 3, bots: 0, event: 5, career: 0 },
   lastPlayedMode: 'online',

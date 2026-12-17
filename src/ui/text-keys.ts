@@ -43,7 +43,7 @@ export type ModifierRow = keyof typeof MODIFIER_SLUGS;
 export const modifierKeys = (row: ModifierRow): TextKey[] => MODIFIER_SLUGS[row].map(slug => textKey(`menu.setup.${row}.${slug}`));
 
 /** Effect switches in settings order. */
-export const FX_FLAG_ORDER = ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as const satisfies readonly (keyof FxFlags)[];
+export const FX_FLAG_ORDER = ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps', 'screenShake'] as const satisfies readonly (keyof FxFlags)[];
 export const fxFlagKey = (k: keyof FxFlags): TextKey => `screens.settings.fx.${k}`;
 
 /** Admin figure rows per group, in display order. */

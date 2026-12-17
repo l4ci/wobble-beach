@@ -20,7 +20,7 @@ function frame(st: FxState): Call[] {
     match: newMatchState([['#e8a', '#fcd'], ['#8ae', '#cdf']], ['A', 'B']),
     trailIntensity: 0,
     rules: { mode: '2p', ballR: 24, sets: 1, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
-    fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false },
+    fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false, screenShake: true },
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },
     ballStyle: BALL_STYLES['ball:white'], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     hud: createHud(), drawHud: drawHudLayer,
