@@ -305,12 +305,16 @@ export function createProfileService(d: ProfileServiceDeps) {
     return gold;
   }
 
-  /** Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. A bought colour is worn. */
+  /**
+   * Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. The bought
+   * item is worn, but only if its buyer is still the active profile when the answer comes (a live purchase answers later, #2576):
+   * otherwise it stays unworn in the buyer's wardrobe and nothing changes on the active one.
+   */
   function buyItem(id: string): boolean | Promise<boolean> {
     // The shop sells only known items.
     const p = S.profile, item = cosmeticById(id); if (!p || !item) return false;
     const feedbackFor = feedback.itemPurchase(id, item);
-    return after(d.economy.buyItem(p, id), out => feedbackFor(p, out, () => { if (colorOfItem(id)) equipItem(id); }));
+    return after(d.economy.buyItem(p, id), out => feedbackFor(p, out, () => { if (S.profile?.id === p.id && S.profile.inventory.includes(id)) equipItem(id); }));
   }
   /** Set purchase (#1282): one status check, the set price deducted once (or booked by the server), every missing part added, one save; feedback like `buyItem`. */
   function buySet(id: string): boolean | Promise<boolean> {
