@@ -1,0 +1,88 @@
+import { raritiesOpened } from '../profile/settle';
+import type { Rarity } from '../data/rarity';
+import type { AchievementUnlock } from '../profile/achievements';
+import type { RecentUnlocks } from '../profile/recent-unlocks';
+import { levelFor } from '../profile/economy';
+import { visibleFeatures } from '../profile/features';
+import type { Profile } from '../config/types';
+import type { AchievementIconId } from '../data/achievements';
+import { toast, type GainIconId } from '../ui/components/toast';
+import { SETS_ICON } from '../ui/cosmetic-tiles';
+import { unlockToastNote } from '../ui/components/achievement-row';
+import { t } from '../i18n';
+import { refusalMessage } from './purchase-refusal';
+import type { BuyOutcome, NotBooked } from './economy-port';
+import { uiSound } from '../audio/ui-sounds';
+
+/**
+ * What the player reads and hears after a profile action (toasts and their sounds), apart from the profile logic that decides
+ * the outcome. The profile service passes outcomes in; nothing here changes the profile.
+ */
+export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], recentUnlocks: Pick<RecentUnlocks, 'record'>) {
+  /** Purist mode: achievements still count, only the toast is dropped; the display (`show`) decides whether it appears. */
+  function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
+    recentUnlocks.record(profileId, unlocks.map(u => u.id));
+    const show = () => visibleFeatures(S).achievements;
+    // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
+    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
+  }
+
+  function announceRaritiesOpened(profileId: string, rarities: readonly Rarity[]): void {
+    const show = () => visibleFeatures(S).progression;
+    for (const rarity of rarities) setTimeout(() => toast({
+      gain: SETS_ICON, title: t('rarity.unlocked', { name: t(`rarity.${rarity}`) }), sub: '', show,
+      merge: { kind: `rarity-unlock:${profileId}:${rarity}` },
+    }), 600);
+  }
+  /** A confirmed server match booking: its cached economy, never the frozen local XP. */
+  function announceBookedRarities(profileId: string, xpBefore: number, xpAfter: number): void {
+    announceRaritiesOpened(profileId, raritiesOpened(levelFor(xpBefore), levelFor(xpAfter)));
+  }
+
+  /** A command the server did not book, as the player reads it. Gold stays as it was. */
+  function notBooked(sub: string, title = t('screens.shop.notBooked')): void {
+    toast({ notice: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
+  }
+  const needsConnection = (sub = ''): void => notBooked(sub, t('screens.shop.needsConnection'));
+
+  /** The confirmation of an achievement claim that paid `gold`; the icon is the achievement's. */
+  function achievementClaimed(profileId: string, icon: AchievementIconId, name: string, gold: number): void {
+    toast({ gain: icon, title: t('screens.ach.claimedTitle', { gold }), sub: name, show: () => visibleFeatures(S).achievements, sound: 'gold', merge: { kind: `gold-credit:${profileId}`, amount: gold, title: gold => t('screens.ach.claimedTitle', { gold }) } });
+  }
+
+  /**
+   * The text of a refused quest claim (#1549 AC-3): each refusal says why; `unfinished` and an ended period are facts, so neither
+   * asks to try again. An unknown answer reads as `other`, which may.
+   */
+  const questRefusal = (error: string) =>
+    error === 'unfinished' ? 'quests.refused.unfinished' : error === 'unknown-quest' ? 'quests.refused.ended'
+      : error === 'unknown-profile' ? 'quests.refused.profile' : 'quests.refused.other';
+  /** The server did not book a quest claim: offline needs a connection, a refusal says why, anything else reads as not booked. */
+  function questNotBooked(res: NotBooked): void {
+    if (res.kind === 'offline') needsConnection(); else if (res.kind === 'refused') notBooked('', t(questRefusal(res.error))); else notBooked('');
+  }
+
+  /**
+   * The message of a purchase that did not happen, the same for an item and a set (#1523): a refusal of the local check (`buy`/`buySet`
+   * would throw there) and one of the server read alike (#1987); offline needs a connection, any other unbooked answer reads as not booked.
+   */
+  function shopNotBooked(res: NotBooked, sub: string): void {
+    if (res.kind === 'offline') needsConnection(sub);
+    else notBooked(sub, refusalMessage(res.kind === 'refused' ? res.error : '', res.kind === 'refused' ? res.level : undefined));
+  }
+  /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation with the icon of what was bought (`gain`, #1715). */
+  function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, gain: GainIconId, bought?: () => void): boolean {
+    if (out.kind === 'offline') { needsConnection(sub); return false; }
+    announceUnlocks(p.id, out.unlocks);
+    if (out.kind === 'refused') { notBooked(sub, refusalMessage(out.status.kind, out.status.kind === 'level' ? out.status.level : undefined)); return false; }
+    if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
+    bought?.();
+    uiSound('purchase');   // refusals above sound through their warning toast (#2299)
+    toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory, merge: { kind: `purchase:${p.id}` } });
+    return true;
+  }
+
+  return { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection, achievementClaimed, questNotBooked, purchaseFeedback };
+}
+
+export type ProfileFeedback = ReturnType<typeof createProfileFeedback>;

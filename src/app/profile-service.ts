@@ -3,8 +3,6 @@ import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
-import { raritiesOpened } from '../profile/settle';
-import type { Rarity } from '../data/rarity';
 import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputDevice, type InputSelection } from '../profile/input-selection';
 import { recordResult } from '../tournament/run';
@@ -12,13 +10,13 @@ import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats, Side } from '../sim/types';
 import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../profile/model';
-import { mutateWithUnlocks, type AchievementUnlock } from '../profile/achievements';
+import { mutateWithUnlocks } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { itemLabel } from '../ui/item-label';
-import { applyAward, fullMatchOf, gameAwards, levelFor, shownEconomy } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, shownEconomy } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -26,10 +24,8 @@ import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import type { ProfileActions } from '../ui/context';
 import { localInputCapabilities } from '../ui/device';
-import { toast, type GainIconId } from '../ui/components/toast';
 import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
 import { categoryOfItem } from '../profile/categories';
-import { unlockToastNote } from '../ui/components/achievement-row';
 import { toastResultNotSaved } from '../ui/components/result-notice';
 import { t } from '../i18n';
 import { cosmeticSetKey } from '../ui/text-keys';
@@ -38,6 +34,7 @@ import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/s
 import { ruleInputs } from '../game/session';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
+import { createProfileFeedback } from './profile-feedback';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
@@ -47,9 +44,8 @@ import { onlineProfileAt } from '../game/online-match';
 import type { OnlineEvent } from '../game/online-terminal';
 import { createMatchSettlement, type SettleOutcome } from './match-settlement';
 import { createSettlement, type CareerContext, type SeatResult } from './settlement';
-import { refusalMessage } from './purchase-refusal';
 import { isMatchLive } from '../sim/phase-class';
-import type { BuyOutcome, EconomyPort, NotBooked } from './economy-port';
+import type { EconomyPort } from './economy-port';
 import type { Host } from './host';
 import type { Persistence } from './persistence';
 import type { Quests } from './quests';
@@ -255,6 +251,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
   function clearItemPreview(): void { clearPreview(app, S.profile); }
 
+  /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
+  const recentUnlocks = createRecentUnlocks();
   /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
   function statsOf(p: Profile): ProfileStats { return statsIn(S.stats, p.id); }
   /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
@@ -265,33 +263,8 @@ export function createProfileService(d: ProfileServiceDeps) {
     });
     announceUnlocks(p.id, unlocks);
   }
-  /** Purist mode: achievements still count, only the toast is dropped; the display (`show`) decides whether it appears. */
-  /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
-  const recentUnlocks = createRecentUnlocks();
-  function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
-    recentUnlocks.record(profileId, unlocks.map(u => u.id));
-    const show = () => visibleFeatures(S).achievements;
-    // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
-    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
-  }
-
-  function announceRaritiesOpened(profileId: string, rarities: readonly Rarity[]): void {
-    const show = () => visibleFeatures(S).progression;
-    for (const rarity of rarities) setTimeout(() => toast({
-      gain: SETS_ICON, title: t('rarity.unlocked', { name: t(`rarity.${rarity}`) }), sub: '', show,
-      merge: { kind: `rarity-unlock:${profileId}:${rarity}` },
-    }), 600);
-  }
-  /** A confirmed server match booking: its cached economy, never the frozen local XP. */
-  function announceBookedRarities(profileId: string, xpBefore: number, xpAfter: number): void {
-    announceRaritiesOpened(profileId, raritiesOpened(levelFor(xpBefore), levelFor(xpAfter)));
-  }
-
-  /** A command the server did not book, as the player reads it. Gold stays as it was. */
-  function notBooked(sub: string, title = t('screens.shop.notBooked')): void {
-    toast({ notice: 'mark:warning', title, sub, show: () => visibleFeatures(S).inventory });
-  }
-  const needsConnection = (sub = ''): void => notBooked(sub, t('screens.shop.needsConnection'));
+  const feedback = createProfileFeedback(S, recentUnlocks);
+  const { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection, purchaseFeedback } = feedback;
 
   /** Claim button (#1406): pays every open tier of `id` through the economy port and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
   function claimAchievement(id: string, rewardTier?: number): number | Promise<number> {
@@ -302,20 +275,13 @@ export function createProfileService(d: ProfileServiceDeps) {
       if (out.kind === 'none') return 0;
       // A live claim stops at the first tier the server did not book and says why; the tiers before it stay paid.
       if (out.stopped?.kind === 'offline') needsConnection(ac.name); else if (out.stopped) notBooked(ac.name);
-      if (out.gold > 0) toast({ gain: ac.ic, title: t('screens.ach.claimedTitle', { gold: out.gold }), sub: ac.name, show: () => visibleFeatures(S).achievements, sound: 'gold', merge: { kind: `gold-credit:${p.id}`, amount: out.gold, title: gold => t('screens.ach.claimedTitle', { gold }) } });
+      if (out.gold > 0) feedback.achievementClaimed(p.id, ac.ic, ac.name, out.gold);
       announceUnlocks(p.id, out.unlocks);
       refreshProfileButton();
       return out.gold;
     });
   }
 
-  /**
-   * The text of a refused quest claim (#1549 AC-3): each refusal says why; `unfinished` and an ended period are facts, so neither
-   * asks to try again. An unknown answer reads as `other`, which may.
-   */
-  const questRefusal = (error: string) =>
-    error === 'unfinished' ? 'quests.refused.unfinished' : error === 'unknown-quest' ? 'quests.refused.ended'
-      : error === 'unknown-profile' ? 'quests.refused.profile' : 'quests.refused.other';
   /**
    * Quest claim button (#1408): the quest service pays and saves through its own queue and toasts the gold; a lifetime-gold
    * tier the payout crosses is announced as after an achievement claim, only when the claim was saved (the service resolves 0 otherwise).
@@ -326,8 +292,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const out = pending instanceof Promise ? await pending : pending;   // a local claim starts at once, as before
     if (out.kind === 'offline') { needsConnection(); return 0; }
     if (out.kind === 'not-booked') {
-      const res = out.result;
-      if (res.kind === 'offline') needsConnection(); else if (res.kind === 'refused') notBooked('', t(questRefusal(res.error))); else notBooked('');
+      feedback.questNotBooked(out.result);
       return 0;
     }
     if (!p) return out.claim();
@@ -343,25 +308,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     return gold;
   }
 
-  /**
-   * The message of a purchase that did not happen, the same for an item and a set (#1523): a refusal of the local check (`buy`/`buySet`
-   * would throw there) and one of the server read alike (#1987); offline needs a connection, any other unbooked answer reads as not booked.
-   */
-  function shopNotBooked(res: NotBooked, sub: string): void {
-    if (res.kind === 'offline') needsConnection(sub);
-    else notBooked(sub, refusalMessage(res.kind === 'refused' ? res.error : '', res.kind === 'refused' ? res.level : undefined));
-  }
-  /** The player's feedback of a purchase, the same for an item and a set: tiers the write crossed, then the refusal or the confirmation with the icon of what was bought (`gain`, #1715). */
-  function purchaseFeedback(p: Profile, out: BuyOutcome, sub: string, gain: GainIconId, bought?: () => void): boolean {
-    if (out.kind === 'offline') { needsConnection(sub); return false; }
-    announceUnlocks(p.id, out.unlocks);
-    if (out.kind === 'refused') { notBooked(sub, refusalMessage(out.status.kind, out.status.kind === 'level' ? out.status.level : undefined)); return false; }
-    if (out.kind === 'not-booked') { shopNotBooked(out.result, sub); return false; }
-    bought?.();
-    uiSound('purchase');   // refusals above sound through their warning toast (#2299)
-    toast({ gain, title: t('screens.shop.toastBought'), sub, show: () => visibleFeatures(S).inventory, merge: { kind: `purchase:${p.id}` } });
-    return true;
-  }
   /** Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. A bought colour is worn. */
   function buyItem(id: string): boolean | Promise<boolean> {
     // The shop sells only known items; the toast shows the icon of the item's category (#1715).
