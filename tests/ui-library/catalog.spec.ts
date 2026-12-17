@@ -536,6 +536,18 @@ test('tracer fixtures deny real network, storage, clipboard and downloads; repla
   await expect(page.locator('#events li')).toHaveCount(0);
 });
 
+test('settings-default: state acts leave no event and no changed setting; a click of the person still logs settings.save', async ({ page }) => {
+  const frame = await openCase(page, 'settings-default');
+  await expect(page.locator('#events li')).toHaveCount(0);
+  await frame.locator('#settings-tab-display').click();
+  const shake = frame.locator('#c-shake button[role=switch]');
+  await expect(shake).toHaveAttribute('aria-checked', 'true');
+  await shake.click();
+  await expect(shake).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#events li')).toHaveCount(1);
+  await expect(page.locator('#events')).toContainText('settings.save');
+});
+
 test('tracer locked and registry colors remain current; mandatory case omission fails', async ({ page }) => {
   await openCase(page, 'chips-locked', { query: '&view=whole' });
   const locked = preview(page).locator('.chips.locked');
