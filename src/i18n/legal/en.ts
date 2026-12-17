@@ -107,6 +107,8 @@ Sending e-mail: the sign-in e-mails are sent by Resend (Plus Five Five, Inc., 22
 
 For online matches my server brokers the connection between the players. Where possible, the match itself runs directly between the two browsers (WebRTC). For technical reasons your opponent's device then learns your IP address. If a direct connection is not possible, the traffic goes through a relay server on my server; the opponent then only sees its address.
 
+To see how often online connections succeed, my server keeps daily totals of connection results (failure reason, whether the connection ran directly or through a relay, and a rough time range) for 30 days. These totals are not stored together with any address, account, device or room.
+
 At the start of the match your game sends your opponent's device the name, flag, level and look of your profile. If you are signed in and play with the profile of your leaderboard entry, it also sends the public ID of your profile (section 7). Your opponent's replay then links your name to your public profile. This also applies if your profile is set to “Private”: the public ID is sent all the same.
 
 For ranked matches your game sends the server the log of your inputs. The server replays the match with it, to verify the result and to prevent cheating. After the check it does not keep the log. It stores the result with checksum and check values, your opponent's account and profile, interim states of the match, the points scored during play, the equipment worn, quests claimed and the times.
@@ -194,5 +196,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 16. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 16 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 17 December 2026.
 `;
