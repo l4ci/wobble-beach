@@ -61,7 +61,7 @@ export function wire(core: AppCore): Wired {
   const menuSlot = late<MenuGroup>('menu');
   const inputSlot = late<InputGroup>('input and frame');
   const onlineSlot = late<OnlineGroup>('online');
-  const navigationSlot = late<NavigationGroup>('navigation callbacks');
+  const navigationCallbacksSlot = late<NavigationGroup>('navigation callbacks');
 
   const visits = buildVisits({ core });
   let resetChallengeIdentity: (() => void) | undefined;
@@ -74,7 +74,7 @@ export function wire(core: AppCore): Wired {
   const online = onlineSlot.bind(buildOnline({
     core, match, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref,
-    navigation: navigationSlot.ref, destination: { dest }, account,
+    navigation: navigationCallbacksSlot.ref, destination: { dest }, account,
   }));
   const routing = buildRouting({
     core, match, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
@@ -109,7 +109,7 @@ export function wire(core: AppCore): Wired {
   const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing }));
   const profileScreens = profileScreensSlot.bind(mountProfileScreens({
     core, context, routing, account, menuScreens, match,
-    menu: menuSlot.ref, navigation: navigationSlot.ref,
+    menu: menuSlot.ref, navigation: navigationCallbacksSlot.ref,
   }));
   const matchScreens = matchScreensSlot.bind(mountMatchScreens({ core, context, input: inputSlot.ref }));
   const menu = menuSlot.bind(buildMenu({
@@ -121,7 +121,7 @@ export function wire(core: AppCore): Wired {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
     ...menuScreens, ...profileScreens, ...matchScreens, ...menu, ...input,
   };
-  const navigation = navigationSlot.bind(buildNavigation(h));
+  const navigation = navigationCallbacksSlot.bind(buildNavigation(h));
   bindNavigationEvents({ ...h, ...navigation });
   // Page-wide audio (#2304, #2299, #2315): unlock on the first gesture, the press sound, the menu music once per tick.
   const audio = wireAudio(document, core.host.S);
