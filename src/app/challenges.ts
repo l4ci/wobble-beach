@@ -128,11 +128,13 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           const friend = player(message.publicId);
           // Another eligible tab may hold this offer. Silence here must not become its explicit decline.
           if (!friend || !available()) return;
-          // Before our send is acknowledged, the server may have selected the friend's crossed offer.
+          // Before our send is acknowledged, the server may have selected the friend's crossed offer. This holds after Cancel too:
+          // the friend's offer is then a new incoming prompt (below), never a cancel of ours, and the view still passes through
+          // `sending`, so the dialog keeps its Accept guard against the Cancel press that came a moment before.
           const crossed = view.state === 'sending' && id === null && publicId === message.publicId;
           if (active() && view.state !== 'choosing' && !crossed) return;
           const offered = message.rules === undefined ? QUICK_RULES : decodeChallengeRules(message.rules);
-          if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
+          if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false, auto: true }); return; }
           // The winning incoming rules replace an unsent draft or the unacknowledged crossed send.
           rules = copyRules({ ...offered, mode: 'online' });
           cancelPending = false;

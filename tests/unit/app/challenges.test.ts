@@ -210,18 +210,63 @@ describe('2328 friend challenge rule choice', () => {
     expect(r.service.view().state).toBe('idle');
     expect(r.sent).toEqual([]);
   });
-  it.each(['before', 'after'] as const)('adopts the winning crossed offer when the losing refusal arrives %s it', order => {
+  const crossedRig = () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
     const own = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
     const incoming = { ...QUICK_RULES, turbo: true, custom: { ...QUICK_RULES.custom } };
     r.service.confirm(own);
-    if (order === 'before') r.service.receive({ t: 'challenge-error', reason: 'pending' });
-    r.service.receive({ t: 'challenge-offer', id: 'winning', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
-    if (order === 'after') r.service.receive({ t: 'challenge-error', reason: 'pending' });
+    const winning = () => r.service.receive({ t: 'challenge-offer', id: 'winning', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
+    return { r, incoming, winning };
+  };
+  it('adopts the winning crossed offer when the losing refusal arrives after it', () => {
+    const { r, incoming, winning } = crossedRig();
+    winning();
+    expect(r.service.view()).toMatchObject({ state: 'incoming', rules: incoming });
+    r.service.receive({ t: 'challenge-error', reason: 'pending' });
     expect(r.service.view()).toMatchObject({ state: 'incoming', rules: incoming });
     r.service.accept();
     r.service.receive({ t: 'challenge-accepted', id: 'winning', code: 'ABCD', role: 'guest', seat: 'fake-guest-seat' });
     expect(r.start).toHaveBeenCalledWith({ code: 'ABCD', role: 'guest', seat: 'fake-guest-seat', rules: incoming });
+  });
+  it('ends our send on the losing refusal first, then shows the late offer as a new prompt with its own rules', () => {
+    const { r, incoming, winning } = crossedRig();
+    r.service.receive({ t: 'challenge-error', reason: 'pending' });
+    // The refusal is a neutral outcome, not a prompt, and nothing was cancelled on the server.
+    expect(r.service.view().state).toBe('unavailable');
+    expect(r.sent).toHaveLength(1);
+    winning();
+    expect(r.service.view()).toMatchObject({ state: 'incoming', rules: incoming });
+    expect(r.sent).toHaveLength(1);
+  });
+  it('shows a crossed offer after Cancel as a normal incoming prompt and sends no cancel for the void send', () => {
+    const { r, incoming, winning } = crossedRig();
+    r.service.cancel();
+    expect(r.service.view().state).toBe('sending');
+    expect(r.sent).toHaveLength(1);
+    winning();
+    expect(r.service.view()).toMatchObject({ state: 'incoming', name: 'Ada', rules: incoming });
+    // The refusal of the void send must not end the prompt, and the cancel the player asked for is not replayed onto the offer.
+    r.service.receive({ t: 'challenge-error', reason: 'pending' });
+    expect(r.service.view().state).toBe('incoming');
+    expect(r.sent).toHaveLength(1);
+    // Accept stays the player's own later press: nothing was answered for them.
+    r.service.accept();
+    expect(r.sent.at(-1)).toEqual({ t: 'challenge-answer', id: 'winning', accept: true });
+  });
+  it("shows the sender's own blocked room as a neutral outcome, not the friend as busy", () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES);
+    r.service.receive({ t: 'challenge-error', reason: 'unavailable' });
+    expect(r.service.view().state).toBe('unavailable');
+  });
+  it("sends a player's decline without the automatic flag", () => {
+    const r = rig(); r.service.connected(true); r.offer(); r.service.decline();
+    expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: false }]);
+  });
+  it('flags the decline of an offer whose rules it cannot read as automatic, with no prompt', () => {
+    const r = rig(); r.service.connected(true);
+    r.service.receive({ t: 'challenge-offer', id: 'offer-1', publicId: ID, expiresAt: 1_020_000, serverTime: 1_000_000, rules: 'not-a-rule-code' });
+    expect(r.service.view().state).toBe('idle');
+    expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: false, auto: true }]);
   });
   it('keeps an acknowledged waiting challenge when an unrelated offer arrives', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.pending();

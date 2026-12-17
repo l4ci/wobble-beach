@@ -776,5 +776,5 @@ export const ctxScreens = {
   "screens.challenge.busy": "Friend is busy, either in a match or with another challenge. {name} is the friend. Keep neutral.",
   "screens.challenge.cancelled": "Status message shown after a pending friend challenge was cancelled.",
   "screens.challenge.rateLimited": "Challenge send budget was exhausted; asks the player to retry in one minute.",
-  "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer or changed eligibility.",
+  "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer, changed eligibility or the player's own match room still waiting. Keep neutral; it does not name the friend.",
 } as const satisfies Record<keyof typeof deScreens, string>;

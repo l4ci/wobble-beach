@@ -26,7 +26,8 @@ export const CHALLENGE_RESERVATION_MS = 60_000;
 /** Unranked challenges use the authenticated presence channel. */
 export type ChallengeClientMsg =
   | { t: 'challenge-send'; publicId: string; rules?: string }
-  | { t: 'challenge-answer'; id: string; accept: boolean }
+  /** `auto`: the client declined without the player (an offer it cannot show). It starts no decline pause; a client from before it never sends it, and a server from before it refuses the message, so the offer just runs out. */
+  | { t: 'challenge-answer'; id: string; accept: boolean; auto?: true }
   | { t: 'challenge-cancel'; id: string };
 export type ChallengeServerMsg =
   | { t: 'challenge-pending'; id: string; publicId: string; expiresAt: number; serverTime: number }
@@ -44,7 +45,7 @@ export type PresenceClientMsg = ChallengeClientMsg
   | { t: 'state'; state: Exclude<PresenceState, 'offline'> };
 const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 't'>('t', {
   'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeRulesCode) }),
-  'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
+  'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool, auto: opt(lit(true)) }),
   'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
   hello: variant({ pass: str(1, 64) }),
   state: variant({ state: lit('online', 'match') }),

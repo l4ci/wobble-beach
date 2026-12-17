@@ -44,8 +44,10 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   const refusal = (id: string, target: string): 'unavailable' | 'pending' | 'busy' | undefined => {
     if (eligible(id, target)) return 'unavailable';
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
+    // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
+    if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
     const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
-    if (occupied.has(id) || occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(id) || rooms.hasChallengeReservation(target)) return 'busy';
+    if (occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
   const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {
@@ -67,7 +69,8 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (p.to !== id || !p.receivers.includes(conn)) return;
     const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to);
     if (reason) { finish(p, reason); return; }
-    if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
+    // Only a player's own decline starts the pause; a client's automatic decline (`auto`) does not. A client from before the flag never sets it.
+    if (!msg.accept) { if (!msg.auto) declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
     const room = rooms.reserveChallenge([p.from, p.to]);
     if ('error' in room) { finish(p, room.error === 'busy' ? 'busy' : 'unavailable'); return; }
     pending.delete(p.id);
