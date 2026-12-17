@@ -202,6 +202,14 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]')).toHaveCount(0);
   await frame.locator('#inv-rarity-help .helpbtn').click();
   await expect(frame.locator('.rarity-filter [role="switch"]')).toHaveCount(4);
+  // #2609: the rows use the shared switch (as Settings), not a native checkbox that `#menu input` restyled into a ring.
+  await expect(frame.locator('.rarity-filter input')).toHaveCount(0);
+  await expect(frame.locator('.rarity-filter .swhost > button.swt[role="switch"]')).toHaveCount(4);
+  for (const rarity of ['pebble', 'shell', 'starfish', 'pearl']) {
+    const row = await frame.locator(`.rarity-filter [data-rarity="${rarity}"]`).boundingBox(), sw = await frame.locator(`[data-filter-rarity="${rarity}"]`).boundingBox();
+    expect(Math.abs(sw!.y + sw!.height / 2 - (row!.y + row!.height / 2)), `${rarity} switch is centred in its row`).toBeLessThanOrEqual(1);
+    expect(Math.abs(row!.x + row!.width - (sw!.x + sw!.width)), `${rarity} switch is right-aligned`).toBeLessThanOrEqual(1);
+  }
   await expect(frame.locator('.rarity-filter [role="switch"][aria-checked="true"]')).toHaveCount(1);
   await expect(frame.locator('.rarity-filter small:not([hidden])')).toHaveText(['ab Level 10', 'ab Level 20', 'ab Level 30']);
   for (const rarity of ['shell', 'starfish', 'pearl']) await expect(frame.locator(`.rarity-filter [data-rarity="${rarity}"] small`)).toHaveCount(1);
