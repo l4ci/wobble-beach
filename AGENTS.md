@@ -131,7 +131,9 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Networking: Results and ledger
 - Storage & Sync: Quests
 - Storage & Sync: Save schema and local writes
-- Storage & Sync: Account sync and identity
+- Storage & Sync: Account sync and identity: Server stores and routes
+- Storage & Sync: Account sync and identity: Account tests
+- Storage & Sync: Account sync and identity: Client identity and cloud
 - Testing: Running the suites: Targeted runs and coverage
 - Testing: Running the suites: Ports, builds and leftover processes
 - Testing: Running the suites: Test code, databases and flakes
@@ -140,10 +142,14 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Testing: Browser spec traps: Accounts and live harness
 - Testing: Browser spec traps: Input and assertions: Pointer and dropdown input
 - Testing: Browser spec traps: Input and assertions: Fixtures and assertions
-- Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks
+- Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks: Static scan and obligations
+- Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks: Expectations and states
+- Testing: Fixtures & catalog cases: Frame and spec harness: Case registration and checks: Case groups and spec lists
 - Testing: Fixtures & catalog cases: Frame and spec harness: Frames and measuring
 - Testing: Fixtures & catalog cases: Fixture data and content
-- Testing: Fixtures & catalog cases: Case setup and DOM doubles
+- Testing: Fixtures & catalog cases: Case setup and DOM doubles: DOM doubles
+- Testing: Fixtures & catalog cases: Case setup and DOM doubles: Catalog case mounting
+- Testing: Fixtures & catalog cases: Case setup and DOM doubles: Ports and fixture context
 - Match verification
 
 <!-- rota-knowledge-end -->
