@@ -25,9 +25,9 @@ describe('profile feedback (toasts apart from the profile logic)', () => {
   });
 
   it('opens rarities between two levels after 600 ms', () => {
-    feedback.announceRaritiesOpened('p1', ['rare']);
+    feedback.announceRaritiesOpened('p1', ['shell']);
     vi.advanceTimersByTime(600);
-    expect(shown()).toEqual([expect.objectContaining({ title: t('rarity.unlocked', { name: t('rarity.rare') }), merge: { kind: 'rarity-unlock:p1:rare' } })]);
+    expect(shown()).toEqual([expect.objectContaining({ title: t('rarity.unlocked', { name: t('rarity.shell') }), merge: { kind: 'rarity-unlock:p1:shell' } })]);
   });
 
   it('says a quest claim needs a connection, was refused with its reason, or was not booked', () => {
