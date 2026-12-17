@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { cosmeticSetById } from '../../src/data/cosmetic-sets';
 import { activeSeasons } from '../../src/data/seasons';
 import { setOffer } from '../../src/profile/cosmetic-sets';
+import { editProfiles, ownOnly } from './seed-save';
 
 // #1282 T5: the game passes the sets ports, so the Sets tab of the wardrobe works in the built game.
 const DECEMBER = new Date(2026, 11, 15, 12), NOVEMBER = new Date(2026, 10, 15, 12);
@@ -11,24 +12,21 @@ const SANTA = cosmeticSetById('santa')!;
 
 async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean; owned?: string[] }): Promise<void> {
   await page.clock.setFixedTime(at);
-  await seedPage(page, { preset: PRESETS.playerGold, missing: 'bv.identities' }, ({ gold, purist, owned }) => {
-    const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats = { gold, goldEarned: gold };
-    profiles[0].skin = { id: 'bumps', parts: ['sunglasses'] };
-    profiles[0].inventory = ['bumps', 'plain', 'sunglasses', ...owned];
-    localStorage.setItem('bv.profiles', JSON.stringify(profiles));
+  const preset = editProfiles(PRESETS.playerGold, p => ({
+    ...ownOnly(p, ['bumps', 'plain', 'sunglasses', ...(opts.owned ?? [])]), stats: { gold: opts.gold, goldEarned: opts.gold }, skin: { id: 'bumps', parts: ['sunglasses'] },
+  }));
+  await seedPage(page, { preset, missing: 'bv.identities' }, ({ purist }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     settings.lang = 'de'; settings.purist = purist;
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { gold: opts.gold, purist: !!opts.purist, owned: opts.owned ?? [] });
+  }, { purist: !!opts.purist });
   await page.goto('/dist/index.html');
 }
 
-/** What the game saved (the identity list and the stats document), else the seeded profile it has not rewritten yet. */
+/** What the game saved: the identity list and the stats document. */
 const stored = (page: Page) => page.evaluate(() => {
-  const saved = localStorage.getItem('bv.identities');
-  const p = JSON.parse(saved ?? localStorage.getItem('bv.profiles')!)[0] as { id: string; inventory: string[]; skin: { parts: string[] }; color: string; stats?: { gold: number } };
-  const gold = saved ? (JSON.parse(localStorage.getItem(`bv.stats.${p.id}`)!) as { gold: number }).gold : p.stats!.gold;
+  const p = JSON.parse(localStorage.getItem('bv.identities')!)[0] as { id: string; inventory: string[]; skin: { parts: string[] }; color: string };
+  const gold = (JSON.parse(localStorage.getItem(`bv.stats.${p.id}`)!) as { gold: number }).gold;
   return { inventory: p.inventory, skin: p.skin, color: p.color, gold };
 });
 const storedProfile = async (page: Page) => { const { inventory, skin, color } = await stored(page); return { inventory, skin, color }; };

@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
+import { editProfiles } from './seed-save';
 
 const NOW = new Date('2026-11-05T12:00:00');
 const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
@@ -13,15 +14,13 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   // has already passed NOW and pauseAt throws 'Cannot fast-forward to the past'. Pausing at NOW stays a forward jump.
   await page.clock.install({ time: new Date(NOW.getTime() - CLOCK_HEADROOM_MS) });
   await page.clock.pauseAt(NOW);
-  await seedPage(page, { preset: PRESETS.player, missing: 'bv.settings' }, ({ xp, games, purist, last }) => {
+  const preset = editProfiles(PRESETS.player, p => ({ ...p, stats: { xp, games } }));
+  await seedPage(page, { preset, missing: 'bv.settings' }, ({ purist, last }) => {
     // Reloads retain the timestamp written by the app.
-    const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats = { xp, games };
-    localStorage.setItem('bv.profiles', JSON.stringify(profiles));
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     Object.assign(settings, { purist, accountNudgeLastShown: last });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { xp, games, purist, last });
+  }, { purist, last });
   await stubApi(page, { session: signedIn ? sessionJson() : null, rest: 503 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);

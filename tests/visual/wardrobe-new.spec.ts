@@ -12,7 +12,7 @@ test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop
   await expect(page.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#m-shop, #m-shop1')).toHaveCount(0);
 
-  const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? localStorage.getItem('bv.profiles')!)[0].skin.parts as string[]);
+  const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts as string[]);
   await page.locator('#inv-grid [data-part="sellerhat"]').click();
   expect(await savedParts()).not.toContain('sellerhat');
   const price = Number((await page.locator('#inv-buy-price').textContent())!.match(/\d+/)![0]);

@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { pickLang } from './settings-lang';
+import { editProfiles } from './seed-save';
 
 test.use({ locale: 'en-US' });
 
@@ -132,12 +133,9 @@ test('play box measurement waits for a late entrance animation @mobile', async (
 
 /**
  * The player preset with the hidden polyglot achievement already earned. The language switches below would earn it, and its
- * toast arrives 600 ms later over Settings Back on a 320×568 phone for 4 s (#1461). Stats migrate from the profile's own copy.
+ * toast arrives 600 ms later over Settings Back on a 320×568 phone for 4 s (#1461). Stats come from the profile's own stats document.
  */
-const POLYGLOT_PLAYER = {
-  ...PRESETS.player,
-  'bv.profiles': JSON.stringify((JSON.parse(PRESETS.player['bv.profiles']) as object[]).map(p => ({ ...p, stats: { secret: { polyglot: 1 } } }))),
-};
+const POLYGLOT_PLAYER = editProfiles(PRESETS.player, p => ({ ...p, stats: { secret: { polyglot: 1 } } }));
 
 for (const [random, en, de] of [
   [1 / 32, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],

@@ -1,8 +1,9 @@
-// Historical localStorage presets exercise the supported profile migration.
+// localStorage presets seed the current save schema through `seedSave` (keys from `src/storage/keys.ts`, values from the codecs).
 // Legacy global ballChoice values are retained as input and ignored by current equipment.
 
 import { NEWS, type NewsEntry } from '../../src/data/news';
 import { COSMETIC_SETS } from '../../src/data/cosmetic-sets';
+import { editProfiles, seedSave, type SeedProfile } from './seed-save';
 
 /**
  * The news badge in the menu shows the unread posts. A new entry in `src/data/news.ts` must not move the references, so
@@ -18,20 +19,10 @@ export const PRESET_NEWS_READ = presetNewsRead(NEWS);
 
 /** Fully unlocked wardrobe for behavior specs whose subject is buying or browsing the whole catalogue. */
 export function unlockedWardrobe(preset: Readonly<Record<string, string>>): Record<string, string> {
-  const unlocked = { ...preset };
-  for (const key of ['bv.profiles', 'bv.identities']) {
-    if (!preset[key]) continue;
-    const profiles = JSON.parse(preset[key]) as { id: string; stats?: Record<string, unknown> }[];
-    unlocked[key] = JSON.stringify(profiles.map(profile => ({ ...profile, stats: { ...profile.stats, xp: 84100 } })));
-    for (const profile of profiles) {
-      const statsKey = `bv.stats.${profile.id}`;
-      if (preset[statsKey]) unlocked[statsKey] = JSON.stringify({ ...JSON.parse(preset[statsKey]), xp: 84100 });
-    }
-  }
-  return unlocked;
+  return editProfiles(preset, profile => ({ ...profile, stats: { ...(profile.stats as object), xp: 84100 } }));
 }
 
-const profile = {
+const profile: SeedProfile = {
   id: 'prof0001',
   name: 'Volker',
   color: 'Blau',
@@ -72,11 +63,8 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
   });
 }
 
-const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile, ballChoice = 2, purist = false): Record<string, string> => ({
-  'bv.settings': settings(mode, ballChoice, purist),
-  'bv.profiles': JSON.stringify([p]),
-  'bv.activeProfile': profile.id,
-});
+const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: SeedProfile = profile, ballChoice = 2, purist = false): Record<string, string> =>
+  seedSave({ settings: settings(mode, ballChoice, purist), profiles: [p], activeId: profile.id });
 
 /** Account save documents the Konto scenarios serve and seed (valid against the sync document codecs). */
 export const kontoDocs = (name: string, games: number, wins: number, xp: number) => [
@@ -172,7 +160,7 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
   twoProfiles: {
     ...withProfile('2p'),
     'bv.settings': settings('2p').replace('["__active",null]', '["prof0001","prof0002"]'),
-    'bv.profiles': JSON.stringify([profile, { ...profile, id: 'prof0002', name: 'Gast', color: 'Orange', skin: { id: 'plain', parts: [] } }]),
+    ...seedSave({ profiles: [profile, { ...profile, id: 'prof0002', name: 'Gast', color: 'Orange', skin: { id: 'plain', parts: [] } }] }),
   },
   tournament: {
     ...withProfile('tournament'),

@@ -4,9 +4,15 @@ import { homeLayout } from './home-scene';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
+import { legacyBall } from '../../src/data/balls';
+import { editProfiles } from './seed-save';
 
 async function boot(page: Page, groundEffects = false) {
-  await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' }, ({ groundEffects }) => {
+  const earth = legacyBall(11)!;   // earth, deliberately different from the last server's default
+  const preset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
+    ...p, ball: earth, inventory: [...(p.inventory as string[]), earth], stats: { ...(p.stats as object), gold: 1000, goldEarned: 1000 },
+  }));
+  await seedPage(page, { preset, clock: 'deterministic' }, ({ groundEffects }) => {
     if (groundEffects) {
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.muted = false;
@@ -14,10 +20,6 @@ async function boot(page: Page, groundEffects = false) {
       settings.fx = { ...settings.fx, sea: true, particles: true, gimmicks: false, sun: false, clouds: false };
       localStorage.setItem('bv.settings', JSON.stringify(settings));
     }
-    const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
-    profiles[0].ball = 11; // earth, deliberately different from the last server's default
-    localStorage.setItem('bv.profiles', JSON.stringify(profiles));
   }, { groundEffects });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, BOOT_TIMEOUT_MS);

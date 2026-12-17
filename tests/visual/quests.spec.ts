@@ -29,7 +29,7 @@ test.afterAll(async () => {
 });
 
 async function boot(page: Page, purist = false) {
-  await seedPage(page, { preset: PRESETS.player, missing: 'bv.profiles', clock: 'deterministic' }, ({ purist }) => {
+  await seedPage(page, { preset: PRESETS.player, missing: 'bv.identities', clock: 'deterministic' }, ({ purist }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...settings, purist, lang: 'en' }));
   }, { purist });

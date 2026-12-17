@@ -2,14 +2,16 @@ import { DEFAULT_BALL, legacyBall } from '../../../src/data/balls';
 import { describe, expect, it } from 'vitest';
 import { decodeProfiles, encodeProfiles, normProfile, newProfileStats, splitNestedProfiles } from '../../../src/storage/profile-codec';
 import { fixture } from './fixtures';
-import { PRESETS } from '../../visual/presets';
 
 let n = 0;
 const id = () => `gen${++n}`;
 
 describe('profile codec', () => {
   it('preserves pre-eyes sunglasses and other equipped/owned IDs exactly', () => {
-    const raw = PRESETS.playerInventory['bv.profiles'];
+    const raw = JSON.stringify([{
+      id: 'prof0001', name: 'Volker', color: 'Blau', device: 'auto', ball: 2, country: 'DE', stats: {}, skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
+      inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
+    }]);
     const original = JSON.parse(raw)[0];
     const loaded = decodeProfiles(raw, original.id, id).profiles[0];
     expect(loaded.skin).toEqual(original.skin);

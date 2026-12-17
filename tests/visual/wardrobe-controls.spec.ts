@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
+import { editProfiles } from './seed-save';
 
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
@@ -9,11 +10,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe controls ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) }, () => {
-          const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-          profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
-          localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-        });
+        await seedPage(page, { preset: editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({ ...p, stats: { ...(p.stats as object), gold: 1000, goldEarned: 1000 } })) });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
