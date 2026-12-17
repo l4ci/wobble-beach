@@ -21,6 +21,7 @@ const CHANGED: Settings = {
   level: 2, setsMode: 3, turbo: true,
   accountNudgeLastShown: 1793880000000,
   fullscreenOffered: true,
+  padClaims: ['Pad A', 'Pad B'],
   newsRead: ["hello-world"],
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
