@@ -921,8 +921,7 @@ describe('273 ball equipment authority', () => {
   it('buys once, equips and reloads at its own price; failures preserve equipment', async () => {
     const p = create(); S.stats[p.id].gold = 350; S.stats[p.id].goldEarned = 350;
     expect(buyItem('ball:white')).toBe(true);
-    expect(p.ball).toBe('ball:logo');
-    profileActions.equip('ball:white');
+    expect(p.ball).toBe('ball:white');   // the purchase wears what it bought on its buyer (#2576)
     const bought = structuredClone(p);
     expect(S.stats[p.id].gold).toBe(310);
     expect(buyItem('ball:white')).toBe(false);
