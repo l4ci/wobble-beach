@@ -9,7 +9,7 @@ export { collapseCastle, reactToLanding } from './castle';
 export { HULL_COLORS, SAIL_COLORS } from './sail';
 export { KITE_COLORS } from './kite';
 
-import { GIMMICKS, NIGHT_SWAP, SEASON_SWAP, SPAWN_POOL } from './table';
+import { GIMMICKS, SPAWN_POOL } from './table';
 export { SEASON_SWAP } from './table';
 
 type MovingGimmick = Extract<Gimmick, { v: number }>;
@@ -22,27 +22,27 @@ const needsSea = (t: GimmickType): boolean => GIMMICKS[t].layer === 'sea';
 /** Narrows to the gimmicks drawn in one layer, so each draw switch is exhaustive over just its own types. */
 export function inLayer<L extends GimmickLayer>(g: Gimmick, layer: L): g is Extract<Gimmick, { type: LayerType<L> }> { return GIMMICKS[g.type].layer === layer; }
 
-/** Puts one gimmick on screen unless a local rule refuses it: no twin of a kind already out, no sea gimmick without the sea effect. */
+/** The local rules: never two of the same kind, no sea gimmick without the sea effect. */
+const refused = (st: FxState, t: GimmickType, env: GimmickEnv): boolean =>
+  st.gimmicks.some(g => g.type === t) || (!env.fx.sea && needsSea(t));
+
+/** Puts one gimmick on screen unless a local rule refuses it. */
 function place(st: FxState, t: GimmickType, dir: number, rng: Rng, env: GimmickEnv): void {
-  if (st.gimmicks.some(g => g.type === t)) return;    // never two of the same kind
-  if (!env.fx.sea && needsSea(t)) return;   // no water gimmicks without the sea
+  if (refused(st, t, env)) return;
   const base: SpawnBase<GimmickType> = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
   st.gimmicks.push((GIMMICKS[t] as GimmickDef<GimmickType>).spawn(base, rng, env));
 }
 
+/** The flashy season types a reduced-motion player gets in their night or plain form instead. */
+const FLASHY: ReadonlySet<GimmickType> = new Set<GimmickType>(['fireworks', 'fireflies']);
+const localType = (r: { type: GimmickType; plainType: GimmickType }, reducedMotion?: boolean): GimmickType =>
+  reducedMotion && FLASHY.has(r.type) ? r.plainType : r.type;
+
 /** A forced spawn (debug hook, tests) or a random one drawn from `rng`; scenery during a match comes from the plan (`updateGimmicks`). */
 export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: GimmickType): void {
   const drawn = force || SPAWN_POOL[Math.floor(rng.next() * SPAWN_POOL.length)];
-  const nightType = !force && env.night ? NIGHT_SWAP[drawn] ?? drawn : drawn;
-  let t = nightType;
-  if (!force) {
-    for (const season of env.seasons ?? []) {
-      const swapped = SEASON_SWAP[season][nightType];
-      if (swapped) { t = env.reducedMotion && (swapped === 'fireworks' || swapped === 'fireflies') ? nightType : swapped; break; }
-    }
-  }
-  if (st.gimmicks.some(g => g.type === t)) return;
-  if (!env.fx.sea && needsSea(t)) return;
+  const t = force || localType(resolveSceneryType(drawn, { night: !!env.night, seasons: env.seasons ?? [] }), env.reducedMotion);
+  if (refused(st, t, env)) return;   // before the direction draw, so a refusal consumes no spawn-field rng
   place(st, t, rng.next() < 0.5 ? 1 : -1, rng, env);
 }
 
@@ -51,8 +51,7 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
  * local filters in `place` and reduced motion (a plainer type at the same tick) may change what this device shows.
  */
 function spawnPlanned(st: FxState, env: GimmickEnv, entry: SceneryEntry): void {
-  const swapped = entry.type === 'fireworks' || entry.type === 'fireflies';
-  const t = env.reducedMotion && swapped ? entry.plainType : entry.type;
+  const t = localType(entry, env.reducedMotion);
   if (st.gimmicks.length === 0 || (st.gimmicks.length === 1 && entry.second)) place(st, t, entry.dir, seededRng(entry.seed), env);
 }
 
