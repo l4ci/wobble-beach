@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { mountTiltHud } from '../../../src/ui/screens/tilt-hud';
-import type { UiContext } from '../../../src/ui/context';
 import { setLang } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -18,7 +19,7 @@ describe('Settings tilt calibration', () => {
   it.each(['de', 'en'] as const)('calls the injected calibration action once and announces the result in %s', lang => {
     setLang(lang);
     const d = dom(), recalibrateTilt = vi.fn();
-    const ctx = { hasTilt: true, session: {}, query: { tiltReady: true }, actions: { recalibrateTilt } } as unknown as UiContext;
+    const ctx = fakePorts<SettingsPorts>({ hasTilt: true, session: {}, query: { tiltReady: true }, actions: { recalibrateTilt } });
     mountSettings(d.root, ctx);
     expect(recalibrateTilt).not.toHaveBeenCalled();
     d.get('settings-tilt-calibrate').fire('click');
@@ -28,7 +29,7 @@ describe('Settings tilt calibration', () => {
 
   it.each([[false, true], [true, false]])('rechecks sensor availability %s and permission %s before calling the action', (hasTilt, tiltReady) => {
     const d = dom(), recalibrateTilt = vi.fn();
-    mountSettings(d.root, { hasTilt, session: {}, query: { tiltReady }, actions: { recalibrateTilt } } as unknown as UiContext);
+    mountSettings(d.root, fakePorts<SettingsPorts>({ hasTilt, session: {}, query: { tiltReady }, actions: { recalibrateTilt } }));
     d.get('settings-tilt-calibrate').fire('click');
     expect(recalibrateTilt).not.toHaveBeenCalled();
     expect(d.get('settings-tilt-status').textContent).toBe('');

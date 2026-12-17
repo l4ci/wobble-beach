@@ -4,9 +4,10 @@ import type { Device, Profile } from '../../../src/config/types';
 import { createAppState } from '../../../src/game/state';
 import { twoHumans } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
-import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { elementDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -23,11 +24,11 @@ function mountRaw(profile: Profile | null, mode: SetupMode, devs: [Device, Devic
   const startMatch = vi.fn(), applyCoopProfiles = vi.fn();
   const dom = elementDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
-  const ctx = {
-    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
+  const ctx = fakePorts<MatchSetupPorts>({
+    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
     actions: { applyCoopProfiles, applyColors() {}, saveSettings() {}, startMatch },
-  } as unknown as UiContext;
+  });
   const screen = mountMatchSetup(dom.root, ctx);
   return { dom, s, startMatch, screen, applyCoopProfiles };
 }

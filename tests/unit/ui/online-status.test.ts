@@ -9,7 +9,6 @@ import { HandshakeError } from '../../../src/net/handshake';
 import { ConnectError, EventConnectError } from '../../../src/net/webrtc';
 import { QuickNobody } from '../../../src/app/online/quick-match';
 import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
-import type { UiContext } from '../../../src/ui/context';
 import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
@@ -17,6 +16,9 @@ import { linkLabel, mountOnlineStatus, roomFromSearch, roomLink, ruleLabels, sta
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import { FakeDoc } from './play-screen-dom';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { OnlineEndPorts } from '../../../src/ui/screens/online-end';
+import type { OnlinePausePorts } from '../../../src/ui/screens/online-pause';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 // The real timer logic on a stub host: the tree DOM does not draw the ball's SVG.
@@ -118,7 +120,7 @@ describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
     stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     const calls: string[] = [];
     const note = (name: string) => () => { calls.push(name); };
-    const ctx = {
+    const ctx = fakePorts<OnlineEndPorts>({
       session: { mode: 'online', lastAwards: [null, null] },
       query: { features: { progression: true }, online: view({ policy: RANKED, quick: true }, { phase: 'ended', connectionAlive: true, reach }) },
       actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
@@ -128,7 +130,7 @@ describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
         account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
         friendOffer: { publicId: () => null, send: async () => ({ ok: false, error: 'offline' }) }, friends: { view: () => ({ status: 'off', reply: null, pending: [] }) },
       },
-    } as unknown as UiContext;
+    });
     mountOnlineEnd(ctx).render();
     return { rematch, click: () => listeners.rematch.click(), calls };
   }
@@ -308,7 +310,7 @@ describe('pauseNote', () => {
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
     stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
-      const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;
+      const ctx = fakePorts<OnlinePausePorts>({ session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } });
       const screen = mountOnlinePause(ctx);
       screen.render();
       expect([element.hidden, button.hidden, button.disabled]).toEqual([false, false, false]);
@@ -335,7 +337,7 @@ describe('pauseNote', () => {
     const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : selector.endsWith('h1') ? title : afkEl };
     stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
-      const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } } as unknown as UiContext;
+      const ctx = fakePorts<OnlinePausePorts>({ session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause() {} } } });
       const screen = mountOnlinePause(ctx);
       screen.render();
       expect([element.hidden, note.textContent]).toEqual([false, 'Verbindung unterbrochen – noch 7 s']);

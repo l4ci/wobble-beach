@@ -5,9 +5,10 @@ import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { preferredInputs, type InputPreferences } from '../../../src/profile/input-selection';
-import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
 import { elementDom, stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
 
 /** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
 function setup(tiltDenied: boolean, preferences: InputPreferences) {
@@ -16,10 +17,10 @@ function setup(tiltDenied: boolean, preferences: InputPreferences) {
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: true };
-  const ctx = {
+  const ctx = fakePorts<TournamentSetupPorts>({
     session, ...capabilities,
     query: { tiltDenied, inputSelection: (id: string | null) => preferredInputs(preferences, id, capabilities) },
-  } as unknown as UiContext;
+  });
   return mountTournamentSetup(root, ctx);
 }
 
@@ -57,11 +58,11 @@ function renderedSetup() {
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.tour.players = [0, 1].map(i => ({ name: `Guest ${i}`, color: i ? 'Blau' : 'Rot', device: 'wasd', profileId: null, stats: newPlayerStats() })) as typeof session.tour.players;
   const shown: string[] = [];
-  const ctx = { session, hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true,
-    deviceEnv: () => ({ gamepads: 1 }),
+  const ctx = fakePorts<TournamentSetupPorts>({ session, hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true,
+    deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 1 }),
     query: { tiltDenied: false, inputSelection: () => ['wasd'], profileById: () => null },
     actions: { saveSettings() {} }, router: { show(id: string) { shown.push(id); } }, home: { to(id: string) { shown.push(`home:${id}`); } },
-  } as unknown as UiContext;
+  });
   const handle = mountTournamentSetup(root, ctx); handle.render();
   return { element, markup: markup(), shown, session };
 }

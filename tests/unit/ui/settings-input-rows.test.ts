@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
-import type { UiContext } from '../../../src/ui/context';
 import { reactionHint } from '../../../src/ui/components/reaction-hint';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 import * as i18n from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import type { InputDevice, Profile } from '../../../src/config/types';
+import { fakePorts } from './fake-ports';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -32,19 +34,19 @@ function dom() {
   return { ...d, focused };
 }
 
-function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
+function render(inputs: InputDevice[], caps: { hasTilt: boolean; hasCoarse: boolean }, purist = false) {
   const d = dom();
-  const ctx = {
-    ...caps, hasFine: true, session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist },
+  const ctx = fakePorts<SettingsPorts>({
+    ...caps, hasFine: true, session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist },
     query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
     actions: {}, profileActions: {}, router: { show() {} },
-  } as unknown as UiContext;
+  });
   mountSettings(d.root, ctx).render();
   return d;
 }
 
 describe('Settings input-dependent rows', () => {
-  it.each([
+  it.each<[InputDevice[], boolean, boolean]>([
     [['tilt'], true, true], [['mouse'], true, false],
   ])('tilt rows for %j: visible=%s', (inputs, hasTilt, visible) => {
     const d = render(inputs, { hasTilt, hasCoarse: true });
@@ -58,7 +60,7 @@ describe('Settings input-dependent rows', () => {
     expect(d.get('settings-tilt-calibration').hidden).toBe(true);
   });
 
-  it.each([[['touch'], true, ''], [['mouse'], true, 'none'], [['touch'], false, 'none']])(
+  it.each<[InputDevice[], boolean, string]>([[['touch'], true, ''], [['mouse'], true, 'none'], [['touch'], false, 'none']])(
     'touch jump row for %j (coarse=%s) display=%j', (inputs, hasCoarse, display) => {
       const d = render(inputs, { hasTilt: true, hasCoarse });
       expect(d.get('r-tj').style.display).toBe(display);
@@ -71,7 +73,7 @@ const SPEECH = /^[^<]*<span class="inline-icon" data-icon="achievement:bubble"><
 
 describe('Settings reaction hint (#929)', () => {
   const caps = { hasTilt: true, hasCoarse: true };
-  it.each([
+  it.each<[InputDevice[], RegExp]>([
     [['mouse'], /rechte|Maus/i], [['wasd'], /Q/], [['arrows'], /\./], [['gamepad'], /Y/], [['touch'], SPEECH], [['tilt'], SPEECH],
   ])('%j names its real trigger', (inputs, trigger) => {
     const d = render(inputs, caps);
@@ -82,12 +84,12 @@ describe('Settings reaction hint (#929)', () => {
   it('is hidden in purist mode', () => {
     // The double starts hidden, so first prove the row shows without purist, then flip purist on the same DOM.
     const d = dom();
-    const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
-    const ctx = {
+    const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false };
+    const ctx = fakePorts<SettingsPorts>({
       ...caps, hasFine: true, session,
       query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: {}, profileActions: {}, router: { show() {} },
-    } as unknown as UiContext;
+    });
     const screen = mountSettings(d.root, ctx);
     screen.render();
     expect(d.get('r-react-hint').hidden).toBe(false);
@@ -97,12 +99,12 @@ describe('Settings reaction hint (#929)', () => {
   });
   it('hides and returns when Purist is toggled on the open screen', () => {
     const d = dom();
-    const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false };
-    const ctx = {
+    const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false };
+    const ctx = fakePorts<SettingsPorts>({
       ...caps, hasFine: true, session,
       query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
-    } as unknown as UiContext;
+    });
     const screen = mountSettings(d.root, ctx);
     screen.render();
     const toggle = () => (d.get('c-purist').children as unknown as { click(): void }[])[0].click();
@@ -126,10 +128,10 @@ describe('Settings reaction hint (#929)', () => {
 describe('paused participant input rows', () => {
   function paused(mode: '2p' | 'tournament', origin: 'pause' | 'screen' = 'pause') {
     const d = dom();
-    const cur = { a: { name: 'Tournament A', device: 'wasd' }, b: { name: 'Tournament B', device: 'arrows' } };
-    const secondProfile = { id: 'p2' };
+    const cur = { a: { name: 'Tournament A', device: 'wasd' as const }, b: { name: 'Tournament B', device: 'arrows' as const } };
+    const secondProfile = fakePorts<Profile>({ id: 'p2' });
     const setInputs = vi.fn(), saveSettings = vi.fn();
-    const ctx = { hasFine: true, hasCoarse: true, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
+    const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: true, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
       session: { bindings: DEFAULT_BINDINGS, mode, devs: ['wasd', 'arrows'], playerNames: ['Guest A', 'Guest B'], coopProf: [null, 'p2'],
         tour: { cur }, profile: { id: 'unrelated' }, fx: {}, tiltSensitivity: 5 },
       query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
@@ -137,7 +139,7 @@ describe('paused participant input rows', () => {
         profileAt: (side: number) => side === 1 ? secondProfile : null },
       actions: { saveSettings }, profileActions: { setInputs },
       router: { show: () => { d.get('m-settings').hidden = false; } },
-    } as unknown as UiContext;
+    });
     const screen = mountSettings(d.root, ctx);
     screen.show({ kind: origin, screen: 'm-step2', mode, profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
     const buttons = (side: number) => d.get(`c-settings-dev${side + 1}`).children as { textContent: string; disabled: boolean; click(): void }[];
@@ -180,12 +182,12 @@ describe('boolean settings rows are switches', () => {
   function mount() {
     const d = dom();
     const setPurist = vi.fn(), saveSettings = vi.fn();
-    const ctx = {
+    const ctx = fakePorts<SettingsPorts>({
       hasFine: true, hasCoarse: true, hasTilt: false,
-      session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false,  },
+      session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false,  },
       query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
       actions: { setPurist, saveSettings }, profileActions: {}, router: { show() {} },
-    } as unknown as UiContext;
+    });
     mountSettings(d.root, ctx).render();
     return { d, setPurist, saveSettings, session: ctx.session };
   }
@@ -227,11 +229,11 @@ describe('settings tabs (#1101)', () => {
 
   it('opens a paused two-human match on the Input tab with the per-player devices', () => {
     const d = dom();
-    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+    const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
       session: { bindings: DEFAULT_BINDINGS, mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
       query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
         matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
-      actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
+      actions: {}, profileActions: {}, router: { show() {} } });
     mountSettings(d.root, ctx).show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
     expect(shown(d)).toEqual(['s-input']);
     expect(d.get('settings-player-inputs').hidden).toBe(false);
@@ -239,11 +241,11 @@ describe('settings tabs (#1101)', () => {
 
   it('focuses the selected tab when opened, not the first one', () => {
     const d = dom();
-    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+    const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
       session: { bindings: DEFAULT_BINDINGS, mode: '2p', devs: ['wasd', 'arrows'], playerNames: ['A', 'B'], coopProf: [null, null], tour: { cur: null }, profile: null, fx: {}, tiltSensitivity: 5 },
       query: { features: { gimmicks: true }, twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
         matchOverview: { participants: [{ name: 'A' }, { name: 'B' }] }, profileAt: () => null },
-      actions: {}, profileActions: {}, router: { show() {} } } as unknown as UiContext;
+      actions: {}, profileActions: {}, router: { show() {} } });
     const screen = mountSettings(d.root, ctx);
     screen.show({ kind: 'pause', mode: '2p', profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
     expect(d.focused.at(-1)).toBe('settings-tab-input');
@@ -286,10 +288,10 @@ describe('Display grouping (#1625)', () => {
     const d = dom(), saveSettings = vi.fn();
     const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false };
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, fx, profile: null, purist };
-    const ctx = { hasFine: true, hasCoarse: false, hasTilt: false, session,
+    const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, session,
       query: { get features() { return { gimmicks: !session.purist }; }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: { saveSettings }, profileActions: {}, router: { show() {} },
-    } as unknown as UiContext;
+    });
     const screen = mountSettings(d.root, ctx); screen.render();
     const buttons = (id: string) => d.get(id).children as { className: string; textContent: string; disabled: boolean; click(): void; getAttribute(k: string): string | null }[];
     return { d, session, fx, screen, buttons, saveSettings };

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
-import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -16,12 +17,12 @@ function mount(opts: { signedIn: boolean; incoming?: number; online?: number; fr
   const d = dom();
   const friends = { incoming: () => opts.incoming ?? 0, online: () => opts.online ?? 0, poll: vi.fn() };
   const openFriends = vi.fn();
-  const ctx = {
+  const ctx = fakePorts<MainMenuPorts>({
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
     cloud: { account: { ready: true, view: { enabled: true, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() }, ...(opts.friends === false ? {} : { friends }) },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
     actions: { openFriends }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
-  } as unknown as UiContext;
+  });
   mountMainMenu(d.root, ctx).render();
   return { d, friends, openFriends };
 }

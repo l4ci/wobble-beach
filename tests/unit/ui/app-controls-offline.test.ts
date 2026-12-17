@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountAppControls } from '../../../src/ui/components/app-controls';
-import type { UiContext } from '../../../src/ui/context';
 import type { EconomyPorts } from '../../../src/ui/contracts/economy';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+
+type AppControlsCtx = Parameters<typeof mountAppControls>[1];
 
 vi.mock('../../../src/ui/components/help-tip', () => ({ mountChipTip: () => ({ refresh() {}, close() {} }), dismissHelpTip() {} }));
 
@@ -19,7 +21,7 @@ function mount(economy: EconomyPorts) {
   stubDocument({ addEventListener() {}, getElementById: (id: string) => nodes[id] });
   vi.stubGlobal('ResizeObserver', class { observe() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} });
-  const ctx = { actions: { showSettings() {} }, session: { profile: { id: 'p1' } }, query: { online: { reach: 'ok' } }, cloud: { economy } } as unknown as UiContext;
+  const ctx = fakePorts<AppControlsCtx>({ actions: { showSettings() {} }, session: { profile: { id: 'p1' } }, query: { online: { reach: 'ok' } }, cloud: { economy } });
   const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);
   return { shown: () => { controls.update({ visible: true }); return !nodes['offline-indicator']!.hidden; } };
 }

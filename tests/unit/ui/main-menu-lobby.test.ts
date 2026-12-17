@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
-import type { UiContext } from '../../../src/ui/context';
 import type { QuestState } from '../../../src/config/quests';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { CAREER_LENGTH } from '../../../src/data/career';
 import { careerState } from '../../../src/profile/career';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
@@ -15,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 function dom() {
   return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
-function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiContext['quests'], quickButtons = false) {
+function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: MainMenuPorts['quests'], quickButtons = false) {
   const d = dom();
   let quickWrites = 0;
   if (quickButtons) {
@@ -32,9 +33,9 @@ function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: UiC
   }
   const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const modeSelect = { render: vi.fn(), returnFocus: vi.fn() };
-  const ctx = { admin: undefined, router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
+  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
-    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   const handle = mountMainMenu(d.root, ctx);
   return { d, ctx, handle, showQuests, openWardrobe, modeSelect, quickWrites: () => quickWrites };
 }
@@ -88,7 +89,7 @@ describe('1126 Lobby home', () => {
   });
   it('shows the version above the logo, copied from the page-level label (#1232)', () => {
     const d = dom(); d.get('version').textContent = 'v9.9.9';
-    mountMainMenu(d.root, { session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext);
+    mountMainMenu(d.root, fakePorts<MainMenuPorts>({ session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
     expect(d.get('m-version').textContent).toBe('v9.9.9');
     expect(d.html().indexOf('id="m-version"')).toBeLessThan(d.html().indexOf('class="logo'));
   });

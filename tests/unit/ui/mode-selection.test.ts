@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountModeSelect } from '../../../src/ui/screens/mode-select';
-import type { UiContext } from '../../../src/ui/context';
 import { COLORS } from '../../../src/data/colors';
 import { recordingCanvas } from '../fx/recording-canvas';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { ModeSelectPorts } from '../../../src/ui/screens/mode-select';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
@@ -28,13 +29,13 @@ function setup() {
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };
   stubDocument({ getElementById: (id: string) => id === 'm-sub' ? el : get(id), createElement: () => card, documentElement: {} });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => COLORS[name === '--p' ? 'Gold' : 'Gelb'][0] }));
-  const session = { purist: false, mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
+  const session = { purist: false, mode: 'bot' as const, profile: null, tour: { players: [] as { name: string }[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
-  const ctx = { session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show }, deviceEnv: () => env, query: { online: {} },
+  const ctx = fakePorts<ModeSelectPorts>({ session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show }, deviceEnv: () => env, query: { online: {} },
     screens: { matchSetup: { render, prepare: vi.fn() }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
-  } as unknown as UiContext;
+  });
   const screen = mountModeSelect({ querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);
   return { screen, cards, session, applyModeDefaults, saveSettings, show, env, addPlayer, syncProfiles };
 }

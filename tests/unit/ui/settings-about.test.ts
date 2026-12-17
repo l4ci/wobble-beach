@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
-import type { UiContext } from '../../../src/ui/context';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -20,9 +21,8 @@ function setup(allowed: boolean, from: object = { kind: 'screen', screen: 'm-ste
   vi.stubGlobal('navigator', {});
   get('version').textContent = 'v1.2.3';
   const open = vi.fn(), openCredits = vi.fn();
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
-    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, cloud: { admin: { view: { allowed }, open } },
-    screens: { matchSetup: { render() {} } } } as unknown as UiContext;
+  const ctx = fakePorts<SettingsPorts>({ router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
+    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, cloud: { admin: { view: { allowed }, open } } });
   const settings = mountSettings(root, ctx);
   settings.show(from as never);
   return { get, open, openCredits };

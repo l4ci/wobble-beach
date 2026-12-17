@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { toast } from '../../../src/ui/components/toast';
-import type { UiContext } from '../../../src/ui/context';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
@@ -14,7 +15,7 @@ function dom() {
 }
 function context(profile: object | null, inventory = true) {
   const openInventory = vi.fn();
-  const ctx = { admin: undefined, router: { show: vi.fn() }, session: { profile, stats: {} }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, session: { profile, stats: {} }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   return { ctx, openInventory };
 }
 

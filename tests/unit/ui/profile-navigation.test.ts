@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
-import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { ProfilePorts } from '../../../src/ui/screens/profile';
+import type { StatsPorts } from '../../../src/ui/screens/stats';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
@@ -20,17 +22,17 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
   return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
 }
 
-function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext['statsPreview']; openLeaderboard?: () => void } = {}) {
+function setup(opts: { purist?: boolean; account?: boolean; preview?: StatsPorts['statsPreview']; openLeaderboard?: () => void } = {}) {
   const { get, document } = fakeDom({ hidden: true, extend: () => ({ add() {} }), absent: [/^pf-reset/, 'pf-color', 'pf-board-hintrow', 'pf-board-hint'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
-  const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE', inventory: [] as string[] };
+  const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[] };
   // Like the router: the shown card is visible, the other cards are hidden.
   const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
   const homeReturn = { to: vi.fn(), title: vi.fn() };
-  const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
+  const ctx = fakePorts<ProfilePorts & StatsPorts>({ session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     statsPreview: opts.preview,
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show }, home: homeReturn,
     recentUnlocks: { ids: () => ['wins'] },
@@ -40,9 +42,9 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
       leaderboard: { view: () => ({ status: 'off', reply: null }), refresh: vi.fn(async () => {}) },
       friends: { view: () => ({ status: 'off', reply: null, pending: [] }) }, referrals: { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}) },
     } : null,
-    actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
-  } as unknown as UiContext;
+  });
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(document.createElement() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();

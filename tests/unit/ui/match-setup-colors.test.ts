@@ -7,9 +7,10 @@ import { applyColors, newGame, twoHumans } from '../../../src/game/session';
 import { applySettings, collectSettings } from '../../../src/game/settings-store';
 import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
-import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { ElementFake, elementDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -37,16 +38,16 @@ describe('match setup: saved colors after bot vs bot', () => {
       expect(newGame(app, { rng, profileOf: () => null })).toBe(true);
       saveSettings();
     });
-    const ctx = {
+    const ctx = fakePorts<MatchSetupPorts>({
       session: s, hasFine: true, hasCoarse: false, hasTilt: false,
-      deviceEnv: () => ({ gamepads: 0 }),
+      deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
       query: {
         twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false,
         profileAt: () => null, inputSelection: () => ['wasd'],
         botName: (i: number) => `BOT ${i + 1}`, blobColor: (i: number) => s.match.blobs[i].color,
       },
       actions: { applyCoopProfiles() {}, applyColors: (reroll: boolean) => applyColors(app, reroll, rng), saveSettings, startMatch },
-    } as unknown as UiContext;
+    });
     const screen = mountMatchSetup(dom.root, ctx);
     screen.render();
     // Choose both colors through the real local-slot chips and their onColor handlers.
@@ -81,11 +82,11 @@ describe('match setup: color pool of the local rows', () => {
     const dom = elementDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
     s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
     s.playerColor = 'Rot'; s.botColorChoice = 'random';
-    const ctx = {
-      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+    const ctx = fakePorts<MatchSetupPorts>({
+      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
       query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['wasd'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
       actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
-    } as unknown as UiContext;
+    });
     mountMatchSetup(dom.root, ctx).render();
     return dom;
   }

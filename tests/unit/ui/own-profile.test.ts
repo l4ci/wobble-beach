@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
-import type { UiContext } from '../../../src/ui/context';
 import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
 import { fakeDom } from './fake-dom';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
+import { fakePorts } from './fake-ports';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/profile-card', () => ({ ownCardModel: vi.fn(() => ({})), profileCard: vi.fn(() => '<section></section>') }));
@@ -20,11 +21,11 @@ describe('home profile pill (#2325 T4)', () => {
   it('pill opens the own profile card', () => {
     const d = dom();
     const actions = { showOwnProfile: vi.fn(), showProfile: vi.fn(), showSettings: vi.fn() };
-    const ctx = {
+    const ctx = fakePorts<OwnProfilePorts & MainMenuPorts>({
       cloud: null, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
       query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
       actions, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
-    } as unknown as UiContext;
+    });
     mountMainMenu(d.root, ctx).render();
     d.get('m-profile1').click();
     expect(actions.showOwnProfile).toHaveBeenCalledTimes(1);

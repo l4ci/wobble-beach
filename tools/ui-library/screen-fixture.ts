@@ -181,13 +181,15 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       return p && st ? claimAchievement(st, id, ownedCounts(p.inventory)) : 0;
     },
   });
-  const handle = (name: string) => new Proxy({}, {
+  const handle = <T extends object>(name: string): T => new Proxy({} as T, {
     get: (_target, key) => typeof key === 'symbol' || key === 'then' ? undefined : (..._args: unknown[]) => { emit(`screens.${name}.${key}`); return undefined; },
   });
   // The Settings fixture's `screens` is a throwing Proxy (its get trap ignores assigned keys); replace it with the stub handles.
-  const screens: Record<string, unknown> = {};
-  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) screens[name] = handle(name);
-  (ctx as { screens: UiContext['screens'] }).screens = screens as unknown as UiContext['screens'];
+  const screens: UiContext['screens'] = {
+    onboarding: handle('onboarding'), mainMenu: handle('mainMenu'), matchSetup: handle('matchSetup'), tournamentSetup: handle('tournamentSetup'),
+    gameOver: handle('gameOver'), modeSelect: handle('modeSelect'), onlineLobby: handle('onlineLobby'), onlineStatus: handle('onlineStatus'),
+  };
+  (ctx as Mutable<UiContext>).screens = screens;
   if (options.phone) {
     Object.assign(ctx, { hasFine: false, hasCoarse: true });
     ctx.deviceEnv = () => ({ coarseOnly: true, shortSide: 390, gamepads: 0 });
