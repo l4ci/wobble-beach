@@ -8,7 +8,6 @@ export interface ScreenRegistry {
   readonly mainMenu: ScreenHandle;
   readonly matchSetup: PreparedScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
-  readonly gameOver: ScreenHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
   readonly onlineStatus: OnlineStatusHandle;

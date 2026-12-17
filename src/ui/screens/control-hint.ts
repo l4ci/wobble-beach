@@ -5,6 +5,7 @@ import type { Bindings, KeyBindings } from '../../config/bindings';
 import { buttonLabel, keyLabel } from '../../config/binding-labels';
 import { DEFAULT_BINDINGS } from '../../config/bindings';
 import { applyI18n } from '../i18n-dom';
+import { esc } from '../dom';
 import { insertBefore } from './types';
 
 /** Keep translations on text spans so language changes preserve the decorative drawing. */
@@ -12,10 +13,9 @@ const deviceKey = (device: Device, key: TextKey, title?: TextKey): string =>
   `<div class="key"${title ? ` data-i18n-title="${title}"` : ''}>${deviceLabel(device, '')}<span data-i18n="${key}"></span></div>`;
 
 
-const escapeHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** One keycap of a bound key (#838); Space keeps its translated span, so the default legend is unchanged. */
 const keycap = (code: string | null): string => code === null ? ''
-  : code === 'Space' ? '<div class="key" data-i18n="menu.ctrl.space"></div>' : `<div class="key">${escapeHtml(keyLabel(code))}</div>`;
+  : code === 'Space' ? '<div class="key" data-i18n="menu.ctrl.space"></div>' : `<div class="key">${esc(keyLabel(code))}</div>`;
 const setLegend = (k: Readonly<KeyBindings>): KeyLegend => ({ left: keycap(k.left) + keycap(k.right), right: keycap(k.jump) + keycap(k.jump2) });
 
 const MOUSE_HOLD = deviceKey('mouse', 'menu.ctrl.hold', 'menu.ctrl.holdLeftTitle');
@@ -42,7 +42,7 @@ export function keyLegend(device: Device | null, bindings: Readonly<Bindings>): 
 /** Pad jump box: the bound jump button and, if set, the second one. */
 export function padJumpLegend(b: Readonly<Bindings>): string {
   return `<div class="key">${deviceLabel('gamepad', buttonLabel(b.pad.jump ?? 0))}</div>`
-    + (b.pad.jump2 === null ? '' : `<div class="key">${escapeHtml(buttonLabel(b.pad.jump2))}</div>`);
+    + (b.pad.jump2 === null ? '' : `<div class="key">${esc(buttonLabel(b.pad.jump2))}</div>`);
 }
 
 const html = (b: Readonly<Bindings>): string => {

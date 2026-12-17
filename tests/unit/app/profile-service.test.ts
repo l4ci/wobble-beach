@@ -15,7 +15,7 @@ import * as features from '../../../src/profile/features';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { setLang, t } from '../../../src/i18n';
-import { cardHtml } from '../../../src/ui/screens/game-over';
+import { cardHtml } from '../../../src/ui/components/award-presenter';
 import { levelFor, levelRewards, levelSegments } from '../../../src/profile/economy';
 
 /** Level-up gold a settlement pays on top of the match award: a profile without `rewardLevel` starts at level 1. */

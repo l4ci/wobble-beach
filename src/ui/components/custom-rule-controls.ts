@@ -2,7 +2,7 @@ import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
 import { chips, type ChipOption } from './chips';
-import { ruleLabel } from './rule-icons';
+import { ruleLabel, setsChoices } from './rule-icons';
 import { modifierKeys } from '../text-keys';
 import { icon } from './icon';
 import { registry as marks } from '../../render/icons/mark-registry';
@@ -132,7 +132,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
     dropdown($(prefix + key), options, value, v => { pick(v); onChange(); }, { labelledBy: `l-${prefix}${key}`, disabled: locked, preservePosition: true });
   };
   ruleDropdown('speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), rules.speed, v => rules.speed = v);
-  ruleDropdown('sets', labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), rules.sets, v => rules.sets = v);
+  ruleDropdown('sets', labeled(CC.sets, setsChoices().map(o => o.label)), rules.sets, v => rules.sets = v);
   // Golden point (#1694) decides a set by one point: points and lead do not apply; their stored values stay.
   if (rules.golden) {
     dropdown($(prefix + 'points'), [{ value: rules.points, label: t('menu.setup.notUsed') }], rules.points, () => {}, { labelledBy: `l-${prefix}points`, disabled: true });

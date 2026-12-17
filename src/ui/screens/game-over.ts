@@ -7,7 +7,6 @@ import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { createAwardPresenter } from '../components/award-presenter';
-export { awardCards, barKeyframes, cardHtml, jumpOffset } from '../components/award-presenter';
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
 
