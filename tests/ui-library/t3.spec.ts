@@ -707,7 +707,7 @@ for (const viewport of ['390x844', '768x1024', '1280x800']) {
     });
     expect(hit).toBe(id);
     await target.click({ position: { x: 1, y: 1 } });
-    await expect(page.locator('#events')).toContainText(`profile.preview: "${id}"`);
+    await expect(page.locator('#events')).toContainText(`profile.preview: ["${id}"]`);
   });
 
   test(`wardrobe sizing: item and colour tile grids at ${viewport}`, async ({ page }) => {
