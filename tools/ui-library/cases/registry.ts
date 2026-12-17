@@ -6,8 +6,9 @@ import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, DEVICES, HAIR_TINTS, ITEMS } fr
 
 /**
  * Registry selectors enumerate the LIVE registries, one specimen per member, never one component per
- * combination. Expectations come from the committed snapshot in obligations.ts, so a member that is added to
- * (or dropped from) the registry makes the matching state fail here and in t3-contract.test.ts.
+ * combination. Expectations are read from the same live registries (obligations.ts, #1986), so there is no list to
+ * update: the check proves that every current member renders one specimen, and a member added to (or dropped from)
+ * a registry changes the expected states here and in t3-contract.test.ts by itself.
  */
 const NOTE = 'Rendered from the live registry; each member carries data-registry-member.';
 const member = (state: string): StateExpectation => ({ state, selector: `[data-registry-member="${state}"]` });
