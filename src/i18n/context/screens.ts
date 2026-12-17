@@ -609,7 +609,7 @@ export const ctxScreens = {
   'screens.shop.setItems': 'Accessible name of the list of a set\'s parts (each with its single price) in the shop buy bar. Max ~20 characters.',
   'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
-  "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
+  "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase, shown only until the profile has bought an item. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
   'screens.shop.buy': 'Buy button on a shop card. Verb, max ~12 characters.',
   'rarity.pebble': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
   'rarity.shell': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
