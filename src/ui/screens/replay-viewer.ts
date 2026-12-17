@@ -27,7 +27,6 @@ const HTML = `<section id="m-replay-viewer" class="${CONTROL_BAR_HOST}" hidden a
   })}
   <button id="replay-show" class="btn" hidden aria-keyshortcuts="H" data-i18n-aria-label="screens.replayViewer.showControls">${icon('achievement:film', achievementIcons)}</button>
 </section>`;
-export { replayTime };
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ReplayViewerPorts {
   actions: Pick<UiActions, 'openReplays'>;

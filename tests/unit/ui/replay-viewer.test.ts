@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mountReplayViewer, replayTime } from '../../../src/ui/screens/replay-viewer';
+import { mountReplayViewer } from '../../../src/ui/screens/replay-viewer';
+import { formatTicks as replayTime } from '../../../src/config/display-format';
 import type { UiContext } from '../../../src/ui/context';
 import type { ReplayViewerUi } from '../../../src/ui/contracts/replay';
 import { backStep } from '../../../src/ui/menu-nav';
