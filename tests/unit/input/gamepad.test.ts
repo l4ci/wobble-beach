@@ -370,7 +370,7 @@ describe('pad side claim (#2571)', () => {
   function idPad(index: number, id: string, pressed: number[] = [], mapping = 'standard'): IdPad {
     return { ...pad(index, 0, pressed), id, mapping };
   }
-  function claimSetup(opts: { mode?: string; devs?: [string, string]; two?: boolean; menu?: boolean } = {}) {
+  function claimSetup(opts: { mode?: string; devs?: [string, string]; two?: boolean; menu?: boolean; saved?: [string, string] } = {}) {
     let pads: (IdPad | null)[] = [];
     const mode = opts.mode ?? '2p';
     const host = {
@@ -378,6 +378,7 @@ describe('pad side claim (#2571)', () => {
       menuOpen: () => opts.menu ?? true,
       phase: () => 'menu',
       mode: () => mode,
+      padClaims: () => opts.saved,
       pauseGame: vi.fn(), menuAction: vi.fn(), padPress: vi.fn(),
       bindings: () => cloneBindings(DEFAULT_BINDINGS),
     } as unknown as InputHost;
@@ -461,6 +462,40 @@ describe('pad side claim (#2571)', () => {
     press(t, one, 0);
     expect(onPad).not.toHaveBeenCalled();
     expect(t.g.state().claimNeeded).toBe(false);
+  });
+  it('a saved claim gives each pad its stored side by model name, whatever the connection order', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad B'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad A', 'Pad B'] });
+    expect(ownerOf(t, 0, pads)).toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+  });
+  it.each([
+    ['two pads of the same model', [idPad(0, 'Pad A'), idPad(1, 'Pad A')], ['Pad A', 'Pad A']],
+    ['a stored model not connected', [idPad(0, 'Pad A'), idPad(1, 'Pad C')], ['Pad A', 'Pad B']],
+    ['two connected pads of one stored model', [idPad(0, 'Pad A'), idPad(1, 'Pad A'), idPad(2, 'Pad B')], ['Pad A', 'Pad B']],
+  ])('with %s the saved claim does not apply and the claim step shows', (_name, pads, saved) => {
+    const t = claimSetup({ saved: saved as [string, string], menu: false });
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(true);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+  });
+  it('a session claim wins over the saved claim, also for two pads of the same model', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'] });
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(pads);
+    t.g.assign(0, 1);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad B', 'Pad A'] });
+    const same = claimSetup();
+    const twins = [idPad(0, 'Pad A'), idPad(1, 'Pad A')];
+    same.set(twins);
+    same.g.assign(1, 0);
+    const host = same.host as unknown as { menuOpen: () => boolean };
+    host.menuOpen = () => false;
+    expect(same.g.state().claimNeeded).toBe(false);
+    expect(ownerOf(same, 0, twins)).toBe(1);
+    expect(ownerOf(same, 1, twins)).toBe(0);
   });
   it.each([
     ['one human', { mode: 'bot', two: false, devs: ['gamepad', 'gamepad'] as [string, string] }],

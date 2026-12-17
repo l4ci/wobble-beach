@@ -108,10 +108,17 @@ export function createGamepad(
     }
     return fresh;
   }
-  /** The two pads a claim pins to the sides, or null when no claim holds: the session claim needs both of its pads live. */
+  /**
+   * The two pads a claim pins to the sides, or null when no claim holds. The session claim needs both of its pads live.
+   * The saved claim needs two different model names, each on exactly one live pad.
+   */
   function pinned(live: Map<number, Gamepad>): [number, number] | null {
     const [a, b] = claimed;
-    return a !== null && b !== null && live.has(a) && live.has(b) ? [a, b] : null;
+    if (a !== null && b !== null && live.has(a) && live.has(b)) return [a, b];
+    const saved = host.padClaims?.();
+    if (!saved || saved[0] === saved[1]) return null;
+    const [left, right] = saved.map(id => [...live.values()].filter(p => p.id === id));
+    return left.length === 1 && right.length === 1 ? [left[0].index, right[0].index] : null;
   }
   /** Sides steered by a pad in the assignment (overlay off): two entries when both humans play on pads. */
   function padSides(): number[] { return [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad')); }

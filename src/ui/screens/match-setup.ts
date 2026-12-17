@@ -95,7 +95,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
 
   /**
    * Pad side claim (#2571): it starts on its own while a claim is needed; B ends it until the next entry or a click on
-   * its control. `claiming` turns false when the claim ends, also silently once the setup is gone.
+   * its control. `claiming` turns false when the claim ends, also silently once the setup is gone. A claim is saved by
+   * model name with the setup's other choices; two pads of one model keep the saved claim, which could never apply to them.
    */
   let claiming = false, claimDeclined = false, stopClaim: () => void = () => {};
   const claimShown = (): boolean => padClaimShown({ mode: s.mode, paused: ctx.query.menuMode === 'pause', devices: s.devs, gamepads: ctx.deviceEnv().gamepads });
@@ -103,7 +104,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
   function startClaim(): void {
     endClaim();
     claiming = true;
-    stopClaim = ctx.padClaim.claim(0, () => { claiming = false; renderStep2(); }, () => { claiming = false; claimDeclined = true; renderStep2(); },
+    stopClaim = ctx.padClaim.claim(0, ([left, right]) => {
+      claiming = false;
+      if (left && right && left !== right) { s.padClaims = [left, right]; saveAndRender(); } else renderStep2();
+    }, () => { claiming = false; claimDeclined = true; renderStep2(); },
       () => { if (claiming && (el.hidden || ctx.query.phase !== 'menu')) claiming = false; return claiming; });
   }
   /** Entry step before the first render (#2217): the only session writes outside the control handlers. */

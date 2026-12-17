@@ -56,6 +56,7 @@ export function buildInput(h: InputInputs): InputGroup {
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,
     bindings: () => S.bindings,
+    padClaims: () => S.padClaims,
     canvas: canvas(),
     menuOpen: menu.menuOpen,
     tourHidden: () => !menu.tourOpen(),

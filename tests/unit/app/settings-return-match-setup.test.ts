@@ -56,7 +56,7 @@ function fixture() {
   s.coopProf = [B.id, A.id];
 
   const ctx = fakePorts<MatchSetupPorts>({
-    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
+    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
     query: {
       twoHumans: () => G.twoHumans(app), menuMode: 'start', phase: 'menu', tiltDenied: false,
       profileAt: (i: number) => ps.profileAt(i), profileById: (id: string) => ps.profileById(id),

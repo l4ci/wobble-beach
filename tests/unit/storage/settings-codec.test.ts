@@ -43,6 +43,17 @@ describe('decodeSettings', () => {
     expect(decodeSettings(encodeSettings({ ...D, lang: 'en' }), D).lang).toBe('en');
     expect(decodeSettings(encodeSettings({ ...D, lang: 'es' }), D).lang).toBe('es');
   });
+  it('padClaims (#2571): absent until the first claim, old saves keep their bytes, junk decodes to absent, a claim round-trips', () => {
+    const claims = ['Pad A', 'Pad B'] as [string, string];
+    expect(decodeSettings(encodeSettings({ ...D, padClaims: claims }), D).padClaims, "expected padClaims to equal ['Pad A', 'Pad B']").toEqual(['Pad A', 'Pad B']);
+    expect(D.padClaims).toBeUndefined();
+    expect(encodeSettings(D)).not.toContain('padClaims');
+    const old = JSON.stringify({ ...JSON.parse(encodeSettings(D)) });
+    expect(encodeSettings(decodeSettings(old, D))).toBe(old);
+    for (const junk of ['Pad A', ['Pad A'], ['Pad A', 'Pad B', 'Pad C'], ['Pad A', 3], [null, 'Pad B'], ['', 'Pad B'], { 0: 'Pad A', 1: 'Pad B' }, null, ['x'.repeat(257), 'Pad B']]) {
+      expect(dec({ padClaims: junk }).padClaims, JSON.stringify(junk)).toBeUndefined();
+    }
+  });
   it('viewZoom (#1559): absent = Default, old saves keep their bytes, out-of-range values clamp to 0.5..1, junk falls back, a factor round-trips', () => {
     expect(D.viewZoom).toBeUndefined();
     expect(encodeSettings(D)).not.toContain('viewZoom');

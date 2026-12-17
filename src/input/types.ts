@@ -46,6 +46,8 @@ export interface InputHost {
   tiltSensitivity(): number;
   /** Rebound controls (#838); read live on every key event and pad poll. */
   bindings(): Readonly<Bindings>;
+  /** Saved pad side claim (#2571): the pad model name per side; absent until the first claim. */
+  padClaims?(): readonly [string, string] | undefined;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
