@@ -4,10 +4,11 @@ import { controls } from './controls';
 import { menu } from './menu';
 import { screens } from './screens';
 import { profileCases } from './profile';
+import { wardrobeCases } from './wardrobe';
 import { chrome } from './chrome';
 import type { LibraryCase } from '../types';
 
-const owners = [...controls, ...menu, ...screens, ...profileCases, ...chrome];
+const owners = [...controls, ...menu, ...screens, ...profileCases, ...wardrobeCases, ...chrome];
 export const catalogCases: LibraryCase[] = INTERACTION_CONTROLS.map(([name, ownerId, selector]) => {
   const owner = owners.find(item => item.id === ownerId)!;
   const target = `[data-interaction-control="${name}"]`;

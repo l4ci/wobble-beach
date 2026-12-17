@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
-import { ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from '../../tools/ui-library/cases/profile.decl';
+import { ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from '../../tools/ui-library/cases/wardrobe.decl';
 
 // #1683: one selected-item bar for showcase and category. Every state of the item-bar case verifies in its own frame, and (AC-1) the
 // two bars of one content type have the same height, the same order of elements and the same type and colours.
