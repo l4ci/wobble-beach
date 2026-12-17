@@ -161,7 +161,6 @@ async function profile(page: Page, name: string, played = false): Promise<void> 
       localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), games: 1, losses: 1 }));
     });
     await page.reload();
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   }
   await dismissFullscreenOffer(page);
 }
@@ -187,7 +186,8 @@ async function editProfile(page: Page, timeout?: number): Promise<void> {
   await page.locator('#me-edit').click({ timeout });
 }
 async function account(page: Page): Promise<void> {
-  await dismissFullscreenOffer(page);
+  // The account card may already be open over the start menu, which is then hidden.
+  await dismissFullscreenOffer(page, { menuMayBeCovered: true });
   // After a load or reload the app restores the open card from history a few ms after the load event. Judge the state again on each attempt instead of once, so a card that appears between the check and the click is taken as it is.
   await expect(async () => {
     // A panel that was just closed stays in the DOM for its 200 ms close animation and still reads as visible (#1116).
@@ -411,7 +411,7 @@ test('2529 ten reloads with three open tabs keep every session and passive read 
 });
 /** Opens the profile on its Profile tab; the overlay may remember the Account tab. */
 async function openProfileTab(page: Page): Promise<void> {
-  await dismissFullscreenOffer(page);
+  await dismissFullscreenOffer(page, { menuMayBeCovered: true });   // the profile card may already be open over the menu
   await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);   // a closing panel still reads as visible (#1116)
   if (!(await page.locator('#pf-tab-settings').isVisible())) await editProfile(page);
   await page.locator('#pf-tab-settings').click();
@@ -679,7 +679,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
     await first.goto('/');
     await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
-    // The fullscreen offer opens with the start menu; before it shows, dismissFullscreenOffer reads 'inactive' and returns.
+    // The fullscreen offer opens with the start menu; account() accepts a covered menu, so wait for the menu here.
     await expect(first.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await account(first);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
