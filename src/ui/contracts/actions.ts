@@ -1,0 +1,104 @@
+import type { WardrobeOpenOptions } from './inventory';
+import type { InputSelection } from '../../profile/input-selection';
+import type { SettingsReturnTarget } from '../settings-return';
+import type { Lang } from '../../i18n';
+import type { Profile } from '../../config/types';
+import type { Bindings } from '../../config/bindings';
+import type { OnboardDraft } from '../screens/onboarding';
+import type { ProfileTab } from '../screens/profile';
+import type { ItemSlot } from '../../data/items';
+import type { OnlineActions } from './online';
+
+export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
+/** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
+export type LeaderboardFrom = 'profile' | 'play' | 'direct';
+
+/** Commands the screens trigger that still live in app.js (game flow, profile and settings views); profile operations: `ProfileActions`. */
+export interface UiActions {
+  /** Requests the tilt permission (iOS); call only from a click handler. */
+  requestTilt(): Promise<boolean>;
+  /** Sets the current holding angle as neutral, without changing permission or sensitivity. */
+  recalibrateTilt(): void;
+  saveSettings(): void;
+  /** Control bindings (#838): puts `b` into the session at once (input reads it live) and saves; false when the save failed. */
+  saveBindings(b: Bindings): Promise<boolean>;
+  applyColors(reroll: boolean): void;
+  applyCoopProfiles(): void;
+  applyModeDefaults(): void;
+  showProfile(from: ProfileFrom, tab?: ProfileTab): void;
+  /** The own profile card (#2325 T4), opened by the home profile pill. */
+  showOwnProfile(): void;
+  /** Quests as a card view; Close returns to `from` and focuses `opener`. */
+  showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
+  /** Stats/achievements as their own view; `from` decides where "Close" leads and which panes it offers (`StatsFrom`). */
+  showStats(from: 'menu' | 'pause' | 'card', tab: 'stats' | 'ach'): void;
+  showSettings(): void;
+  returnFromSettings(target: SettingsReturnTarget): void;
+  openCredits(): void;
+  /** News overlay on `id`, the newest entry when omitted. */
+  openNews(id?: string): void;
+  /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */
+  openLeaderboard(from: LeaderboardFrom): void;
+  /** The friends list (#2326) through its address; only a signed-in player reaches it. */
+  openFriends(): void;
+  openReplays(): void;
+  /** Opens the inventory; in purist mode back to the main menu. */
+  openInventory(): void;
+  openWardrobe(options?: WardrobeOpenOptions): void;
+  /** Inventory: move the camera onto the menu figure (`true`) or back (`false`). */
+  focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
+  /** Toggles purist mode: saves and redraws skins, profile button and main menu at once. */
+  setPurist(v: boolean): void;
+  /** Changes the language: saves the choice, applies at once to all screens, canvas texts and the page head. Returns true if the language really changed. */
+  setLanguage(lang: Lang): Promise<boolean>;
+  /** Buys an item for the active profile (deducts gold, saves profile and stats, toasts). */
+  buyItem(id: string): boolean | Promise<boolean>;
+  resumeGame(): void;
+  /** "KICK OFF!" / "RESUME": resume when paused, else start a new game. */
+  startMatch(): void;
+  /** Back to the main menu and reset the running match. */
+  toMainMenu(): void;
+  showTournament(): void;
+  applyProfileToPlayer1(): void;
+  /** Bumps a hidden-achievement counter on the active profile. */
+  secret(key: string): void;
+  newGame(): void;
+  /** Game over: new round with the same setup (tournament: back to the bracket). */
+  newRound(): void;
+  /** Game over: main menu. */
+  exitToMenu(): void;
+  /** Tournament overlay aborted: back to the start menu. */
+  leaveTournament(): void;
+  online: OnlineActions;
+}
+
+/** Profile operations (provided by app/profile-service.ts): change, create, switch, equip; they save and apply the follow-ups. */
+export interface ProfileActions {
+  /** Wardrobe Random tile (#577): equips Random for the ball or colour; while worn it rerolls the pick. */
+  equipRandom(kind: 'ball' | 'color'): void;
+  /** Changes a field of the active profile: saves and applies the follow-ups. */
+  setName(name: string): void;
+  setColor(color: Profile['color']): void;
+  setCountry(country: string): void;
+  setDevice(device: Profile['device']): void;
+  setInputs(selection: InputSelection, id?: string | null): void;
+  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
+  create(): Profile;
+  switchTo(id: string): void;
+  /** Removes the active profile; activates the first remaining one, or leaves no active profile. */
+  deleteActive(): Profile;
+  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
+  createFromDraft(draft: OnboardDraft): Profile;
+  /** Redraws the profile button (colour, name, flag, level badge); without level in purist mode. */
+  refreshButton(): void;
+  /** Achievements (#1406): pays every open tier of achievement `id` to the active profile, saves its stats and toasts; returns the gold paid (0: nothing open). */
+  claimAchievement(id: string, rewardTier?: number): number | Promise<number>;
+  /** Inventory: equip an owned item; the menu figure changes at once, the profile is saved. */
+  equip(id: string): void;
+  /** Inventory: show an item on trial on the menu figure (session only, never saved, no ownership needed). */
+  preview(id: string): void;
+  /** Inventory: discard the preview; the figure wears the saved skin again. */
+  clearPreview(): void;
+  /** Inventory: clear a slot (head shape falls back to the default). */
+  unequip(slot: ItemSlot): void;
+}

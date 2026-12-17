@@ -7,6 +7,8 @@ export interface ReferralView {
   readonly reply: ReferralsReply | null;
 }
 export interface ReferralUi {
+  /** `false`: this build offers no invitations, so the invite gate stays closed (UI-library cases without a referral service). Unset in the game. */
+  readonly offered?: false;
   view(): ReferralView;
   /** Reads the code, link and rows again (or joins the read in flight); never rejects. */
   refresh(): Promise<void>;

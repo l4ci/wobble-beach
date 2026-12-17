@@ -213,7 +213,7 @@ describe('2159 bot matches: screen', () => {
   }
   it('keeps the level filter across period switch and refresh, resets it on open', () => {
     const d = dom(), refresh = vi.fn(async () => {});
-    const ctx = { admin: { view: { allowed: true, stats: { ...base, bots: bots(DATA) }, status: 'ready', accounts: null, accountsStatus: 'idle' }, refresh, loadAccounts: vi.fn(async () => {}), open: vi.fn() }, router: { show: vi.fn() } } as unknown as UiContext;
+    const ctx = { cloud: { admin: { view: { allowed: true, stats: { ...base, bots: bots(DATA) }, status: 'ready', accounts: null, accountsStatus: 'idle' }, refresh, loadAccounts: vi.fn(async () => {}), open: vi.fn() } }, router: { show: vi.fn() } } as unknown as UiContext;
     const screen = mountAdmin(d.root, ctx, () => {});
     screen.show();
     d.get('admin-tab-statistics').fire('click');

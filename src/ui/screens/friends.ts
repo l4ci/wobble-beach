@@ -2,6 +2,8 @@ import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type HeadToHead, type P
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import type { ChallengesUi } from '../contracts/challenges';
+import type { AccountUi } from '../contracts/account';
+import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { playerRow } from '../components/player-row';
@@ -107,7 +109,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
 export interface FriendsPorts extends InviteGatePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  friends?: FriendsUi;
+  cloud?: { friends: FriendsUi; referrals: ReferralUi; account: Pick<AccountUi, 'view'> } | null;
   challenges?: ChallengesUi;
 }
 export type FriendsHandle = ScreenHandle & {
@@ -126,7 +128,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   const body = $('fr-body'), listEl = $('fr-list'), invitePane = $('fr-invite');
   const invite = mountReferralTab(invitePane, ctx, 'fr-ref');
   let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
-  const view = (): FriendsView => ctx.friends?.view() ?? { status: 'off', reply: null, pending: [] };
+  const view = (): FriendsView => ctx.cloud?.friends.view() ?? { status: 'off', reply: null, pending: [] };
   function render(): void {
     applyI18n(el);
     if (!el.hidden) setCardTitle(t('screens.title.friends'));
@@ -165,8 +167,8 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   }
   body.addEventListener('click', e => {
     const target = e.target as Element | null;
-    if (target?.closest('#fr-retry')) { void ctx.friends?.refresh(); return; }
-    const button = target?.closest<HTMLButtonElement>('button[data-act]'), friends = ctx.friends;
+    if (target?.closest('#fr-retry')) { void ctx.cloud?.friends.refresh(); return; }
+    const button = target?.closest<HTMLButtonElement>('button[data-act]'), friends = ctx.cloud?.friends;
     if (!button || button.disabled || !friends) return;
     const id = button.dataset.id ?? '';
     switch (button.dataset.act) {
@@ -182,11 +184,11 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     }
   });
   function open(): void {
-    if (!ctx.account?.view.session) { ctx.home.to('m-step1'); return; }
+    if (!ctx.cloud?.account.view.session) { ctx.home.to('m-step1'); return; }
     confirming = null;
     ctx.router.show(FRIENDS_DEF.id);
     render();
-    void ctx.friends?.refresh();
+    void ctx.cloud?.friends.refresh();
   }
   $('fr-back').addEventListener('click', () => { confirming = null; ctx.home.to('m-step1'); });
   render();

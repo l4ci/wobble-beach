@@ -52,10 +52,10 @@ export function referralRewardToast(unseen: number, open: () => void, show: () =
   return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), open, show };
 }
 
-export interface ReferralPorts { referrals?: ReferralUi }
+export interface ReferralPorts { cloud?: { referrals: ReferralUi } | null }
 /** What the invite gate reads; every host of the invite passes its full context. */
 export interface InviteGatePorts extends ReferralPorts {
-  account?: Pick<AccountUi, 'view'>;
+  cloud?: { referrals: ReferralUi; account: Pick<AccountUi, 'view'> } | null;
   session: Pick<SessionView, 'profile'>;
   query: Pick<SessionQuery, 'features'>;
 }
@@ -64,7 +64,7 @@ export interface InviteGatePorts extends ReferralPorts {
  * (off in Purist). The profile's invite tab, the own profile's button and the empty Friends tab (#2524) share it.
  */
 export const inviteOffered = (c: InviteGatePorts): boolean =>
-  !!c.referrals && !!c.account?.view.enabled && !!c.account.view.session && !!c.session.profile && c.query.features.progression;
+  c.cloud?.referrals.offered !== false && !!c.cloud?.account.view.enabled && !!c.cloud.account.view.session && !!c.session.profile && c.query.features.progression;
 export interface ReferralTabHandle {
   render(): void;
   /** The tab became visible: render and read the invitations again. */
@@ -79,10 +79,10 @@ export interface ReferralTabHandle {
 export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref'): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
-  const link = (): string | null => ctx.referrals?.view().reply?.link ?? null;
+  const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
   function render(): void {
     applyI18n(pane);
-    const view = ctx.referrals?.view() ?? { status: 'loading', reply: null };
+    const view = ctx.cloud?.referrals.view() ?? { status: 'loading', reply: null };
     const reply = view.reply;
     $(`${p}-link`).hidden = !reply;
     if (reply) {
@@ -91,7 +91,7 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
     }
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.referrals?.refresh(); }); }
+    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
   async function copy(url: string): Promise<boolean> {
@@ -114,10 +114,10 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
   });
   return {
     render,
-    activate() { render(); void ctx.referrals?.refresh(); },
+    activate() { render(); void ctx.cloud?.referrals.refresh(); },
     show() {
       render();
-      const referrals = ctx.referrals;
+      const referrals = ctx.cloud?.referrals;
       if (referrals) queueMicrotask(() => { void referrals.freshen(); });
     },
   };

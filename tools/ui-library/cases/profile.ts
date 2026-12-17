@@ -1,4 +1,5 @@
 import { thresholdFor } from '../../../src/profile/level';
+import { inertCloud } from '../cloud-fixture';
 import { decl, INVITE_ROW_STATES, ITEM_BAR_CONTENTS, ITEM_BAR_SHOWCASE_STATES, ITEM_BAR_WARDROBE_STATES } from './profile.decl';
 import type { ReferralRow } from '@wobble/shared/protocol';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
@@ -290,7 +291,7 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinPar
   const { live } = options;
   const screen = mountInventory(cardRoot(), { ...model.ctx,
     ...options.newUpTo ? { newUpTo: options.newUpTo } : {},
-    ...live ? { economy: economyPorts(model.ctx.session, { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } : {},
+    ...live ? { cloud: { ...(model.ctx.cloud ?? inertCloud()), economy: economyPorts(model.ctx.session, { shown: () => ({ gold: stats.gold, xp: stats.xp, pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } } : {},
     profileActions: { ...model.ctx.profileActions, equip(id) {
       const color = colorOfItem(id);
       if (color) { p.color = color; delete p.colorRandom; }
@@ -357,7 +358,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   }
   // #1346: the server owns this profile's economy; the screen only reads the mode and the server's gold.
   const gold = model.ctx.session.stats[model.ctx.session.profile!.id]?.gold ?? 0;
-  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, economy: economyPorts(model.ctx.session, { shown: () => ({ gold, xp: live.xp ?? options.xp ?? thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } : model.ctx);
+  const inventory = mountInventory(cardRoot(), live ? { ...model.ctx, cloud: { ...(model.ctx.cloud ?? inertCloud()), economy: economyPorts(model.ctx.session, { shown: () => ({ gold, xp: live.xp ?? options.xp ?? thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false }) } } : model.ctx);
   model.ctx.router.register(inventory.def, inventory.el);
   if (withHome) {
     model.ctx.actions.openInventory = () => inventory.show();
@@ -851,7 +852,7 @@ const itemBarCase: LibraryCase = {
     const economy = economyPorts(model.ctx.session, { mode: () => itemBar?.mode ?? 'local' });
     Object.assign(model.ctx.query, { itemSeasons: () => seasons, itemSeasonRemaining: () => 3 * 86400000 });
     const newest = new Set(featuredShop(seasons, BAR_NEW_RELEASE).newest?.items.map(i => i.id));
-    const inventory = mountInventory(cardRoot(), { ...model.ctx, economy, newUpTo: BAR_NEW_RELEASE });
+    const inventory = mountInventory(cardRoot(), { ...model.ctx, cloud: { ...(model.ctx.cloud ?? inertCloud()), economy }, newUpTo: BAR_NEW_RELEASE });
     model.ctx.router.register(inventory.def, inventory.el);
     itemBar = { inventory, owned: p.inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
       chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), showcaseTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };

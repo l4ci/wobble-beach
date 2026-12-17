@@ -2,6 +2,7 @@ import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import type { WeeklyEventPorts } from '../contracts/weekly-event';
+import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
@@ -67,7 +68,7 @@ export interface ModeSelectPorts {
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
-  account?: UiContext['account'];
+  cloud?: Pick<CloudPorts, 'account'> | null;
   deviceEnv: UiContext['deviceEnv'];
 }
 
@@ -100,10 +101,10 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
   // The card sits under the Online group's heading `#oc-title`, which names the group (and only the group, #1663).
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
-    view: () => ({ online: ctx.query.online, account: ctx.account ?? null }),
+    view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
     ranked: () => { returnFocus('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
-    signIn: () => { ctx.account?.open(); },
+    signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
     leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },
     retry: () => { ctx.actions.online.retryReach(); },

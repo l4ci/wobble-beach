@@ -50,7 +50,7 @@ function context(view: AccountView = guest, saves?: { view: AccountSaveView; act
   const open = vi.fn();
   const router = { show: vi.fn() };
   const account = { view, actions, open, ...(saves ? { saves: { view: saves.view, actions: { ...noActions, ...saves.actions } } } : {}) };
-  return { actions, open, router, ctx: { account, router, session: {}, actions: {} } as unknown as UiContext };
+  return { actions, open, router, ctx: { cloud: { account }, router, session: {}, actions: {} } as unknown as UiContext };
 }
 
 // One row per state: identity, form mode, status text, action.
@@ -144,7 +144,7 @@ describe('"Konto" tab render', () => {
     expect(d.get('account-tag-value').textContent).toBe('<Mia>#4821');
     expect(d.get('account-tag-value').innerHTML).toBe('');
     for (const view of [signedIn, guest]) {
-      c.ctx.account = { ...c.ctx.account!, view }; tab.render();
+      c.ctx.cloud!.account = { ...c.ctx.cloud!.account, view }; tab.render();
       expect(d.get('account-tag').hidden).toBe(true);
       expect(d.get('account-tag-value').textContent).toBe('');
     }
@@ -215,7 +215,7 @@ describe('"Konto" tab render', () => {
     const replies = [replyOf(400, { error: 'email' }), replyOf(202, { status: 'sent' })];
     const mem = memoryAccount(() => replies.shift()!);
     const service = createAccountService({ requests: mem.for, changed: () => tab.render() });
-    c.ctx.account = { ...c.ctx.account!, view: service.view, actions: service };
+    c.ctx.cloud!.account = { ...c.ctx.cloud!.account, view: service.view, actions: service };
     const tab = mountAccountTab(d.root, c.ctx); tab.render();
     const email = d.get('account-email'); email.value = 'player@example.com';
     d.get('account-form').fire('submit', { preventDefault() {} });
@@ -269,10 +269,10 @@ describe('"Konto" tab render', () => {
     tab.render(); expect(live.writes).toBe(1); expect(live.getAttribute('aria-live')).toBe('polite');
     tab.render(); expect(live.writes).toBe(1);
     // Same text, different button state: rewritten silently.
-    (c.ctx.account as { view: AccountView }).view = { ...signedIn, busy: true };
+    (c.ctx.cloud!.account as { view: AccountView }).view = { ...signedIn, busy: true };
     tab.render(); expect(live.writes).toBe(2); expect(live.getAttribute('aria-live')).toBe('off');
     // New text: announced.
-    (c.ctx.account as { saves: { view: AccountSaveView } }).saves.view = saveView('error');
+    (c.ctx.cloud!.account as { saves: { view: AccountSaveView } }).saves.view = saveView('error');
     tab.render(); expect(live.writes).toBe(3); expect(live.getAttribute('aria-live')).toBe('polite');
   });
 });
@@ -281,7 +281,7 @@ describe('"Konto" conflict action', () => {
   it('reopens the conflict popup from the status line', () => {
     const d = dom(), c = context(signedIn, { view: saveView('conflict') });
     const openConflict = vi.fn();
-    (c.ctx.account as { openConflict?: () => void }).openConflict = openConflict;
+    (c.ctx.cloud!.account as { openConflict?: () => void }).openConflict = openConflict;
     mountAccountTab(d.root, c.ctx).render();
     expect(d.get('account-status').innerHTML).toContain('data-action="resolve"');
     d.press({ action: 'resolve' }); expect(openConflict).toHaveBeenCalledOnce();
@@ -356,7 +356,7 @@ describe('sign-in code field in the Konto tab', () => {
     const tab = mountAccountTab(d.root, c.ctx);
     tab.render();
     expect(d.get('account-code').disabled).toBe(true);
-    (c.ctx.account as { view: AccountView }).view = { ...guest, status: 'wrong-code', busy: false };
+    (c.ctx.cloud!.account as { view: AccountView }).view = { ...guest, status: 'wrong-code', busy: false };
     tab.render();
     expect(d.get('account-code').disabled).toBe(false);
     expect(d.get('account-code-form').hidden).toBe(false);
@@ -387,7 +387,7 @@ describe('223 account deletion UI', () => {
   function withDeletion(view: AccountView) {
     const d = dom(), c = context(view);
     const requestDeletion = vi.fn(async () => {}), dismissDeletion = vi.fn(), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
-    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion, dismissDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, resolve: async () => {}, newDevice: async () => {}, reactivate } } };
+    c.ctx.cloud!.account = { ...c.ctx.cloud!.account, view, actions: { ...c.actions, requestDeletion, confirmDeletion, dismissDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, resolve: async () => {}, newDevice: async () => {}, reactivate } } };
     const tab = mountAccountTab(d.root, c.ctx);
     return { d, c, tab, requestDeletion, dismissDeletion, confirmDeletion, reactivate };
   }
@@ -401,7 +401,7 @@ describe('223 account deletion UI', () => {
     x.d.get('account-del-go').fire('click');
     expect(x.requestDeletion).toHaveBeenCalledOnce(); expect(x.confirmDeletion).not.toHaveBeenCalled();
     expect(x.d.get('account-del-box').hidden, 'the box stays open after the request').toBe(false);
-    (x.c.ctx.account as { view: AccountView }).view = { ...x.c.ctx.account!.view, deletionStatus: 'sent' }; x.tab.render();
+    (x.c.ctx.cloud!.account as { view: AccountView }).view = { ...x.c.ctx.cloud!.account.view, deletionStatus: 'sent' }; x.tab.render();
     expect(x.d.get('account-del-text').textContent).toContain('E-Mail');
     expect(x.d.get('account-del-go').hidden).toBe(true);
     expect(x.d.get('account-del-cancel').textContent).toBe('Ausblenden');
@@ -409,7 +409,7 @@ describe('223 account deletion UI', () => {
   it('opens the final stage without a click when a deletion token arrives and runs the confirm flow', () => {
     const x = withDeletion({ ...guest, session: signedIn, deletionStatus: 'idle' });
     x.tab.render(); expect(x.d.get('account-del-box').hidden).toBe(true);
-    (x.c.ctx.account as { view: AccountView }).view = { ...x.c.ctx.account!.view, pendingDeletion: true }; x.tab.render();
+    (x.c.ctx.cloud!.account as { view: AccountView }).view = { ...x.c.ctx.cloud!.account.view, pendingDeletion: true }; x.tab.render();
     expect(x.confirmDeletion).not.toHaveBeenCalled();
     expect(x.d.get('account-del-box').hidden).toBe(false);
     expect(x.d.get('account-del-go').textContent).toBe('Endgültig löschen');

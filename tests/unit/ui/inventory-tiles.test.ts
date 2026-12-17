@@ -263,7 +263,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
   const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
   const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
-  const ctx = { ...economy ? { economy } : {}, session: { profile, stats: { p1: { gold: 500, xp: thresholdFor(30) } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+  const ctx = { cloud: economy ? { economy } : null, session: { profile, stats: { p1: { gold: 500, xp: thresholdFor(30) } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
     profileActions: { equip, unequip, preview, clearPreview, setColor }, ...extra } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);

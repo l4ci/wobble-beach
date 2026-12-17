@@ -138,7 +138,8 @@ describe('2326 friends screen', () => {
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
     const home = { to: vi.fn(), back: vi.fn() };
-    const ctx = { router: { show }, home, friends, challenges, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } } as unknown as FriendsPorts;
+    const referrals = { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
+    const ctx = { router: { show }, home, cloud: { friends, referrals, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } }, session: { profile: null }, query: { features: { progression: true } }, challenges } as unknown as FriendsPorts;
     return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home };
   }
   it('opens the screen and reads the lists', () => {
@@ -173,15 +174,17 @@ describe('2524 the empty Friends tab offers the invite', () => {
   const LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
   const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
   /** A signed-in player with a profile; `offered` false leaves out one condition of the profile's invite gate. */
-  function mount(list: FriendsReply, opts: { referrals?: boolean; progression?: boolean } = {}) {
+  function mount(list: FriendsReply, opts: { progression?: boolean } = {}) {
     const dom = fakeDom({ hidden: true });
     const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
     const ctx = {
       router: { show: (id: string) => { dom.get(id).hidden = false; } }, home: { to: vi.fn() },
-      friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
-      account: { view: { enabled: true, session: { accountId: 'a' } } }, session: { profile: { id: 'p1' } },
+      cloud: {
+        friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
+        account: { view: { enabled: true, session: { accountId: 'a' } } }, referrals,
+      },
+      session: { profile: { id: 'p1' } },
       query: { features: { progression: opts.progression ?? true } },
-      ...(opts.referrals === false ? {} : { referrals }),
     } as unknown as FriendsPorts;
     const handle = mountFriends(dom.root, ctx);
     handle.open();
@@ -226,7 +229,7 @@ describe('2524 the empty Friends tab offers the invite', () => {
     expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
   });
-  it.each([['no referral service', { referrals: false }], ['progression off', { progression: false }]] as const)('%s: only the empty line', (_, opts) => {
+  it.each([['progression off', { progression: false }]] as const)('%s: only the empty line', (_, opts) => {
     const s = mount(reply(), opts);
     expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));

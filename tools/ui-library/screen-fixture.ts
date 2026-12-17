@@ -1,4 +1,5 @@
 import type { AccountUi } from '../../src/ui/contracts/account';
+import { cloudOf } from './cloud-fixture';
 import type { BoardView } from '../../src/ui/contracts/board';
 import type { LeaderboardScope, LeaderboardView } from '../../src/ui/contracts/leaderboard';
 import type { FriendsView } from '../../src/ui/contracts/friends';
@@ -122,7 +123,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
     coopProf: [null, null], newsRead: [], ...options.playHistory,
   });
-  if (profile && options.economy) { const live = options.economy; ctx.economy = economyPorts(session, { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }); }
+  if (profile && options.economy) { const live = options.economy; cloudOf(ctx).economy = economyPorts(session, { shown: () => ({ gold: live.gold, xp: 1450, pending: live.pending }) }); }
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
@@ -200,13 +201,13 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
       actions: { refresh: async () => {}, requestLink: async email => emit('account.requestLink', email), confirm: async () => {}, submitCode: async code => emit('account.submitCode', code), logout: async () => emit('account.logout') },
       open: () => emit('account.open'),
     };
-    ctx.account = ui;
+    cloudOf(ctx).account = ui;
     ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
   }
   if (options.board && profile) {
     session.profiles.push({ ...demoProfile(), id: 'p-bo', name: 'Bo', color: 'Blau', country: 'AT' });
     const view = { status: options.board.status ?? 'ready', visibility: options.board.visibility ?? 'public', boardProfileId: profile.id as string | null, saving: false, countryChangeAt: options.board.countryChangeAt ?? null } satisfies BoardView as Mutable<BoardView>;
-    ctx.board = {
+    cloudOf(ctx).board = {
       view: () => ({ ...view }),
       setVisibility: async visibility => { emit('board.setVisibility', visibility); view.visibility = visibility; },
       // The demo account's public id (#2325 T4): the own card's share link.
@@ -223,7 +224,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const view = options.leaderboard;
     let scope: LeaderboardScope = options.leaderboardScope ?? 'global';
     const carries = (s: LeaderboardScope) => s === 'global' || !!view.reply?.regional.some(b => b.scope === s);
-    ctx.leaderboard = {
+    cloudOf(ctx).leaderboard = {
       view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
       scope: () => carries(scope) ? scope : 'global',
       select: s => { emit('leaderboard.select', s); scope = carries(s) ? s : 'global'; },
@@ -232,7 +233,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   if (options.friends) {
     const view = options.friends;
     const done = (name: string) => async (publicId: string) => { emit(`friends.${name}`, publicId); return { ok: true, result: 'done' } as const; };
-    ctx.friends = {
+    cloudOf(ctx).friends = {
       view: () => view, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
       incoming: () => view.reply?.incoming.length ?? 0,
       send: async publicId => { emit('friends.send', publicId); return { ok: true, result: 'sent' }; },
@@ -244,13 +245,13 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   }
   if (options.referral) {
     const view = options.referral;
-    ctx.referrals = { view: () => view, refresh: async () => emit('referrals.refresh'), freshen: async () => emit('referrals.freshen') };
+    cloudOf(ctx).referrals = { view: () => view, refresh: async () => emit('referrals.refresh'), freshen: async () => emit('referrals.freshen') };
   }
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
   }
-  if (options.admin) ctx.admin = adminPorts(fixture, idleAdminView());
+  if (options.admin) cloudOf(ctx).admin = adminPorts(fixture, idleAdminView());
   return model;
 }
 

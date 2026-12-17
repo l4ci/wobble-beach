@@ -1,4 +1,5 @@
 import { decl } from './screens.decl';
+import { cloudOf } from '../cloud-fixture';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, FixtureContext } from '../types';
@@ -33,7 +34,7 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsCl
   model.ctx.career ??= careerPorts(fixture);
   if (rewards) {
     const mode = (): 'local' | 'live' => rewards.tiers === undefined ? 'local' : 'live';
-    model.ctx.economy = economyPorts(model.ctx.session, { mode });
+    cloudOf(model.ctx).economy = economyPorts(model.ctx.session, { mode });
     // The production owner of the tiers over an in-memory read (#1950).
     const { createAchievementRewards } = await import('../../../src/app/achievement-rewards');
     model.ctx.achievementRewards = createAchievementRewards({ scope: () => 'fixture-account', mode, read: async () => rewards.tiers ?? null });
@@ -606,7 +607,7 @@ const onboardingCase: LibraryCase = {
     { state: 'resend-refused', selector: '#ob-loginview > .actions > #ob-resend:disabled', text: () => t('screens.onboard.resendIn', { seconds: 30 }), act: async () => {
       await sendOnboardingMail();
       endOnboardingWait();
-      const account = setupApi().ctx.account!;
+      const account = setupApi().ctx.cloud!.account;
       account.actions.requestLink = async () => { Object.assign(account.view, { status: 'rate-limited', retryAfterMs: 30_000 }); };
       (document.getElementById('ob-resend') as HTMLButtonElement).click();
       await new Promise<void>(resolve => setTimeout(resolve, 0));
@@ -617,7 +618,7 @@ const onboardingCase: LibraryCase = {
       also: '#ob-login-form:not([hidden]) #ob-login-send:not(:disabled)',
       act: async () => {
         endOnboardingWait();
-        const account = setupApi().ctx.account!;
+        const account = setupApi().ctx.cloud!.account;
         account.actions.requestLink = async () => { Object.assign(account.view, { status }); };
         await sendOnboardingMail();
       },
@@ -626,7 +627,7 @@ const onboardingCase: LibraryCase = {
     { state: 'mail-sending', selector: '#ob-login-send:disabled', text: () => t('account.sending'), act: () => {
       endOnboardingWait();   // the address of the states before still waits; this one sends
       showOnboardingView('login');
-      setupApi().ctx.account!.actions.requestLink = () => new Promise<void>(() => {});
+      setupApi().ctx.cloud!.account.actions.requestLink = () => new Promise<void>(() => {});
       (document.getElementById('ob-email') as HTMLInputElement).value = 'a@b.test';
       (document.getElementById('ob-login-form') as HTMLFormElement).requestSubmit();
     } },
@@ -641,7 +642,7 @@ const onboardingCase: LibraryCase = {
     // Permission stays pending until the denied step; the draft selection must not change meanwhile.
     model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
     // The fixture port reports the mail as sent, the status the service sets after a 202.
-    const account = model.ctx.account!, requested = account.actions.requestLink;
+    const account = model.ctx.cloud!.account, requested = account.actions.requestLink;
     account.actions.requestLink = async email => { await requested(email); (account.view as { status: string }).status = 'sent'; };
     const submitted = account.actions.submitCode;
     account.actions.submitCode = async code => { await submitted(code); (account.view as { status: string }).status = code === '222222' ? 'code-expired' : 'wrong-code'; };

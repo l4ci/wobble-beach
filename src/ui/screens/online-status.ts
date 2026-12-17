@@ -182,9 +182,11 @@ export interface OnlineStatusPorts {
   query: Pick<SessionQuery, 'online'>;
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
-  account?: Pick<AccountUi, 'open'>;
+  cloud?: {
+    account: Pick<AccountUi, 'open'>;
   /** The own rating under the Ranked timer. Absent where accounts are off: no line. */
-  rating?: RatingPorts;
+    rating: RatingPorts;
+  } | null;
 }
 
 /** The rating line of a Ranked search; null hides it (a failed read never blocks the search). */
@@ -262,10 +264,10 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     ratingRead?.abort(); ratingRead = null;
     ratingFor = search;
     set('os-rating', null);
-    if (search === null || !ctx.rating) return;
+    if (search === null || !ctx.cloud?.rating) return;
     const read = ratingRead = new AbortController();
     // A late answer paints only into the search it was asked for, never into a later one.
-    void ctx.rating.read(read.signal).then(r => {
+    void ctx.cloud?.rating.read(read.signal).then(r => {
       if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r));
     }, () => {});
   }
@@ -287,11 +289,11 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     $('os-bot').hidden = !m.canBot;
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
-    $('os-signin').hidden = !m.canSignIn || !ctx.account;
+    $('os-signin').hidden = !m.canSignIn || !ctx.cloud?.account;
     $('os-retry').hidden = !m.canRetry;
     // One next step leads each failure; secondary ways out remain available.
     const primaryActions = m.kind === 'failed'
-      ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.account ? 'os-signin' : m.canRetry ? 'os-retry' : 'os-quick-instead']
+      ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : 'os-quick-instead']
       : ['os-start', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
     if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
@@ -331,7 +333,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   $('os-quick-instead').addEventListener('click', () => {
     if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()).canQuickInstead) ctx.actions.online.quick();
   });
-  $('os-signin').addEventListener('click', () => ctx.account?.open());
+  $('os-signin').addEventListener('click', () => ctx.cloud?.account.open());
   // Retry hides itself with the new search: the focus moves to Cancel, which stays.
   $('os-retry').addEventListener('click', () => { ctx.actions.online.retry(); $('os-back').focus(); });
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());

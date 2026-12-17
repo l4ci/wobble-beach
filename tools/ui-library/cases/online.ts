@@ -1,4 +1,5 @@
 import { decl } from './online.decl';
+import { cloudOf } from '../cloud-fixture';
 export { order } from './online.decl';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import type { LibraryCase, StateExpectation } from '../types';
@@ -293,7 +294,7 @@ const overlayCases: LibraryCase[] = [
       await mountOverlays(fixture, { ...played, account: 'signed-in', online: { phase: 'ended', connectionAlive: true, endReason: 'over', conn: { policy: UNRATED } }, friends: friendList }, ['end']);
       friendAnswer = { ok: true, result: 'sent' }; friendFor = 'MalikPublicId000000001';
       const { ctx, render } = cur();
-      ctx.friendOffer = { publicId: () => friendFor, send: async id => { fixture.emit({ name: 'friends.send', value: id }); return friendAnswer; } };
+      cloudOf(ctx).friendOffer = { publicId: () => friendFor, send: async id => { fixture.emit({ name: 'friends.send', value: id }); return friendAnswer; } };
       render();
     },
   },

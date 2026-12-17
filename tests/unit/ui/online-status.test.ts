@@ -124,7 +124,10 @@ describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
       actions: { exitToMenu: note('exitToMenu'), online: { rematch: note('rematch'), ranked: note('ranked'), leave: note('leave'), host: note('host') } },
       router: { show: (id: string) => { calls.push(`show:${id}`); } },
       screens: { onlineStatus: { open: (how: string) => { calls.push(`status.open:${how}`); } } },
-      account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
+      cloud: {
+        account: { ready: account.ready ?? true, view: { enabled: account.enabled ?? true, session: account.signedIn ? SESSION : null } },
+        friendOffer: { publicId: () => null, send: async () => ({ ok: false, error: 'offline' }) }, friends: { view: () => ({ status: 'off', reply: null, pending: [] }) },
+      },
     } as unknown as UiContext;
     mountOnlineEnd(ctx).render();
     return { rematch, click: () => listeners.rematch.click(), calls };
@@ -413,7 +416,7 @@ describe('the own rating on the Ranked search (#1426)', () => {
     const ctx = {
       router: { show: vi.fn() }, home, query: { get online() { return online; } }, session: { purist: false },
       actions: { online: { leave, quick: vi.fn(), retry: vi.fn(), start: vi.fn(), playBotWhileWaiting: vi.fn() } },
-      ...(withRating ? { rating } : {}),
+      cloud: withRating ? { rating } : null,
     } as unknown as OnlineStatusPorts;
     const handle = mountOnlineStatus(menu as unknown as HTMLElement, ctx);
     const line = () => doc.getElementById('os-rating')!;

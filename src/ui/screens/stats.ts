@@ -57,7 +57,7 @@ export interface StatsHandle extends ScreenHandle {
 export interface StatsPorts {
   achievementRewards?: UiContext['achievementRewards'];
   /** The server's economy (#1346): offline, the claim buttons are disabled; live, the Gold tile shows its balance (#1983). */
-  economy?: Pick<EconomyPorts, 'mode' | 'shown'>;
+  cloud?: { economy?: Pick<EconomyPorts, 'mode' | 'shown'> } | null;
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'title'>;
   query: Pick<SessionQuery, 'features'>;
@@ -106,7 +106,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (!el.hidden) ctx.achievementRewards?.load(profile.id);
     const tiers = rewardTiers();
     const st = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    $('pf-stats').innerHTML = statGroupsHtml({ ...st, gold: shownEconomy(ctx.economy?.shown(profile.id), st).gold }, { gold: ctx.query.features.progression });
+    $('pf-stats').innerHTML = statGroupsHtml({ ...st, gold: shownEconomy(ctx.cloud?.economy?.shown(profile.id), st).gold }, { gold: ctx.query.features.progression });
     renderTabs();
     const owned = ownedCounts(profile.inventory);
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st, owned), 0);
@@ -119,7 +119,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     }
     const shown = filterAchievements(achievementOrder, achFilter, st, owned);
     // Claims pay from stored stats; the pause list shows a running preview, so it never offers one.
-    const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.economy?.mode?.(s.profile!.id) === 'offline' };
+    const rowOpts = { gold: ctx.query.features.progression, claim: statsFrom !== 'pause' && !!ctx.profileActions, offline: ctx.cloud?.economy?.mode?.(s.profile!.id) === 'offline' };
     $('pf-ach').innerHTML = shown.map(ac => {
       const reward = tiers === undefined ? {} : { rewardTier: tiers === null ? null : tiers.tiers[ac.id] ?? 0, payableTier: tiers === null ? null : tiers.payableTiers[ac.id] ?? 0 };
       return achievementRow(ac, st, owned, { ...rowOpts, ...reward });

@@ -1,6 +1,7 @@
 import { mountChipTip } from './help-tip';
 import { mountIconTooltip } from './icon-tooltip';
 import type { UiActions, UiContext } from '../context';
+import type { CloudPorts } from '../contracts/cloud';
 import { $ } from '../dom';
 import { t } from '../../i18n';
 
@@ -12,7 +13,7 @@ export interface AppControlsState {
 }
 
 /** One root toolbar: its fixed footprint follows the app's visible-viewport surface. */
-export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActions, 'showSettings'> } & Partial<Pick<UiContext, 'session' | 'query' | 'economy'>>) {
+export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActions, 'showSettings'> } & Partial<Pick<UiContext, 'session' | 'query'>> & { cloud?: Pick<CloudPorts, 'economy'> | null }) {
   root.insertAdjacentHTML('beforeend', `<div id="app-controls">
     <span class="offline-status"><button id="offline-indicator" type="button" hidden data-i18n-aria-label="screens.menu.offlineLabel">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 8a16 16 0 0 1 4-2m4-1a16 16 0 0 1 12 3M5 12a11 11 0 0 1 5-2m4 0a11 11 0 0 1 5 2M8 16a6 6 0 0 1 8 0M12 20h.01M3 3l18 18"/></svg>
@@ -22,7 +23,7 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
     </button>
     <span id="settings-unavailable" role="status"></span>
   </div>`);
-  const offline = ctx.session && ctx.economy ? $<HTMLButtonElement>('offline-indicator') : null;
+  const offline = ctx.session && ctx.cloud?.economy ? $<HTMLButtonElement>('offline-indicator') : null;
   const offlineTip = offline ? mountChipTip(offline, () => t('screens.menu.offlineExplanation')) : null;
   if (offline) {
     // Opening the explanation with a pointer must not take Space away from the match.
@@ -55,10 +56,10 @@ export function mountAppControls(root: HTMLElement, ctx: { actions: Pick<UiActio
   function update(state: AppControlsState): void {
     if (offline) {
       offlineTip?.refresh();
-      const profile = ctx.session?.profile, mode = profile ? ctx.economy?.mode?.(profile.id) ?? 'local' : 'local';
+      const profile = ctx.session?.profile, mode = profile ? ctx.cloud?.economy?.mode?.(profile.id) ?? 'local' : 'local';
       // `offline` mode also covers the first economy read still pending (#1347 T9); only a network failure means unreachable (#1908).
       // An account device without a confirmed session (#2520) shows it too: it pays nothing until the session answers.
-      const unreachable = (ctx.economy?.offline ? ctx.economy.offline() : mode === 'offline') || !!ctx.economy?.unconfirmed?.();
+      const unreachable = (ctx.cloud?.economy?.offline ? ctx.cloud?.economy.offline() : mode === 'offline') || !!ctx.cloud?.economy?.unconfirmed?.();
       const visible = mode !== 'local' && (unreachable || (ctx.query?.online.reach ?? 'ok') !== 'ok');
       if (offline.hidden === visible) {
         if (!visible) offlineTip?.close();

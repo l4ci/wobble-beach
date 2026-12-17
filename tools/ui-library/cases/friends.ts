@@ -45,12 +45,16 @@ const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQ
 const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
+/** The same cloud ports for a signed-out player: the invite gate (a signed-in account) is closed. */
+// The game cannot reach this state: the Friends card needs a signed-in account to open.
+const signedOut = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, account: { view: { ...cloud.account.view, session: null } } };
+
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
-let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; referrals: FriendsPorts['referrals']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
-/** `invite`: the profile offers "Invite friends" (the referral port is there); without it the empty tab has its line only. */
+let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
+/** `invite`: the profile offers "Invite friends" (a signed-in account); without it the empty tab has its line only. */
 const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
-  live.ctx.referrals = invite ? live.referrals : undefined;
+  live.ctx.cloud = invite ? live.cloud : signedOut(live.cloud);
   live.eligibility.value = false;
   Object.assign(live.view, { status, reply, presence: undefined }); live.render();
   click(`#fr-tab-${tab}`);
@@ -73,14 +77,16 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
     cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
   };
   const ctx: Mutable<FriendsPorts> = { ...model.ctx, challenges, home: { to: () => fixture.emit({ name: 'friends.back' }) } };
-  const referrals = ctx.referrals;
-  ctx.referrals = undefined;
+  const cloud = ctx.cloud;
   const handle = mountFriends(cardRoot(), ctx);
   model.ctx.router.register(handle.def, handle.el);
   handle.open();
+  // Opening needs the signed-in account; the invite stays closed until a case asks for it.
+  ctx.cloud = signedOut(cloud);
+  handle.render();
   // The game's keyboard and pad navigation over the open card (#2524: the pad reaches Copy link).
   const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router);
-  live = { view, ctx, referrals, eligibility, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
+  live = { view, ctx, cloud, eligibility, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
 }
 
 const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'] as const;
