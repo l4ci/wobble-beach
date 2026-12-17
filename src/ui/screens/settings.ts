@@ -74,7 +74,9 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
         <div class="row" id="r-pad-claim" hidden></div>
-        <div id="settings-bindings"></div>
+        <div class="row" id="r-bindings"><button id="settings-bindings-toggle" type="button" class="btn" aria-expanded="false" aria-controls="settings-bindings" data-i18n="screens.settings.bindings.toggle"></button></div>
+        <div class="bind-panel" id="settings-bindings-warn" hidden></div>
+        <div id="settings-bindings" hidden></div>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
         <div class="row" id="r-fullscreen" hidden><span class="rl" id="l-fullscreen" data-i18n="screens.settings.fullscreen"></span><span class="swhost" id="c-fullscreen"></span></div>
@@ -135,6 +137,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   let fullscreenFailed = false;
   let fullscreenPending = false;
   let tab: SettingsTab = 'general';
+  /** The bindings panel (#2589): closed whenever Settings opens or is left; the button opens it in place. */
+  let bindingsOpen = false;
   /**
    * Pad side claim (#2571) on the Input tab: the saved model name per side and the control that claims again. Hidden over
    * a match, where a pad keeps its side to the end. `claiming` turns false when the claim ends, also silently once the tab is gone.
@@ -143,6 +147,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   function endClaim(): void { claiming = false; stopClaim(); }
   function startClaim(): void {
     endClaim();
+    editor?.cancel();   // one pad capture slot: a binding capture that waits ends here, with its cancel
     claiming = true;
     stopClaim = ctx.padClaim.claim(0, ([left, right]) => {
       claiming = false;
@@ -179,13 +184,33 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
   // Mounted on the Input tab's first draw, not here: it reads the pad state, and the app wires the input layer after the screens.
   let editor: SettingsBindingsHandle | null = null;
-  const editBindings = (m: SettingsBindingsModule): SettingsBindingsHandle => editor ??= m.mountSettingsBindings($('settings-bindings'), ctx, () => !el.hidden && tab === 'input', () => renderSettingsKeepingPlace());
-  /** Draws the bindings panel when the Input tab shows: at once once its code is here, else when it arrives (the tab row and the other panels never wait). */
+  const editBindings = (m: SettingsBindingsModule): SettingsBindingsHandle => editor ??= m.mountSettingsBindings($('settings-bindings'),
+    { session: ctx.session, actions: ctx.actions, bindingPad: ctx.bindingPad, onCapture: () => { if (claiming) { endClaim(); renderPadClaim(); } } },
+    () => !el.hidden && tab === 'input' && bindingsOpen, () => renderSettingsKeepingPlace());
+  /** Opens or closes the bindings panel; closing ends a step in progress (capture, conflict, reset question). */
+  function setBindingsOpen(open: boolean): void {
+    bindingsOpen = open;
+    if (!open) editor?.cancel();
+    renderSettingsKeepingPlace();
+  }
+  /**
+   * Draws the button and, once open, the bindings panel. The panel code comes on its first opening (the Input tab and the other panels never wait).
+   * A failed save shows below the button while the panel is closed, so "Not saved" never hides behind it.
+   */
   function renderBindings(): void {
-    if (tab !== 'input' || !bindings) return;
+    const toggle = $('settings-bindings-toggle'), warn = $('settings-bindings-warn');
+    toggle.setAttribute('aria-expanded', String(bindingsOpen));
+    $('settings-bindings').hidden = !bindingsOpen;
+    const unsaved = !bindingsOpen && !!editor?.notSaved();
+    warn.hidden = !unsaved;
+    warn.replaceChildren();
+    if (unsaved) for (const [cls, key] of [['bind-warn', 'screens.settings.bindings.notSaved'], ['bind-hint', 'screens.settings.bindings.notSaved.hint']] as const) {
+      const p = document.createElement('p'); p.className = cls; p.textContent = t(key); warn.append(p);
+    }
+    if (tab !== 'input' || !bindings || !bindingsOpen) return;
     const ready = bindings.ready();
     if (ready) editBindings(ready).render();
-    else bindings.use(m => { if (tab === 'input') { editBindings(m); renderSettingsKeepingPlace(); } });
+    else bindings.use(m => { if (tab === 'input' && bindingsOpen) { editBindings(m); renderSettingsKeepingPlace(); } });
   }
   // Leaving Settings, however it happens (Close, Escape, another screen), ends a capture.
   new MutationObserver(() => { if (el.hidden) editor?.cancel(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
@@ -324,6 +349,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
+    bindingsOpen = false; editor?.cancel();   // every opening starts with the panel closed, over a match too
     tab = from.kind === 'pause' && ctx.query.twoHumans() ? 'input' : 'general';   // a paused two-human match opens on the per-player devices
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettingsKeepingPlace();
@@ -340,6 +366,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   ctx.fullscreen?.subscribe(() => { if (!el.hidden) renderSettingsKeepingPlace(); });
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
+  $('settings-bindings-toggle').addEventListener('click', () => setBindingsOpen(!bindingsOpen));
   $('settings-credits').addEventListener('click', () => a.openCredits());
   // The settings card closes so the court is visible; Save or Cancel brings it back on the same tab.
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
@@ -349,6 +376,6 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; renderBackLabel(); },
-    clear: () => { settingsFrom = null; focusOrigin = null; renderBackLabel(); },
+    clear: () => { settingsFrom = null; focusOrigin = null; bindingsOpen = false; editor?.cancel(); renderBackLabel(); },
   };
 }

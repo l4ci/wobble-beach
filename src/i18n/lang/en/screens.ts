@@ -155,6 +155,7 @@ export const enScreens = {
   'screens.settings.reactions.gamepad': 'Hold {key}, aim with the stick or D-pad, release to send.',
   'screens.settings.reactions.touch': 'Tap {icon}, then tap a reaction.',
   'screens.settings.bindings.title': 'Button bindings',
+  'screens.settings.bindings.toggle': 'Change controls',
   'screens.settings.bindings.set.label': 'Control set',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Arrows',

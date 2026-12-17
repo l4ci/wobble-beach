@@ -56,10 +56,18 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
       if (document.querySelector('#h-purist .helpbtn[aria-expanded=false]')) (document.querySelector('#h-purist .helpbtn') as HTMLButtonElement).click();
     } },
     // The binding editor (#838) closes the Input tab, after the touch rows; a row waits for a key in the real owner.
-    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-tj ~ #r-ta ~ #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
+    // The Input tab with the bindings behind the button (#2589): the button says closed, and the panel is not shown.
+    { state: 'tab-input-bindings-closed', selector: '#m-settings #s-input:not([hidden]) #r-bindings #settings-bindings-toggle[aria-expanded=false][aria-controls=settings-bindings]', role: 'button',
+      text: () => t('screens.settings.bindings.toggle'), also: '#m-settings #s-input #c-devs', absent: '#settings-bindings:not([hidden])',
+      act: () => (document.getElementById('settings-tab-input') as HTMLButtonElement).click() },
+    // The same tab with the panel open, in place below the button; a row waits for a key in the real owner.
+    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-ta ~ #r-bindings #settings-bindings-toggle[aria-expanded=true]', role: 'button',
+      also: '#m-settings #settings-bindings:not([hidden]) .bind-row', act: () => { (document.getElementById('settings-tab-input') as HTMLButtonElement).click(); (document.getElementById('settings-bindings-toggle') as HTMLButtonElement).click(); } },
+    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-bindings + #settings-bindings-warn + #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
       // The whole editor stays in the state frame: set tabs, rows, the status panel and Reset.
       also: '#m-settings #settings-bindings *', act: () => {
       (document.getElementById('settings-tab-input') as HTMLButtonElement).click();
+      if (document.getElementById('settings-bindings-toggle')!.getAttribute('aria-expanded') !== 'true') (document.getElementById('settings-bindings-toggle') as HTMLButtonElement).click();
       (document.querySelector('#settings-bindings .bind-row[data-focus-id="row:jump"]') as HTMLButtonElement).click();
     } },
     { state: 'tab-input-bindings', selector: '#m-settings #settings-bindings [role=status]', text: () => t('screens.settings.bindings.capture.key') },

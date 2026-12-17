@@ -146,6 +146,7 @@ export const itScreens = {
   'screens.settings.reactions.gamepad': 'Tieni premuto {key}, scegli con stick o D-pad, rilascia per inviare.',
   'screens.settings.reactions.touch': 'Tocca {icon}, poi una reazione.',
   'screens.settings.bindings.title': 'Assegnazione tasti',
+  'screens.settings.bindings.toggle': 'Cambia i comandi',
   'screens.settings.bindings.set.label': 'Set di comandi',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Frecce',

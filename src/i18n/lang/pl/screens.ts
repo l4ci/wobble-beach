@@ -155,6 +155,7 @@ export const plScreens = {
   'screens.settings.reactions.gamepad': "Przytrzymaj {key}, wybierz drążkiem lub krzyżakiem i puść, by wysłać.",
   'screens.settings.reactions.touch': "Dotknij {icon}, a potem wybranej reakcji.",
   'screens.settings.bindings.title': 'Przypisanie klawiszy',
+  'screens.settings.bindings.toggle': 'Zmień sterowanie',
   'screens.settings.bindings.set.label': 'Zestaw sterowania',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Strzałki',
