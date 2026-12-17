@@ -24,7 +24,7 @@ let seq = 0;
  * Wires trigger and panel into a help tooltip. `inside` says whether a click target belongs to the tooltip (else outside click). `attach` mounts the panel before opening.
  * `floating`: the panel is fixed over the page (`placeFloating`); on scroll or window resize it is placed again and closes once `place` reports false.
  */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => boolean | void, floating = false): () => boolean {
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach: (() => void) | undefined, place: () => boolean | void, floating = false): () => boolean {
   let state: TipState = CLOSED;
   let leaveStack: (() => void) | null = null;
   const unbind = () => {
@@ -34,7 +34,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
       document.removeEventListener('animationend', onSettle, true); document.removeEventListener('transitionend', onSettle, true);
     }
   };
-  const onMove = () => { if (!panel.isConnected) unbind(); else if (place?.() === false) send('outside-click'); };
+  const onMove = () => { if (!panel.isConnected) unbind(); else if (place() === false) send('outside-click'); };
   // Opened while a panel around it still lifts in (`panel-lift` scales it), the fixed panel was measured in the scaled frame: place it again once that ends.
   const onSettle = (ev: Event) => { if (ev.target instanceof Node && ev.target !== panel && ev.target.contains(panel)) onMove(); };
   // If a redraw removed the panel, the next event call cleans up the listeners.
@@ -52,12 +52,7 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
       // Back dismisses the tip before it leaves the screen or closes the dialog around it. At most one tip is open per page:
       // this push closes the other (bindTip swallows the click that would otherwise close it as an outside click).
       leaveStack = dismissStack.push({ kind: 'help-tip', close });
-      if (place) place();
-      else {
-        panel.classList.remove('up');
-        const r = panel.getBoundingClientRect();
-        if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
-      }
+      place();
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey, true);
       if (floating) {
         document.addEventListener('scroll', onMove, { capture: true, passive: true }); window.addEventListener('resize', onMove);
@@ -85,6 +80,11 @@ function makePanel(): HTMLDivElement {
   return panel;
 }
 
+/** Wires a button and panel inside `host` into a tooltip whose panel floats over the page (`placeFloating`). */
+function bindFloatingTip(host: HTMLElement, btn: HTMLElement, panel: HTMLElement, hover: boolean): void {
+  bindTip(btn, panel, n => host.contains(n), hover, undefined, () => placeFloating(panel), true);
+}
+
 /** Builds the icon button and panel in `host`. The panel aligns to `host.closest('.row')` (position:relative, see controls.css) and floats over the card (`placeFloating`). */
 export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): HTMLElement {
   const btn = document.createElement('button');
@@ -92,7 +92,7 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
   const panel = makePanel(); panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
   btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
+  bindFloatingTip(host, btn, panel, true);
   return panel;
 }
 
@@ -155,7 +155,7 @@ export function mountRichHelpTip(host: HTMLElement, opts: { label: string; html:
   const panel = makePanel(); panel.innerHTML = opts.html;
   btn.setAttribute('aria-label', opts.caption ? `${opts.caption}, ${opts.label}` : opts.label); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  bindTip(btn, panel, n => host.contains(n), true, undefined, () => placeFloating(panel), true);
+  bindFloatingTip(host, btn, panel, true);
 }
 
 /**
@@ -213,6 +213,6 @@ export function mountFilterPanel(host: HTMLElement, label: string, html: string)
   const panel = makePanel(); panel.classList.add('rarity-filter'); panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', label); panel.innerHTML = html;
   btn.setAttribute('aria-controls', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);
-  bindTip(btn, panel, n => host.contains(n), false, undefined, () => placeFloating(panel), true);
+  bindFloatingTip(host, btn, panel, false);
   return panel;
 }

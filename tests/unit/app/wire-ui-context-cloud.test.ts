@@ -29,7 +29,7 @@ function inputs(economy: object | null) {
     match: { session: stub(), deps: stub(), matchAdmissionSlot: { bind: vi.fn() }, careerScreenSlot: { bind: vi.fn() } },
     online: { online: stub({ service: null }), onlineActions: stub(), eventNow: () => 0 },
     routing: { router: stub(), home: stub(), screenNav: stub(), wardrobe: stub(), setPurist: vi.fn(), replayCloseSlot: { bind: (x: unknown) => x } },
-    menuScreens: stub(), profileScreens: stub({ career: { open: vi.fn() } }), matchScreens: stub(), input: stub(), navigation: stub({ navigation: {} }), menu: stub(),
+    menuScreens: stub(), profileScreens: stub({ career: { open: vi.fn() } }), input: stub(), navigation: stub({ navigation: {} }), menu: stub(),
   } as unknown as Parameters<typeof BuildUiContext>[0];
 }
 

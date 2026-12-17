@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { awardCards, barKeyframes, cardHtml, jumpOffset, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { awardCards, barKeyframes, cardHtml, jumpOffset } from '../../../src/ui/components/award-presenter';
 import { setLang } from '../../../src/i18n';
 import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';

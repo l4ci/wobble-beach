@@ -3,7 +3,7 @@ import { TOUCHES_UNLIMITED } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import type { ChipOption } from './chips';
 import { icon } from './icon';
-import { ruleLabel } from './rule-icons';
+import { matchLengthLabel, ruleLabel } from './rule-icons';
 import { esc } from '../dom';
 
 /** One display-only rule pill: plain text plus an optional drawing; `changed` marks a rule that differs from Standard. */
@@ -13,7 +13,7 @@ export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'> & { changed?:
 const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
 /** The menu key of choice `value` in `choices` (`<prefix>.<index>` or the named keys), for its drawing. */
 const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
-const sets = (n: number): RulePill => pill(n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n }));
+const sets = (n: number): RulePill => pill(matchLengthLabel(n));
 
 /**
  * The Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. The first

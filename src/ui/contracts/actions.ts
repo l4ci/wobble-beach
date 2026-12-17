@@ -78,9 +78,7 @@ export interface ProfileActions {
   equipRandom(kind: 'ball' | 'color'): void;
   /** Changes a field of the active profile: saves and applies the follow-ups. */
   setName(name: string): void;
-  setColor(color: Profile['color']): void;
   setCountry(country: string): void;
-  setDevice(device: Profile['device']): void;
   setInputs(selection: InputSelection, id?: string | null): void;
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
   create(): Profile;

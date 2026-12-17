@@ -15,6 +15,14 @@ const RULE_ICONS = {
   'menu.setup.ball.mini': 'achievement:deadball',
 } as const;
 
+const SETS_KEYS = { 1: 'menu.setup.oneSet', 3: 'menu.setup.bo3', 5: 'menu.setup.bo5' } as const;
+
+/** The match-length choices (1 set, best of 3, best of 5) as option buttons. */
+export const setsChoices = (): { value: 1 | 3 | 5; label: string }[] => ([1, 3, 5] as const).map(value => ({ value, label: t(SETS_KEYS[value]) }));
+
+/** One set / best of `n` as words; a length outside the choices reads "Best of n". */
+export const matchLengthLabel = (n: number): string => Object.hasOwn(SETS_KEYS, n) ? t(SETS_KEYS[n as keyof typeof SETS_KEYS]) : t('online.rule.bestOf', { n });
+
 export function ruleLabel(key: TextKey): Pick<ChipOption<unknown>, 'label' | 'icon'> {
   const id = Object.hasOwn(RULE_ICONS, key) ? RULE_ICONS[key as keyof typeof RULE_ICONS] : undefined;
   return { label: t(key), ...(id ? { icon: { id, registry } } : {}) };
