@@ -125,7 +125,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   // Language change: every visible screen redraws its data-built texts (`applyI18n` sets the fixed texts)
   const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
   const tiltDenied = createTiltDenied({
-    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
+    uiState: app.ui, devs, tourPlayers: () => S.tour.players,
     refreshHelp: () => h.menu.menu.refreshHelp(),
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
