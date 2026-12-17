@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { LANGS } from '../../src/i18n';
 
 // Exercise the real screen factory, its live account label and production CSS.
-for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800']) for (const locale of LANGS) {
+for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800']) for (const locale of LANGS) {
   test(`Online tiles #1888: same size and whole labels at ${viewport} (${locale})`, async ({ page }) => {
     await navigateCase(page, 'online-card-signed-out', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
@@ -35,7 +35,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
             labelWhole: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && text.bottom <= box.bottom && art.top >= box.top };
         }),
       };
-    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, oneRow: true, inCard: true, link: 0, scrolls: viewport === '320x568' ? expect.any(Boolean) : false, tiles: [
+    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, oneRow: true, inCard: true, link: 0, scrolls: viewport === '320x568' || viewport === '568x320' ? expect.any(Boolean) : false, tiles: [
       { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true },
     ] });
   });
@@ -63,9 +63,11 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
     });
     const facts = await frame.locator('#m-sub .cards').evaluate(cards => {
       const bot = cards.querySelector('[data-mode="bot"]')!.getBoundingClientRect();
-      return { groups: [...cards.children].map(c => c.id), sameSize: ['#oc-quick', '#oc-ranked'].every(id => {
+      // Three search tiles in a row cannot match the width of two Solo tiles (Purist, one column): then the height is the shared size (#2588).
+      const widthShared = !cards.querySelector('#mode-career[hidden]') || cards.ownerDocument.defaultView!.innerWidth >= 640 && cards.ownerDocument.defaultView!.innerHeight <= 520;
+      return { groups: [...cards.children].map(c => c.id), sameSize: ['#oc-quick', '#oc-ranked', '#oc-friend'].every(id => {
         const box = cards.querySelector(id)!.getBoundingClientRect();
-        return Math.abs(box.width - bot.width) <= 1 && Math.abs(box.height - bot.height) <= 1;
+        return (!widthShared || Math.abs(box.width - bot.width) <= 1) && Math.abs(box.height - bot.height) <= 1;
       }) };
     });
     expect(facts).toEqual({ groups: ['mg-online', 'mg-solo', 'mg-local'], sameSize: true });
