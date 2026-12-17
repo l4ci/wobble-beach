@@ -173,7 +173,10 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   }
   async function run(id: string, action: (id: string) => Promise<FriendActionResult>): Promise<void> {
     const result = await action(id);
-    if (!result.ok) toast(friendRefusalText(result.error));
+    if (!result.ok) {
+      if (result.error === 'stale') return;
+      toast(friendRefusalText(result.error));
+    }
     render();
   }
   body.addEventListener('click', e => {
