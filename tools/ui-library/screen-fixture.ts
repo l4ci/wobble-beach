@@ -173,7 +173,6 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     deleteActive: () => { emit('profile.deleteActive'); return demoProfile(); }, switchTo: event('profile.switchTo'),
     setName: (name: string) => { if (session.profile) session.profile.name = name; emit('profile.setName', name); },
     setCountry: (code: string) => { if (session.profile) session.profile.country = code; emit('profile.setCountry', code); },
-    setColor: event('profile.setColor'), setDevice: event('profile.setDevice'),
     // The real profile-layer claim on the fixture stats; the game passes app/profile-service.ts `claimAchievement`.
     claimAchievement: (id: string): number => {
       const p = session.profile, st = p ? session.stats[p.id] : null;
@@ -187,7 +186,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   // The Settings fixture's `screens` is a throwing Proxy (its get trap ignores assigned keys); replace it with the stub handles.
   const screens: UiContext['screens'] = {
     onboarding: handle('onboarding'), mainMenu: handle('mainMenu'), matchSetup: handle('matchSetup'), tournamentSetup: handle('tournamentSetup'),
-    gameOver: handle('gameOver'), modeSelect: handle('modeSelect'), onlineLobby: handle('onlineLobby'), onlineStatus: handle('onlineStatus'),
+    modeSelect: handle('modeSelect'), onlineLobby: handle('onlineLobby'), onlineStatus: handle('onlineStatus'),
   };
   (ctx as Mutable<UiContext>).screens = screens;
   if (options.phone) {

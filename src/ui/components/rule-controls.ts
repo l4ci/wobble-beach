@@ -4,7 +4,7 @@ import { $ } from '../dom';
 import { chips, renderChipLabel } from './chips';
 import { customRuleRowsHtml, renderCustomRuleControls } from './custom-rule-controls';
 import { dropdown } from './dropdown';
-import { ruleLabel } from './rule-icons';
+import { ruleLabel, setsChoices } from './rule-icons';
 
 /** Standard/Custom selector, standard speed/sets and the existing Custom editor; no wrapper changes layout. */
 export function ruleControlsHtml(prefix: string, customPrefix: string): string {
@@ -32,7 +32,7 @@ export function mountRuleControls(prefix: string, customPrefix: string, rules: R
       button.setAttribute('aria-pressed', String(selected));
     });
     chips($(prefix + 'speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; onChange(); });
-    dropdown($(prefix + 'sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; onChange(); }, { ariaLabel: t('menu.setup.sets') });
+    dropdown($(prefix + 'sets'), setsChoices(), rules.setsMode, v => { rules.setsMode = v; onChange(); }, { ariaLabel: t('menu.setup.sets') });
     $(prefix + 'speed').parentElement!.hidden = $(prefix + 'sets').parentElement!.hidden = custom.on;
     const box = $(prefix + 'custom');
     box.hidden = !custom.on;

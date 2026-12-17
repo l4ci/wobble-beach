@@ -98,7 +98,7 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
       if (disposed || token !== generation) return;
       render();
       // A clock/server disagreement never silently launches a different preset.
-      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (['on', 'speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches', 'net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'jump'] as const).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
+      if (!sameEventPlaylist(result, requested) || !sameEventPlaylist(result, displayed) || (Object.keys(displayed.rules) as (keyof WeeklyEventDescriptor['rules'])[]).some(key => result.rules[key] !== displayed.rules[key])) { notice = 'event.changed'; }
       else { supported = result; notice = 'event.ready'; }
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();

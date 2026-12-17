@@ -1,5 +1,5 @@
 import { screenDef } from './defs';
-import { ruleLabel } from '../components/rule-icons';
+import { matchLengthLabel, ruleLabel } from '../components/rule-icons';
 import { icon } from '../components/icon';
 import type { ChipOption } from '../components/chips';
 import type { MatchOverview, SessionQuery, SessionView, UiActions } from '../context';
@@ -40,7 +40,7 @@ export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
 
 export function overviewHtml(view: MatchOverview): string {
   const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${paletteFor(p.color).base}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
-  const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('online.rule.bestOf', { n: view.maxSets });
+  const sets = matchLengthLabel(view.maxSets);
   // Custom rules name their speed and factor; the standard presets read as on the setup chips ("Turbo · to 10", #2163).
   const fast = view.speedFactor !== 1;
   const speedKey = view.customRules ? customSpeedKey(view.speedFactor) ?? (fast ? 'menu.setup.speed.2' : 'menu.setup.speed.1') : fast ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal';

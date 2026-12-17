@@ -21,6 +21,7 @@ import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
+import { matchLengthLabel } from '../components/rule-icons';
 import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
 
 /** What a failed connection says; follows the active language. */
@@ -30,7 +31,7 @@ export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`
 export function ruleLabels(r: RuleInputs): string[] {
   if (customOn(r)) return [t('online.rule.custom'), ...customRulePills(r.custom).map(p => p.label)];
   const n = effSets(r);
-  return [t(r.turbo ? 'online.rule.turbo' : 'online.rule.normal'), n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n })];
+  return [t(r.turbo ? 'online.rule.turbo' : 'online.rule.normal'), matchLengthLabel(n)];
 }
 
 /** "Direct on the LAN" when the candidate pair is on the local network (`host`), otherwise "Over the internet"; null while unknown. */

@@ -104,7 +104,7 @@ export function wire(core: AppCore): Wired {
     challenges,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
-    matchScreens: matchScreensSlot.ref, input: inputSlot.ref,
+    input: inputSlot.ref,
   });
   const menuScreens = menuScreensSlot.bind(mountMenuScreens({ core, context, match, routing }));
   const profileScreens = profileScreensSlot.bind(mountProfileScreens({

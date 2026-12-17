@@ -498,7 +498,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** The profile operations the UI reaches through the context (UiContext.profileActions). */
   const profileActions: ProfileActions = {
-    setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
+    setInputs, setName: setProfileName, setCountry: setProfileCountry,
     create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
     equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
     claimAchievement,
