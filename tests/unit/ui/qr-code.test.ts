@@ -4,7 +4,7 @@ import { mountQrCode } from '../../../src/ui/components/qr-code';
 
 /** The slice of an element the host uses; the DOM-free unit run has no document. */
 function host() {
-  const el = { hidden: true, innerHTML: '', dataset: {} as Record<string, string | undefined>, replaceChildren() { el.innerHTML = ''; } };
+  const el = { hidden: true, innerHTML: '', dataset: {} as Record<string, string | undefined> };
   return el;
 }
 const LINK = 'https://wobble-beach.gg/en/?room=ABCD';

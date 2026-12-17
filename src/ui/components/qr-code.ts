@@ -19,7 +19,7 @@ export interface QrCodeHandle {
  */
 export function mountQrCode(host: HTMLElement): QrCodeHandle {
   let turn = 0, shown = '';
-  const clear = (): void => { shown = ''; host.hidden = true; host.replaceChildren(); delete host.dataset.qrLink; };
+  const clear = (): void => { shown = ''; host.hidden = true; host.innerHTML = ''; delete host.dataset.qrLink; };
   return {
     async set(link) {
       const mine = ++turn;
