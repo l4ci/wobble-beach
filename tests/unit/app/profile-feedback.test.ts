@@ -1,25 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 
-import { toast } from '../../../src/ui/components/toast';
 import { createProfileFeedback } from '../../../src/app/profile-feedback';
 import { t } from '../../../src/i18n';
 import type { Profile } from '../../../src/config/types';
 
-const shown = () => vi.mocked(toast).mock.calls.map(([c]) => c);
+const shown = () => vi.mocked(ports.toast).mock.calls.map(([c]) => c);
 const unlock = { id: 'a1', icon: 'trophy', title: 'Title', sub: 'Sub', gold: 5 } as never;
 
+const ports = { toast: vi.fn(), profileButton: vi.fn(), resultNotSaved: vi.fn() };
 describe('profile feedback (toasts apart from the profile logic)', () => {
   const recorded: [string, string[]][] = [];
-  const feedback = createProfileFeedback({ purist: false } as never, { record: (id, ids) => { recorded.push([id, [...ids]]); } });
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); recorded.length = 0; });
+  const feedback = createProfileFeedback({ purist: false } as never, { record: (id, ids) => { recorded.push([id, [...ids]]); } }, ports);
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(ports.toast).mockClear(); recorded.length = 0; });
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
   it('records unlocks at once and toasts them after 600 ms', () => {
     feedback.announceUnlocks('p1', [unlock]);
     expect(recorded).toEqual([['p1', ['a1']]]);
-    expect(toast).not.toHaveBeenCalled();
+    expect(ports.toast).not.toHaveBeenCalled();
     vi.advanceTimersByTime(600);
     expect(shown()).toEqual([expect.objectContaining({ title: 'Title', sub: 'Sub', merge: { kind: 'achievement-unlock:p1' } })]);
   });

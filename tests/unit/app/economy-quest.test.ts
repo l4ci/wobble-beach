@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // #1346 slice 4: the quest claim of a live profile goes to the server; the client only stores the receipt, never the gold.
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
-vi.mock('../../../src/game/skins', async orig => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { ROUTES } from '@wobble/shared/protocol';
 import type { QuestState } from '../../../src/config/quests';
@@ -18,7 +14,9 @@ import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
 import { createEconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import { toast } from '../../../src/ui/components/toast';
+import { fakeProfileUi } from './support/profile-ui';
+
+const ui = fakeProfileUi(), toast = ui.toast;
 import { t } from '../../../src/i18n';
 import { economyApi, economyRig, fetchVia } from './economy-rig';
 import { economyPortOf } from './support/economy-port';
@@ -82,6 +80,7 @@ describe('claimQuest on a live profile', () => {
       host: { app, repo, applyColors: vi.fn(), twoHumans: () => G.twoHumans(app) },
       persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
       quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim } },
+      ui,
       economy: economyPortOf({ S: app.session, persistence, claimQuest: claim, server: economy }),
     });
     const p = svc.createProfile({ name: 'Q', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof svc.createProfile>[0]);
