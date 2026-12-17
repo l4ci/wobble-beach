@@ -28,4 +28,9 @@ describe('2326 Add friend on the online end board', () => {
     // The answer to a press on this board wins over the list read after it (an accepted request keeps its Friends mark).
     expect(onlineEndFriend(true, ID, { ok: true, result: 'accepted' }, 'friend')).toEqual({ shown: true, label: t('screens.friends.mark'), disabled: true, note: '' });
   });
+  it('a stale answer (the identity changed) reads as no answer: the relation decides, no note (#2578)', () => {
+    const stale = { ok: false, error: 'stale' } as const;
+    expect(onlineEndFriend(true, ID, stale, 'none')).toEqual(onlineEndFriend(true, ID, null, 'none'));
+    expect(onlineEndFriend(true, ID, stale, 'friend')).toEqual({ shown: false });
+  });
 });
