@@ -3,7 +3,7 @@ import type { GameMode } from '../../../src/config/rules';
 import type { Profile } from '../../../src/config/types';
 import type { CurrentMatch } from '../../../src/tournament/model';
 import * as Model from '../../../src/ui/screens/match-setup-model';
-import { setupConflict, setupLayout, setupSides, setupView, type SideSources, type SetupViewFacts } from '../../../src/ui/screens/match-setup-model';
+import { padClaimShown, setupConflict, setupLayout, setupSides, setupView, type SideSources, type SetupViewFacts } from '../../../src/ui/screens/match-setup-model';
 
 const MODES: GameMode[] = ['bot', '2p', 'bots', 'tournament', 'online'];
 const profile = { id: 'p1', name: 'Ada', country: 'DE' } as Profile;
@@ -136,6 +136,28 @@ describe('setupConflict', () => {
     expect(conflict('tournament', true, false)).toBe('shared');
     expect(conflict('tournament', true, true)).toBeNull();
     expect(conflict('bot', false, false)).toBeNull();
+  });
+});
+
+// #2571: an open pad side claim blocks the start of a local match, after every device conflict.
+describe('pad side claim', () => {
+  const pads = { hasFine: true, hasCoarse: false, hasTilt: false, gamepads: 2 };
+  const claim = (devices: ['gamepad' | 'wasd', 'gamepad' | 'wasd'], gamepads: number, paused = false) =>
+    setupConflict({ mode: '2p', twoHumans: true, paused, devices, environment: { ...pads, gamepads }, padClaim: true });
+  it('reports pad-claim only when no device conflict applies and the setup is not paused', () => {
+    expect(claim(['gamepad', 'gamepad'], 2)).toBe('pad-claim');
+    expect(claim(['gamepad', 'gamepad'], 1)).toBe('gamepads');
+    expect(claim(['gamepad', 'gamepad'], 2, true)).toBeNull();
+    expect(setupConflict({ mode: '2p', twoHumans: true, paused: false, devices: ['gamepad', 'gamepad'], environment: pads })).toBeNull();
+  });
+  it('shows the claim only in an unlocked local setup with both players on two pads', () => {
+    const shown = (mode: GameMode, devices: ['gamepad' | 'wasd', 'gamepad' | 'wasd'], gamepads = 2, paused = false) => padClaimShown({ mode, paused, devices, gamepads });
+    expect(shown('2p', ['gamepad', 'gamepad'])).toBe(true);
+    expect(shown('2p', ['gamepad', 'wasd'])).toBe(false);
+    expect(shown('2p', ['gamepad', 'gamepad'], 1)).toBe(false);
+    expect(shown('2p', ['gamepad', 'gamepad'], 2, true)).toBe(false);
+    expect(shown('tournament', ['gamepad', 'gamepad'])).toBe(false);
+    expect(shown('online', ['gamepad', 'gamepad'])).toBe(false);
   });
 });
 

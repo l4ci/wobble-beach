@@ -16,7 +16,7 @@ import type { OnlineView } from '../../config/online-view';
  * (target points from `turbo`: config/rules `targetScore`) are never stored alongside, but computed when needed.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
-  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
+  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode' | 'padClaims'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Stats per profile id (live). */

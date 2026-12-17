@@ -23,7 +23,7 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
   const s = app.session as unknown as Record<string, unknown>;
   for (const k of fields()) {
     const v = st[k];
-    if (k === 'inputPreferences' || k === 'bindings') s[k] = structuredClone(v);   // nested: a shallow assign would alias
+    if (k === 'inputPreferences' || k === 'bindings' || k === 'padClaims') s[k] = structuredClone(v);   // nested: a shallow assign would alias; padClaims is absent on a fresh session, so no splice
     else if (isAudioField(k)) (audio as Record<AudioField, unknown>)[k] = st[k];
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;
     else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: the objects are kept

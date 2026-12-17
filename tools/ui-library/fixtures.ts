@@ -92,6 +92,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
       bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
+      // No pad in the frame: no claim is needed and a claim never reports; pad cases replace this port.
+      padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => { emit('setup.padClaim'); return () => {}; } },
       cloud: variant === 'admin' ? { ...inertCloud(), admin: adminPorts(fixture, idleAdminView()) } : null,
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },

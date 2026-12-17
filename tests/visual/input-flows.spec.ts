@@ -113,13 +113,13 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
   });
 });
 
-declare global { interface Window { inputFlowPadCount: number; inputFlowSetFine(value: boolean): void } }
+declare global { interface Window { inputFlowPadCount: number; inputFlowPressed: number; inputFlowSetFine(value: boolean): void } }
 test('local gamepad choices track capacity and block start after disconnection without reassignment @desktop', async ({ page }) => {
   await page.addInitScript(() => {
-    window.inputFlowPadCount = 0;
+    window.inputFlowPadCount = 0; window.inputFlowPressed = -1;   // inputFlowPressed: the pad index holding button 0
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from({ length: window.inputFlowPadCount }, (_, index) => ({
       index, connected: true, id: `Flow pad ${index}`, mapping: 'standard', timestamp: 0,
-      axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      axes: [0, 0], buttons: Array.from({ length: 17 }, (_b, button) => ({ pressed: button === 0 && index === window.inputFlowPressed, touched: false, value: 0 })),
     })) });
   });
   await page.goto(BUILD); await onboard(page, 'Controllers');
@@ -132,7 +132,18 @@ test('local gamepad choices track capacity and block start after disconnection w
   await padState(first, false, true); await padState(second, false, true);
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
   await pickSetupInput(first, /Gamepad/); await pickSetupInput(second, /Gamepad/);
+  // Two pads claim their sides first (#2571): Play waits and the conflict points to "Choose sides"; the claim runs only after that control is used.
+  await expect(page.locator('#m-play')).toBeDisabled();
+  await expect(page.locator('#m-pad-claim[data-phase=idle] .pad-claim-start')).toBeVisible();
+  await expect(page.locator('#m-input-conflict')).toContainText('Choose sides');
+  await page.locator('#m-pad-claim .pad-claim-start').click();
+  await expect(page.locator('#m-pad-claim[data-phase=capture] .pad-claim-prompt')).toBeVisible();
+  // The claim counts a press only after it saw every button up: let the game loop poll a few frames first.
+  await page.evaluate(() => new Promise<void>(done => { let n = 0; const tick = (): void => { if (++n >= 5) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+  await page.evaluate(() => { window.inputFlowPressed = 1; });
   await expect(page.locator('#m-play')).toBeEnabled();
+  await page.evaluate(() => { window.inputFlowPressed = -1; });
+  await expect(page.locator('#m-pad-claim .pad-claim-name').first()).toHaveText('Flow pad 1');
   await page.evaluate(() => { window.inputFlowPadCount = 1; dispatchEvent(new Event('gamepaddisconnected')); });
   await expect(page.locator('#m-play')).toBeDisabled();
   await expect(page.locator('#m-input-conflict')).toHaveAttribute('role', 'status');

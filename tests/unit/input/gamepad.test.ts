@@ -22,6 +22,7 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
     env: { devs: ['auto', 'auto'], isBot: (i: number) => bots[i], twoHumans: () => opts.two ?? false },
     menuOpen: () => opts.menu ?? false,
     phase: () => opts.phase ?? 'play',
+    mode: () => 'bot',
     pauseGame,
     menuAction,
     padPress,
@@ -341,11 +342,11 @@ describe('gamepad capture (#838)', () => {
   it('state() reports a live pad and a standard mapping', () => {
     const t = setup();
     t.set([]);
-    expect(t.g.state()).toEqual({ connected: false, standard: false });
+    expect(t.g.state()).toMatchObject({ connected: false, standard: false });
     t.set([{ ...pad(0), mapping: '' }]);
-    expect(t.g.state()).toEqual({ connected: true, standard: false });
+    expect(t.g.state()).toMatchObject({ connected: true, standard: false });
     t.set([{ ...pad(0), mapping: '' }, pad(1)]);
-    expect(t.g.state()).toEqual({ connected: true, standard: true });
+    expect(t.g.state()).toMatchObject({ connected: true, standard: true });
   });
 
   // #2300 AC-4: any fresh press of any pad skips the result screen's XP bar, in the menu or out of it, without taking the press.
@@ -361,5 +362,198 @@ describe('gamepad capture (#838)', () => {
     t.set([pad(0), { ...pad(1, 0, [2]), mapping: '' }]);      // any pad, any mapping
     expect(t.padPress).toHaveBeenCalledTimes(3);
     if (menu) expect(t.menuAction.mock.calls[0]).toEqual(['confirm']);   // the press still does its own job
+  });
+});
+
+describe('pad side claim (#2571)', () => {
+  interface IdPad extends FakePad { id: string }
+  function idPad(index: number, id: string, pressed: number[] = [], mapping = 'standard'): IdPad {
+    return { ...pad(index, 0, pressed), id, mapping };
+  }
+  function claimSetup(opts: { mode?: string; devs?: [string, string]; two?: boolean; menu?: boolean; saved?: [string, string] } = {}) {
+    let pads: (IdPad | null)[] = [];
+    const mode = opts.mode ?? '2p';
+    const host = {
+      env: { devs: opts.devs ?? ['gamepad', 'gamepad'], isBot: () => false, twoHumans: () => opts.two ?? (mode === '2p' || mode === 'tournament') },
+      menuOpen: () => opts.menu ?? true,
+      phase: () => 'menu',
+      mode: () => mode,
+      padClaims: () => opts.saved,
+      pauseGame: vi.fn(), menuAction: vi.fn(), padPress: vi.fn(),
+      bindings: () => cloneBindings(DEFAULT_BINDINGS),
+    } as unknown as InputHost;
+    const sources = newSourceInputs();
+    const g = createGamepad({ host, sources, reactions: [newReactionIntent(), newReactionIntent()] }, () => pads as unknown as Gamepad[]);
+    return { g, host, inputs: sources.gamepad, set(p: (IdPad | null)[]) { pads = p; g.poll(); } };
+  }
+  /** The pad index that steers `side`: the only pad whose stick moves that side's input. */
+  function ownerOf(t: ReturnType<typeof claimSetup>, side: number, pads: IdPad[]): number | null {
+    for (const p of pads) {
+      const moved = pads.map(q => ({ ...q, axes: [q === p ? 1 : 0, 0] }));
+      t.set(moved);
+      if (t.inputs[side].axis === 1) { t.set(pads); return p.index; }
+    }
+    t.set(pads);
+    return null;
+  }
+  /** Lets the claim see the pads idle, then `index` presses button 0 and releases it. */
+  function press(t: ReturnType<typeof claimSetup>, pads: IdPad[], index: number, button = 0): void {
+    t.set(pads);
+    t.set(pads.map(p => p.index === index ? idPad(p.index, p.id, [button], p.mapping) : p));
+    t.set(pads);
+  }
+
+  it('the pressing pad takes side 0 and the other pad side 1, also after a reconnect', () => {
+    const t = claimSetup();
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(true);
+    const onPad = vi.fn(), onCancel = vi.fn();
+    t.g.claim(p => { onPad(p); t.g.assign(0, p.index); }, onCancel);
+    press(t, pads, 1);
+    expect(onPad).toHaveBeenCalledWith({ index: 1, id: 'Pad B' });
+    expect(onCancel).not.toHaveBeenCalled();
+    const host = t.host as unknown as { menuOpen: () => boolean; phase: () => string };
+    host.menuOpen = () => false; host.phase = () => 'play';
+    expect(ownerOf(t, 0, pads), 'expected has(0) owner to be pad 1').toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad B', 'Pad A'] });
+    t.set([null, pads[1]]);
+    t.set(pads);
+    expect(ownerOf(t, 0, pads)).toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+  });
+  it('a pad without the standard mapping can claim', () => {
+    const t = claimSetup();
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Odd pad', [], '')];
+    t.set(pads);
+    const onPad = vi.fn();
+    t.g.claim(onPad, vi.fn());
+    press(t, pads, 1, 3);
+    expect(onPad).toHaveBeenCalledWith({ index: 1, id: 'Odd pad' });
+  });
+  it('button 1 cancels the claim', () => {
+    const t = claimSetup();
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(pads);
+    const onPad = vi.fn(), onCancel = vi.fn();
+    t.g.claim(onPad, onCancel);
+    press(t, pads, 0, 1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onPad).not.toHaveBeenCalled();
+  });
+  it('a press held when the claim starts, or while another pad holds a button, does not claim', () => {
+    const t = claimSetup();
+    const held = [idPad(0, 'Pad A', [0]), idPad(1, 'Pad B')];
+    t.set(held);
+    const onPad = vi.fn();
+    t.g.claim(onPad, vi.fn());
+    t.set(held); t.set(held);
+    expect(onPad).not.toHaveBeenCalled();
+    press(t, [idPad(0, 'Pad A'), idPad(1, 'Pad B')], 1);
+    expect(onPad).toHaveBeenCalledWith({ index: 1, id: 'Pad B' });
+  });
+  it('with one pad no press claims', () => {
+    const t = claimSetup();
+    const one = [idPad(0, 'Pad A')];
+    t.set(one);
+    const onPad = vi.fn();
+    t.g.claim(onPad, vi.fn());
+    press(t, one, 0);
+    expect(onPad).not.toHaveBeenCalled();
+    expect(t.g.state().claimNeeded).toBe(false);
+  });
+  it('a saved claim gives each pad its stored side by model name, whatever the connection order', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad B'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad A', 'Pad B'] });
+    expect(ownerOf(t, 0, pads)).toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+  });
+  it.each([
+    ['two pads of the same model', [idPad(0, 'Pad A'), idPad(1, 'Pad A')], ['Pad A', 'Pad A']],
+    ['a stored model not connected', [idPad(0, 'Pad A'), idPad(1, 'Pad C')], ['Pad A', 'Pad B']],
+    ['two connected pads of one stored model', [idPad(0, 'Pad A'), idPad(1, 'Pad A'), idPad(2, 'Pad B')], ['Pad A', 'Pad B']],
+  ])('with %s the saved claim does not apply and the claim step shows', (_name, pads, saved) => {
+    const t = claimSetup({ saved: saved as [string, string], menu: false });
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(true);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+  });
+  it('a session claim wins over the saved claim, also for two pads of the same model', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'] });
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(pads);
+    t.g.assign(0, 1);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad B', 'Pad A'] });
+    const same = claimSetup();
+    const twins = [idPad(0, 'Pad A'), idPad(1, 'Pad A')];
+    same.set(twins);
+    same.g.assign(1, 0);
+    const host = same.host as unknown as { menuOpen: () => boolean };
+    host.menuOpen = () => false;
+    expect(same.g.state().claimNeeded).toBe(false);
+    expect(ownerOf(same, 0, twins)).toBe(1);
+    expect(ownerOf(same, 1, twins)).toBe(0);
+  });
+  it.each([
+    ['one human', { mode: 'bot', two: false, devs: ['gamepad', 'gamepad'] as [string, string] }],
+    ['online', { mode: 'online', two: false }],
+    ['tournament', { mode: 'tournament' }],
+    ['a keyboard side', { devs: ['gamepad', 'wasd'] as [string, string] }],
+  ])('%s needs no claim and keeps connection order', (_name, opts) => {
+    const t = claimSetup({ ...opts, menu: false });
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(false);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+  });
+  // Tournament rule (ruling R2): a tournament has no claim step, but a saved or session claim still pins the sides.
+  it('tournament with both humans on pads: a saved claim gives each pad its stored side', () => {
+    const t = claimSetup({ mode: 'tournament', saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad B'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad A', 'Pad B'] });
+    expect(ownerOf(t, 0, pads)).toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+  });
+  it('tournament with two pads of the same model name: the saved claim cannot apply, connection order decides', () => {
+    const t = claimSetup({ mode: 'tournament', saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+    expect(ownerOf(t, 1, pads)).toBe(1);
+  });
+  // Documents today's behaviour: the claim names two pads, a third pad steers nothing.
+  it('three connected pads: the pressing pad takes the left side, the first-connected other pad the right side', () => {
+    const t = claimSetup();
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B'), idPad(2, 'Pad C')];
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(true);
+    const onPad = vi.fn();
+    t.g.claim(p => { onPad(p); t.g.assign(0, p.index); }, vi.fn());
+    press(t, pads, 2);
+    expect(onPad).toHaveBeenCalledWith({ index: 2, id: 'Pad C' });
+    const host = t.host as unknown as { menuOpen: () => boolean; phase: () => string };
+    host.menuOpen = () => false; host.phase = () => 'play';
+    expect(ownerOf(t, 0, pads)).toBe(2);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad C', 'Pad A'] });
+  });
+  it('a button held when "Choose sides" is activated by a pad does not claim; the next fresh press does', () => {
+    const t = claimSetup();
+    const idle = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(idle);
+    const confirm = [idPad(0, 'Pad A', [0]), idPad(1, 'Pad B')];
+    t.set(confirm);   // pad 0 confirms the control and still holds A as the claim starts
+    const onPad = vi.fn();
+    t.g.claim(onPad, vi.fn());
+    t.set(confirm); t.set(confirm);
+    expect(onPad).not.toHaveBeenCalled();
+    t.set(idle);
+    expect(onPad).not.toHaveBeenCalled();
+    press(t, idle, 0);
+    expect(onPad).toHaveBeenCalledWith({ index: 0, id: 'Pad A' });
   });
 });

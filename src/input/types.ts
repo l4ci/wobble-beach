@@ -1,4 +1,5 @@
 import type { DeviceEnv } from './devices';
+import type { PadInfo, PadState } from './gamepad';
 import type { TouchJump } from '../config/types';
 import type { Bindings } from '../config/bindings';
 import type { InputFrame } from '../sim/types';
@@ -45,6 +46,8 @@ export interface InputHost {
   tiltSensitivity(): number;
   /** Rebound controls (#838); read live on every key event and pad poll. */
   bindings(): Readonly<Bindings>;
+  /** Saved pad side claim (#2571): the pad model name per side; absent until the first claim. */
+  padClaims?(): readonly [string, string] | undefined;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
@@ -113,7 +116,10 @@ export interface InputApi {
     /** Menu actions only, without live input sampling or tilt polling. */
     pollMenu(): void;
     capture(onButton: (index: number) => void, onCancel: () => void): () => void;
-    state(): { connected: boolean; standard: boolean };
+    /** Side claim (#2571), see `PadAdapter.claim` and `assign`. */
+    claim(onPad: (pad: PadInfo) => void, onCancel: () => void, live?: () => boolean): () => void;
+    assign(side: 0 | 1, index: number): void;
+    state(): PadState;
   };
 }
 

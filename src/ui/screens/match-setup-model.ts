@@ -154,10 +154,19 @@ export function prepareSetup(s: SetupSession, f: { twoHumans: boolean; bracketMa
   s.botColorChoice = 'random';
 }
 
-/** Evaluate after the screen's device controls, which can synchronize current assignments. */
+/**
+ * Evaluate after the screen's device controls, which can synchronize current assignments. `padClaim` (#2571): the
+ * setup shows an open pad side claim; it blocks the start after every device conflict.
+ */
 export function setupConflict(f: {
   mode: GameMode; twoHumans: boolean; paused: boolean;
-  devices: readonly Device[]; environment: InputEnvironment;
+  devices: readonly Device[]; environment: InputEnvironment; padClaim?: boolean;
 }): InputConflict | null {
-  return f.twoHumans && (!f.paused || f.mode === '2p') ? inputConflict(f.devices, f.environment) : null;
+  if (!f.twoHumans || (f.paused && f.mode !== '2p')) return null;
+  return inputConflict(f.devices, f.environment) ?? (f.padClaim && !f.paused ? 'pad-claim' : null);
+}
+
+/** The pad side claim (#2571) shows in an unlocked local two-player setup with both players on pads and two pads connected. */
+export function padClaimShown(f: { mode: GameMode; paused: boolean; devices: readonly Device[]; gamepads: number }): boolean {
+  return f.mode === '2p' && !f.paused && f.devices[0] === 'gamepad' && f.devices[1] === 'gamepad' && f.gamepads >= 2;
 }

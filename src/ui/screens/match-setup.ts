@@ -2,14 +2,15 @@ import { screenDef } from './defs';
 import { dropdown } from '../components/dropdown';
 import { ruleLabel, setsChoices } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
-import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing } from '../../profile/player-slots';
 import { accessibleParticipantLabel, participantLabel, participantLines, type Participant, type ParticipantLines } from '../../profile/participant-label';
-import { prepareSetup, setupConflict, setupSides, setupView } from './match-setup-model';
+import { padClaimShown, prepareSetup, setupConflict, setupSides, setupView } from './match-setup-model';
+import { padClaimRow } from '../components/pad-claim';
 import { $, esc } from '../dom';
 import { chips, keepControlFocus } from '../components/chips';
 import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
@@ -50,6 +51,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
       <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
     </div>
     <div class="slots" id="m-slots" hidden></div>
+    <div class="row" id="m-pad-claim" hidden></div>
     <div class="sect" id="m-input">
       <div class="label" data-i18n="screens.common.input"></div>
       <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
@@ -70,7 +72,7 @@ const HTML = `<div id="m-step2" class="cv" hidden>
 export const MATCH_SETUP_DEF: ScreenDef = screenDef('m-step2');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface MatchSetupPorts extends DevicePorts {
+export interface MatchSetupPorts extends DevicePorts, Pick<UiContext, 'padClaim'> {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'saveSettings' | 'showProfile' | 'startMatch'>;
@@ -91,6 +93,24 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
 
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
+  /**
+   * Pad side claim (#2571): it starts only when a player activates its control; B ends it and the setup is idle again,
+   * with Play blocked while a claim is needed. `claiming` turns false when the claim ends, also silently once the setup
+   * is gone. A claim is saved by
+   * model name with the setup's other choices; two pads of one model keep the saved claim, which could never apply to them.
+   */
+  let claiming = false, stopClaim: () => void = () => {};
+  const claimShown = (): boolean => padClaimShown({ mode: s.mode, paused: ctx.query.menuMode === 'pause', devices: s.devs, gamepads: ctx.deviceEnv().gamepads });
+  function endClaim(): void { claiming = false; stopClaim(); }
+  function startClaim(): void {
+    endClaim();
+    claiming = true;
+    stopClaim = ctx.padClaim.claim(0, ([left, right]) => {
+      claiming = false;
+      if (left && right && left !== right) { s.padClaims = [left, right]; saveAndRender(); } else renderStep2();
+    }, () => { claiming = false; renderStep2(); },
+      () => { if (claiming && (el.hidden || ctx.query.phase !== 'menu')) claiming = false; return claiming; });
+  }
   /** Entry step before the first render (#2217): the only session writes outside the control handlers. */
   const prepare = (): void => prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() });
 
@@ -213,12 +233,16 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); saveAndRender(); });
     chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); saveAndRender(); });
-    const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv() });
+    const shown = claimShown(), claim = ctx.padClaim.state();
+    if (!shown) endClaim();
+    $('m-pad-claim').hidden = !shown;
+    if (shown) padClaimRow($('m-pad-claim'), { phase: claiming ? 'capture' : 'idle', sides: claim.needed ? [null, null] : claim.sides }, () => { startClaim(); renderStep2(); });
+    const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv(), padClaim: shown && claim.needed });
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
     $('m-input-conflict').hidden = !conflict;
-    $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(`screens.input.conflict.${conflict}`))}</span>` : '';
+    $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(conflict === 'pad-claim' && !claiming ? 'screens.input.conflict.pad-claim-idle' : `screens.input.conflict.${conflict}`))}</span>` : '';
     $<HTMLButtonElement>('m-play').disabled = !!conflict;
     $('m-back').hidden = false; $('m-play').hidden = false;
   }
@@ -227,7 +251,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
   $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
   $('m-play').addEventListener('click', () => {
     const paused = ctx.query.menuMode === 'pause';
-    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv() })) { renderStep2(); return; }
+    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: s.devs, environment: inputEnv(), padClaim: claimShown() && ctx.padClaim.state().needed })) { renderStep2(); return; }
     a.startMatch();
   });
   $('pf-edit1').addEventListener('click', () => a.showProfile('step2'));

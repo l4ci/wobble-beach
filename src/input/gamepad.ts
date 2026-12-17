@@ -16,9 +16,23 @@ export interface PadAdapter {
    * menu action, pause or play input. The returned function ends capture silently.
    */
   capture(onButton: (index: number) => void, onCancel: () => void): () => void;
-  /** connected: any live pad; standard: any live pad with the standard mapping. */
-  state(): { connected: boolean; standard: boolean };
+  /**
+   * Side claim (#2571): like `capture`, but every live pad counts (also non-standard ones) and `onPad` names the pad
+   * that pressed. B (1) cancels. Presses count only while two pads are live. The returned function ends it silently,
+   * and so does the first poll where `live` is false (the claiming screen left).
+   */
+  claim(onPad: (pad: PadInfo) => void, onCancel: () => void, live?: () => boolean): () => void;
+  /** Session claim: pad `index` steers `side`, the other live pad the other side, until a new claim. */
+  assign(side: 0 | 1, index: number): void;
+  state(): PadState;
 }
+export interface PadInfo { index: number; id: string }
+/**
+ * connected: any live pad; standard: any live pad with the standard mapping. claimNeeded: a local two-player match
+ * with both humans on pads and two live pads, but no live session claim and no usable saved claim. sides: the model
+ * name of the pad that steers each side (null: none).
+ */
+export interface PadState { connected: boolean; standard: boolean; claimNeeded: boolean; sides: [string | null, string | null] }
 
 const DEAD = 0.15;              // dead zone of the left axis (as on the touch stick)
 const FULL = 0.7;               // full deflection from here on
@@ -28,7 +42,8 @@ const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
 const MENU_BUTTONS = [[9, 'pause'], [BTN_BACK, 'back'], [0, 'confirm'], [BTN_LEFT, 'left'], [BTN_RIGHT, 'right'], [BTN_UP, 'up'], [BTN_DOWN, 'down']] as const;
 const REPEAT_DELAY = 350, REPEAT_INTERVAL = 100;
 type MenuHeld = { held: Set<MenuAction>; repeat: Map<MenuAction, number> };
-interface Capture { onButton(index: number): void; onCancel(): void; armed: boolean; ready: Set<number> }
+/** `claim`: a side claim, open to every live pad and only with two of them. */
+interface Capture { onPress(pad: Gamepad, index: number): void; onCancel(): void; armed: boolean; ready: Set<number>; claim: boolean; live?: () => boolean }
 const anyDown = (p: Gamepad): boolean => Array.prototype.some.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed);
 
 export function stickAxis(x: number): number {
@@ -53,6 +68,8 @@ export function createGamepad(
   /** Sides whose menu this pad holds open. */
   const padHeld = [false, false];
   let capture: Capture | null = null;
+  /** Session claim (#2571): pad index per side. It steers while both pads are live. */
+  let claimed: [number | null, number | null] = [null, null];
   function livePads(): Map<number, Gamepad> {
     const list = getPads(), live = new Map<number, Gamepad>();
     for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
@@ -60,20 +77,23 @@ export function createGamepad(
   }
   /** One capture step. The press that opened capture is ignored: nothing counts until all buttons were up once. */
   function pollCapture(c: Capture, live: Map<number, Gamepad>): void {
-    const pads = [...live.values()].filter(p => p.mapping === 'standard');
+    if (c.live && !c.live()) { capture = null; return; }
+    const pads = c.claim ? [...live.values()] : [...live.values()].filter(p => p.mapping === 'standard');
     for (const ix of c.ready) if (!pads.some(p => p.index === ix)) c.ready.delete(ix);
-    if (pads.length === 0) { capture = null; c.onCancel(); return; }
+    if (pads.length === 0 && !c.claim) { capture = null; c.onCancel(); return; }
     if (!c.armed) {
       if (pads.some(anyDown)) return;
       c.armed = true;
     }
+    // A claim needs a second pad for the other side: until then a press counts for nothing, and a held one waits for its release.
+    if (c.claim && pads.length < 2) { for (const p of pads) if (anyDown(p)) c.ready.delete(p.index); return; }
     for (const p of pads) {
       // A pad seen with a button down (it connected during capture) counts only after all its buttons were up.
       if (!c.ready.has(p.index)) { if (!anyDown(p)) c.ready.add(p.index); continue; }
       const ix = Array.prototype.findIndex.call(p.buttons, (b: GamepadButton | null) => !!b?.pressed);
       if (ix < 0) continue;
       capture = null;   // readMenu already saw this press as held: it is no menu edge on the next poll
-      if (ix === BTN_BACK) c.onCancel(); else c.onButton(ix);
+      if (ix === BTN_BACK) c.onCancel(); else c.onPress(p, ix);
       return;
     }
   }
@@ -88,6 +108,20 @@ export function createGamepad(
     }
     return fresh;
   }
+  /**
+   * The two pads a claim pins to the sides, or null when no claim holds. The session claim needs both of its pads live.
+   * The saved claim needs two different model names, each on exactly one live pad.
+   */
+  function pinned(live: Map<number, Gamepad>): [number, number] | null {
+    const [a, b] = claimed;
+    if (a !== null && b !== null && live.has(a) && live.has(b)) return [a, b];
+    const saved = host.padClaims?.();
+    if (!saved || saved[0] === saved[1]) return null;
+    const [left, right] = saved.map(id => [...live.values()].filter(p => p.id === id));
+    return left.length === 1 && right.length === 1 ? [left[0].index, right[0].index] : null;
+  }
+  /** Sides steered by a pad in the assignment (overlay off): two entries when both humans play on pads. */
+  function padSides(): number[] { return [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad')); }
   function dropMenu(i: number, cancel: boolean): void {
     if (!padHeld[i]) return;
     padHeld[i] = false;
@@ -137,9 +171,10 @@ export function createGamepad(
     order = order.filter(ix => live.has(ix));
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);
 
-    const humans = [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad'));
-    const next: [number | null, number | null] = [null, null];
-    if (host.env.twoHumans()) {
+    const humans = padSides();
+    const pin = host.env.twoHumans() && humans.length === 2 ? pinned(live) : null;
+    const next: [number | null, number | null] = pin ?? [null, null];
+    if (!pin && host.env.twoHumans()) {
       for (const side of humans) if (owner[side] !== null && live.has(owner[side]!)) next[side] = owner[side];
     }
     for (const side of humans) if (next[side] === null) next[side] = order.find(ix => !next.includes(ix)) ?? null;
@@ -186,6 +221,10 @@ export function createGamepad(
     }
     setActive();
   }
+  function startCapture(c: Capture): () => void {
+    capture = c;
+    return () => { if (capture === c) capture = null; };
+  }
   function setActive(): void {
     const now = owner[0] !== null || owner[1] !== null;
     if (now !== active) { active = now; onActive(now); }
@@ -193,14 +232,19 @@ export function createGamepad(
   return {
     poll,
     has: side => owner[side] !== null,
-    capture(onButton, onCancel) {
-      const c: Capture = { onButton, onCancel, armed: false, ready: new Set() };
-      capture = c;
-      return () => { if (capture === c) capture = null; };
+    capture(onButton, onCancel) { return startCapture({ onPress: (_p, ix) => onButton(ix), onCancel, armed: false, ready: new Set(), claim: false }); },
+    claim(onPad, onCancel, live) { return startCapture({ onPress: p => onPad({ index: p.index, id: p.id }), onCancel, armed: false, ready: new Set(), claim: true, live }); },
+    assign(side, index) {
+      const live = livePads();
+      const other = [...order, ...live.keys()].find(ix => ix !== index && live.has(ix)) ?? null;
+      claimed = side === 0 ? [index, other] : [other, index];
     },
     state() {
-      const pads = [...livePads().values()];
-      return { connected: pads.length > 0, standard: pads.some(p => p.mapping === 'standard') };
+      const live = livePads(), pads = [...live.values()];
+      const own = pinned(live) ?? owner;
+      const claimNeeded = host.mode() === '2p' && padSides().length === 2 && live.size >= 2 && !pinned(live);
+      const sides = own.map(ix => ix === null ? null : live.get(ix)?.id ?? null) as [string | null, string | null];
+      return { connected: pads.length > 0, standard: pads.some(p => p.mapping === 'standard'), claimNeeded, sides };
     },
   };
 }

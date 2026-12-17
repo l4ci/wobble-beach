@@ -14,7 +14,7 @@ import type { ReplayViewerUi } from './contracts/replay';
 import type { SessionView, SessionQuery } from './contracts/session';
 import type { UiActions, ProfileActions } from './contracts/actions';
 import type { ScreenRegistry } from './contracts/screen-registry';
-import type { DevicePorts, BindingPadPort } from './contracts/device';
+import type { DevicePorts, BindingPadPort, PadClaimPort } from './contracts/device';
 import type { CosmeticSetUi } from './contracts/cosmetic-sets';
 import type { AchievementRewardsUi } from './contracts/achievement-rewards';
 
@@ -22,7 +22,7 @@ import type { AchievementRewardsUi } from './contracts/achievement-rewards';
 export type { SessionView, SessionQuery, MatchOverview, MatchScore, MatchParticipant } from './contracts/session';
 export type { ProfileFrom, LeaderboardFrom, UiActions, ProfileActions } from './contracts/actions';
 export type { ScreenRegistry } from './contracts/screen-registry';
-export type { DevicePorts, BindingPadPort } from './contracts/device';
+export type { DevicePorts, BindingPadPort, PadClaimPort } from './contracts/device';
 export type { CosmeticSetUi } from './contracts/cosmetic-sets';
 export type { AchievementRewardsUi } from './contracts/achievement-rewards';
 
@@ -61,4 +61,5 @@ export interface UiContext extends DevicePorts {
   profileActions: ProfileActions;
   screens: ScreenRegistry;
   bindingPad: BindingPadPort;
+  padClaim: PadClaimPort;
 }

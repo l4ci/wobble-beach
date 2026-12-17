@@ -34,6 +34,7 @@ export function defaultSettings(): Settings {
     accountNudgeLastShown: 0,
     fullscreenOffered: undefined, // participates in collect/apply; old encoded settings keep their bytes
     viewZoom: undefined, // Default court size (#1559); absent like fullscreenOffered, so old saves keep their bytes
+    padClaims: undefined, // Pad side claim (#2571); absent until the first claim, so old saves keep their bytes
     newsRead: [],
     bindings: cloneBindings(DEFAULT_BINDINGS),
   };
@@ -46,6 +47,14 @@ const isColor = (v: unknown): v is ColorName => typeof v === 'string' && Object.
 function parse(raw: string | null): unknown {
   if (raw === null) return null;
   try { return JSON.parse(raw); } catch { return null; }
+}
+
+/** Longest pad model name kept (#2571); browsers report far shorter ids. */
+const PAD_NAME_MAX = 256;
+/** The saved pad side claim: two non-empty model names, else absent (an old save, junk). */
+export function decodePadClaims(v: unknown): [string, string] | undefined {
+  const name = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= PAD_NAME_MAX;
+  return Array.isArray(v) && v.length === 2 && name(v[0]) && name(v[1]) ? [v[0], v[1]] : undefined;
 }
 
 const NEWS_READ_MAX = 200;
@@ -104,6 +113,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   // In-game zoom-out (#1559): a factor of Default below 1; Default, old saves and junk are absent.
   const zoom = typeof st.viewZoom === 'number' && Number.isFinite(st.viewZoom) ? Math.max(VIEW_ZOOM_MIN, st.viewZoom) : 1;
   out.viewZoom = zoom < 1 ? zoom : undefined;
+  out.padClaims = decodePadClaims(st.padClaims);
   out.purist = st.purist === true;
   out.accountNudgeLastShown = Number.isSafeInteger(st.accountNudgeLastShown) && st.accountNudgeLastShown >= 0 && st.accountNudgeLastShown <= 8.64e15 ? st.accountNudgeLastShown : 0;
   out.fullscreenOffered = st.fullscreenOffered === true ? true : undefined;
