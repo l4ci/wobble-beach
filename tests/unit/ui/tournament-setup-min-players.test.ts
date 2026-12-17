@@ -6,8 +6,9 @@ import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { preferredInputs } from '../../../src/profile/input-selection';
-import type { UiContext } from '../../../src/ui/context';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
 
 /** Id-keyed DOM double, so the start button's state and click handlers can be read back. */
 function setup(playerCount: number) {
@@ -19,12 +20,12 @@ function setup(playerCount: number) {
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: false };
   const prefs = { version: 1, choices: {}, recovery: {}, deleted: [] };
   const showTournament = vi.fn();
-  const ctx = {
+  const ctx = fakePorts<TournamentSetupPorts>({
     session, ...capabilities, deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 800 }),
     query: { tiltDenied: false, profileById: () => null, inputSelection: (id: string | null) => preferredInputs(prefs as never, id, capabilities) },
     actions: { saveSettings() {}, applyModeDefaults() {}, showTournament },
     router: { show() {}, hide() {} },
-  } as unknown as UiContext;
+  });
   const handle = mountTournamentSetup(dom.root, ctx);
   handle.render();
   return { start: dom.get('t-start'), session, showTournament };

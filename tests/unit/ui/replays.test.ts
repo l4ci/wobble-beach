@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
-import type { UiContext } from '../../../src/ui/context';
 import { mountReplays, replayList } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
@@ -11,14 +10,17 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
+import { fakePorts } from './fake-ports';
+import type { ReplaysPorts } from '../../../src/ui/screens/replays';
 
 function dom() {
   return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
-  const ctx = { router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
-    actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
+  const ctx = fakePorts<ReplaysPorts & MainMenuPorts>({ router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
+    actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   return { ctx, openReplays, show, to };
 }
 // #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.

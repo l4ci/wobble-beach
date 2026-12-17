@@ -8,9 +8,11 @@ import { loginCodeHtml } from '../../../src/ui/components/login-code';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang, t } from '../../../src/i18n';
-import type { UiContext } from '../../../src/ui/context';
 import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { AccountPorts } from '../../../src/ui/screens/account';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
@@ -50,7 +52,7 @@ function context(view: AccountView = guest, saves?: { view: AccountSaveView; act
   const open = vi.fn();
   const router = { show: vi.fn() };
   const account = { view, actions, open, ...(saves ? { saves: { view: saves.view, actions: { ...noActions, ...saves.actions } } } : {}) };
-  return { actions, open, router, ctx: { cloud: { account }, router, session: {}, actions: {} } as unknown as UiContext };
+  return { actions, open, router, ctx: fakePorts<AccountPorts & SettingsPorts>({ cloud: { account }, router, session: {}, actions: {} }) };
 }
 
 // One row per state: identity, form mode, status text, action.

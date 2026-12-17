@@ -1,10 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountReplayViewer, replayTime } from '../../../src/ui/screens/replay-viewer';
-import type { UiContext } from '../../../src/ui/context';
 import type { ReplayViewerUi } from '../../../src/ui/contracts/replay';
 import { backStep } from '../../../src/ui/menu-nav';
 import { replayFixture } from '../../support/replay-fixture';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { ReplayViewerPorts } from '../../../src/ui/screens/replay-viewer';
 
 type FakeNode = ReturnType<ReturnType<typeof fakeDom>['get']>;
 function setup() {
@@ -30,7 +31,7 @@ function setup() {
     step: vi.fn(n => { view.tick = Math.max(0, Math.min(view.length, view.tick + n)); }),
     toggle: vi.fn(() => { view.playing = !view.playing; }), pause: vi.fn(), close: vi.fn() };
   const openReplays = vi.fn();
-  const screen = mountReplayViewer(d.root, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
+  const screen = mountReplayViewer(d.root, fakePorts<ReplayViewerPorts>({ replayViewer: playback, actions: { openReplays } }));
   screen.el.hidden = false;
   return { get: d.get, html: d.html, view, playback, global, screen, openReplays, visibilityChanged: () => visibilityChanged() };
 }

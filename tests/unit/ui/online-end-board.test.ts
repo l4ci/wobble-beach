@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UiContext } from '../../../src/ui/context';
 import type { OnlineView } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { endModel, mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { setLang } from '../../../src/i18n';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { OnlineEndPorts } from '../../../src/ui/screens/online-end';
 
 // #1624 (#1204 T11): the online end is a board; its ribbon names the result: win, loss or no result.
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
@@ -32,7 +33,7 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
   stubDocument({ activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] } };
-  const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score, matchOverview: { maxSets: 3 } }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
+  const ctx = fakePorts<OnlineEndPorts>({ session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score, matchOverview: { maxSets: 3 } }, actions: { online: { rematch: vi.fn() } } });
   const screen = mountOnlineEnd(ctx);
   return { screen, title: () => nodes['.board > .ptitle > h1']?.textContent, node: (selector: string) => element.querySelector(selector) };
 }

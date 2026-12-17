@@ -3,10 +3,11 @@ import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { UNRATED } from '../../../src/config/match-policy';
 import type { OnlineView } from '../../../src/config/online-view';
-import type { UiContext } from '../../../src/ui/context';
 import { afkNotes, mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { OnlinePausePorts } from '../../../src/ui/screens/online-pause';
 
 const NONE = { warning: false, left: 0 };
 const view = (afk: OnlineView['afk'], rest: Partial<OnlineView> = {}): OnlineView => ({
@@ -52,7 +53,7 @@ describe('online overlay AFK element', () => {
     stubDocument({ getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : root });
     try {
       let online = view([{ warning: true, left: 15 }, NONE]);
-      const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: {} } } as unknown as UiContext;
+      const ctx = fakePorts<OnlinePausePorts>({ session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: {} } });
       const screen = mountOnlinePause(ctx);
       screen.render();
       expect(root.hidden).toBe(false);

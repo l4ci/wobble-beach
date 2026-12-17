@@ -5,9 +5,10 @@ import { createAppState } from '../../../src/game/state';
 import { twoHumans } from '../../../src/game/session';
 import { newProfileStats } from '../../../src/profile/model';
 import { seededRng } from '../../../src/sim/rng';
-import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { elementDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -17,13 +18,13 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
   const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
   s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist; s.custom.on = custom;
   s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
-  const ctx = {
-    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+  const ctx = fakePorts<MatchSetupPorts>({
+    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show: (id: string) => { shown.push(id); } }, home: { to: (id: string) => { shown.push(`home:${id}`); } },
     query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
     cloud: serverXp === undefined ? null : { economy: { shown: () => ({ gold: 0, xp: serverXp, pending: 0 }) } },
-  } as unknown as UiContext;
+  });
   mountMatchSetup(dom.root, ctx).render();
   return { ...dom, session: s };
 }

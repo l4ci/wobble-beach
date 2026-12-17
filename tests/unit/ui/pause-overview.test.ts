@@ -3,10 +3,12 @@ import { TOUCHES_UNLIMITED } from '../../../src/config/constants';
 import { COLORS } from '../../../src/data/colors';
 import { setLang } from '../../../src/i18n';
 import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
-import type { UiContext } from '../../../src/ui/context';
 import { stubDocument } from './fake-dom';
+import type { GameMode } from '../../../src/config/rules';
+import { fakePorts } from './fake-ports';
+import type { PausePorts } from '../../../src/ui/screens/pause';
 
-function fixture(mode = '2p', purist = false) {
+function fixture(mode: GameMode = '2p', purist = false) {
   const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
   let markup = '';
   const root = {
@@ -23,12 +25,12 @@ function fixture(mode = '2p', purist = false) {
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
   const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
-  const ctx = { session: { mode, pausedFrom: 'play' }, actions,
+  const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom: 'play' }, actions,
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
       maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
     } },
-  } as unknown as UiContext;
+  });
   const screen = mountPause(root as unknown as HTMLElement, ctx);
   return { nodes, markup, screen, ctx, actions };
 }
@@ -90,7 +92,7 @@ it('1864 keeps palette fills and uses the default palette for untrusted CSS at t
   }
   expect(withColor('#ff7a1a;display:none')).not.toContain('display:none');
 });
-it.each(['2p', 'bot', 'tournament', 'online'])('%s uses semantic resume/leave actions without hidden setup buttons', mode => {
+it.each(['2p', 'bot', 'tournament', 'online'] as const)('%s uses semantic resume/leave actions without hidden setup buttons', mode => {
   const f = fixture(mode);
   f.nodes.get('p-resume')!.click();
   expect(f.actions.resumeGame).toHaveBeenCalledOnce();

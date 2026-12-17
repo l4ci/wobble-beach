@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountSettings } from '../../../src/ui/screens/settings';
-import type { UiContext } from '../../../src/ui/context';
 import type { LazyPart } from '../../../src/ui/screens/types';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The bindings panel is the Input tab's content (#2089): Settings asks its part for it only when that tab shows.
 // Only the part may hand Settings the panel; this import must never draw it.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => { throw new Error('bindings panel drawn from a static import'); } }));
@@ -28,8 +29,8 @@ function setup() {
   const use = vi.fn((then: (m: BindingsModule) => void) => { if (arrived) then(arrived); else waiting.push(then); });
   const part: LazyPart<BindingsModule> = { ready: () => arrived, use };
   const arrive = () => { arrived = { mountSettingsBindings } as unknown as BindingsModule; for (const then of waiting.splice(0)) then(arrived); };
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS, devs: [] }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false },
-    actions: {}, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
+  const ctx = fakePorts<SettingsPorts>({ router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS, devs: [] }, query: { features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false },
+    actions: {} });
   tabPicks.length = 0;
   const settings = mountSettings(root, ctx, undefined, part);
   return { settings, use, mountSettingsBindings, render, arrive, pick: (id: string) => tabPicks.at(-1)!(id) };

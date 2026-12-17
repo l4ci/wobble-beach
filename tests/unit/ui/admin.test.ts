@@ -4,9 +4,10 @@ import { afterEach, vi } from 'vitest';
 import { mountAdmin, adminFigures } from '../../../src/ui/screens/admin';
 import { setLang } from '../../../src/i18n';
 import { backStep } from '../../../src/ui/menu-nav';
-import type { UiContext } from '../../../src/ui/context';
 import type { AdminView } from '../../../src/ui/contracts/admin';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { AdminPorts } from '../../../src/ui/screens/admin';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 } };
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 function dom() {
@@ -20,7 +21,7 @@ function dom() {
 }
 function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = { cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open } }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {

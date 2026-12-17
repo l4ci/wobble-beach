@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
-import type { UiContext } from '../../../src/ui/context';
 import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { achievementRow } from '../../../src/ui/components/achievement-row';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { createAchievementRewards, type AchievementRewardSource } from '../../../src/app/achievement-rewards';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -21,15 +22,15 @@ function dom() {
 
 // #1346 T4: the home gold chip shows the server's gold while its economy is live, and a note for results not booked yet.
 /** Cloud ports of a signed-out player; the economy port rides on them (#2227). */
-const cloudWith = (economy?: object) => ({ account: { ready: true, view: { enabled: false, session: null }, open: vi.fn() }, ...(economy ? { economy } : {}) }) as unknown as UiContext['cloud'];
-function mount(economy?: { shown(id: string): { gold: number; xp: number; pending: number } | null }, extra: Partial<UiContext> = {}) {
+const cloudWith = (economy?: object) => fakePorts<MainMenuPorts['cloud']>({ account: { ready: true, view: { enabled: false, session: null }, open: vi.fn() }, ...(economy ? { economy } : {}) });
+function mount(economy?: { shown(id: string): { gold: number; xp: number; pending: number } | null }, extra: Partial<MainMenuPorts> = {}) {
   const d = dom();
-  const ctx = {
+  const ctx = fakePorts<MainMenuPorts>({
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: false },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: true } },
     actions: { showSettings: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
     cloud: cloudWith(economy), ...extra,
-  } as unknown as UiContext;
+  });
   const handle = mountMainMenu(d.root, ctx);
   handle.render();
   return { d, handle, ctx };
@@ -66,7 +67,7 @@ const paidWins: AchievementRewardTiers = { tiers: { wins: 1 }, payableTiers: { w
 function rewardMenu(read: AchievementRewardSource['read'], mode: () => 'local' | 'live' | 'offline' = () => 'live') {
   const st = { ...newProfileStats(), games: 10, wins: 20 };
   const m = mount(undefined, {
-    session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: st } } as unknown as UiContext['session'],
+    session: fakePorts<MainMenuPorts['session']>({ profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: st } }),
     cloud: cloudWith({ shown: () => null, mode }), achievementRewards: createAchievementRewards({ scope: () => 'a', mode, read }),
   });
   return { ...m, st };

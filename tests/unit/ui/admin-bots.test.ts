@@ -5,8 +5,9 @@ import { adminBots, adminBotsChart, adminBotsFigures } from '../../../src/ui/scr
 import { adminCharts, adminFigures, mountAdmin } from '../../../src/ui/screens/admin';
 import { lineChartHtml } from '../../../src/ui/components/line-chart';
 import { LANGS, loadLang, setLang, t } from '../../../src/i18n';
-import type { UiContext } from '../../../src/ui/context';
 import { fakeDom } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { AdminPorts } from '../../../src/ui/screens/admin';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
@@ -213,7 +214,7 @@ describe('2159 bot matches: screen', () => {
   }
   it('keeps the level filter across period switch and refresh, resets it on open', () => {
     const d = dom(), refresh = vi.fn(async () => {});
-    const ctx = { cloud: { admin: { view: { allowed: true, stats: { ...base, bots: bots(DATA) }, status: 'ready', accounts: null, accountsStatus: 'idle' }, refresh, loadAccounts: vi.fn(async () => {}), open: vi.fn() } }, router: { show: vi.fn() } } as unknown as UiContext;
+    const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { allowed: true, stats: { ...base, bots: bots(DATA) }, status: 'ready', accounts: null, accountsStatus: 'idle' }, refresh, loadAccounts: vi.fn(async () => {}), open: vi.fn() } }, router: { show: vi.fn() } });
     const screen = mountAdmin(d.root, ctx, () => {});
     screen.show();
     d.get('admin-tab-statistics').fire('click');

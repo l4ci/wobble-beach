@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountAppControls } from '../../../src/ui/components/app-controls';
-import type { UiContext } from '../../../src/ui/context';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+
+type AppControlsCtx = Parameters<typeof mountAppControls>[1];
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -14,7 +16,7 @@ function mount() {
   stubDocument({ addEventListener() {}, getElementById: (id: string) => nodes[id] });
   vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
   vi.stubGlobal('MutationObserver', class { constructor(cb: () => void) { observers.push(cb); } observe() {} });
-  const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, { actions: { showSettings() {} } } as unknown as UiContext);
+  const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, fakePorts<AppControlsCtx>({ actions: { showSettings() {} } }));
   return { controls, box: nodes['app-controls'] as typeof box, invalidate: () => observers.forEach(cb => cb()) };
 }
 
