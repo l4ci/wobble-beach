@@ -4,7 +4,7 @@ import type { MatchPolicy } from '../../config/match-policy';
 import type { HandshakePreview, HandshakeResult } from '../../net/handshake';
 import { CANONICAL_VERSION } from '../../profile/canonical-match';
 import { ticketRulesAre, type TicketIssuer } from '../ticket-issuer';
-import type { SeatLog } from './match-ticket';
+import type { SeatLog, SeatTimers } from './match-ticket';
 
 export interface SeatTicketDeps {
   /** Null without an account API: no seat ever has a ticket. */
@@ -14,10 +14,33 @@ export interface SeatTicketDeps {
   /** What this seat claims at match start. */
   declared(): MatchDeclared;
   log: SeatLog;
+  /** Clock of the bounded waits (the ranked ticket, the ranked pass). Default: `setTimeout`. */
+  timers?: SeatTimers;
 }
+
+/** How long a host waits for its ticket before `hello`, a guest for its join before `welcome`, and a ranked seat for the server's ticket: past it the match runs unverified (or the ranked pairing ends). */
+export const TICKET_DEADLINE_MS = 3_000;
 
 /** The host's ticket for its hello: a ticket, none (the match runs unverified), or `refused` (a ranked room that never runs). */
 export type HostTicket = MatchTicket | null | 'refused';
+
+/** The ranked ticket of one attempt: the server sends it on the socket, the seat waits for it (#1330). Lives and dies with its attempt. */
+export interface RankedWait {
+  /** The server's ticket for this pairing came in; hands it to a waiter, or keeps it for the next `next`. */
+  deliver(t: MatchTicket): void;
+  /** The ticket held, or the next one within the deadline; null when none came in time. */
+  next(): Promise<MatchTicket | null>;
+}
+
+/** What a seat asks of its attempt's tickets. */
+export type TicketIntent =
+  /** Host of a first link: before `hello`. */
+  | { kind: 'host'; policy: MatchPolicy['ticket']; rules: RuleInputs; event: WeeklyEventDescriptor | null }
+  /** Guest of a first link or a rematch, on the host's hello: `paired` admits the server's ranked ticket, any other policy joins the host's. */
+  | { kind: 'guest'; policy: MatchPolicy['ticket']; preview: HandshakePreview };
+
+/** The attempt as the tickets see it. */
+export interface TicketAttempt { ranked: RankedWait }
 
 /** Which server ticket an online match runs on, and whether a ticket belongs to the seat about to play (#1329, #1330). */
 export interface SeatTickets {
@@ -31,6 +54,15 @@ export interface SeatTickets {
   forGuest(preview: HandshakePreview): Promise<MatchTicket | null>;
   /** Ranked guest: the server's ticket when hello names exactly it; null drops the pairing. */
   forRankedGuest(ticket: MatchTicket | null, preview: HandshakePreview): MatchTicket | null;
+  /** A fresh ranked wait for one attempt. */
+  rankedWait(): RankedWait;
+  /** Settles within the deadline: the value, or null when `p` did not answer in time or failed. */
+  bounded<T>(p: Promise<T>): Promise<T | null>;
+  /**
+   * The one call for the ticket of an attempt, ranked or not. Host: a ticket, null (unverified) or `refused` (a ranked room that never runs).
+   * Guest: the ticket its handshake joins, null (unverified, casual), or `refused` (a ranked pairing the hello does not fit: dropped).
+   */
+  ticketFor(attempt: TicketAttempt, intent: TicketIntent): Promise<HostTicket>;
   /** The ticket when it belongs to this match and side; null plays the match unverified. */
   seat(ticket: MatchTicket | null, result: HandshakeResult, side: 0 | 1): MatchTicket | null;
 }
@@ -50,9 +82,27 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
   /** The server's ranked ticket of a seat: online, frame 0, the seat's side and the rules it plays. */
   const rankedFits = (t: MatchTicket, side: 0 | 1, rules: RuleInputs): boolean =>
     t.side === side && t.mode === 'online' && t.initialFrame === 0 && ticketRulesAre(t.rules, 'online', rules);
-  return {
+  const timers: SeatTimers = deps.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) };
+  const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
+    const timer = timers.set(() => resolve(null), TICKET_DEADLINE_MS);
+    void p.then(v => { timers.clear(timer); resolve(v); }, () => { timers.clear(timer); resolve(null); });
+  });
+  const seats: SeatTickets = {
     wanted,
     issue,
+    bounded,
+    rankedWait() {
+      let held: MatchTicket | null = null, waiter: ((t: MatchTicket) => void) | null = null;
+      return {
+        deliver(t) { held = t; waiter?.(t); waiter = null; },
+        next: () => held ? Promise.resolve(held) : bounded(new Promise<MatchTicket>(resolve => { waiter = resolve; })),
+      };
+    },
+    ticketFor(attempt, intent) {
+      if (intent.kind === 'host') return seats.forHost(intent.policy, intent.rules, intent.event, () => attempt.ranked.next());
+      if (intent.policy !== 'paired') return seats.forGuest(intent.preview);
+      return attempt.ranked.next().then(got => seats.forRankedGuest(got, intent.preview) ?? 'refused');
+    },
     async forHost(policy, rules, event, ranked) {
       // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
       if (policy === 'issued') return wanted() ? issue(rules, event) : null;
@@ -80,4 +130,5 @@ export function createSeatTickets(deps: SeatTicketDeps): SeatTickets {
       return t;
     },
   };
+  return seats;
 }
