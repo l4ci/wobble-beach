@@ -1,0 +1,10 @@
+/* Pad side claim (#2571): label column, then the prompt or the model name per side and the start control. */
+.pad-claim{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-2) var(--space-3)}
+.pad-claim[hidden]{display:none}
+.pad-claim-body{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);min-width:0;flex:1 1 220px}
+.pad-claim-body .hint{margin:0}
+.pad-claim-prompt{margin:0;font:700 16px/1.3 Fredoka,"Fredoka Fallback",sans-serif;color:var(--ink)}
+.pad-claim-sides{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px var(--space-2);margin:0;padding:0;list-style:none;max-width:100%}
+.pad-claim-sides li{display:contents}
+.pad-claim-side{font-weight:700}
+.pad-claim-name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

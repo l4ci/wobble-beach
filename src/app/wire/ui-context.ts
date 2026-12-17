@@ -134,6 +134,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     get hasGamepadApi() { return hasGamepadApi(); },
     // The input layer is wired after the screens: read it on use.
     bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
+    padClaim: {
+      state: () => { const st = h.input.inputApi.pad.state(); return { needed: st.claimNeeded, sides: st.sides }; },
+      claim: (side, onClaimed, onCancel, live) => {
+        const pad = h.input.inputApi.pad;
+        return pad.claim(p => { pad.assign(side, p.index); onClaimed(pad.state().sides); }, onCancel, live);
+      },
+    },
     cloud,
     challenges: h.challenges,
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).

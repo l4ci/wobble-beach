@@ -6,7 +6,8 @@ export function resolveActiveRef(ref: ProfileRef | undefined, activeId: string |
   return ref === ACTIVE_PROFILE ? activeId : (ref ?? null);
 }
 export interface InputEnvironment extends InputCapabilities { gamepads: number; localCoop?: boolean }
-export type InputConflict = 'shared' | 'unavailable' | 'gamepads' | 'tilt-local';
+/** `pad-claim` (#2571) comes only from the match setup: two humans on pads have not claimed their sides. */
+export type InputConflict = 'shared' | 'unavailable' | 'gamepads' | 'tilt-local' | 'pad-claim';
 
 /** Reports a conflict without changing either player's chosen assignment. Touch has two independent field halves. */
 export function inputConflict(devices: readonly Device[], env: InputEnvironment): InputConflict | null {

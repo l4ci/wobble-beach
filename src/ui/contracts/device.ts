@@ -20,3 +20,15 @@ export interface BindingPadPort {
   /** connected: any live pad; standard: any live pad with the standard mapping. */
   state(): { connected: boolean; standard: boolean };
 }
+
+/**
+ * Side claim of two local pads (#2571), wrapping the input layer. `needed`: a local two-player match with both humans
+ * on pads and two pads connected, but no claim that holds. `sides`: the model name (`Gamepad.id`) of the pad on each side.
+ * `claim(side, …)`: the next fresh press on any pad gives that pad `side` and the other pad the other side, then reports
+ * the model names per side; B calls `onCancel`. Menu and play input wait meanwhile. The returned function ends it silently,
+ * as does the first poll where `live` is false.
+ */
+export interface PadClaimPort {
+  state(): { needed: boolean; sides: readonly [string | null, string | null] };
+  claim(side: 0 | 1, onClaimed: (sides: readonly [string | null, string | null]) => void, onCancel: () => void, live: () => boolean): () => void;
+}

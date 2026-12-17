@@ -288,6 +288,8 @@ setup-bots composition
 setup-custom-rules composition
 setup-local-two composition
 setup-local-two-conflict composition
+setup-local-two-pads composition
+setup-local-two-pads-claimed composition
 setup-paused composition
 setup-tournament-match composition
 setup-vs-bot-names composition
