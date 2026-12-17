@@ -732,6 +732,35 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'fx1')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
     });
 
+    it('a join reads the clock after the lock: a stale time cannot bind a ticket that expired, and joinedAt is the time under the lock', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-clock');
+      await m.issue(f.proof, f.device, ticket('jc1', 'online'), limits); // expires at 1100
+      await m.issue(f.proof, f.device, ticket('jc2', 'online'), limits);
+      const join = { version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() };
+      // Captured at 1099 before the locks; the clock reads 1200 once the join holds them.
+      expect(await m.join(b, bd, 'jc1', { ...join, now: 1099, clock: () => 1200 })).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'jc1')).toMatchObject({ opponentAccountId: null, joinedAt: null });
+      // The same stale time with the lock's time inside the window binds, and stores the lock's time.
+      expect(await m.join(b, bd, 'jc2', { ...join, now: 50, clock: () => 300 })).toMatchObject({ kind: 'ok' });
+      expect(await m.read(f.proof, f.device, 'jc2')).toMatchObject({ opponentAccountId: b.accountId, joinedAt: 300 });
+    });
+
+    it('a join that waited behind another request on the ticket judges expiry by the time after the wait', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-wait');
+      await m.issue(f.proof, f.device, ticket('jw1', 'online'), limits); // expires at 1100
+      let t = 1099, join!: ReturnType<typeof m.join>;
+      // The host's status read holds the ticket. Under its lock it starts the join (captured at 1099) and moves the clock to 1200.
+      const status = m.status(f.proof, f.device, 'jw1', 1099, 'v1', DEFAULT_ENDINGS, () => {
+        join = m.join(b, bd, 'jw1', { now: 1099, clock: () => t, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        return (t = 1200);
+      });
+      await status;
+      expect(await join).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'jw1')).toMatchObject({ opponentAccountId: null, joinedAt: null });
+    });
+
     it('deletes sole-account tickets and keeps shared tickets without the deleted seat identity', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');
