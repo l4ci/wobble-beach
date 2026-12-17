@@ -5,6 +5,8 @@ export const itWeeklyEvent = {
   'event.title': 'Evento settimanale',
   'event.name.jupiter': 'Giove', 'event.name.moon': 'Luna', 'event.name.mini': 'Mini',
   'event.name.moon-huge': 'Palla gigante sulla Luna', 'event.name.slow-mini': 'Mini al rallentatore', 'event.name.slow-jupiter': 'Giove al rallentatore',
+  'event.name.heat-up': 'Riscaldamento', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Giganti', 'event.name.ants': 'Formiche',
+  'event.name.trampoline': 'Trampolino', 'event.name.moon-wall': 'Muro lunare', 'event.name.smash-court': 'Campo smash', 'event.name.rubber-ball': 'Palla di gomma',
   'event.remainingDays': 'Ancora {days} {days|giorno|giorni} e {hours} {hours|ora|ore}',
   'event.remainingHours': 'Ancora {hours} {hours|ora|ore} e {minutes} {minutes|minuto|minuti}',
   'event.remainingMinutes': 'Ancora {minutes} {minutes|minuto|minuti}',
