@@ -2,7 +2,7 @@ import { screenDef } from './defs';
 import type { HomeReturn, ScreenDef } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { ballHtml, bindLogoSpin } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
@@ -26,7 +26,7 @@ export interface NotFoundPorts { home: Pick<HomeReturn, 'to'> }
 /** In-game "page not found": an unknown `#/…` route lands here; the button returns directly to the home screen. */
 export function mountNotFound(root: HTMLElement, ctx: NotFoundPorts): ScreenHandle {
   const el = insertCard(root, NOT_FOUND_DEF.id, HTML);
-  function title(): void { if (!el.hidden) $('m-title').textContent = '404'; }
+  function title(): void { if (!el.hidden) setCardTitle('404'); }
   $('m-notfound-back').addEventListener('click', () => ctx.home.to('m-step1'));
   bindLogoSpin(el, () => gameSounds.hitSound(0, false), () => { audioCtx(); }, 'm-nf-ball');
   applyI18n(el);

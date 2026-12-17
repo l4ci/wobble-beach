@@ -23,7 +23,7 @@ import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foo
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -126,7 +126,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
-  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
+  function title(): void { if (!el.hidden) setCardTitle(t('screens.title.wardrobe')); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
   const dotColors = (tile: Tile, w: Swatch) => swatchColors(tile.part, w.tint);
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */

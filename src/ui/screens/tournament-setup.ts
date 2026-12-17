@@ -27,7 +27,7 @@ import { closeButton } from '../components/close-button';
 import { mountModalPopup } from '../components/modal-popup';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-tour" class="cv" hidden>
     <p class="hint" id="t-head"></p>
@@ -113,7 +113,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   function renderTourSetup(): void { keepControlFocus(el, drawTourSetup); }
   function drawTourSetup(): void {
     const n = tour.players.length;
-    if (!el.hidden) $('m-title').textContent = t('menu.tsetup.title');
+    if (!el.hidden) setCardTitle(t('menu.tsetup.title'));
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
     // Rules (#1667): the one Custom set of the solo setup; with Custom on, its pill line stands in for Sets and Tempo.
     const custom = s.custom;

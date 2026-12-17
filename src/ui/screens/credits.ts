@@ -2,7 +2,7 @@ import type { SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { linkIcon } from '../components/link-icon';
@@ -58,7 +58,7 @@ export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandl
       .replace('{source}', creditLink('Pixabay', 'https://pixabay.com/music/', t('screens.credits.linkPixabay')));
   }
   function fill(): void { tribute(); dev(); music(); }
-  function title(): void { fill(); if (!el.hidden) $('m-title').textContent = t('screens.title.credits'); }
+  function title(): void { fill(); if (!el.hidden) setCardTitle(t('screens.title.credits')); }
   function open(): void {
     ctx.router.show('m-credits'); title();
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).credits) ctx.actions.secret('credits');

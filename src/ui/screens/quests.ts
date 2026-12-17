@@ -3,7 +3,7 @@ import type { QuestPorts } from '../components/quests';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { ScreenHandle } from './types';
 import { closeButton, closeLabel } from '../components/close-button';
-import { insertCard } from './types';
+import { insertCard, setCardTitle } from './types';
 import { mountQuestList } from '../components/quests';
 import { refreshToasts, toast } from '../components/toast';
 import { questIconName } from '../components/quest-icons';
@@ -79,7 +79,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       participants.innerHTML = html;
       if (focused) participants.querySelector<HTMLElement>('select')?.focus();
     }
-    $('m-title').textContent = t('quests.title');
+    setCardTitle(t('quests.title'));
     const closeLabelText = t('screens.common.close');
     const closeText = closeLabel($('quest-close'));
     if (closeText.textContent !== closeLabelText) closeText.textContent = closeLabelText;

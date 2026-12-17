@@ -11,7 +11,7 @@ import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
 import { screenToast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { renderCountrySelect, showFlagPreview } from './profile';
 import { applyI18n } from '../i18n-dom';
 import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
@@ -127,7 +127,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   /** Each view owns its visible h1 and names the dialog; the shared card title stays empty (#839, #891, #933). */
   function title(): void {
     if (el.hidden) return;
-    $('m-title').textContent = '';
+    setCardTitle('');
     const heading = view === 'start' ? 'ob-heading' : view === 'profile' ? 'ob-profile-heading'
       : $('ob-mail').hidden ? 'ob-login-heading' : 'ob-mail-heading';
     el.setAttribute('aria-labelledby', heading);

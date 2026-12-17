@@ -4,7 +4,7 @@ import type { AdminUi } from '../contracts/admin';
 import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { CHART_STYLES, mountLineChart, type ChartStyle, type LineChartSpec, type LineSeries } from '../components/line-chart';
 import { mountPieChart, type PieChartSpec } from '../components/pie-chart';
@@ -215,7 +215,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   }
   function render(): void {
     applyI18n(el);
-    if (!el.hidden) $('m-title').textContent = t('admin.title');
+    if (!el.hidden) setCardTitle(t('admin.title'));
     const view = ctx.admin?.view, allowed = !!view?.allowed;
     if (!allowed) accountsLoaded = false;
     const stats = allowed ? view.stats : null;
