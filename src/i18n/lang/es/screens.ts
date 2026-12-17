@@ -87,6 +87,7 @@ export const esScreens = {
   'screens.input.conflict.gamepads': 'Faltan mandos conectados para estos controles. Conectad otro o cambiad la asignación.',
   'screens.input.conflict.tilt-local': 'La inclinación no funciona para dos jugadores en un dispositivo. Elegid otro control.',
   'screens.input.conflict.pad-claim': "Elegid primero los lados: el jugador de la izquierda pulsa un botón de su mando.",
+  'screens.input.conflict.pad-claim-idle': "Elegid primero los lados: pulsad «Elegir lados».",
   'screens.padClaim.title': "Mandos",
   'screens.padClaim.prompt': "Jugador izquierdo: pulsa un botón",
   'screens.padClaim.cancelHint': "B cancela.",

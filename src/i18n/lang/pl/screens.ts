@@ -91,6 +91,7 @@ export const plScreens = {
   'screens.input.conflict.gamepads': "Brakuje podłączonych padów do tego sterowania. Podłącz kolejny lub zmień przypisanie.",
   'screens.input.conflict.tilt-local': "Przechylanie jest niedostępne w lokalnej grze we dwoje. Wybierzcie inne sterowanie.",
   'screens.input.conflict.pad-claim': "Najpierw wybierzcie strony: lewy gracz naciska przycisk na swoim padzie.",
+  'screens.input.conflict.pad-claim-idle': "Najpierw wybierzcie strony: wybierzcie „Wybierz strony”.",
   'screens.padClaim.title': "Pady",
   'screens.padClaim.prompt': "Lewy gracz: naciśnij przycisk",
   'screens.padClaim.cancelHint': "B anuluje.",

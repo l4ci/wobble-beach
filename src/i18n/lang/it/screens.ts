@@ -86,6 +86,7 @@ export const itScreens = {
   'screens.input.conflict.gamepads': 'Non ci sono abbastanza gamepad collegati. Collegatene un altro o cambiate l’assegnazione.',
   'screens.input.conflict.tilt-local': 'L’inclinazione non è disponibile in due in locale. Scegliete altri comandi.',
   'screens.input.conflict.pad-claim': "Scegliete prima i lati: il giocatore di sinistra preme un pulsante del suo gamepad.",
+  'screens.input.conflict.pad-claim-idle': "Scegliete prima i lati: selezionate «Scegli i lati».",
   'screens.padClaim.title': "Gamepad",
   'screens.padClaim.prompt': "Giocatore di sinistra: premi un pulsante",
   'screens.padClaim.cancelHint': "B annulla.",

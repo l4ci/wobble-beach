@@ -321,6 +321,7 @@ export const ctxScreens = {
   'screens.input.conflict.gamepads': CONFLICT + ' Cause: more gamepads are needed than are connected.',
   'screens.input.conflict.tilt-local': CONFLICT + ' Cause: tilt (device tilt sensor) cannot be used for two players on one device.',
   'screens.input.conflict.pad-claim': CONFLICT + ' Cause: two players on gamepads in a local match have not chosen their sides yet; the left player presses a button on their pad.',
+  'screens.input.conflict.pad-claim-idle': CONFLICT + ' Cause: as the pad-claim conflict, but no claim is running (it starts only from the button), so pressing a button does nothing; the text points to the "Choose sides" button (screens.padClaim.start). Keep the quoted button name identical to that string.',
   'screens.padClaim.title': 'Row label next to the gamepad side claim in the local two-player setup and the input settings. Short noun, plural.',
   'screens.padClaim.prompt': 'Prompt while the game waits for a gamepad button press: the pad that presses takes the left side. Imperative, short.',
   'screens.padClaim.cancelHint': 'Hint under the side-claim prompt: the B button on the gamepad cancels the wait. Keep "B" as is.',

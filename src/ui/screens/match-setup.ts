@@ -94,11 +94,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
   /**
-   * Pad side claim (#2571): it starts on its own while a claim is needed; B ends it until the next entry or a click on
-   * its control. `claiming` turns false when the claim ends, also silently once the setup is gone. A claim is saved by
+   * Pad side claim (#2571): it starts only when a player activates its control; B ends it and the setup is idle again,
+   * with Play blocked while a claim is needed. `claiming` turns false when the claim ends, also silently once the setup
+   * is gone. A claim is saved by
    * model name with the setup's other choices; two pads of one model keep the saved claim, which could never apply to them.
    */
-  let claiming = false, claimDeclined = false, stopClaim: () => void = () => {};
+  let claiming = false, stopClaim: () => void = () => {};
   const claimShown = (): boolean => padClaimShown({ mode: s.mode, paused: ctx.query.menuMode === 'pause', devices: s.devs, gamepads: ctx.deviceEnv().gamepads });
   function endClaim(): void { claiming = false; stopClaim(); }
   function startClaim(): void {
@@ -107,11 +108,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     stopClaim = ctx.padClaim.claim(0, ([left, right]) => {
       claiming = false;
       if (left && right && left !== right) { s.padClaims = [left, right]; saveAndRender(); } else renderStep2();
-    }, () => { claiming = false; claimDeclined = true; renderStep2(); },
+    }, () => { claiming = false; renderStep2(); },
       () => { if (claiming && (el.hidden || ctx.query.phase !== 'menu')) claiming = false; return claiming; });
   }
   /** Entry step before the first render (#2217): the only session writes outside the control handlers. */
-  const prepare = (): void => { claimDeclined = false; prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() }); };
+  const prepare = (): void => prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() });
 
   /** Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same control. Reads the session, never writes it. */
   function renderStep2(): void { keepControlFocus(el, drawStep2); }
@@ -234,15 +235,14 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); saveAndRender(); });
     const shown = claimShown(), claim = ctx.padClaim.state();
     if (!shown) endClaim();
-    else if (claim.needed && !claiming && !claimDeclined) startClaim();
     $('m-pad-claim').hidden = !shown;
-    if (shown) padClaimRow($('m-pad-claim'), { phase: claiming ? 'capture' : 'idle', sides: claim.needed ? [null, null] : claim.sides }, () => { claimDeclined = false; startClaim(); renderStep2(); });
+    if (shown) padClaimRow($('m-pad-claim'), { phase: claiming ? 'capture' : 'idle', sides: claim.needed ? [null, null] : claim.sides }, () => { startClaim(); renderStep2(); });
     const conflict = setupConflict({ mode: s.mode, twoHumans: two, paused: locked, devices: s.devs, environment: inputEnv(), padClaim: shown && claim.needed });
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
     (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
     $('m-input-conflict').hidden = !conflict;
-    $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(`screens.input.conflict.${conflict}`))}</span>` : '';
+    $('m-input-conflict').innerHTML = conflict ? `${mark('mark:warning')}<span>${esc(t(conflict === 'pad-claim' && !claiming ? 'screens.input.conflict.pad-claim-idle' : `screens.input.conflict.${conflict}`))}</span>` : '';
     $<HTMLButtonElement>('m-play').disabled = !!conflict;
     $('m-back').hidden = false; $('m-play').hidden = false;
   }

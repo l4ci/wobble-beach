@@ -90,6 +90,7 @@ export const deScreens = {
   'screens.input.conflict.gamepads': 'Für diese Eingabe fehlen verbundene Gamepads. Bitte verbindet weitere oder ändert die Belegung.',
   'screens.input.conflict.tilt-local': 'Neigung ist im lokalen Zwei-Spieler-Modus nicht verfügbar. Bitte wählt eine andere Eingabe.',
   'screens.input.conflict.pad-claim': "Wählt zuerst die Seiten: Der linke Spieler drückt eine Taste auf seinem Gamepad.",
+  'screens.input.conflict.pad-claim-idle': "Wählt zuerst die Seiten: Wählt „Seiten wählen“ aus.",
   'screens.padClaim.title': "Gamepads",
   'screens.padClaim.prompt': "Linker Spieler: Drücke eine Taste",
   'screens.padClaim.cancelHint': "B bricht ab.",

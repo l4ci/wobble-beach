@@ -87,6 +87,7 @@ export const trScreens = {
   "screens.input.conflict.gamepads": "Bu kontrol için bağlı gamepad eksik. Lütfen yenisini bağlayın ya da atamayı değiştirin.",
   "screens.input.conflict.tilt-local": "Eğim, yerel iki oyunculu modda kullanılamıyor. Lütfen başka bir kontrol seçin.",
   'screens.input.conflict.pad-claim': "Önce tarafları seçin: soldaki oyuncu oyun kumandasında bir düğmeye basar.",
+  'screens.input.conflict.pad-claim-idle': "Önce tarafları seçin: “Taraf seç” düğmesini seçin.",
   'screens.padClaim.title': "Oyun kumandaları",
   'screens.padClaim.prompt': "Soldaki oyuncu: bir düğmeye bas",
   'screens.padClaim.cancelHint': "B iptal eder.",

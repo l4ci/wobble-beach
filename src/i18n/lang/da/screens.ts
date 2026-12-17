@@ -87,6 +87,7 @@ export const daScreens = {
   'screens.input.conflict.gamepads': "Der mangler tilsluttede gamepads til denne styring. Tilslut flere, eller ændr tildelingen.",
   'screens.input.conflict.tilt-local': "Hældning er ikke tilgængelig i lokal to-spiller-tilstand. Vælg en anden styring.",
   'screens.input.conflict.pad-claim': "Vælg siderne først: Den venstre spiller trykker på en knap på sin gamepad.",
+  'screens.input.conflict.pad-claim-idle': "Vælg siderne først: Vælg »Vælg sider«.",
   'screens.padClaim.title': "Gamepads",
   'screens.padClaim.prompt': "Venstre spiller: Tryk på en knap",
   'screens.padClaim.cancelHint': "B annullerer.",

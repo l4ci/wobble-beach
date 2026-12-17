@@ -91,6 +91,7 @@ export const enScreens = {
   'screens.input.conflict.gamepads': 'There are not enough connected gamepads for these inputs. Connect another or change the assignment.',
   'screens.input.conflict.tilt-local': 'Tilt is unavailable in local two-player mode. Please choose another input.',
   'screens.input.conflict.pad-claim': "Choose the sides first: the left player presses a button on their gamepad.",
+  'screens.input.conflict.pad-claim-idle': "Choose the sides first: select “Choose sides”.",
   'screens.padClaim.title': "Gamepads",
   'screens.padClaim.prompt': "Left player: press a button",
   'screens.padClaim.cancelHint': "B cancels.",

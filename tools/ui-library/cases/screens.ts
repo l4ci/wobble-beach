@@ -425,7 +425,7 @@ const PAD_NAMES = ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Prod
 /** The fixture pad claim: `cancel` and `claim` act as B and as a press on the first pad of a running claim. */
 interface PadClaimFixture { needed: boolean; cancel(): void; claim(): void }
 declare global { interface Window { __wbPadClaim?: PadClaimFixture } }
-/** Local two-player setup with two pads in the frame (#2571). `needed`: no claim holds yet, so the claim starts on its own. */
+/** Local two-player setup with two pads in the frame (#2571). `needed`: no claim holds yet, so Play waits for one. */
 const padSetup = (id: string, title: string, description: string, needed: boolean, expectations: StateExpectation[]): LibraryCase => ({
   ...setup(id, title, description, { mode: '2p', devs: ['gamepad', 'gamepad'] }, expectations),
   sources: [...setupSources, { file: 'src/ui/components/pad-claim.ts', symbol: 'padClaimRow' }],
@@ -445,6 +445,8 @@ const padSetup = (id: string, title: string, description: string, needed: boolea
   }),
 });
 const padClaim = (): PadClaimFixture => window.__wbPadClaim!;
+/** A click on the idle row's control, as a player does; nothing when a claim already runs. */
+const startPadClaim = (): void => { document.querySelector<HTMLButtonElement>('#m-pad-claim[data-phase=idle] .pad-claim-start')?.click(); };
 const setupCases: LibraryCase[] = [
   setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
      [
@@ -466,11 +468,13 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])', also: '#m-input-conflict .ic svg' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
-  padSetup('setup-local-two-pads', 'Setup · local two, pad side claim', 'Both players on gamepads with two pads and no claim (#2571): the left player presses a button, Play waits. B ends the claim; its control starts it again.', true,
+  padSetup('setup-local-two-pads', 'Setup · local two, pad side claim', 'Both players on gamepads with two pads and no claim (#2571): the row shows "Choose sides" and Play waits. The control starts the claim: the left player presses a button. B ends it and the row is idle again.', true,
     [
-      { state: 'pad-claim', selector: '#m-pad-claim[data-phase=capture] .pad-claim-prompt', text: () => t('screens.padClaim.prompt'), also: '#m-play:disabled' },
-      { state: 'pad-claim-declined', selector: '#m-pad-claim[data-phase=idle] .pad-claim-start', act: () => padClaim().cancel(), also: '#m-input-conflict:not([hidden])' },
-      { state: 'pad-claimed', selector: '#m-pad-claim[data-phase=idle] .pad-claim-sides', act: () => padClaim().claim(), also: '#m-play:not(:disabled)' },
+      { state: 'pad-claim-idle', selector: '#m-pad-claim[data-phase=idle] .pad-claim-start', also: '#m-play:disabled' },
+      // No claim runs, so the text sends the player to the control instead of asking for a press.
+      { state: 'pad-claim-idle', selector: '#m-input-conflict > span:last-child', text: () => t('screens.input.conflict.pad-claim-idle') },
+      { state: 'pad-claim', selector: '#m-pad-claim[data-phase=capture] .pad-claim-prompt', text: () => t('screens.padClaim.prompt'), act: () => startPadClaim(), also: '#m-play:disabled' },
+      { state: 'pad-claimed', selector: '#m-pad-claim[data-phase=idle] .pad-claim-sides', act: () => { startPadClaim(); padClaim().claim(); }, also: '#m-play:not(:disabled)' },
     ]),
   padSetup('setup-local-two-pads-claimed', 'Setup · local two, pads claimed', 'A claim holds (#2571): the model name of each side and the control that claims again; Play is free.', false,
     [{ state: 'pads-claimed', selector: '#m-pad-claim[data-phase=idle] .pad-claim-name[title]', also: '#m-play:not(:disabled)' }]),

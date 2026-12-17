@@ -132,8 +132,11 @@ test('local gamepad choices track capacity and block start after disconnection w
   await padState(first, false, true); await padState(second, false, true);
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
   await pickSetupInput(first, /Gamepad/); await pickSetupInput(second, /Gamepad/);
-  // Two pads claim their sides first (#2571): Play waits until the left player presses a button; the other pad takes the right side.
+  // Two pads claim their sides first (#2571): Play waits and the conflict points to "Choose sides"; the claim runs only after that control is used.
   await expect(page.locator('#m-play')).toBeDisabled();
+  await expect(page.locator('#m-pad-claim[data-phase=idle] .pad-claim-start')).toBeVisible();
+  await expect(page.locator('#m-input-conflict')).toContainText('Choose sides');
+  await page.locator('#m-pad-claim .pad-claim-start').click();
   await expect(page.locator('#m-pad-claim[data-phase=capture] .pad-claim-prompt')).toBeVisible();
   // The claim counts a press only after it saw every button up: let the game loop poll a few frames first.
   await page.evaluate(() => new Promise<void>(done => { let n = 0; const tick = (): void => { if (++n >= 5) done(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
