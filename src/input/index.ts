@@ -20,7 +20,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   const reactions: ReactionIntents = [newReactionIntent(), newReactionIntent()];
   // Each poll also offers a pad press as the first gesture (#2304): a pad has no DOM event the page-wide unlock could hear.
   const pads = (): ArrayLike<Gamepad | null> => { const list = navigator.getGamepads?.() ?? []; unlockOnPadPress(list); return list; };
-  const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a));
+  const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a), () => rawHost.padLostChanged?.());
   let tilt: TiltAdapter;
   // The pad overlay applies to two humans; solo selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
@@ -61,6 +61,6 @@ export function attachInput(rawHost: InputHost): InputApi {
     },
     // Reset all inputs (e.g. when the menu opens)
     resetAll,
-    pad: { pollMenu: () => { if (host.menuOpen()) pad.poll(); }, capture: pad.capture, claim: pad.claim, assign: pad.assign, fallback: pad.fallback, state: pad.state },
+    pad: { pollMenu: () => { if (host.menuOpen()) pad.poll(); }, capture: pad.capture, claim: pad.claim, assign: pad.assign, fallback: pad.fallback, lost: pad.lost, state: pad.state },
   };
 }

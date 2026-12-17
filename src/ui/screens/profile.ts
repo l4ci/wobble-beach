@@ -6,7 +6,7 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { LeaderboardUi, LeaderboardView } from '../contracts/leaderboard';
-import type { FriendsUi, FriendsView } from '../contracts/friends';
+import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import { toggleSwitch } from '../components/toggle-switch';
 import { COLORS, playerTextColor } from '../../data/colors';
 import { countries, flagCode } from '../../data/countries';
@@ -294,7 +294,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
    */
   function renderFriendRequests(board: boolean): void {
     const friends = ctx.cloud?.friends;
-    const row = (rowId: string, holder: string, label: string, state: ReturnType<typeof allowRequestsState>, set: (v: boolean) => Promise<{ ok: boolean }>) => {
+    const row = (rowId: string, holder: string, label: string, state: ReturnType<typeof allowRequestsState>, set: (v: boolean) => Promise<FriendActionResult>) => {
       const on = board && !!friends && state.shown;
       $(rowId).hidden = !on;
       if (!on) { shownSwitch[rowId] = null; return; }
@@ -302,7 +302,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
       if (shownSwitch[rowId] === key) return;
       shownSwitch[rowId] = key;
       toggleSwitch($(holder), state.on, v => {
-        void set(v).then(r => { if (!r.ok) toast(t('screens.profile.friendsError')); shownSwitch[rowId] = null; renderBoard(); });
+        void set(v).then(r => { if (!r.ok && r.error !== 'stale') toast(t('screens.profile.friendsError')); shownSwitch[rowId] = null; renderBoard(); });
       }, { labelledBy: label, disabled: state.locked });
     };
     row('pf-friendsrow', 'pf-friend-requests', 'l-friend-requests', allowRequestsState(friends?.view()), v => friends!.setAllowRequests(v));

@@ -1,6 +1,6 @@
 import type { DeviceEnv } from './devices';
 import type { PadInfo, PadState } from './gamepad';
-import type { PadFallbackFacts } from '../profile/player-slots';
+import type { PadFallbackFacts, PadLossState } from '../profile/player-slots';
 import type { TouchJump } from '../config/types';
 import type { Bindings } from '../config/bindings';
 import type { InputFrame } from '../sim/types';
@@ -49,6 +49,8 @@ export interface InputHost {
   bindings(): Readonly<Bindings>;
   /** Saved pad side claim (#2571): the pad model name per side; absent until the first claim. */
   padClaims?(): readonly [string, string] | undefined;
+  /** A claimed pad was lost, came back or could not be matched in a local match (#2573): the pause screen redraws its pad line. */
+  padLostChanged?(): void;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
@@ -122,6 +124,8 @@ export interface InputApi {
     assign(side: 0 | 1, index: number): void;
     /** Match start (#2572), see `PadAdapter.fallback`. */
     fallback(): PadFallbackFacts | null;
+    /** Pad lost in a local match (#2573), see `PadAdapter.lost`. */
+    lost(): readonly [PadLossState | null, PadLossState | null];
     state(): PadState;
   };
 }

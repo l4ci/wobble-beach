@@ -46,7 +46,7 @@ async function withQuestDocs(f: Harness, proof: Harness['proof'], device: string
 /** An unranked online ticket `id` of the harness account, joined by `guest`. */
 async function unranked(f: Harness, id: string, guest: Seat): Promise<void> {
   expect(await f.store.matches.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits)).toMatchObject({ kind: 'ok' });
-  expect(await f.store.matches.join(guest.proof, guest.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
+  expect(await f.store.matches.join(guest.proof, guest.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
 }
 /** Both seats (`guest` and `host`, the harness account by default) send the same finished log: settled at once (R1, a normal ending). */
 async function normal(f: Harness, id: string, guest: Seat, lim: EndingLimits = DEFAULT_ENDINGS, host: Seat = me(f)): Promise<void> {
@@ -229,7 +229,7 @@ export function ticketClosingContract(name: string, make: () => Promise<Harness>
       await normal(f, 'gh3', b, lim);
       const unrankedBy = 'gh4';
       expect(await f.store.matches.issue(b.proof, b.device, ticket(unrankedBy, 'online', 'p2'), limits)).toMatchObject({ kind: 'ok' });
-      expect(await f.store.matches.join(a.proof, a.device, unrankedBy, { now: 200, version: V, serverVersion: V, profileId: 'p1', declared })).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.join(a.proof, a.device, unrankedBy, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p1', declared })).toMatchObject({ kind: 'ok' });
       await normal(f, unrankedBy, b, lim);
       let aPaid = 0;
       for (const id of ['gh3', unrankedBy]) {
@@ -287,7 +287,7 @@ export function ticketClosingContract(name: string, make: () => Promise<Harness>
       const bBefore = (await f.store.ledger.balance(b.proof.accountId, 'p2'))!;
       const later = 'hb5';
       expect(await f.store.matches.issue(b.proof, b.device, ticket(later, 'online', 'p2'), limits)).toMatchObject({ kind: 'ok' });
-      expect(await f.store.matches.join(c.proof, c.device, later, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
+      expect(await f.store.matches.join(c.proof, c.device, later, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared })).toMatchObject({ kind: 'ok' });
       await normal(f, later, c, lim, b);
       const paid = (await f.store.ledger.entries(b.proof.accountId)).filter(e => e.ticketId === later || (e.profileId === 'p2' && e.source === 'first-win'));
       expect(paid.filter(e => e.source === 'first-win')).toMatchObject([{ ticketId: 'first-win', gold: 100 }]);

@@ -70,7 +70,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'import-race-opponent', 'p2'), id = 'import-race';
       await m.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       await m.checkpoint(b.proof, b.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS);
       await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 }));
       const save = (await f.store.accounts.read(f.proof, f.device)).account!, guest = await f.store.createDevice('import-race-device');
@@ -128,7 +128,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
         const deleted = seats[deletedSide], survivorSide = deletedSide === 0 ? 1 : 0, survivor = seats[survivorSide];
         const id = 'delete-shared';
         await m.issue(f.proof, f.device, { ...ticket(id, 'online', 'p1'), ranked }, limits);
-        await m.join(b.proof, b.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared, ranked });
+        await m.join(b.proof, b.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared, ranked });
         expect(await m.checkpoint(deleted.proof, deleted.device, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         const outcome = ok(id, 'online');
         if (!outcome.ok || !outcome.result) throw new Error('finished fixture required');
@@ -152,7 +152,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
         await f.auth.issue({ hash: 'third-link', email: 'third@example.com', accountId: null, expiresAt: 1000000, requestHash: 'r' }, 100);
         const third = (await f.auth.redeem('third-link', { hash: 'third-session', csrfHash: 'c', now: 100, idleMs: 100000, absoluteMs: 200000, requestHash: 'r' }))!;
         const stranger = { accountId: third.accountId, sessionHash: 'third-session', now: () => 100 }, strangerDevice = await f.store.createDevice('third-device');
-        expect(await m.join(stranger, strangerDevice, id, { now: 302, version: V, serverVersion: V, profileId: null, declared, ranked })).toMatchObject({ kind: 'taken' });
+        expect(await m.join(stranger, strangerDevice, id, { now: 302, clock: () => 302, version: V, serverVersion: V, profileId: null, declared, ranked })).toMatchObject({ kind: 'taken' });
         expect(await m.read(stranger, strangerDevice, id)).toBeNull();
         expect(await m.checkpoint(survivor.proof, survivor.device, id, { tick: 90, digest: lk(1090), now: 302, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         if (ranked) expect(await m.settleDue(300 + DEFAULT_ENDINGS.objectionMs, 20, V)).toBe(1);
@@ -175,7 +175,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-h', 'p2');
       await m.issue(f.proof, f.device, ticket('h1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'h1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'h1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       expect(await m.checkpoint(b.proof, b.device, 'h1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       await m.commit(f.proof, f.device, 'h1', input(1, ok('h1', 'online'), { now: 300 }));
       const due = 300 + 90_000, release = await holdDevice!(f.device);
@@ -225,7 +225,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-o', 'p1');
       await m.issue(f.proof, f.device, ticket('o1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'o1', { now: 200, version: V, serverVersion: V, profileId: 'p1', declared });
+      await m.join(b.proof, b.device, 'o1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p1', declared });
       await Promise.all([m.commit(f.proof, f.device, 'o1', input(1, ok('o1', 'online'))), m.commit(b.proof, b.device, 'o1', input(1, ok('o1', 'online')))]);
       expect(await m.read(f.proof, f.device, 'o1')).toMatchObject({ status: 'settled' });
       const mine = ofTicket(await l.entries(me), 'o1'), theirs = ofTicket(await l.entries(b.proof.accountId), 'o1');
@@ -256,7 +256,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-x', 'p2');
       await m.issue(f.proof, f.device, ticket('cc1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'cc1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'cc1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       expect(await m.checkpoint(b.proof, b.device, 'cc1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       await m.commit(f.proof, f.device, 'cc1', input(1, ok('cc1', 'online'), { now: 300 }));
       const due = 300 + 90_000;
@@ -273,7 +273,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-a', 'p2');
       await m.issue(f.proof, f.device, ticket('af1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'af1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'af1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       const idle = seatEnd(3000, { at: 60_000, end: { ...facts(3000), lastActive: [2990, 100] } });
       await m.commit(f.proof, f.device, 'af1', input(3, { ok: true, result: null, end: idle }, { now: 60_000 }));
       expect(await m.commit(b.proof, b.device, 'af1', input(3, null, { now: 61_000 }))).toMatchObject({ verdict: { status: 'accepted', result: { ending: 'afk' } } });
@@ -281,7 +281,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(ofTicket(await l.entries(b.proof.accountId), 'af1').map(e => e.source)).toContain('afk');
 
       await m.issue(f.proof, f.device, ticket('dp1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'dp1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'dp1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       expect(await m.checkpoint(b.proof, b.device, 'dp1', { tick: 90, digest: lk(1090), now: 250, serverVersion: V }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       const left = seatEnd(120, { end: { ...facts(120, [4, 2], [0, 0], 1120), evidence: { sets: [0, 0], score: [4, 2], setScores: [] } } });
       await m.commit(f.proof, f.device, 'dp1', input(1, { ok: true, result: null, end: left }, { now: 300 }));
@@ -296,7 +296,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-d', 'p2');
       await m.issue(f.proof, f.device, ticket('d1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'd1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'd1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       await m.commit(f.proof, f.device, 'd1', input(1, ok('d1', 'online')));
       await m.commit(b.proof, b.device, 'd1', input(1, ok('d1', 'online')));
       expect((await l.entries(me)).length).toBeGreaterThan(0);

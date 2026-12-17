@@ -34,6 +34,7 @@ export const trOnline = {
   "online.status.bot": "BOTLA OYNA",
   "online.status.copy": "Panoya kopyala",
   "online.status.copied": "Bağlantı kopyalandı",
+  "online.qr.label": "Bağlantının QR kodu. Telefon kamerasıyla tarayın.",
   "online.status.shareTitle": "Wobble Beach: gel oynayalım",
   "online.bar.searching": "Rakip aranıyor …",
   "online.bar.found": "{name} · {n} sn",

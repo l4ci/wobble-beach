@@ -109,7 +109,7 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
     const outcome: Outcome = { ok: true, result: result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
     const commit = (proof: typeof f.proof, dev: string) => m.commit(proof, dev, id, { digest: Buffer.alloc(32, 1), now: s.settleAt, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
     if (s.mode === 'online') {
-      await m.join(opponent, device, id, { now: s.at, version: V, serverVersion: V, profileId: null, declared });
+      await m.join(opponent, device, id, { now: s.at, clock: () => s.at, version: V, serverVersion: V, profileId: null, declared });
       await commit(opponent, device);
     }
     expect(await commit(f.proof, f.device)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });

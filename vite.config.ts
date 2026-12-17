@@ -88,6 +88,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     const post = /\/src\/data\/news\/([\w.-]+)\.json$/.exec(id)?.[1];
     if (post) return { stage: 'screen', name: `news/${post}` };
     if (id.endsWith('/src/data/news-text.ts')) return { stage: 'screen', name: 'news-text' };
+    // The QR encoder (#2586): loaded by the first screen that shows a link, shared by the room board and the invite tab.
+    if (/\/src\/ui\/components\/qr-(svg|encode)\.ts$/.test(id)) return { stage: 'screen', name: 'qr-code' };
   }
   return undefined;
 };

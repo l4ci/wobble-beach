@@ -114,7 +114,8 @@ export const sameCap = (a: MatchTicketMode, b: MatchTicketMode): boolean => (a =
 
 export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' | 'unknown-bracket' | 'career-locked' };
 export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
-  /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean }
+  /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean;
+  /** Read once under the locks: the join is judged and stamped by that time, never by `now` taken before the lock wait. Required, so no caller keeps the stale time. */ clock: () => number }
 export type JoinResult =
   | { kind: 'ok'; ticket: StoredTicket }
   | { kind: 'not-found' | 'same-account' | 'taken' | 'expired' | 'version' | 'unknown-profile' | 'void' };
@@ -691,8 +692,9 @@ export function memoryMatchStore(
         return issueIn(proof.accountId, t, maxOpen);
       });
     },
-    async join(proof, device, id, input) {
+    async join(proof, device, id, input0) {
       return guard(proof, device, () => {
+        const input = underLock(input0);
         const t = tickets.get(id) ?? null, step = joinStep(t, proof.accountId, input);
         // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.
         if (step.kind === 'void-now') { write(step.ticket, versionStep(step.ticket, input.now, input.serverVersion)!, input.now, DEFAULT_ENDINGS); return { kind: 'void' }; }

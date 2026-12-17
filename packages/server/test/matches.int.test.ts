@@ -8,7 +8,7 @@ import { createPool, migrate } from '../src/db';
 import { pgStore } from '../src/pg-store';
 import { pgAuthStore } from '../src/pg-auth-store';
 import { accountHarness } from './account-saves-contract';
-import { matchStoreContract } from './match-store-contract';
+import { declared, limits, matchStoreContract, ticket } from './match-store-contract';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { TICKETS, authDeps, fixtureOf, joinUrl, login, matchMs, request, resultUrl, submissionOf, type Account, joinBody } from './match-http';
 
@@ -20,6 +20,31 @@ afterAll(async () => { await pool.end(); });
 const clean = () => pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
 
 matchStoreContract('postgres', async () => { await clean(); return accountHarness(pgStore(pool), pgAuthStore(pool)); });
+
+it('a join blocked on the ticket row reads its clock only after the row is free', async () => {
+  await clean();
+  const f = await accountHarness(pgStore(pool), pgAuthStore(pool)), m = f.store.matches;
+  const b = await f.other(), bd = await f.store.createDevice('guest-row-lock');
+  await m.issue(f.proof, f.device, ticket('rl1', 'online'), limits); // expires at 1100
+  // A second connection holds the ticket row (step 3 of the lock order); the join takes its account lock, then waits for the row.
+  const blocker = await pool.connect();
+  let released = false, join: ReturnType<typeof m.join> | undefined;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query("SELECT id FROM match_tickets WHERE id='rl1' FOR UPDATE");
+    join = m.join(b, bd, 'rl1', { now: 1099, clock: () => (released ? 1200 : 1099), version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+    for (let tries = 0; ; tries++) {
+      const waiting = await pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%match_tickets%'");
+      if (waiting.rowCount) break;
+      if (tries === 1000) throw new Error('the join did not reach the ticket row lock');
+      await new Promise(r => setTimeout(r, 5));
+    }
+    released = true;
+    await blocker.query('COMMIT');
+  } finally { blocker.release(); }
+  expect(await join).toEqual({ kind: 'expired' });
+  expect(await m.read(f.proof, f.device, 'rl1')).toMatchObject({ opponentAccountId: null, joinedAt: null });
+});
 
 async function rig() {
   await clean();

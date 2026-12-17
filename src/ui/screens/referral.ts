@@ -3,6 +3,7 @@ import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
 import { toast, type GainToast } from '../components/toast';
+import { mountQrCode, preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { getLang, t } from '../../i18n';
@@ -18,6 +19,7 @@ const inviteHtml = (p: string): string => `
       <span id="${p}-link-label" class="ref-link-label" data-i18n="referral.link"></span>
       <span id="${p}-link-value" class="ref-link-value"></span>
       <span id="${p}-code" class="ref-code"></span>
+      <div id="${p}-qr" class="qr ref-qr" hidden></div>
       <span class="ref-actions"><button id="${p}-copy" type="button" class="btn" data-i18n="referral.copy"></button><button id="${p}-share" type="button" class="btn" data-i18n="referral.share"></button></span>
     </div>
     <div id="${p}-body"></div>`;
@@ -79,6 +81,7 @@ export interface ReferralTabHandle {
 export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref'): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
+  const qr = mountQrCode($(`${p}-qr`));
   const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
   function render(): void {
     applyI18n(pane);
@@ -89,6 +92,8 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
       $(`${p}-link-value`).textContent = reply.link;
       $(`${p}-code`).textContent = t('referral.code', { code: reply.code });
     }
+    // The QR code of the invite link (#2586), for a person in the same room; absent while no link is known.
+    void qr.set(reply?.link ?? null);
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
@@ -114,8 +119,9 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
   });
   return {
     render,
-    activate() { render(); void ctx.cloud?.referrals.refresh(); },
+    activate() { preloadQr(); render(); void ctx.cloud?.referrals.refresh(); },
     show() {
+      preloadQr();
       render();
       const referrals = ctx.cloud?.referrals;
       if (referrals) queueMicrotask(() => { void referrals.freshen(); });

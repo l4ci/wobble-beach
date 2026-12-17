@@ -51,6 +51,13 @@
   .osplayers{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:6px 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
   .osplayers small{font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--o)}
   .oslink{font-weight:600;font-size:14.5px;color:var(--text-hint)}
+  /* Room code, room link and QR code (#2586): stacked, or code and link beside the QR code on a short screen, so Copy stays in view. */
+  .osroom{align-self:stretch;display:grid;justify-items:center;gap:var(--space-2)}
+  .osroom:not(:has(> :not([hidden]))){display:none}
+  @media (max-height:500px){
+    .osroom:has(> .qr:not([hidden])){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'code qr' 'url qr';align-items:center;column-gap:var(--space-3)}
+    .osroom > .oscode{grid-area:code}.osroom > .osurl{grid-area:url;justify-self:stretch}.osroom > .qr{grid-area:qr}
+  }
   .osurl{align-self:stretch;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
   .osurl input{flex:1 1 180px;min-width:0;height:var(--ctl-h);box-sizing:border-box;font:inherit;font-weight:600;font-size:13.5px;border:var(--edge-w,3px) solid var(--ink);border-radius:999px;padding:0 12px;background:#fff;color:var(--ink)}
   #m-online-status > .actions{align-self:stretch;display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:center}

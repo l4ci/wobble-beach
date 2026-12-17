@@ -208,6 +208,7 @@ profile-rank-inactive composition
 profile-settings composition
 profile-show-status composition
 profile-tabs composition
+qr-code per-state-atom
 quests-countdown-daily composition
 quests-countdown-daily-red composition
 quests-countdown-weekly composition

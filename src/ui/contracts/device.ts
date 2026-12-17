@@ -1,5 +1,5 @@
 import type { TwoPlayerEnv } from '../device-lock';
-import type { PadFallbackFacts } from '../../profile/player-slots';
+import type { PadFallbackFacts, PadLossState } from '../../profile/player-slots';
 
 /** Device facts a picker or option list reads (capabilities plus the live environment). */
 export interface DevicePorts {
@@ -32,6 +32,8 @@ export interface BindingPadPort {
 export interface PadClaimPort {
   /** Match start (#2572): saved pads that are not connected, and the free pads; null when none is missing. */
   fallback(): PadFallbackFacts | null;
+  /** Local match (#2573): per side, what became of the pad it lost (missing, back, unsure); null: no loss. Ends when the match goes on. */
+  lost(): readonly [PadLossState | null, PadLossState | null];
   state(): { needed: boolean; sides: readonly [string | null, string | null] };
   claim(side: 0 | 1, onClaimed: (sides: readonly [string | null, string | null]) => void, onCancel: () => void, live: () => boolean): () => void;
 }

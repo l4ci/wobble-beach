@@ -136,6 +136,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
     padClaim: {
       fallback: () => h.input.inputApi.pad.fallback(),
+      lost: () => h.input.inputApi.pad.lost(),
       state: () => { const st = h.input.inputApi.pad.state(); return { needed: st.claimNeeded, sides: st.sides }; },
       claim: (side, onClaimed, onCancel, live) => {
         const pad = h.input.inputApi.pad;
