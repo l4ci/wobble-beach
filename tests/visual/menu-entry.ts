@@ -13,9 +13,7 @@ export { dismissFullscreenOffer } from '../support/fullscreen-offer';
  * The home screen must show first: a hidden nav has no animations, so the wait would pass before the entrance starts (e.g. right after onboarding).
  */
 export async function openPlay(page: Page): Promise<void> {
-  // `.done` is set synchronously when the boot ends; the element itself leaves 250 ms later on a timer that specs with frozen timers never run.
-  await expect(page.locator('#boot-loading:not(.done)')).toHaveCount(0);
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  // The helper first waits for the boot to end and the start menu to show.
   await dismissFullscreenOffer(page);
   await clickHomeEntry(page, '#m-playbig');
   // The first PLAY after onboarding starts a match at once (#2160): leave it, as a player would, and press PLAY again.
