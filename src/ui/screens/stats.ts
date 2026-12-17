@@ -7,7 +7,7 @@ import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { shownEconomy } from '../../profile/economy';
 import { $, closestTarget } from '../dom';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import type { EconomyPorts } from '../contracts/economy';
 import { achievementRow } from '../components/achievement-row';
@@ -83,7 +83,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
 
   function renderTitle(): void {
-    if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
+    if (!el.hidden) setCardTitle(t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements'));
   }
   /** The tab row only over the pause list (#2325 T4); the Erfolge tab exists only with achievements (not in purist mode). */
   function renderTabs(): void {

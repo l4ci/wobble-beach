@@ -13,7 +13,7 @@ import { playerRow } from '../components/player-row';
 import { visibilityChoice } from '../components/visibility-choice';
 import { mountHelpTip } from '../components/help-tip';
 import { toast } from '../components/toast';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -123,7 +123,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   let shown: string | null = null, shownVisibility: string | null = null;
   function render(): void {
     applyI18n(el);
-    if (!el.hidden) $('m-title').textContent = t('screens.title.leaderboard');
+    if (!el.hidden) setCardTitle(t('screens.title.leaderboard'));
     const view = ctx.cloud?.leaderboard.view() ?? { status: 'off', reply: null };
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
     renderScopes(view, scope);

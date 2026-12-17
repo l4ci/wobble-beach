@@ -29,6 +29,12 @@ export function insertCard(root: HTMLElement, id: string, html: string): HTMLEle
   return $(id);
 }
 
+/** Writes the shared ribbon title (#m-title) of the open card; an empty text clears it. Unchanged text leaves the node alone. */
+export function setCardTitle(text: string): void {
+  const title = $('m-title');
+  if (title.textContent !== text) title.textContent = text;
+}
+
 /** Inserts body-level markup (sticks, tournament overlay, control hint) before a mount point that stays in index.html. */
 export function insertBefore(anchorId: string, id: string, html: string): HTMLElement {
   $(anchorId).insertAdjacentHTML('beforebegin', html);

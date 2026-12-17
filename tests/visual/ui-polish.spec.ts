@@ -111,12 +111,12 @@ test('variant bar stays aligned with its action row and restores its position af
   await expect(page.locator('#inv-no')).toBeVisible();
   const locked = await geometry();
   await expect(page.locator('#inv-buy')).toBeDisabled();
-  await expect(page.locator('#inv-foot .item-bar-earning')).toBeVisible();
+  // The profile owns bought items (#2404): the unaffordable preview adds no earning guidance, so the footer keeps its height.
+  await expect(page.locator('#inv-foot .item-bar-earning')).toHaveCount(0);
   expect(locked.buy).toBeTruthy();
-  // The unaffordable preview adds earning guidance below both controls. Their row moves up together,
-  // by exactly the footer's added height, while the footer keeps its bottom anchor.
+  // Both controls keep their row and the footer keeps its bottom anchor.
   const addedHeight = locked.foot.height - owned.foot.height;
-  expect(addedHeight).toBeGreaterThan(0);
+  expect(addedHeight).toBe(0);
   expect(locked.foot.bottom).toBe(owned.foot.bottom);
   expect(locked.vbar.height).toBe(owned.vbar.height);
   expect(locked.buybar.height).toBe(owned.buybar.height);

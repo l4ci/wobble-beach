@@ -4,9 +4,8 @@ import { lockBalances, openedAtIn, pgPostEntries } from './pg-ledger';
 import { lockBracket } from './pg-locks';
 import { ECONOMY_VERSION } from '@wobble/shared/match';
 import { decideRegistration, registrationEntry, type StoredBracket, type TournamentStore } from './tournaments';
-import { withAccountTransaction } from './pg-account-transaction';
+import { holdsProfile, withAccountTransaction } from './pg-account-transaction';
 import { loadOwnTickets } from './pg-match-store';
-import { holdsProfile } from './pg-account-transaction';
 
 interface BracketRow { id: string; account_id: string; format: StoredBracket['format']; players: number; issued_at: string; paid_at: string | null; paid_profile_id: string | null; final_ticket_id: string | null }
 const rowBracket = (r: BracketRow): StoredBracket => ({

@@ -77,16 +77,18 @@ export interface ItemBarView {
   button: { label: string; disabled: boolean; data: Readonly<Record<string, string>> };
   /** Undefined: the screen has no Cancel. False keeps its place (#1556), so the primary button does not move. */
   cancel?: boolean;
+  /** False leaves out the earning hint below an unaffordable price: a profile that has bought an item knows how gold is earned (#2404). */
+  earning?: boolean;
 }
 
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
 /**
  * The one selected-item bar of shop and wardrobe (#1683): a colour strip, the name line (name, rarity, price or owned state),
- * the primary button and the wardrobe's Cancel, plus earning guidance when the price is unaffordable. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
+ * the primary button and the wardrobe's Cancel, plus earning guidance when the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
  * the screen's footer element carries the `item-bar` class and takes this as its content.
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
-  const earningId = v.line.priceShort ? `${ids.buy}-earning` : undefined;
+  const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button.data).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
     `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +

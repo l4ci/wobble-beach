@@ -24,7 +24,7 @@ import { flagOf, personOption } from '../components/slot';
 import { flagIcon, diceIcon } from '../components/participant-mark';
 import { levelRing } from '../components/level-ring';
 import { closeButton, closeLabel } from '../components/close-button';
-import { enterScreen, insertCard, type ScreenHandle } from './types';
+import { enterScreen, insertCard, setCardTitle, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
 import { inviteOffered, mountReferralTab, referralDate } from './referral';
 import type { ReferralUi } from '../contracts/referral';
@@ -224,7 +224,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
 
   /** Texts that depend on the language (title, Close button, delete sentence). */
   function renderTabTexts(): void {
-    if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
+    if (!el.hidden) setCardTitle(playerTitle(ctx.query.features.progression));
     closeLabel($('pf-back')).textContent = t('screens.common.close');
     if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
   }
@@ -337,7 +337,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
-    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
+    ctx.router.show('m-profile'); setCardTitle(''); renderProfile(); setProfileTab(tab, true);
     void ctx.cloud?.leaderboard.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {

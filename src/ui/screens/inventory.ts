@@ -14,7 +14,7 @@ import type { SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
-import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus } from '../../profile/shop';
+import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
 import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText } from './inventory-model';
@@ -23,7 +23,7 @@ import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foo
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -126,7 +126,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
-  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
+  function title(): void { if (!el.hidden) setCardTitle(t('screens.title.wardrobe')); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
   const dotColors = (tile: Tile, w: Swatch) => swatchColors(tile.part, w.tint);
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
@@ -215,7 +215,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     return { strip, stripLabel: t('screens.shop.setItems'),
       line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: money(chosen.price), priceShort: status.kind === 'short',
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
-      button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } } };
+      button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
   const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
   let ticker: ReturnType<typeof setInterval> | undefined;
@@ -279,7 +279,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
       const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
-      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible };
+      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
     renderItemBar($('inv-foot'), barView, BAR_IDS);

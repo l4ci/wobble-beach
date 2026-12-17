@@ -19,7 +19,7 @@ import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
 
@@ -274,7 +274,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   function render(): void {
     const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now());
     syncRating();
-    if (!el.hidden) $('m-title').textContent = t('online.title');
+    if (!el.hidden) setCardTitle(t('online.title'));
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);

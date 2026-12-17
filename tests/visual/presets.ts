@@ -125,6 +125,13 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
     ...profile,
     inventory: ['bumps', 'plain', 'sunglasses', ...COSMETIC_SETS.filter(set => ['leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe'].includes(set.id)).flatMap(set => set.items)],
   }),
+  /**
+   * A profile that has bought nothing (#2404): current format (no old-save upgrade grants worn parts or a legacy ball), only free
+   * items, no worn part, 0 gold. The wardrobe shows the earn-gold hint below an unaffordable price.
+   */
+  playerUnbought: withProfile('bot', {
+    ...profile, ball: 'ball:logo', ballEquipmentVersion: 2, skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+  }),
   playerInventory: withProfile('bot', {
     ...profile,
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
@@ -185,6 +192,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   wardrobeGold: unlockedWardrobe(BASE_PRESETS.playerGold),
   wardrobeDonut: unlockedWardrobe(BASE_PRESETS.playerDonut),
   wardrobeInventory: unlockedWardrobe(BASE_PRESETS.playerInventory),
+  wardrobeUnbought: unlockedWardrobe(BASE_PRESETS.playerUnbought),
   wardrobeHats: unlockedWardrobe(BASE_PRESETS.playerHats),
   wardrobeSets: unlockedWardrobe(BASE_PRESETS.playerWardrobeSets),
   wardrobeSnowman: unlockedWardrobe(BASE_PRESETS.playerSnowman),

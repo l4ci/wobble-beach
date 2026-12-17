@@ -27,7 +27,7 @@ import { applyI18n } from '../i18n-dom';
 import { closeButton, closeLabel } from '../components/close-button';
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { insertCard, type PreparedScreenHandle } from './types';
+import { insertCard, setCardTitle, type PreparedScreenHandle } from './types';
 
 /** The chip rows of the "Game" section: row id, chips id, label key. The fifteen Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
@@ -121,7 +121,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     // Name line (mark + name, one line, ellipsis) and the level or difficulty on its own line below (#1441).
     const plate = (l: ParticipantLines, color: string, label: string): string => `<span class="pl"${label}><i class="dot" style="background:${color}"></i><span class="pn"><span class="pname">${participantMarkHtml(l.mark)}<b>${esc(l.name)}</b></span>${l.detail ? `<small>${esc(l.detail)}</small>` : ''}</span></span>`;
     $('m-vs').innerHTML = `${plate(participantLines(side0, policy), c0, aria0)}<span class="vsx" aria-hidden="true">vs</span>${plate(participantLines(side1, policy), c1, aria1)}`;
-    if (!el.hidden) $('m-title').textContent = t(view.headerKey);
+    if (!el.hidden) setCardTitle(t(view.headerKey));
     const rulesLocked = locked || !!runRules;
     for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked || (rulesLocked && row === 'r-rules') ? LOCK_MARK : '');
     $('m-locked-hint').hidden = !locked;

@@ -27,7 +27,7 @@ import { toggleSwitch } from '../components/toggle-switch';
 import { closeButton, closeLabel } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import type { SettingsBindingsHandle } from './settings-bindings';
-import { insertCard, type LazyPart, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type LazyPart, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
 import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
@@ -201,7 +201,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
       // The request runs directly in the click handler, while browser user activation is live.
       void ctx.fullscreen!.setActive(value).then(settle, () => settle(false));
     }, { labelledBy: 'l-fullscreen', disabled: fullscreenPending });
-    if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
+    if (!el.hidden) setCardTitle(t('screens.title.settings'));
     // English and native name, never translated (#1233); the selected entry is the effective language
     const languages = ctx.languageChoices ?? {
       options: LANGS.map(value => ({ value, label: langLabel(value) })), value: getLang,

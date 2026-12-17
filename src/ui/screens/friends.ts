@@ -11,7 +11,7 @@ import { headToHeadText } from '../components/profile-card';
 import { friendRefusalText } from '../components/friend-action';
 import { toast } from '../components/toast';
 import { inviteOffered, mountReferralTab, type InviteGatePorts } from './referral';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
@@ -131,7 +131,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   const view = (): FriendsView => ctx.cloud?.friends.view() ?? { status: 'off', reply: null, pending: [] };
   function render(): void {
     applyI18n(el);
-    if (!el.hidden) { const title = $('m-title'), text = t('screens.title.friends'); if (title.textContent !== text) title.textContent = text; }
+    if (!el.hidden) setCardTitle(t('screens.title.friends'));
     const v = view();
     const tabs = $('fr-tabs');
     tabs.setAttribute('aria-label', t('screens.friends.tabs'));

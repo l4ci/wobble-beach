@@ -273,6 +273,7 @@ export const ctxScreens = {
   'screens.menu.offlineNoReward': 'Toast on starting a match: the device is offline, so the match is not verified and earns no gold or XP. One short sentence, no end punctuation, keep under 50 characters.',
   'screens.menu.ticketVersionMismatch': 'Toast when the match ticket is refused because the client game version differs from the server. Ask the player to reload to earn rewards. One short sentence, max ~60 characters.',
   'screens.menu.ticketRefused': 'Toast when a final server refusal leaves this match unverified and unpaid. Do not call it offline or suggest retrying. Max ~50 characters.',
+  'screens.menu.ticketStartRefused': 'Toast when the server refused the ticket and the match did NOT start. Say the start was refused; do not mention a reward or suggest retrying. Max ~50 characters.',
   'screens.menu.ticketWait': 'Toast when a match has NOT started and ticket requests are paused. {seconds} is the remaining wait, rounded up. Tell the player to wait; do not imply an immediate retry or automatic start. Max ~55 characters.',
   'screens.menu.offlineLabel': 'Accessible name of the persistent disconnected Wi-Fi icon in the toolbar. One short status label.',
   'screens.menu.offlineExplanation': 'Short tooltip for the offline toolbar icon: matches earn no reward while offline. Applies to every match, not only the current match.',
@@ -608,7 +609,7 @@ export const ctxScreens = {
   'screens.shop.setItems': 'Accessible name of the list of a set\'s parts (each with its single price) in the shop buy bar. Max ~20 characters.',
   'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   'screens.shop.short': 'Disabled-buy label: the player lacks gold. {missing} is the missing amount (whole number). Max ~18 characters.',
-  "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
+  "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase, shown only until the profile has bought an item. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
   'screens.shop.buy': 'Buy button on a shop card. Verb, max ~12 characters.',
   'rarity.pebble': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
   'rarity.shell': 'Beach rarity name, used as the accessible name of an icon-only pill after the cosmetic name, and in the rarity legend. One noun, max 16 characters.',
@@ -776,5 +777,5 @@ export const ctxScreens = {
   "screens.challenge.busy": "Friend is busy, either in a match or with another challenge. {name} is the friend. Keep neutral.",
   "screens.challenge.cancelled": "Status message shown after a pending friend challenge was cancelled.",
   "screens.challenge.rateLimited": "Challenge send budget was exhausted; asks the player to retry in one minute.",
-  "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer or changed eligibility.",
+  "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer, changed eligibility or the player's own match room still waiting. Keep neutral; it does not name the friend.",
 } as const satisfies Record<keyof typeof deScreens, string>;

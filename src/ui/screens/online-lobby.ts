@@ -8,7 +8,7 @@ import { $ } from '../dom';
 import { keepControlFocus } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 
 const HTML = `<div id="m-online" class="cv" hidden>
@@ -56,7 +56,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
   function render(): void { keepControlFocus(el, draw); }
   function draw(): void {
-    if (!el.hidden) $('m-title').textContent = t('online.title');
+    if (!el.hidden) setCardTitle(t('online.title'));
     drawRules();
   }
 

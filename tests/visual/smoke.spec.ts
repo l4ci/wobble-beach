@@ -316,11 +316,8 @@ test.describe('language across screens', () => {
     await shown(page, '#m-step2');
     const german = new Set((['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const).flatMap(k => de[k].flatMap(n => n.split(' '))));
     for (const k of ['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const) for (const n of en[k]) for (const w of n.split(' ')) german.delete(w);
-    for (const id of ['#n-name1']) {
-      const v = await page.locator(id).inputValue();
-      if (!v) continue;
-      for (const w of v.split(' ')) expect(german.has(w), `${id}="${v}"`).toBe(false);
-    }
+    const typed = await page.locator('#n-name1').inputValue();
+    for (const w of typed.split(' ').filter(Boolean)) expect(german.has(w), `#n-name1="${typed}"`).toBe(false);
     // Stored names are checked word by word on the parsed settings, not as substrings of the raw JSON ("Kraken" contains "Krake").
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').playerNames ?? []) as string[];
     for (const v of stored) for (const w of v.split(' ')) expect(german.has(w), `stored name "${v}"`).toBe(false);

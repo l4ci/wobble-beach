@@ -5,7 +5,7 @@ import { friendActionHtml, friendActionState, friendRefusalText, type FriendActi
 import { toast } from '../components/toast';
 import { closeButton } from '../components/close-button';
 import { profileCard, type ProfileCardModel } from '../components/profile-card';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -65,7 +65,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
 
   function render(): void {
     applyI18n(el);
-    if (!el.hidden) { const title = $('m-title'), text = t('screens.publicProfile.title'); if (title.textContent !== text) title.textContent = text; }
+    if (!el.hidden) setCardTitle(t('screens.publicProfile.title'));
     renderFriend();
     const model = playerCardModel(read);
     const html = profileCard(model);

@@ -7,7 +7,7 @@ import { getLang, t, type TextKey } from '../../i18n';
 import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
 import { closeButton } from '../components/close-button';
-import { insertCard, type ScreenHandle } from './types';
+import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { REPLAYS_DEF } from './defs';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
@@ -69,7 +69,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function render(): void {
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
-    if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
+    if (!el.hidden) setCardTitle(t('screens.title.replays'));
     $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = newestFirst(ctx.replays.list());
@@ -85,7 +85,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);
     render();
-    $('m-title').textContent = t('screens.title.replays');
+    setCardTitle(t('screens.title.replays'));
     void ctx.replays.refresh?.().then(() => render());
   }
   async function share(id: string): Promise<void> {

@@ -44,8 +44,10 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   const refusal = (id: string, target: string): 'unavailable' | 'pending' | 'busy' | undefined => {
     if (eligible(id, target)) return 'unavailable';
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
+    // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
+    if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
     const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
-    if (occupied.has(id) || occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(id) || rooms.hasChallengeReservation(target)) return 'busy';
+    if (occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
   const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {

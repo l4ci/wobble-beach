@@ -773,9 +773,11 @@ const BAR_ITEMS: Record<BarContent, { buy: string; showcaseBuy: string; seasonal
 /** Pin the New showcase samples so future releases do not move them. */
 const BAR_NEW_RELEASE = '0.23.0';
 const BAR_OWNED = ['bumps', 'napoleon', 'headband', 'headband:rot', 'whitescarf', 'goldmedal', 'color:Sand', 'color:Pfirsich', 'ball:beach', 'ball:panels'];
+/** A profile that has bought nothing (#2404): only the free head shape `bumps` and no priced item, so the too-dear bar keeps its earning hint. */
+const BAR_UNBOUGHT = ['bumps'];
 const BAR_GOLD = 9999;
 /** The mounted frame's handles and its two mutable inputs (gold, connection); each state's act sets them, then opens its screen and picks. */
-let itemBar: { inventory: InventoryHandle; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; showcaseTab(id: string): 'featured' | 'seasonal:halloween' } | null = null;
+let itemBar: { inventory: InventoryHandle; owned: string[]; stats: { gold: number }; mode: 'local' | 'offline'; price(id: string): number; chip(id: string): string; showcaseTab(id: string): 'featured' | 'seasonal:halloween' } | null = null;
 const barItem = (screen: BarScreen, content: BarContent, state: BarState): string => {
   const items = BAR_ITEMS[content];
   return state === 'seasonal' ? items.seasonal : state === 'owned' || state === 'worn' ? items[state] : screen === 'showcase' ? items.showcaseBuy : items.buy;
@@ -786,7 +788,8 @@ const barTile = (_screen: BarScreen, id: string): string =>
 const barBox = (_screen: BarScreen): string => '#inv-foot.item-bar';
 function showItemBar(screen: BarScreen, content: BarContent, state: BarState): void {
   const bar = itemBar!, id = barItem(screen, content, state);
-  bar.stats.gold = state === 'too-dear' ? 0 : BAR_GOLD;
+  bar.stats.gold = state === 'too-dear' || state === 'too-dear-bought' ? 0 : BAR_GOLD;
+  bar.owned.splice(0, bar.owned.length, ...state === 'too-dear' ? BAR_UNBOUGHT : BAR_OWNED);
   bar.mode = state === 'offline' ? 'offline' : 'local';
   if (screen === 'showcase') { bar.inventory.show({ tab: bar.showcaseTab(id) }); click(`#inv-grid .inv-main[data-part="${barTile(screen, id)}"]`); }
   else {
@@ -800,7 +803,8 @@ function showItemBar(screen: BarScreen, content: BarContent, state: BarState): v
 }
 const BAR_BUTTON: Record<BarState, { on: boolean; label?: (price: number) => string }> = {
   buyable: { on: true, label: () => t('screens.shop.buy') }, seasonal: { on: true, label: () => t('screens.shop.buy') },
-  'too-dear': { on: false, label: price => t('screens.shop.short', { missing: price }) }, offline: { on: false, label: () => t('screens.shop.needsConnection') },
+  'too-dear': { on: false, label: price => t('screens.shop.short', { missing: price }) },
+  'too-dear-bought': { on: false, label: price => t('screens.shop.short', { missing: price }) }, offline: { on: false, label: () => t('screens.shop.needsConnection') },
   owned: { on: true, label: () => t('screens.inv.equip') }, worn: { on: false, label: () => t('screens.inv.equipped') },
 };
 function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarState): StateExpectation[] {
@@ -809,13 +813,16 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
   if (state === 'worn' && content !== 'part-colours') {
     return [{ state: name, selector: `#inv-grid .inv-tile.on .inv-main[data-part="${barTile(screen, id)}"] .inv-check`, absent: bar, act }];
   }
+  const short = state === 'too-dear' || state === 'too-dear-bought';
   const price = state === 'owned' || state === 'worn' ? () => t('screens.shop.owned') : () => t('screens.common.gold', { n: itemBar!.price(id) });
   const button = BAR_BUTTON[state];
   return [
     { state: name, selector: `${bar} .item-foot-name .cosmetic-name .rarity-pill`, act },
-    { state: name, selector: `${bar} .item-foot-price${state === 'too-dear' ? '.short' : ':not(.short)'}`, text: price },
+    { state: name, selector: `${bar} .item-foot-price${short ? '.short' : ':not(.short)'}`, text: price },
     { state: name, selector: `${bar} .item-bar-buy${button.on ? ':not(:disabled)' : ':disabled'}`, ...button.label ? { text: () => button.label!(itemBar!.price(id)) } : {} },
     ...(state === 'too-dear' ? [{ state: name, selector: `${bar} .item-bar-earning`, text: () => t('screens.shop.earning', { n: 100 }) }] : [{ state: name, selector: bar, absent: `${bar} .item-bar-earning` }]),
+    // After a purchase the hint is gone and the button points to no description (#2404).
+    ...state === 'too-dear-bought' ? [{ state: name, selector: `${bar} .item-bar-buy:not([aria-describedby])` }] : [],
     content === 'part-colours'
       ? { state: name, selector: `${bar} .item-bar-strip:not([hidden]) .inv-sw` }
       : { state: name, selector: bar, absent: `${bar} .item-bar-strip:not([hidden])` },
@@ -827,7 +834,7 @@ const itemBarCase: LibraryCase = {
   sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('inventory.ts', 'render', '#inv-foot'),
     { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
   title: 'Item bar · showcase and category tabs',
-  description: `The same wardrobe handle shows each content type on showcase and category tabs: buyable, too dear, seasonal, offline, owned and worn states. Inspect at phone and desktop widths. ${NOTE}`,
+  description: `The same wardrobe handle shows each content type on showcase and category tabs: buyable, too dear, seasonal, offline, owned and worn states. Too dear shows the earning hint until the profile has bought an item; the category tab also shows the bar after a purchase, without it. Inspect at phone and desktop widths. ${NOTE}`,
   capabilities: 'Canonical wardrobe factory; each state changes fixture gold and connection before selecting its tab and item.',
   obligations: ['Seasonal purchases appear in season tabs; category tabs retain the owned seasonal rule.', 'A worn plain item has no bar; a worn part with variants shows Equipped.'],
   expectations: ITEM_BAR_CONTENTS.flatMap(content => [
@@ -847,7 +854,7 @@ const itemBarCase: LibraryCase = {
     const newest = new Set(featuredShop(seasons, BAR_NEW_RELEASE).newest?.items.map(i => i.id));
     const inventory = mountInventory(cardRoot(), { ...model.ctx, cloud: { ...(model.ctx.cloud ?? inertCloud()), economy }, newUpTo: BAR_NEW_RELEASE });
     model.ctx.router.register(inventory.def, inventory.el);
-    itemBar = { inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
+    itemBar = { inventory, owned: p.inventory, stats: model.ctx.session.stats[p.id], mode: 'local', price: id => cosmeticById(id)!.price,
       chip: id => itemById(id)?.slot ?? (id.startsWith('ball:') ? 'ball' : 'color'), showcaseTab: id => newest.has(id) ? 'featured' : 'seasonal:halloween' };
     inventory.show();
   },
