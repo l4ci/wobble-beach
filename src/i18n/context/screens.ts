@@ -383,6 +383,7 @@ export const ctxScreens = {
   'screens.settings.reactions.gamepad': REACTION + ' Device: gamepad. {key} is the button name, used once.',
   'screens.settings.reactions.touch': REACTION + ' Device: touch. {icon} becomes the drawn speech bubble of the reaction button, read aloud by its name ("Send a reaction"); keep it where the button is named.',
   'screens.settings.bindings.title': 'Heading above the rebindable controls in Settings > Input. Short noun phrase. Max ~35 characters.',
+  'screens.settings.bindings.toggle': 'Button in Settings > Input that opens and closes the list of rebindable keys and gamepad buttons below it. It stays the same when open. Imperative verb phrase. Max ~30 characters.',
   'screens.settings.bindings.set.label': 'Screen-reader label of the tab row that picks which control set is shown (WASD, arrow keys or gamepad). Short noun phrase. Max ~35 characters.',
   'screens.settings.bindings.set.wasd': 'Tab label for the keyboard set that uses the W, A, S and D keys. Keep WASD as is. Max ~8 characters. Max ~25 characters.',
   'screens.settings.bindings.set.arrows': 'Tab label for the keyboard set that uses the arrow keys. One word. Max ~30 characters.',

@@ -152,6 +152,7 @@ export const deScreens = {
   'screens.settings.reactions.gamepad': '{key} halten, mit Stick oder Steuerkreuz zielen, loslassen zum Senden.',
   'screens.settings.reactions.touch': 'Auf {icon} tippen, dann eine Reaktion antippen.',
   'screens.settings.bindings.title': 'Tastenbelegung',
+  'screens.settings.bindings.toggle': 'Steuerung ändern',
   'screens.settings.bindings.set.label': 'Tastensatz',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Pfeile',

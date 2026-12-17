@@ -145,6 +145,7 @@ export const daScreens = {
   'screens.settings.reactions.gamepad': "Hold {key} nede, sigt med stick eller D-pad, slip for at sende.",
   'screens.settings.reactions.touch': "Tryk på {icon}, og tryk derefter på en reaktion.",
   'screens.settings.bindings.title': 'Tastetildeling',
+  'screens.settings.bindings.toggle': 'Skift styring',
   'screens.settings.bindings.set.label': 'Styringssæt',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Piletaster',

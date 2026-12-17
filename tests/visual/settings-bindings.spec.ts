@@ -28,6 +28,16 @@ async function openInput(page: Page): Promise<void> {
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.locator('#settings-tab-input').click();
   await expect(page.locator('#s-input')).toBeVisible();
+  await openPanel(page);
+}
+
+/** The bindings panel sits behind a button (#2589): open it. */
+async function openPanel(page: Page): Promise<void> {
+  const toggle = page.locator('#settings-bindings-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#s-input .bind-editor')).toBeVisible();
 }
 
 const editor = (page: Page) => page.locator('#s-input .bind-editor');
@@ -64,6 +74,7 @@ test('rebinding WASD jump to J is saved, survives a reload and jumps in a match 
   // The address keeps the Settings route: the reload opens Settings again.
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.locator('#settings-tab-input').click();
+  await openPanel(page);
   await expect(row(page, 'jump').locator('.keycap')).toHaveText('J');
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-settings')).toBeHidden();
@@ -137,6 +148,46 @@ test('conflict: Swap applies both keys; Reset all restores the defaults @desktop
   await expect(row(page, 'jump').locator('.keycap')).toHaveText('W');
   await expect(row(page, 'left').locator('.keycap')).toHaveText('A');
   await expect.poll(async () => { const b = await stored(page); return [b?.wasd.jump, b?.wasd.left, b?.wasd.right]; }).toEqual(['KeyW', 'KeyA', 'KeyD']);
+});
+
+test('the bindings sit behind a button: it states open or closed, keeps focus, ends a step on close, and every Settings opening starts closed @desktop', async ({ page }) => {
+  await boot(page);
+  await page.locator('#settings-button').click();
+  await page.locator('#settings-tab-input').click();
+  const toggle = page.locator('#settings-bindings-toggle');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-controls', 'settings-bindings');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#settings-bindings')).toBeHidden();
+  // The keyboard opens it (Enter) and the focus stays on the button.
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  await expect(row(page, 'jump')).toBeVisible();
+  // A capture waits; closing the panel ends it and nothing is bound while it is closed.
+  await capture(page, 'jump');
+  await toggle.click();   // a mouse click does not focus a button in WebKit: the focus checks use the keyboard
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#settings-bindings')).toBeHidden();
+  await page.keyboard.press('KeyJ');
+  expect((await stored(page))?.wasd.jump ?? 'KeyW').toBe('KeyW');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  await expect(row(page, 'jump').locator('.keycap')).toHaveText('W');
+  await expect(row(page, 'jump')).not.toHaveClass(/capturing/);
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+  // Leaving Settings and coming back shows the panel closed again.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-settings')).toBeHidden();
+  await page.locator('#settings-button').click();
+  await page.locator('#settings-tab-input').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#settings-bindings')).toBeHidden();
 });
 
 for (const size of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
