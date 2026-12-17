@@ -20,6 +20,15 @@ async function closeProfile(page: Page) {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 }
 
+/** Tiles of the bottom bar that are shown, left and right of Play (a tile hidden by `hidden` or by inline display none does not count). */
+async function visibleTiles(page: Page) {
+  return page.evaluate(() => {
+    const shown = (side: Element | undefined) => [...(side?.querySelectorAll('button') ?? [])].filter(b => (b as HTMLElement).offsetParent !== null).length;
+    const sides = document.querySelectorAll('#m-step1 nav.home-nav .home-nav-side');
+    return { left: shown(sides[0]), right: shown(sides[1]) };
+  });
+}
+
 for (const locale of ['de-DE', 'en-US'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
@@ -37,8 +46,10 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
       const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
       await expect(page.locator('#m-account1')).toHaveCount(0);
-      // Wardrobe is the only visible left-hand dock entry for a guest (the Friends tile after it is signed-in only, #2326); Replays sits in the top-right rail.
-      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1[hidden]:last-child')).toHaveCount(1);
+      // The Friends tile sits after the wardrobe for a signed-out player too (#2542), at the signed-in place; Replays sits in the top-right rail.
+      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1:not([hidden]):last-child')).toBeVisible();
+      await expect(page.locator('#m-friends1-badge:not([hidden]), #m-friends1-online:not([hidden])')).toHaveCount(0);
+      expect(await visibleTiles(page)).toEqual({ left: 2, right: 2 });
       await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
       await expect(page.locator('#m-step1 .home-rail > #m-news-icon + #m-replays1')).toBeVisible();
       await expect(button).toBeVisible();
@@ -57,6 +68,9 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.click('#m-settings-back');
       await expect(button).toBeVisible();
       await expect(button).not.toHaveClass(/account-signed-out/);
+      // Purist (#2542, AC-10): the wardrobe and Achievements are gone; the Friends tile stays and is the only tile left of Play.
+      await expect(page.locator('#m-friends1')).toBeVisible();
+      expect(await visibleTiles(page)).toEqual({ left: 1, right: 0 });
       await expect(button).toHaveAttribute('aria-label', guestLabel);
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
       // A fragment-only confirmation changes the existing page's session.

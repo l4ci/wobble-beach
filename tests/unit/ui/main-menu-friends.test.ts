@@ -13,13 +13,13 @@ function dom() {
   return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
 
-function mount(opts: { signedIn: boolean; incoming?: number; online?: number; friends?: boolean }) {
+function mount(opts: { signedIn: boolean; incoming?: number; online?: number; friends?: boolean; accounts?: boolean }) {
   const d = dom();
   const friends = { incoming: () => opts.incoming ?? 0, online: () => opts.online ?? 0, poll: vi.fn() };
   const openFriends = vi.fn();
   const ctx = fakePorts<MainMenuPorts>({
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
-    cloud: { account: { ready: true, view: { enabled: true, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() }, ...(opts.friends === false ? {} : { friends }) },
+    cloud: { account: { ready: true, view: { enabled: opts.accounts !== false, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() }, ...(opts.friends === false ? {} : { friends }) },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
     actions: { openFriends }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
   });
@@ -32,10 +32,20 @@ describe('2326 home Friends tile', () => {
     const { d } = mount({ signedIn: true });
     expect(d.html()).toMatch(/id="m-inv1"[^]*?<\/button>\s*<button id="m-friends1" type="button" hidden>/);
   });
-  it('is hidden for a guest and reads nothing', () => {
-    const s = mount({ signedIn: false });
-    expect(s.d.get('m-friends1').hidden).toBe(true);
+  it('2542 shows for a signed-out player on a build with accounts: no marks, no reads, the same click', () => {
+    const s = mount({ signedIn: false, incoming: 3, online: 2 });
+    expect(s.d.get('m-friends1').hidden).toBe(false);
+    expect(s.d.get('m-friends1-badge').hidden).toBe(true);
+    expect(s.d.get('m-friends1-online').hidden).toBe(true);
+    expect(s.d.get('m-friends1').attrs.get('aria-label')).toBeUndefined();
     expect(s.friends.poll).not.toHaveBeenCalled();
+    s.d.get('m-friends1').click();
+    expect(s.openFriends).toHaveBeenCalledOnce();
+  });
+  it('2542 stays hidden on a build without accounts', () => {
+    const off = mount({ signedIn: false, accounts: false });
+    expect(off.d.get('m-friends1').hidden).toBe(true);
+    expect(mount({ signedIn: false, friends: false }).d.get('m-friends1').hidden).toBe(true);
   });
   it('shows for a signed-in player, reads the requests on render and opens the friends list', () => {
     const s = mount({ signedIn: true });

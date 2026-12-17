@@ -1250,13 +1250,43 @@ for (const late of [200, 401] as const) {
         expect(new URL(page.url()).hash).toBe('#/friends');
         await expect(page.locator('body')).not.toContainText(notice);
       } else {
-        await expect(page.locator('.toast-item', { hasText: notice })).toHaveCount(1);
-        await expect(page.locator('#m-friends')).toBeHidden();
-        await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+        // A definite 401 is a signed-out player: the address opens the pitch (#2542), not the unavailable notice.
+        await expect(page.locator('#m-friends')).toBeVisible();
+        await expect(page.locator('#fr-body .fr-pitch #fr-signin')).toBeVisible();
+        await expect(page.locator('body')).not.toContainText(notice);
+        expect(new URL(page.url()).hash).toBe('#/friends');
       }
     } finally { await ctx.close(); }
   });
 }
+
+test('2542 a failed boot session read leaves the Friends card with the load error, and a later answer redraws it', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Friend Failed Read');
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'friend-failed-read@example.test'));
+    await closeProfile(page);
+    let failing = true;
+    await page.route(/\/api\/account(?:\?|$)/, async route => { if (failing) await route.fulfill({ status: 429, body: '' }); else await route.continue(); });
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+    // Who plays is unknown: the tile stays, without marks; its card says the friends could not load, not the pitch and not the lists.
+    await expect(page.locator('#m-friends1')).toBeVisible();
+    await expect(page.locator('#m-friends1-badge')).toBeHidden();
+    await page.locator('#m-friends1').click();
+    await expect(page.locator('#m-friends')).toBeVisible();
+    await expect(page.locator('#fr-body .fr-status')).toHaveText('Could not load your friends.');
+    await expect(page.locator('#fr-signin')).toHaveCount(0);
+    await expect(page.locator('#fr-tabs')).toBeHidden();
+    // A later answer (the retry) redraws the open card to the list.
+    failing = false;
+    await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+    await expect(page.locator('#fr-tabs')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#fr-signin')).toHaveCount(0);
+  } finally { await ctx.close(); }
+});
 
 test('2521 a gamepad press while the session loads drops the held Friends address', async ({ browser }) => {
   const ctx = await browser.newContext({ locale: 'en-US' });

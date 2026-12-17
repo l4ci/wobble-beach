@@ -84,6 +84,7 @@ home-ach-claims composition
 home-ach-claims-none composition
 home-event composition
 home-friends composition
+home-friends-signed-out composition
 home-gold-pending composition
 home-guest composition
 home-history-empty composition

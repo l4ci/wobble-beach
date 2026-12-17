@@ -65,6 +65,7 @@ describe('2326 friends body', () => {
     expect(error).toContain(t('screens.friends.error'));
     expect(error).toContain('id="fr-retry"');
     expect(friendsBody({ status: 'off', reply: null, pending: [] }, 'friends')).toContain(t('screens.friends.signin'));
+    expect(friendsBody({ status: 'off', reply: null, pending: [] }, 'friends')).toContain('id="fr-signin"');
   });
   it('friends tab: the empty line, else a row per friend with Remove', () => {
     expect(friendsBody(ready(reply()), 'friends')).toContain(t('screens.friends.empty'));
@@ -133,14 +134,15 @@ describe('2326 friends body', () => {
 });
 
 describe('2326 friends screen', () => {
-  function mount(signedIn: boolean, challenges?: ChallengesUi) {
+  function mount(signedIn: boolean, challenges?: ChallengesUi, accountReady = true, status = 'idle') {
+    const accountView = { enabled: true, status, session: signedIn ? { accountId: 'a' } : null as { accountId: string } | null };
     const dom = fakeDom({ hidden: true });
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const friends = { view: () => ready(reply()), refresh: vi.fn(async () => {}), poll: vi.fn(), incoming: () => 0 };
-    const home = { to: vi.fn(), back: vi.fn() };
+    const home = { to: vi.fn(), back: vi.fn() }, signIn = vi.fn();
     const referrals = { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
-    const ctx = { router: { show }, home, cloud: { friends, referrals, account: { view: { enabled: true, session: signedIn ? { accountId: 'a' } : null } } }, session: { profile: null }, query: { features: { progression: true } }, challenges } as unknown as FriendsPorts;
-    return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home };
+    const ctx = { router: { show }, home, cloud: { friends, referrals, account: { ready: accountReady, open: signIn, view: accountView } }, session: { profile: null }, query: { features: { progression: true } }, challenges } as unknown as FriendsPorts;
+    return { ...dom, handle: mountFriends(dom.root, ctx), show, friends, home, signIn, accountView };
   }
   it('opens the screen and reads the lists', () => {
     const s = mount(true);
@@ -161,12 +163,82 @@ describe('2326 friends screen', () => {
     vi.mocked(challenges.canChallenge).mockReturnValue(false);
     click(A); expect(challenges.send).toHaveBeenCalledTimes(1);
   });
-  it('a guest never reaches it: open returns home and reads nothing', () => {
+  it('2542 a signed-out player gets the pitch with the sign-in action, no tabs and no reads', () => {
     const s = mount(false);
     s.handle.open();
-    expect(s.show).not.toHaveBeenCalled();
-    expect(s.home.to).toHaveBeenCalledWith('m-step1');
+    expect(s.show).toHaveBeenCalledWith('m-friends');
+    expect(s.home.to).not.toHaveBeenCalled();
     expect(s.friends.refresh).not.toHaveBeenCalled();
+    const html = s.get('fr-list').innerHTML;
+    expect(html).toContain(t('screens.friends.signin'));
+    expect(html).toContain('id="fr-signin"');
+    expect(s.get('fr-tabs').hidden).toBe(true);
+  });
+  it('2542 the sign-in action opens the existing sign-in', () => {
+    const s = mount(false);
+    s.handle.open();
+    s.get('fr-body').fire('click', { target: { closest: (selector: string) => selector === '#fr-signin' ? {} : null } });
+    expect(s.signIn).toHaveBeenCalledOnce();
+  });
+  it('2542 while the first session read is out the card shows neither pitch nor list', () => {
+    const s = mount(false, undefined, false);
+    s.handle.open();
+    expect(s.get('fr-list').innerHTML).toBe('');
+    expect(s.get('fr-body').attrs.get('aria-busy')).toBe('true');
+    expect(s.get('fr-tabs').hidden).toBe(true);
+  });
+  describe('2542 the boot session read: answered signed in, answered signed out, failed', () => {
+    it.each(['error', 'unavailable', 'rate-limited', 'cloud-deleted'])('a failed read (%s) shows the load error, neither pitch nor list nor tabs', status => {
+      const s = mount(false, undefined, true, status);
+      s.handle.open();
+      const html = s.get('fr-list').innerHTML;
+      expect(html).toContain(t('screens.friends.error'));
+      expect(html).not.toContain('fr-signin');
+      expect(html).not.toContain('lb-row');
+      expect(s.get('fr-tabs').hidden).toBe(true);
+      expect(s.get('fr-body').attrs.get('aria-busy')).toBe('false');
+      expect(s.friends.refresh).not.toHaveBeenCalled();
+    });
+    it('a failed read shows the error whether or not the account latch has settled', () => {
+      const s = mount(false, undefined, false, 'unavailable');
+      s.handle.open();
+      expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.error'));
+    });
+    it('answered signed out: the pitch; answered signed in: the list', () => {
+      const out = mount(false); out.handle.open();
+      expect(out.get('fr-list').innerHTML).toContain('fr-signin');
+      const inn = mount(true); inn.handle.open();
+      expect(inn.get('fr-list').innerHTML).not.toContain('fr-signin');
+      expect(inn.get('fr-tabs').hidden).toBe(false);
+    });
+    it('a later answer redraws the open card: from the error to the pitch, and from the error to the list', () => {
+      const toPitch = mount(false, undefined, true, 'unavailable'); toPitch.handle.open();
+      toPitch.accountView.status = 'idle'; toPitch.handle.render();
+      expect(toPitch.get('fr-list').innerHTML).toContain('fr-signin');
+      expect(toPitch.get('fr-list').innerHTML).not.toContain(t('screens.friends.error'));
+      const toList = mount(false, undefined, true, 'unavailable'); toList.handle.open();
+      toList.accountView.status = 'idle'; toList.accountView.session = { accountId: 'a' }; toList.handle.render();
+      expect(toList.get('fr-list').innerHTML).not.toContain('fr-signin');
+      expect(toList.get('fr-list').innerHTML).not.toContain(t('screens.friends.error'));
+      expect(toList.get('fr-tabs').hidden).toBe(false);
+    });
+  });
+  it('2542 a signed-in player never sees the pitch, whether or not the account latch has settled', () => {
+    for (const settled of [true, false]) {
+      const s = mount(true, undefined, settled);
+      s.handle.open();
+      expect(s.get('fr-list').innerHTML).not.toContain('fr-signin');
+      expect(s.get('fr-tabs').hidden).toBe(false);
+      expect(s.friends.refresh).toHaveBeenCalledOnce();
+    }
+  });
+  it('2542 a build without accounts returns home', () => {
+    const dom = fakeDom({ hidden: true });
+    const home = { to: vi.fn() }, show = vi.fn();
+    const handle = mountFriends(dom.root, { router: { show }, home, cloud: null, session: { profile: null }, query: { features: { progression: true } } } as unknown as FriendsPorts);
+    handle.open();
+    expect(show).not.toHaveBeenCalled();
+    expect(home.to).toHaveBeenCalledWith('m-step1');
   });
 });
 

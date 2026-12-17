@@ -133,7 +133,7 @@ export function wire(core: AppCore): Wired {
       account.presence.match(inMatch(core.host.app)); challenges.update();
     },
     openRoomLink: () => { h.navigation.start(); },
-    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, resumeSession: navigation.resumeSession }),
+    startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, rerenderVisible: () => { h.rerenderAllVisible(); }, resumeSession: navigation.resumeSession }),
     sendReferral: () => { void account.referralOffer.start(); },
     syncBoard: () => { void account.board.sync(); },
     refreshAccountViews: () => { h.rerenderMenuCards(); h.rerenderAllVisible(); },

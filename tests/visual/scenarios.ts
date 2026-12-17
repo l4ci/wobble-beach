@@ -732,8 +732,9 @@ export const SCENARIOS: Scenario[] = [
   // The account badge of the profile pill in the main menu: a guest's dot and a session's tick, at all three sizes.
   ...([false, true] as const).flatMap((signedIn): Scenario[] => (['desktop', 'compact', 'portrait'] as const).map((layout): Scenario => ({
     name: `main-menu-pill-${signedIn ? 'signed-in' : 'guest'}-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn,
-    // The desktop size is the plain main menu (the badge shows in both); declare it instead of keeping a second PNG.
-    ...(layout === 'desktop' ? { sameAs: signedIn ? 'main-menu-signed-in' : 'main-menu' } : {}),
+    // The signed-in desktop size is the plain signed-in menu; declare it instead of keeping a second PNG. A guest's menu on this build
+    // carries the Friends tile (#2542), so it is no longer the plain `main-menu` (no accounts) and keeps its own PNG.
+    ...(layout === 'desktop' && signedIn ? { sameAs: 'main-menu-signed-in' } : {}),
     // The harness has no device cloud; its failure toast is not the subject of these scenarios.
     run: async (page) => { await page.addStyleTag({ content: '#toast{visibility:hidden}' }); if (layout !== 'desktop') await resizeTo(page, layout); await settleMenuScene(page); },
   }))),

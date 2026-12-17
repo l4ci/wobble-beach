@@ -4,7 +4,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'];
+const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'];
 const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
@@ -35,6 +35,7 @@ export const obligations: readonly Obligation[] = [
   at(F, 'ui-module', 'screen module', ['friends-list'], ['friends']),
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),
   at(F, 'control:button#fr-retry', 'retry button', ['offline'], ['friends']),
+  at(F, 'control:button#fr-signin', 'sign-in button of the pitch', ['signed-out'], ['friends']),
   at(F, 'control:button.btn', 'row action button', ['friends-list', 'requests', 'remove-confirm', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'], ['friends']),
   at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty', 'friends-empty-invite'], ['friends']),
   at(F, 'state:FriendsTab.requests', 'friends tab', ['requests', 'requests-empty', 'requests-full'], ['friends']),

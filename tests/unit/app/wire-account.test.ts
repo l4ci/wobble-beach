@@ -93,9 +93,13 @@ it('binds the later views before identity activation and resumes a deferred admi
   expect(registered).toHaveBeenCalledOnce();
   // #2521: a read that throws still resolves the held entry instead of parking it for the page life; the error still reaches the caller.
   vi.spyOn(group.identity, 'settled').mockRejectedValueOnce(new Error('settle failed'));
-  const resumeAfterThrow = vi.fn();
-  await expect(startAccount(group, { core, mainMenu: { render: renderMenu }, resumeSession: resumeAfterThrow })).rejects.toThrow('settle failed');
+  const resumeAfterThrow = vi.fn(), rerenderVisible = vi.fn();
+  group.account.ready = false;
+  await expect(startAccount(group, { core, mainMenu: { render: renderMenu }, rerenderVisible, resumeSession: resumeAfterThrow })).rejects.toThrow('settle failed');
   expect(resumeAfterThrow).toHaveBeenCalledExactlyOnceWith(true);
+  // 2542: the lookup is over even though it threw, so the Friends card stops waiting and redraws (it shows the failed read's status).
+  expect(group.account.ready).toBe(true);
+  expect(rerenderVisible).toHaveBeenCalledOnce();
 });
 
 it('passes the current UI language to each login email request', async () => {

@@ -25,6 +25,9 @@ const HTML = `<div id="m-friends" class="cv" hidden>
 </div>`;
 export { FRIENDS_DEF } from './defs';
 
+/** Account view statuses that mean the session read failed (the same set the sign-in nudge and the admin entry hold back on). */
+const FAILED_READ: ReadonlySet<string> = new Set(['error', 'unavailable', 'rate-limited', 'cloud-deleted']);
+
 export type FriendsTab = 'friends' | 'requests';
 
 /**
@@ -78,7 +81,8 @@ export function friendsTabs(view: FriendsView): TabSpec[] {
  */
 export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
-  if (view.status === 'off') return status('screens.friends.signin');
+  // Signed out (#2542): what friends give and the one way in. The screen shows it only once the session read has answered.
+  if (view.status === 'off') return `<div class="fr-pitch">${status('screens.friends.signin')}<button class="btn primary" id="fr-signin" type="button">${esc(t('screens.friends.signinAction'))}</button></div>`;
   const head = view.status === 'loading' && !view.reply ? status('screens.friends.loading')
     : view.status === 'error' ? status('screens.friends.error') + `<button class="btn" id="fr-retry" type="button">${esc(t('screens.friends.retry'))}</button>`
     : '';
@@ -109,17 +113,17 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
 export interface FriendsPorts extends InviteGatePorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  cloud?: { friends: FriendsUi; referrals: ReferralUi; account: Pick<AccountUi, 'view'> } | null;
+  cloud?: { friends: FriendsUi; referrals: ReferralUi; account: Pick<AccountUi, 'view' | 'ready' | 'open'> } | null;
   challenges?: ChallengesUi;
 }
 export type FriendsHandle = ScreenHandle & {
-  /** Shows the list and reads it; a guest (no session) returns home instead. */
+  /** Shows the list and reads it; a signed-out player gets the pitch (#2542); a build without accounts returns home. */
   open(): void;
 };
 
 /**
  * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
- * lists when it opens; the service reads again after each action and with the heartbeat. Only a signed-in player reaches it.
+ * lists when it opens; the service reads again after each action and with the heartbeat. A signed-out player gets the pitch with the sign-in action instead of the lists (#2542).
  * With no friends the Friends tab shows "Invite friends" under its empty line (#2524), the profile's component mounted again, where the
  * profile offers it; it shows the loaded invitations and the service reads only when none are loaded or they are old (`freshen`).
  */
@@ -128,6 +132,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   const body = $('fr-body'), listEl = $('fr-list'), invitePane = $('fr-invite');
   const invite = mountReferralTab(invitePane, ctx, 'fr-ref');
   let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
+  const session = (): boolean => !!ctx.cloud?.account.view.session;
+  /** The boot session read got no answer (the app retries it and redraws on a later one): who plays is unknown, not a guest. */
+  const sessionReadFailed = (): boolean => FAILED_READ.has(ctx.cloud?.account.view.status ?? 'idle');
   const view = (): FriendsView => ctx.cloud?.friends.view() ?? { status: 'off', reply: null, pending: [] };
   function render(): void {
     applyI18n(el);
@@ -135,14 +142,18 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     const v = view();
     const tabs = $('fr-tabs');
     tabs.setAttribute('aria-label', t('screens.friends.tabs'));
-    tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
+    // Without a session (#2542) the card holds the pitch. A signed-in player must never see it: while the first session read is
+    // out the card is empty, and after a read that failed (the account view's error, unavailable or rate-limited status) it says so.
+    const mode = session() ? 'list' : sessionReadFailed() ? 'failed' : ctx.cloud?.account.ready ? 'pitch' : 'wait';
+    tabs.hidden = mode !== 'list';
+    if (mode === 'list') tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
     const hadFocus = body.contains(document.activeElement);
     const offer = !el.hidden && tab === 'friends' && v.reply?.friends.length === 0 && inviteOffered(ctx);
     // "Invite friends" under the empty line (#2524), with the invitations already loaded; it reads only when none are.
     invitePane.hidden = !offer;
     if (offer) invite.show();
-    body.setAttribute('aria-busy', String(v.status === 'loading'));
-    const html = friendsBody(v, tab, confirming, ctx.challenges);
+    body.setAttribute('aria-busy', String(mode === 'wait' || v.status === 'loading'));
+    const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     if (shown !== html) { shown = html; listEl.innerHTML = html; drawLooks(v); }
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
@@ -167,6 +178,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   }
   body.addEventListener('click', e => {
     const target = e.target as Element | null;
+    if (target?.closest('#fr-signin')) { ctx.cloud?.account.open(); return; }
     if (target?.closest('#fr-retry')) { void ctx.cloud?.friends.refresh(); return; }
     const button = target?.closest<HTMLButtonElement>('button[data-act]'), friends = ctx.cloud?.friends;
     if (!button || button.disabled || !friends) return;
@@ -184,11 +196,11 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     }
   });
   function open(): void {
-    if (!ctx.cloud?.account.view.session) { ctx.home.to('m-step1'); return; }
+    if (!ctx.cloud) { ctx.home.to('m-step1'); return; }
     confirming = null;
     ctx.router.show(FRIENDS_DEF.id);
     render();
-    void ctx.cloud?.friends.refresh();
+    if (session()) void ctx.cloud.friends.refresh();
   }
   $('fr-back').addEventListener('click', () => { confirming = null; ctx.home.to('m-step1'); });
   render();

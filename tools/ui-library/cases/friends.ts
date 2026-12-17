@@ -45,16 +45,17 @@ const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQ
 const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
-/** The same cloud ports for a signed-out player: the invite gate (a signed-in account) is closed. */
-// The game cannot reach this state: the Friends card needs a signed-in account to open.
-const signedOut = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, account: { view: { ...cloud.account.view, session: null } } };
+/** The same cloud ports for a signed-out player (#2542): no session, so the card shows the pitch; `ready` false is the first session read still out. */
+/** The same cloud ports with the invite gate closed (the profile does not offer "Invite friends"); the account stays signed in. */
+const noInvite = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, referrals: { ...cloud.referrals, offered: false } };
+const signedOut = (cloud: FriendsPorts['cloud'], ready = true, status: 'idle' | 'unavailable' = 'idle'): FriendsPorts['cloud'] => cloud && { ...cloud, account: { ...cloud.account, ready, view: { ...cloud.account.view, status, session: null } } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
 let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
 /** `invite`: the profile offers "Invite friends" (a signed-in account); without it the empty tab has its line only. */
 const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
-  live.ctx.cloud = invite ? live.cloud : signedOut(live.cloud);
+  live.ctx.cloud = invite ? live.cloud : status === 'off' ? signedOut(live.cloud) : noInvite(live.cloud);
   live.eligibility.value = false;
   Object.assign(live.view, { status, reply, presence: undefined }); live.render();
   click(`#fr-tab-${tab}`);
@@ -81,8 +82,8 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const handle = mountFriends(cardRoot(), ctx);
   model.ctx.router.register(handle.def, handle.el);
   handle.open();
-  // Opening needs the signed-in account; the invite stays closed until a case asks for it.
-  ctx.cloud = signedOut(cloud);
+  // The invite stays closed until a case asks for it.
+  ctx.cloud = noInvite(cloud);
   handle.render();
   // The game's keyboard and pad navigation over the open card (#2524: the pad reaches Copy link).
   const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router);
@@ -93,6 +94,7 @@ const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'chall
 const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => (): void => {
   if (!live) throw new Error('No friends case is mounted');
   live.eligibility.value = state === 'challenge-online';
+  live.ctx.cloud = noInvite(live.cloud);
   Object.assign(live.view, { ownPresence: { state: state === 'challenge-own-match' ? 'match' : 'online', showStatus: state !== 'challenge-own-hidden' }, status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
   live.render(); click('#fr-tab-friends');
 };
@@ -152,6 +154,7 @@ const friendsCase: LibraryCase = {
     // Presence (#2327): Juno online, Ada in a match, Malik offline; each group by name, each friend with its dot.
     { state: 'presence-groups', selector: '#fr-body .fr-head:nth-of-type(1)', text: key('screens.friends.groupOnline'), act: async () => {
       if (!live) throw new Error('No friends case is mounted');
+      live.ctx.cloud = noInvite(live.cloud);
       Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match' } }); live.render();
       click('#fr-tab-friends');
     } },
@@ -161,7 +164,20 @@ const friendsCase: LibraryCase = {
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(2) a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada', also: '#fr-body .fr-dot-match' },
     { state: 'presence-groups', selector: `#fr-body .fr-list:nth-of-type(3) a.lb-name[href="#/p/${MALIK.publicId}"]`, text: 'Malik', also: '#fr-body .fr-dot-offline' },
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
-    { state: 'signed-out', selector: '#fr-body .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row', act: set('off', null) },
+    // #2542: signed out, the card holds the pitch and the sign-in action instead of the tabs; Back is the card's Close.
+    { state: 'signed-out', selector: '#fr-body .fr-pitch .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row, #fr-tabs:not([hidden])', act: set('off', null) },
+    { state: 'signed-out', selector: '#fr-body .fr-pitch button.btn.primary#fr-signin', role: 'button', text: key('screens.friends.signinAction') },
+    { state: 'signed-out', selector: '#fr-back', role: 'button' },
+    // The first session read has not answered: nothing shows (a signed-in player must not see the pitch), the body is busy.
+    // The boot session read failed (the account view says unavailable): who plays is unknown, so neither pitch nor list, only the status line.
+    { state: 'session-failed', selector: '#fr-body[aria-busy="false"] .fr-status[role="status"]', text: key('screens.friends.error'), absent: '.fr-pitch, #fr-signin, #fr-body .lb-row, #fr-tabs:not([hidden])', act: async () => {
+      if (!live) throw new Error('No friends case is mounted');
+      live.ctx.cloud = signedOut(live.cloud, true, 'unavailable'); Object.assign(live.view, { status: 'off', reply: null }); live.render();
+    } },
+    { state: 'session-loading', selector: '#fr-body[aria-busy="true"]:empty', absent: '.fr-pitch, #fr-tabs:not([hidden])', act: async () => {
+      if (!live) throw new Error('No friends case is mounted');
+      live.ctx.cloud = signedOut(live.cloud, false); Object.assign(live.view, { status: 'off', reply: null }); live.render();
+    } },
   ],
   mount: mountFriendsCase,
 };
