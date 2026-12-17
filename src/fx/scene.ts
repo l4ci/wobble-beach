@@ -57,11 +57,6 @@ export function sceneHits(wx: number, wy: number, env: SceneEnv): SceneHits {
   return { effect, secret, menuBall, blob: !!env.blobs?.some(b => hitTestBlob(wx, wy, b)) };
 }
 
-/** The effect target of a click (`sceneHits(...).effect`). */
-export function hitTestScene(wx: number, wy: number, env: SceneEnv): SceneHit | null {
-  return sceneHits(wx, wy, env).effect;
-}
-
 /** The sun disc; without `sunPos` the legacy sun at 660/110, drifting with the zoomed-out camera. */
 export function hitTestSun(wx: number, wy: number, sunPos: { x: number; y: number } | undefined, viewY0: number): boolean {
   const c = sunPos ?? { x: 660, y: 110 + Math.min(0, viewY0) * 0.85 };
