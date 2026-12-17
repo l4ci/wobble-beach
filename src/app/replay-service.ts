@@ -1,4 +1,5 @@
 import type { ReplaySummary } from '@wobble/shared';
+import { ORIGIN } from '../config/language-meta';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
@@ -105,7 +106,7 @@ export class ReplayService {
     const doc = this.list().find(doc => doc.id === id);
     if (!doc || !this.cloud || this.verify(doc) !== 'ok') throw new Error('replay unavailable');
     const shareId = await this.cloud.share(doc);
-    return `https://wobble-beach.gg/#replay=${encodeURIComponent(shareId)}`;
+    return `${ORIGIN}/#replay=${encodeURIComponent(shareId)}`;
   }
 
   async openShared(shareId: string): Promise<ReplayDoc | 'gone'> {
