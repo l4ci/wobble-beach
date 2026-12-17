@@ -96,6 +96,8 @@ export const daScreens = {
   'screens.padClaim.disabledHint': "Tilslut to gamepads for at vælge sider.",
   'screens.padClaim.left': "Venstre",
   'screens.padClaim.right': "Højre",
+  'screens.padFallback.title': "{side}: controller ikke fundet",
+  'screens.padFallback.sub': "Bruger nu {device}.",
   'screens.device.gamepad': "Gamepad",
   'screens.device.gamepad.hint': "Tilslut en gamepad for at bruge den.",
   'screens.device.mouse': "Mus",

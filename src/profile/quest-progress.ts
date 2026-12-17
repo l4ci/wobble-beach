@@ -33,7 +33,9 @@ const sameRuleValue = (rule: CustomField, played: unknown, named: unknown): bool
 /**
  * Whether a match of this shape can count for the quest at all, before the end kind and the metric are read.
  * Each row owns its eligibility; there is deliberately no global Custom policy. The help texts derive the
- * modes a quest does not count in from this function (see quest-modes.ts), so every rule lives here only.
+ * modes a quest does not count in from this function (see quest-modes.ts), so every rule lives here only. The server settles
+ * with this function too (`@wobble/shared/match`), so a rule changed here changes client and server alike. `anyCustom` quests (#2587)
+ * pass the Custom check: each Custom value counts.
  */
 export function questEligible(q: QuestInstance, match: QuestMatchCapture): boolean {
   const def = questDefinition(q.typeId);

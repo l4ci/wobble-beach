@@ -1,5 +1,5 @@
 import { screenDef } from './defs';
-import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
+import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
 import type { Match } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';
@@ -12,7 +12,7 @@ import { flagOf } from '../components/slot';
 import { personIcon } from '../components/participant-mark';
 import { insertBefore, type ScreenHandle } from './types';
 import { localCoopDeviceOptions } from '../components/device-options';
-import { effectivePairing, inputConflict } from '../../profile/player-slots';
+import { effectivePairing, inputConflict, padFallback } from '../../profile/player-slots';
 import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -52,7 +52,7 @@ export interface TournamentOverlayHandle extends ScreenHandle {
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface TournamentOverlayPorts extends DevicePorts {
+export interface TournamentOverlayPorts extends DevicePorts, Pick<UiContext, 'padClaim'> {
   router: Pick<ScreenRouter, 'show' | 'hide'>;
   actions: Pick<UiActions, 'leaveTournament' | 'newGame' | 'requestTilt' | 'saveSettings'>;
   query: Pick<SessionQuery, 'profileById' | 'tiltDenied'>;
@@ -155,12 +155,12 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       });
       // Every tournament match puts two people at this device: tilt on either side is the local co-op conflict.
       const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true });
-      const conflict = inputConflict(shown, inputEnv());
+      const conflict = inputConflict(padFallback(shown, ctx.padClaim.fallback(), inputEnv()).devices, inputEnv());
       $('t-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
       go.textContent = t('menu.tour.startGame'); go.title = ''; go.disabled = conflict !== null;
       go.onclick = () => {
         const current = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
-        if (inputConflict(current, inputEnv())) { renderTournament(); return; }
+        if (inputConflict(padFallback(current, ctx.padClaim.fallback(), inputEnv()).devices, inputEnv())) { renderTournament(); return; }
         nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
     }
     syncAsk();

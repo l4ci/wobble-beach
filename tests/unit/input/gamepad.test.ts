@@ -556,4 +556,34 @@ describe('pad side claim (#2571)', () => {
     press(t, idle, 0);
     expect(onPad).toHaveBeenCalledWith({ index: 0, id: 'Pad A' });
   });
+  // #2572: a saved pad that is not connected at match start.
+  it('a side whose saved pad is absent takes the free pad; the present pad keeps its side', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad C'), idPad(1, 'Pad B')];   // Pad A (left) is absent, Pad C connected first
+    t.set(pads);
+    expect(ownerOf(t, 1, pads)).toBe(1);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+    expect(t.g.fallback()).toEqual({ absent: [true, false], free: ['Pad C'] });
+  });
+  it('with no free pad the absent side has none and the present pad keeps its side', () => {
+    const t = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad B')];
+    t.set(pads);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+    expect(t.g.has(0)).toBe(false);
+    expect(t.g.fallback()).toEqual({ absent: [true, false], free: [] });
+  });
+  it('no fallback while both saved pads are connected, none without a saved claim, none under a session claim', () => {
+    const both = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    both.set([idPad(0, 'Pad B'), idPad(1, 'Pad A')]);
+    expect(both.g.fallback()).toBeNull();
+    const none = claimSetup({ menu: false });
+    none.set([idPad(0, 'Pad A')]);
+    expect(none.g.fallback()).toBeNull();
+    const session = claimSetup({ saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad C'), idPad(1, 'Pad D')];
+    session.set(pads);
+    session.g.assign(0, 1);
+    expect(session.g.fallback()).toBeNull();
+  });
 });

@@ -10,6 +10,7 @@ import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
 import { toastMatchStart } from '../../ui/components/match-start-notice';
+import { toastPadFallback } from '../../ui/components/pad-fallback-notice';
 import { ruleChanges } from '../../ui/components/rule-pills';
 import { gameView } from '../game-view-load';
 import { loadFailed } from '../load-failed';
@@ -176,6 +177,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
     tourRecord: (winIdx, ms) => { tourRecord(winIdx, ms); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
+    padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,
     showInputAssignments: createShowInputAssignments({
       resetInput: () => h.input.inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => showTournamentUi(),
       showMatchSetup: () => h.menu.menu.showMatchSetup(),

@@ -19,7 +19,7 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
   s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist; s.custom.on = custom;
   s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
   const ctx = fakePorts<MatchSetupPorts>({
-    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
+    session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
     router: { show: (id: string) => { shown.push(id); } }, home: { to: (id: string) => { shown.push(`home:${id}`); } },
     query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },

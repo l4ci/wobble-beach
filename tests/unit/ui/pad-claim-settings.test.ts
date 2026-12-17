@@ -33,7 +33,7 @@ function mount(pads: number, saved?: [string, string]) {
   const ctx = fakePorts<SettingsPorts>({
     hasTilt: false, hasCoarse: false, hasFine: true, hasGamepadApi: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: pads }),
     session: s, query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['gamepad'] },
-    padClaim: { state: () => ({ needed: false, sides: saved ?? [null, null] }), claim },
+    padClaim: { fallback: () => null, state: () => ({ needed: false, sides: saved ?? [null, null] }), claim },
     actions: { saveSettings: () => { savedAt.push(structuredClone(s.padClaims)); } }, profileActions: {}, router: { show() {} },
   });
   mountSettings(d.root, ctx).render();

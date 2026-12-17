@@ -144,27 +144,30 @@ test('local gamepad choices track capacity and block start after disconnection w
   await expect(page.locator('#m-play')).toBeEnabled();
   await page.evaluate(() => { window.inputFlowPressed = -1; });
   await expect(page.locator('#m-pad-claim .pad-claim-name').first()).toHaveText('Flow pad 1');
+  // The claim is saved (#2572): with one pad gone, Play stays open and the start falls back, so no pad conflict shows.
   await page.evaluate(() => { window.inputFlowPadCount = 1; dispatchEvent(new Event('gamepaddisconnected')); });
-  await expect(page.locator('#m-play')).toBeDisabled();
-  await expect(page.locator('#m-input-conflict')).toHaveAttribute('role', 'status');
-  await expect(page.locator('#m-input-conflict')).toContainText(/gamepad/i);
-  await expect(page.locator('#m-step2 > #m-input-conflict')).toBeVisible();
+  await expect(page.locator('#m-play')).toBeEnabled();
+  await expect(page.locator('#m-input-conflict')).toHaveJSProperty('hidden', true);
   await padState(first, true, true); await padState(second, true, true);
   await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
   await expect(page.locator('#m-play')).toBeEnabled();
   await padState(first, true, false); await padState(second, true, false);
-  await expect(page.locator('#m-input-conflict')).toHaveJSProperty('hidden', true);
-  // Hardware can change before its DOM event arrives: revalidate inside the start action.
-  await page.evaluate(() => { window.inputFlowPadCount = 1; });
-  await page.click('#m-play');
-  await expect(page.locator('#m-play')).toBeDisabled();
-  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  // With one pad and the assignment changed by hand, the capacity rules hold as before.
   await page.evaluate(() => { window.inputFlowPadCount = 1; dispatchEvent(new Event('gamepaddisconnected')); });
   await pickSetupInput(second, /WASD/);
   await expect(page.locator('#m-play')).toBeEnabled();
   await padState(second, false, true);
   await pickSetupInput(first, /Maus|Mouse/);
   await padState(second, false, false);
+  // Both on pads again; hardware can change before its DOM event arrives: the start itself falls back and says so.
+  await page.evaluate(() => { window.inputFlowPadCount = 2; dispatchEvent(new Event('gamepadconnected')); });
+  await pickSetupInput(first, /Gamepad/); await pickSetupInput(second, /Gamepad/);
+  await expect(page.locator('#m-play')).toBeEnabled();
+  await page.evaluate(() => { window.inputFlowPadCount = 1; });
+  await page.click('#m-play');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#toast .toast-item')).toHaveCount(1);
+  await expect(page.locator('#toast .toast-item')).toContainText(/Flow pad|← ↑ →|WASD/);
 });
 
 

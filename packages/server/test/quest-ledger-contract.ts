@@ -101,6 +101,29 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
   });
 
   contractSuite(`1345 ${name} server quests contract`, () => {
+    // #2587: the points quests count each Custom match. The server settles with the client's rule; one verified bot match played with
+    // gravity 1.4 (a value no other standard quest accepts) finishes the points quest on both sides, and its claim books the gold.
+    it('pays a points quest after a verified Custom match with a non-mild value, as the client counts it', async () => {
+      const gravity = { ...custom, on: true, gravity: 1.4 };
+      const match = (id: string, issuedAt = 100) => ({ issuedAt, settledAt: issuedAt + 100, mode: 'bot' as const, level: 1, declared, result: verified(id), custom: gravity });
+      const finishesPoints = (id: string): boolean => questClient.settle(id, match('q1')).state.daily.quests.some(q => q.typeId === 'D02' && q.progress >= q.target);
+      const pid = Array.from({ length: 400 }, (_, n) => `p${n}`).find(finishesPoints)!;
+      expect(pid, 'a profile whose daily board holds a points quest the match finishes').toBeDefined();
+      const f = await make(), m = f.store.matches, me = f.proof.accountId;
+      await withDocs(f, f.proof, f.device, pid);
+      await m.issue(f.proof, f.device, { ...ticket('q1', 'bot', pid), rules: { mode: 'bot', custom: gravity, turbo: false, setsMode: 1, level: 1 } }, limits);
+      await m.commit(f.proof, f.device, 'q1', input(1, ok('q1')));
+      const client = questClient.settle(pid, match('q1'));
+      const state = await f.store.quests.state(me, pid);
+      expect(boards(state)).toEqual(boards(client.state));
+      const points = finishedOf(state).find(q => q.typeId === 'D02')!;
+      expect(points).toBeDefined();
+      expect(quests(await f.store.ledger.entries(me))).toEqual([]);
+      const claim = await f.store.quests.claim(f.proof, f.device, { profileId: pid, questId: points.id, requestId: 'c-points', at: 300 });
+      expect(claim.kind).toBe('ok');
+      expect(quests(await f.store.ledger.entries(me)).map(e => [e.ticketId, e.gold])).toEqual([[`quest:${points.id}`, points.gold]]);
+    });
+
     it('assigns a bot ticket\'s profile the client\'s quests of the issue period and credits them as the client does; the settlement pays no quest', async () => {
       const f = await make(), m = f.store.matches, me = f.proof.accountId, pid = questClient.creditingProfile();
       await withDocs(f, f.proof, f.device, pid);

@@ -25,7 +25,7 @@ function mountRaw(profile: Profile | null, mode: SetupMode, devs: [Device, Devic
   const dom = elementDom(), app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = devs;
   const ctx = fakePorts<MatchSetupPorts>({
-    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
+    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
     query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['arrows'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
     actions: { applyCoopProfiles, applyColors() {}, saveSettings() {}, startMatch },
   });

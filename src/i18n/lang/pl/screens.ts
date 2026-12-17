@@ -100,6 +100,8 @@ export const plScreens = {
   'screens.padClaim.disabledHint': "Podłącz dwa pady, aby wybrać strony.",
   'screens.padClaim.left': "Lewa",
   'screens.padClaim.right': "Prawa",
+  'screens.padFallback.title': "{side}: nie znaleziono pada",
+  'screens.padFallback.sub': "Teraz: {device}.",
   'screens.device.gamepad': "Pad",
   'screens.device.gamepad.hint': "Podłącz pad, by go użyć.",
   'screens.device.mouse': "Mysz",

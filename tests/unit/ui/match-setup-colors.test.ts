@@ -40,7 +40,7 @@ describe('match setup: saved colors after bot vs bot', () => {
     });
     const ctx = fakePorts<MatchSetupPorts>({
       session: s, hasFine: true, hasCoarse: false, hasTilt: false,
-      deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
+      deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
       query: {
         twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false,
         profileAt: () => null, inputSelection: () => ['wasd'],
@@ -83,7 +83,7 @@ describe('match setup: color pool of the local rows', () => {
     s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
     s.playerColor = 'Rot'; s.botColorChoice = 'random';
     const ctx = fakePorts<MatchSetupPorts>({
-      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
+      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }), padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} },
       query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['wasd'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
       actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
     });

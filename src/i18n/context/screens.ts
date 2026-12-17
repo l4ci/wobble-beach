@@ -330,6 +330,8 @@ export const ctxScreens = {
   'screens.padClaim.disabledHint': 'Hint under the disabled side-claim button when fewer than two gamepads are connected.',
   'screens.padClaim.left': 'Label of the left court side in the gamepad side claim, followed by the pad model name.',
   'screens.padClaim.right': 'Label of the right court side in the gamepad side claim, followed by the pad model name.',
+  'screens.padFallback.title': 'Toast title at the start of a local two-player match: the gamepad saved for this court side is not connected. {side} is the side name (Left or Right, translated), followed by a colon. Keep it short, about 30 characters.',
+  'screens.padFallback.sub': 'Toast text under the title: the device that side plays on for this match instead ({device} is a gamepad model name, Gamepad, WASD, arrows or Touch). Short sentence.',
   'screens.device.gamepad': 'Option label of the input picker; use plain text. A drawn icon appears beside the label. Controller device. Max ~16 characters.',
   'screens.device.gamepad.hint': 'Hint under the gamepad option when no gamepad is connected. Max ~50 characters.',
   'screens.device.mouse': 'Option label of the input picker; use plain text. A drawn icon appears beside the label. Computer mouse. Max ~16 characters.',

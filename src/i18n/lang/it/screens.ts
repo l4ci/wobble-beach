@@ -95,6 +95,8 @@ export const itScreens = {
   'screens.padClaim.disabledHint': "Collega due gamepad per scegliere i lati.",
   'screens.padClaim.left': "Sinistra",
   'screens.padClaim.right': "Destra",
+  'screens.padFallback.title': "{side}: gamepad non trovato",
+  'screens.padFallback.sub': "Ora usa {device}.",
   'screens.device.gamepad': 'Gamepad',
   'screens.device.gamepad.hint': 'Collega un gamepad per usarlo.',
   'screens.device.mouse': 'Mouse',
