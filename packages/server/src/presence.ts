@@ -67,6 +67,8 @@ export interface Presence {
   connections(accountId: string): number;
   /** Turns accounts offline whose grace time is over. */
   sweep(): void;
+  /** How many declined-challenger pauses are held (a test reads it to prove they expire). */
+  challengePauses(): number;
   /** The account is gone (deletion): its friends see it offline at once, its sockets close and no friend set keeps it. */
   drop(accountId: string): void;
 }
@@ -129,6 +131,7 @@ export function createPresence({ now, rooms, graceMs = PRESENCE_GRACE_MS, change
   return {
     prepareChallenge: (accountId, conn, msg) => challenges.prepare(accountId, conn, msg),
     challenge: (accountId, conn, msg) => challenges.message(accountId, conn, msg),
+    challengePauses: () => challenges.pairPauses(),
     connect(account, conn) {
       let e = entries.get(account.accountId);
       if (!e) {
