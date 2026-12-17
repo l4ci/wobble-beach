@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.31.0: Regeln für Herausforderungen, ein ruhigerer Mond",
+  "extract": "Wähle die Regeln, bevor du einen Freund herausforderst, und spiele einen Mond, der schwebt, ohne hohe Bälle zu dir zurückzuschicken.",
+  "body": [
+    "## Neu",
+    "",
+    "- Wähle die Matchregeln, bevor du einen Freund herausforderst. Standard ist vorausgewählt, und der Freund sieht die gewählten Regeln in der Anfrage",
+    "",
+    "## Verbessert",
+    "",
+    "- Die Mond-Schwerkraft ist jetzt ×0,7 (vorher ×0,55). Der Ball schwebt weiterhin, aber ein hoher Ball prallt nicht mehr von der hinteren Wand ab und landet in deiner eigenen Hälfte. Gespeicherte Mond-Einstellungen und laufende Mond-Quests bleiben erhalten",
+    "- Das Steuerkreuz zielt Reaktionen jetzt genauso wie die Tastatur",
+    "- Die Garderobe blendet den Hinweis zum Goldverdienen aus, sobald du einen Gegenstand mit Preis besitzt",
+    "- Fehlt ein gespeichertes Replay, zeigt die Replay-Liste die übrigen weiter an",
+    "- Blockiert deine eigene offene Herausforderung eine neue, meldet das Spiel, dass die Herausforderung nicht möglich ist. Es behauptet nicht mehr, der Freund sei beschäftigt",
+    "- Ein Bot-Match, das gespielt wird, während der Match-Server nicht erreichbar ist, zählt nicht. So zeigen dein Gerät und dein Konto immer dieselben Statistiken, Erfolge und Quests",
+    "",
+    "## Behoben",
+    "",
+    "- Escape schließt die News-Karte wieder, auch nachdem du durch viele Beiträge geblättert hast",
+    "- Brichst du eine Herausforderung in dem Moment ab, in dem dein Freund eine sendet, erscheint seine Herausforderung als normale Anfrage",
+    "- Die Match-Einrichtung enthält keine Bedienelemente mehr, die nie erscheinen konnten",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

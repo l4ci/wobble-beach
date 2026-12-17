@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.31.0 — 2026-12-17
+
+Pick the rules before you challenge a friend, and play a Moon that floats without sending lobs back at you.
+
+## New
+- Choose the match rules before you challenge a friend. Standard is preselected, and the friend sees the chosen rules in the challenge prompt.
+
+## Improved
+- Moon gravity is now ×0.7 (was ×0.55). The ball still floats, but a high lob no longer bounces off the far wall and lands in your own half. Saved Moon settings and running Moon quests carry over.
+- The D-pad aims reactions the same way as the keyboard.
+- The wardrobe hides the "earn gold" hint once you own an item with a price.
+- If one saved replay is missing, the replay list keeps the others.
+- If your own open challenge blocks a new one, the game says the challenge is unavailable. It no longer says the friend is busy.
+- A bot match played while the match server cannot be reached counts for nothing, so your device and your account always show the same stats, achievements and quests.
+
+## Fixed
+- Escape closes the news card again after you have stepped through many posts.
+- If you cancel a challenge at the moment your friend sends one, the friend's challenge shows as a normal prompt.
+- Match setup no longer carries controls that could never appear.
+- Security, performance and server optimisations.
+
+## Stats
+117 commits, 360 files changed, +6155 −3479 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.30.4...v0.31.0
+
 ## v0.30.4 — 2026-12-16
 
 Challenge an online friend to a match, see MATCHPOINT on the court, and invite friends from an empty friends list.
