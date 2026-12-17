@@ -138,7 +138,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
     const { proof, device } = await admit(req, reply, issueJoinBudget);
     if (!isMatchJoinRequest(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidJoin);
     if (!TICKET_ID.test(req.params.id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
-    const res = await store.join(proof, device, req.params.id, { now: now(), version: req.body.version, serverVersion, profileId: req.body.profileId ?? null, declared: req.body.declared });
+    const res = await store.join(proof, device, req.params.id, { now: now(), clock: now, version: req.body.version, serverVersion, profileId: req.body.profileId ?? null, declared: req.body.declared });
     switch (res.kind) {
       case 'ok': return reply.code(200).send(ticketOf(res.ticket, 1));
       case 'not-found': return sendMatchError(reply, MATCH_ERROR_CODES.notFound);

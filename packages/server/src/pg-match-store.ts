@@ -302,9 +302,10 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
     issue(proof, device, t, maxOpen) {
       return withAccountTransaction(pool, proof, device, client => issueIn(client, proof.accountId, t, maxOpen));
     },
-    join(proof, device, id, input) {
+    join(proof, device, id, input0) {
       return commit(after => withAccountTransaction(pool, proof, device, async client => {
-        const step = joinStep(await load(client, id, true), proof.accountId, input);
+        const locked = await load(client, id, true), input = underLock(input0);
+        const step = joinStep(locked, proof.accountId, input);
         if (step.kind === 'ok') return step;
         if (step.kind === 'void-now') {
           // A void (R0): it counts, but rates nothing, so the rule's thresholds are never read.

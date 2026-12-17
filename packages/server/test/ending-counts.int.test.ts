@@ -47,7 +47,7 @@ it('1339 AC-1 keeps one row per account and one per pair however many tickets cl
   for (let k = 0; k < 12; k++) {
     const id = `bd${k}`;
     await m.issue(f.proof, f.device, ticket(id, 'online', 'p1'), limits);
-    await m.join(b.proof, b.device, id, { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+    await m.join(b.proof, b.device, id, { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
     await m.commit(f.proof, f.device, id, input(1, ok(id, 'online')));
     await m.commit(b.proof, b.device, id, input(1, ok(id, 'online')));
   }

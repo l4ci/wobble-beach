@@ -94,7 +94,10 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     const gen = generation;
     const result: FriendActionResult = action === 'add' ? await friends.send(want) : await friends.accept(want);
     if (gen !== generation) return;
-    if (!result.ok) { toast(friendRefusalText(result.error)); return; }
+    if (!result.ok) {
+      if (result.error !== 'stale') toast(friendRefusalText(result.error));
+      return;
+    }
     if (result.result === 'sent') {
       toast(t('screens.friends.toastSent'));
       if (read.state === 'public') read = { state: 'public', profile: { ...read.profile, relation: 'outgoing', canRequest: false } };

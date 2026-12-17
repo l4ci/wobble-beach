@@ -15,8 +15,8 @@ export interface FriendsView {
   readonly ownPresence?: Readonly<OwnPresence>;
 }
 
-/** What a friends action did: `sent` / `accepted` for a request, `done` for the rest; a refusal code, or `offline` for no usable answer. */
-export type FriendActionResult = { ok: true; result: 'sent' | 'accepted' | 'done' } | { ok: false; error: FriendError | 'offline' };
+/** What a friends action did: `sent` / `accepted` for a request, `done` for the rest; a refusal code, `offline` for no usable answer, or `stale` when the identity changed meanwhile (show nothing). */
+export type FriendActionResult = { ok: true; result: 'sent' | 'accepted' | 'done' } | { ok: false; error: FriendError | 'offline' | 'stale' };
 
 export interface FriendsUi {
   view(): FriendsView;

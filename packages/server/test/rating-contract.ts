@@ -95,7 +95,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(await m.commit(f.proof, f.device, 'rv1', input(1, ok('rv1', 'online')))).toEqual({ kind: 'void', reason: 'version' });
       // Unranked: an ordinary online ticket that settles with a verified result.
       await m.issue(f.proof, f.device, ticket('ru1', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'ru1', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'ru1', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       await m.commit(f.proof, f.device, 'ru1', input(1, ok('ru1', 'online')));
       await m.commit(b.proof, b.device, 'ru1', input(1, ok('ru1', 'online')));
       expect(await m.read(f.proof, f.device, 'ru1')).toMatchObject({ status: 'settled', ranked: false });
@@ -294,7 +294,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       const b = await ranked(f, 'rcv', 'sim-0.economy-0');
       expect(await m.commit(f.proof, f.device, 'rcv', input(1, ok('rcv', 'online')))).toEqual({ kind: 'void', reason: 'version' });
       await m.issue(f.proof, f.device, ticket('rcu', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'rcu', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'rcu', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       await m.commit(f.proof, f.device, 'rcu', input(1, ok('rcu', 'online')));
       await m.commit(b.proof, b.device, 'rcu', input(1, ok('rcu', 'online')));
       expect(await m.read(f.proof, f.device, 'rcu')).toMatchObject({ status: 'settled', ranked: false });
@@ -436,7 +436,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-ru2', 'p2');
       await m.issue(f.proof, f.device, ticket('ru2', 'online', 'p1'), limits);
-      await m.join(b.proof, b.device, 'ru2', { now: 200, version: V, serverVersion: V, profileId: 'p2', declared });
+      await m.join(b.proof, b.device, 'ru2', { now: 200, clock: () => 200, version: V, serverVersion: V, profileId: 'p2', declared });
       await m.commit(f.proof, f.device, 'ru2', input(1, ok('ru2', 'online')));
       // The settlement waits for a held ledger balance row until its statement times out: rolled back, the ticket stays open.
       const release = await timeout!.holdBalance(f.proof.accountId, 'p1');

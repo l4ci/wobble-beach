@@ -24,6 +24,8 @@ export interface FriendsService extends FriendsUi {
 export const FRIENDS_POLL_MIN_MS = 60_000;
 
 const OFFLINE: FriendActionResult = { ok: false, error: 'offline' };
+/** The identity changed while the action ran: the answer belongs to nobody on screen now. */
+const STALE: FriendActionResult = { ok: false, error: 'stale' };
 const DONE: FriendActionResult = { ok: true, result: 'done' };
 
 /**
@@ -32,6 +34,8 @@ const DONE: FriendActionResult = { ok: true, result: 'done' };
  * After an action that went through, the lists are read again in the background. Never throws.
  */
 export function createFriends(deps: FriendsDeps): FriendsService {
+  /** Bumped only by `connect()`: an action started under another identity answers `stale` (#2578). A refresh does not bump it. */
+  let epoch = 0;
   let generation = 0, status: FriendsView['status'] = 'loading', reply: FriendsReply | null = null;
   let reading: number | null = null, lastRead = -Infinity;
   const pending = new Set<string>();
@@ -47,9 +51,11 @@ export function createFriends(deps: FriendsDeps): FriendsService {
   async function act(publicId: string | null, run: (api: AccountRequests) => Promise<AccountReply>, ok: (body: unknown) => FriendActionResult | null): Promise<FriendActionResult> {
     const api = deps.api;
     if (!api || !deps.signedIn()) return OFFLINE;
+    const mine = epoch;
     if (publicId !== null) { pending.add(publicId); deps.changed(); }
     try {
       const res = await run(api);
+      if (mine !== epoch) return STALE;
       if (res.kind === 'ok') {
         const result = ok(res.body);
         if (result) { void svc.refresh({ background: true }); return result; }
@@ -57,9 +63,9 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       }
       return res.kind === 'failed' && isFriendRefusal(res.body) ? { ok: false, error: res.body.error } : OFFLINE;
     } catch {
-      return OFFLINE;
+      return mine === epoch ? OFFLINE : STALE;
     } finally {
-      if (publicId !== null && pending.delete(publicId)) deps.changed();
+      if (mine === epoch && publicId !== null && pending.delete(publicId)) deps.changed();
     }
   }
   const noBody = (route: { method: string; path: string }) => (publicId: string) =>
@@ -131,7 +137,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       deps.changed();
     },
     connect() {
-      generation++;
+      epoch++; generation++;
       reading = null; lastRead = -Infinity; pending.clear(); presence = {}; ownPresence = undefined; stamps.clear();
       set('loading', null);
     },

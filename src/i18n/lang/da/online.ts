@@ -34,6 +34,7 @@ export const daOnline = {
   'online.status.bot': "SPIL MOD BOT",
   'online.status.copy': "Kopier til udklipsholder",
   'online.status.copied': "Link kopieret",
+  'online.qr.label': 'QR-kode til linket. Scan den med telefonens kamera.',
   'online.status.shareTitle': "Wobble Beach: spil mod mig",
   'online.bar.searching': "Leder efter modstander …",
   'online.bar.found': "{name} · {n} s",

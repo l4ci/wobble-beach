@@ -100,6 +100,7 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
   if (outcome === null && relation === 'outgoing') return { shown: true, label: t('screens.friends.sent'), disabled: true, note: '' };
   if (outcome === null || outcome === 'busy') return { shown: true, label: add, disabled: outcome === 'busy', note: '' };
   if (outcome.ok) return { shown: true, label: t(outcome.result === 'accepted' ? 'screens.friends.mark' : 'screens.friends.sent'), disabled: true, note: '' };
+  if (outcome.error === 'stale') return onlineEndFriend(signedIn, publicId, null, relation);
   return { shown: true, label: add, disabled: outcome.error !== 'offline', note: friendRefusalText(outcome.error) };
 }
 

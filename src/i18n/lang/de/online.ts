@@ -35,6 +35,7 @@ export const deOnline = {
   'online.status.bot': 'GEGEN BOT SPIELEN',
   'online.status.copy': 'In Zwischenablage kopieren',
   'online.status.copied': 'Link kopiert',
+  'online.qr.label': 'QR-Code des Links. Mit der Handykamera scannen.',
   'online.status.shareTitle': 'Wobble Beach: spiel mit mir',
   // ----- Background search bar -----
   'online.bar.searching': 'Suche Gegner …',

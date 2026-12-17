@@ -33,6 +33,7 @@ export const ctxOnline = {
   'online.status.bot': 'Button (uppercase) that starts a bot match while waiting. Keep under 20 characters.',
   'online.status.copy': 'Tooltip/aria label of the icon button that copies the invite link to the clipboard. Keep under 32 characters.',
   'online.status.copied': 'Toast confirming the invite link was copied. Keep under 20 characters.',
+  'online.qr.label': 'Screen reader text (aria-label, not visible) of the QR code image that holds the invite link of a room or of a referral. Say what it is and how to use it. Keep under 70 characters.',
   'online.status.shareTitle': 'Title of the shared invite (share sheet title). Brand "Wobble Beach" stays; the rest is an invitation to play. Keep under 40 characters.',
   'online.bar.searching': 'Text on the small background-search bar shown while searching during other screens. Trailing ellipsis stays. Keep under 25 characters.',
   'online.bar.found': 'Text on the background-search bar when an opponent was found. {name} is the opponent\'s name, {n} is the seconds left to accept, "s" means seconds. Keep under 28 characters.',
