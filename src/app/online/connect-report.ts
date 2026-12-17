@@ -7,7 +7,9 @@ import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATE
 import { requestDeadline } from '../request-deadline';
 
 /** The connect a failure belongs to; the online `Attempt` that owns it holds it. */
-export interface ConnectAttempt { started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean }
+export interface ConnectAttempt { started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean;
+  /** When the negotiation with the other side began (`onNegotiating`) and when the link opened; the success report is their difference. */
+  negotiated?: number; linked?: number }
 
 export interface ConnectReportEnv { build(): string; now(): number; signalUrl: string }
 /** The HTTP URL of an anonymous report route next to the signalling socket, or null when the signal URL is not a WebSocket URL. */

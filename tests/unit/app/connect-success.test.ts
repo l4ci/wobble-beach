@@ -26,9 +26,13 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 const deliverHello = (channel: ReturnType<typeof handChannel>) => channel.deliver({ t: 'hello', build: '012345abcdef', seed: 5, daytime: 'noon', seasons: [],
   rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: { name: 'Private name', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
-/** The guest joins room ABCD, the link opens `afterMs` later with pair `pair`, the handshake runs and the match starts. */
-async function connect(t: ReturnType<typeof setup>, pairType: () => Promise<PairType>, afterMs = 2500) {
-  t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(afterMs);
+/**
+ * The guest joins room ABCD. The negotiation starts `waitMs` after the call (the connect tells it through `onNegotiating`) and
+ * the link opens `afterMs` later; the handshake runs and the match starts. The report must show `afterMs`, never `waitMs`.
+ */
+async function connect(t: ReturnType<typeof setup>, pairType: () => Promise<PairType>, afterMs = 2500, waitMs = 0) {
+  t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(waitMs);
+  t.attempts[0].opts.onNegotiating?.(); await vi.advanceTimersByTimeAsync(afterMs);
   const channel = handChannel();
   t.attempts[0].resolve({ channel, pairType, remoteFingerprint: null, onClose: () => () => {}, close() {} });
   await flush(); deliverHello(channel); await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
@@ -120,5 +124,58 @@ describe('2581 anonymous success report', () => {
       expect(t.app.session.online.phase).toBe('playing');
       t.svc.leave();
     } finally { logs.forEach(log => log.mockRestore()); }
+  });
+});
+
+describe('2581 the time to link is the negotiation, not the waiting around it', () => {
+  const rules = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
+  const body = () => JSON.parse(sent()[0][1]!.body as string);
+  /** The host side of a handshake as the guest answers it: welcome, five pongs. */
+  async function handshake(channel: ReturnType<typeof handChannel>) {
+    const hello = channel.sent[0] as { cosmetics: unknown };
+    channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics } as never);
+    for (let n = 0; n < 5; n++) channel.deliver({ t: 'pong', n });
+    await flush();
+  }
+  it('a guest: the call starts the clock only when the host answered, the link time is the negotiation', async () => {
+    const t = setup(); await connect(t, async () => 'host', 700, 4000);
+    expect(body()).toEqual({ path: 'host', elapsedMs: 700 });
+    t.svc.leave();
+  });
+  it('a host who waited a minute for the guest reports the short negotiation, not the wait', async () => {
+    const t = setup(); t.svc.host({ ...rules });
+    await vi.advanceTimersByTimeAsync(60_000); // the room stands, nobody has come
+    t.attempts[0].opts.onNegotiating?.();      // the guest arrives
+    await vi.advanceTimersByTimeAsync(800);
+    const channel = handChannel();
+    t.attempts[0].resolve({ channel, pairType: async () => 'srflx', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    await flush(); await handshake(channel);
+    t.svc.start(); await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(body()).toEqual({ path: 'srflx', elapsedMs: 800 });
+    t.svc.leave();
+  });
+  it('a quick host: the search, the pairing wait, the start countdown and the accept decision are not in the time', async () => {
+    const t = setup(); t.svc.quick();
+    await vi.advanceTimersByTimeAsync(20_000);
+    t.attempts[0].opts.quick!.onSeat('host', 'ABCD'); t.attempts[0].opts.onNegotiating?.();
+    await vi.advanceTimersByTimeAsync(1200);
+    const channel = handChannel();
+    t.attempts[0].resolve({ channel, pairType: async () => 'relay', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    await flush(); await handshake(channel);
+    await vi.advanceTimersByTimeAsync(12_000);   // the countdown and the player's accept decision
+    channel.deliver({ t: 'accept' }); await vi.advanceTimersByTimeAsync(5_000);
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(body()).toEqual({ path: 'relay', elapsedMs: 1200 });
+    t.svc.leave();
+  });
+  it('a failed negotiation start (no onNegotiating call) sends no report rather than an inflated one', async () => {
+    const t = setup(); t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(3000);
+    const channel = handChannel();
+    t.attempts[0].resolve({ channel, pairType: async () => 'host', remoteFingerprint: null, onClose: () => () => {}, close() {} });
+    await flush(); deliverHello(channel); await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
+    expect(t.app.session.online.phase).toBe('playing');
+    expect(sent()).toHaveLength(0);
+    t.svc.leave();
   });
 });

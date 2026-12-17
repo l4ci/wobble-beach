@@ -754,3 +754,34 @@ describe('the peer fingerprint (issue 710)', () => {
     expect(r.value!.remoteFingerprint).toBe('sha-256 0A:0B');
   });
 });
+
+describe('2581 onNegotiating: when the negotiation with the other side begins', () => {
+  it('a host is told when the guest arrives, not when the room is made, and only once per guest', async () => {
+    const sig = fakeSignaling(), marks: number[] = [];
+    track(connectPeer({ signaling: sig, iceServers: ICE, timeoutMs: 600_000, role: 'host', onNegotiating: () => marks.push(Date.now()) }));
+    const t0 = Date.now();
+    sig.emit({ t: 'room', code: 'ABCD' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(marks).toEqual([]);
+    sig.emit({ t: 'peer-joined' }); await flush();
+    expect(marks).toEqual([t0 + 60_000]);
+    sig.emit({ t: 'peer-left' }); await vi.advanceTimersByTimeAsync(5_000);   // the first guest leaves; the next one is a new negotiation
+    sig.emit({ t: 'peer-joined' }); await flush();
+    expect(marks).toEqual([t0 + 60_000, t0 + 65_000]);
+  });
+  it('a guest is told when the host answered the join', async () => {
+    const sig = fakeSignaling(), marks: number[] = [];
+    track(start(sig, { role: 'guest', code: 'ABCD', onNegotiating: () => marks.push(Date.now()) }));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(marks).toEqual([]);
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' }); await flush();
+    expect(marks).toEqual([Date.now()]);
+  });
+  it('a throwing mark does not change the connect', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'host', onNegotiating: () => { throw new Error('boom'); } }));
+    sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' }); await flush();
+    expect(r.state).toBe('pending');
+    expect(FakePeerConnection.all).toHaveLength(1);
+  });
+});

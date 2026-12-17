@@ -432,8 +432,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Call only while `g` is current. */
   function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
-    // The attempt's own report state is set only for a first link; a rematch over the same link has none and reports nothing.
-    const linkedAfterMs = g.run(r => r.report && !r.report.finished ? d.now() - r.report.started : null);
+    // Time to link: from the start of the negotiation with the other side to the open link, so no wait for a guest, no quick
+    // countdown, accept decision or ranked ticket. Only a first link has report state; a rematch reports nothing.
+    const linkedAfterMs = g.run(r => { const a = r.report; return a && !a.finished && a.negotiated !== undefined && a.linked !== undefined ? Math.max(0, a.linked - a.negotiated) : null; });
     g.run(r => {
       r.event.clear();
       r.report = null;
@@ -472,6 +473,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'> {
     return {
       signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
+      onNegotiating: () => { g.run(r => { if (r.report) r.report.negotiated = d.now(); }); },
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
   }
@@ -498,7 +500,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const event = room(g);
     if (event) rules = eventRuleInputs(event, 'online');
     const linked = g.run(r => {
-      if (r.report) r.report.stage = 'handshake';
+      if (r.report) { r.report.stage = 'handshake'; r.report.linked = d.now(); }
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       if (quick.searching) l.channel.onMessage(m => { if (g.run(s => l === s.link) && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
@@ -540,7 +542,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     try { g.run(r => r.event.verify()); } catch (error) { l.close(); throw error; }
     const event = room(g);
     const guest = g.run(r => {
-      if (r.report) r.report.stage = 'handshake';
+      if (r.report) { r.report.stage = 'handshake'; r.report.linked = d.now(); }
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
