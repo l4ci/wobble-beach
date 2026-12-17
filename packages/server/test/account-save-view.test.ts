@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountCollection } from '@wobble/shared';
+import { normalizeCollection, normalizeCurrentCollection, type AccountCollection } from '@wobble/shared';
 import { holdsProfile, LIVE_PROFILE_DOC_SQL, liveProfiles, namedProfileIds, profileIdOf, statsProfileIds } from '../src/account-save-view';
 
 // #2237: the one view of a stored account save. Each reader keeps the rule its former copy had.
@@ -43,5 +43,14 @@ describe('account save view', () => {
 
   it('states the live-profile rule in SQL for a named jsonb document', () => {
     expect(LIVE_PROFILE_DOC_SQL('d')).toBe("d->>'key' LIKE 'profile:%' AND jsonb_typeof(d->'body') <> 'null'");
+  });
+
+  // TypeScript reads a missing `body` as live (`undefined !== null`), SQL as not live (`jsonb_typeof` of a missing key is NULL).
+  // Both rules agree only because no such document can be stored: every write and every stored read is normalised first.
+  it('never admits a document without a body, so the TypeScript and SQL rules cannot differ on it', () => {
+    const bodyless = [{ key: 'profile:a', updatedAt: 1 }];
+    expect(normalizeCurrentCollection(bodyless)).toBeNull();
+    expect(normalizeCollection(bodyless)).toBeNull();
+    expect(normalizeCollection([{ key: 'profile:a', body: undefined }])).toBeNull();
   });
 });
