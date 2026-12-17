@@ -62,8 +62,10 @@ export const RULES = [
   { name: 'ui-library', test: p => /^(tools|tests)\/ui-library\//.test(p), steps: ['ui-library'] },
   // Asset scripts and the asset tests. The part images themselves are rendered in the visual job.
   { name: 'assets', test: p => /^tests\/assets\//.test(p) || /^scripts\/(asset-|check-body-parts|check-head-shapes|item-image-paths)/.test(p), steps: ['assets'] },
-  // The simulation, the match loop and the network code move pixels too (frozen clock, online specs in the visual job), so they run engines and visual.
-  { name: 'sim', test: p => /^src\/(sim|game|net)\//.test(p), steps: ['engines', 'visual'] },
+  // The simulation and the network code move pixels too (frozen clock, online specs in the visual job), so they run engines and visual.
+  { name: 'sim', test: p => /^src\/(sim|net)\//.test(p), steps: ['engines', 'visual'] },
+  // The match loop: same steps, but the small tier covers it (the engine harness runs through affected-specs.mjs, see PATH_RULES there).
+  { name: 'game', test: p => /^src\/game\//.test(p), steps: ['engines', 'visual'], small: 'the small tier runs the engine harness for it through scripts/affected-specs.mjs; visual waits for the full gate on main' },
   // Everything a player sees, and the specs that drive it.
   // The language catalogue (src/i18n) and the page shell also shape the language entries, so the deploy step runs with them.
   { name: 'ui', test: p => /^src\/(render|ui|fx|audio|input|app|i18n|styles|config|data|storage|tournament|profile)\//.test(p) || p === 'src/main.ts' || p === 'index.html' || /^public\//.test(p) || /^tests\/(visual|accounts)\//.test(p), steps: [...BROWSER, 'deploy'], small: 'the small-tier trial accepts the pixel risk of player-facing code (AGENTS.md, Verification)' },

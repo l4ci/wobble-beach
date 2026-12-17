@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { matchesGlob } from 'node:path';
 import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { PATH_RULES } from '../../../scripts/affected-specs-lib.mjs';
 import { KEEP_NAMES } from '../../../scripts/gate-keep.mjs';
 import { ASSET_SLOTS } from '../../assets/asset-port.mjs';
 
@@ -125,8 +127,17 @@ describe('rota small tier', () => {
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
 
   it('classes every file the gate sends to engines or visual as risky, unless its rule says why not', () => {
-    const probes = ['src/sim/new.ts', 'src/game/new.ts', 'src/net/new.ts', 'packages/server/src/new.ts'];
+    const probes = ['src/sim/new.ts', 'src/net/new.ts', 'packages/server/src/new.ts'];
     expect(smallTierGaps([...tracked, ...probes], riskyPaths)).toEqual([]);
+  });
+
+  it('lets src/game wait for the full gate on main, with the engine harness run by affected-specs.mjs in the small tier', () => {
+    expect(smallTierGaps(['src/game/new.ts'], riskyPaths)).toEqual([]);
+    expect(riskyPaths.some(glob => matchesGlob('src/game/new.ts', glob))).toBe(false);
+    expect(RULES.find(r => r.test('src/game/new.ts'))!.small).toMatch(/affected-specs\.mjs/);
+    // The reason holds only while the script itself selects the engine specs for it, and its own files are risky.
+    expect(PATH_RULES.some(r => r.test('src/game/new.ts') && r.suite === 'engines')).toBe(true);
+    for (const file of ['scripts/affected-specs.mjs', 'scripts/affected-specs-lib.mjs']) expect(riskyPaths.some(glob => matchesGlob(file, glob)), file).toBe(true);
   });
 
   it('reports a path class the rules send to engines that no risky glob covers', () => {
