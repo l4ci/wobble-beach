@@ -474,6 +474,35 @@ describe('preview Buy on a profile the server owns', () => {
     m.buy();
     expect(m.bar().label).toBe(t('screens.shop.buying'));
   });
+  // #2576: the buy port owns the auto-equip (it knows which profile bought); the screen only clears its own preview.
+  it('a finished purchase clears the preview and wears nothing itself', async () => {
+    const m = mount(state, 'head-top', { mode: 'live', busy: false });
+    let answer!: (bought: boolean) => void;
+    m.buyItem.mockImplementation(() => new Promise<boolean>(resolve => { answer = resolve; }));
+    m.tap('cap');
+    m.buy();
+    m.clearPreview.mockClear();
+    answer(true);
+    await Promise.resolve(); await Promise.resolve();
+    expect(m.equip).not.toHaveBeenCalled();
+    expect(m.clearPreview).toHaveBeenCalledOnce();
+  });
+  it('an answer after the wardrobe was closed and reopened leaves the new visit alone', async () => {
+    const m = mount(state, 'head-top', { mode: 'live', busy: false });
+    let answer!: (bought: boolean) => void;
+    m.buyItem.mockImplementation(() => new Promise<boolean>(resolve => { answer = resolve; }));
+    m.tap('cap');
+    m.buy();
+    m.screen.show();   // a new visit
+    m.select('head-top'); m.tap('cap');   // its own trial
+    m.clearPreview.mockClear(); m.preview.mockClear();
+    answer(true);
+    await Promise.resolve(); await Promise.resolve();
+    expect(m.equip).not.toHaveBeenCalled();
+    expect(m.clearPreview).not.toHaveBeenCalled();
+    expect(m.screen.previewBall ?? null).toBeNull();
+    expect(m.bar().label).toBe(t('screens.shop.buy'));   // the new trial is still the selected item
+  });
 });
 
 

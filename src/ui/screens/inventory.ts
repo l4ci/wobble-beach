@@ -121,6 +121,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     dropPreview(); picked = null; selectedSet = null; render();
   } });
   let selectedSet: string | null = null;
+  let visit = 0;   // counts wardrobe visits: a purchase answer belongs to the visit that started it (#2576)
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
@@ -335,6 +336,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(options?: WardrobeOpenOptions): void {
+    visit++;
     legend.close();
     const p = s.profile;
     filterLevel = levelFor(p ? shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).xp : 0);
@@ -435,12 +437,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     const id = preview; if (!id || act.action !== 'buy') return;
-    const finish = (bought: boolean): void => {
+    const visitAtStart = visit;
+    const finish = (): void => {
+      // The answer can come after the wardrobe closed and opened again: that visit has its own trial and focus.
+      if (visit !== visitAtStart) return;
       preview = null;
-      // Equip only if the purchase worked (equip also resets the figure to the saved skin).
-      // buyItem equips a bought colour itself.
-      if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);
-      else ctx.profileActions.clearPreview();
+      // `buyItem` wears what was bought on the profile that bought it (or leaves it unworn); the screen only drops its trial.
+      ctx.profileActions.clearPreview();
       render();
       focusTile(previewOrigin);
     };

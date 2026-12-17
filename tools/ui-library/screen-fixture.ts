@@ -143,14 +143,20 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     applyModeDefaults: () => emit('mode.pick', session.mode),
   });
   // Production always supplies the canonical sets list and purchase/equipment ports.
-  const [{ COSMETIC_SETS }, { buy, buyStatus, buySet, setBuyStatus }, { equipSet }] = await Promise.all([
-    import('../../src/data/cosmetic-sets'), import('../../src/profile/shop'), import('../../src/profile/inventory'),
+  const [{ COSMETIC_SETS }, { buy, buyStatus, buySet, setBuyStatus }, { equip, equipBall, equipSet }, { colorOfItem }] = await Promise.all([
+    import('../../src/data/cosmetic-sets'), import('../../src/profile/shop'), import('../../src/profile/inventory'), import('../../src/data/items'),
   ]);
   // The real shop rule on the fixture profile, like the set purchase below.
   actions.buyItem = id => {
     const p = session.profile, stats = p && session.stats[p.id], seasons = ctx.query.itemSeasons?.() ?? [];
     if (!p || !stats || buyStatus(p, stats, id, seasons).kind !== 'buyable') return false;
-    buy(p, stats, id, seasons); emit('profile.buy', id); return true;
+    buy(p, stats, id, seasons); emit('profile.buy', id);
+    // The buy port wears what it bought on its buyer, as the app's `buyItem` does (#2576); a colour stays as it was in the catalog.
+    if (!colorOfItem(id)) {
+      if (id.startsWith('ball:')) { p.ball = equipBall(p, id); delete p.ballRandom; } else p.skin = equip(p, id);
+      emit('profile.equip', id);
+    }
+    return true;
   };
   ctx.sets = { list: COSMETIC_SETS, buySet(id) {
     const p = session.profile, stats = p && session.stats[p.id];
