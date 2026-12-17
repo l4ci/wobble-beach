@@ -1,0 +1,6 @@
+/* QR code of a link (#2586): the SVG carries its own white field and quiet zone, so it reads the same in every theme.
+   A whole number of CSS pixels per module keeps the edges sharp; 3 px is the least a phone camera reads at arm's length. */
+.qr{--qr-px:4px;display:flex;justify-content:center;line-height:0}
+.qr[hidden]{display:none}
+.qr svg{display:block;box-sizing:content-box;width:calc(var(--qr-n) * var(--qr-px));max-width:calc(100% - 6px);height:auto;aspect-ratio:1;background:#fff;border:3px solid var(--ink);border-radius:12px}
+@media (max-height:500px){.qr{--qr-px:3px}}

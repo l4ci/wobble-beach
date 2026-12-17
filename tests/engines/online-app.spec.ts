@@ -7,6 +7,7 @@ import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
+import { encodeQr } from '../../src/ui/components/qr-encode';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { submitOnboarding } from '../support/onboarding';
@@ -1704,6 +1705,45 @@ test('set break remains visible on both real peers through pause and delayed inp
   }
   expect(await a.page.evaluate(() => window.__wbDebug!.online.checksum(359))).toBe(await b.page.evaluate(() => window.__wbDebug!.online.checksum(359)));
   expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+/** The dark modules of the room QR code, read back from its SVG path as rows of 0 and 1 (quiet zone cut off). */
+const drawnQr = (page: Page) => page.locator('#os-qr svg').evaluate(svg => {
+  const n = Number(svg.getAttribute('viewBox')!.split(' ')[2]), size = n - 8;
+  const rows = Array.from({ length: size }, () => new Array<string>(size).fill('0'));
+  for (const m of svg.querySelector('path')!.getAttribute('d')!.matchAll(/M(\d+) (\d+)h(\d+)v1h-\3z/g)) {
+    for (let i = 0; i < Number(m[3]); i++) rows[Number(m[2]) - 4][Number(m[1]) - 4 + i] = '1';
+  }
+  return rows.map(r => r.join(''));
+});
+
+// #2586: AC-1, AC-2, AC-4, AC-7 on the built app.
+test('a host waiting in a code room shows the QR code of exactly the room link, and nothing leaves the page host for it', async ({ browser }) => {
+  const host = await openApp(browser, 'QR Host', 0);
+  const hosts = new Set<string>();
+  host.page.on('request', request => { if (/^https?:/.test(request.url())) hosts.add(new URL(request.url()).hostname); });
+  await openLobby(host.page);
+  await host.page.click('#ol-create');
+  await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+  const code = (await host.page.locator('#os-code').textContent())!;
+  await expect(host.page.locator('#os-qr svg[role="img"]')).toBeVisible();
+  const link = await host.page.locator('#os-url-box').inputValue();
+  expect(new URL(link).searchParams.get('room')).toBe(code);
+  await expect(host.page.locator('#os-qr')).toHaveAttribute('data-qr-link', link);
+  await expect(host.page.locator('#os-qr svg')).toHaveAttribute('aria-label', /QR-Code/);
+  // The drawn modules are the encoding of the link in the box, byte for byte (a phone scan itself is not tested here).
+  expect(await drawnQr(host.page)).toEqual(encodeQr(link).rows.map(r => r.map(d => (d ? '1' : '0')).join('')));
+  expect([...hosts]).toEqual([new URL(host.page.url()).hostname]);
+  expect(host.errors).toEqual([]);
+});
+
+test('a quick match search shows no QR code', async ({ browser }) => {
+  const { page } = await openApp(browser, 'QR Quick', 0);
+  await openPlay(page);
+  await page.click('#oc-quick');
+  await expect(page.locator('#os-title')).toBeVisible();
+  await expect(page.locator('#os-qr')).toBeHidden();
+  await expect(page.locator('#os-qr svg')).toHaveCount(0);
 });
 
 test('URL navigation keeps code rooms through kickoff and pause, then clears them on confirmed departure', async ({ browser }) => {
