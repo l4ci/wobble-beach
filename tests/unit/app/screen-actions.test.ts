@@ -51,19 +51,18 @@ describe('createSetPurist', () => {
 describe('createTiltDenied', () => {
   it('switches every tilt choice to touch and reports it', () => {
     const uiState = { tiltDenied: false }, devs = ['tilt', 'keys'], players = [{ device: 'tilt' }, { device: 'gamepad' }];
-    const profile = { device: 'tilt' }, setProfileDevice = vi.fn(), toast = vi.fn(), help = vi.fn(), rerender = vi.fn();
-    createTiltDenied({ uiState, devs, tourPlayers: () => players, profile: () => profile, setProfileDevice, refreshHelp: help, rerenderVisible: rerender, toast })();
+    const toast = vi.fn(), help = vi.fn(), rerender = vi.fn();
+    createTiltDenied({ uiState, devs, tourPlayers: () => players, refreshHelp: help, rerenderVisible: rerender, toast })();
     expect(uiState.tiltDenied).toBe(true);
     expect(devs).toEqual(['touch', 'keys']);
     expect(players.map(p => p.device)).toEqual(['touch', 'gamepad']);
-    expect(setProfileDevice).toHaveBeenCalledWith('touch');
     expect([help, rerender].every(f => f.mock.calls.length === 1)).toBe(true);
     expect(toast).toHaveBeenCalledWith('Neigung nicht erlaubt – es gilt Touch');
   });
-  it('leaves a profile without tilt untouched', () => {
-    const setProfileDevice = vi.fn();
-    createTiltDenied({ uiState: { tiltDenied: false }, devs: [], tourPlayers: () => [], profile: () => null, setProfileDevice, refreshHelp() {}, rerenderVisible() {}, toast() {} })();
-    expect(setProfileDevice).not.toHaveBeenCalled();
+  it('leaves choices without tilt untouched', () => {
+    const devs = ['keys', 'gamepad'];
+    createTiltDenied({ uiState: { tiltDenied: false }, devs, tourPlayers: () => [], refreshHelp() {}, rerenderVisible() {}, toast() {} })();
+    expect(devs).toEqual(['keys', 'gamepad']);
   });
 });
 
