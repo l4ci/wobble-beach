@@ -1,4 +1,5 @@
 import type { ReplaySummary } from '@wobble/shared';
+import { ORIGIN } from '../config/language-meta';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
@@ -64,12 +65,14 @@ export class ReplayService {
         const docs = await Promise.all(rows.slice(0, 20).map(async row => {
           const held = loaded.get(row.id);
           if (held) return { ...held, createdAt: row.createdAt };
-          const doc = await this.cloud!.load(row.id);
+          let doc: unknown;
+          // Another device can delete a listed replay before its body loads: that row is gone, the rest stays.
+          try { doc = await this.cloud!.load(row.id); } catch (error) { if (error instanceof ReplayRequestError && error.status === 404) return null; throw error; }
           if (!validateReplayDoc(doc) || doc.id !== row.id) return unplayableSummary(row);
           if (generation === this.generation) loaded.set(row.id, doc);
           return { ...doc, createdAt: row.createdAt };
         }));
-        if (generation === this.generation) this.accountDocs = docs.sort((a, b) => b.createdAt - a.createdAt);
+        if (generation === this.generation) this.accountDocs = docs.filter(doc => doc !== null).sort((a, b) => b.createdAt - a.createdAt);
       } catch { if (generation === this.generation) this.accountDocs = null; }
     });
   }
@@ -105,7 +108,7 @@ export class ReplayService {
     const doc = this.list().find(doc => doc.id === id);
     if (!doc || !this.cloud || this.verify(doc) !== 'ok') throw new Error('replay unavailable');
     const shareId = await this.cloud.share(doc);
-    return `https://wobble-beach.gg/#replay=${encodeURIComponent(shareId)}`;
+    return `${ORIGIN}/#replay=${encodeURIComponent(shareId)}`;
   }
 
   async openShared(shareId: string): Promise<ReplayDoc | 'gone'> {

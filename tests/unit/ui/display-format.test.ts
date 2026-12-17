@@ -3,7 +3,7 @@ import { setLang, t } from '../../../src/i18n';
 import { ratingLine, statusModel } from '../../../src/ui/screens/online-status';
 import { leaderboardMe, leaderboardRow } from '../../../src/ui/screens/leaderboard';
 import { ratingRowModel } from '../../../src/ui/components/rating-change';
-import { replayTime } from '../../../src/ui/screens/replay-viewer';
+import { formatTicks as replayTime } from '../../../src/config/display-format';
 import { timeLeftText } from '../../../src/render/hud';
 import { RANKED } from '../../../src/config/match-policy';
 import type { OnlineView } from '../../../src/config/online-view';

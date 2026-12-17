@@ -9,7 +9,7 @@ import type { FxState } from '../fx/state';
 import type { SceneClick } from '../input/types';
 import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
-import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
+import { isIdentity, setCameraTarget, retargetWardrobe, wardrobeTarget, homeTarget, HOME_BLOB_X, HOME_TWEEN_MS, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type HomeViewport, type WardrobeViewport } from '../game/camera';
 
 /** What clicks into the scene need. Every read is a live object or thunk; the sim stays untouched. */
 export interface SceneInteractionDeps {
@@ -91,24 +91,22 @@ export interface WardrobeCameraDeps {
 
 export interface WardrobeCamera {
   /** Wardrobe camera on/off: full figure and ball. Off = back to the natural view (tween). */
-  focus(on: boolean, focus?: WardrobeFocus): void;
+  focus(on: boolean): void;
   /** Rotation with the wardrobe open: derive the target from the new orientation instead of keeping the old one. */
   reorient(): void;
 }
 
 export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
   const headY = GROUND - WARDROBE_HEAD_ABOVE_GROUND;
-  let focus: WardrobeFocus = 'head';
   return {
-    focus(on, nextFocus = 'head') {
-      focus = nextFocus;
+    focus(on) {
       const cam = d.camera, x = d.blobX();
       const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
-      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact(), d.layout?.()) : d.home?.() ?? natural;
+      const to = on ? wardrobeTarget(d.isPortrait(), x, d.isCompact(), d.layout?.()) : d.home?.() ?? natural;
       if (Object.keys(to).every(key => to[key as keyof Camera] === cam.to[key as keyof Camera])) return;
       setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, isIdentity(cam.cur) ? natural : cam.cur);
     },
-    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact(), d.layout?.()); },
+    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), d.isCompact(), d.layout?.()); },
   };
 }
 

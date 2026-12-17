@@ -350,7 +350,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function selectTab(next: InventoryTab): void {
     dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
-    a.focusMenuFigure(true, cat === 'body' || cat === SETS_TAB ? 'body' : 'head');
+    a.focusMenuFigure(true);
   }
   bindChipRow($('inv-cats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
