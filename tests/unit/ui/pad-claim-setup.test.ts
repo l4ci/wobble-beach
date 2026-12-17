@@ -39,6 +39,7 @@ function session(stored: string | null) {
   } as unknown as InputHost;
   const pad = createGamepad({ host, sources: newSourceInputs(), reactions: [newReactionIntent(), newReactionIntent()] }, () => pads as unknown as Gamepad[]);
   const padClaim: PadClaimPort = {
+    lost: () => [null, null],
     fallback: () => pad.fallback(),
     state: () => { const st = pad.state(); return { needed: st.claimNeeded, sides: st.sides }; },
     claim: (side, onClaimed, onCancel, live) => pad.claim(p => { pad.assign(side, p.index); onClaimed(pad.state().sides); }, onCancel, live),

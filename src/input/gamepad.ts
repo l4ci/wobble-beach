@@ -1,9 +1,9 @@
 import { buttonAim } from './button-aim';
 import { usesSource } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type ReactionIntents, type SourceInputs } from './types';
-import { isMatchRunning } from '../sim/phase-class';
+import { isMatchLive, isMatchRunning } from '../sim/phase-class';
 import { DEFAULT_BINDINGS } from '../config/bindings';
-import type { PadFallbackFacts } from '../profile/player-slots';
+import type { PadFallbackFacts, PadLossState } from '../profile/player-slots';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -28,6 +28,12 @@ export interface PadAdapter {
    * when the session claim holds, no saved claim exists, or no saved pad is missing. Reads, never changes, the claim.
    */
   fallback(): PadFallbackFacts | null;
+  /**
+   * Local two-player match (#2573): per side, what became of the pad it lost. Null: no loss (or the match went on).
+   * missing: no pad of that model is back. back: a pad of that model took the side again. unsure: pads of that model
+   * are connected but the adapter cannot tell which one belongs to this side, so none got it. A loss ends with the pause.
+   */
+  lost(): readonly [PadLossState | null, PadLossState | null];
   /** Session claim: pad `index` steers `side`, the other live pad the other side, until a new claim. */
   assign(side: 0 | 1, index: number): void;
   state(): PadState;
@@ -62,6 +68,7 @@ export function createGamepad(
   core: { host: InputHost; sources: SourceInputs; reactions?: ReactionIntents },
   getPads: PadList,
   onActive: (active: boolean) => void = () => {},
+  onLost: () => void = () => {},
 ): PadAdapter {
   const { host } = core;
   const inputs = sourceInputs(core, 'gamepad');
@@ -76,6 +83,10 @@ export function createGamepad(
   let capture: Capture | null = null;
   /** Session claim (#2571): pad index per side. It steers while both pads are live. */
   let claimed: [number | null, number | null] = [null, null];
+  /** Pads lost in a local match (#2573): per side the model name of the pad that dropped, and what became of it. */
+  const lost: [{ id: string; state: PadLossState } | null, { id: string; state: PadLossState } | null] = [null, null];
+  const modelOf = new Map<number, string>();              // model name per pad index seen, to name a pad that just dropped
+  let lostAt = 0, polls = 0, lostKey = '-,-';
   function livePads(): Map<number, Gamepad> {
     const list = getPads(), live = new Map<number, Gamepad>();
     for (let k = 0; k < list.length; k++) { const p = list[k]; if (p) live.set(p.index, p); }
@@ -188,13 +199,25 @@ export function createGamepad(
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);
 
     const humans = padSides();
-    const pin = host.env.twoHumans() && humans.length === 2 ? pinned(live) : null;
+    for (const p of live.values()) modelOf.set(p.index, p.id);
+    polls++;
+    const two = host.env.twoHumans() && humans.length === 2, local = two && host.mode() !== 'online';
+    // A pad that was a side's owner drops in a live local match: the side waits for that model until the match goes on (#2573).
+    // The session claim names pad indices, which a browser may give to another model: it drops for that side.
+    if (local) for (const side of humans) if (owner[side] !== null && gone.includes(owner[side]!) && isMatchLive(host.phase())) {
+      lost[side] = { id: modelOf.get(owner[side]!) ?? '', state: 'missing' }; claimed[side] = null; lostAt = polls;
+    }
+    if (!isMatchLive(host.phase()) || (isMatchRunning(host.phase()) && polls > lostAt)) { lost[0] = null; lost[1] = null; }
+    const holding = lost[0] !== null || lost[1] !== null;
+    const pin = two && !holding ? pinned(live) : null;
     // Without a full claim, a side whose saved pad is connected keeps it; the other side takes a pad no side owns (#2572).
-    const next: [number | null, number | null] = pin ?? (host.env.twoHumans() && humans.length === 2 ? savedPins(live) : [null, null]);
+    // While a loss holds, only surviving owners and the restore below assign: a saved claim must not move the surviving pad.
+    const next: [number | null, number | null] = pin ?? (two && !holding ? savedPins(live) : [null, null]);
     if (!pin && host.env.twoHumans()) {
       for (const side of humans) if (next[side] === null && owner[side] !== null && live.has(owner[side]!) && !next.includes(owner[side])) next[side] = owner[side];
     }
-    for (const side of humans) if (next[side] === null) next[side] = order.find(ix => !next.includes(ix)) ?? null;
+    if (holding) restoreLost(live, next);
+    for (const side of humans) if (next[side] === null && !lost[side]) next[side] = order.find(ix => !next.includes(ix)) ?? null;
 
     let lostPad = false;
     for (let i = 0; i < 2; i++) {
@@ -202,6 +225,9 @@ export function createGamepad(
       if (owner[i] !== null && gone.includes(owner[i]!)) lostPad = true;
     }
     owner = next;
+    if (lost.every(l => l === null || l.state === 'back') && next[0] !== null && next[1] !== null && holding) claimed = [next[0], next[1]];
+    const key = lost.map(l => l?.state ?? '-').join();
+    if (key !== lostKey) { lostKey = key; onLost(); }
     const capturing = capture !== null;
     if (capture) pollCapture(capture, live);
     if (capturing) { release(0); release(1); setActive(); return; }   // capture owns this poll, also the one it ends in
@@ -238,6 +264,20 @@ export function createGamepad(
     }
     setActive();
   }
+  /**
+   * #2573: gives a lost side the one connected pad of its model that no side has. It never guesses: with two such pads,
+   * or when both sides lost the same model, no side gets a pad (`unsure`). Distinct models restore in any order.
+   */
+  function restoreLost(live: Map<number, Gamepad>, next: [number | null, number | null]): void {
+    for (const side of [0, 1] as const) {
+      const l = lost[side];
+      if (!l || l.state === 'back' && next[side] !== null) continue;
+      const other = lost[1 - side], twin = other !== null && other.state !== 'back' && other.id === l.id;
+      const candidates = [...live.values()].filter(p => p.id === l.id && !next.includes(p.index));
+      if (candidates.length === 1 && !twin) { next[side] = candidates[0].index; l.state = 'back'; }
+      else l.state = candidates.length > 0 ? 'unsure' : 'missing';
+    }
+  }
   function startCapture(c: Capture): () => void {
     capture = c;
     return () => { if (capture === c) capture = null; };
@@ -264,6 +304,7 @@ export function createGamepad(
       const free = order.filter(ix => live.has(ix) && !pins.includes(ix)).map(ix => live.get(ix)!.id);
       return { absent, free };
     },
+    lost: () => [lost[0]?.state ?? null, lost[1]?.state ?? null],
     state() {
       const live = livePads(), pads = [...live.values()];
       const own = pinned(live) ?? owner;

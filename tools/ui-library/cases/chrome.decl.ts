@@ -5,7 +5,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 17;
 export const caseDecls = [
-  kase('pause-overview', 'bot', '2p', 'bots', 'online', 'untrusted-color', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
+  kase('pause-overview', 'bot', '2p', 'bots', 'online', 'untrusted-color', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets', 'pad-missing', 'pad-back', 'pad-unsure', 'pad-both-lost', 'pad-none'),
   kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'close', 'settings', 'stats'),
   kase('pause-online', 'online-leave'),
   kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start', 'pad-focus', 'standard-rules', 'custom-rules'),
@@ -45,7 +45,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}reaction-wheel.ts`, 'control:create:button@mountReactionWheel', 'reaction slot', ['open', 'locked'], ['reaction-picker-touch']),
   at(`${C}board.ts`, 'ui-module', 'board on the game overlay host', ['narrow', 'default', 'wide', 'title-text'], ['board-hosts']),
   ...same(`${C}board.ts`, 'BoardOptions.size', ['narrow', 'wide'], 'board size', 'board-hosts'),
-  at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'], ['pause-overview']),
+  at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets', 'pad-missing', 'pad-back', 'pad-unsure', 'pad-both-lost', 'pad-none'], ['pause-overview']),
   at(P, 'control:button#p-resume', 'primary button', ['resume'], ['pause-actions']),
   at(P, 'control:button#p-settings', 'button', ['settings'], ['pause-actions']),
   at(P, 'control:button#p-stats', 'button', ['stats'], ['pause-actions']),

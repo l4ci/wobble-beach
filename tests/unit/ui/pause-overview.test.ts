@@ -1,14 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOUCHES_UNLIMITED } from '../../../src/config/constants';
 import { COLORS } from '../../../src/data/colors';
 import { setLang } from '../../../src/i18n';
-import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
+import { overviewHtml, mountPause, padLossHtml } from '../../../src/ui/screens/pause';
 import { stubDocument } from './fake-dom';
 import type { GameMode } from '../../../src/config/rules';
 import { fakePorts } from './fake-ports';
 import type { PausePorts } from '../../../src/ui/screens/pause';
 
-function fixture(mode: GameMode = '2p', purist = false) {
+function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null]) {
   const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
   let markup = '';
   const root = {
@@ -25,7 +25,7 @@ function fixture(mode: GameMode = '2p', purist = false) {
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
   const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
-  const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom: 'play' }, actions,
+  const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom: 'play' }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
       maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
@@ -152,4 +152,22 @@ it('renders approved decorative rule drawings alongside escaped localized text',
   expect(html).toContain('aria-hidden="true"');
   expect(html).not.toMatch(/🚀|🌙|🏀/);
   expect(html).toContain('&lt;Anna &amp; Ben&gt;');
+});
+
+describe('pad line (#2573)', () => {
+  it('stays hidden while no side lost its pad', () => {
+    const f = fixture();
+    f.screen.render();
+    expect(f.nodes.get('p-pads')!.hidden).toBe(true);
+    expect(f.nodes.get('p-pads')!.innerHTML).toBe('');
+  });
+  it('names each side that lost its pad, with what became of it', () => {
+    setLang('en');
+    const f = fixture('2p', false, ['unsure', 'back']);
+    f.screen.render();
+    const pads = f.nodes.get('p-pads')!;
+    expect(pads.hidden).toBe(false);
+    expect(pads.innerHTML).toBe('<span data-state="unsure">Left: cannot tell which gamepad is back. Check the sides in Settings.</span><span data-state="back">Right: gamepad is back. Resume to play.</span>');
+    expect(padLossHtml(['missing', null])).toBe('<span data-state="missing">Left: gamepad lost. Plug it in again or pair it again.</span>');
+  });
 });

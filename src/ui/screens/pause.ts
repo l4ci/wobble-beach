@@ -2,13 +2,14 @@ import { screenDef } from './defs';
 import { matchLengthLabel, ruleLabel } from '../components/rule-icons';
 import { icon } from '../components/icon';
 import type { ChipOption } from '../components/chips';
-import type { MatchOverview, SessionQuery, SessionView, UiActions } from '../context';
+import type { MatchOverview, PadClaimPort, SessionQuery, SessionView, UiActions } from '../context';
 import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, esc } from '../dom';
 import { botDifficultyName } from '../../profile/bot-label';
 import { paletteFor } from '../../data/colors';
 import { t } from '../../i18n';
+import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
@@ -19,6 +20,7 @@ const HTML = boardHtml({
   // The X is the pause's registered back button (config/screens.ts): Escape and pad B click it, it resumes.
   close: { id: 'p-close', labelKey: 'menu.pause.resume' },
   body: `<div class="pause-board">
+        <p id="p-pads" class="pause-pads" role="status" hidden></p>
         <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
         <div class="pause-list">
           <button class="btn" id="p-settings" type="button" data-i18n="menu.pause.settings"></button>
@@ -50,8 +52,14 @@ export function overviewHtml(view: MatchOverview): string {
   return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon)).join('') : ''}</dl>`;
 }
 
+/** #2573: one line per side that lost its pad in a local match, each in its own span. Empty when no side did. */
+export function padLossHtml(lost: readonly [PadLossState | null, PadLossState | null]): string {
+  return lost.map((state, side) => state === null ? '' : `<span data-state="${state}">${esc(t(`screens.padLost.${state}`, { side: t(side === 0 ? 'screens.padClaim.left' : 'screens.padClaim.right') }))}</span>`).join('');
+}
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PausePorts {
+  padClaim: Pick<PadClaimPort, 'lost'>;
   actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
   query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
@@ -80,6 +88,8 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
       $('p-quests').hidden = !ctx.query.features.quests;
       $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
+      const pads = padLossHtml(ctx.padClaim.lost());
+      $('p-pads').innerHTML = pads; $('p-pads').hidden = pads === '';
     },
   };
 }
