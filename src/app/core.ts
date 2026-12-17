@@ -29,7 +29,7 @@ export function createCore(host: Host): AppCore {
   const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave, visited: id => economy.port.activated(id), server: id => economy.port.quests(id) });
   const economy = createEconomyPort({
     stats: p => statsIn(host.S.stats, p.id), saveProfile: () => { persistence.saveProfile(); boardHook.run?.(); }, saveStats: id => persistence.saveStatsOf(id),
-    claimQuest: (id, instanceId, opts) => quests.quests.claim(id, instanceId, opts),
+    claimQuest: (id, instanceId, opts) => quests.claimQuest(id, instanceId, opts),
   });
   const profiles = createProfileService({
     host, persistence, quests, boardChanged: () => boardHook.run?.(), economy: economy.port, profileDeleted: id => queue?.dropProfile(id),

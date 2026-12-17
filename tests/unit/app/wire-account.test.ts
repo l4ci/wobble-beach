@@ -190,7 +190,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
   // `signOut` keeps the scope: a sign-out the repository refused (a failed write or a pending save choice).
   const accountCloud = { view: { scope: 'account:player', conflict: null }, deviceSecret: () => 'device', hold: vi.fn(async () => {}), connect: vi.fn(async () => { await opts.connect?.(S); }), signOut: vi.fn(async () => {}) };
   const profiles = { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(), announceBookedRarities: vi.fn() };
-  const quests = { quests: { serverChanged: vi.fn() } };
+  const quests = { questsServerChanged: vi.fn() };
   const scopedCore = { ...core, profiles, quests, host: { ...core.host, S, accountCloud } } as unknown as AppCore;
   const renderMenu = vi.fn();
   const profileScreens = {

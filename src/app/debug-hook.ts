@@ -99,7 +99,7 @@ export interface DebugApi {
 export interface DebugCore {
   host: { repo: Pick<SaveRepository, 'saveStats'> };
   profiles: Pick<ProfileService, 'recordProfileGame'>;
-  quests: { quests: Pick<Quests['quests'], 'replace' | 'activate' | 'claim'> };
+  quests: Pick<Quests, 'replaceQuests' | 'activateQuest' | 'claimQuest'>;
 }
 
 /** The named members wiring attaches once the core is built (`debug.attach`); the hook never carries the core itself. */
@@ -108,9 +108,9 @@ export function coreDebugMembers(core: DebugCore): Pick<DebugApi, 'saveStats' | 
     saveStats: (id, stats) => core.host.repo.saveStats(id, stats),
     recordProfileGame: (winIdx, stats) => core.profiles.recordProfileGame(winIdx, stats),
     quests: {
-      replace: () => core.quests.quests.replace(),
-      activate: (...args) => core.quests.quests.activate(...args),
-      claim: (...args) => core.quests.quests.claim(...args),
+      replace: () => core.quests.replaceQuests(),
+      activate: (...args) => core.quests.activateQuest(...args),
+      claim: (...args) => core.quests.claimQuest(...args),
     },
   };
 }
