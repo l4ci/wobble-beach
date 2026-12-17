@@ -1,6 +1,7 @@
 import '../../src/styles/index.css';
 import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';
+import { gateEmit } from './emit-gate';
 import { isolateFixture } from './isolation';
 import { verifyExpectations } from './verify';
 import { contentHeight, installSheet, isolateState } from './sheet';
@@ -15,7 +16,8 @@ const cellState = params.get('state');
 const frameClock = whiteSheet ? parent : window;
 const afterFrame = () => new Promise<void>(resolve => frameClock.requestAnimationFrame(() => resolve()));
 function send(message: FrameMessage): void { parent.postMessage(message, location.origin); }
-const emit = (event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event });
+const gate = gateEmit((event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event }));
+const emit = gate.emit;
 const failure = (error: unknown) => send({ channel: 'wb-ui-library', generation, type: 'error', error: String(error) });
 window.addEventListener('error', event => failure(event.error ?? event.message));
 window.addEventListener('unhandledrejection', event => failure(event.reason));
@@ -82,7 +84,7 @@ async function mount(): Promise<void> {
   for (const state of params.get('verify') === 'off' ? [] : checked) {
     const own = (selected.expectations ?? []).filter(item => item.state === state);
     if (!own.length) { verification.push({ state, status: 'no-expectation', failures: [] }); continue; }
-    for (const item of own) await item.act?.();
+    for (const item of own) await gate.quietly(async () => item.act?.());
     const failures = verifyExpectations(document, own);
     verification.push({ state, status: failures.length ? 'fail' : 'pass', failures });
   }

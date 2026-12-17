@@ -174,7 +174,7 @@ const friendsCase: LibraryCase = {
       if (!live) throw new Error('No friends case is mounted');
       live.ctx.cloud = signedOut(live.cloud, true, 'unavailable'); Object.assign(live.view, { status: 'off', reply: null }); live.render();
     } },
-    { state: 'session-loading', selector: '#fr-body[aria-busy="true"]:empty', absent: '.fr-pitch, #fr-tabs:not([hidden])', act: async () => {
+    { state: 'session-loading', selector: '#fr-body[aria-busy="true"] > #fr-list:empty', absent: '.fr-pitch, #fr-tabs:not([hidden]), #fr-invite:not([hidden])', act: async () => {
       if (!live) throw new Error('No friends case is mounted');
       live.ctx.cloud = signedOut(live.cloud, false); Object.assign(live.view, { status: 'off', reply: null }); live.render();
     } },

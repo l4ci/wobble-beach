@@ -11,7 +11,8 @@ import { showToolbar } from '../case-setup';
 
 /** One state per tab after General (the default state): the tab, and a control only that tab holds. */
 /** The Screen shake switch in both positions (#2409): the Display tab opens, the switch is set by the real control. */
-const SHAKE_STATES = [['shake-on', true], ['shake-off', false]] as const;
+// Acts run in declared order on one mount and leave the switch where the last one set it: off first, on last, so the opened case shows the default (on).
+const SHAKE_STATES = [['shake-off', false], ['shake-on', true]] as const;
 const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
 
 const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({

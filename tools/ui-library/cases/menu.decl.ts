@@ -7,7 +7,7 @@ export const order = 18;
 export const caseDecls = [
   kase('settings-input-bindings', ...BINDING_STATES),
   kase('settings-pad-claim', 'pad-claim-empty', 'pad-claim-set', 'pad-claim-capture', 'pad-claim-disabled'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'shake-on', 'shake-off', 'tab-sound', 'purist-help', 'tab-input-bindings-closed', 'tab-input-bindings'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'shake-off', 'shake-on', 'tab-sound', 'purist-help', 'tab-input-bindings-closed', 'tab-input-bindings'),
   kase('settings-tilt-permission', 'tilt-permission'),
   kase('settings-paused-participants', 'paused-participants'),
   kase('settings-admin', 'admin'),
