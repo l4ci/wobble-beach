@@ -197,7 +197,7 @@ for (const viewport of ['390x844', '375x667']) {
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 8 : 7, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 9 : 8, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -226,7 +226,7 @@ for (const locale of LANGS) {
       const frame = await openCase(page, id, { query: `&locale=${locale}&viewport=844x390` });
       await expect(page.locator('#viewport')).toHaveValue('844x390');
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 8 : 7, scrolls: false, cut: false, usable: true });
+      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 9 : 8, scrolls: false, cut: false, usable: true });
     }
   });
 }
@@ -297,7 +297,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
     await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
     await settleFrame(frame);
     // Online tile captions may use two lines (#1888); online-tiles.spec.ts checks the full labels separately.
-    // The ancillary friend button may wrap in portrait, as before (#1426).
+    // Invite a friend is a tile like Quick-Match and Ranked (#2588): its caption may use two lines too.
     const portrait = viewport !== '844x390';
     const forms3 = await frame.locator('#m-sub').evaluate(async () => {
       const entryPath = '/src/ui/components/weekly-event-entry.ts';
@@ -317,7 +317,7 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
         return [...tops].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1] > 4).length;
       };
       // The career card (#1818) shows two lines by design, its title over the next opponent: each of them stays on one line.
-      const shown = [...root.querySelectorAll<HTMLElement>('button:not(#mode-career,#oc-quick,#oc-ranked), h2, #mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
+      const shown = [...root.querySelectorAll<HTMLElement>('button:not(#mode-career,#oc-quick,#oc-ranked,#oc-friend), h2, #mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
       const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
       const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
       // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.

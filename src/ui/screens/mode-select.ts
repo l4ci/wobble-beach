@@ -14,6 +14,7 @@ import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { modeIcon, type ModeIconId } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
+import { profileRank } from './profile';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
@@ -61,18 +62,18 @@ export interface ModeSelectHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
-  router: Pick<ScreenRouter, 'show' | 'visible'>;
+  router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openLeaderboard'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
-  cloud?: Pick<CloudPorts, 'account'> | null;
+  cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Mode cards ("How do you play?"): the weekly event banner, then the groups Online, Solo and Two players on one device (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, opens the lobby or the leaderboard. */
+/** Mode cards ("How do you play?"): the weekly event banner, then the groups Online, Solo and Two players on one device (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, or opens the lobby. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
@@ -98,15 +99,19 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.mode-heading')!, el, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
-  // Every card action records its button: Back from the search, the lobby or the leaderboard lands on it.
+  // Every card action records its button: Back from the search or the lobby lands on it.
   // The card sits under the Online group's heading `#oc-title`, which names the group (and only the group, #1663).
+  /** The place the profile header shows (`profileRank`, the same board read); the inactive standing has no place, so the button shows its name alone. */
+  const ownRank = (): number | null => {
+    const place = s.profile && ctx.cloud ? profileRank(ctx.cloud.leaderboard.view(), ctx.cloud.board.view().boardProfileId, s.profile.id) : null;
+    return typeof place === 'number' ? place : null;
+  };
   const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
-    view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null }),
+    view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null, rank: ownRank() }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
     ranked: () => { returnFocus('oc-ranked'); ctx.actions.online.ranked(); showSearch(); },
     signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
-    leaderboard: () => { returnFocus('oc-leaderboard'); ctx.actions.openLeaderboard('play'); },
     retry: () => { ctx.actions.online.retryReach(); },
   });
   let preparedMode: GameMode | null = null;
@@ -158,7 +163,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = reason ?? t('menu.mode.2pSub');
     describeLock(b, $('m-sub-2p-reason'), reason);
-    // Back from a search, the lobby or the leaderboard: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
+    // Back from a search or the lobby: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }
@@ -179,6 +184,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   doc?.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
   });
+  // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
+  ctx.router.onShown(id => { if (id === 'm-sub') ctx.cloud?.leaderboard.refreshPlace(); });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }

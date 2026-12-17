@@ -153,14 +153,14 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
- * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the play screen it returns there, from a direct address to the lobby.
+ * Leaderboard Back opened from the profile steps back onto the profile entry (its tab included); from the home screen it returns there, from a direct address to the lobby.
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
   const mode = f.mode === '2p' ? 'local' : f.mode;
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
   if (button === 'm-news-back') return '';
-  if (button === 'lb-back') return f.from.leaderboard === 'profile' ? undefined : screenMeta(f.from.leaderboard === 'play' ? 'm-sub' : 'm-online').path;
+  if (button === 'lb-back') return f.from.leaderboard === 'profile' ? undefined : f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {
     const from = f.from.profile;

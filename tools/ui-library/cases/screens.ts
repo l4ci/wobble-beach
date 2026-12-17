@@ -145,6 +145,8 @@ const homeCases: LibraryCase[] = [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
+      // #2588: without the account service there is no leaderboard to open, so the rail ends with Replays.
+      { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile chip with colour and name, gold balance (a button that opens the wardrobe showcase), version above the logo, wardrobe entry unlocked, no shop entry. Quick play shows Gegen Bot and Online beside the event chip (#1126). The duo-browser-landscape state is the measured iPhone Duo browser viewport: 871×553 CSS px, bottom safe area 34px (orchestrator relay round 28, 2026-11-27). The duo-home-landscape state is the measured home-screen viewport: 867×669 CSS px, bottom safe area 34px, other insets 0 (#1611 device finding, 2026-11-27). Select either viewport; native safe-area values come from the browser, and the spec forces the measured inset through CDP. 640×360 and 844×390 use the short-screen brand (#1739).', { profile: true },
      [
@@ -181,9 +183,11 @@ const homeCases: LibraryCase[] = [
     { account: 'signed-out', nudgeDue: true }, [
       { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
       { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
+      // A guest on a build with accounts still has the leaderboard (it reads the public board).
+      { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
     ]),
   home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
-     [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
+     [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }, { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
   home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. The signed-out tile is home-friends-signed-out. The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [
@@ -256,7 +260,7 @@ const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
 const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then Online (Quick-Match and Ranked tiles, followed by the friend button and leaderboard link), Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier), nothing scrolls at 390×844. The tiles enter together in 300 ms (250 ms on return); a press during the entrance stays with its tile. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then Online (Quick-Match, Ranked and Freund einladen: three tiles of one size in one row, #2588), Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier), nothing scrolls at 390×844. The tiles enter together in 300 ms (250 ms on return); a press during the entrance stays with its tile. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
@@ -268,6 +272,7 @@ const modeCases: LibraryCase[] = [
       { state: 'career', selector: `#mode-career > canvas[data-thumb="${CAREER_OPPONENTS[0]!.skin.parts[0]}"]:first-child` },
       { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-art[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
       { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-art[aria-hidden="true"] + .mode-name#oc-ranked-name' },
+      { state: 'online-search-tiles', selector: '#oc-friend.modebtn > .mode-art[aria-hidden="true"] + .mode-name[data-i18n="menu.online.friend"]' },
       { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
@@ -305,7 +310,7 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, {}, 'long-name'),
   },
   {
-    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online search tiles before the solo and local modes, signed in: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Bestenliste opens the leaderboard (emits leaderboard.open). ${FIXTURE_NOTE}`,
+    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online tiles before the solo and local modes, signed in, no leaderboard place known: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby; the three are tiles of one size in one row, Ranked shows its name alone. The leaderboard is the icon on the home screen. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
@@ -320,9 +325,23 @@ const modeCases: LibraryCase[] = [
       { state: 'default', selector: '.online-card #oc-quick.modebtn:enabled', role: 'button', text: () => t('menu.online.quick') },
       { state: 'default', selector: '.online-card #oc-ranked.modebtn:enabled', role: 'button', text: () => t('menu.online.ranked') },
       { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
-      { state: 'default', selector: '.online-card #oc-leaderboard:enabled', role: 'button', text: () => t('menu.online.leaderboard') },
+      { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn > .mode-art[aria-hidden="true"] > svg.mode-icon' },
+      // Without a place Ranked shows only its name; the leaderboard link is gone from the card.
+      { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '.online-card #oc-leaderboard, .online-card .oc-link, #oc-ranked-place:not([hidden])' },
     ],
     mount: fixture => mountModes(fixture, { account: 'signed-in' }),
+  },
+  {
+    ...decl('online-card-rank'), title: 'Online card · Ranked with the leaderboard place', group: 'Screens', description: `Signed in with a leaderboard place: Ranked shows the place below its name in the profile header's wording (the same board read, #2588); the tile keeps its height. ${FIXTURE_NOTE}`,
+    sources: onlineCardSources, owners: ['m-sub'], obligations: [],
+    capabilities: 'Real mode-select factory; fixture signed-in account and a public leaderboard view with the profile listed at place 12.',
+    expectations: [
+      { state: 'ranked-place', selector: '.online-card #oc-ranked:enabled > .mode-name + #oc-ranked-place.mode-sub:not([hidden])', text: () => t('screens.profile.rank', { rank: 12 }) },
+      { state: 'ranked-place', selector: '.online-card #oc-ranked:enabled > .mode-name', text: () => t('menu.online.ranked') },
+    ],
+    mount: fixture => mountModes(fixture, { account: 'signed-in', profile: true, board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
+      top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'listed', row: { rank: 12, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } },
+    } } }),
   },
   {
     ...decl('online-card-signed-out'), title: 'Online card · signed out', group: 'Screens', description: `Accounts on, nobody signed in: Ranked reads "Für Ranked anmelden" and opens sign-in (emits account.open), never the ranked search. Quick-Match stays open to guests. ${FIXTURE_NOTE}`,
@@ -331,7 +350,7 @@ const modeCases: LibraryCase[] = [
     expectations: [
       { state: 'signed-out', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
       { state: 'signed-out', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
-      { state: 'signed-out', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
+      { state: 'signed-out', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend'), absent: '.online-card #oc-ranked-place:not([hidden]), .online-card #oc-leaderboard' },
     ],
     mount: fixture => mountModes(fixture, { account: 'signed-out' }),
   },
@@ -346,23 +365,22 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'loading' }),
   },
   {
-    ...decl('online-card-accounts-off'), title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked and no leaderboard link; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
+    ...decl('online-card-accounts-off'), title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',
     expectations: [
-      { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden]), .online-card #oc-leaderboard:not([hidden])' },
+      { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden])' },
     ],
     mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
   },
   {
-    ...decl('online-card-unreachable'), title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; the leaderboard link stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    ...decl('online-card-unreachable'), title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; a place on Ranked stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
     expectations: [
       { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
       { state: 'unreachable', selector: '.online-card #oc-ranked:disabled', role: 'button' },
       { state: 'unreachable', selector: '.online-card #oc-friend:disabled', role: 'button' },
-      { state: 'unreachable', selector: '.online-card #oc-leaderboard:enabled', role: 'button' },
       { state: 'unreachable', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
       { state: 'unreachable', selector: '.online-card #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
       { state: 'retried', selector: '.online-card #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },

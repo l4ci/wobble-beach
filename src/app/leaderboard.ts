@@ -9,6 +9,10 @@ export interface LeaderboardDeps {
   /** The local profile's flag (`XX` without one): a guest reads the regional boards of this country (#2322). */
   country(): string;
   changed(): void;
+  /** The injected clock (ms) for the Play menu's place throttle (#2588). */
+  now(): number;
+  /** `navigator.onLine`: false means the Play menu does not read. */
+  online(): boolean;
   /** Page visibility: read on every reload, and `onVisibilityChange` calls back on each change. */
   pageHidden(): boolean;
   onVisibilityChange(fn: () => void): void;
@@ -25,6 +29,8 @@ export interface LeaderboardService extends LeaderboardUi {
  * a verified result shows within 60 s (#1470); a test holds the sum.
  */
 export const LEADERBOARD_RELOAD_MS = 30_000;
+/** The Play menu reads the player's own place at most this often per client (#2588); it matches the server's ranking cache. */
+export const LEADERBOARD_PLACE_MS = 30_000;
 
 /**
  * The public leaderboard. The signed-in account reads it with its own position; a guest (no session or no device secret) reads
@@ -43,6 +49,9 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
   let reply: LeaderboardReply | null = null;
   /** The generation of the read in flight; a newer generation (identity change, sign-out, foreground refresh) supersedes it. */
   let reading: number | null = null;
+  /** The Play menu's place throttle (#2588): when the last menu read started, and whether a ranked result changed the rating since. */
+  let placeReadAt: number | null = null;
+  let placeStale = false;
 
   /** The selected board (#1699): session-local, Global after `connect`. */
   let selected: LeaderboardScope = 'global';
@@ -93,7 +102,17 @@ export function createLeaderboard(deps: LeaderboardDeps): LeaderboardService {
         if (reading === gen) reading = null;
       }
     },
+    refreshPlace() {
+      const api = deps.api;
+      if (api === null || !api.usable() || !deps.online() || reading === generation) return;
+      const now = deps.now();
+      if (!placeStale && placeReadAt !== null && now - placeReadAt < LEADERBOARD_PLACE_MS) return;
+      placeReadAt = now; placeStale = false;
+      void svc.refresh({ background: true });   // keeps the last reply on failure; the next try waits for the window
+    },
+    rankedEnded() { placeStale = true; },
     connect() {
+      placeReadAt = null; placeStale = false;
       generation++;
       selected = 'global';
       set('loading', null);

@@ -14,7 +14,7 @@ type Reply = { status: number; body?: unknown } | 'throw';
 
 /** An in-memory account adapter that answers `GET /leaderboard` with the given replies in order (the last one repeats); `api: false` is no account API. */
 function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; replies?: Reply[]; country?: string } = {}) {
-  const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false };
+  const st = { session: opts.signedIn === false ? null : session, device: opts.device === undefined ? 'device' : opts.device, pageHidden: false, clock: 0, online: true };
   const visibility: Array<() => void> = [];
   const replies = opts.replies ?? [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30, regional: [] } }];
   const { api, requests } = memoryAccount(() => {
@@ -24,6 +24,7 @@ function rig(opts: { signedIn?: boolean; device?: string | null; api?: false; re
   let changes = 0;
   const svc = createLeaderboard({
     api: opts.api === false ? null : api, changed: () => { changes++; }, country: () => opts.country ?? 'DE',
+    now: () => st.clock, online: () => st.online,
     pageHidden: () => st.pageHidden, onVisibilityChange: fn => { visibility.push(fn); },
     setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: id => { clearInterval(id); },
   });
@@ -343,5 +344,92 @@ describe('1699 S2 regional board selection', () => {
     r.svc.connect(session);
     await r.svc.refresh();
     expect(r.svc.scope()).toBe('global');
+  });
+});
+
+describe('the Play menu place (#2588 AC-9)', () => {
+  const settle = async (): Promise<void> => { await new Promise(r => setTimeout(r, 0)); };
+  const visit = async (r: ReturnType<typeof rig>): Promise<void> => { r.svc.refreshPlace(); await settle(); };
+  const place = (r: ReturnType<typeof rig>) => { const me = r.svc.view().reply?.me; return me?.state === 'listed' ? me.row.rank : null; };
+
+  it('the first visit reads once', async () => {
+    const r = rig();
+    await visit(r);
+    expect(r.requests).toHaveLength(1);
+    expect(place(r)).toBe(2);
+  });
+  it('a second visit inside 30 s uses the reply it has', async () => {
+    const r = rig();
+    await visit(r);
+    r.st.clock = 29_999;
+    await visit(r);
+    expect(r.requests).toHaveLength(1);
+  });
+  it('a visit after 30 s reads again', async () => {
+    const r = rig();
+    await visit(r);
+    r.st.clock = 30_000;
+    await visit(r);
+    expect(r.requests).toHaveLength(2);
+  });
+  it('never reads for a guest, without an account service, or while offline', async () => {
+    const guest = rig({ signedIn: false });
+    await visit(guest);
+    const noDevice = rig({ device: null });
+    await visit(noDevice);
+    const none = rig({ api: false });
+    await visit(none);
+    const off = rig();
+    off.st.online = false;
+    await visit(off);
+    expect([guest, noDevice, none, off].map(x => x.requests.length)).toEqual([0, 0, 0, 0]);
+  });
+  it('a return from a ranked match reads once even inside the window', async () => {
+    const r = rig();
+    await visit(r);
+    r.st.clock = 5_000;
+    r.svc.rankedEnded();
+    await visit(r);
+    expect(r.requests).toHaveLength(2);
+    r.st.clock = 6_000;
+    await visit(r);
+    expect(r.requests).toHaveLength(2);
+  });
+  it('a ranked match that ends while a read is in flight is read after it, not lost', async () => {
+    const r = rig();
+    r.svc.refreshPlace();
+    r.svc.rankedEnded();
+    r.svc.refreshPlace();
+    await settle();
+    expect(r.requests).toHaveLength(1);
+    await visit(r);
+    expect(r.requests).toHaveLength(2);
+  });
+  it('a failed read keeps the place and does not retry inside the window', async () => {
+    const r = rig({ replies: [{ status: 200, body: { top, me: { state: 'listed', row: top[1] }, asOf: 1000, activeDays: 30, regional: [] } }, { status: 500 }] });
+    await visit(r);
+    r.st.clock = 30_000;
+    await visit(r);
+    expect(r.requests.length).toBeGreaterThanOrEqual(2);
+    const sent = r.requests.length;
+    expect(place(r)).toBe(2);
+    r.st.clock = 40_000;
+    await visit(r);
+    expect(r.requests).toHaveLength(sent);
+    expect(place(r)).toBe(2);
+  });
+  it('the change callback fires when the reply arrives, so the tile can render again', async () => {
+    const r = rig();
+    const before = r.changes();
+    await visit(r);
+    expect(r.changes()).toBeGreaterThan(before);
+  });
+  it('an identity change starts a new window', async () => {
+    const r = rig();
+    await visit(r);
+    r.svc.connect(session);
+    r.st.clock = 1_000;
+    await visit(r);
+    expect(r.requests).toHaveLength(2);
   });
 });

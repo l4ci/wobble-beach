@@ -2,6 +2,7 @@ import type { OnlineReach, OnlineView } from '../../config/online-view';
 import { t, type TextKey } from '../../i18n';
 import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
+import { rankLabel } from '../screens/profile';
 import { modeIcon } from './mode-icons';
 
 /** One card action: hidden actions are not rendered, disabled ones stay visible. */
@@ -9,7 +10,7 @@ export interface OnlineCardAction { readonly shown: boolean; readonly disabled: 
 
 /**
  * What the Online card shows. `signed-out`: Ranked asks for sign-in instead of searching. `accounts-off`: no account
- * service, so neither Ranked nor the leaderboard link. Quick-Match and Invite a friend stay open to guests.
+ * service, so no Ranked. Quick-Match and Invite a friend stay open to guests.
  * `offline` / `unreachable` (`OnlineView.reach`): the three buttons are disabled, a status line and Retry show.
  * `search-running`: a search is under way, so the three buttons are disabled and no second search starts.
  */
@@ -20,8 +21,9 @@ export interface OnlineCardModel {
   readonly quick: OnlineCardAction;
   readonly ranked: OnlineCardAction;
   readonly friend: OnlineCardAction;
-  readonly leaderboard: OnlineCardAction;
   readonly retry: OnlineCardAction;
+  /** The signed-in player's leaderboard place, shown under the Ranked name; null shows the name alone (signed out, no place). */
+  readonly rank: number | null;
 }
 
 const ENABLED: OnlineCardAction = { shown: true, disabled: false };
@@ -47,7 +49,7 @@ export function rankedStart(reach: OnlineReach, account: OnlineCardAccount | nul
 }
 
 /** Pure: the card state from the online view (search phase and server reach) and the account port. */
-export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null): OnlineCardModel {
+export function onlineCardModel(online: OnlineView, account: OnlineCardAccount | null, rank: number | null = null): OnlineCardModel {
   const ranked = rankedStart(online.reach, account);
   const off = ranked === 'hidden';
   const signIn = ranked === 'sign-in';
@@ -55,13 +57,19 @@ export function onlineCardModel(online: OnlineView, account: OnlineCardAccount |
   const act = blocked ? DISABLED : ENABLED;
   return {
     state: blocked ?? (off ? 'accounts-off' : signIn ? 'signed-out' : 'default'), signIn,
-    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act, leaderboard: off ? HIDDEN : ENABLED,
+    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act,
     retry: online.reach !== 'ok' ? ENABLED : HIDDEN,
+    rank: ranked === 'search' || ranked === 'blocked' ? rank : null,
   };
 }
 
 /** The live inputs of `onlineCardModel`; read on every render. */
-export interface OnlineCardInput { readonly online: OnlineView; readonly account: OnlineCardAccount | null }
+export interface OnlineCardInput {
+  readonly online: OnlineView;
+  readonly account: OnlineCardAccount | null;
+  /** The leaderboard place of the signed-in player, the profile header's number (`profileRank`); null without one. */
+  readonly rank: number | null;
+}
 
 export interface OnlineCardPorts {
   view(): OnlineCardInput;
@@ -73,8 +81,6 @@ export interface OnlineCardPorts {
   signIn(): void;
   /** Invite a friend: opens the lobby (room and code). */
   friend(): void;
-  /** Leaderboard: opens the leaderboard. */
-  leaderboard(): void;
   /** Try again: forgets the unreachable server and checks the browser again; the card renders after it. */
   retry(): void;
 }
@@ -82,16 +88,15 @@ export interface OnlineCardPorts {
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
 const HTML = `<button type="button" class="modebtn" id="oc-quick"><span class="mode-art" aria-hidden="true">${modeIcon('online')}</span><span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
-  <button type="button" class="modebtn" id="oc-ranked"><span class="mode-art" aria-hidden="true">${modeIcon('ranked')}</span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-ranked"><span class="mode-art" aria-hidden="true">${modeIcon('ranked')}</span><span class="mode-name" id="oc-ranked-name" data-fit></span><span class="mode-sub" id="oc-ranked-place" hidden></span></button>
+  <button type="button" class="modebtn" id="oc-friend"><span class="mode-art" aria-hidden="true">${modeIcon('friend')}</span><span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
   <div class="oc-acts">
-    <button type="button" class="btn" id="oc-friend" data-i18n="menu.online.friend"></button>
     <p class="oc-status" id="oc-status" role="status" hidden></p>
     <button type="button" class="btn" id="oc-retry" data-i18n="menu.online.retry" hidden></button>
-    <button type="button" class="oc-link" id="oc-leaderboard" data-i18n="menu.online.leaderboard"></button>
   </div>`;
 
 /**
- * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Invite a friend opens the lobby, the link opens the leaderboard.
+ * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Invite a friend opens the lobby.
  * The heading `#oc-title` of the play screen's Online group (#1439) sits above the card and names the group only: a card labelled
  * by the same heading made a screen reader say Online twice on entering the group (#1663).
  */
@@ -101,26 +106,29 @@ export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts):
   el.innerHTML = HTML;
   container.append(el);
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
-  const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), leaderboard = button('oc-leaderboard'), retry = button('oc-retry');
+  const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), retry = button('oc-retry');
   const status = el.querySelector<HTMLElement>('#oc-status')!;
-  const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!;
-  const model = (): OnlineCardModel => { const { online, account } = ports.view(); return onlineCardModel(online, account); };
+  const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!, rankedPlace = ranked.querySelector<HTMLElement>('.mode-sub')!;
+  const model = (): OnlineCardModel => { const { online, account, rank } = ports.view(); return onlineCardModel(online, account, rank); };
   quick.addEventListener('click', () => { if (!quick.disabled) ports.quick(); });
   // The click reads the model again: a sign-in that finished since the last render must not open sign-in once more.
   ranked.addEventListener('click', () => { if (!ranked.disabled) { if (model().signIn) ports.signIn(); else ports.ranked(); } });
   friend.addEventListener('click', () => { if (!friend.disabled) ports.friend(); });
-  leaderboard.addEventListener('click', () => { if (!leaderboard.disabled) ports.leaderboard(); });
   // Retry hides itself: the focus moves to Quick-Match, or stays on Retry while the browser is still offline.
   retry.addEventListener('click', () => { ports.retry(); render(); if (!quick.disabled) quick.focus(); });
   function render(): void {
     const m = model();
-    for (const [b, action] of [[quick, m.quick], [ranked, m.ranked], [friend, m.friend], [leaderboard, m.leaderboard], [retry, m.retry]] as const) {
+    for (const [b, action] of [[quick, m.quick], [ranked, m.ranked], [friend, m.friend], [retry, m.retry]] as const) {
       b.hidden = !action.shown; b.disabled = action.disabled;
     }
     const line: TextKey | null = m.state === 'offline' ? 'menu.online.offline' : m.state === 'unreachable' ? 'menu.online.unreachable' : null;
     status.hidden = !line; status.textContent = line ? t(line) : '';
     const rankedLabel: TextKey = m.signIn ? 'menu.online.rankedSignIn' : 'menu.online.ranked';
     if (rankedName.dataset.i18n !== rankedLabel) { rankedName.dataset.i18n = rankedLabel; rankedName.textContent = t(rankedLabel); }
+    // The place sits below the name in the profile header's wording; without one the button shows the name alone.
+    const place = m.rank === null ? '' : rankLabel(m.rank);
+    rankedPlace.hidden = place === '';
+    if (rankedPlace.textContent !== place) rankedPlace.textContent = place;
   }
   applyI18n(el); render();
   return { el, render };
