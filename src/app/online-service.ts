@@ -21,7 +21,7 @@ import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectCommon, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
-import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
+import { sendConnectFailureReport, reportOpenLink, type ConnectAttempt } from './online/connect-report';
 import { failureOf, failureVerdict, type FailureVerdict } from './online/failure-verdict';
 import { createAttempts, type Attempt } from './online/attempt';
 import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
@@ -432,6 +432,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Call only while `g` is current. */
   function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+    // Time to link: from the start of the negotiation with the other side to the open link, so no wait for a guest, no quick
+    // countdown, accept decision or ranked ticket. Only a first link has report state; a rematch reports nothing.
+    const linkedAfterMs = g.run(r => { const a = r.report; return a && !a.finished && a.negotiated !== undefined && a.linked !== undefined ? Math.max(0, a.linked - a.negotiated) : null; });
     g.run(r => {
       r.event.clear();
       r.report = null;
@@ -440,6 +443,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox?.clear();
     });
     match.conn.apply({ type: 'rematchAsked', asked: false });
+    if (linkedAfterMs != null) reportOpenLink(l, linkedAfterMs, d.signalUrl); // never awaited: the start below does not wait for it
     stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });
@@ -469,6 +473,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'> {
     return {
       signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
+      onNegotiating: () => { g.run(r => { if (r.report) r.report.negotiated = d.now(); }); },
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
   }
@@ -495,7 +500,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const event = room(g);
     if (event) rules = eventRuleInputs(event, 'online');
     const linked = g.run(r => {
-      if (r.report) r.report.stage = 'handshake';
+      if (r.report) { r.report.stage = 'handshake'; r.report.linked = d.now(); }
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       if (quick.searching) l.channel.onMessage(m => { if (g.run(s => l === s.link) && m.t === 'accept') { quick.acceptPeer(); tryStart(g); } });
@@ -537,7 +542,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     try { g.run(r => r.event.verify()); } catch (error) { l.close(); throw error; }
     const event = room(g);
     const guest = g.run(r => {
-      if (r.report) r.report.stage = 'handshake';
+      if (r.report) { r.report.stage = 'handshake'; r.report.linked = d.now(); }
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);

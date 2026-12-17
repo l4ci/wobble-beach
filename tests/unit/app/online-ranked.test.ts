@@ -228,6 +228,26 @@ describe('ranked host: the server ticket replaces issue', () => {
     expect(helloOf(link)).toMatchObject({ seed: 889, ticket: 'R2' });
   });
 
+  it('2581 a ticket that comes long after the link is not part of the reported time to link', async () => {
+    const t = setup(fakeTickets());
+    t.svc.ranked(); await flush();
+    const opts = t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'ranked' }>;
+    opts.ranked.onSeat('host', 'ABCD'); opts.onNegotiating?.();
+    await vi.advanceTimersByTimeAsync(900);
+    const link = fakeLink();
+    t.attempts.at(-1)!.resolve(link); await flush();
+    await vi.advanceTimersByTimeAsync(2_500);   // the slow ticket, still inside the ticket deadline
+    opts.ranked.onTicket(ticket(0, 889, 'R2')); await flush();
+    const hello = helloOf(link)!;
+    link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics } as NetMsg);
+    for (let n = 0; n < 5; n++) link.channel.deliver({ t: 'pong', n });
+    await flush(); link.channel.deliver({ t: 'accept' });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const calls = vi.mocked(fetch).mock.calls.filter(c => String(c[0]).endsWith('/connect-successes'));
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0][1]!.body as string)).toEqual({ path: 'host', elapsedMs: 900 });
+  });
+
   it('no ticket in time: ranked failed, no hello, the link is closed', async () => {
     const t = setup(fakeTickets());
     const link = await paired(t, 'host', null);

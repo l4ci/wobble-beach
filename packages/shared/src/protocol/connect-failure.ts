@@ -63,3 +63,36 @@ export function isConnectFailureReport(value: unknown): value is ConnectFailureR
     && names(v.local, CONNECT_CANDIDATE_TYPES) && names(v.remote, CONNECT_CANDIDATE_TYPES)
     && isConnectReportBuild(v.build) && isConnectReportValue(v.browser, browsers);
 }
+
+/** Where the time to link falls. The server keeps only this id, never the milliseconds. Upper bounds are exclusive. */
+export const CONNECT_TIME_BUCKETS = [
+  { id: 'lt1s', below: 1_000 }, { id: '1-3s', below: 3_000 }, { id: '3-10s', below: 10_000 },
+  { id: '10-30s', below: 30_000 }, { id: 'ge30s', below: Infinity },
+] as const;
+export type ConnectTimeBucket = typeof CONNECT_TIME_BUCKETS[number]['id'];
+export const CONNECT_TIME_BUCKET_IDS: readonly ConnectTimeBucket[] = CONNECT_TIME_BUCKETS.map(b => b.id);
+export const connectTimeBucket = (elapsedMs: number): ConnectTimeBucket =>
+  CONNECT_TIME_BUCKETS.find(b => elapsedMs < b.below)?.id ?? 'ge30s';
+/** Every reason a failure report may carry: the closed key set of the stored daily failure counts. */
+export const CONNECT_FAILURE_REASONS: readonly ConnectFailureReport['reason'][] = reasons;
+
+/** The paths a connection can use. `unknown` and `mdns` are not reported: a link without a known path sends no success. */
+export const CONNECT_SUCCESS_PATHS = ['host', 'srflx', 'prflx', 'relay'] as const;
+
+/**
+ * Anonymous success report: the path in use and the time to link, nothing else. No role, build, browser, candidate or
+ * server text. A client without this report keeps working: the server never expects it.
+ */
+export interface ConnectSuccessReport {
+  path: typeof CONNECT_SUCCESS_PATHS[number];
+  elapsedMs: number;
+}
+
+export function isConnectSuccessReport(value: unknown): value is ConnectSuccessReport {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  const keys = Object.keys(v);
+  return keys.length === 2 && keys.includes('path') && keys.includes('elapsedMs')
+    && isConnectReportValue(v.path, CONNECT_SUCCESS_PATHS)
+    && typeof v.elapsedMs === 'number' && Number.isInteger(v.elapsedMs) && v.elapsedMs >= 0 && v.elapsedMs <= CONNECT_FAILURE_MAX_MS;
+}

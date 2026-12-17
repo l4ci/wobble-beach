@@ -61,6 +61,12 @@ export interface ConnectCommon {
   onTurnUnavailable?(): void;
   /** From the call, not from the first message. */
   timeoutMs: number;
+  /**
+   * Called once when the negotiation with the other side begins: the host when the guest has arrived (not when the room was
+   * made), a guest when the host's room answered, a quick or ranked seeker when the server paired it. Never for a rejoin.
+   * Only a clock mark: it must not throw or wait.
+   */
+  onNegotiating?(): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
   keepSignaling?: boolean;
   /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
@@ -237,7 +243,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
-  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable } = options;
+  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating } = options;
   /** Quick match and Ranked: the server pairs us and picks the seat. */
   const search = options.role === 'quick' ? options.quick : options.role === 'ranked' ? options.ranked : undefined;
   return new Promise<PeerLink>((resolve, reject) => {
@@ -319,6 +325,8 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     let timer: ReturnType<typeof setTimeout> | undefined = search ? undefined : setTimeout(() => fail('timeout'), timeoutMs);
     /** Quick match: the 15 s clock starts when the server pairs us. */
     const startClock = () => { if (search && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), search.pairedTimeoutMs); };
+    let negotiating = false;
+    const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* a clock mark never changes the connect */ } };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
@@ -414,6 +422,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         if (!metadata(msg, true)) return;
         pairingTurnRequested = true;
         refreshPair = msg;
+        markNegotiating();
         startClock();
         // The server issues TURN only after it relays a signal. A fresh pairing has sent none yet, so send an inert
         // `ready` (no listener of a rejoin: listener 0 is never offered to) before the one request.
@@ -433,30 +442,31 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
             role = 'guest'; search.onSeat('guest', msg.code);
             if (!isCurrent()) { fail('signaling-closed'); break; }
             if (settled) break;
-            startClock(); listen(); break;
+            markNegotiating(); startClock(); listen(); break;
           }
           if (options.reserved) {
             if (msg.role !== role) { fail('not-found'); break; }
-            if (role === 'host') { if (msg.peer !== false) guard(offer()); } else listen();
+            if (role === 'host') { if (msg.peer !== false) { markNegotiating(); guard(offer()); } } else { markNegotiating(); listen(); }
             break;
           }
           if (role === 'host') break;   // a rejoining host: the guest says `ready`
           // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
           if (rejoin) { sayReady(); break; }
           if (msg.role !== 'guest') { fail('not-found'); break; }   // the host left: nobody to offer
+          markNegotiating();
           listen();
           break;
         }
         case 'peer-joined':
           if (!metadata(msg, true)) break;
           useIce(msg.ice);
-          if (!rejoin) { if (role === 'host') { startClock(); guard(offer()); } }
+          if (!rejoin) { if (role === 'host') { markNegotiating(); startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;
         case 'peer-left':
           if (exchanged || rejoin) break;   // it opened its channel and closed the signaling first, ours is on its way; or it comes back
           if (search) { fail('peer-left'); break; }   // the room is no longer listed: nobody to wait for
-          if (role === 'guest') fail('not-found'); else drop();
+          if (role === 'guest') fail('not-found'); else { drop(); negotiating = false; }   // the next guest starts a new negotiation
           break;
         case 'signal': {
           const { data } = msg;

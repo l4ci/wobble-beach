@@ -1,7 +1,8 @@
 import { PRESENCE_PING_MS, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { connectTimeBucket } from '@wobble/shared/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type LeaderboardConfig, type Limits, type TurnConfig } from './config';
 import { clientKey } from './client-ip';
 import { clientBuild } from './client-build';
@@ -41,6 +42,8 @@ import { healthRoutes, HEALTH_PATH } from './routes/health';
 import { economyLive } from './economy-cutover';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
+import { memoryConnectOutcomeStore, type ConnectOutcomeStore } from './connect-outcome-store';
+import { withinMs } from './batch-writer';
 import { createVisitRecorder } from './visit-recorder';
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
@@ -83,6 +86,8 @@ export interface AppDeps {
     /** Budgets of the tournament podium route (#1346), likewise. */ tournaments?: Partial<TournamentLimits>;
   };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
+  /** Anonymous daily counts of connection outcomes (`POST /connect-failures`, `POST /connect-successes`, #2581). Absent: an in-memory store. `waitMs`: the longest a reply waits for the write (default 1 s). */
+  connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
@@ -124,7 +129,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path===ROUTES.connectFailure.path||path===ROUTES.visit.path){
+    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path){
       // Anonymous reports and visit messages (sendBeacon preflights a JSON body) may come from another origin than the page (dev, tests): open these routes, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
@@ -155,24 +160,45 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
+  const outcomes = deps.connectOutcomes?.store ?? memoryConnectOutcomeStore(), outcomeWaitMs = deps.connectOutcomes?.waitMs ?? 1000;
+  /** Counting is best effort: a failing or slow store never changes the answer, and never holds a reply longer than `outcomeWaitMs`. */
+  const countOutcome = async (kind: 'failure' | 'success', key: string, elapsedMs: number): Promise<void> => {
+    try { await withinMs(outcomes.record(now(), kind, key, connectTimeBucket(elapsedMs)), outcomeWaitMs); } catch { console.error(`connect outcome ${kind} not counted`); }
+  };
+  /** Charge the client first: refused repeats cannot drain the process-wide budget. */
+  const charge = (budgets: ReturnType<typeof app.createRateLimit>[]) => async (req: FastifyRequest, reply: FastifyReply) => {
+    for (const budget of budgets) {
+      const result = await budget(req);
+      if (!result.isAllowed && result.isExceeded) return reply.code(429).header('Retry-After', result.ttlInSeconds).send({ error: 'rate-limited' });
+    }
+  };
   const failureClientBudget = app.createRateLimit({ max: deps.connectFailures?.perMinutePerIp ?? 2, timeWindow: '1 minute', keyGenerator: req => `connect-failures:${clientKey(req.ip)}` });
   const failureGlobalBudget = app.createRateLimit({ max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' });
   app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
-    // Charge the client first: refused repeats cannot drain the process-wide log budget.
     config: { rateLimit: false },
-    onRequest: async (req, reply) => {
-      for (const budget of [failureClientBudget, failureGlobalBudget]) {
-        const result = await budget(req);
-        if (!result.isAllowed && result.isExceeded) return reply.code(429).header('Retry-After', result.ttlInSeconds).send({ error: 'rate-limited' });
-      }
-    },
+    onRequest: charge([failureClientBudget, failureGlobalBudget]),
   }, async (req, reply) => {
     if (!ROUTES.connectFailure.req(req.body)) return reply.code(400).send({ error: 'invalid-report' });
     const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser, iceServers } = req.body;
     // Fastify's request logger is disabled. Only this allowlisted JSON reaches stdout, never request metadata.
     console.info(JSON.stringify({ event: 'connect-failure', reason, role, elapsedMs, ice, gathering, local, remote, build, browser,
       ...(iceServers !== undefined ? { iceServers } : {}) }));
+    await countOutcome('failure', reason, elapsedMs);
+    return reply.code(204).send();
+  });
+  // One success per opened link, so a client needs about one a match: 4 a minute per client address, 30 a minute in total. The
+  // 24 rooms in 30 days seen on production are far below it; a flood costs at most 30 small upserts a minute. Own keys: successes never use the failure budget.
+  const successClientBudget = app.createRateLimit({ max: 4, timeWindow: '1 minute', keyGenerator: req => `connect-successes:${clientKey(req.ip)}` });
+  const successGlobalBudget = app.createRateLimit({ max: 30, timeWindow: '1 minute', keyGenerator: () => 'connect-successes' });
+  app.post(ROUTES.connectSuccess.path, {
+    bodyLimit: 128,
+    config: { rateLimit: false },
+    onRequest: charge([successClientBudget, successGlobalBudget]),
+  }, async (req, reply) => {
+    // Only the validated path and elapsed time are read: nothing of the request reaches the store or a log.
+    if (!ROUTES.connectSuccess.req(req.body)) return reply.code(400).send({ error: 'invalid-report' });
+    await countOutcome('success', req.body.path, req.body.elapsedMs);
     return reply.code(204).send();
   });
   const visitStore = deps.visits?.store ?? memoryVisitStore();

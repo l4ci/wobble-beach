@@ -525,7 +525,24 @@ docker compose -f deploy/docker-compose.yml logs --since 1h api | grep '"event":
 
 Reports hold failure reason, role (`host`, `guest`, `quick`), duration (ms), reached ICE/gathering states, local and remote candidate types, build hash and coarse browser family. No addresses, room codes, account or device ids, or full user agent. Handshake failures leave the ICE fields empty: the already open link does not expose that history.
 
-`POST /api/connect-failures` accepts at most 1024 bytes and ten reports per minute per API instance. The global quota stores no IP or device keys. The route answers the CORS preflight and allows any origin without credentials, so cross-origin reports arrive. Invalid reports are dropped; a failed send does not change the player's view. Unreported: successful connections, match stats, player aborts, in-match reconnects. Each failed automatic quick-pairing attempt may report separately.
+`POST /api/connect-failures` accepts at most 1024 bytes and ten reports per minute per API instance. The global quota stores no IP or device keys. The route answers the CORS preflight and allows any origin without credentials, so cross-origin reports arrive. Invalid reports are dropped; a failed send does not change the player's view. Unreported: match stats, player aborts, in-match reconnects. Each failed automatic quick-pairing attempt may report separately.
+
+#### Daily connection counts (#2581)
+
+The log line goes away with each deploy. The API therefore also keeps anonymous daily counts in the table `connect_outcome_daily` (migration `054_connect_outcomes.sql`): one row per UTC day, `kind` (`failure` or `success`), `key` (the failure reason, or the path in use: `host`, `srflx`, `prflx`, `relay`), time bucket (`lt1s`, `1-3s`, `3-10s`, `10-30s`, `ge30s`) and `count`. A failure report raises its count next to the log line. A client that opens a link sends one `POST /api/connect-successes` with exactly two fields, `path` and `elapsedMs` (the time from the start of the attempt to the open link); the server stores the path and the bucket and drops the milliseconds. No row per event, no time finer than the day, no address, room code, account or device id, build, browser or user agent: the success body carries none of them and the route reads nothing else of the request. A body with another field is refused with 400.
+
+The route accepts at most 128 bytes, 4 reports per minute per client address (IPv6 per /64) and 30 per minute in total, separate from the failure budgets. A client sends one per link, so these are well above normal play; a flood stays at 30 small writes a minute. A day holds at most 18 keys times 5 buckets (90 rows). Writers delete rows older than 30 days at most once an hour. A failed or slow write never changes the answer (204) and never delays the player: the client does not wait for it. Older clients send no success report; an older API answers 404 to a newer client, which ignores it. Counts from days before the deploy are missing, and a request the budget refuses is not counted, so every number is a lower bound.
+
+Read the last 30 days (failures by reason and successes by path, per day), on the server host:
+
+```sh
+docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -c "
+  SELECT day, kind, key, sum(count) AS n FROM connect_outcome_daily
+  WHERE day >= to_char(now() AT TIME ZONE 'UTC' - interval '29 days', 'YYYY-MM-DD')
+  GROUP BY day, kind, key ORDER BY day DESC, kind, key"
+```
+
+Add `bucket` to the `SELECT` and `GROUP BY` for the time to link. The failure rate of a day is the failures divided by failures plus successes; the relay share is `relay` over all successes. No admin screen shows these yet.
 
 ## Pin images and pnpm
 

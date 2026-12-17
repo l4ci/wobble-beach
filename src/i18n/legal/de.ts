@@ -109,6 +109,8 @@ E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Ma
 
 Für Online-Partien vermittelt mein Server die Verbindung zwischen den Spielern. Die Partie selbst läuft, wenn möglich, direkt zwischen den beiden Browsern (WebRTC). Dabei erfährt das Gerät deines Gegners technisch bedingt deine IP-Adresse. Ist eine direkte Verbindung nicht möglich, läuft der Verkehr über einen Relay-Server auf meinem Server; dann sieht der Gegner nur dessen Adresse.
 
+Um zu sehen, wie oft Online-Verbindungen gelingen, speichert mein Server 30 Tage lang Tagessummen der Verbindungsergebnisse (Fehlergrund, ob die Verbindung direkt oder über ein Relay lief, und einen groben Zeitbereich). Diese Summen werden nicht zusammen mit Adresse, Konto, Gerät oder Raum gespeichert.
+
 Zu Beginn der Partie schickt dein Spiel dem Gerät deines Gegners Name, Flagge, Stufe und Aussehen deines Profils. Bist du angemeldet und spielst du mit dem Profil deines Ranglisteneintrags, schickt es auch die öffentliche ID deines Profils mit (Abschnitt 7). Damit verlinkt die Wiederholung deines Gegners deinen Namen auf dein öffentliches Profil. Das gilt auch, wenn dein Profil auf „Privat“ steht: Die öffentliche ID wird trotzdem mitgeschickt.
 
 Für gewertete Partien schickt dein Spiel dem Server das Protokoll deiner Eingaben. Der Server rechnet die Partie damit nach, um das Ergebnis zu prüfen und Betrug zu verhindern. Nach der Prüfung speichert er das Protokoll nicht. Er speichert das Ergebnis mit Prüfsumme und Prüfwerten, Konto und Profil deines Gegners, Zwischenstände der Partie, die Punkte im Spielverlauf, die getragene Ausrüstung, eingelöste Quests und die Zeitpunkte.
@@ -196,5 +198,5 @@ Eine feste Regel entscheidet ohne menschliche Prüfung im Einzelfall, ob ein gew
 
 ## 16. Änderungen
 
-Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 16. Dezember 2026.
+Ich passe diese Erklärung an, wenn sich das Spiel oder die Rechtslage ändert. Es gilt die Fassung auf dieser Seite. Stand: 17. Dezember 2026.
 `;

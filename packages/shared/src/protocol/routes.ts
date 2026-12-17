@@ -15,7 +15,7 @@ import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRanked
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
 import { isAchievementRewardsReply, isEconomyReply } from './economy';
 import { isTournamentBracket, isTournamentBracketRequest, isTournamentRegistration, isTournamentRegistrationReply } from './tournament';
-import { isConnectFailureReport } from './connect-failure';
+import { isConnectFailureReport, isConnectSuccessReport } from './connect-failure';
 import { isVisitMessage } from './visit';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
@@ -139,6 +139,8 @@ export const ROUTES = {
   /** Sets 'Show my status to friends' (#2327); off reads as offline to every friend. 204. */
   presenceSettings: { method: 'PUT', path: '/account/presence/settings', req: isPresenceSettingsWrite },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
+  /** Anonymous success report of a link that opened (#2581): path and time to link only; answers 204. A server without it answers 404, which the client ignores. */
+  connectSuccess: { method: 'POST', path: '/connect-successes', req: isConnectSuccessReport },
   /** Anonymous visit heartbeat and funnel events; answers 204. Public: not a cloud path. */
   visit: { method: 'POST', path: '/visit', req: isVisitMessage },
 } as const;
