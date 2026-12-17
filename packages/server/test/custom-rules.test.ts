@@ -50,6 +50,21 @@ describe('custom-rule fields: handshake and ticket route (#1948)', () => {
   });
 });
 
+describe('the Moon gravity of before #2492 (0.55) from a released client', () => {
+  const old = { ...BASE, gravity: 0.55 };
+  it('the handshake refuses it: a released build never reaches it, and a silent remap would split the two sides', () => {
+    expect(handshake(old)).toBeNull();
+  });
+  it('the ticket route stores it as it is, because that client simulates 0.55 and the log must verify at 0.55', () => {
+    expect(route(old)).toEqual(old);
+    expect(route({ ...BASE, gravity: 0.7 })).toEqual({ ...BASE, gravity: 0.7 });
+  });
+  it('the route still refuses every other value outside the table', () => {
+    expect(route({ ...BASE, gravity: 0.56 })).toBeNull();
+    expect(route({ ...BASE, ball: 0.55 })).toBeNull();
+  });
+});
+
 describe('custom-rule shape check (#1948)', () => {
   const finite = (n: number) => Number.isFinite(n);
   it('needs `on` and every early field, lets a late field be absent', () => {

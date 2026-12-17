@@ -39,7 +39,7 @@ describe('tournament bracket shapes', () => {
   });
 
   it('1586 a ticket request carries a weekly event for bot and online only, with exactly its four keys', () => {
-    const e = eventForWeek('2026-01-05')!, ev = { kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId };
+    const e = eventForWeek('2026-01-05')!, ev = { kind: 'event', catalogVersion: 2, weekId: e.weekId, eventId: e.eventId };
     const bot = ticketRequest('bot'), online = { ...bot, mode: 'online', rules: { ...bot.rules, mode: 'online' } };
     expect(isMatchTicketRequest({ ...bot, event: ev })).toBe(true);
     expect(isMatchTicketRequest({ ...online, event: ev })).toBe(true);

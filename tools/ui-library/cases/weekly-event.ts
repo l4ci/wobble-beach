@@ -37,7 +37,7 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
       while (weeklyEventAt(clock).rules.gravity !== 1 && weeklyEventAt(clock).rules.ball !== 1 || weeklyEventAt(clock).rules.speed !== 1) clock += 604800000;
     }
     if (state === 'compound') {
-      while (Object.values(weeklyEventAt(clock).rules).filter(v => typeof v === 'number' && [0.55, 1.4, 0.7, 1.6, 0.75].includes(v)).length < 2) clock += 604800000;
+      while (Object.values(weeklyEventAt(clock).rules).filter(v => typeof v === 'number' && [1.4, 0.7, 1.6, 0.75].includes(v)).length < 2) clock += 604800000;
     }
     if (state === 'boundary') clock = weeklyEventAt(clock).endsAt - 60000;
     model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock,

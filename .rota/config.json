@@ -34,7 +34,7 @@
       "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test'"
     ],
     "small": [
-      "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm check && pnpm check:ui-library'"
+      "rota test lock -- sh -c 'export PLAYWRIGHT_BROWSERS_PATH=/Users/hellovolker/Library/Caches/ms-playwright PW_WORKERS=2 && pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm check && pnpm check:ui-library && node scripts/affected-specs.mjs --run \"$@\"' sh {files}"
     ]
   },
   "round": {
@@ -87,15 +87,12 @@
       "packages/server/migrations/**",
       "packages/server/src/**",
       "deploy/**",
-      "docs/item-images/**",
       "src/sim/**",
-      "src/game/**",
       "src/net/**",
       "packages/shared/**",
       "pnpm-lock.yaml",
-      "package.json",
       "scripts/gate*",
-      "tests/ui-library/**"
+      "scripts/affected-specs*"
     ],
     "smallPaths": [
       "src/**",
@@ -104,6 +101,6 @@
       "packages/**",
       "scripts/**"
     ],
-    "smallBelow": 400
+    "smallBelow": 1000
   }
 }

@@ -106,7 +106,7 @@ export function questClaimable(q: QuestInstance, now: number): boolean {
 
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],
-  ['gravity', 0.55],
+  ['gravity', 0.7],
   ['ball', 0.7],
   ['ball', 1.6],
   ['speed', 1.5],

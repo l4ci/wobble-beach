@@ -87,6 +87,18 @@ describe('questEligible', () => {
     expect(questEligible(jupiter, inMode('tournament', { on: true, points: 15, gravity: 1.4 }))).toBe(true);   // #1667: as in 2 Players
   });
 
+  it('a Moon quest counts at 0.55 and at 0.7 alike, in both directions, and never at another gravity (#2492)', () => {
+    for (const named of [0.55, 0.7]) {
+      const moon = q('D14', { rule: 'gravity', value: named });
+      for (const played of [0.55, 0.7]) expect(questEligible(moon, inMode('2p', { on: true, points: 15, gravity: played })), `${named} named, ${played} played`).toBe(true);
+      expect(questEligible(moon, inMode('2p', { on: true, points: 15, gravity: 1.4 }))).toBe(false);
+      expect(questEligible(moon, inMode('2p', { on: true, points: 15 }))).toBe(false);
+      expect(questEligible(moon, inMode('2p', { points: 15, gravity: 0.7 }))).toBe(false);
+    }
+    // A gravity quest of Jupiter never takes the Moon value.
+    expect(questEligible(q('D13', { rule: 'gravity', value: 1.4 }), inMode('2p', { on: true, points: 15, gravity: 0.55 }))).toBe(false);
+  });
+
   it('the visit quest counts in no game, and an unknown type never counts', () => {
     expect(questEligible(q('W01'), inMode('bot'))).toBe(false);
     expect(questEligible(q('X99' as QuestInstance['typeId']), inMode('bot'))).toBe(false);
@@ -103,8 +115,8 @@ describe('questEligible', () => {
 
 describe('a Custom tournament match counts as a Custom local match (#1667)', () => {
   it.each([10, 21])('every quest row gives the tournament the answer of 2 Players at %i points', points => {
-    const params = { color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1, rule: 'gravity' as const, value: 0.55 };
-    const at = (mode: '2p' | 'tournament'): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, on: true, points, gravity: 0.55 } } });
+    const params = { color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1, rule: 'gravity' as const, value: 0.7 };
+    const at = (mode: '2p' | 'tournament'): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, on: true, points, gravity: 0.7 } } });
     for (const def of QUEST_CATALOGUE) {
       const q: QuestInstance = { id: 'q', typeId: def.id, slot: def.slot, target: 99, gold: def.gold, progress: 0, distinct: [], params };
       expect(questEligible(q, at('tournament')), def.id).toBe(questEligible(q, at('2p')));

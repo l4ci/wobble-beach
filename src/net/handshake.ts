@@ -78,7 +78,7 @@ function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: Han
     if (!isEventPlaylist(msg.playlist)) return { ok: false, reason: 'invalid' };
     const event = eventForWeek(msg.playlist.weekId);
     if (!event || !sameRules(rules, eventRuleInputs(event, 'online'))) return { ok: false, reason: 'invalid' };
-    playlist = { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId };
+    playlist = { kind: 'event', catalogVersion: event.catalogVersion, weekId: event.weekId, eventId: event.eventId };
   }
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
   if (msg.ticket !== undefined && !(typeof msg.ticket === 'string' && TICKET_ID.test(msg.ticket))) return { ok: false, reason: 'invalid' };

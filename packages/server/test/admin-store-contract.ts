@@ -61,7 +61,7 @@ export async function seedBotMatches(f:Harness):Promise<AdminBotDay[]> {
  await settle({id:'wall-loss',at:NOW-DAY+1000,winner:1,level:2,personality:['classic','wall']});
  await settle({id:'no-personality',at:NOW,winner:1,level:0});
  await settle({id:'career',at:NOW-1,winner:0,level:1,personality:['classic','lobber'],extra:{career:'sunny'}});
- await settle({id:'event',at:start,winner:0,level:1,personality:['classic','smasher'],extra:{event:{kind:'event',catalogVersion:1,weekId:'2026-W40',eventId:'moon'}}});
+ await settle({id:'event',at:start,winner:0,level:1,personality:['classic','smasher'],extra:{event:{kind:'event',catalogVersion:2,weekId:'2026-W40',eventId:'moon'}}});
  // Not counted: outside the series, another mode, rejected, void and open tickets.
  await settle({id:'before',at:start-1,winner:0,personality:['classic','wall']});
  await settle({id:'future',at:NOW+1,winner:0,personality:['classic','wall']});

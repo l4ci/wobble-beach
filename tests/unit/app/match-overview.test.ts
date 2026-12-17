@@ -60,8 +60,8 @@ it('exposes the effective custom rules only while custom applies', () => {
   expect(matchOverview(app).customRules).toEqual(s.custom);
   s.custom = { ...s.custom, on: false };
   expect(matchOverview(app).customRules).toBeNull();
-  s.mode = 'online'; s.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...s.custom, on: true, gravity: 0.55 } };
-  expect(matchOverview(app).customRules?.gravity).toBe(0.55);
+  s.mode = 'online'; s.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...s.custom, on: true, gravity: 0.7 } };
+  expect(matchOverview(app).customRules?.gravity).toBe(0.7);
 });
 
 it.each([0, 1, 2])('shows event difficulty %i independently of the ordinary preference', level => {

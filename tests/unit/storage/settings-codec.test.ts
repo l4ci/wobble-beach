@@ -120,9 +120,14 @@ describe('decodeSettings', () => {
       custom: { ...D.custom, on: false, gravity: 1, speed: 1.5, deuce: false, time: 90 },
     });
   });
+  it('reads a saved Moon gravity of 0.55 (before #2492) as 0.7 and keeps the other rules', () => {
+    expect(dec({ custom: { on: true, gravity: 0.55, ball: 1.6, points: 21 } }).custom).toEqual({ ...D.custom, on: true, gravity: 0.7, ball: 1.6, points: 21 });
+    // Only the retired Moon value maps: 0.55 in another field and other gravities stay invalid.
+    expect(dec({ custom: { ball: 0.55, gravity: 0.56 } }).custom).toEqual(D.custom);
+  });
   it('round-trips a valid Custom draft with every rule changed', () => {
     const settings = { ...D, custom: {
-      on: true, speed: 0.75, sets: 5, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99,
+      on: true, speed: 0.75, sets: 5, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 99,
       net: 0.7, bounce: 0.8, blob: 0.75, golden: true, time: 120, catchup: true, speedup: true, jump: 1.25,
     } };
     expect(decodeSettings(encodeSettings(settings), D)).toEqual(settings);

@@ -278,7 +278,7 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
   contractSuite(`1586 ${name} event quest contract`, () => {
     /** Wednesday 2026-11-25 12:00 UTC (13:00 in Berlin): the event of the week of 2026-11-23 runs until Monday 00:00 UTC. */
     const WED = Date.UTC(2026, 10, 25, 12), EVENT = weeklyEventAt(WED);
-    const playlist = { kind: 'event' as const, catalogVersion: 1 as const, weekId: EVENT.weekId, eventId: EVENT.eventId };
+    const playlist = { kind: 'event' as const, catalogVersion: 2 as const, weekId: EVENT.weekId, eventId: EVENT.eventId };
     const eventTicket = (id: string, pid: string, event: typeof playlist | null = playlist): NewTicket =>
       ({ ...ticket(id, 'bot', pid, WED), rules: { mode: 'bot', custom: { ...EVENT.rules }, turbo: false, setsMode: 1, level: 0 }, event } as NewTicket);
     const claim = (f: Harness, pid: string, questId: string, requestId: string, at: number) => f.store.quests.claim(f.proof, f.device, { profileId: pid, questId, requestId, at });
