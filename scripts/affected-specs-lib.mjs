@@ -40,11 +40,22 @@ const isSpec = p => /^tests\/(visual|engines|ui-library|accounts)\/(?:.+\/)?[^/]
 export const suiteOf = p => SUITES.find(s => p.startsWith(`${SUITE_DIRS[s]}/`)) ?? null;
 export const isSpecFile = isSpec;
 
-/** A changed file whose diff can name something a spec reads: shipped source, styles, templates. Not tests, refs, locks, docs. */
+/**
+ * A changed file whose diff can name something a spec reads: what the browser or the server ships (source, styles,
+ * templates, the wire contract, the catalogue). Not tests, refs, locks, docs, and not tool scripts, config or `.rota/`:
+ * no spec observes those, so their words ("accounts", "utf8", ".css") only select specs by chance.
+ *   src/                    the game, its styles and the i18n catalogues
+ *   packages/shared/src/    wire contract and shared text, bundled into the client and the server
+ *   packages/server/src/    what the account specs drive
+ *   tools/ui-library/       the catalogue the ui-library specs open
+ *   index.html, public/     the shell page and static pages (404, privacy, imprint)
+ * build/ is left out: it generates files at build time, no spec reads its source text.
+ */
 export function isTokenSource(path) {
   if (/^tests\//.test(path) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(path)) return false;
   if (/(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$/.test(path) || /\.lock$/.test(path)) return false;
-  if (/\.md$/.test(path) || /^\.rota\//.test(path) || /^legacy\//.test(path)) return false;
+  if (/\.md$/.test(path)) return false;
+  if (!/^(src\/|packages\/shared\/src\/|packages\/server\/src\/|tools\/ui-library\/|public\/|index\.html$)/.test(path)) return false;
   return /\.(ts|tsx|js|mjs|css|html|json)$/.test(path);
 }
 
@@ -106,7 +117,10 @@ export function lineTokens(text, css = false) {
 export function tokensOf(diffText) {
   const tokens = new Set();
   for (const { file, text } of changedLines(diffText)) {
-    for (const t of lineTokens(text, file.endsWith('.css'))) if (t.length >= MIN_TOKEN_LENGTH) tokens.add(t);
+    for (const t of lineTokens(text, file.endsWith('.css'))) {
+      // A bare file extension (`.css`) or a path (`./x`, `../y/z`) names no UI.
+      if (t.length >= MIN_TOKEN_LENGTH && !/^\.[\w-]+$/.test(t) && !/^\.{0,2}\/[\w./-]*$/.test(t)) tokens.add(t);
+    }
   }
   return [...tokens];
 }

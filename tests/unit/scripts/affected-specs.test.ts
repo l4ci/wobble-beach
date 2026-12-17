@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMON_TOKEN_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, lineTokens, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
+import { COMMON_TOKEN_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, isTokenSource, lineTokens, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
 
 type Spec = { path: string; text: string };
 const spec = (path: string, text = ''): Spec => ({ path, text });
@@ -74,6 +74,31 @@ describe('rule c: tokens of the diff', () => {
 
   it('selects nothing for an empty diff and an empty change', () => {
     expect(selectSpecs({ changed: [], diff: '', specs: [spec('tests/visual/a.spec.ts', 'anything-here')] })).toEqual({ selected: [], dropped: 0 });
+  });
+});
+
+describe('rule c: only files a spec can observe give tokens', () => {
+  const specs = [spec('tests/accounts/accounts.spec.ts', "await page.goto('/accounts'); expect(HEAD).toBe('HEAD');"), spec('tests/visual/home.spec.ts', "await page.click('#btn-quick-play');")];
+
+  it('selects nothing by token for a tool script and a config file', () => {
+    const diff = diffOf('scripts/foo.mjs', "+const accounts = run('git', ['HEAD']);", "+const css = '.css';") + diffOf('.rota/config.json', '+  "accounts": "HEAD"');
+    const r = selectSpecs({ changed: ['scripts/foo.mjs', '.rota/config.json'], diff, specs });
+    expect(tokensOf(diff)).toEqual([]);
+    expect(paths(r)).toEqual([]);
+  });
+
+  it('still selects by token for a source file', () => {
+    const diff = diffOf('src/ui/x.ts', '-  <button id="btn-quick-play">Play</button>');
+    expect(paths(selectSpecs({ changed: ['src/ui/x.ts'], diff, specs }))).toEqual(['tests/visual/home.spec.ts']);
+  });
+
+  it('accepts shipped directories and refuses tool directories', () => {
+    for (const p of ['src/a.ts', 'src/styles/a.css', 'packages/shared/src/a.ts', 'packages/server/src/a.ts', 'tools/ui-library/a.ts', 'index.html', 'public/404.html']) expect(isTokenSource(p), p).toBe(true);
+    for (const p of ['scripts/a.mjs', '.rota/config.json', 'package.json', 'build/seo-files.ts', 'packages/server/test/a.ts', 'deploy/a.json', 'docs/a.md']) expect(isTokenSource(p), p).toBe(false);
+  });
+
+  it('drops a bare file extension and a path as token', () => {
+    expect(tokensOf(diffOf('src/a.ts', "+import_('./helpers/menu-list');", "+const ext = '.css'; const dir = '../x/y';"))).toEqual([]);
   });
 });
 
