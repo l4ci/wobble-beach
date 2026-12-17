@@ -21,7 +21,7 @@ import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectCommon, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
-import { sendConnectFailureReport, type ConnectAttempt } from './online/connect-report';
+import { sendConnectFailureReport, reportOpenLink, type ConnectAttempt } from './online/connect-report';
 import { failureOf, failureVerdict, type FailureVerdict } from './online/failure-verdict';
 import { createAttempts, type Attempt } from './online/attempt';
 import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
@@ -432,6 +432,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Call only while `g` is current. */
   function begin(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+    // The attempt's own report state is set only for a first link; a rematch over the same link has none and reports nothing.
+    const linkedAfterMs = g.run(r => r.report && !r.report.finished ? d.now() - r.report.started : null);
     g.run(r => {
       r.event.clear();
       r.report = null;
@@ -440,6 +442,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       r.inbox?.clear();
     });
     match.conn.apply({ type: 'rematchAsked', asked: false });
+    if (linkedAfterMs != null) reportOpenLink(l, linkedAfterMs, d.signalUrl); // never awaited: the start below does not wait for it
     stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
     g.run(r => { r.pinned = l.remoteFingerprint; });

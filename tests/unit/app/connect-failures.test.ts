@@ -207,9 +207,11 @@ describe('anonymous failure reporting', () => {
       rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
       cosmetics: { name: 'Private name', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
     await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
-    expect(t.app.session.online.phase).toBe('playing'); expect(fetch).not.toHaveBeenCalled();
+    // The one call is the anonymous success report of the link (connect-success.test.ts); no failure report goes out.
+    const reportUrls = () => vi.mocked(fetch).mock.calls.map(c => String(c[0]));
+    expect(t.app.session.online.phase).toBe('playing'); expect(reportUrls()).toEqual(['https://beach.test/api/connect-successes']);
     drop(); t.reject(new ConnectError('ice-failed')); await flush();
-    expect(t.app.session.online.phase).toBe('reconnecting'); expect(fetch).not.toHaveBeenCalled();
+    expect(t.app.session.online.phase).toBe('reconnecting'); expect(reportUrls()).toEqual(['https://beach.test/api/connect-successes']);
     t.svc.leave();
   });
 
