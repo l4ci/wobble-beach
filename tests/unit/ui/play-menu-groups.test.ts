@@ -74,3 +74,20 @@ describe('play menu groups (#1439)', () => {
     expect([text?.className, text?.getAttribute('data-i18n')]).toEqual(['x-label', 'menu.back']);
   });
 });
+
+describe('the Play menu reads the place when it is shown (#2588 AC-9)', () => {
+  it('asks the leaderboard service once per show of the Play menu, never for another screen', () => {
+    const screen = playScreen(SIGNED_IN);
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(1);   // mounted and shown
+    screen.router.show('m-online-status');
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(1);
+    screen.router.show('m-sub');
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(2);
+  });
+  it('a reply that arrives while the menu shows renders the place on the Ranked tile', () => {
+    const screen = playScreen(SIGNED_IN);
+    expect(screen.$('oc-ranked-place').hidden).toBe(true);
+    screen.setBoard({ state: 'listed', row: { rank: 7, name: 'Me', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } });
+    expect(screen.$('oc-ranked-place').hidden).toBe(false);
+  });
+});

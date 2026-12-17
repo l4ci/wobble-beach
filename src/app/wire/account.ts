@@ -150,7 +150,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   h.core.boardHook.run = () => { void board.sync(); };
   const publicProfiles: PublicProfilesUi = { read: id => readPublicProfile(api, id) };
   const leaderboard = createLeaderboard({
-    api,
+    api, now: () => Date.now(), online: () => navigator.onLine !== false,
     country: () => S.profile?.country ?? 'XX',
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
@@ -269,7 +269,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // A sign-in without a reload (same scope) publishes here; sync() stays off until the collection is the account's.
     board: who => { board.connect(who); void board.sync(); },
     // An identity change while the leaderboard is open reads it again for the new account (or shows the sign-in hint).
-    leaderboard: who => { leaderboard.connect(who); if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh(); },
+    leaderboard: who => {
+      leaderboard.connect(who);
+      if (!h.profileScreens.leaderboardScreen.el.hidden) void leaderboard.refresh();
+      if (!h.menuScreens.modeSelect.el.hidden) leaderboard.refreshPlace();   // an identity that settles while the Play menu shows
+    },
     friends: () => { friends.connect(); presence.reset(); },
     challenges: h.resetChallenges,
     economy: economyConsumer,

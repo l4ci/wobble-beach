@@ -62,7 +62,7 @@ export interface ModeSelectHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
   weeklyEvent?: WeeklyEventPorts;
-  router: Pick<ScreenRouter, 'show' | 'visible'>;
+  router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
@@ -184,6 +184,8 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   doc?.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
   });
+  // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
+  ctx.router.onShown(id => { if (id === 'm-sub') ctx.cloud?.leaderboard.refreshPlace(); });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
 }
