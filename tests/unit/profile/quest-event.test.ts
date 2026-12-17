@@ -144,11 +144,10 @@ describe('W15 in the quest codec (#1586)', () => {
     const v1 = board(pid, { event: null });
     expect(parseQuestState(JSON.parse(JSON.stringify(v1)))).toEqual(v1);
   });
-  it('rejects W15 on a version-1 board, a version-2 daily board, a wrong event and two W15 rows', () => {
+  it('rejects W15 on a version-1 board, a version-2 daily board, a wrong event week and two W15 rows', () => {
     const tamper: ((s: QuestState) => void)[] = [
       s => { s.weekly.catalogueVersion = 1; },
       s => { (s.daily as { catalogueVersion: number }).catalogueVersion = 2; },
-      s => { w15(s)!.params.eventId = 'moon-huge' === EVENT.eventId ? 'jupiter' : 'moon-huge'; },
       s => { w15(s)!.params.eventWeek = '2026-12-07'; w15(s)!.params.eventId = eventForWeek('2026-12-07')!.eventId; },
       s => { w15(s)!.params = {}; },
       s => { const q = w15(s)!, other = s.weekly.quests.find(x => x.slot !== q.slot && ['U', 'V'].includes(x.slot))!; Object.assign(other, { ...q, id: other.id, slot: other.slot }); },

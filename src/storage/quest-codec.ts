@@ -12,14 +12,14 @@ function date(v: unknown): number | null {
   const day = civilDay(y, m, d);
   return y >= 1 && dayKey(day) === v ? day : null;
 }
-function params(q: Record<string, unknown>, key: string): boolean {
+function params(q: Record<string, unknown>, key: string, anyEvent: boolean): boolean {
   if (!record(q.params)) return false;
   const p = q.params, id = q.typeId;
   const one = (key: string) => Object.keys(p).length === 1 && text(p[key]);
   // W15 (#1586): exactly the scheduled event of one UTC week that can overlap this local week.
   if (id === 'W15') {
     return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && typeof p.eventId === 'string'
-      && eventForWeek(p.eventWeek)?.eventId === p.eventId && eventFitsWeek(p.eventWeek, key);
+      && (anyEvent ? eventForWeek(p.eventWeek) !== null : eventForWeek(p.eventWeek)?.eventId === p.eventId) && eventFitsWeek(p.eventWeek, key);
   }
   if (id === 'D04') return Object.keys(p).length === 1 && integer(p.botLevel) && p.botLevel <= 2;
   if (id === 'D05') return one('color');
@@ -39,7 +39,7 @@ function params(q: Record<string, unknown>, key: string): boolean {
  * smallest old gold 30, so gold is at least 4 and a target at least 1 for every count.
  */
 const SCALED_WEEKLY_GOLD = { R: 30, V: 50 } as const;
-function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: QuestSlot, profile: { id?: string }, version: number, scaled?: number): raw is QuestInstance {
+function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: QuestSlot, profile: { id?: string }, version: number, scaled?: number, anyEvent = false): raw is QuestInstance {
   if (!record(raw) || typeof raw.typeId !== 'string' || !text(raw.id) || raw.slot !== slot) return false;
   const def = questDefinition(raw.typeId as QuestTypeId);
   if (!def || def.slot !== questTier(slot) || !raw.typeId.startsWith(kind === 'daily' ? 'D' : 'W')) return false;
@@ -50,7 +50,7 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: Qu
   const owner = raw.id.slice(0, -suffix.length);
   if (!owner || (profile.id !== undefined && profile.id !== owner)) return false;
   profile.id = owner;
-  if (!integer(raw.target) || !integer(raw.progress) || !integer(raw.gold) || raw.target === 0 || raw.progress > raw.target || !params(raw, key)) return false;
+  if (!integer(raw.target) || !integer(raw.progress) || !integer(raw.gold) || raw.target === 0 || raw.progress > raw.target || !params(raw, key, anyEvent)) return false;
   if (raw.goalUpdated !== undefined && raw.goalUpdated !== true) return false;
   if (raw.goalUpdated && !['D08', 'W04'].includes(raw.typeId)) return false;
   if (kind === 'daily') {
@@ -100,7 +100,7 @@ function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, u
  * Every slot holds exactly one row that passes `instance`; `scaled` selects the old scaled weekly rules.
  * A weekly set has the five slots, or the two slots of a week assigned before #1352 (also the scaled shape).
  */
-function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestPeriod['kind'], profile: { id?: string }, scaled?: number): boolean {
+function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestPeriod['kind'], profile: { id?: string }, scaled?: number, anyEvent = false): boolean {
   const layouts = kind === 'daily' ? [DAILY_SLOTS] : scaled === undefined ? [WEEKLY_SLOTS, LEGACY_WEEKLY_SLOTS] : [LEGACY_WEEKLY_SLOTS];
   const slots = layouts.find(l => l.length === raw.quests.length);
   const version = raw.catalogueVersion as number;
@@ -108,12 +108,18 @@ function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestP
   if (raw.quests.filter(q => record(q) && q.typeId === 'W15').length > 1) return false;
   return !!slots && slots.every(slot => {
     const matches = raw.quests.filter(q => record(q) && q.slot === slot);
-    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, version, scaled);
+    return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, version, scaled, anyEvent);
   });
 }
 const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod => frame(raw, kind) && rows(raw, kind, profile);
 /** True when both weekly rows follow the old scaled formula for one shared count of days left. */
 const scaledWeek = (raw: unknown, profile: { id?: string }): boolean => frame(raw, 'weekly') && [1, 2, 3, 4, 5, 6, 7].some(r => rows(raw, 'weekly', profile, r));
+/**
+ * A weekly set that is valid except that its W15 names another mode than the schedule gives for its event week (#2441): a tab
+ * that still runs the schedule before the switch drew it. The week is old data, not a broken save.
+ */
+const staleEventWeek = (raw: unknown, profile: { id?: string }): raw is QuestPeriod => frame(raw, 'weekly') && rows(raw, 'weekly', profile, undefined, true);
+const claimedIn = (p: QuestPeriod): boolean => p.quests.some(q => q.receipt !== undefined);
 /**
  * A rule quest (D13 to D18, W09 to W14) stored before #2492 can name a choice the rules no longer offer (Moon gravity 0.55);
  * it reads as the choice that replaced it (0.7). Copies only the periods and quests that change; progress and receipts stay.
@@ -140,6 +146,8 @@ function readRetiredChoices(raw: Record<string, unknown>): Record<string, unknow
  * must not reject a whole save. The stored Monday key stays and the quest list is emptied, so the next
  * activation draws a fresh full week for that same week and the key never moves backward. Any other invalid
  * weekly set rejects the save as before. An empty weekly list is accepted so the returned state re-parses.
+ * A weekly set whose W15 names the mode of an outdated schedule (`staleEventWeek`, #2441) is dropped the same way, unless one of its
+ * quests is already claimed: a claim is never discarded, so such a set reads as it is (its W15 can no longer progress).
  */
 export function parseQuestState(stored: unknown): QuestState | null {
   if (!record(stored)) return null;
@@ -150,8 +158,9 @@ export function parseQuestState(stored: unknown): QuestState | null {
   if (!period(raw.daily, 'daily', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;
   const weekly = raw.weekly, valid = period(weekly, 'weekly', profile);
   const empty = !valid && frame(weekly, 'weekly') && weekly.quests.length === 0;
-  const dropped = !valid && !empty && scaledWeek(weekly, profile);
-  if (!valid && !empty && !dropped) return null;
+  const stale = !valid && !empty && staleEventWeek(weekly, profile);
+  const dropped = !valid && !empty && (scaledWeek(weekly, profile) || (stale && !claimedIn(weekly as QuestPeriod)));
+  if (!valid && !empty && !dropped && !stale) return null;
   const weeklyKey = (weekly as QuestPeriod).key;
   const today = date(raw.daily.key)!, monday = date(weeklyKey)!;
   if (today < monday || today > monday + 6) return null;
@@ -159,8 +168,10 @@ export function parseQuestState(stored: unknown): QuestState | null {
   const keep: unknown[] = [];
   for (const old of raw.archived) {
     if (!record(old) || (old.kind !== 'daily' && old.kind !== 'weekly') || kinds.has(old.kind)) return null;
-    const valid = period(old, old.kind, profile), scaledOld = !valid && old.kind === 'weekly' && scaledWeek(old, profile);
-    if (!valid && !scaledOld) return null;
+    const valid = period(old, old.kind, profile);
+    const staleOld = !valid && old.kind === 'weekly' && staleEventWeek(old, profile);
+    const scaledOld = !valid && old.kind === 'weekly' && (scaledWeek(old, profile) || (staleOld && !claimedIn(old as unknown as QuestPeriod)));
+    if (!valid && !scaledOld && !staleOld) return null;
     kinds.add(old.kind);
     if ((old.key as string) >= (old.kind === 'daily' ? raw.daily.key : weeklyKey)) return null;
     if (!scaledOld) keep.push(old);
