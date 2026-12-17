@@ -100,6 +100,16 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   relay?.start();
   const credentials = createTurnCredentials(turn, now, onTurnRefused, relay && (() => relay.read()));
   const rooms = new Map<string, Room>();
+  /** Codes of challenge rooms by account, so the reservation check reads two short lists, not every room. A listed code may be stale; `hasChallengeReservation` re-checks the room. */
+  const challengeCodes = new Map<string, Set<string>>();
+  /** Removes `code` from the rooms and from the challenge index. */
+  function dropRoom(code: string, room: Room): void {
+    rooms.delete(code);
+    for (const account of room.challenge?.accounts ?? []) {
+      const codes = challengeCodes.get(account);
+      if (codes?.delete(code) && codes.size === 0) challengeCodes.delete(account);
+    }
+  }
   const roomOf = new Map<Member, string>();
   /** Build/playlist key -> code of its one room waiting for a partner. */
   const queue = new Map<string, string>();
@@ -158,7 +168,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
 
   const self: Rooms = {
     hasChallengeReservation(account) {
-      return [...rooms.values()].some(room => room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length > 0 && room.challenge.accounts.includes(account));
+      for (const code of challengeCodes.get(account) ?? []) {
+        const room = rooms.get(code);
+        if (room?.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length > 0 && room.challenge.accounts.includes(account)) return true;
+      }
+      return false;
     },
     reserveChallenge(accounts) {
       self.sweep();
@@ -167,6 +181,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (!code) return { error: 'bad-request' };
       const hostSeat = challengeToken(), guestSeat = challengeToken();
       rooms.set(code, { host: null, guest: null, lastActivity: now(), seats: { host: challengeToken(), guest: challengeToken() }, challenge: { accounts: [...accounts], until: now() + CHALLENGE_RESERVATION_MS, initial: { host: hostSeat, guest: guestSeat } } });
+      for (const account of accounts) challengeCodes.set(account, (challengeCodes.get(account) ?? new Set()).add(code));
       return { code, hostSeat, guestSeat };
     },
     create(member, card, turnUser, playlist) {
@@ -299,7 +314,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       room[role] = null;
       room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
-      if (!left && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); rooms.delete(code); return; }
+      if (!left && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); dropRoom(code, room); return; }
       room.lastActivity = now();
       room.reserved = keepSeat && (room.match !== false || (room.playlist && room.paired)) ? { role, until: now() + reserveMs } : undefined;
       left?.send({ t: 'peer-left' });
@@ -321,7 +336,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         const members = [room.host, room.guest].filter((m): m is Member => m !== null);
         if (eventExpired) eventExpiredMembers.push(...members);
         delist(code, room);
-        rooms.delete(code);
+        dropRoom(code, room);
         for (const m of members) roomOf.delete(m);
         expired.push(...members);
       }

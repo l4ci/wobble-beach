@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_DEFAULT, encodeChallengeRules, type ChallengeClientMsg, type ChallengeServerMsg, type PresenceServerMsg } from '@wobble/shared';
+import { CUSTOM_DEFAULT, PRESENCE_MAX_BYTES, encodeChallengeRules, parsePresenceServerMsg, type ChallengeClientMsg, type ChallengeServerMsg, type PresenceServerMsg } from '@wobble/shared';
 import { createPresence, type PresenceConnection } from '../src/presence';
 import { createRooms, type Member } from '../src/rooms';
 
@@ -37,6 +37,21 @@ describe('friend challenges', () => {
     expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(2);
   });
 
+  it("tells the sender, not the friend, is blocked when the sender's own unclaimed room holds the pair", () => {
+    const w = setup(); w.send();
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    // The guest never joins. a asks a third friend: a's own room blocks it, so the reason must not read as c being busy.
+    w.send('a', 'c');
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
+    // c asking a or b is still a busy friend.
+    w.send('c', 'a'); w.send('c', 'b');
+    expect(w.messages('c')).toEqual([{ t: 'challenge-error', reason: 'busy' }, { t: 'challenge-error', reason: 'busy' }]);
+    // Same wire shape as before, so it fits the 256 byte cap and an old client parses it.
+    const wire = JSON.stringify(w.messages('a').at(-1));
+    expect(wire.length).toBeLessThanOrEqual(PRESENCE_MAX_BYTES);
+    expect(parsePresenceServerMsg(wire)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
+  });
+
   it('does not let match reports cycle an unclaimed reservation for either account', () => {
     const w = setup(); w.send();
     w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
@@ -45,7 +60,7 @@ describe('friend challenges', () => {
       w.presence.report(id, w.tabs[id]!, 'online');
     }
     w.send();
-    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
     w.send('c', 'b');
     expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
     expect(w.rooms.size).toBe(1);
@@ -104,7 +119,7 @@ describe('friend challenges', () => {
     const w = setup(); w.send(); w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
     for (const id of ['a', 'b']) { w.presence.report(id, w.tabs[id]!, 'match'); w.presence.report(id, w.tabs[id]!, 'online'); }
     w.at(59_999); w.send();
-    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
     w.at(60_000); w.send();
     expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
   });
