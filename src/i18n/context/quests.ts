@@ -36,6 +36,7 @@ export const ctxQuests = {
   'quests.help.customName': 'List entry naming the game mode "Custom rules" (the freely adjustable rule set). Must match the settings label for custom rules. Keep under 20 characters.',
   'quests.help.customMin': 'Help note: with custom rules, the game counts only when a set is played to at least 15 points. Keep under 70 characters.',
   'quests.help.customMild': 'Help note for quests that count with mild custom rules only (#1946): lists the allowed changes by their settings labels (menu.setup.sets, points from 15, menu.setup.speed.2, high menu.setup.net, menu.setup.catchup, menu.setup.speedup, menu.setup.jump.moon). Keep under 150 characters.',
+  'quests.help.customAny': 'Help note for the two points quests: matches with custom rules count too, whatever the custom settings are (#2587). Use the same name for custom rules as quests.help.customName. Keep under 70 characters.',
   'quests.help.customReq': 'Help note: quest counts only with custom rules. {modifier} is a quests.modifier.* phrase; at least 15 points per set. Keep under 90 characters plus modifier.',
   'quests.help.D01': HELP + ' Quest: finish one game normally (not abandoned).',
   'quests.help.points': HELP + ' Quest: score {n} points; {n} is a number. Only normally finished games count (not quit or aborted). Point means a rally point, not a match.',

@@ -10,7 +10,8 @@ export interface QuestDefinition {
   gold: number;
   family: 'ordinary' | 'custom';
   metric: 'matches' | 'points' | 'touches' | 'wins' | 'sets' | 'smashes' | 'dates' | 'colors' | 'levels';
-  restriction: 'standard' | 'guarded' | 'custom' | 'visit' | 'event';
+  /** `anyCustom`: counts each Custom match whatever its values (#2587); `standard` counts Custom rules only when they are mild (#1946). */
+  restriction: 'standard' | 'anyCustom' | 'guarded' | 'custom' | 'visit' | 'event';
   /** The first catalogue version that holds the type; a board of an older version never holds it. */
   since: 1 | 2;
 }
@@ -35,7 +36,7 @@ const definition = (
 
 export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('D01', 'A', [1], 'matches', 'standard'),
-  definition('D02', 'A', [10, 15, 20], 'points', 'standard'),
+  definition('D02', 'A', [10, 15, 20], 'points', 'anyCustom'),
   definition('D03', 'A', [20, 30, 40], 'touches', 'standard'),
   definition('D04', 'A', [1], 'matches', 'guarded'),
   definition('D05', 'B', [1, 2], 'matches', 'guarded'),
@@ -53,7 +54,7 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('W04', 'R', [4, 5, 6], 'matches', 'guarded'),
   definition('W05', 'V', [10, 11, 12, 13, 14, 15], 'matches', 'standard'),
   definition('W06', 'V', [5, 6, 7, 8], 'wins', 'standard'),
-  definition('W07', 'V', [150, 175, 200, 225], 'points', 'standard'),
+  definition('W07', 'V', [150, 175, 200, 225], 'points', 'anyCustom'),
   definition('W08', 'V', [8, 9, 10, 11, 12], 'sets', 'standard'),
   ...[9, 10, 11, 12, 13, 14].map(n => definition(`W${n.toString().padStart(2, '0')}`, 'R', [4, 5, 6], 'matches', 'custom')),
   // #1586: three normally ended matches of the event the board names, against a bot (any level) or online; a win is not needed.

@@ -119,6 +119,31 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
   return { state: await f.store.quests.state(f.proof.accountId, pid), receipts: paid.map(e => e.ticketId).sort(), gold: paid.reduce((g, e) => g + e.gold, 0) };
 }
 
+/** #2587: Custom matches that each hold a non-mild value (no other quest counts them): the points quests count them on both sides alike. */
+const CUSTOM_MATRIX: Step[] = [
+  ['bot', { ...CUSTOM_OFF, on: true, gravity: 1.4 }], ['bot', { ...CUSTOM_OFF, on: true, gravity: 0.55 }], ['bot', { ...CUSTOM_OFF, on: true, points: 5, sets: 3 }],
+  ['online', { ...CUSTOM_OFF, on: true, gravity: 0.7, speed: 1.5, net: 0.7, jump: 1.6, catchup: true }], ['bot', { ...CUSTOM_OFF, on: true, points: 21, speed: 1.25, gravity: 1.4 }],
+  ['bot', { ...CUSTOM_OFF, on: true, bounce: 1.5, blob: 1.2, golden: true, deuce: false }],
+].map(([mode, custom], n) => ({ kind: 'match', at: MONDAY + (10 + n) * H, settleAt: MONDAY + (10 + n) * H + 300_000, mode, custom, level: 1, won: n % 2 === 0 }) as Step);
+
+describe('server quests: parity over Custom matches with any rule values (#2587)', () => {
+  const points = (s: QuestState) => [...s.daily.quests, ...s.weekly.quests].filter(q => q.typeId === 'D02' || q.typeId === 'W07');
+  it('credits the points quests as the client does, for each Custom value', async () => {
+    let counted = 0;
+    for (const pid of ['p-alpha', 'p-beta', 'p-gamma', 'p-delta', 'p-eps', 'p-zeta', 'p-eta', 'p-theta']) {
+      const c = await client(pid, [], CUSTOM_MATRIX);
+      const quests = c.stats.quests as QuestState;
+      const s = await server(pid, [], CUSTOM_MATRIX, quests);
+      expect(boards(s.state), pid).toEqual(boards(quests));
+      expect(s.receipts, pid).toEqual(c.paid);
+      expect(s.gold, pid).toBe(c.stats.gold);
+      counted += points(quests).reduce((n, q) => n + q.progress, 0);
+    }
+    // The matrix is not vacuous: some profile holds a points quest and the client counted its points in non-mild Custom matches.
+    expect(counted).toBeGreaterThan(0);
+  });
+});
+
 describe('server quests: parity with the client over one week (AC-4)', () => {
   for (const pid of ['p-alpha', 'p-beta', 'p-gamma', 'p-delta']) {
     it(`assigns and credits ${pid} as the client does`, async () => {

@@ -52,6 +52,15 @@ test('a standard quest names the mild Custom rules it accepts instead of crossin
   await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('Mondsprung');
 });
 
+test('a points quest says Custom matches count and lists no Custom mode as crossed (#2587)', async ({ page }) => {
+  await openQuest(page, 'quests-help-points', '&verify=off');
+  const frame = page.frameLocator('iframe[aria-label$="· closed"]');
+  await frame.locator('[data-quest-row] .helpbtn').click();
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('beliebigen Einstellungen');
+  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).not.toContainText('15 Punkten');
+});
+
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
   await navigateCase(page, 'home-profile', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');

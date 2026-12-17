@@ -171,3 +171,42 @@ describe('mild Custom rules count for standard quests (#1946)', () => {
     for (const id of ['D01', 'D02', 'D09', 'D10', 'D12', 'W05'] as const) expect(questEligible(q(id), match), id).toBe(true);
   });
 });
+
+describe('the points quests count each Custom match (#2587)', () => {
+  const POINTS = ['D02', 'W07'] as const;
+  const q = (typeId: QuestInstance['typeId']): QuestInstance => ({ id: 'q', typeId, slot: 'A', target: 5, gold: 5, progress: 0, distinct: [], params: {} });
+  const played = (mode: QuestMatchCapture['rules']['mode'], rules: Partial<typeof CUSTOM_DEFAULT>): QuestMatchCapture =>
+    ({ ...capture, rules: { mode, turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, ...rules } } });
+
+  it.each(POINTS)('%s counts every Custom choice of every rule, in every mode but Bot vs Bot', id => {
+    for (const [rule, values] of Object.entries(CUSTOM_CHOICES) as [keyof typeof CUSTOM_DEFAULT, readonly unknown[]][])
+      for (const value of values)
+        for (const mode of ['bot', '2p', 'tournament', 'online'] as const)
+          expect(questEligible(q(id), played(mode, { on: true, [rule]: value })), `${rule}=${String(value)} in ${mode}`).toBe(true);
+  });
+
+  it.each(POINTS)('%s counts sets to fewer than 15 points, gravity (also the retired 0.55) and several rules at once', id => {
+    for (const rules of [{ points: 5 }, { points: 10, sets: 3 }, { gravity: 1.4 }, { gravity: 0.55 }, { gravity: 0.7, points: 7, speed: 1.5, net: 0.7, jump: 1.6, catchup: true }])
+      expect(questEligible(q(id), played('2p', { on: true, ...rules })), JSON.stringify(rules)).toBe(true);
+  });
+
+  it.each(POINTS)('%s counts with Custom off as before and never in Bot vs Bot', id => {
+    for (const mode of ['bot', '2p', 'tournament', 'online'] as const) expect(questEligible(q(id), played(mode, {})), mode).toBe(true);
+    expect(questEligible(q(id), played('bots', { on: true, gravity: 1.4 }))).toBe(false);
+    expect(questEligible(q(id), played('bots', {}))).toBe(false);
+  });
+
+  it.each(POINTS)('%s counts the points of a Custom match, and only of one that ends normally', id => {
+    const m = played('bot', { on: true, gravity: 1.4, points: 10 });
+    expect(questIncrement(q(id), m, result)).toBe(42);
+    for (const endKind of ['afk', 'forfeit', 'abandoned'] as const) expect(questIncrement(q(id), m, { ...result, endKind })).toBe(0);
+    expect(questIncrement(q(id), m, { ...result, replay: true })).toBe(0);
+  });
+
+  it('every other quest keeps its Custom rule (AC-5)', () => {
+    const gravity = played('2p', { on: true, gravity: 1.4 });
+    for (const id of ['D01', 'D03', 'D09', 'D10', 'D11', 'W05', 'W06', 'W08'] as const) expect(questEligible(q(id), gravity), id).toBe(false);
+    const low = played('bot', { on: true, points: 10 });
+    for (const id of ['W04', 'W03'] as const) expect(questEligible(q(id), low), id).toBe(false);
+  });
+});

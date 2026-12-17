@@ -5,11 +5,11 @@ import { questEligible } from './quest-progress';
 /** Modes in the order the help text lists them. */
 export const QUEST_MODES: readonly GameMode[] = ['bot', '2p', 'tournament', 'online', 'bots'];
 
-export type QuestCustomRule = 'crossed' | 'min-points' | 'mild' | 'required' | 'none';
+export type QuestCustomRule = 'crossed' | 'min-points' | 'mild' | 'any' | 'required' | 'none';
 export interface QuestModeRules {
   /** Modes in which the quest never counts. */
   crossed: readonly GameMode[];
-  /** Custom rules: never counts with them, counts from 15 points per set, counts with mild ones only (#1946), counts only with them, or not applicable. */
+  /** Custom rules: never counts with them, counts from 15 points per set, counts with mild ones only (#1946), counts with each Custom match (#2587), counts only with them, or not applicable. */
   custom: QuestCustomRule;
 }
 
@@ -45,6 +45,6 @@ export function questModeRules(q: QuestInstance): QuestModeRules {
   // Custom rules exist in these modes only; a bot quest, for one, can count in just one of them.
   const any = (custom: CustomState): boolean => CUSTOM_MODES.some(mode => countsIn(q, mode, custom));
   const off = any('off'), low = any('low'), ok = any('ok'), blocked = any('blocked');
-  const custom = off && !ok ? 'crossed' : off && ok && !low && !blocked ? 'mild' : off && ok && !low ? 'min-points' : !off && ok ? 'required' : 'none';
+  const custom = off && low && ok && blocked ? 'any' : off && !ok ? 'crossed' : off && ok && !low && !blocked ? 'mild' : off && ok && !low ? 'min-points' : !off && ok ? 'required' : 'none';
   return { crossed, custom };
 }
