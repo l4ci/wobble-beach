@@ -33,7 +33,7 @@ async function dueTicket() {
   }, { maxDocs: 100, maxBytes: 1_000_000 });
   const t = ticket('retry-ticket', 'online', 'p1'), other = await f.other(), device = await f.store.createDevice('retry-other');
   expect(await m.issue(f.proof, f.device, t, limits)).toMatchObject({ kind: 'ok' });
-  expect(await m.join(other, device, t.id, { now: 150, version: t.version, serverVersion: t.version, profileId: null, declared: t.declared })).toMatchObject({ kind: 'ok' });
+  expect(await m.join(other, device, t.id, { now: 150, clock: () => 150, version: t.version, serverVersion: t.version, profileId: null, declared: t.declared })).toMatchObject({ kind: 'ok' });
   const digest = Buffer.alloc(16); digest.writeUInt32LE(1090);
   expect(await m.checkpoint(other, device, t.id, { tick: 90, digest: digest.toString('hex'), now: 180, serverVersion: t.version }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
   expect(await m.commit(f.proof, f.device, t.id, input(1, ok(t.id, 'online')))).toMatchObject({ kind: 'verdict', verdict: { status: 'pending' } });

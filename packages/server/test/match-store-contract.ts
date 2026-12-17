@@ -9,10 +9,10 @@ import { CAREER_OPPONENTS } from '../../../src/data/career';
 import type { AccountProof } from '../src/account-save-store';
 import { DeletionPendingError, type DeletionJournal } from '../src/deletion-store';
 
-const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
+export const declared = (skin = 'plain', daily = '2026-11-19'): MatchDeclared =>
   ({ loadout: { skin, parts: ['headband:gold'], color: 'Grün', ball: 'ball:white' }, questPeriod: { daily, weekly: '2026-11-16' } });
 const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
-const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
+export const ticket = (id: string, mode: MatchTicketMode = 'bot', issuedAt = 100): NewTicket =>
   ({ id, profileId: null, declared: declared(), mode, rules: { mode, custom, turbo: false, setsMode: 1, level: 1 }, seed: 5, initialFrame: 0, version: 'v1', issuedAt, expiresAt: issuedAt + 1000, ranked: false });
 const verified = (id: string, mode: MatchTicketMode = 'bot'): VerifiedResult =>
   ({ ticketId: id, mode, version: 'v1', winner: 0, score: [15, 3], sets: [1, 0], setScores: [[15, 3]], smashes: [1, 2], ticks: 100, playSeconds: 2, checksum: 123 });
@@ -33,7 +33,7 @@ const ok = (id: string, mode: MatchTicketMode = 'bot'): Outcome =>
   ({ ok: true, result: verified(id, mode), end: mode === 'online' ? seatEnd(100, { finished: true, checksum: 123, end: facts() }) : null });
 const digest = (n: number) => Buffer.alloc(32, n);
 const input = (n: number, outcome: Outcome | null, over: Partial<CommitInput> = {}): CommitInput => ({ digest: digest(n), now: 200, serverVersion: 'v1', outcome, length: 100, endings: DEFAULT_ENDINGS, ...over });
-const limits = 20;
+export const limits = 20;
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
 /** Stores profile `id` in the account's synced collection (the client's first account save). */
 async function withProfile(f: Harness, proof: Harness['proof'], device: string, id: string): Promise<void> {
@@ -51,7 +51,8 @@ async function secondOther(f: Harness): Promise<AccountProof> {
   return { accountId: a.accountId, sessionHash: 'session-third', now: f.proof.now };
 }
 
-export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>): void {
+/** `rowLocks`: the store holds a request on the ticket until it ends (PostgreSQL). The memory store never makes a request wait, so there the late clock cannot follow the holder. */
+export function matchStoreContract(name: string, make: () => Promise<Awaited<ReturnType<typeof accountHarness>>>, { rowLocks = true }: { rowLocks?: boolean } = {}): void {
   contractSuite(`1078 ${name} match store contract`, () => {
     it.each([
       { label: 'host profile before bracket, career and cap', over: { profileId: 'foreign', bracketId: 'missing', career: CAREER_OPPONENTS[1]!.id }, kind: 'unknown-profile' },
@@ -128,7 +129,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.issue(f.proof, f.device, ticket('r2', 'online'), limits)).toMatchObject({ kind: 'ok', ticket: { id: 'r2', ranked: false } });
       expect(await m.read(f.proof, f.device, 'r1')).toMatchObject({ ranked: true });
       expect(await m.read(f.proof, f.device, 'r2')).toMatchObject({ ranked: false });
-      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
+      const join = { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
       expect(await m.join(b, bd, 'r1', join)).toEqual({ kind: 'not-found' });
       expect(await m.join(b, bd, 'r2', { ...join, ranked: true })).toEqual({ kind: 'not-found' });
       expect(await m.join(b, bd, 'r1', { ...join, ranked: true })).toMatchObject({ kind: 'ok', ticket: { id: 'r1', ranked: true, opponentAccountId: b.accountId } });
@@ -150,13 +151,13 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.issue(f.proof, f.device, ticket('o1', 'online'), limits);
       await m.issue(f.proof, f.device, ticket('bot1'), limits);
       await withProfile(f, b, bd, 'p-guest');
-      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: 'p-guest', declared: declared('spiky') };
+      const join = { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: 'p-guest', declared: declared('spiky') };
       expect(await m.join(b, bd, 'bot1', join)).toEqual({ kind: 'not-found' });
       expect(await m.join(b, bd, 'missing', join)).toEqual({ kind: 'not-found' });
       expect(await m.join(f.proof, f.device, 'o1', join)).toEqual({ kind: 'same-account' });
       expect(await m.join(b, bd, 'o1', { ...join, version: 'v0' })).toEqual({ kind: 'version' });
       // the joiner's own version differs from a current ticket: refused, the ticket stays open (a stale ticket voids: see below)
-      expect(await m.join(b, bd, 'o1', { ...join, now: 5000 })).toEqual({ kind: 'expired' });
+      expect(await m.join(b, bd, 'o1', { ...join, now: 5000, clock: () => 5000 })).toEqual({ kind: 'expired' });
       const first = await m.join(b, bd, 'o1', join);
       expect(first).toMatchObject({ kind: 'ok', ticket: { id: 'o1', opponentAccountId: b.accountId, opponentProfileId: 'p-guest' } });
       expect(await m.join(b, bd, 'o1', join)).toEqual(first);
@@ -167,7 +168,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-decl');
       const issued = await m.issue(f.proof, f.device, ticket('dc1', 'online'), limits);
       expect(issued).toMatchObject({ kind: 'ok', ticket: { declared: declared(), opponentDeclared: null } });
-      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
+      const join = { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
       expect(await m.join(b, bd, 'dc1', join)).toMatchObject({ kind: 'ok', ticket: { declared: declared(), opponentDeclared: declared('spiky') } });
       // a repeat with another claim returns the stored one: the claim was fixed before the match
       expect(await m.join(b, bd, 'dc1', { ...join, declared: declared('bumps', '2026-11-20') })).toMatchObject({ kind: 'ok', ticket: { opponentDeclared: declared('spiky') } });
@@ -181,7 +182,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       await m.issue(f.proof, f.device, ticket('vo1', 'online'), 2);
       await m.issue(f.proof, f.device, ticket('vo2', 'online'), 2);
       expect(await m.commit(f.proof, f.device, 'vo1', input(1, null, { serverVersion: 'v2', digest: null }))).toEqual({ kind: 'void', reason: 'version' });
-      const join = { now: 200, version: 'v2', serverVersion: 'v2', profileId: null, declared: declared() };
+      const join = { now: 200, clock: () => 200, version: 'v2', serverVersion: 'v2', profileId: null, declared: declared() };
       expect(await m.join(b, bd, 'vo2', join)).toEqual({ kind: 'void' });
       expect(await m.join(b, bd, 'vo2', join)).toEqual({ kind: 'void' });
       expect(await m.read(f.proof, f.device, 'vo2')).toMatchObject({ status: 'void', opponentAccountId: null, dueAt: null, closing: { rule: 0 } });
@@ -196,7 +197,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const t = (await f.auth.redeem('grant-third', { hash: 'session-third', csrfHash: 'csrf', now: 100, idleMs: 100000, absoluteMs: 200000, requestHash: 'r' }))!;
       const third = { accountId: t.accountId, sessionHash: 'session-third', now: () => 100 }, td = await f.store.createDevice('guest-c');
       await m.issue(f.proof, f.device, ticket('race', 'online'), limits);
-      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
+      const join = { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') };
       const kinds = (await Promise.all([m.join(b, bd, 'race', join), m.join(third, td, 'race', join)])).map(r => r.kind).sort();
       expect(kinds).toEqual(['ok', 'taken']);
       const seated = (await m.read(f.proof, f.device, 'race'))!.opponentAccountId;
@@ -300,7 +301,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.issue(f.proof, f.device, { ...ticket('p1', 'online'), profileId: 'mine', declared: declared('spiky') }, limits)).toEqual({ kind: 'unknown-profile' });
       await withProfile(f, f.proof, f.device, 'mine');
       expect(await m.issue(f.proof, f.device, { ...ticket('p1', 'online'), profileId: 'mine', declared: declared('spiky') }, limits)).toMatchObject({ kind: 'ok', ticket: { profileId: 'mine', declared: declared('spiky') } });
-      const join = { now: 200, version: 'v1', serverVersion: 'v1', profileId: 'mine', declared: declared('spiky') };
+      const join = { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: 'mine', declared: declared('spiky') };
       expect(await m.join(b, bd, 'p1', join)).toEqual({ kind: 'unknown-profile' });
       expect(await m.read(f.proof, f.device, 'p1')).toMatchObject({ opponentAccountId: null });
       await withProfile(f, b, bd, 'theirs');
@@ -312,7 +313,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-o');
       await m.issue(f.proof, f.device, ticket('on1', 'online'), limits);
       expect(await m.commit(f.proof, f.device, 'on1', input(1, null))).toEqual({ kind: 'unjoined' });
-      await m.join(b, bd, 'on1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+      await m.join(b, bd, 'on1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
       expect(await m.commit(f.proof, f.device, 'on1', input(1, ok('on1', 'online')))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       expect(await m.commit(f.proof, f.device, 'on1', input(1, null))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       const settled = await m.commit(b, bd, 'on1', input(1, null));
@@ -325,7 +326,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-d');
       await m.issue(f.proof, f.device, ticket('on2', 'online'), limits);
-      await m.join(b, bd, 'on2', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+      await m.join(b, bd, 'on2', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
       await m.commit(b, bd, 'on2', input(2, ok('on2', 'online')));
       expect(await m.commit(f.proof, f.device, 'on2', input(1, null))).toMatchObject({ kind: 'verify' });
       expect(await m.commit(f.proof, f.device, 'on2', input(1, ok('on2', 'online')))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -343,7 +344,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       for (const [id, seat] of [['pd1', b], ['pd2', c]] as const) {
         const device = await f.store.createDevice(`guest-${id}`);
         await m.issue(f.proof, f.device, ticket(id, 'online'), limits);
-        await m.join(seat, device, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+        await m.join(seat, device, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
         await m.commit(seat, device, id, input(2, ok(id, 'online')));
         await m.commit(f.proof, f.device, id, input(1, null));
         expect(await m.commit(f.proof, f.device, id, input(1, ok(id, 'online')))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -362,7 +363,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       // Issue order sd-late, sd-early, te-b, te-a. A finished log at `now` is due at now + 90 s (its objection end).
       for (const [id, now] of [['sd-late', 400], ['sd-early', 300], ['te-b', 500], ['te-a', 500]] as const) {
         await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
         expect(await m.checkpoint(b, bd, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         expect(await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       }
@@ -379,7 +380,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-p');
       await m.issue(f.proof, f.device, { ...ticket('pr1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'pr1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'pr1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ joinedAt: 200, seen: [null, null], received: [[], []], diverged: null, closing: null, evidenceAt: null });
       expect(await m.commit(f.proof, f.device, 'pr1', input(1, null, { digest: null, now: 300, receipt: 'r1' }))).toEqual({ kind: 'digest' });
       expect(await m.read(f.proof, f.device, 'pr1')).toMatchObject({ seen: [300, null], received: [[{ id: 'r1', at: 300, length: 100 }], []], evidenceAt: 300, dueAt: 300 + 30_000 });
@@ -399,7 +400,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const cp = (tick: number, n = 7, now = 300) => ({ tick, digest: lk(n), now, serverVersion: 'v1' });
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(30), DEFAULT_ENDINGS)).toEqual({ kind: 'unjoined' });
       expect(await m.checkpoint(f.proof, f.device, 'cp2', cp(30), DEFAULT_ENDINGS)).toEqual({ kind: 'not-online' });
-      await m.join(b, bd, 'cp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'cp1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(60), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(90, 7, 305), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(f.proof, f.device, 'cp1', cp(90, 7, 390), DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
@@ -418,7 +419,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-j');
       await m.issue(f.proof, f.device, { ...ticket('mj1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'mj1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'mj1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       const lim = { ...DEFAULT_ENDINGS, allowanceTicks: 10_000 };
       expect(await m.checkpoint(f.proof, f.device, 'mj1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, lim)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(b, bd, 'mj1', { tick: 90, digest: lk(1090), now: 251, serverVersion: 'v1' }, lim)).toEqual({ kind: 'ok' });
@@ -433,7 +434,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-k');
       await m.issue(f.proof, f.device, { ...ticket('ct1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'ct1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'ct1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(f.proof, f.device, 'ct1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(b, bd, 'ct1', { tick: 90, digest: lk(1090), now: 251, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       const contradicts = { kind: 'verdict', verdict: { status: 'rejected', reason: 'contradicts' } };
@@ -450,7 +451,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-r');
       await m.issue(f.proof, f.device, { ...ticket('or1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'or1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'or1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.commit(f.proof, f.device, 'or1', input(1, ok('or1', 'online'), { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       // The other seat's confirmation was in flight while the log was verified; checkpoints do not move the objection end.
       expect(await m.checkpoint(b, bd, 'or1', { tick: 90, digest: lk(1090), now: 310, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
@@ -467,7 +468,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-o');
       for (const [id, confirm] of [['ob1', true], ['ob2', false]] as const) {
         await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
         if (confirm) expect(await m.checkpoint(b, bd, id, { tick: 30, digest: lk(1030), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         expect(await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
         const objection = await m.commit(b, bd, id, input(2, { ok: true, result: null, end: seatEnd(60, { chain: chainOf(2, 1000, confirm ? 90 : 30) }) }, { now: 310, length: 60 }));
@@ -487,7 +488,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
         ['dp3', [0, 0], [0, 0], { status: 'void', reason: 'untouched' }],
       ] as const) {
         await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
         expect(await m.checkpoint(b, bd, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         const end = seatEnd(120, { end: { ...facts(120, [...score], [...sets], 1120), evidence: { sets: [...sets], score: [...score], setScores: [] } } });
         expect(await m.commit(f.proof, f.device, id, input(1, { ok: true, result: null, end }, { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -500,7 +501,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-u');
       await m.issue(f.proof, f.device, { ...ticket('un1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'un1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'un1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(b, bd, 'un1', { tick: 90, digest: lk(5), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       await m.commit(f.proof, f.device, 'un1', input(1, { ok: true, result: null, end: seatEnd(120) }, { now: 300 }));
       expect(await m.read(b, bd, 'un1')).toMatchObject({ mutual: null, diverged: { tick: 90, at: 300, firstSeat: 1 } });
@@ -511,7 +512,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-t');
       await m.issue(f.proof, f.device, { ...ticket('tw1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'tw1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'tw1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       await m.commit(f.proof, f.device, 'tw1', input(1, { ok: true, result: null, end: seatEnd(200, { events: [facts(70, [2, 1], [0, 0], 0)] }) }, { now: 300 }));
       await m.commit(b, bd, 'tw1', input(2, { ok: true, result: null, end: seatEnd(180, { chain: chainOf(6, 1000, 150), checksum: 9, end: facts(180, [2, 2], [0, 0], 9) }) }, { now: 310, length: 180 }));
       expect(await m.read(b, bd, 'tw1')).toMatchObject({ mutual: { tick: 120, digest: lk(1120) }, diverged: { tick: 150, at: 310, firstSeat: 0 } });
@@ -523,7 +524,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-a');
       await m.issue(f.proof, f.device, { ...ticket('af1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'af1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'af1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       const end = seatEnd(3000, { at: 60_000, end: { ...facts(3000), lastActive: [2990, 100] } });
       expect(await m.commit(f.proof, f.device, 'af1', input(3, { ok: true, result: null, end }, { now: 60_000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       const second = await m.commit(b, bd, 'af1', input(3, null, { now: 61_000 }));
@@ -536,7 +537,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-v');
       for (const id of ['vd1', 'vd2', 'vd3']) {
         await m.issue(f.proof, f.device, { ...ticket(id, 'online'), expiresAt: 10_000_000 }, limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
         expect(await m.checkpoint(b, bd, id, { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
         await m.commit(f.proof, f.device, id, input(1, ok(id, 'online'), { now: 300 }));
       }
@@ -544,7 +545,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.settleDue(due, 10, 'v2')).toBe(3);
       for (const id of ['vd1', 'vd2', 'vd3']) expect(await m.read(f.proof, f.device, id)).toMatchObject({ status: 'void', reason: 'version', result: null });
       await m.issue(f.proof, f.device, { ...ticket('vd4', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'vd4', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'vd4', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       await m.commit(f.proof, f.device, 'vd4', input(1, ok('vd4', 'online'), { now: 300 }));
       expect(await m.checkpoint(b, bd, 'vd4', { tick: 90, digest: lk(1090), now: due, serverVersion: 'v2' }, DEFAULT_ENDINGS)).toEqual({ kind: 'void' });
       expect(await m.status(b, bd, 'vd4', due, 'v1', DEFAULT_ENDINGS)).toMatchObject({ status: 'void', reason: 'version' });
@@ -554,7 +555,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');
       await m.issue(f.proof, f.device, { ...ticket('cc1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'cc1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'cc1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(b, bd, 'cc1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       await m.commit(f.proof, f.device, 'cc1', input(1, ok('cc1', 'online'), { now: 300 }));
       const due = 300 + 90_000;
@@ -569,7 +570,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-sweep-clock');
       await m.issue(f.proof, f.device, { ...ticket('sc1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'sc1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'sc1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(b, bd, 'sc1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       await m.commit(f.proof, f.device, 'sc1', input(1, ok('sc1', 'online'), { now: 300 }));
       // The other seat's upload started at 90 000: its marker holds the finished log's objection end (90 300) until 120 000.
@@ -582,7 +583,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-r');
       await m.issue(f.proof, f.device, ticket('on3', 'online'), limits);
-      await m.join(b, bd, 'on3', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+      await m.join(b, bd, 'on3', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
       const [x, y] = await Promise.all([m.commit(f.proof, f.device, 'on3', input(1, ok('on3', 'online'))), m.commit(b, bd, 'on3', input(1, ok('on3', 'online')))]);
       expect([x, y].map(r => r.kind === 'verdict' ? r.verdict.status : r.kind).sort()).toEqual(['accepted', 'pending']);
       expect(await m.read(f.proof, f.device, 'on3')).toMatchObject({ status: 'settled', result: verified('on3', 'online') });
@@ -604,7 +605,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const b = await f.other(), bd = await f.store.createDevice('guest-cap');
       for (const id of ['cap1', 'cap2']) {
         await m.issue(f.proof, f.device, ticket(id, 'online'), limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       }
       // cap1: the first receipt at 300, then a new receipt every 60 s whose verification never finishes (a 503 each time).
       expect(await m.commit(f.proof, f.device, 'cap1', input(1, null, { digest: null, now: 300, receipt: 'r0' }))).toEqual({ kind: 'digest' });
@@ -624,7 +625,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-ov');
       await m.issue(f.proof, f.device, { ...ticket('ov1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'ov1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'ov1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(f.proof, f.device, 'ov1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(b, bd, 'ov1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.commit(f.proof, f.device, 'ov1', input(1, ok('ov1', 'online'), { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -641,7 +642,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-rp');
       await m.issue(f.proof, f.device, { ...ticket('rp1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'rp1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'rp1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(b, bd, 'rp1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.commit(f.proof, f.device, 'rp1', input(1, { ok: true, result: null, end: seatEnd(120) }, { now: 300, length: 120 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       expect(await m.commit(b, bd, 'rp1', input(2, { ok: true, result: null, end: seatEnd(150) }, { now: 300, length: 150 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -655,7 +656,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-rt');
       await m.issue(f.proof, f.device, { ...ticket('rt1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'rt1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'rt1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(f.proof, f.device, 'rt1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.checkpoint(b, bd, 'rt1', { tick: 90, digest: lk(1090), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       // A finished log with a long tail (400 − 90 ticks): only R4 can settle it, against a silent seat.
@@ -671,7 +672,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       for (const [id, speed, idle, expected] of [['as1', 0.75, 1400, 'settled'], ['as2', 1.5, 1740, 'open']] as const) {
         const t = ticket(id, 'online');
         await m.issue(f.proof, f.device, { ...t, rules: { ...t.rules, custom: { ...custom, on: true, speed } }, expiresAt: 10_000_000 }, limits);
-        await m.join(b, bd, id, { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        await m.join(b, bd, id, { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
         // Side 1 idle for `idle` ticks at the end: 31 s at 45 ticks/s (speed 0.75); 19 s at 90 ticks/s (speed 1.5).
         const end = seatEnd(3000, { end: { ...facts(3000), lastActive: [2990, 3000 - 1 - idle] } });
         expect(await m.commit(f.proof, f.device, id, input(3, { ok: true, result: null, end }, { now: 60_000, length: 3000 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
@@ -684,7 +685,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-eq');
       await m.issue(f.proof, f.device, { ...ticket('eq1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'eq1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'eq1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.checkpoint(b, bd, 'eq1', { tick: 90, digest: lk(5), now: 250, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.commit(f.proof, f.device, 'eq1', input(1, ok('eq1', 'online'), { now: 300 }))).toEqual({ kind: 'verdict', verdict: { status: 'pending' } });
       expect(await m.commit(b, bd, 'eq1', input(1, null, { now: 310 }))).toEqual({ kind: 'verdict', verdict: { status: 'rejected', reason: 'contradicts' } });
@@ -695,7 +696,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-mono');
       await m.issue(f.proof, f.device, { ...ticket('mo1', 'online'), expiresAt: 10_000_000 }, limits);
-      await m.join(b, bd, 'mo1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'mo1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       expect(await m.status(b, bd, 'mo1', 500, 'v1', DEFAULT_ENDINGS)).toMatchObject({ seen: [null, 500] });
       expect(await m.checkpoint(b, bd, 'mo1', { tick: 30, digest: lk(1030), now: 400, serverVersion: 'v1' }, DEFAULT_ENDINGS)).toEqual({ kind: 'ok' });
       expect(await m.commit(b, bd, 'mo1', input(2, null, { digest: null, now: 450, receipt: 'r1' }))).toEqual({ kind: 'digest' });
@@ -707,7 +708,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-exp');
       await m.issue(f.proof, f.device, ticket('ex9', 'online'), limits); // expires at 1100
-      await m.join(b, bd, 'ex9', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'ex9', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       // Captured at 1099 before the locks; another request answered `expired` at 1200 meanwhile.
       expect(await m.commit(f.proof, f.device, 'ex9', input(1, null, { digest: null, now: 1099, receipt: 'r1', clock: () => 1200 }))).toEqual({ kind: 'expired' });
       expect(await m.checkpoint(b, bd, 'ex9', { tick: 30, digest: lk(1030), now: 1099, serverVersion: 'v1', clock: () => 1200 }, DEFAULT_ENDINGS)).toEqual({ kind: 'expired' });
@@ -718,7 +719,7 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-final');
       await m.issue(f.proof, f.device, ticket('fx1', 'online'), limits); // expires at 1100
-      await m.join(b, bd, 'fx1', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+      await m.join(b, bd, 'fx1', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
       let t = 1099, submit!: ReturnType<typeof m.commit>;
       // The status read takes the ticket first. Under its lock it reads the clock (after the expiry) and only then starts the submit,
       // captured at 1099, so the submit really queues behind it in both stores; the clock then moves to 1200. The submit's clock reads
@@ -732,13 +733,70 @@ export function matchStoreContract(name: string, make: () => Promise<Awaited<Ret
       expect(await m.read(f.proof, f.device, 'fx1')).toMatchObject({ status: 'open', evidenceAt: null, received: [[], []] });
     });
 
+    it('a join reads the clock after the lock: a stale time cannot bind a ticket that expired, and joinedAt is the time under the lock', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-clock');
+      await m.issue(f.proof, f.device, ticket('jc1', 'online'), limits); // expires at 1100
+      await m.issue(f.proof, f.device, ticket('jc2', 'online'), limits);
+      const join = { version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() };
+      // Captured at 1099 before the locks; the clock reads 1200 once the join holds them.
+      expect(await m.join(b, bd, 'jc1', { ...join, now: 1099, clock: () => 1200 })).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'jc1')).toMatchObject({ opponentAccountId: null, joinedAt: null });
+      // The same stale time with the lock's time inside the window binds, and stores the lock's time.
+      expect(await m.join(b, bd, 'jc2', { ...join, now: 50, clock: () => 300 })).toMatchObject({ kind: 'ok' });
+      expect(await m.read(f.proof, f.device, 'jc2')).toMatchObject({ opponentAccountId: b.accountId, joinedAt: 300 });
+    });
+
+    it('a join that waited behind another request on the ticket judges expiry by the time after the wait', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-wait');
+      await m.issue(f.proof, f.device, ticket('jw1', 'online'), limits); // expires at 1100
+      let released = false, join: ReturnType<typeof m.join> | undefined;
+      // The host's status read holds the ticket. Under its lock it starts the join (captured at 1099). On a store with row locks the join's
+      // clock answers 1200 only once that status read has finished, so a clock read before the join holds every lock (the ticket row
+      // included) sees 1099 and binds. The memory store has no wait: its clock answers 1200 from the start.
+      const status = m.status(f.proof, f.device, 'jw1', 1099, 'v1', DEFAULT_ENDINGS, () => {
+        join ??= m.join(b, bd, 'jw1', { now: 1099, clock: () => (released || !rowLocks ? 1200 : 1099), version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() });
+        return 1099;
+      }).then(t => { released = true; return t; });
+      await status;
+      expect(await join).toEqual({ kind: 'expired' });
+      expect(await m.read(f.proof, f.device, 'jw1')).toMatchObject({ opponentAccountId: null, joinedAt: null });
+    });
+
+    it('a join at exactly the expiry second under the lock is expired', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-edge');
+      await m.issue(f.proof, f.device, ticket('je1', 'online'), limits); // expires at 1100
+      expect(await m.join(b, bd, 'je1', { now: 1099, clock: () => 1100, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() })).toEqual({ kind: 'expired' });
+      expect(await m.join(b, bd, 'je1', { now: 1099, clock: () => 1099, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() })).toMatchObject({ kind: 'ok' });
+    });
+
+    it('a join that voids an open ticket of another version closes it at the time under the lock', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-void');
+      await m.issue(f.proof, f.device, ticket('jv1', 'online'), limits);
+      expect(await m.join(b, bd, 'jv1', { now: 50, clock: () => 700, version: 'v2', serverVersion: 'v2', profileId: null, declared: declared() })).toEqual({ kind: 'void' });
+      expect(await m.read(f.proof, f.device, 'jv1')).toMatchObject({ status: 'void', closedAt: 700 });
+    });
+
+    it('a repeated join of the same seat keeps the first joinedAt', async () => {
+      const f = await make(), m = f.store.matches;
+      const b = await f.other(), bd = await f.store.createDevice('guest-join-again');
+      await m.issue(f.proof, f.device, ticket('jr1', 'online'), limits);
+      const join = { now: 50, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared() };
+      expect(await m.join(b, bd, 'jr1', { ...join, clock: () => 300 })).toMatchObject({ kind: 'ok', ticket: { joinedAt: 300 } });
+      expect(await m.join(b, bd, 'jr1', { ...join, clock: () => 400 })).toMatchObject({ kind: 'ok', ticket: { joinedAt: 300 } });
+      expect(await m.read(f.proof, f.device, 'jr1')).toMatchObject({ joinedAt: 300 });
+    });
+
     it('deletes sole-account tickets and keeps shared tickets without the deleted seat identity', async () => {
       const f = await make(), m = f.store.matches;
       const b = await f.other(), bd = await f.store.createDevice('guest-x');
       await m.issue(f.proof, f.device, ticket('own'), limits);
       await m.commit(f.proof, f.device, 'own', input(1, ok('own')));
       await m.issue(b, bd, ticket('theirs', 'online'), limits);
-      await m.join(f.proof, f.device, 'theirs', { now: 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
+      await m.join(f.proof, f.device, 'theirs', { now: 200, clock: () => 200, version: 'v1', serverVersion: 'v1', profileId: null, declared: declared('spiky') });
       await m.issue(b, bd, ticket('bystander'), limits);
       await m.deleteAllForAccount(f.proof.accountId);
       expect(await m.read(b, bd, 'theirs')).toMatchObject({ accountId: b.accountId, opponentAccountId: null, opponentDeclared: null });

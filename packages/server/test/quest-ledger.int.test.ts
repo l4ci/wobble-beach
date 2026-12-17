@@ -133,7 +133,7 @@ it('does not deadlock a visit with the settlement of a duel that the opponent cl
   // Rows to hold: the visit may have dropped an unpaid balance row.
   await pool.query('INSERT INTO ledger_balances(account_id,profile_id,gold,xp,gold_earned,reward_streak,reward_level,updated_at) VALUES($1,$2,0,0,0,0,1,1) ON CONFLICT DO NOTHING', [me, pid]);
   await m.issue(f.proof, f.device, ticket('qd', 'online', pid, monday), limits);
-  await m.join(other, device, 'qd', { now: monday + 1, version: V, serverVersion: V, profileId: pid, declared });
+  await m.join(other, device, 'qd', { now: monday + 1, clock: () => monday + 1, version: V, serverVersion: V, profileId: pid, declared });
   expect(await m.commit(f.proof, f.device, 'qd', input(1, ok('qd', 'online'), monday + 2))).toMatchObject({ kind: 'verdict', verdict: { status: 'pending' } });
   const c = await pool.connect();
   let visit: Promise<string>, close: Promise<unknown>;
