@@ -87,6 +87,18 @@ describe('questEligible', () => {
     expect(questEligible(jupiter, inMode('tournament', { on: true, points: 15, gravity: 1.4 }))).toBe(true);   // #1667: as in 2 Players
   });
 
+  it('a Moon quest counts at 0.55 and at 0.7 alike, in both directions, and never at another gravity (#2492)', () => {
+    for (const named of [0.55, 0.7]) {
+      const moon = q('D14', { rule: 'gravity', value: named });
+      for (const played of [0.55, 0.7]) expect(questEligible(moon, inMode('2p', { on: true, points: 15, gravity: played })), `${named} named, ${played} played`).toBe(true);
+      expect(questEligible(moon, inMode('2p', { on: true, points: 15, gravity: 1.4 }))).toBe(false);
+      expect(questEligible(moon, inMode('2p', { on: true, points: 15 }))).toBe(false);
+      expect(questEligible(moon, inMode('2p', { points: 15, gravity: 0.7 }))).toBe(false);
+    }
+    // A gravity quest of Jupiter never takes the Moon value.
+    expect(questEligible(q('D13', { rule: 'gravity', value: 1.4 }), inMode('2p', { on: true, points: 15, gravity: 0.55 }))).toBe(false);
+  });
+
   it('the visit quest counts in no game, and an unknown type never counts', () => {
     expect(questEligible(q('W01'), inMode('bot'))).toBe(false);
     expect(questEligible(q('X99' as QuestInstance['typeId']), inMode('bot'))).toBe(false);
