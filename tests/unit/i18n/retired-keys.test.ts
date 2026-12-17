@@ -9,7 +9,7 @@ const modules = import.meta.glob<Record<string, Record<string, Msg>>>(
 /** #1815: the bot personality is never shown, so its setup row, chips and lines have no text.
  * #1835: the wardrobe showcase has one tab per season (screens.shop.seasonName.*), so the combined Seasonal label has no reader.
  * #2274: no code reads the wardrobe save note or the shop sale badge. */
-const RETIRED = /^(menu\.setup\.personality(\.|$)|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$)/;
+const RETIRED = /^(menu\.setup\.personality(\.|$)|menu\.setup\.mainMenu$|menu\.setup\.continue$|screens\.shop\.seasonal$|screens\.inv\.note$|screens\.shop\.onSale$)/;
 
 describe('retired text keys', () => {
   it('finds every catalogue', () => {
