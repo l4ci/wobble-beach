@@ -6,6 +6,7 @@ import { ScreenRouter } from '../../../src/ui/router';
 import type { ScreenId } from '../../../src/config/screens';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import type { OnlineReach } from '../../../src/config/online-view';
+import type { LeaderboardReply } from '@wobble/shared/protocol';
 import { stubDocument } from './fake-dom';
 import type { OnlineConnPhase } from '../../../src/config/online-view';
 import { fakePorts } from './fake-ports';
@@ -99,7 +100,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; readonly eventNow?: () => number }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -111,7 +112,8 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   status.innerHTML = '<button id="os-back"></button>'; menu.append(status);
   menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
   const router = new ScreenRouter();
-  const quick = vi.fn(), ranked = vi.fn(), openLeaderboard = vi.fn(), signIn = vi.fn();
+  const quick = vi.fn(), ranked = vi.fn(), signIn = vi.fn();
+  const leaderboard = { reply: (opts.board ? { top: [], asOf: 0, regional: [], me: opts.board.me, activeDays: 30 } : null) as LeaderboardReply | null };
   /** The status board's open entry (tested on its own in online-status-entry.test.ts): here it only shows the board. */
   const open = vi.fn(() => { router.show('m-online-status'); });
   const online = { reach: opts.reach ?? 'ok', conn: { phase: opts.connPhase ?? 'idle' } };
@@ -121,11 +123,11 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   /** Every render of the screen reads the device once (the 2-player lock), so its calls count renders. */
   const deviceEnv = vi.fn(() => env);
   const ctx = fakePorts<ModeSelectPorts>({
-    session: { mode: 'bot', tour: { players: [] } }, query: { online }, router, deviceEnv,
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) }, openLeaderboard },
+    session: { mode: 'bot', tour: { players: [] }, profile: { id: 'p1' } }, query: { online }, router, deviceEnv,
+    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
     screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
-    cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : null,
+    cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }) }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
   });
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);
@@ -137,5 +139,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const popTo = (id: ScreenId) => { router.show(id); modes.render(); };
   const $ = (id: string) => doc.getElementById(id)!;
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
-  return { doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, openLeaderboard, signIn, open, popTo, enter };
+  /** The board answers with a new reply, as after a refresh; the app then renders the screen (`LeaderboardDeps.changed`). */
+  const setBoard = (me: unknown): void => { leaderboard.reply = { top: [], asOf: 0, regional: [], me, activeDays: 30 } as LeaderboardReply; modes.render(); };
+  return { doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard };
 }

@@ -17,14 +17,17 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!;
       const picture = (el: Element) => el.querySelector('svg')!.innerHTML;
       const friend = root.querySelector<HTMLElement>('#oc-friend')!;
+      const card = root.querySelector('.online-card')!.getBoundingClientRect();
       return {
         order: [...cards.children].map(c => c.id),
-        distinct: picture(quick) !== picture(ranked),
-        // The friend button keeps the 32px menu control height (#1114): its label must not wrap to a second line.
-        friend: { height: Math.round(friend.getBoundingClientRect().height), whole: friend.scrollWidth <= friend.clientWidth + 1 },
+        distinct: new Set([quick, ranked, friend].map(picture)).size === 3,
+        // #2588: Invite a friend is a tile like the other two, in the same row; the leaderboard link is gone.
+        oneRow: [quick, ranked, friend].every(el => Math.abs(el.getBoundingClientRect().top - quick.getBoundingClientRect().top) <= 1),
+        inCard: [quick, ranked, friend].every(el => el.getBoundingClientRect().left >= card.left - 1 && el.getBoundingClientRect().right <= card.right + 1),
+        link: root.querySelectorAll('#oc-leaderboard, .oc-link').length,
         // #1439 Q3: only a narrow window under 667 px height may scroll.
         scrolls: cards.scrollHeight > cards.clientHeight + 1,
-        tiles: [quick, ranked].map(el => {
+        tiles: [quick, ranked, friend].map(el => {
           const box = el.getBoundingClientRect(), art = el.querySelector('.mode-art')!.getBoundingClientRect();
           const name = el.querySelector<HTMLElement>('.mode-name')!, text = name.getBoundingClientRect();
           return { sameSize: Math.abs(box.width - bot.width) <= 1 && Math.abs(box.height - bot.height) <= 1,
@@ -32,8 +35,8 @@ for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800'])
             labelWhole: name.scrollHeight <= name.clientHeight + 1 && name.scrollWidth <= name.clientWidth + 1 && text.bottom <= box.bottom && art.top >= box.top };
         }),
       };
-    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, friend: { height: 32, whole: true }, scrolls: viewport === '320x568' ? expect.any(Boolean) : false, tiles: [
-      { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true },
+    })).toEqual({ order: ['mg-online', 'mg-solo', 'mg-local'], distinct: true, oneRow: true, inCard: true, link: 0, scrolls: viewport === '320x568' ? expect.any(Boolean) : false, tiles: [
+      { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true }, { sameSize: true, pictureAbove: true, labelWhole: true },
     ] });
   });
 }
@@ -66,5 +69,29 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
       }) };
     });
     expect(facts).toEqual({ groups: ['mg-online', 'mg-solo', 'mg-local'], sameSize: true });
+  });
+}
+
+// #2588: the place under the Ranked name must fit the tile of the other two, whatever the language, window or career setting.
+for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800']) for (const locale of LANGS) {
+  test(`Ranked place #2588: name and place whole inside a tile of the same size at ${viewport} (${locale})`, async ({ page }) => {
+    await navigateCase(page, 'online-card-rank', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
+    const frame = page.frameLocator('iframe[title="Production UI preview"]');
+    await frame.locator('#oc-ranked').evaluate(async el => {
+      await el.ownerDocument.fonts.ready;
+      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    });
+    await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
+      const box = (el: Element) => el.getBoundingClientRect();
+      const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!, friend = root.querySelector('#oc-friend')!;
+      const parts = ['.mode-art', '.mode-name', '.mode-sub'].map(sel => ranked.querySelector<HTMLElement>(sel)!);
+      const whole = (el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+      return {
+        sameHeight: [ranked, friend].every(el => Math.abs(box(el).height - box(quick).height) <= 1),
+        inside: parts.every(el => box(el).top >= box(ranked).top - 1 && box(el).bottom <= box(ranked).bottom + 1 && box(el).left >= box(ranked).left - 1 && box(el).right <= box(ranked).right + 1),
+        stacked: box(parts[0]).bottom <= box(parts[1]).top + 1 && box(parts[1]).bottom <= box(parts[2]).top + 1,
+        whole: parts.slice(1).every(whole),
+      };
+    })).toEqual({ sameHeight: true, inside: true, stacked: true, whole: true });
   });
 }

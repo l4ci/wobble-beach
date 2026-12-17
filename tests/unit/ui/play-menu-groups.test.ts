@@ -45,7 +45,7 @@ describe('play menu groups (#1439)', () => {
     const tree = (n: Node): Node[] => [n, ...n.children.flatMap(tree)];
     const named = tree(online!).filter(n => n.getAttribute('aria-labelledby')?.split(/\s+/).includes('oc-title'));
     expect(named.map(label), 'one element announces Online').toEqual(['mg-online']);
-    expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry', 'oc-leaderboard']);
+    expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry']);
     expect(root.querySelector('#m-mode-subtitle')).toBeNull();
   });
 
@@ -60,7 +60,7 @@ describe('play menu groups (#1439)', () => {
   it('Tab order is the DOM order: Back, banner, Online controls, then the solo and local tiles', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const focusable = root.querySelectorAll('button').filter(b => !b.closest('[hidden], [inert]'));
-    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard', 'bot', 'bots', '2p', 'tournament']);
+    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'bot', 'bots', '2p', 'tournament']);
     expect(root.querySelectorAll('button').some(b => Number(b.getAttribute('tabindex')) > 0)).toBe(false);
   });
 

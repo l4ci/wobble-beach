@@ -155,6 +155,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => {
       if (!h.profileScreens.leaderboardScreen.el.hidden) h.profileScreens.leaderboardScreen.render();
       h.profileScreens.profileScreen.renderHead();
+      if (!h.menuScreens.modeSelect.el.hidden) h.menuScreens.modeSelect.render();   // the Ranked button shows the same place
       renderOwnCard();
     },
     pageHidden: () => document.hidden, onVisibilityChange: fn => document.addEventListener('visibilitychange', fn),

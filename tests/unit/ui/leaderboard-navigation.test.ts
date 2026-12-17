@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
-import { playScreen, SIGNED_IN } from './play-screen-dom';
 import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -24,7 +23,7 @@ function leaderboard(enabled: boolean | null) {
 }
 
 describe('leaderboard opener (#1388)', () => {
-  it.each(['profile', 'play', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
+  it.each(['profile', 'menu', 'direct'] as const)('remembers %s as opener and hands it to Back', from => {
     const s = leaderboard(true);
     s.handle.show(from);
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
@@ -35,7 +34,7 @@ describe('leaderboard opener (#1388)', () => {
   });
   it('reads the board again on every open, so a settled match shows on the next visit', () => {
     const s = leaderboard(true);
-    s.handle.show('play');
+    s.handle.show('menu');
     s.handle.show('profile');
     expect(s.open).toHaveBeenCalledTimes(2);
   });
@@ -46,18 +45,8 @@ describe('leaderboard opener (#1388)', () => {
   });
   it.each([false, null])('opens with the sign-in hint while the account service is off (enabled: %s)', enabled => {
     const s = leaderboard(enabled);
-    s.handle.show('play');
+    s.handle.show('menu');
     expect(s.show).toHaveBeenCalledWith('m-leaderboard');
-    expect(s.handle.from()).toBe('play');
-  });
-});
-
-describe('leaderboard link on the Online card (#1426)', () => {
-  it('opens the leaderboard with the play screen as opener; Back to the play screen lands on #oc-leaderboard', () => {
-    const t = playScreen(SIGNED_IN);
-    t.$('oc-leaderboard').click();
-    expect(t.openLeaderboard).toHaveBeenCalledExactlyOnceWith('play');
-    t.popTo('m-sub');
-    expect(t.doc.activeElement?.id, "expected '#oc-leaderboard' to be the active element").toBe('oc-leaderboard');
+    expect(s.handle.from()).toBe('menu');
   });
 });
