@@ -435,6 +435,7 @@ const padSetup = (id: string, title: string, description: string, needed: boolea
     const env = ctx.deviceEnv;
     ctx.deviceEnv = () => ({ ...env(), gamepads: 2 });
     ctx.padClaim = {
+      fallback: () => null,
       state: () => ({ needed: f.needed, sides: f.needed ? [null, null] : PAD_NAMES }),
       claim: (_side, onClaimed, onCancel) => {
         fixture.emit({ name: 'setup.pad-claim' });

@@ -100,6 +100,8 @@ export const enScreens = {
   'screens.padClaim.disabledHint': "Connect two gamepads to choose sides.",
   'screens.padClaim.left': "Left",
   'screens.padClaim.right': "Right",
+  'screens.padFallback.title': "{side}: gamepad not found",
+  'screens.padFallback.sub': "Now using {device}.",
   'screens.device.gamepad': 'Gamepad',
   'screens.device.gamepad.hint': 'Connect a gamepad to use it.',
   'screens.device.mouse': 'Mouse',

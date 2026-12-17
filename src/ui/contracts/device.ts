@@ -1,4 +1,5 @@
 import type { TwoPlayerEnv } from '../device-lock';
+import type { PadFallbackFacts } from '../../profile/player-slots';
 
 /** Device facts a picker or option list reads (capabilities plus the live environment). */
 export interface DevicePorts {
@@ -29,6 +30,8 @@ export interface BindingPadPort {
  * as does the first poll where `live` is false.
  */
 export interface PadClaimPort {
+  /** Match start (#2572): saved pads that are not connected, and the free pads; null when none is missing. */
+  fallback(): PadFallbackFacts | null;
   state(): { needed: boolean; sides: readonly [string | null, string | null] };
   claim(side: 0 | 1, onClaimed: (sides: readonly [string | null, string | null]) => void, onCancel: () => void, live: () => boolean): () => void;
 }

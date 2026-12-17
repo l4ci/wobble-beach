@@ -99,6 +99,8 @@ export const deScreens = {
   'screens.padClaim.disabledHint': "Schließe zwei Gamepads an, um Seiten zu wählen.",
   'screens.padClaim.left': "Links",
   'screens.padClaim.right': "Rechts",
+  'screens.padFallback.title': "{side}: Gamepad nicht gefunden",
+  'screens.padFallback.sub': "Spielt jetzt mit {device}.",
   'screens.device.gamepad': 'Gamepad',
   'screens.device.gamepad.hint': 'Verbinde ein Gamepad, um es zu nutzen.',
   'screens.device.mouse': 'Maus',

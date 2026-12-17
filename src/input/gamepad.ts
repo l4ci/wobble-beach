@@ -3,6 +3,7 @@ import { usesSource } from './devices';
 import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type MenuAction, type ReactionIntents, type SourceInputs } from './types';
 import { isMatchRunning } from '../sim/phase-class';
 import { DEFAULT_BINDINGS } from '../config/bindings';
+import type { PadFallbackFacts } from '../profile/player-slots';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -22,6 +23,11 @@ export interface PadAdapter {
    * and so does the first poll where `live` is false (the claiming screen left).
    */
   claim(onPad: (pad: PadInfo) => void, onCancel: () => void, live?: () => boolean): () => void;
+  /**
+   * Match start (#2572): which side's saved pad is not connected, and the connected pads no present side owns. Null
+   * when the session claim holds, no saved claim exists, or no saved pad is missing. Reads, never changes, the claim.
+   */
+  fallback(): PadFallbackFacts | null;
   /** Session claim: pad `index` steers `side`, the other live pad the other side, until a new claim. */
   assign(side: 0 | 1, index: number): void;
   state(): PadState;
@@ -115,10 +121,20 @@ export function createGamepad(
   function pinned(live: Map<number, Gamepad>): [number, number] | null {
     const [a, b] = claimed;
     if (a !== null && b !== null && live.has(a) && live.has(b)) return [a, b];
+    const [left, right] = savedPins(live);
+    return left !== null && right !== null ? [left, right] : null;
+  }
+  /** The saved claim as a stored pair of two model names, or null. */
+  function savedIds(): [string, string] | null {
     const saved = host.padClaims?.();
-    if (!saved || saved[0] === saved[1]) return null;
-    const [left, right] = saved.map(id => [...live.values()].filter(p => p.id === id));
-    return left.length === 1 && right.length === 1 ? [left[0].index, right[0].index] : null;
+    return saved && saved[0] !== saved[1] ? [saved[0], saved[1]] : null;
+  }
+  /** Per side the one live pad of its saved model name; null where that model is absent or twice connected (#2572: a side may stay unpinned). */
+  function savedPins(live: Map<number, Gamepad>): [number | null, number | null] {
+    const ids = savedIds();
+    if (!ids) return [null, null];
+    const one = (id: string): number | null => { const m = [...live.values()].filter(p => p.id === id); return m.length === 1 ? m[0].index : null; };
+    return [one(ids[0]), one(ids[1])];
   }
   /** Sides steered by a pad in the assignment (overlay off): two entries when both humans play on pads. */
   function padSides(): number[] { return [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad')); }
@@ -173,9 +189,10 @@ export function createGamepad(
 
     const humans = padSides();
     const pin = host.env.twoHumans() && humans.length === 2 ? pinned(live) : null;
-    const next: [number | null, number | null] = pin ?? [null, null];
+    // Without a full claim, a side whose saved pad is connected keeps it; the other side takes a pad no side owns (#2572).
+    const next: [number | null, number | null] = pin ?? (host.env.twoHumans() && humans.length === 2 ? savedPins(live) : [null, null]);
     if (!pin && host.env.twoHumans()) {
-      for (const side of humans) if (owner[side] !== null && live.has(owner[side]!)) next[side] = owner[side];
+      for (const side of humans) if (next[side] === null && owner[side] !== null && live.has(owner[side]!) && !next.includes(owner[side])) next[side] = owner[side];
     }
     for (const side of humans) if (next[side] === null) next[side] = order.find(ix => !next.includes(ix)) ?? null;
 
@@ -238,6 +255,14 @@ export function createGamepad(
       const live = livePads();
       const other = [...order, ...live.keys()].find(ix => ix !== index && live.has(ix)) ?? null;
       claimed = side === 0 ? [index, other] : [other, index];
+    },
+    fallback() {
+      const live = livePads(), ids = savedIds(), [a, b] = claimed;
+      if (!ids || (a !== null && b !== null && live.has(a) && live.has(b))) return null;
+      const pins = savedPins(live), absent: [boolean, boolean] = [0, 1].map(i => ![...live.values()].some(p => p.id === ids[i])) as [boolean, boolean];
+      if (!absent[0] && !absent[1]) return null;
+      const free = order.filter(ix => live.has(ix) && !pins.includes(ix)).map(ix => live.get(ix)!.id);
+      return { absent, free };
     },
     state() {
       const live = livePads(), pads = [...live.values()];

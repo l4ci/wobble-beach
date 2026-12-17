@@ -1,6 +1,6 @@
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
-import { inputConflict, type InputEnvironment } from '../profile/player-slots';
+import { inputConflict, padFallback, type InputEnvironment, type PadFallbackFacts, type PadFallbackNotice } from '../profile/player-slots';
 import * as R from '../config/rules';
 import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
@@ -13,7 +13,7 @@ import { resetMatchInPlace } from '../sim/snapshot';
 import { ReplayRecorder } from './replay-recorder';
 import { countryCode } from '../data/countries';
 import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
-import type { Profile } from '../config/types';
+import type { Device, Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
 import type { InputFrame, MatchStats, Side } from '../sim/types';
@@ -42,6 +42,10 @@ export interface SessionDeps {
   weekendFactor?(): number;
   inputEnvironment?(): InputEnvironment;
   showInputAssignments?(): void;
+  /** #2572: saved pads not connected at a local start, see `PadAdapter.fallback`. */
+  padFallback?(): PadFallbackFacts | null;
+  /** #2572: tells the player which device a side uses now instead of its absent pad. */
+  padFallbackNotice?(notices: readonly PadFallbackNotice[]): void;
   rng: Rng;
   replay?: { meta(): { id: string; createdAt: number; build: string }; save(doc: ReplayDoc): void };
   /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
@@ -85,7 +89,7 @@ export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [In
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
-export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
+export type MatchStartDeps = Pick<SessionDeps, 'rng' | 'profileOf' | 'serverEconomy' | 'publicIdOf' | 'generateBot' | 'pickPersonality' | 'inputEnvironment' | 'padFallback' | 'padFallbackNotice' | 'showInputAssignments' | 'replay' | 'ticket' | 'weekendFactor' | 'ruleWords'>;
 export type StartOrRestartDeps = MatchStartDeps & Pick<SessionDeps, 'showTournamentUi'>;
 export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'flashControlHint'>;
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
@@ -150,13 +154,18 @@ export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly Sea
 
 export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
+  let padNotices: readonly PadFallbackNotice[] = [], padDevices: readonly [Device, Device] | null = null;
   if (twoHumans(app)) {
-    const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
-    const env = deps.inputEnvironment?.() ?? { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 };
-    if (inputConflict(devices, { ...env, localCoop: true })) {
+    const chosen = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] as const : [devs[0], devs[1]] as const;
+    const env = { ...(deps.inputEnvironment?.() ?? { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 }), localCoop: true };
+    // #2572: a side whose saved pad is absent plays this start on a free pad or its default device; the saved claim stays.
+    const fallback = padFallback(chosen, deps.padFallback?.() ?? null, env);
+    if (inputConflict(fallback.devices, env)) {
       deps.showInputAssignments?.();
       return false;
     }
+    padNotices = fallback.notices;
+    padDevices = fallback.devices;
   }
   // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
@@ -170,6 +179,8 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else applyColors(app, true, deps.rng);
+  if (padDevices) { devs[0] = padDevices[0]; devs[1] = padDevices[1]; }
+  if (padNotices.length) deps.padFallbackNotice?.(padNotices);
   resetFaces(s.faces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.

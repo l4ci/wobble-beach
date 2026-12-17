@@ -22,7 +22,7 @@ function ports() {
   startRun(tour, seededRng(1));
   const show = vi.fn(), hide = vi.fn(), newGame = vi.fn(), leaveTournament = vi.fn();
   const ctx = {
-    hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
+    hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] }), claim: () => () => {} }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show, hide }, actions: { leaveTournament, newGame, requestTilt: vi.fn(), saveSettings: vi.fn() },
     query: { profileById: () => null, tiltDenied: false }, session: { tour },
   } as unknown as TournamentOverlayPorts;
