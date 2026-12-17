@@ -34,7 +34,12 @@ function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext[
     statsPreview: opts.preview,
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show }, home: homeReturn,
     recentUnlocks: { ids: () => ['wins'] },
-    account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
+    cloud: opts.account ? {
+      account: { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } },
+      board: { view: () => ({ status: 'off', visibility: 'public', boardProfileId: null, saving: false, countryChangeAt: null }), publicIdOf: () => null },
+      leaderboard: { view: () => ({ status: 'off', reply: null }), refresh: vi.fn(async () => {}) },
+      friends: { view: () => ({ status: 'off', reply: null, pending: [] }) }, referrals: { view: () => ({ status: 'loading', reply: null }), refresh: vi.fn(async () => {}) },
+    } : null,
     actions: { applyProfileToPlayer1, applyColors, openLeaderboard: opts.openLeaderboard, showStats: (from: 'menu' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
@@ -71,12 +76,12 @@ describe('stats preview', () => {
 describe('profile navigation lifecycle', () => {
   it('updates the visible account tag when a delayed board read selects another profile', () => {
     const s = setup({ account: true });
-    Object.assign(s.ctx.account!.view, { session: { accountId: 'a', isAdmin: false, csrfToken: 'c', tag: 4821 } });
+    Object.assign(s.ctx.cloud!.account.view, { session: { accountId: 'a', isAdmin: false, csrfToken: 'c', tag: 4821 } });
     s.ctx.session.profiles.push({ ...s.ctx.session.profile!, id: 'p2', name: 'Bo' });
     const view = { status: 'ready' as const, visibility: 'public' as const, boardProfileId: 'p1', saving: false, countryChangeAt: null };
     s.screen.show('step1', 'account');
     expect(s.get('account-tag-value').textContent).toBe('Valid#4821');
-    s.ctx.board = { view: () => view, setVisibility: async () => {}, choose: async () => {}, publicIdOf: () => null };
+    s.ctx.cloud!.board = { view: () => view, setVisibility: async () => {}, choose: async () => {}, publicIdOf: () => null };
     view.boardProfileId = 'p2';
     s.screen.renderBoard();
     expect(s.get('account-tag-value').textContent).toBe('Bo#4821');

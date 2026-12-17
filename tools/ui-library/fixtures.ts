@@ -1,4 +1,5 @@
 import type { UiContext, SessionView, SessionQuery, UiActions, ProfileActions, ScreenRegistry } from '../../src/ui/context';
+import { inertCloud } from './cloud-fixture';
 import { ScreenRouter, createHomeReturn } from '../../src/ui/router';
 import { replay } from '../../src/ui/dom';
 import { newTournament } from '../../src/tournament/model';
@@ -91,7 +92,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
       hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       // No pad in the frame: the gamepad set shows its saved buttons, locked; a capture never reports.
       bindingPad: { capture: () => { emit('settings.bindings.padCapture'); return () => {}; }, state: () => ({ connected: false, standard: true }) },
-      ...(variant === 'admin' ? { admin: adminPorts(fixture, idleAdminView()) } : {}),
+      cloud: variant === 'admin' ? { ...inertCloud(), admin: adminPorts(fixture, idleAdminView()) } : null,
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },
     rerender: next => { render = next; },

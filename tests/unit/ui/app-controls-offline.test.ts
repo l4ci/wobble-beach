@@ -19,7 +19,7 @@ function mount(economy: EconomyPorts) {
   stubDocument({ addEventListener() {}, getElementById: (id: string) => nodes[id] });
   vi.stubGlobal('ResizeObserver', class { observe() {} });
   vi.stubGlobal('MutationObserver', class { observe() {} });
-  const ctx = { actions: { showSettings() {} }, session: { profile: { id: 'p1' } }, query: { online: { reach: 'ok' } }, economy } as unknown as UiContext;
+  const ctx = { actions: { showSettings() {} }, session: { profile: { id: 'p1' } }, query: { online: { reach: 'ok' } }, cloud: { economy } } as unknown as UiContext;
   const controls = mountAppControls({ insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);
   return { shown: () => { controls.update({ visible: true }); return !nodes['offline-indicator']!.hidden; } };
 }

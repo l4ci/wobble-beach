@@ -1,4 +1,5 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
+import { cloudOf } from './cloud-fixture';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
 import type { AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
@@ -112,7 +113,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', conflict: null, ...(options.saves as object),
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
-  ctx.account = {
+  cloudOf(ctx).account = {
     ready: accountMode !== 'loading',
     get view() { return accountView; },
     actions: {
@@ -126,7 +127,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     openConflict: () => emit('account.openConflict'),
   };
   const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };
-  ctx.admin = adminPorts(fixture, adminView);
+  cloudOf(ctx).admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];
   const flags = options.replayFlags ?? {};
@@ -145,7 +146,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   };
 
   let rating: RatingRead = options.rating ?? { state: 'rated', rating: 1012, provisional: false };
-  ctx.rating = { read: async () => { emit('rating.read'); return rating; } };
+  cloudOf(ctx).rating = { read: async () => { emit('rating.read'); return rating; } };
 
   const online = onlineView(options.online);
   (ctx.query as { online: OnlineView }).online = online;

@@ -123,7 +123,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) }, openLeaderboard },
     screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn() }, onlineStatus: { render: vi.fn(), open } },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
-    ...(account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : {}),
+    cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn } } : null,
   } as unknown as UiContext;
   const modes = mountModeSelect(menu as unknown as HTMLElement, ctx);
   router.register(MODE_SELECT_DEF, modes.el);

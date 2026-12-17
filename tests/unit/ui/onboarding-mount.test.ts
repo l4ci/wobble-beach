@@ -13,12 +13,12 @@ import { screenToast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/screens/profile', () => ({ renderCountrySelect: () => {} }));
 
 /** Only the members `OnboardingPorts` declares. */
-function ports(account?: OnboardingPorts['account']) {
+function ports(account?: NonNullable<OnboardingPorts['cloud']>['account']) {
   const createFromDraft = vi.fn(() => ({ name: 'Zed' })), show = vi.fn(), refreshButton = vi.fn(), render = vi.fn(), setLanguage = vi.fn(), title = vi.fn(), saveSettings = vi.fn();
   const ctx = {
     hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: false, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show }, home: { title }, actions: { requestTilt: vi.fn(), setLanguage, saveSettings }, profileActions: { createFromDraft, refreshButton },
-    query: { tiltDenied: false }, screens: { mainMenu: { render } }, session: { newsRead: [] as string[] }, account,
+    query: { tiltDenied: false }, screens: { mainMenu: { render } }, session: { newsRead: [] as string[] }, cloud: account ? { account } : null,
   } as unknown as OnboardingPorts;
   return { ctx, createFromDraft, show, refreshButton, render, setLanguage, title, saveSettings };
 }
@@ -123,7 +123,7 @@ describe('onboarding mount', () => {
   });
 
   describe('start screen', () => {
-    function mounted(account?: OnboardingPorts['account']) {
+    function mounted(account?: NonNullable<OnboardingPorts['cloud']>['account']) {
       vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
       const d = fakeDom(), p = ports(account);
       withLanguageSelect(d);
@@ -353,7 +353,7 @@ describe('onboarding mount', () => {
         const account = { view, saves, open: vi.fn(),
           actions: { requestLink: vi.fn(async () => { view.status = 'sent'; }),
             submitCode: vi.fn(async () => { view.status = opts.code ?? 'idle'; if (opts.session) view.session = { accountId: 'a', isAdmin: false, csrfToken: 'c' }; }) } };
-        const m = mounted(account as unknown as OnboardingPorts['account']);
+        const m = mounted(account as unknown as NonNullable<OnboardingPorts['cloud']>['account']);
         m.d.get('ob-login').fire('click'); email(m.d, 'me@example.com'); submit(m.d);
         return { ...m, account, view, saves };
       }

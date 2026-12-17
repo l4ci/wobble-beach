@@ -20,7 +20,7 @@ function dom() {
 }
 function context(view: Omit<AdminView, 'accounts' | 'accountsStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  const ctx = { cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), open } }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -28,16 +28,16 @@ describe('224 admin screen', () => {
     const d = dom(), c = context({ allowed: true, stats, status: 'ready' });
     const screen = mountAdmin(d.root, c.ctx, () => {});
     screen.show();
-    expect(c.ctx.admin!.loadAccounts).not.toHaveBeenCalled();
+    expect(c.ctx.cloud!.admin.loadAccounts).not.toHaveBeenCalled();
     expect(d.get('admin-figures').innerHTML).not.toContain('Registrierte Konten');
     d.get('admin-tab-accounts').fire('click');
-    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledOnce();
+    expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledOnce();
     expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
     d.get('admin-tab-home').fire('click');
     d.get('admin-tab-accounts').fire('click');
-    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledOnce();
+    expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledOnce();
     d.get('admin-refresh').fire('click');
-    expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+    expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(2);
     expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
     screen.show();
     expect(d.get('admin-figures').innerHTML).not.toContain('Registrierte Konten');
@@ -59,7 +59,7 @@ describe('224 admin screen', () => {
     const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); const screen = mountAdmin(d.root, c.ctx, () => {});
     d.get('admin-tab-accounts').fire('click');
     expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
-    c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false, stats, status: 'ready' } }; screen.render();
+    c.ctx.cloud!.admin = { ...c.ctx.cloud!.admin, view: { ...c.ctx.cloud!.admin.view, allowed: false, stats, status: 'ready' } }; screen.render();
     expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toBe(''); expect(d.get('admin-refresh').disabled).toBe(true);
     d.get('admin-refresh').fire('click'); expect(c.refresh).not.toHaveBeenCalled();
   });
@@ -126,14 +126,14 @@ it.each(['de', 'en'] as const)('995 shows full UUIDs, unknown times, paging and 
   const { demoAdminAccounts } = await import('../../../tools/ui-library/net-fixture');
   const d = dom(), loadAccounts = vi.fn(async () => {}), page = demoAdminAccounts();
   const c = context({ allowed: true, stats, status: 'ready', accounts: page, accountsStatus: 'ready' });
-  c.ctx.admin!.loadAccounts = loadAccounts;
+  c.ctx.cloud!.admin.loadAccounts = loadAccounts;
   const screen = mountAdmin(d.root, c.ctx, () => {});
   expect(d.get('admin-account-list').innerHTML).toContain(page.accounts[0].accountId);
   expect(d.get('admin-account-list').innerHTML).toContain(lang === 'de' ? 'Unbekannt' : 'Unknown');
   expect(d.get('admin-account-list').innerHTML).not.toContain('admin.');
   expect(d.get('admin-accounts-next').hidden).toBe(false);
   d.get('admin-accounts-next').fire('click'); expect(loadAccounts).toHaveBeenCalledWith(page.nextCursor);
-  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
+  c.ctx.cloud!.admin = { ...c.ctx.cloud!.admin, view: { ...c.ctx.cloud!.admin.view, allowed: false } }; screen.render();
   expect(d.get('admin-account-list').innerHTML).toBe(''); expect(d.get('admin-accounts-next').hidden).toBe(true);
   d.get('admin-accounts-next').fire('click'); expect(loadAccounts).toHaveBeenCalledTimes(1);
 });
@@ -150,7 +150,7 @@ it('1632 keeps the selected period and tab on refresh, with only that period ren
   d.get('admin-refresh').fire('click');
   expect(d.get('admin-figures').innerHTML).toContain('data-period="30"');
   expect(d.get('admin-figures').innerHTML).not.toContain('data-period="7"');
-  expect(c.ctx.admin!.loadAccounts).not.toHaveBeenCalled();
+  expect(c.ctx.cloud!.admin.loadAccounts).not.toHaveBeenCalled();
 });
 
 it('1632 keeps all six storage values and shows readable sizes plus exact bytes', () => {
@@ -179,19 +179,19 @@ it('1632 lazy accounts reset on every opening and after role loss', () => {
   const d = dom(), c = context({ allowed: true, stats, status: 'ready' });
   const screen = mountAdmin(d.root, c.ctx, () => {});
   screen.show(); d.get('admin-tab-accounts').fire('click');
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(1);
   screen.show();
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(1);
   d.get('admin-refresh').fire('click');
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(1);
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(1);
   d.get('admin-tab-accounts').fire('click');
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
-  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: false } }; screen.render();
-  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, allowed: true, accounts: null, accountsStatus: 'idle' } }; screen.render();
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(2);
+  c.ctx.cloud!.admin = { ...c.ctx.cloud!.admin, view: { ...c.ctx.cloud!.admin.view, allowed: false } }; screen.render();
+  c.ctx.cloud!.admin = { ...c.ctx.cloud!.admin, view: { ...c.ctx.cloud!.admin.view, allowed: true, accounts: null, accountsStatus: 'idle' } }; screen.render();
   d.get('admin-tab-home').fire('click'); d.get('admin-refresh').fire('click');
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(2);
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(2);
   d.get('admin-tab-accounts').fire('click');
-  expect(c.ctx.admin!.loadAccounts).toHaveBeenCalledTimes(3);
+  expect(c.ctx.cloud!.admin.loadAccounts).toHaveBeenCalledTimes(3);
 });
 
 it('2374 renders older server rows unchanged and escapes published names', () => {
@@ -200,7 +200,7 @@ it('2374 renders older server rows unchanged and escapes published names', () =>
   const c = context({ allowed: true, stats, status: 'ready', accountsStatus: 'ready', accounts: { asOf: stats.asOf, accounts: [row], nextCursor: null } });
   const screen = mountAdmin(d.root, c.ctx, () => {});
   expect(d.get('admin-account-list').innerHTML).toBe(`<dl><div data-account-row><dt>${row.accountId}</dt><dd>Unknown</dd></div></dl>`);
-  c.ctx.admin = { ...c.ctx.admin!, view: { ...c.ctx.admin!.view, accounts: { asOf: stats.asOf, accounts: [{ ...row, name: '<img src=x>', publicId: 'AAAAAAAAAAAAAAAAAAAAAA', hidden: false }], nextCursor: null } } };
+  c.ctx.cloud!.admin = { ...c.ctx.cloud!.admin, view: { ...c.ctx.cloud!.admin.view, accounts: { asOf: stats.asOf, accounts: [{ ...row, name: '<img src=x>', publicId: 'AAAAAAAAAAAAAAAAAAAAAA', hidden: false }], nextCursor: null } } };
   screen.render();
   expect(d.get('admin-account-list').innerHTML).toContain('&lt;img src=x&gt;</a>');
   expect(d.get('admin-account-list').innerHTML).not.toContain('<img');

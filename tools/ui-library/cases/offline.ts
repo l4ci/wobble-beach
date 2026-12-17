@@ -1,4 +1,5 @@
 import type {} from '../offline-fixture';
+import { cloudOf } from '../cloud-fixture';
 import { decl } from './offline.decl';
 export { order } from './offline.decl';
 import type { LibraryCase } from '../types';
@@ -37,7 +38,7 @@ export const catalogCases: LibraryCase[] = ['home', 'match', 'result'].map(where
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'bot', matchPhase: where === 'home' ? 'menu' : where === 'result' ? 'over' : 'play' });
     let mode: Mode = 'offline', waiting = false, noSession = false;
-    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting, unconfirmed: () => noSession });
+    cloudOf(svc.ctx).economy = economyPorts(svc.ctx.session, { mode: () => mode, offline: () => mode === 'offline' && !waiting, unconfirmed: () => noSession });
     let toolbar: ReturnType<typeof showToolbar>;
     if (where === 'home') {
       const home = mountHomeMenu(svc.ctx);

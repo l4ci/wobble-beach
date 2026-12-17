@@ -22,7 +22,7 @@ function mounted(purist: boolean, menuMode: 'start' | 'pause' = 'start', shown: 
     router: { show: (id: string) => { shown.push(id); } }, home: { to: (id: string) => { shown.push(`home:${id}`); } },
     query: { phase: menuMode === 'pause' ? 'paused' : 'menu', twoHumans: () => twoHumans(app), menuMode, tiltDenied: false, profileAt: (i: number) => (i === 0 ? profile : null), profileById: () => null, inputSelection: () => ['wasd'], botName: () => 'Bob', blobColor: (i: number) => s.match.blobs[i].color },
     actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
-    ...serverXp === undefined ? {} : { economy: { shown: () => ({ gold: 0, xp: serverXp, pending: 0 }) } },
+    cloud: serverXp === undefined ? null : { economy: { shown: () => ({ gold: 0, xp: serverXp, pending: 0 }) } },
   } as unknown as UiContext;
   mountMatchSetup(dom.root, ctx).render();
   return { ...dom, session: s };

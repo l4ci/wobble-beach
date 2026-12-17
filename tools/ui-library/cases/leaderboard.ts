@@ -7,6 +7,7 @@ import type { LeaderboardMe, LeaderboardReply, LeaderboardRow, PublicProfile } f
 import type { PublicProfileRead } from '../../../src/ui/contracts/public-profile';
 import { screenModel } from '../screen-fixture';
 import { click } from '../acts';
+import { cloudOf } from '../cloud-fixture';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -156,7 +157,7 @@ async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
     state.last = state.answer ? p : Promise.resolve();
     return p;
   };
-  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, publicProfiles: { read } });
+  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, cloud: { ...cloudOf(model.ctx), publicProfiles: { read } } });
   model.ctx.router.register(handle.def, handle.el);
   state.handle = handle; player = state;
   await openWith(state.answer)();
@@ -214,7 +215,7 @@ async function mountOwnCase(fixture: FixtureContext): Promise<void> {
   const ctx = model.ctx;
   const handle = mountOwnProfile(cardRoot(), {
     ...ctx,
-    account: { get view() { return state.guest ? { ...ctx.account!.view, session: null } : ctx.account!.view; } },
+    cloud: { ...cloudOf(ctx), account: { get view() { return state.guest ? { ...ctx.cloud!.account.view, session: null } : ctx.cloud!.account.view; } } },
     query: { get features() { return { ...ctx.query.features, progression: !state.purist }; } },
     actions: { showProfile: (from, tab) => fixture.emit(tab === 'invite' ? { name: 'own.invite', value: `${from}:${tab}` } : { name: 'own.edit', value: from }), showStats: (from, tab) => fixture.emit({ name: 'own.stats', value: `${from}:${tab}` }) },
     home: { to: () => fixture.emit({ name: 'own.back' }) },
@@ -243,14 +244,14 @@ const ownCase: LibraryCase = {
     { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit'), also: '#me-stats' },
     { state: 'public', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
     { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.ownProfile.title'), also: '#me-back.pclose' },
-    { state: 'private', selector: '#me-share:not([hidden]):disabled[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.board!.setVisibility('private'); }) },
+    { state: 'private', selector: '#me-share:not([hidden]):disabled[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('private'); }) },
     { state: 'private', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.privateNote') },
     { state: 'private', selector: '#me-private #me-visibility', role: 'button', text: key('screens.ownProfile.visibility') },
     { state: 'private', selector: '#me-invite:not([hidden])', role: 'button', text: key('referral.tab') },
     // Friends (#2326): the link stays shareable (friends can open it); the line says who can.
-    { state: 'friends', selector: '#me-share:not([hidden]):not(:disabled)[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.board!.setVisibility('friends'); }) },
+    { state: 'friends', selector: '#me-share:not([hidden]):not(:disabled)[aria-describedby="me-private-text"]', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('friends'); }) },
     { state: 'friends', selector: '#me-private:not([hidden]) #me-private-text', text: key('screens.ownProfile.friendsNote') },
-    { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden]), #m-me .pcard-rating', act: ownState(async o => { await o.model.ctx.board!.setVisibility('public'); o.guest = true; }) },
+    { state: 'guest', selector: '#m-me .pcard[data-state="own"] .pcard-name', absent: '#me-share:not([hidden]), #me-note:not([hidden]), #me-private:not([hidden]), #m-me .pcard-rating', act: ownState(async o => { await o.model.ctx.cloud!.board.setVisibility('public'); o.guest = true; }) },
     { state: 'guest', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
     { state: 'guest', selector: '#me-edit', absent: '#me-invite:not([hidden])' },
     { state: 'no-matches', selector: '#m-me .pcard-stats [data-stat="games"] b', text: '0', act: ownState(o => { o.guest = false; const id = o.model.ctx.session.profile!.id; o.model.ctx.session.stats[id] = { ...o.model.ctx.session.stats[id], games: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 }; }) },
@@ -280,7 +281,7 @@ async function mountPlayerFriendsCase(fixture: FixtureContext): Promise<void> {
     send: async (id: string) => { fixture.emit({ name: 'friends.send', value: id }); return { ok: true, result: 'sent' } as const; },
     accept: async (id: string) => { fixture.emit({ name: 'friends.accept', value: id }); return { ok: true, result: 'done' } as const; },
   };
-  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, publicProfiles: { read }, friends });
+  const handle = mountPlayer(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'player.back' }) }, cloud: { ...cloudOf(model.ctx), publicProfiles: { read }, friends } });
   model.ctx.router.register(handle.def, handle.el);
   state.handle = handle; friendPlayer = state;
   await openFriendRead(state.answer)();

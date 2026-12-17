@@ -95,7 +95,7 @@ export interface InventoryHandle extends ScreenHandle { show(options?: WardrobeO
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface InventoryPorts {
   /** The server's numbers while its economy is live (#1346). */
-  economy?: EconomyPorts;
+  cloud?: { economy?: EconomyPorts } | null;
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
@@ -205,10 +205,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
     if (!p || !chosen || !definition) { selectedSet = null; return null; }
-    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
+    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-    const button = liveButton(shopButton(status), ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
+    const button = liveButton(shopButton(status), ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false);
     const money = (n: number) => t('screens.common.gold', { n });
     const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
@@ -253,7 +253,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     shownTabs = tabs;
     const sets = setSections();
     if (cat === SETS_TAB) {
-      $('inv-gold').textContent = String(shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
+      $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
       renderItemBar($('inv-foot'), selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
@@ -266,7 +266,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return;
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
-    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
+    const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     const view = inventoryView({ profile: p, stats: own && { ...own, gold, xp }, category: cat, picked, preview, seasons, newUpTo: ctx.newUpTo, shown }, inventoryLabels());
     $('inv-gold').textContent = String(gold);
     legend.render();
@@ -278,7 +278,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (!barView && !b.hidden && b.actionId && b.status) {
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
-      const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
+      const button = b.action === 'buy' ? liveButton({ label: foot.label, disabled: b.disabled }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false) : { label: foot.label, disabled: b.disabled };
       barView = { strip: barTile && variants ? variantBarHtml(barTile, variants) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
@@ -338,7 +338,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function show(options?: WardrobeOpenOptions): void {
     legend.close();
     const p = s.profile;
-    filterLevel = levelFor(p ? shownEconomy(ctx.economy?.shown(p.id), s.stats[p.id]).xp : 0);
+    filterLevel = levelFor(p ? shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).xp : 0);
     shown = new Set((Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => RARITY_LEVEL[rarity] <= filterLevel));
     dropPreview();
     cat = tabOf(options?.tab) ?? visibleCategories()[0]; selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
@@ -422,9 +422,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB || selectedSet) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;
-      const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.economy?.shown(p.id), own);
+      const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
       if (!own || setBuyStatus(p, { ...own, gold, xp }, set, seasons).kind !== 'buyable') return;
-      const button = liveButton({ label: '', disabled: false }, ctx.economy?.mode?.(p.id) ?? 'local', ctx.economy?.busy?.(p.id) ?? false);
+      const button = liveButton({ label: '', disabled: false }, ctx.cloud?.economy?.mode?.(p.id) ?? 'local', ctx.cloud?.economy?.busy?.(p.id) ?? false);
       if (button.disabled) return;
       runPurchase(ctx.sets.buySet(set.id), { pending: () => render(), done: () => { render(); focusTile({ part: `set:${set.id}` }); } });
       return;

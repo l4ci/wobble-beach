@@ -101,7 +101,7 @@ const accountCases: LibraryCase[] = [
       { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), absent: '#account-tag:not([hidden])', act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
       { state: 'tagged', selector: '#account-tag-value', text: 'Ada#4821', act: setView({ session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }) },
       { state: 'tagged', selector: '#account-tag-copy', role: 'button', text: key('account.tag.copy') },
-      { state: 'tagged-chosen', selector: '#account-tag-value', text: 'Bo#4821', act: async () => { Object.assign(cur().accountView, { session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }); await cur().ctx.board!.choose('p-bo'); cur().render(); } },
+      { state: 'tagged-chosen', selector: '#account-tag-value', text: 'Bo#4821', act: async () => { Object.assign(cur().accountView, { session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }); await cur().ctx.cloud!.board.choose('p-bo'); cur().render(); } },
       { state: 'admin', selector: '#account-identity', text: () => t('account.identity.signedIn', { email: EMAIL }) + t('account.identity.adminSuffix'), act: setView({ session: { ...PLAYER, isAdmin: true }, status: 'idle' }) },
       { state: 'disabled', selector: '#account-email:disabled', act: setView({ session: null, enabled: false, status: 'unavailable' }) },
       { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },
@@ -183,7 +183,7 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   handle.render();
   setCurrent({ ...svc, render: () => handle.render() });
   // Model the service notification after refresh so interaction checks also cover a redraw.
-  const admin = svc.ctx.admin;
+  const admin = svc.ctx.cloud!.admin;
   if (!admin) throw new Error('Admin fixture missing');
   const refresh = admin.refresh.bind(admin);
   admin.refresh = async () => { await refresh(); handle.render(); };

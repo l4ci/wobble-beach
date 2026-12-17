@@ -20,13 +20,15 @@ function dom() {
 }
 
 // #1346 T4: the home gold chip shows the server's gold while its economy is live, and a note for results not booked yet.
+/** Cloud ports of a signed-out player; the economy port rides on them (#2227). */
+const cloudWith = (economy?: object) => ({ account: { ready: true, view: { enabled: false, session: null }, open: vi.fn() }, ...(economy ? { economy } : {}) }) as unknown as UiContext['cloud'];
 function mount(economy?: { shown(id: string): { gold: number; xp: number; pending: number } | null }, extra: Partial<UiContext> = {}) {
   const d = dom();
   const ctx = {
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: false },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: true } },
     actions: { showSettings: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
-    ...(economy ? { economy } : {}), ...extra,
+    cloud: cloudWith(economy), ...extra,
   } as unknown as UiContext;
   const handle = mountMainMenu(d.root, ctx);
   handle.render();
@@ -65,7 +67,7 @@ function rewardMenu(read: AchievementRewardSource['read'], mode: () => 'local' |
   const st = { ...newProfileStats(), games: 10, wins: 20 };
   const m = mount(undefined, {
     session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: st } } as unknown as UiContext['session'],
-    economy: { shown: () => null, mode }, achievementRewards: createAchievementRewards({ scope: () => 'a', mode, read }),
+    cloud: cloudWith({ shown: () => null, mode }), achievementRewards: createAchievementRewards({ scope: () => 'a', mode, read }),
   });
   return { ...m, st };
 }

@@ -153,7 +153,7 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface AccountPorts {
-  account?: AccountUi;
+  cloud?: { account: AccountUi } | null;
 }
 
 /** Renders the account into a pane owned by the profile: sign-in, one status line, the conflict popup trigger and account deletion. */
@@ -165,7 +165,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   const code = mountLoginCode('account-code', raw => { void signInWithCode(raw); });
   let wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     if (!account) return;
     applyI18n(pane);
     renderLegalLinks($('account-legal'));
@@ -217,7 +217,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     const raw = input.value;
     emailInvalid = normalizedEmail(raw) === null;
     if (emailInvalid) { render(); return; }
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     if (!account || account.view.busy || !account.view.enabled) return;
     void account.actions.requestLink(raw).then(() => {
       if (account.view.status === 'sent' && input.value === raw) input.value = '';
@@ -228,7 +228,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   });
   $('account-tag-copy').addEventListener('click', () => { void copyTag(); });
   async function copyTag(): Promise<void> {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     if (!account) return;
     const tag = kontoModel(account.view, account.saves?.view, name()).tag;
     if (tag === undefined) return;
@@ -239,19 +239,19 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
       toast(t('account.tag.copyFailed'));
     }
   }
-  $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
+  $('account-logout').addEventListener('click', () => { void ctx.cloud?.account.actions.logout(); });
   // `deleteOpened` keeps the box open across renders after a click; the account state opens it on its own.
   setupConfirm('account-del', 'account.delete.final', () => {
-    const pending = ctx.account?.view.pendingDeletion;
+    const pending = ctx.cloud?.account.view.pendingDeletion;
     openConfirm('account-del');
-    void (pending ? ctx.account?.actions.confirmDeletion?.() : ctx.account?.actions.requestDeletion?.());
+    void (pending ? ctx.cloud?.account.actions.confirmDeletion?.() : ctx.cloud?.account.actions.requestDeletion?.());
   }, { box: 'account-del-box', countdown: 0, onToggle: open => { deleteOpened = open; },
     // A failed stage stays open while its status lasts, so Ausblenden also clears the status.
-    onCancel: () => { ctx.account?.actions.dismissDeletion?.(); } });
+    onCancel: () => { ctx.cloud?.account.actions.dismissDeletion?.(); } });
   // The status line is rebuilt on render, so its buttons are handled by delegation.
   pane.addEventListener('click', event => {
     const el = closestTarget(event, '[data-action]');
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     if (!el || !account) return;
     const { action } = el.dataset;
     if (action === 'confirm') void confirmLink(account);
@@ -261,7 +261,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
     else if (action === 'resolve') account.openConflict?.();
   });
   async function signInWithCode(raw: string): Promise<void> {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     if (!account) return;
     await account.actions.submitCode(raw);
     if (account.view.session && account.view.status === 'idle') await pickSoleProfileSave(account.saves);
@@ -274,7 +274,7 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts, name: () =
   function activate(): void {
     render();
     // Reading a session never consumes an email link. Only the confirm button sends its token.
-    void ctx.account?.actions.refresh();
+    void ctx.cloud?.account.actions.refresh();
   }
   applyI18n(pane);
   return { render, activate };

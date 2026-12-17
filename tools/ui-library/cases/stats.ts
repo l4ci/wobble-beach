@@ -4,6 +4,7 @@ import type { FixtureContext, LibraryCase } from '../types';
 import { PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
 import type { StatsFrom, StatsHandle, StatsTab } from '../../../src/ui/screens/stats';
 import { click } from '../acts';
+import { cloudOf } from '../cloud-fixture';
 import { economyPorts, screenModel, settleClaims, type ScreenOptions } from '../screen-fixture';
 import { t } from '../../../src/i18n';
 import type { ProfileStats } from '../../../src/config/types';
@@ -29,12 +30,12 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, tab: S
   // The shape can raise tiers; unless the case asks for open claims they count as claimed, like the screenModel default.
   if (shape && profile && !options.openClaims) settleClaims(model.ctx.session.stats[profile.id], profile);
   // #1346 slice 4: the server owns this profile's economy and cannot be reached; the screen only reads the mode.
-  const ctx = offline ? { ...model.ctx, economy: economyPorts(model.ctx.session, { mode: () => 'offline' }) } : model.ctx;
+  const ctx = offline ? { ...model.ctx, cloud: { ...cloudOf(model.ctx), economy: economyPorts(model.ctx.session, { mode: () => 'offline' }) } } : model.ctx;
   if (rewardTiers) {
     let tiers: AchievementRewardTiers | null = rewardTiers, disconnected = offline;
     const mode = (): 'offline' | 'live' => disconnected ? 'offline' : 'live';
     // The production owner of the tiers over an in-memory read (#1950).
-    Object.assign(ctx, { economy: economyPorts(model.ctx.session, { mode }), achievementRewards: createAchievementRewards({ scope: () => null, mode, read: async () => tiers }) });
+    Object.assign(ctx, { cloud: { ...cloudOf(ctx), economy: economyPorts(model.ctx.session, { mode }) }, achievementRewards: createAchievementRewards({ scope: () => null, mode, read: async () => tiers }) });
     showPendingRewards = offline => { tiers = null; disconnected = offline; handle!.show('menu', 'ach'); };
     showKnownRewards = offline => { tiers = rewardTiers; disconnected = offline; handle!.show('menu', 'ach'); };
   }

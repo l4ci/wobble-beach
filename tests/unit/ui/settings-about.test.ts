@@ -21,7 +21,7 @@ function setup(allowed: boolean, from: object = { kind: 'screen', screen: 'm-ste
   get('version').textContent = 'v1.2.3';
   const open = vi.fn(), openCredits = vi.fn();
   const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { phase: 'menu', features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
-    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, admin: { view: { allowed }, open },
+    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, cloud: { admin: { view: { allowed }, open } },
     screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(root, ctx);
   settings.show(from as never);

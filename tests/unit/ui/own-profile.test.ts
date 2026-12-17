@@ -21,8 +21,7 @@ describe('home profile pill (#2325 T4)', () => {
     const d = dom();
     const actions = { showOwnProfile: vi.fn(), showProfile: vi.fn(), showSettings: vi.fn() };
     const ctx = {
-      admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
-      account: { ready: true, view: { enabled: false, session: null }, open: vi.fn() },
+      cloud: null, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
       query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
       actions, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
     } as unknown as UiContext;
@@ -34,16 +33,18 @@ describe('home profile pill (#2325 T4)', () => {
 });
 
 describe('own profile card leaderboard read (#2325 T4)', () => {
-  const ports = (signedIn: boolean, boardProfileId: string | null, options: { purist?: boolean; accountOff?: boolean; noReferral?: boolean } = {}) => {
+  const ports = (signedIn: boolean, boardProfileId: string | null, options: { purist?: boolean; accountOff?: boolean; noCloud?: boolean } = {}) => {
     const refresh = vi.fn(() => Promise.resolve());
     const ctx = {
       router: { show: vi.fn() }, home: { to: vi.fn() },
       session: { profile: { id: 'p', name: 'Ada', skin: { id: 'blob', parts: [] }, color: 'orange', ball: 'beach' }, stats: { p: newProfileStats() } },
       query: { features: { progression: !options.purist } }, actions: { showProfile: vi.fn(), showStats: vi.fn() },
-      account: { view: { enabled: !options.accountOff, session: signedIn ? { email: 'a@b.c' } : null } },
-      referrals: options.noReferral ? undefined : { view: () => ({ status: 'loading', reply: null }), refresh: async () => {} },
-      board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: () => null },
-      leaderboard: { view: () => ({ status: 'idle', reply: null }), refresh },
+      cloud: options.noCloud ? null : {
+        account: { view: { enabled: !options.accountOff, session: signedIn ? { email: 'a@b.c' } : null } },
+        referrals: { view: () => ({ status: 'loading', reply: null }), refresh: async () => {} },
+        board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: () => null },
+        leaderboard: { view: () => ({ status: 'idle', reply: null }), refresh },
+      },
     } as unknown as OwnProfilePorts;
     return { ctx, refresh };
   };
@@ -73,7 +74,7 @@ describe('own profile card leaderboard read (#2325 T4)', () => {
     ['guest', false, {}],
     ['Purist', true, { purist: true }],
     ['account service off', true, { accountOff: true }],
-    ['referral service absent', true, { noReferral: true }],
+    ['no cloud ports', true, { noCloud: true }],
   ] as const)('hides Invite friends for %s and ignores activation', (_name, signedIn, options) => {
     const d = dom(), { ctx } = ports(signedIn, 'p', options);
     mountOwnProfile(d.root, ctx).open();
@@ -86,7 +87,7 @@ describe('own profile card leaderboard read (#2325 T4)', () => {
     const screen = mountOwnProfile(d.root, ctx);
     screen.open();
     expect(d.get('me-invite').hidden).toBe(false);
-    Object.assign(ctx.account!.view, { session: null });
+    Object.assign(ctx.cloud!.account.view, { session: null });
     d.get('me-invite').click();
     expect(ctx.actions.showProfile).not.toHaveBeenCalled();
     screen.render();

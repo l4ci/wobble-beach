@@ -5,7 +5,7 @@ import { boardHtml } from './board';
 import { collectionSummary } from './collection-summary';
 
 /** The slice of `UiContext` the popup reads. */
-export interface SaveConflictPorts { account?: Pick<AccountUi, 'saves'> }
+export interface SaveConflictPorts { cloud?: { account: Pick<AccountUi, 'saves'> } | null }
 export interface SaveConflictHandle {
   open(): void;
   /** Closes without a choice; the conflict stays. */
@@ -65,7 +65,7 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
   }
 
   function paint(focusFirst: boolean): void {
-    const saves = ports.account?.saves;
+    const saves = ports.cloud?.account.saves;
     if (!shown || !saves) return;
     const next = step(shown, saves.view.busy || settling), key = `${next.title}\n${next.body}\n${next.foot}`;
     if (key === lastHtml) return;
@@ -78,14 +78,14 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
 
   function render(): void {
     if (!dialog.open) return;
-    const conflict = ports.account?.saves?.view.conflict ?? null;
+    const conflict = ports.cloud?.account.saves?.view.conflict ?? null;
     if (!conflict) { close(); return; }
     if (conflict !== shown) { shown = conflict; keep = null; lastHtml = ''; paint(true); return; }
     paint(false);
   }
 
   function open(): void {
-    const saves = ports.account?.saves;
+    const saves = ports.cloud?.account.saves;
     const conflict = saves?.view.conflict ?? null;
     if (!conflict || dialog.open) return;
     shown = conflict; keep = null; lastHtml = '';
@@ -108,7 +108,7 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
   }
 
   async function confirm(): Promise<void> {
-    const saves = ports.account?.saves;
+    const saves = ports.cloud?.account.saves;
     const side = keep;
     if (!saves || !side || settling || saves.view.busy) return;
     settling = true; paint(false);
@@ -126,7 +126,7 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
     const el = (event.target as Element | null)?.closest<HTMLElement>('[data-keep],[data-act]');
     if (!el || !dialog.contains(el)) return;
     const { keep: choice, act } = el.dataset;
-    if (choice === 'local' || choice === 'other') { if (!ports.account?.saves?.view.busy) { keep = choice; lastHtml = ''; paint(true); } }
+    if (choice === 'local' || choice === 'other') { if (!ports.cloud?.account.saves?.view.busy) { keep = choice; lastHtml = ''; paint(true); } }
     else if (act === 'back') { if (!settling) { keep = null; lastHtml = ''; paint(true); } }
     else if (act === 'confirm') void confirm();
     else if (act === 'later') later();

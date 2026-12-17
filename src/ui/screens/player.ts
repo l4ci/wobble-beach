@@ -23,9 +23,11 @@ export { PLAYER_DEF } from './defs';
 export interface PlayerPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  publicProfiles?: PublicProfilesUi;
+  cloud?: {
+    publicProfiles: PublicProfilesUi;
   /** Add friend / Accept (#2326) for a signed-in viewer; absent without the account service. */
-  friends?: Pick<FriendsUi, 'send' | 'accept'>;
+    friends: Pick<FriendsUi, 'send' | 'accept'>;
+  } | null;
 }
 type PlayerRead = PublicProfileRead | { state: 'loading' };
 
@@ -79,7 +81,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
   }
   /** The friend action under the card; rebuilt only when it changes, so a focused button keeps its node. */
   function renderFriend(): void {
-    const html = ctx.friends ? friendActionHtml(playerFriendState(read)) : '';
+    const html = ctx.cloud?.friends ? friendActionHtml(playerFriendState(read)) : '';
     if (shownFriend === html) return;
     const hadFocus = friendBox.contains(document.activeElement);
     shownFriend = html; friendBox.innerHTML = html;
@@ -87,7 +89,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
   }
   /** A request or an accept went through: the read shows the new relation; an accept reads the profile again (a Friends profile opens). */
   async function befriend(action: 'add' | 'accept'): Promise<void> {
-    const want = id, friends = ctx.friends;
+    const want = id, friends = ctx.cloud?.friends;
     if (want === null || !friends) return;
     const gen = generation;
     const result: FriendActionResult = action === 'add' ? await friends.send(want) : await friends.accept(want);
@@ -116,7 +118,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     if (want === null) return;
     const gen = ++generation;
     read = { state: 'loading' }; render();
-    const next = ctx.publicProfiles ? await ctx.publicProfiles.read(want) : { state: 'offline' as const };
+    const next = ctx.cloud?.publicProfiles ? await ctx.cloud?.publicProfiles.read(want) : { state: 'offline' as const };
     if (gen !== generation) return;
     read = next; render();
   }
