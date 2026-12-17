@@ -1250,9 +1250,11 @@ for (const late of [200, 401] as const) {
         expect(new URL(page.url()).hash).toBe('#/friends');
         await expect(page.locator('body')).not.toContainText(notice);
       } else {
-        await expect(page.locator('.toast-item', { hasText: notice })).toHaveCount(1);
-        await expect(page.locator('#m-friends')).toBeHidden();
-        await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+        // A definite 401 is a signed-out player: the address opens the pitch (#2542), not the unavailable notice.
+        await expect(page.locator('#m-friends')).toBeVisible();
+        await expect(page.locator('#fr-body .fr-pitch #fr-signin')).toBeVisible();
+        await expect(page.locator('body')).not.toContainText(notice);
+        expect(new URL(page.url()).hash).toBe('#/friends');
       }
     } finally { await ctx.close(); }
   });
