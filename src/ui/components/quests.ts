@@ -27,28 +27,26 @@ type Period = 'daily' | 'weekly';
 let listSequence = 0;
 
 const now = (ctx: QuestPorts): number => ctx.now?.() ?? Date.now();
-/** The countdown text is not part of the painted markup, so a minute tick never rebuilds the list. */
-function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
-  for (const el of root.querySelectorAll<HTMLElement>('[data-quest-reset]')) {
-    const period = el.dataset.questReset === 'weekly' ? 'weekly' : 'daily';
-    const { text, urgent } = questCountdown(Number(el.dataset.questNext) - now(ctx), period, {
+/** Fills each `selector` match with the countdown to its `dataset[deadline]` time; a minute tick never rebuilds the list. */
+function tickTexts(root: HTMLElement, ctx: QuestPorts, selector: string, deadline: 'questNext' | 'questEnds', message: (el: HTMLElement, time: string) => string, period: (el: HTMLElement) => Period): void {
+  for (const el of root.querySelectorAll<HTMLElement>(selector)) {
+    const left = Number(el.dataset[deadline]) - now(ctx);
+    const { text, urgent } = questCountdown(left, period(el), {
       day: t('quests.unit.day'), hour: t('quests.unit.hour'), minute: t('quests.unit.minute'),
     });
-    const message = t(period === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset', { time: text });
-    if (el.textContent !== message) el.textContent = message;
+    const msg = message(el, text);
+    if (el.textContent !== msg) el.textContent = msg;
     el.classList.toggle('quest-reset-urgent', urgent);
   }
 }
-/** Same for an event quest's deadline: `data-quest-ends` is the event's end; a minute tick fills the text. */
+/** The countdown text is not part of the painted markup, so a minute tick fills it. */
+function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
+  const periodOf = (el: HTMLElement): Period => el.dataset.questReset === 'weekly' ? 'weekly' : 'daily';
+  tickTexts(root, ctx, '[data-quest-reset]', 'questNext', (el, time) => t(periodOf(el) === 'daily' ? 'quests.dailyReset' : 'quests.weeklyReset', { time }), periodOf);
+}
+/** Same for an event quest's deadline: `data-quest-ends` is the event's end. */
 function tickEnds(root: HTMLElement, ctx: QuestPorts): void {
-  for (const el of root.querySelectorAll<HTMLElement>('[data-quest-ends]')) {
-    const { text, urgent } = questCountdown(Number(el.dataset.questEnds) - now(ctx), 'daily', {
-      day: t('quests.unit.day'), hour: t('quests.unit.hour'), minute: t('quests.unit.minute'),
-    });
-    const message = t('quests.eventEnds', { time: text });
-    if (el.textContent !== message) el.textContent = message;
-    el.classList.toggle('quest-reset-urgent', urgent);
-  }
+  tickTexts(root, ctx, '[data-quest-ends]', 'questEnds', (_el, time) => t('quests.eventEnds', { time }), () => 'daily');
 }
 function goal(q: QuestInstance): string {
   return t(questGoalKey(q.typeId), { name: questParamName(q) });

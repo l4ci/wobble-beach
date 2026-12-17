@@ -82,7 +82,6 @@ const RANDOM_PART = 'random';
 const SWIPE_CLICK_MS = 500;
 
 export type { BuyBar, Swatch, TapTarget, Tile } from '../contracts/inventory';
-export { buyBarFor, tapFor, tapTarget, variantBarFor } from './inventory-model';
 
 const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,

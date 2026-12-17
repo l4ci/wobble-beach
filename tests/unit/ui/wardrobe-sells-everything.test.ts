@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { tapTarget } from '../../../src/ui/screens/inventory-model';
+import { tilesFor } from '../../../src/ui/screens/inventory';
 import { SEASON_IDS } from '../../../src/data/seasons';
 import { categoryOfItem } from '../../../src/profile/categories';
 import { buyStatus, saleCatalogue, seasonTab } from '../../../src/profile/shop';

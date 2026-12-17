@@ -20,7 +20,7 @@ import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
 import type { RoutingGroup } from './routing';
-import type { MenuScreens, ProfileScreens, MatchScreens } from './screens';
+import type { MenuScreens, ProfileScreens } from './screens';
 import type { InputGroup } from './input';
 import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
@@ -44,7 +44,6 @@ interface UiContextInputs {
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen' | 'friendsScreen' | 'ownProfileScreen'>;
-  matchScreens: Pick<MatchScreens, 'gameOver'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -146,7 +145,6 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get mainMenu() { return h.menuScreens.mainMenu; },
       get matchSetup() { return h.menuScreens.matchSetup; },
       get tournamentSetup() { return h.menuScreens.tournamentSetup; },
-      get gameOver() { return h.matchScreens.gameOver; },
       get modeSelect() { return h.menuScreens.modeSelect; },
       get onlineLobby() { return h.menuScreens.onlineLobby; },
       get onlineStatus() { return h.menuScreens.onlineStatus; },

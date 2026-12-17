@@ -1,6 +1,6 @@
 import { screenDef } from './defs';
 import { dropdown } from '../components/dropdown';
-import { ruleLabel } from '../components/rule-icons';
+import { ruleLabel, setsChoices } from '../components/rule-icons';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
@@ -140,7 +140,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     $('rules-cu-').hidden = !cuOn;
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
     if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked, saveAndRender);
-    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => { s.setsMode = v; saveAndRender(); }, locked);
+    chips($('c-sets'), setsChoices(), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); }, locked);
     $('r-diff').style.display = layout.botLevel ? '' : 'none';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => { s.level = v; saveAndRender(); }, locked);

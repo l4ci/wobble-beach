@@ -15,7 +15,7 @@ import { $ } from '../dom';
 import { chips, keepControlFocus } from '../components/chips';
 import { registry as questIcons } from '../../render/icons/quest-registry';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { ruleLabel } from '../components/rule-icons';
+import { ruleLabel, setsChoices } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
 import { PRIZE_MIN_POINTS, endsSetsEarly, podiumCounts, type CustomRules } from '../../config/rules';
@@ -130,7 +130,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-noprize').textContent = hint ?? '';
     if (custom.on) renderCustomRuleControls('tcu-', custom, false, saveAndRender);
     else rules.close(false);
-    dropdown($('t-sets'), ([{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }] as const).map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, { labelledBy: 't-sets-label' });
+    dropdown($('t-sets'), setsChoices().map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, { labelledBy: 't-sets-label' });
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); });
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => { tour.format = v; saveAndRender(); });
     const box = $('t-players'); box.innerHTML = '';

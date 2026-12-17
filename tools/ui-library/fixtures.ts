@@ -80,8 +80,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   };
   const profileActions: ProfileActions = {
     setInputs: value => { selection = [...value]; emit('profile.inputs', value); },
-    setName: unsupported('profile.setName'), setColor: unsupported('profile.setColor'), setCountry: unsupported('profile.setCountry'),
-    setDevice: unsupported('profile.setDevice'), create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
+    setName: unsupported('profile.setName'), setCountry: unsupported('profile.setCountry'),
+    create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
     deleteActive: unsupported('profile.deleteActive'), createFromDraft: unsupported('profile.createFromDraft'),
     refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), equipRandom: unsupported('profile.equipRandom'), preview: unsupported('profile.preview'),
     clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'), claimAchievement: unsupported('profile.claimAchievement'),

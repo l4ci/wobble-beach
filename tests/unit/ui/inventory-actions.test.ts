@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SkinRef } from '../../../src/config/types';
-import { buyBarFor, tapFor, tilesFor } from '../../../src/ui/screens/inventory';
+import { buyBarFor, tapFor } from '../../../src/ui/screens/inventory-model';
+import { tilesFor } from '../../../src/ui/screens/inventory';
 import { priceOf } from '../../../src/data/rarity';
 
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
