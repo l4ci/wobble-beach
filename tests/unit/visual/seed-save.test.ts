@@ -5,7 +5,7 @@ import { decodeStats } from '../../../src/storage/stats-codec';
 import { PRESETS } from '../../visual/presets';
 import { editProfiles, seedSave } from '../../visual/seed-save';
 
-const profile = { id: 'p1', name: 'Anna', color: 'Blau', ball: 2, stats: { gold: 40, xp: 10 }, skin: { id: 'bumps', parts: [] } };
+const profile = { id: 'p1', name: 'Anna', color: 'Blau', ball: 2, stats: { gold: 40, goldEarned: 40, xp: 10 }, skin: { id: 'bumps', parts: [] } };
 
 describe('seedSave', () => {
   it('writes the current schema: identities without stats, one stats document per profile, the active id', () => {
@@ -26,7 +26,7 @@ describe('seedSave', () => {
   });
 
   it('editProfiles changes identity and stats through the codecs and keeps the other keys', () => {
-    const edited = editProfiles(PRESETS.playerGold, p => ({ ...p, name: 'Ben', stats: { ...(p.stats as object), gold: 999 } }));
+    const edited = editProfiles(PRESETS.playerGold, p => ({ ...p, name: 'Ben', stats: { ...(p.stats as object), gold: 999, goldEarned: 999 } }));
     expect(JSON.parse(edited[KEYS.identities])[0].name).toBe('Ben');
     expect(decodeStats(edited[KEYS.stats('prof0001')]).gold).toBe(999);
     expect(edited[KEYS.settings]).toBe(PRESETS.playerGold[KEYS.settings]);
