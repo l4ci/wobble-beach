@@ -57,27 +57,29 @@ describe('settleGame game', () => {
   });
 });
 
-describe('unpaid bot settlement #2440', () => {
-  it('counts ordinary progress without rewards, then pays every eligible bonus on the next paid win', () => {
+describe('unpaid bot settlement #2440 #2443', () => {
+  it('counts no stats, achievement progress or rewards, then pays every eligible bonus on the next paid win', () => {
     const st = { ...newProfileStats(), xp: 1550, gold: 7, goldEarned: 9, rewardLevel: 4, rewardStreak: 1 };
+    const before = structuredClone(st);
     const inventory = ['bumps'];
     const ctx = { hour: 3, inventory, weekendFactor: 2, unpaid: true };
     const unpaid = settleGame(st, game(), ctx);
     expect(unpaid.award).toBeNull(); expect(unpaid.view).toBeNull();
-    expect(st).toMatchObject({ games: 1, wins: 1, streak: 1, points: 15, xp: 1550, gold: 7, goldEarned: 9, rewardLevel: 4, rewardStreak: 1, secret: { owl: 1 } });
-    expect(st.firstWinGold).toBeUndefined();
-    expect(st.botWins[2]).toBe(1);
+    // #2443: the server credits nothing for an unverified match, so the local stats behind the achievements stay unchanged.
+    expect(st).toEqual(before);
     expect(inventory).toEqual(['bumps']);
-    expect(unpaid.unlocks.length).toBeGreaterThan(0);
+    expect(unpaid.unlocks).toEqual([]);
 
     const paid = settleGame(st, game(), { ...ctx, unpaid: false });
     expect(paid.view).toMatchObject({ xp: 240, gold: 240, streakCount: 2, firstWinGold: 100, levelGold: 100, levelItems: ['headband:gold'] });
-    expect(st).toMatchObject({ games: 2, wins: 2, xp: 1790, gold: 447, goldEarned: 449, rewardLevel: 5, rewardStreak: 2, firstWinGold: true });
+    expect(st).toMatchObject({ games: 1, wins: 1, streak: 1, points: 15, xp: 1790, gold: 447, goldEarned: 449, rewardLevel: 5, rewardStreak: 2, firstWinGold: true, secret: { owl: 1 } });
+    expect(st.botWins[2]).toBe(1);
+    expect(paid.unlocks.length).toBeGreaterThan(0);
   });
-  it('an unpaid loss leaves the reward streak intact', () => {
+  it('an unpaid loss counts nothing and leaves the reward streak intact', () => {
     const st = { ...newProfileStats(), rewardStreak: 3, goldEarned: 9 };
     settleGame(st, game({ winner: 1 }), { hour: 12, inventory: [], unpaid: true });
-    expect(st).toMatchObject({ games: 1, losses: 1, rewardStreak: 3, xp: 0, gold: 0, goldEarned: 9 });
+    expect(st).toMatchObject({ games: 0, losses: 0, rewardStreak: 3, xp: 0, gold: 0, goldEarned: 9 });
   });
 });
 

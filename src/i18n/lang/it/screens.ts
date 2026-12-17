@@ -40,6 +40,7 @@ export const itScreens = {
   'screens.menu.offlineNoReward': 'Offline: questa partita non dà ricompense',
   "screens.menu.ticketVersionMismatch": "Versione cambiata: ricarica per le ricompense",
   "screens.menu.ticketRefused": "Partita non verificata: nessuna ricompensa",
+  "screens.menu.ticketStartRefused": "Avvio partita rifiutato: non verificata",
   "screens.menu.ticketWait": "Verifica in pausa: attendi {seconds} s",
   "screens.menu.offlineLabel": "Offline",
   "screens.menu.offlineExplanation": "Offline: le partite non danno ricompense",

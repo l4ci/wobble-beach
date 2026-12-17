@@ -6,9 +6,14 @@ import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); });
 
-it('2440 names a final refusal instead of calling the server busy', () => {
+it('2443 says a blocked start with a final refusal was refused, not that a match went unpaid', () => {
   toastMatchStart('career-locked', true);
-  expect(toast).toHaveBeenCalledWith(t('screens.menu.ticketRefused'));
+  expect(toast).toHaveBeenCalledWith(t('screens.menu.ticketStartRefused'));
+});
+
+it('2443 says a blocked start with a refusal that has no wait was refused', () => {
+  toastMatchStart('unavailable', true);
+  expect(toast).toHaveBeenCalledWith(t('screens.menu.ticketStartRefused'));
 });
 
 it('2440 gives the remaining wait while requests are paused', () => {

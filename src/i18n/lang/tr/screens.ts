@@ -41,6 +41,7 @@ export const trScreens = {
   "screens.menu.offlineNoReward": "Çevrimdışı: bu maç ödül kazandırmaz",
   "screens.menu.ticketVersionMismatch": "Oyun sürümü değişti: ödüller için yenile",
   "screens.menu.ticketRefused": "Maç doğrulanmadı: ödül yok",
+  "screens.menu.ticketStartRefused": "Maç başlatma reddedildi: doğrulanmadı",
   "screens.menu.ticketWait": "Doğrulama duraklatıldı: {seconds} sn bekle",
   "screens.menu.offlineLabel": "Çevrimdışı",
   "screens.menu.offlineExplanation": "Çevrimdışıyken maçlar ödül kazandırmaz",
