@@ -179,7 +179,7 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       const other = await f.other(), device = await f.store.createDevice('guest-q');
       await withDocs(f, other, device, pid);
       await m.issue(f.proof, f.device, ticket('q4', 'online', pid), limits);
-      await m.join(other, device, 'q4', { now: 150, version: V, serverVersion: V, profileId: pid, declared });
+      await m.join(other, device, 'q4', { now: 150, clock: () => 150, version: V, serverVersion: V, profileId: pid, declared });
       await Promise.all([m.commit(f.proof, f.device, 'q4', input(1, ok('q4', 'online'))), m.commit(other, device, 'q4', input(1, ok('q4', 'online')))]);
       expect(await m.read(f.proof, f.device, 'q4')).toMatchObject({ status: 'settled' });
       for (const [account, side] of [[me, 0], [other.accountId, 1]] as const) {

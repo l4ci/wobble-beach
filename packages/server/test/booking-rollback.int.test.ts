@@ -59,7 +59,7 @@ it('does not deadlock a second settlement of the profile after a rolled-back boo
   await pool.query('INSERT INTO achievement_progress(account_id,profile_id,updated_at) VALUES($1,$2,1)', [me, pid]);
   const duel = ticket('xd', 'online', pid, monday);
   await m.issue(f.proof, f.device, duel, limits);
-  await m.join(other, device, 'xd', { now: monday + 1, version: duel.version, serverVersion: duel.version, profileId: pid, declared: duel.declared });
+  await m.join(other, device, 'xd', { now: monday + 1, clock: () => monday + 1, version: duel.version, serverVersion: duel.version, profileId: pid, declared: duel.declared });
   expect(await m.commit(f.proof, f.device, 'xd', input(1, ok('xd', 'online'), monday + 2))).toMatchObject({ kind: 'verdict', verdict: { status: 'pending' } });
   await m.issue(f.proof, f.device, ticket('xf', 'bot', pid, monday + 3), limits);
   await faultBooking('xf');
