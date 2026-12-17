@@ -6,6 +6,7 @@ import type { Device } from '../../config/types';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
+import { padClaimRow } from '../components/pad-claim';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import { mountRangeNumber } from '../components/range-number';
 import type { AdminUi } from '../contracts/admin';
@@ -72,6 +73,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-vib"><span class="rl" id="l-vib" data-i18n="screens.settings.haptics"></span><span class="swhost" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" id="l-tf" data-i18n="screens.settings.touchFixed"></span><span class="swhost" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" id="l-ta" data-i18n="screens.settings.touchAutoHide"></span><span class="swhost" id="c-ta"></span></div>
+        <div class="row" id="r-pad-claim" hidden></div>
         <div id="settings-bindings"></div>
       </div>
       <div class="sect" id="s-display" role="tabpanel" aria-labelledby="settings-tab-display" hidden>
@@ -104,7 +106,7 @@ export interface SettingsHandle extends ScreenHandle {
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
-export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad' | 'viewZoom'> {
+export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad' | 'padClaim' | 'viewZoom'> {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveBindings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
@@ -132,6 +134,30 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   let fullscreenFailed = false;
   let fullscreenPending = false;
   let tab: SettingsTab = 'general';
+  /**
+   * Pad side claim (#2571) on the Input tab: the saved model name per side and the control that claims again. Hidden over
+   * a match, where a pad keeps its side to the end. `claiming` turns false when the claim ends, also silently once the tab is gone.
+   */
+  let claiming = false, stopClaim: () => void = () => {};
+  function endClaim(): void { claiming = false; stopClaim(); }
+  function startClaim(): void {
+    endClaim();
+    claiming = true;
+    stopClaim = ctx.padClaim.claim(0, ([left, right]) => {
+      claiming = false;
+      if (left && right && left !== right) { s.padClaims = [left, right]; a.saveSettings(); }
+      renderSettingsKeepingPlace();
+    }, () => { claiming = false; renderSettingsKeepingPlace(); }, () => { if (claiming && (el.hidden || tab !== 'input')) claiming = false; return claiming; });
+    renderSettingsKeepingPlace();
+  }
+  function renderPadClaim(): void {
+    const pads = ctx.hasGamepadApi ? ctx.deviceEnv().gamepads : 0, saved = s.padClaims;
+    const shown = ctx.hasGamepadApi && settingsFrom?.kind !== 'pause' && (pads > 0 || !!saved);
+    $('r-pad-claim').hidden = !shown;
+    if (!shown || pads < 2) endClaim();
+    if (!shown) return;
+    padClaimRow($('r-pad-claim'), { phase: claiming ? 'capture' : pads >= 2 ? 'idle' : 'disabled', sides: saved ?? [null, null] }, startClaim);
+  }
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   const calibrate = $<HTMLButtonElement>('settings-tilt-calibrate');
   calibrate.addEventListener('click', () => {
@@ -218,6 +244,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions, s.bindings);
     sensitivity.render(tiltSelected);
     renderBindings();
+    renderPadClaim();
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;

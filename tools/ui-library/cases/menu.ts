@@ -214,7 +214,47 @@ function focusRow(state: string, action: string): void {
   document.querySelector<HTMLElement>(`[data-state="${state}"] .bind-row[data-focus-id="row:${action}"]`)?.focus();
 }
 
-export const menu: LibraryCase[] = [...settingsVariants, settingsInputBindings];
+/** Two pad model names (#2571): a long real-world id and a short one. */
+const PAD_NAMES = ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'DualSense Wireless Controller'] as const;
+/** Sets the connected pad count and the saved claim of the settings pad case, then redraws (each state sets both). */
+declare global { interface Window { __wbSettingsPads?: (pads: number, saved: boolean) => void } }
+const settingsPads = (pads: number, saved: boolean): void => window.__wbSettingsPads!(pads, saved);
+const PAD_ROW = '#m-settings #s-input:not([hidden]) #r-pad-claim';
+const settingsPadClaim: LibraryCase = {
+  ...decl('settings-pad-claim'), title: 'Settings · pad side claim', group: 'Screens',
+  description: 'The Input tab shows the saved pad side claim (#2571): the model name per side and the control that starts a new claim; while it waits, the left player presses a button. With fewer than two pads the control is off with a hint. Production view + fixture ports; changes stay in this frame.',
+  sources: [
+    { file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#r-pad-claim' },
+    { file: 'src/ui/components/pad-claim.ts', symbol: 'padClaimRow', selector: '.pad-claim' },
+  ],
+  owners: ['m-settings'],
+  expectations: [
+    { state: 'pad-claim-empty', selector: `${PAD_ROW}[data-phase=idle] .pad-claim-start:not(:disabled)`, also: `${PAD_ROW} .hint`, act: () => settingsPads(2, false) },
+    { state: 'pad-claim-set', selector: `${PAD_ROW}[data-phase=idle] .pad-claim-name[title]`, also: `${PAD_ROW} .pad-claim-start:not(:disabled)`, act: () => settingsPads(2, true) },
+    { state: 'pad-claim-capture', selector: `${PAD_ROW}[data-phase=capture] .pad-claim-prompt`, text: () => t('screens.padClaim.prompt'),
+      act: () => { settingsPads(2, true); document.querySelector<HTMLButtonElement>(`${PAD_ROW} .pad-claim-start`)?.click(); } },
+    { state: 'pad-claim-disabled', selector: `${PAD_ROW}[data-phase=disabled] .pad-claim-start:disabled`, text: () => t('screens.padClaim.start'), also: `${PAD_ROW} .hint`, act: () => settingsPads(1, true) },
+  ],
+  capabilities: 'Fixture: two or one pad, a saved claim or none; a claim never reports a press, so the capture state stays until the next state.',
+  async mount(fixture) {
+    const [{ mountSettings }, { settingsFixture, settingsBindings }] = await Promise.all([import('../../../src/ui/screens/settings'), import('../fixtures')]);
+    const model = settingsFixture(fixture, 'default');
+    let pads = 2;
+    const env = model.ctx.deviceEnv;
+    const ctx = {
+      ...model.ctx, deviceEnv: () => ({ ...env(), gamepads: pads }),
+      padClaim: { state: () => ({ needed: false, sides: [null, null] as const }), claim: () => { fixture.emit({ name: 'settings.pad-claim' }); return () => {}; } },
+    };
+    const settings = mountSettings(fixture.card, ctx, undefined, settingsBindings);
+    model.ctx.router.register(settings.def, settings.el);
+    model.rerender(settings.render);
+    settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
+    window.__wbSettingsPads = (count, saved) => { pads = count; model.ctx.session.padClaims = saved ? PAD_NAMES : undefined; settings.render(); };
+    (document.getElementById('settings-tab-input') as HTMLButtonElement).click();
+    window.__wbSettingsPads(2, false);
+  },
+};
+export const menu: LibraryCase[] = [...settingsVariants, settingsPadClaim, settingsInputBindings];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = menu;

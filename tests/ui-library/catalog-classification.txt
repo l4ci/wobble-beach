@@ -279,6 +279,7 @@ settings-eight-languages composition
 settings-fullscreen composition
 settings-input-bindings per-state-atom
 settings-locale-review composition
+settings-pad-claim composition
 settings-paused-participants composition
 settings-purist composition
 settings-tilt-permission composition

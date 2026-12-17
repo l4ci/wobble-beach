@@ -6,6 +6,7 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 export const order = 18;
 export const caseDecls = [
   kase('settings-input-bindings', ...BINDING_STATES),
+  kase('settings-pad-claim', 'pad-claim-empty', 'pad-claim-set', 'pad-claim-capture', 'pad-claim-disabled'),
   kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'),
   kase('settings-tilt-permission', 'tilt-permission'),
   kase('settings-paused-participants', 'paused-participants'),
@@ -19,6 +20,8 @@ export const decl = caseDeclaration(caseDecls);
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'ui-module', 'screen module', ['default'], ['settings-default']),
+  // Pad side claim (#2571): the settings own the disabled phase; the setup cases own the others (screens group).
+  at(`${C}pad-claim.ts`, 'state:PadClaimView.phase.disabled', 'claim phase', ['pad-claim-disabled'], ['settings-pad-claim']),
   ...([['app-controls', 'settings-default', 'default'], ['device-options', 'settings-default', 'default'], ['reaction-hint', 'settings-default', 'default'], ['tilt-sensitivity', 'settings-tilt-permission', 'tilt-permission']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(`${C}binding-editor.ts`, 'ui-module', 'component module', [...BINDING_STATES], ['settings-input-bindings']),
   at(`${C}binding-editor.ts`, 'control:create:button@button', 'binding row and panel button (row, Cancel, Swap, Reset, Retry)', [...BINDING_STATES], ['settings-input-bindings']),

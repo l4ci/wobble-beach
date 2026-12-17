@@ -18,7 +18,7 @@ export function padClaimRow(host: HTMLElement, view: PadClaimView, start: () => 
   const body = view.phase === 'capture'
     ? `<p class="pad-claim-prompt" role="status">${esc(t('screens.padClaim.prompt'))}</p><p class="hint">${esc(t('screens.padClaim.cancelHint'))}</p>`
     : (named ? `<ul class="pad-claim-sides">${side('screens.padClaim.left', view.sides[0])}${side('screens.padClaim.right', view.sides[1])}</ul>` : `<p class="hint">${esc(t('screens.padClaim.none'))}</p>`)
-      + `<button class="chip pad-claim-start" type="button"${view.phase === 'disabled' ? ' disabled' : ''}>${esc(t('screens.padClaim.start'))}</button>`
+      + `<button class="chip pad-claim-start${view.phase === 'disabled' ? ' off" disabled' : '"'} type="button">${esc(t('screens.padClaim.start'))}</button>`
       + (view.phase === 'disabled' ? `<p class="hint">${esc(t('screens.padClaim.disabledHint'))}</p>` : '');
   host.innerHTML = `<span class="rl">${esc(t('screens.padClaim.title'))}</span><div class="pad-claim-body">${body}</div>`;
   host.querySelector<HTMLButtonElement>('.pad-claim-start')?.addEventListener('click', start);
