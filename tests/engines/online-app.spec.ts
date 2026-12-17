@@ -1508,9 +1508,16 @@ test('260 bounded rollback is visible through a profiled real WebRTC channel', a
   await pair(a, b, async () => {}); await a.page.click('#os-start');
   for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
   await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.netStats()?.waitPhases ?? 0), { timeout: 10_000, message: 'profiled reliable channel must produce the requested ordered stall' }).toBeGreaterThan(0);
-  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.netStats()?.waiting), { intervals: [10], timeout: 10_000 }).toBe(true);
   const tap = await a.page.evaluate(async () => {
-    const api = window.__wbDebug!.online, started = performance.now();
+    const api = window.__wbDebug!.online;
+    // Wait for the stall and press the key in the same page task. A stall lasts 300 ms of wall time, so a wait polled from the
+    // test process can see it end before the press when the machine is busy.
+    await new Promise<void>((resolve, reject) => {
+      const waitStarted = performance.now();
+      const check = () => { if (api.netStats()?.waiting) resolve(); else if (performance.now() - waitStarted > 10_000) reject(new Error('the profiled stall never began')); else requestAnimationFrame(check); };
+      check();
+    });
+    const started = performance.now();
     dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
     dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
     const samples: { tick: number; y: number; waiting: boolean; at: number }[] = [];
