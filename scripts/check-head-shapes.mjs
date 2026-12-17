@@ -1,6 +1,6 @@
 // Targeted real-Canvas regression check; run on a worker-owned port (also run by tests/assets/head-shapes.test.mjs).
 // Geometry only: raster hashes, radial peaks, the cap alone in fixed poses, optional --sheet. Buying/naming/equipping a head shape is covered by
-// tests/unit/ui/shop.test.ts, tests/unit/ui/inventory-tiles.test.ts and the ui-library 'headShape' state (tools/ui-library/cases/profile.ts).
+// tests/unit/ui/shop.test.ts, tests/unit/ui/inventory-tiles.test.ts and the ui-library 'headShape' state (tools/ui-library/cases/wardrobe.ts).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
