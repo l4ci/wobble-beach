@@ -260,7 +260,7 @@ const settingsPadClaim: LibraryCase = {
     const env = model.ctx.deviceEnv;
     const ctx = {
       ...model.ctx, deviceEnv: () => ({ ...env(), gamepads: pads }),
-      padClaim: { fallback: () => null, state: () => ({ needed: false, sides: [null, null] as const }), claim: () => { fixture.emit({ name: 'settings.pad-claim' }); return () => {}; } },
+      padClaim: { fallback: () => null, lost: () => [null, null] as const, state: () => ({ needed: false, sides: [null, null] as const }), claim: () => { fixture.emit({ name: 'settings.pad-claim' }); return () => {}; } },
     };
     const settings = mountSettings(fixture.card, ctx, undefined, settingsBindings);
     model.ctx.router.register(settings.def, settings.el);

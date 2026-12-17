@@ -34,12 +34,18 @@ type Participant = UiContext['query']['matchOverview']['participants'][number];
 const human = (name: string, color: string): Participant => ({ name, color, difficulty: null });
 const bot = (difficulty: number): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty });
 interface OverviewPatch { participants: [Participant, Participant]; maxSets?: number; custom?: boolean; speedFactor?: number; mode?: 'bot' | 'bots' | '2p' | 'online' }
+type PadLoss = ReturnType<UiContext['padClaim']['lost']>;
+/** The pads each side lost (#2573); the next `overview` act clears it, so no state inherits a pad line. */
+function setPadLoss(lost: PadLoss): void { const { ctx } = cur(); ctx.padClaim = { ...ctx.padClaim, lost: () => lost }; }
+const padLoss = (lost: PadLoss) => (): void => { setPadLoss(lost); cur().render(); };
+const padLine = (side: 'left' | 'right', state: 'missing' | 'back' | 'unsure') => () => t(`screens.padLost.${state}`, { side: t(`screens.padClaim.${side}`) });
 /** Replaces the whole overview so a state never inherits a field from the previous one. */
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
     customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
+  setPadLoss([null, null]);
   render();
 };
 const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExpectation['act'] => () => {
@@ -75,6 +81,11 @@ const pauseOverview: LibraryCase = {
     { state: 'bo1', selector: rule(1), text: key('menu.setup.oneSet'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 1 }) },
     { state: 'bo3', selector: rule(1), text: key('menu.setup.bo3'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 3 }) },
     { state: 'bo5', selector: rule(1), text: key('menu.setup.bo5'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 5 }) },
+    { state: 'pad-missing', selector: '#p-pads [data-state=missing]', text: padLine('right', 'missing'), act: padLoss([null, 'missing']) },
+    { state: 'pad-back', selector: '#p-pads [data-state=back]', text: padLine('right', 'back'), act: padLoss([null, 'back']) },
+    { state: 'pad-unsure', selector: '#p-pads [data-state=unsure]', text: padLine('left', 'unsure'), act: padLoss(['unsure', null]) },
+    { state: 'pad-both-lost', selector: '#p-pads span:nth-child(2)', text: padLine('right', 'missing'), also: '#p-pads span:nth-child(1)', act: padLoss(['missing', 'missing']) },
+    { state: 'pad-none', selector: '#p-pads[hidden]', absent: '#p-pads span', act: padLoss([null, null]) },
     { state: 'other-sets', selector: rule(1), text: key('online.rule.bestOf', { n: 7 }), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 7 }) },
   ],
   mount: fixture => mountPauseCase(fixture, {}),

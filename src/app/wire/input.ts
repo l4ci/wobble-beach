@@ -34,7 +34,7 @@ interface InputInputs {
   match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera'>;
-  menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup'>;
+  menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup' | 'pauseMenu'>;
   profileScreens: Pick<ProfileScreens, 'settingsScreen' | 'replayViewer' | 'zoomBar' | 'onboarding' | 'inventory'>;
   /** Player input that supersedes a held session-gated address (#2521); pointer and keys report it in navigation. */
   userActed(): void;
@@ -76,6 +76,8 @@ export function buildInput(h: InputInputs): InputGroup {
       menu.menuAction(action);
     },
     pauseGame: session.pauseGame,
+    // A pad lost in a local match: the open pause names the side and what became of its pad (#2573).
+    padLostChanged: () => h.menuScreens.pauseMenu.render(),
     padPause: () => { menu.noteInput('other'); session.pauseGame(); menu.kbRefocus(); },
     // A pad press skips the result board's XP bar like a key or a tap (#2300); the press still does its own job.
     padPress: () => { h.userActed(); skipAwardAnimations(); },

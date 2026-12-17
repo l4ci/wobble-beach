@@ -17,6 +17,9 @@
   #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
   /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts (kept from the old pause). */
   #m-pause .pause-rules dd:has(>.inline-icon){line-height:calc(1em + 10px);min-height:calc(1em + 10px)}
+  /* #2573: the side that lost its gamepad, above the overview and across both columns; one line per side. */
+  #m-pause .pause-pads{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink);font-weight:700;overflow-wrap:anywhere}
+  #m-pause .pause-pads[hidden]{display:none}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */

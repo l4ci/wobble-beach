@@ -42,6 +42,8 @@ export function effectivePairing(a: Device, b: Device, denied: boolean, env?: In
   return best; // No valid allocation: retain the choices so the validator can explain why.
 }
 
+/** #2573: what became of the pad a side lost in a local match: no pad of its model is back, one took the side again, or pads of its model are connected but none can be told apart. */
+export type PadLossState = 'missing' | 'back' | 'unsure';
 /**
  * Saved side claim (#2572) against the pads connected now: `absent[side]` means the pad stored for that side is not
  * connected; `free` names the connected pads no present side owns, oldest connection first.
