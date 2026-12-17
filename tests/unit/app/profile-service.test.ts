@@ -60,22 +60,22 @@ function hostFixture(signedIn = false) {
   const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
   const persistence = createPersistence({ app, repo, deviceRepo: repo });
   const { reportSave, saveProfile, saveStatsOf } = persistence;
-  const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>();
+  const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>(), settleQuestGiveUp = vi.fn();
   const claimQuest = vi.fn(async () => 0);
   const profileService = createProfileService({
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
-    quests: { activateQuestProfile, settleQuestMatch, quests: { claim: claimQuest } },
+    quests: { activateQuestProfile, settleQuestMatch, settleQuestGiveUp, quests: { claim: claimQuest } },
     ui,
     economy: { ...economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }), careerGoldOnServer: () => signedIn },
   });
-  return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, profileService, ...profileService };
+  return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, settleQuestGiveUp, profileService, ...profileService };
 }
 let { app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
-  profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture();
+  profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, recordGiveUp, settleQuestGiveUp, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture();
 beforeEach(() => {
   ({ app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
-    profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture());
+    profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, recordGiveUp, settleQuestGiveUp, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture());
   vi.mocked(toast).mockClear();
 });
 
@@ -1514,7 +1514,7 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
   });
   const noop = () => {};
   const deps: G.SessionDeps = { rng: r.hostRng, profileOf: r.profileAt, burstConfetti: noop, buzz: noop, tourRecord: noop,
-    recordProfileGame: r.recordProfileGame, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    recordProfileGame: r.recordProfileGame, recordGiveUp: r.recordGiveUp, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     generateBot: () => ({ name: 'Bot', skin: { id: 'bumps', parts: [] } }),
   };
   const facade = createSessionFacade({ app: r.app, deps: () => deps, game: G, tickets, navigation: () => ({ changed: noop }), rerollAfterQuit: noop, afterMainMenu: noop });
@@ -1561,4 +1561,57 @@ it.each([false, true])('local career settlement preserves guest wins and losses 
   selectCareer(r.S, CAREER_OPPONENTS[0]!.id);
   r.recordProfileGame(won ? 0 : 1, ST);
   expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(won ? 1 : 0);
+});
+
+// #2410: a local give-up settles once, like a finished match, with the partial reward and no win.
+describe('recordGiveUp', () => {
+  const player = () => createProfile({ name: 'Giver', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  /** Best of 3 to 15: set 1 finished 15:11, set 2 open at 6:9, smashes 4:2. */
+  const midMatch = (mode: 'bot' | '2p' | 'tournament') => {
+    S.mode = mode; S.level = 1; S.setsMode = 3; S.custom = { ...CUSTOM_DEFAULT, on: false };
+    S.match.score = [6, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 11]];
+  };
+  const stats: MatchStats = { ...ST, smashes: [4, 2] };
+  it('a bot give-up pays 50 XP and 26 gold, counts one game and one loss and credits the quests once', async () => {
+    const mine = player(); midMatch('bot');
+    recordGiveUp(0, stats);
+    expect(S.lastAwards[0]).toMatchObject({ xp: 50, gold: 26 });
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, wins: 0, losses: 1 });
+    expect(settleQuestGiveUp).toHaveBeenCalledExactlyOnceWith(0, stats);
+    expect(settleQuestMatch).not.toHaveBeenCalled();
+    recordGiveUp(0, stats);   // a second delivery of the same match
+    expect(S.stats[mine.id].games).toBe(1);
+    expect(S.stats[mine.id].xp).toBeGreaterThanOrEqual(50);
+    expect(settleQuestGiveUp).toHaveBeenCalledOnce();
+  });
+  it('a give-up before the first point pays nothing but is still a loss', () => {
+    const mine = player(); midMatch('bot');
+    S.match.score = [0, 0]; S.match.sets = [0, 0]; S.match.setScores = [];
+    recordGiveUp(0, ST);
+    expect(S.lastAwards[0]).toMatchObject({ xp: 0, gold: 0 });
+    expect(S.stats[mine.id]).toMatchObject({ games: 1, losses: 1 });
+  });
+  it('an unpaid bot match counts nothing and credits no quest', () => {
+    const mine = player(); midMatch('bot');
+    recordGiveUp(0, stats, true);
+    expect(S.stats[mine.id].games).toBe(0);
+    expect(settleQuestGiveUp).not.toHaveBeenCalled();
+  });
+  it('two players on one device change no statistics', () => {
+    const mine = player(); midMatch('2p'); S.inputSeen = [true, true]; S.coopProf[0] = mine.id;
+    recordGiveUp(null, stats);
+    expect(S.stats[mine.id]).toMatchObject({ games: 0, wins: 0, losses: 0 });
+  });
+  it('a tournament pays the staying seat the win reward and the giver the partial one, with no statistics', () => {
+    const mine = player(); midMatch('tournament'); S.setsMode = 3;
+    tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Giver', color: 'Blau', device: 'wasd', profileId: mine.id, stats: newPlayerStats() },
+      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    startRun(tour, seededRng(3));
+    const m = nextMatch(tour)!.m, side = (m.a === 0 ? 0 : 1) as 0 | 1;
+    recordGiveUp(side === 0 ? 1 : 0, stats);   // the other seat gives up: this profile wins
+    expect(S.lastAwards[side]).toMatchObject({ xp: 130, gold: 36 });
+    expect(S.stats[mine.id]).toMatchObject({ games: 0, wins: 0, losses: 0 });
+  });
 });

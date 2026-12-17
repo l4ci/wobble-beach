@@ -16,7 +16,8 @@ import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
-import { applyAward, fullMatchOf, gameAwards, shownEconomy } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, giveUpBase, giveUpWinnerBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
+import { atSetBreak } from '../profile/settle';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
@@ -55,7 +56,7 @@ export interface NewProfileDraft { name: string; color: ColorName; inputs: Input
 export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
-  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch'> & { quests: Pick<Quests['quests'], 'claim'> };
+  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch' | 'settleQuestGiveUp'> & { quests: Pick<Quests['quests'], 'claim'> };
   /** Called after every profile save (rename, country, switch, create, delete); the public board entry follows from it. */
   boardChanged?: () => void;
   /** The profile is gone from this device: results queued for it have no profile to book to (#1346). */
@@ -77,7 +78,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { devs, playerNames, tour, match } = S;
   const { reportSave, saveStatsOf } = d.persistence;
   const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
-  const { activateQuestProfile, settleQuestMatch } = d.quests;
+  const { activateQuestProfile, settleQuestMatch, settleQuestGiveUp } = d.quests;
   // ---------- Profile, stats, achievements ----------
   // Profile state (S.profile = active profile, S.profiles = all, S.coopProf = profile ids per side) lives in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
@@ -356,7 +357,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   });
   const matchSettlement = createMatchSettlement({
     session: S, repo, reportSave, settlement, playedSeats, forfeitFull: fullMatchPlayed,
+    givenUpSeats: (giver, ms) => givenUpSeats(giver, ms),
     afterPlayed: (winner, ms) => settleQuestMatch(winner, ms),
+    afterGivenUp: (giver, ms) => settleQuestGiveUp(giver, ms),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
     now: () => performance.now(), announceUnsaved: feedback.resultNotSaved,
   });
@@ -416,6 +419,33 @@ export function createProfileService(d: ProfileServiceDeps) {
     void matchSettlement.end({ kind: 'played', winner: winIdx as Side, stats: ms, unpaid });   // a second delivery of the same match pays and counts nothing
   }
 
+  /** A local give-up settles like a played finish, once per match (#2410); `unpaid` as for a played bot match. */
+  function recordGiveUp(giver: Side | null, ms: MatchStats, unpaid = false): void {
+    void matchSettlement.end({ kind: 'giveup', giver, stats: ms, unpaid });
+  }
+
+  /**
+   * The seats of a local give-up (#2410): the giver and both sides of two players on one device get `giveUpBase` (what was played,
+   * no flat game amount, no win extras), the tournament's other player the normal win reward. Nothing is paid when no point was
+   * played. Statistics count only a bot match; two players and a tournament change none (decision 1). A side with no profile has no seat.
+   */
+  function givenUpSeats(giver: Side | null, ms: MatchStats): SeatResult[] {
+    const played = playedMatch(), rules = played.rules, winner: Side = giver === 1 ? 0 : 1;
+    const end: EarlyEnd = { sets: [match.sets[0], match.sets[1]], setScores: match.setScores, score: match.score, smashes: [ms.smashes[0], ms.smashes[1]] };
+    const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : match.score;
+    const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed();
+    const seats: SeatResult[] = [];
+    for (const side of [0, 1] as const) {
+      const p = profileAt(side); if (!p) continue;
+      const idle = S.mode === '2p' && !S.inputSeen[side];   // local two-player: a side that never sent input earns nothing (#1048)
+      const base: Award = idle ? { gold: 0, xp: 0 }
+        : S.mode === 'tournament' && giver !== null && giver !== side ? giveUpWinnerBase(end, side, rules, played.mode, played.botLevel, open)
+        : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
+      seats.push({ p, side, input: { kind: 'giveup', giver, result, base, full, counted: S.mode === 'bot' } });
+    }
+    return seats;
+  }
+
   /** The seats of a played finish: each side's profile with its award (the settlement claims the match first). */
   function playedSeats(winIdx: Side, ms: MatchStats): SeatResult[] {
     const finished = { winner: winIdx, state: match, stats: ms }, played = playedMatch();
@@ -456,6 +486,6 @@ export function createProfileService(d: ProfileServiceDeps) {
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
     equipItem, equipSet, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
-    recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, tourRecord, profileActions,
+    recordVerifiedCareerWin, trackOnlineStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

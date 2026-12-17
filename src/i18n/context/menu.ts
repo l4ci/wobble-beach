@@ -189,6 +189,7 @@ export const ctxMenu = {
   'menu.pause.settings': 'Pause menu button that opens settings. Keep under 16 characters.',
   'menu.pause.stats': 'Pause menu button that opens match statistics and achievements. Keep under 24 characters.',
   'menu.pause.giveUp': 'Pause menu button: forfeit the current match (counts as a loss). Keep under 14 characters.',
+  'menu.pause.whoGivesUp': 'Question in the pause menu of a tournament match after Give up was pressed: it asks which of the two players gives up; one button per player name follows. Max ~20 characters.',
   'menu.pause.endGame': 'Pause menu button: end the match and return to the menu without a result. Keep under 16 characters.',
   'menu.pause.leave': 'Pause menu button: leave an online match or the tournament. Keep under 14 characters.',
 

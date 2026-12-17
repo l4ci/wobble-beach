@@ -173,6 +173,7 @@ export const itMenu = {
   'menu.pause.settings': 'Impostazioni',
   'menu.pause.stats': 'Statistiche e obiettivi',
   'menu.pause.giveUp': 'Arrenditi',
+  'menu.pause.whoGivesUp': 'Chi si arrende?',
   'menu.pause.endGame': 'Termina partita',
   'menu.pause.leave': 'Esci',
   'menu.ctrl.holdLeftTitle': 'Tieni premuto il tasto sinistro',

@@ -1,7 +1,7 @@
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
 import { createFullscreen } from '../fullscreen';
-import { matchOverview } from '../match-overview';
+import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
@@ -163,7 +163,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       itemSeasons,
       itemSeasonRemaining: seasonRemainingMs,
       get matchOverview() { return matchOverview(app); },
-      get matchScore() { return { sets: S.match.sets, setScores: S.match.setScores, stats: S.match.stats }; },
+      get matchScore() { return matchScoreOf(S); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
@@ -195,7 +195,7 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
   const { app, S, applyColors } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
-  const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
+  const { newGame, resumeGame, startMatch, toMainMenu, giveUp, showTournament, leaveTournament, startOrRestart } = h.match.session;
   const saveBindings = async (b: Bindings): Promise<boolean> => {
     S.bindings = b;   // the input adapters read the session table on every event
     h.menu.menu.refreshHelp();
@@ -205,5 +205,5 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
     showProfile: (from, tab) => h.profileScreens.profileScreen.show(from, tab), showOwnProfile: () => h.profileScreens.ownProfileScreen.open(), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.online.onlineActions };
+    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, giveUp, online: h.online.onlineActions };
 }

@@ -8,8 +8,8 @@ import type { GameMode } from '../../../src/config/rules';
 import { fakePorts } from './fake-ports';
 import type { PausePorts } from '../../../src/ui/screens/pause';
 
-function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null]) {
-  const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
+function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePorts['padClaim']['lost']> = [null, null], pausedFrom = 'play') {
+  const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void; focus: ReturnType<typeof vi.fn> }>();
   let markup = '';
   const root = {
     querySelector: () => null,
@@ -17,15 +17,15 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
       markup = html;
       for (const [, id] of html.matchAll(/id="([^"]+)"/g)) {
         let handler = () => {};
-        nodes.set(id, { textContent: '', innerHTML: '', querySelectorAll: () => [],
+        nodes.set(id, { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(),
           addEventListener(_event, fn) { handler = fn; }, click() { handler(); } });
       }
     },
   };
-  nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], addEventListener() {}, click() {} });
+  nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(), addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
-  const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom: 'play' }, actions, padClaim: { lost: () => lost },
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn() } };
+  const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
       maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
@@ -38,7 +38,7 @@ afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 it('lists the three menu ways in the body, then the close X and the footer with Give up before Resume', () => {
   const f = fixture();
   const order = [...f.markup.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  expect(order).toEqual(['p-settings', 'p-stats', 'p-quests', 'p-close', 'p-main', 'p-resume']);
+  expect(order).toEqual(['p-settings', 'p-stats', 'p-quests', 'p-who-0', 'p-who-1', 'p-who-back', 'p-close', 'p-main', 'p-resume']);
   f.nodes.get('p-settings')!.click();
   expect(f.actions.showSettings).toHaveBeenCalledOnce();
 });
@@ -97,8 +97,72 @@ it.each(['2p', 'bot', 'tournament', 'online'] as const)('%s uses semantic resume
   f.nodes.get('p-resume')!.click();
   expect(f.actions.resumeGame).toHaveBeenCalledOnce();
   expect(() => f.nodes.get('p-main')!.click()).not.toThrow();
-  expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+  // Online leaves the link (that is #2412); a local match is given up and ends with a result (#2410), never a jump to the menu.
+  expect(f.actions.toMainMenu).toHaveBeenCalledTimes(mode === 'online' ? 1 : 0);
   expect(f.actions.online.leave).toHaveBeenCalledTimes(mode === 'online' ? 1 : 0);
+});
+
+// #2410: Give up ends a local match as a result; a tournament first asks which of its two players gives up.
+describe('give up', () => {
+  it.each(['bot', '2p'] as const)('%s: one press gives up, with no seat named', mode => {
+    const f = fixture(mode);
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.giveUp).toHaveBeenCalledExactlyOnceWith();
+    expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+  });
+  it('tournament: asks "Wer gibt auf?" with both player names and gives up nothing yet', () => {
+    const f = fixture('tournament');
+    f.screen.render();
+    expect(f.nodes.get('p-who')!.hidden).toBe(true);
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+    expect(f.nodes.get('p-who')!.hidden).toBe(false);
+    expect(f.nodes.get('p-who-0')!.textContent).toBe('<Anna & Ben>');
+    expect(f.nodes.get('p-who-1')!.textContent).toBe('Long Bot');
+    expect(f.nodes.get('p-who-0')!.focus).toHaveBeenCalled();
+    expect(f.markup).toContain('data-i18n="menu.pause.whoGivesUp"');
+  });
+  it.each([0, 1] as const)('tournament: the button of seat %i gives that seat up', seat => {
+    const f = fixture('tournament');
+    f.nodes.get('p-main')!.click();
+    f.nodes.get(`p-who-${seat}`)!.click();
+    expect(f.actions.giveUp).toHaveBeenCalledExactlyOnceWith(seat);
+  });
+  it('tournament: Back returns to the pause list and gives up nothing', () => {
+    const f = fixture('tournament');
+    f.nodes.get('p-main')!.click();
+    f.nodes.get('p-who-back')!.click();
+    expect(f.nodes.get('p-who')!.hidden).toBe(true);
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+    expect(f.nodes.get('p-main')!.focus).toHaveBeenCalled();
+  });
+  it('tournament: resuming closes the question for the next pause', () => {
+    const f = fixture('tournament');
+    f.nodes.get('p-main')!.click();
+    f.nodes.get('p-resume')!.click();
+    f.screen.render();
+    expect(f.nodes.get('p-who')!.hidden).toBe(true);
+  });
+  it('after a game over the button still reads Leave and goes to the main menu', () => {
+    const f = fixture('bot', false, [null, null], 'over');
+    f.screen.render();
+    expect(f.nodes.get('p-main')!.textContent).toBe('Verlassen');
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+  });
+  it('bot vs bot still ends the game by leaving to the main menu', () => {
+    const f = fixture('bots');
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+  });
+  it('a match paused with a lost gamepad (#2573) still gives up', () => {
+    const f = fixture('2p', false, ['missing', null]);
+    f.screen.render();
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.giveUp).toHaveBeenCalledOnce();
+  });
 });
 
 it('translates facts each render without changing names or labelling Custom as Turbo', () => {

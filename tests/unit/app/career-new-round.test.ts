@@ -25,7 +25,7 @@ function rig(opts: { requests?: Record<string, unknown>[] } = {}) {
   s.stats.p1 = { careerStep: 0 } as ProfileStats;
   const deps: G.SessionDeps = {
     rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop,
-    recordProfileGame: noop, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
+    recordProfileGame: noop, recordGiveUp: noop, saveStreak: noop, openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     generateBot: () => ({ name: 'Random Bot', skin: { id: 'bumps', parts: [] } }),
   };
   // Observe the request sent to the server through the real ticket collaborator.

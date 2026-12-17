@@ -173,6 +173,7 @@ export const trMenu = {
   "menu.pause.settings": "Ayarlar",
   "menu.pause.stats": "İstatistik ve başarılar",
   "menu.pause.giveUp": "Pes et",
+  "menu.pause.whoGivesUp": "Kim pes ediyor?",
   "menu.pause.endGame": "Maçı bitir",
   "menu.pause.leave": "Çık",
   "menu.ctrl.holdLeftTitle": "Sol fare tuşunu basılı tut",

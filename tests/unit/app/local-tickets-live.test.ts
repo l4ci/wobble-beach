@@ -56,7 +56,7 @@ async function liveRig(opts: { economyLive: boolean } = { economyLive: true }) {
   const ended: string[] = [];
   let over = 0;
   const deps: SessionDeps = {
-    rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, recordGiveUp: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     ticketEnded: end => { r.advance(Math.ceil(end.frames.length / 60 * 1000) + 1_000); ended.push(end.id); tickets.ended(end); },
   };

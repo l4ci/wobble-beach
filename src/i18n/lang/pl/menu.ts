@@ -190,6 +190,7 @@ export const plMenu = {
   'menu.pause.settings': "Ustawienia",
   'menu.pause.stats': "Statystyki i osiągnięcia",
   'menu.pause.giveUp': "Poddaj się",
+  'menu.pause.whoGivesUp': 'Kto się poddaje?',
   'menu.pause.endGame': "Zakończ mecz",
   'menu.pause.leave': "Opuść",
 
