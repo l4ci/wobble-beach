@@ -6,8 +6,13 @@ import { levelFor } from '../profile/economy';
 import { visibleFeatures } from '../profile/features';
 import type { Profile } from '../config/types';
 import type { AchievementIconId } from '../data/achievements';
-import { toast, type GainIconId } from '../ui/components/toast';
-import { SETS_ICON } from '../ui/cosmetic-tiles';
+import type { toast, GainIconId } from '../ui/components/toast';
+import type { updateProfileButton } from '../ui/screens/profile';
+import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
+import { itemLabel } from '../ui/item-label';
+import { cosmeticSetKey } from '../ui/text-keys';
+import { categoryOfItem } from '../profile/categories';
+import { cosmeticById } from '../data/items';
 import { unlockToastNote } from '../ui/components/achievement-row';
 import { t } from '../i18n';
 import { refusalMessage } from './purchase-refusal';
@@ -18,7 +23,17 @@ import { uiSound } from '../audio/ui-sounds';
  * What the player reads and hears after a profile action (toasts and their sounds), apart from the profile logic that decides
  * the outcome. The profile service passes outcomes in; nothing here changes the profile.
  */
-export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], recentUnlocks: Pick<RecentUnlocks, 'record'>) {
+/** The DOM-bound leaves the feedback reaches; wiring passes the real ones, tests pass fakes. */
+export interface FeedbackPorts {
+  toast: typeof toast;
+  /** Redraws the profile button (level ring); null xp hides the level. */
+  profileButton: typeof updateProfileButton;
+  /** The result of a finished match could not be saved. */
+  resultNotSaved: () => void;
+}
+
+export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], recentUnlocks: Pick<RecentUnlocks, 'record'>, ports: FeedbackPorts) {
+  const { toast } = ports;
   /** Purist mode: achievements still count, only the toast is dropped; the display (`show`) decides whether it appears. */
   function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
@@ -82,7 +97,18 @@ export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], 
     return true;
   }
 
-  return { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection, achievementClaimed, questNotBooked, purchaseFeedback };
+  /** Purchase feedback for a shop item: the label and the icon of its category (#1715), read when the purchase starts. */
+  function itemPurchase(id: string, item: NonNullable<ReturnType<typeof cosmeticById>>) {
+    const sub = itemLabel(id), gain = categoryIcon(categoryOfItem(item));
+    return (p: Profile, out: BuyOutcome, bought?: () => void): boolean => purchaseFeedback(p, out, sub, gain, bought);
+  }
+  /** Purchase feedback for a set: its name and the sets icon, read when the purchase starts. */
+  function setPurchase(id: string) {
+    const name = t(cosmeticSetKey(id));
+    return (p: Profile, out: BuyOutcome): boolean => purchaseFeedback(p, out, name, SETS_ICON);
+  }
+
+  return { itemPurchase, setPurchase, profileButton: ports.profileButton, resultNotSaved: ports.resultNotSaved, announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection, achievementClaimed, questNotBooked, purchaseFeedback };
 }
 
 export type ProfileFeedback = ReturnType<typeof createProfileFeedback>;

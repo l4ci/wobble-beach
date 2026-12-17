@@ -1,10 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
 // Real AppState, profile service, match setup and Settings presentation; only the DOM-bound leaves are mocked (as in profile-service.test.ts).
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
-vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { createFxState } from '../../../src/fx/state';
 import type { Profile } from '../../../src/config/types';
@@ -22,6 +18,9 @@ import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
 import type { ScreenHandle } from '../../../src/ui/screens/types';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { economyPortOf } from './support/economy-port';
+import { fakeProfileUi } from './support/profile-ui';
+
+const profileUi = fakeProfileUi();
 import { elementDom } from '../ui/fake-dom';
 import { fakePorts } from '../ui/fake-ports';
 import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
@@ -45,6 +44,7 @@ function fixture() {
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
     quests: { activateQuestProfile() {}, settleQuestMatch() {}, quests: { claim: async () => 0 } },
+    ui: profileUi,
     economy: economyPortOf({ S: s, persistence: { saveProfile, saveStatsOf } }),
   });
 

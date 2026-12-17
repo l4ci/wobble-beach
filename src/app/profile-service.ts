@@ -4,6 +4,7 @@ import { careerMatch } from '../game/career';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
+import type { InputCapabilities } from '../profile/input-selection';
 import { defaultInputs, effectiveInputs, forgetDeletedProfile, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputDevice, type InputSelection } from '../profile/input-selection';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
@@ -15,26 +16,17 @@ import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
-import { itemLabel } from '../ui/item-label';
 import { applyAward, fullMatchOf, gameAwards, shownEconomy } from '../profile/economy';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
-import type { OnboardDraft } from '../ui/screens/onboarding';
-import type { ProfileActions } from '../ui/context';
-import { localInputCapabilities } from '../ui/device';
-import { SETS_ICON, categoryIcon } from '../ui/cosmetic-tiles';
-import { categoryOfItem } from '../profile/categories';
-import { toastResultNotSaved } from '../ui/components/result-notice';
 import { t } from '../i18n';
-import { cosmeticSetKey } from '../ui/text-keys';
-import { updateProfileButton } from '../ui/screens/profile';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { ruleInputs } from '../game/session';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
-import { createProfileFeedback } from './profile-feedback';
+import { createProfileFeedback, type FeedbackPorts } from './profile-feedback';
 import { equip, equipBall, equipSet as equipSetParts, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
@@ -57,6 +49,9 @@ const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => p
 /** Maps a result that is a promise only when the server answers; a local one stays synchronous. */
 const after = <T, R>(x: T | Promise<T>, f: (x: T) => R): R | Promise<R> => (x instanceof Promise ? x.then(f) : f(x));
 
+/** The profile fields the onboarding screen collects (the screen's draft has exactly these). */
+export interface NewProfileDraft { name: string; color: ColorName; inputs: InputSelection; explicitInputs: boolean; country: string }
+
 export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
@@ -67,6 +62,8 @@ export interface ProfileServiceDeps {
   profileDeleted?: (profileId: string) => void;
   /** Every money command and who owns the numbers (#1600): the client, or the server's economy (#1346). */
   economy: EconomyPort;
+  /** The DOM-bound leaves (toasts, profile button, device capabilities); wiring passes the real ones. */
+  ui: FeedbackPorts & { inputCapabilities: () => InputCapabilities };
 }
 
 export type ProfileService = ReturnType<typeof createProfileService>;
@@ -86,17 +83,17 @@ export function createProfileService(d: ProfileServiceDeps) {
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
     const prefs = S.inputPreferences;
     if (prefs.version === 0 && !prefs.choices[inputKey(id)] && !prefs.deleted.includes(inputKey(id))) {
-      const legacy = legacyInputs(profileById(id)?.device, localInputCapabilities());
-      if (legacy) return reduceInputs(legacy, localInputCapabilities());
+      const legacy = legacyInputs(profileById(id)?.device, d.ui.inputCapabilities());
+      if (legacy) return reduceInputs(legacy, d.ui.inputCapabilities());
     }
-    return preferredInputs(prefs, id, localInputCapabilities());
+    return preferredInputs(prefs, id, d.ui.inputCapabilities());
   }
   /** The active profile's devices as this device can use them now (tilt denied and unsupported ones resolved). */
   function effectiveSelection(): InputDevice[] {
-    return effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied);
+    return effectiveInputs(inputSelection(), d.ui.inputCapabilities(), app.ui.tiltDenied);
   }
   function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
-    const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, localInputCapabilities()); // one device per identity, whatever the caller passes
+    const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, d.ui.inputCapabilities()); // one device per identity, whatever the caller passes
     S.inputPreferences.choices[inputKey(id)] = choice;
     reportSave(repo.setInputSelection(id, choice));
     if (!twoHumans()) devs[0] = effectiveSelection()[0];
@@ -110,7 +107,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   /** Redraws the profile button; without visible progress (purist mode) without level. */
   function refreshProfileButton(): void {
-    updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
+    feedback.profileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
   }
   function newProfile(): Profile {
     const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color), FREE_COLORS), ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: (S.profile as Profile).country });
@@ -127,7 +124,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     setActiveProfile(S.profiles[0] ?? null); return gone;
   }
   // Onboarding done: create and activate the profile (the screen switches the view)
-  function createProfile(d: OnboardDraft): Profile {
+  function createProfile(d: NewProfileDraft): Profile {
     S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: d.country });
     S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
     if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
@@ -220,7 +217,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
   function setProfileDevice(device: Profile['device']): void {
-    setInputs(legacyInputs(device, localInputCapabilities()) ?? defaultInputs(localInputCapabilities()));
+    setInputs(legacyInputs(device, d.ui.inputCapabilities()) ?? defaultInputs(d.ui.inputCapabilities()));
   }
   /** Inventory: equip an item or clear a slot; the menu figure changes at once, then the profile is saved. */
   function equipItem(id: string): void {
@@ -263,8 +260,8 @@ export function createProfileService(d: ProfileServiceDeps) {
     });
     announceUnlocks(p.id, unlocks);
   }
-  const feedback = createProfileFeedback(S, recentUnlocks);
-  const { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection, purchaseFeedback } = feedback;
+  const feedback = createProfileFeedback(S, recentUnlocks, d.ui);
+  const { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection } = feedback;
 
   /** Claim button (#1406): pays every open tier of `id` through the economy port and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */
   function claimAchievement(id: string, rewardTier?: number): number | Promise<number> {
@@ -310,16 +307,16 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** Shop purchase: deduct gold (or the server books it), add the item to the inventory, save profile AND stats, toast. A bought colour is worn. */
   function buyItem(id: string): boolean | Promise<boolean> {
-    // The shop sells only known items; the toast shows the icon of the item's category (#1715).
+    // The shop sells only known items.
     const p = S.profile, item = cosmeticById(id); if (!p || !item) return false;
-    const sub = itemLabel(id);
-    return after(d.economy.buyItem(p, id), out => purchaseFeedback(p, out, sub, categoryIcon(categoryOfItem(item)), () => { if (colorOfItem(id)) equipItem(id); }));
+    const feedbackFor = feedback.itemPurchase(id, item);
+    return after(d.economy.buyItem(p, id), out => feedbackFor(p, out, () => { if (colorOfItem(id)) equipItem(id); }));
   }
   /** Set purchase (#1282): one status check, the set price deducted once (or booked by the server), every missing part added, one save; feedback like `buyItem`. */
   function buySet(id: string): boolean | Promise<boolean> {
     const p = S.profile, set = cosmeticSetById(id); if (!p || !set) return false;
-    const name = t(cosmeticSetKey(id));
-    return after(d.economy.buySet(p, set), out => purchaseFeedback(p, out, name, SETS_ICON));
+    const feedbackFor = feedback.setPurchase(id);
+    return after(d.economy.buySet(p, set), out => feedbackFor(p, out));
   }
 
   /** The profile's XP; level and ring fill derive from it. */
@@ -357,7 +354,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     session: S, repo, reportSave, settlement, playedSeats, forfeitFull: fullMatchPlayed,
     afterPlayed: (winner, ms) => settleQuestMatch(winner, ms),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
-    now: () => performance.now(), announceUnsaved: toastResultNotSaved,
+    now: () => performance.now(), announceUnsaved: feedback.resultNotSaved,
   });
 
   /** Settles an online end event of the game (forfeit, scored AFK end, counted departure); once per match. */
@@ -443,7 +440,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** The profile operations the UI reaches through the context (UiContext.profileActions). */
-  const profileActions: ProfileActions = {
+  const profileActions = {
     setInputs, setName: setProfileName, setCountry: setProfileCountry,
     create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
     equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,

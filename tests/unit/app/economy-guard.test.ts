@@ -8,10 +8,6 @@ import { thresholdFor } from '../../../src/profile/level';
 import { MILESTONE_ITEMS } from '../../../src/data/level-rewards';
 
 // The award guard of #1346 T4: while the server's economy is live for a profile, the client settles stats but never sets gold, XP or items.
-vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
-vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { createAppState } from '../../../src/game/state';
 import * as G from '../../../src/game/session';
@@ -20,7 +16,9 @@ import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
 import type { ServerEconomy } from '../../../src/app/economy-port';
 import { economyPortOf } from './support/economy-port';
-import { toast } from '../../../src/ui/components/toast';
+import { fakeProfileUi } from './support/profile-ui';
+
+const ui = fakeProfileUi(), toast = ui.toast;
 
 const hostRng = seededRng(1);
 const app = createAppState({ createFxState, rng: hostRng });
@@ -32,6 +30,7 @@ const deps = (server?: ServerEconomy) => ({
   host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
   quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim: vi.fn(async () => 5) } },
+  ui,
   economy: economyPortOf({ S, persistence, server }),
 });
 let live = false;
