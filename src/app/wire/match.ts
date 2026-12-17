@@ -16,6 +16,7 @@ import { loadFailed } from '../load-failed';
 import { mountStartWait, type StartWait } from '../../ui/components/start-wait';
 import { t } from '../../i18n';
 import { declaredOf } from '../online/declared';
+import { unsentResult } from '../unsent-result';
 import { createUrlNavigation } from '../navigation/url-navigation';
 import { createFxRng, randomFxSeed } from '../fx-rng';
 import { late } from '../late';
@@ -113,7 +114,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
-    unsent: e => h.account.resultQueue?.enqueue({ ...e, participants: e.participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) }),
+    unsent: ({ participants, ...e }) => h.account.resultQueue?.enqueue(unsentResult({ ...e, participants: participants.map(({ profileId, side }) => ({ profileId, estimate: estimateFor(S, side) })) })),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
     careerWon: h.account.careerWon,
     settled: id => h.account.economy?.settled(id),

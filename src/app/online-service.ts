@@ -34,6 +34,7 @@ import { declaredOf } from './online/declared';
 import { createSeatTickets } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
 import type { QueuedResult } from '../storage/account-economy';
+import { unsentResult } from './unsent-result';
 import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
@@ -243,7 +244,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       onRating: r => { if (match.rate(seat, r)) d.rated?.(r); d.changed(); if (profileId !== null) d.seatClosed?.(profileId); },
       onUnsent: submission => {
         if (profileId === null || accountId === null) return;
-        d.unsent?.({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: estimateFor(S, side) }] });
+        d.unsent?.(unsentResult({ accountId, ticketId: ticket.id, submission, expiresAt: ticket.expiresAt, participants: [{ profileId, estimate: estimateFor(S, side) }] }));
       },
     });
     return seat;
