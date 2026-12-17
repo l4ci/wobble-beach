@@ -8,7 +8,7 @@ import { finishAnimations, SCENARIOS } from './scenarios';
 import { pickLang } from './settings-lang';
 import { openPlay } from './menu-entry';
 import { collectPageErrors } from '../support/page-errors';
-import { onboard } from '../support/onboarding';
+import { submitOnboarding } from '../support/onboarding';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await seedPage(page, { preset: PRESETS.player });
@@ -211,7 +211,8 @@ test('URL navigation settings Back restores a paused match and tournament withou
 test('URL navigation retains a setup destination through onboarding @desktop', async ({ page }) => {
   await page.goto('/dist/en/#/play/local');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-  await onboard(page, 'Route Player');
+  // The retained destination covers the start menu, which the fullscreen offer waits for: do not settle the offer here.
+  await submitOnboarding(page, 'Route Player');
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/play\/local$/);
 });

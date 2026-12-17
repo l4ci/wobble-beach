@@ -52,6 +52,25 @@ test('fullscreen menu helper waits for the offer decision before continuing @des
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
 });
 
+test('fullscreen menu helper waits for the start menu before it reads the offer @desktop @mobile', async ({ page }) => {
+  // A slow boot: the start menu is still hidden and the offer does not exist yet (#2459).
+  await page.setContent('<div id="m-step1" hidden></div>');
+  let finished = false;
+  const waiting = dismissFullscreenOffer(page).then(() => { finished = true; });
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(finished, 'the helper cannot finish while the start menu is hidden').toBe(false);
+  await page.evaluate(() => {
+    document.getElementById('m-step1')!.hidden = false;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'fullscreen-offer'; dialog.dataset.offerState = 'open';
+    dialog.innerHTML = '<button id="fullscreen-decline">No</button>';
+    dialog.querySelector('button')!.addEventListener('click', () => { dialog.close(); dialog.dataset.offerState = 'settled'; });
+    document.body.append(dialog); dialog.showModal();
+  });
+  await waiting;
+  await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
+});
+
 test('fullscreen offer appears once, remembers No across reloads and keeps the settings control @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page);
   await seed(page, false);
