@@ -634,7 +634,7 @@ const rarityCases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-rarity-unlocked'), title: 'Wardrobe · all rarities unlocked',
     description: 'Level 30 starts with every switch on, without level requirements.',
-    expectations: [{ state: 'all-unlocked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked', absent: '.rarity-filter small:not([hidden])' }],
+    expectations: [{ state: 'all-unlocked', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="true"]', absent: '.rarity-filter small:not([hidden])' }],
     async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps'], gold: 1000 }); click('#inv-rarity-help .helpbtn'); },
   },
   {
@@ -643,7 +643,7 @@ const rarityCases: LibraryCase[] = [
     expectations: [
       { state: 'panel-closed', selector: '#inv-rarity-help button[aria-expanded="false"]' },
       { state: 'owned-visible', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="knightarmor"])' },
-      { state: 'some-locked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:not(:checked)', act: () => click('#inv-rarity-help .helpbtn') },
+      { state: 'some-locked', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="false"]', act: () => click('#inv-rarity-help .helpbtn') },
       { state: 'level-requirement', selector: '.rarity-filter [data-rarity="pearl"] small:not([hidden])', text: () => t('rarity.fromLevel', { n: 30 }) },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps', 'knightarmor'], gold: 1000 }, true, { mode: 'live', xp: 0 }); click('#inv-cats [data-chip="body"]'); },
@@ -652,7 +652,7 @@ const rarityCases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-rarity-enabled'), title: 'Wardrobe · locked Pearl switched on',
     description: 'Pearl switched on at level 1 reveals its locked tiles. The requirement appears once in its switch row.',
     expectations: [
-      { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked' },
+      { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="true"]' },
       { state: 'locked-grid', selector: '#inv-grid .inv-tile.locked[data-rarity="pearl"]' },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold: 1000 }); click('#inv-cats [data-chip="body"]'); click('#inv-rarity-help .helpbtn'); click('[data-filter-rarity="pearl"]'); },
