@@ -7,7 +7,7 @@ import { sceneFx } from '../../../src/fx/scene-fx';
 import { recordingCanvas } from './recording-canvas';
 import { drawSandGimmicks } from '../../../src/render/gimmicks';
 
-const fx = { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false };
+const fx = { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false, screenShake: true };
 const env = { fx, view: { x0: 240, x1: 560, y0: 0 } };
 const interaction = { fx, viewY0: 0, phase: 'menu', ball: { x: 700, y: 100 }, ballR: 20, blobs: [], clouds: [] };
 

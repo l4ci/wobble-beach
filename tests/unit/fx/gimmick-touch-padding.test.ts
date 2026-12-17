@@ -4,7 +4,7 @@ import { sceneFx } from '../../../src/fx/scene-fx';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 
-const fx = { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false };
+const fx = { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false, screenShake: true };
 const env = { fx, viewY0: 0, phase: 'menu', ball: { x: 700, y: 100 }, ballR: 20, blobs: [], clouds: [] };
 const base = { x: 300, dir: 1, t: 120, done: false };
 

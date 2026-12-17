@@ -38,7 +38,7 @@ function figure(grid: HTMLElement, attr: string, id: string, width: number, heig
 const drawn = (canvas: HTMLCanvasElement): void => { canvas.dataset.drawn = 'true'; };
 /** A View covering the whole court at one fixed scale. */
 const fullView = (scale: number): View => ({ s: scale, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 });
-const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false } as const;
+const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false, screenShake: true } as const;
 /** Empty production fx state of a frozen scene, without clouds or glitter. */
 const sceneDecor = (sandTex: HTMLCanvasElement): Decor => ({ ...createFxState(), clouds: [], glitter: [], sandTex });
 /** The resting ball a menu-phase figure gets; it looks at `look`, so the ball only fills the field. */
@@ -75,7 +75,7 @@ export async function mountMatchBackdrop(fixture: FixtureContext, ports?: import
     match, view, drawHud: drawHudLayer, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
     showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
     rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
-    fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
+    fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false, screenShake: true },
     decor: sceneDecor(createSandTexture(seededRng(490))),
     ballStyle: BALL_STYLES['ball:logo'], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
   };

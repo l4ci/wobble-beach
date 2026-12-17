@@ -201,6 +201,7 @@ export const daScreens = {
   'screens.settings.fx.shadows': "Skygger",
   'screens.settings.fx.particles': "Partikler",
   'screens.settings.fx.fps': "FPS-visning",
+  'screens.settings.fx.screenShake': "Skærmrystelser",
   'screens.settings.zoom': 'Zoomniveau',
   'screens.settings.zoomSet': 'Indstil zoom',
   'screens.settings.zoomNone': 'Vinduet er for lille til at zoome ud.',

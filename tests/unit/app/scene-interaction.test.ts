@@ -228,7 +228,7 @@ describe('painted kite string interaction', () => {
     const kite = { type: 'kite' as const, dir: 1, x: 590, y: 120, t: 0, v: 0.6, col: ['red', 'gold'], done: false };
     fxState.gimmicks.push(kite);
     const scene = createSceneInteraction({ view,
-      fx: { gimmicks: true, particles: false, sea: true, sun: false, clouds: false, shadows: false, fps: false },
+      fx: { gimmicks: true, particles: false, sea: true, sun: false, clouds: false, shadows: false, fps: false, screenShake: true },
       fxState, rng: seededRng(9), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
       match: { phase: 'menu', ball: { x: 50, y: 50 } }, blobs: [],
       clouds: [], menuOpen: () => true, secret,
@@ -286,7 +286,7 @@ describe('home scene ground occlusion (#1574)', () => {
     // The ball has its own stationary, smaller transform, even while the camera moves.
     const placement = { ball: { x: 290, y: 490 }, transform: { ox: 55, oy: 20, s: 0.7 } };
     const scene = createSceneInteraction({ view,
-      fx: { sun: false, sea: true, particles: true, gimmicks: false, clouds: false, shadows: false, fps: false },
+      fx: { sun: false, sea: true, particles: true, gimmicks: false, clouds: false, shadows: false, fps: false, screenShake: true },
       fxState, rng: seededRng(1), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
       match: { get phase() { return state.phase; }, ball: { x: 650, y: 490 } },
       blobs: [{ x: 200, y: 500 }, { x: 600, y: 500 }], clouds: [],

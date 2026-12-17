@@ -58,7 +58,7 @@ async function mount(): Promise<void> {
     const render = () => {
       resize(canvas);
       paint.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
-      drawBackground(paint, { view, fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: false, particles: false, fps: false },
+      drawBackground(paint, { view, fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: false, particles: false, fps: false, screenShake: true },
         frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], sandTex, rng: seededRng(490), daytime: params.get('daytime') === 'night' ? 'night' : 'noon' });
     };
     render(); window.addEventListener('resize', render);

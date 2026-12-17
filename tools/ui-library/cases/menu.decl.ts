@@ -7,7 +7,7 @@ export const order = 18;
 export const caseDecls = [
   kase('settings-input-bindings', ...BINDING_STATES),
   kase('settings-pad-claim', 'pad-claim-empty', 'pad-claim-set', 'pad-claim-capture', 'pad-claim-disabled'),
-  kase('settings-default', 'default', 'tab-input', 'tab-display', 'tab-sound', 'purist-help', 'tab-input-bindings'),
+  kase('settings-default', 'default', 'tab-input', 'tab-display', 'shake-on', 'shake-off', 'tab-sound', 'purist-help', 'tab-input-bindings'),
   kase('settings-tilt-permission', 'tilt-permission'),
   kase('settings-paused-participants', 'paused-participants'),
   kase('settings-admin', 'admin'),
@@ -33,5 +33,5 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
   // The owner of the binding editor (#838): real key capture on the Input tab; every editor state has its own frame in settings-input-bindings.
   at(`${U}settings-bindings.ts`, 'ui-module', 'binding editor owner in Settings → Input', ['tab-input-bindings'], ['settings-default']),
-  ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, flag === 'gimmicks' || flag === 'fps' ? 'settings effect switch' : 'settings graphics chip', ['tab-display'], ['settings-default'])),
+  ...['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps', 'screenShake'].map(flag => at('src/ui/text-keys.ts', `registry:FX_FLAG_ORDER.${flag}`, flag === 'gimmicks' || flag === 'fps' || flag === 'screenShake' ? 'settings effect switch' : 'settings graphics chip', ['tab-display', ...(flag === 'screenShake' ? ['shake-on', 'shake-off'] : [])], ['settings-default'])),
 ];

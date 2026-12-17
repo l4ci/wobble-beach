@@ -878,16 +878,17 @@ test('settings: Display groups graphics and names both switches, with keyboard o
   await openVerifiedFrame(page, 'settings-default', 'tab-display');
   await page.screenshot({ path: info.outputPath('display-default.png') });
   await expect(page.locator('#c-fx button.chip')).toHaveCount(5);
-  await expect(page.locator('#s-display .row > .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'FPS-Anzeige', 'Zoomstufe']);
+  await expect(page.locator('#s-display .row > .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'FPS-Anzeige', 'Bildschirmwackeln', 'Zoomstufe']);
   await expect(page.locator('[data-i18n="screens.settings.extras"]')).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'FPS-Anzeige' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Bildschirmwackeln' })).toBeVisible();
   await page.locator('#c-fx button').first().focus();
   for (let index = 0; index < 5; index++) {
     await expect(page.locator('#c-fx button').nth(index)).toBeFocused();
     await page.keyboard.press('Tab');
   }
-  for (const id of ['c-gimmicks', 'c-fps']) {
+  for (const id of ['c-gimmicks', 'c-fps', 'c-shake']) {
     const sw = page.locator(`#${id} button`);
     await expect(sw).toBeFocused();
     const before = await sw.getAttribute('aria-checked');

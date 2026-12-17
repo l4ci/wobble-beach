@@ -74,11 +74,20 @@ describe('decodeSettings', () => {
     expect(dec({ purist: 'ja' }).purist).toBe(false);
     expect(decodeSettings(encodeSettings({ ...D, purist: true }), D).purist).toBe(true);
   });
+  it('fx.screenShake (#2409): on by default, a save without the field reads as on, off and on survive encode/decode, junk keeps the default', () => {
+    expect(D.fx.screenShake).toBe(true);
+    const { screenShake: _omit, ...oldFx } = D.fx;
+    expect(dec({ fx: oldFx }).fx.screenShake).toBe(true);
+    expect(dec({ fx: { sun: false } }).fx.screenShake).toBe(true);
+    expect(dec({ fx: { screenShake: 'no' } }).fx.screenShake).toBe(true);
+    expect(decodeSettings(encodeSettings({ ...D, fx: { ...D.fx, screenShake: false } }), D).fx.screenShake).toBe(false);
+    expect(decodeSettings(encodeSettings({ ...D, fx: { ...D.fx, screenShake: true } }), D).fx.screenShake).toBe(true);
+  });
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
     const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
-    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings, uiVolume: D.uiVolume, musicVolume: D.musicVolume,
-      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838, #1691 to #1698, #1967, #2299 and #2315: today's keys
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings, uiVolume: D.uiVolume, musicVolume: D.musicVolume, fx: { ...retained.fx, screenShake: true },
+      custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } });   // the fixture predates #838, #1691 to #1698, #1967, #2299, #2315 and #2409: today's keys
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);

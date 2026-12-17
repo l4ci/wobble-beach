@@ -20,7 +20,8 @@ describe('direct castle reaction', () => {
         clouds: false,
         sun: false,
         shadows: false,
-        fps: false
+        fps: false,
+        screenShake: true
       },
       viewY0: 0,
       phase: 'menu',
@@ -56,7 +57,8 @@ it('starts ship sinking once, stops travel and removes it after 150 ticks', () =
       clouds: false,
       sun: false,
       shadows: false,
-      fps: false
+      fps: false,
+      screenShake: true
     },
     viewY0: 0,
     phase: 'menu',
@@ -100,7 +102,7 @@ it('cuts at the touched curve point once, keeps boat travel separate, and expire
     st.gimmicks.push(kite);
     st.scenery.hold = true;
     const env = {
-      fx: { gimmicks: true, sea, particles: false, clouds: false, sun: false, shadows: false, fps: false },
+      fx: { gimmicks: true, sea, particles: false, clouds: false, sun: false, shadows: false, fps: false, screenShake: true },
       viewY0: 0,
       viewScale: 2,
       pointerType: 'touch',
@@ -153,7 +155,8 @@ it('uses CSS pointer tolerance and rejects hidden or occluded string points', as
             clouds: false,
             sun: false,
             shadows: false,
-            fps: false
+            fps: false,
+            screenShake: true
           },
           viewY0: 0,
           viewScale: scale,
@@ -180,7 +183,8 @@ it('uses CSS pointer tolerance and rejects hidden or occluded string points', as
         clouds: false,
         sun: false,
         shadows: false,
-        fps: false
+        fps: false,
+        screenShake: true
       },
       viewY0: 0,
       phase: 'menu',
@@ -209,7 +213,8 @@ it('draws cut halves with a gap at the saved cut and leaves the boat on the wate
       clouds: false,
       sun: false,
       shadows: false,
-      fps: false
+      fps: false,
+      screenShake: true
     },
     viewY0: 0,
     phase: 'menu',
@@ -276,7 +281,8 @@ it('does not cut the no-sea continuation painted over by the dune and beach', as
       clouds: false,
       sun: false,
       shadows: false,
-      fps: false
+      fps: false,
+      screenShake: true
     },
     viewY0: 0,
     phase: 'menu',
@@ -302,7 +308,8 @@ it('allows modest CSS padding for castles and keeps landing-before-click one-sho
       clouds: false,
       sun: false,
       shadows: false,
-      fps: false
+      fps: false,
+      screenShake: true
     },
     viewY0: 0,
     viewScale: 2,
@@ -338,7 +345,8 @@ it('retains a frozen cut across sea toggles and removes reactions when gimmicks 
       clouds: false,
       sun: false,
       shadows: false,
-      fps: false
+      fps: false,
+      screenShake: true
     },
     viewY0: 0,
     phase: 'menu',
@@ -376,7 +384,7 @@ it('preserves an existing ship body hit ahead of an overlapping kite string', as
   };
   st.gimmicks.push(kite, ship);
   const env = {
-    fx: { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false },
+    fx: { gimmicks: true, sea: true, particles: false, clouds: false, sun: false, shadows: false, fps: false, screenShake: true },
     viewY0: 0, phase: 'menu', ball: { x: 700, y: 100 }, ballR: 20, blobs: [], clouds: [],
   };
   const point = quadraticPoint(kiteGeometry(kite, true).string, .95);

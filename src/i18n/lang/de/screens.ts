@@ -208,6 +208,7 @@ export const deScreens = {
   'screens.settings.fx.shadows': 'Schatten',
   'screens.settings.fx.particles': 'Partikel',
   'screens.settings.fx.fps': 'FPS-Anzeige',
+  'screens.settings.fx.screenShake': 'Bildschirmwackeln',
   'screens.settings.zoom': 'Zoomstufe',
   'screens.settings.zoomSet': 'Zoomstufe einstellen',
   'screens.settings.zoomNone': 'Dieses Fenster ist zu klein zum Herauszoomen.',

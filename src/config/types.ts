@@ -20,7 +20,7 @@ export type ProfileRef = string | '__active' | null;
 /** Stored skin choice: head-shape id plus part ids; resolved in render/skins/registry. */
 export interface SkinRef { id: string; parts: string[] }
 
-export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean }
+export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean; screenShake: boolean }
 
 /** Sound after a point and at set/match end (#465); `whistle` is the referee whistle, the long-standing default. */
 export type PointSoundStyle = 'whistle' | 'bell' | 'bubup';

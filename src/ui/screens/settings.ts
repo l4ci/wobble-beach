@@ -83,6 +83,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row"><span class="rl" id="l-graphics" data-i18n="screens.settings.graphics"></span><span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span></div>
         <div class="row"><span class="rl" id="l-gimmicks" data-i18n="screens.settings.fx.gimmicks"></span><span class="swhost" id="c-gimmicks"></span></div>
         <div class="row"><span class="rl" id="l-fps" data-i18n="screens.settings.fx.fps"></span><span class="swhost" id="c-fps"></span></div>
+        <div class="row"><span class="rl" id="l-shake" data-i18n="screens.settings.fx.screenShake"></span><span class="swhost" id="c-shake"></span></div>
         <div class="row" id="r-zoom"><span class="rl" id="l-zoom" data-i18n="screens.settings.zoom"></span><output id="settings-zoom-value" for="settings-zoom"></output><button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button></div>
         <p id="settings-zoom-note" class="hint" data-i18n="screens.settings.zoomNone" hidden></p>
       </div>
@@ -294,7 +295,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
     for (const k of FX_FLAG_ORDER) {
-      if (k === 'gimmicks' || k === 'fps') continue;
+      if (k === 'gimmicks' || k === 'fps' || k === 'screenShake') continue;
       const label = t(fxFlagKey(k));
       const on = fx[k];
       const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label;
@@ -308,6 +309,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     toggleSwitch($('c-fps'), fx.fps, value => {
       fx.fps = value; a.saveSettings(); renderSettingsKeepingPlace();
     }, { labelledBy: 'l-fps' });
+    toggleSwitch($('c-shake'), fx.screenShake, value => {
+      fx.screenShake = value; a.saveSettings(); renderSettingsKeepingPlace();
+    }, { labelledBy: 'l-shake' });
     renderZoom();
   }
   /** Zoom row (#1559): the shown court size in percent; no range in this window disables the entry with a note. */
