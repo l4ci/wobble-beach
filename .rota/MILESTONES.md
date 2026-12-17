@@ -4,6 +4,6 @@ Wobble Beach grows from local browser volleyball into a game against people onli
 
 ## Active milestones
 
-- M02 — Leaderboard for ranked online duels
+_(none active — set with `/rota-vision`)_
 
 ## Milestones
