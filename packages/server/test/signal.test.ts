@@ -425,4 +425,35 @@ describe('event code room lifecycle over signaling', () => {
     client.send({ t: 'create' });
     expect(await client.next()).toMatchObject({ t: 'room' });
   });
+
+  // #2441: the scheduled version belongs to the week; a playlist with the other version is malformed, whichever side of the switch.
+  it('takes the scheduled playlist after the switch and refuses the version of the other schedule', async () => {
+    const now = Date.parse('2026-12-30T12:00:00Z');
+    const a = await start(undefined, { now: () => now });
+    const client = await connect(a);
+    const event = weeklyEventAt(now);
+    expect(event.catalogVersion).toBe(3);
+    client.send({ t: 'create', playlist: event });
+    expect(await client.next()).toMatchObject({ t: 'room' });
+    client.send({ t: 'leave' });
+    for (const t of ['create', 'quick']) {
+      const build = t === 'quick' ? { build: 'abcdef123456' } : {};
+      client.send({ t, ...build, playlist: { ...event, catalogVersion: 2 } });
+      expect(await client.next()).toEqual({ t: 'error', code: 'bad-request' });
+    }
+  });
+
+  it('answers a playlist of the last version 2 week at the first moment of version 3 like any expired event', async () => {
+    const now = Date.parse('2026-12-28T00:00:01Z');
+    const a = await start(undefined, { now: () => now });
+    const client = await connect(a);
+    const before = weeklyEventAt(Date.parse('2026-12-27T12:00:00Z'));
+    expect(before.catalogVersion).toBe(2);
+    client.send({ t: 'create', playlist: before });
+    expect(await client.next()).toEqual({ t: 'error', code: 'event-expired' });
+    client.send({ t: 'create', playlist: { ...weeklyEventAt(now), catalogVersion: 2 } });
+    expect(await client.next()).toEqual({ t: 'error', code: 'bad-request' });
+    client.send({ t: 'create', playlist: weeklyEventAt(now) });
+    expect(await client.next()).toMatchObject({ t: 'room' });
+  });
 });

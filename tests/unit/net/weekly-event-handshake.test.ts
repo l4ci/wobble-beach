@@ -53,3 +53,24 @@ it('rejects a missing or wrong event identity even with exact event rules', asyn
     expect(await result).toBe('rejected'); guest.close();
   }
 });
+
+// #2441: from 2026-12-28 the identity names catalogue version 3; the handshake takes the version of the week and no other.
+const SWITCH = Date.parse('2026-12-28T00:00:00Z'), WEEK_MS = 604800000;
+const cosmeticsOf = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
+for (const i of Array.from({ length: 14 }, (_, n) => n)) {
+  const event = weeklyEventAt(SWITCH + i * WEEK_MS);
+  it(`week ${i} after the switch (${event.eventId}): the preview carries version 3 and a version 2 identity is rejected`, async () => {
+    const { eventRuleInputs } = await import('../../../src/config/weekly-event');
+    const channel = handChannel();
+    const guest = guestHandshake({ channel, build: 'b', cosmetics: cosmeticsOf, expectPlaylist: event, expectRules: eventRuleInputs(event, 'online') });
+    channel.deliver({ t: 'hello', build: 'b', seed: 1, daytime: 'noon', seasons: [], cosmetics: cosmeticsOf, rules: eventRuleInputs(event, 'online'), playlist: event });
+    expect((await guest.preview).playlist).toEqual({ kind: 'event', catalogVersion: 3, weekId: event.weekId, eventId: event.eventId });
+    guest.close();
+    const other = handChannel();
+    const stale = guestHandshake({ channel: other, build: 'b', cosmetics: cosmeticsOf, expectPlaylist: event });
+    const result = stale.preview.then(() => 'accepted', () => 'rejected');
+    other.deliver({ t: 'hello', build: 'b', seed: 1, daytime: 'noon', seasons: [], cosmetics: cosmeticsOf, rules: eventRuleInputs(event, 'online'), playlist: { ...event, catalogVersion: 2 } });
+    expect(await result).toBe('rejected');
+    stale.close();
+  });
+}
