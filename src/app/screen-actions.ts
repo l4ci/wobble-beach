@@ -47,8 +47,6 @@ export interface TiltDeniedDeps {
   uiState: { tiltDenied: boolean };
   devs: string[];
   tourPlayers(): { device: string }[];
-  profile(): { device: string } | null;
-  setProfileDevice(d: 'touch'): void;
   refreshHelp(): void;
   /** Visible screens that must redraw their device choice. */
   rerenderVisible(): void;
@@ -61,7 +59,6 @@ export function createTiltDenied(d: TiltDeniedDeps): () => void {
     d.uiState.tiltDenied = true;
     for (let i = 0; i < 2; i++) if (d.devs[i] === 'tilt') d.devs[i] = 'touch';
     for (const p of d.tourPlayers()) if (p.device === 'tilt') p.device = 'touch';
-    if (d.profile()?.device === 'tilt') d.setProfileDevice('touch');
     d.refreshHelp();
     d.rerenderVisible();
     d.toast(t('screens.msg.tiltDenied'));
