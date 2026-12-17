@@ -16,6 +16,7 @@ import { shutdownAndExit } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 import { pgVisitStore } from './pg-visit-store';
+import { pgConnectOutcomeStore } from './pg-connect-outcome-store';
 import { economyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
@@ -59,6 +60,7 @@ const app = await buildApp({
   store,
   metrics: { store: pgRoomMetricsStore(pool) },
   visits: { store: pgVisitStore(pool) },
+  connectOutcomes: { store: pgConnectOutcomeStore(pool) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,

@@ -87,7 +87,7 @@ All rows below previously used the strict 60/minute session bucket. `read` means
 | `POST /account/shop/purchases`, `/account/shop/set-purchases` | strict | `s:p` 30/min, 300/hour |
 | `POST /account/tournaments` | strict | `t:r` 30/min, 300/hour |
 | `POST /account/tournaments/brackets` | strict | `t:b` 10/min, 60/hour |
-| Other mutation routes carrying a cookie: `POST /devices`, `/v4/sync`, `/v3/sync`, `/replays/share`, `/visit`, `/connect-failures`; `PUT /v4/referral/pending` | strict | their existing device/IP/share budgets remain |
+| Other mutation routes carrying a cookie: `POST /devices`, `/v4/sync`, `/v3/sync`, `/replays/share`, `/visit`, `/connect-failures`, `/connect-successes`; `PUT /v4/referral/pending` | strict | their existing device/IP/share budgets remain |
 
 `POST /account/login` itself still uses only its existing mail budgets; confirmation/code with an invalid prior cookie keeps the existing failure-IP budget. Unauthenticated reads, guest limits and all other per-IP limits are unchanged. Any route absent from the explicit passive allowlist keeps the strict session bucket. Presence pass/socket budgets (#2327) are outside this change.
 
