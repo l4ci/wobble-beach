@@ -154,6 +154,6 @@ export const obligations: readonly Obligation[] = [
   at(`${C}text-fit.ts`, 'ui-module', 'label text fit', ['label-fit'], ['home-locale-review']),
   at(`${C}custom-rule-controls.ts`, 'control:button#reset-', 'reset rules button', ['reset-disabled', 'reset-enabled', 'reset-locked'], ['setup-custom-rules']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'achievement claim badge', ['claims-open', 'claims-none'], ['home-ach-claims', 'home-ach-claims-none']),
-  at('src/ui/context.ts', 'state:SessionQuery.menuMode.start', 'menu mode', ['account-nudge-shown', 'regular-rules'], ['home-account-signed-out', 'setup-bot']),
-  at('src/ui/context.ts', 'state:SessionQuery.menuMode.pause', 'menu mode', ['paused-resume'], ['setup-paused']),
+  at('src/ui/contracts/session.ts', 'state:SessionQuery.menuMode.start', 'menu mode', ['account-nudge-shown', 'regular-rules'], ['home-account-signed-out', 'setup-bot']),
+  at('src/ui/contracts/session.ts', 'state:SessionQuery.menuMode.pause', 'menu mode', ['paused-resume'], ['setup-paused']),
 ];

@@ -1,0 +1,80 @@
+import type { FirstMatch } from '../../profile/play-history';
+import type { InputSelection } from '../../profile/input-selection';
+import type { CustomRules } from '../../config/rules';
+import type { Profile, ProfileRef, ProfileStats, Settings } from '../../config/types';
+import type { GameAwardView } from '../../profile/economy';
+import type { Tournament } from '../../tournament/model';
+import type { VisibleFeatures } from '../../profile/features';
+import type { OnlineView } from '../../config/online-view';
+
+/**
+ * The UI's view of the shared game state. Wiring passes the real `Session` object (game/state.ts) through:
+ * fields are live and are read and written directly; arrays and objects (`devs`, `playerNames`,
+ * `coopProf`, `custom`, `fx`, `tour`) are mutated in place. A new settings field is visible here and in the wiring
+ * without change once it is in the Pick below.
+ * Invariant (checked in tests/unit/ui/session-view.test.ts): `Session` is assignable to the type. Derived values
+ * (target points from `turbo`: config/rules `targetScore`) are never stored alongside, but computed when needed.
+ */
+export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
+  | 'inputPreferences' | 'bindings' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead' | 'playCounts' | 'lastPlayedMode'> {
+  profile: Profile | null;
+  profiles: Profile[];
+  /** Stats per profile id (live). */
+  stats: Record<string, ProfileStats>;
+  /** A new player's first match (#2160): `due` after onboarding, `playing` during that first match. */
+  readonly firstMatch: FirstMatch;
+  tour: Tournament;
+  /** Phase before the pause (null if never paused). */
+  readonly pausedFrom: string | null;
+  /** Award of the last game per side (new tuple per game). */
+  readonly lastAwards: readonly [GameAwardView | null, GameAwardView | null];
+}
+
+/** Read-only derivations that are not in the `Session` object (match phase, menu mode, blob colours, profile lookup). */
+export interface SessionQuery {
+  /** Local calendar for acquiring cosmetics; independent of match scenery. */
+  itemSeasons?(): readonly import('../../data/seasons').SeasonId[];
+  /** Milliseconds until the season's sale ends, from the same local calendar; `undefined` when it is not on sale. */
+  itemSeasonRemaining?(id: import('../../data/seasons').SeasonId): number | undefined;
+  readonly matchOverview: MatchOverview;
+  /** Sets won and finished set results of the current match, as the simulation holds them (the result board, #1204). */
+  readonly matchScore: MatchScore;
+  inputSelection(id?: string | null): InputSelection;
+  readonly phase: string;
+  readonly menuMode: 'start' | 'pause';
+  /** What purist mode leaves visible (live, from `profile/features`). */
+  readonly features: VisibleFeatures;
+  /** Tilt denied (live): displays show the effective device. */
+  readonly tiltDenied: boolean;
+  /** Sensor available and permission granted; live so Settings never offers an unusable action. */
+  readonly tiltReady: boolean;
+  readonly online: OnlineView;
+  twoHumans(): boolean;
+  profileById(id: ProfileRef | undefined): Profile | null;
+  profileAt(i: number): Profile | null;
+  blobColor(i: number): string;
+  /** Raw bot identity from the prepared or active match (never generates). */
+  botName(i: number): string;
+}
+
+/** Effective current-match facts; translation belongs to the screen render. */
+export interface MatchOverview {
+  readonly participants: readonly [MatchParticipant, MatchParticipant];
+  readonly maxSets: number;
+  readonly speedFactor: number;
+  readonly custom: boolean;
+  /** Effective custom rules, null while the standard rules apply. */
+  readonly customRules: CustomRules | null;
+}
+/** Confirmed set results; the side with more sets has won once the match is over. */
+export interface MatchScore {
+  readonly sets: readonly [number, number];
+  readonly setScores: readonly (readonly [number, number])[];
+  /** Match stats the court paints at the end; the result board repeats them because it covers that area. */
+  readonly stats: { readonly longest: number; readonly smashes: readonly [number, number]; readonly faults: readonly [number, number] };
+}
+export interface MatchParticipant {
+  readonly name: string;
+  readonly color: string;
+  readonly difficulty: number | null;
+}

@@ -96,10 +96,12 @@ export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope =
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface LeaderboardPorts {
   router: Pick<ScreenRouter, 'show'>;
-  leaderboard?: LeaderboardUi;
-  board?: BoardUi;
-  /** The guest's Sign in button opens the sign-in (#2322). */
-  account?: Pick<AccountUi, 'open'>;
+  cloud?: {
+    leaderboard: LeaderboardUi;
+    board: BoardUi;
+    /** The guest's Sign in button opens the sign-in (#2322). */
+    account: Pick<AccountUi, 'open'>;
+  } | null;
 }
 export type LeaderboardHandle = ScreenHandle & {
   /** Opens the screen and remembers `from` for Back; without the account server it shows the sign-in hint (`off`). */
@@ -117,20 +119,20 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   // The panel text carries the activity window, so `render` writes it: `data-i18n` would put the bare hint back.
   rules.removeAttribute('data-i18n');
   let opener: LeaderboardFrom = 'direct';
-  const refresh = (): void => { void ctx.leaderboard?.refresh(); };
+  const refresh = (): void => { void ctx.cloud?.leaderboard.refresh(); };
   let shown: string | null = null, shownVisibility: string | null = null;
   function render(): void {
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('screens.title.leaderboard');
-    const view = ctx.leaderboard?.view() ?? { status: 'off', reply: null };
-    const scope = ctx.leaderboard?.scope() ?? 'global';
+    const view = ctx.cloud?.leaderboard.view() ?? { status: 'off', reply: null };
+    const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
     renderScopes(view, scope);
     const body = $('lb-body'), html = leaderboardBody(view, scope);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) {
       shown = html; body.innerHTML = html;
       body.querySelector('#lb-retry')?.addEventListener('click', refresh);
-      body.querySelector('#lb-signin')?.addEventListener('click', () => { ctx.account?.open(); });
+      body.querySelector('#lb-signin')?.addEventListener('click', () => { ctx.cloud?.account.open(); });
     }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-rulesrow').hidden = view.status === 'off' || !view.reply;
@@ -143,11 +145,11 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     row.hidden = tabs.length === 0;
     if (tabs.length === 0) return;
     row.setAttribute('aria-label', t('screens.leaderboard.scopes'));
-    tabRow(row, tabs, scope, id => { ctx.leaderboard?.select(id as LeaderboardScope); render(); });
+    tabRow(row, tabs, scope, id => { ctx.cloud?.leaderboard.select(id as LeaderboardScope); render(); });
   }
   /** Public or Private (#2325 T3): only for a signed-in account whose board entry is in place, never on the guest board (#2322). */
   function renderVisibility(view: LeaderboardView): void {
-    const board = ctx.board, entry = board?.view();
+    const board = ctx.cloud?.board, entry = board?.view();
     const on = !!board && entry?.status === 'ready' && view.status !== 'off' && view.reply?.me.state !== 'guest';
     $('lb-visrow').hidden = !on;
     if (!on) { shownVisibility = null; return; }
@@ -165,10 +167,10 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
    * where the screen is: a closed menu (`closeMenu` hides `#menu` by class) only covers it, as the menu can open again on this screen.
    */
   const where = (): LeaderboardScreenState => el.hidden ? 'closed' : el.closest('.hidden') ? 'covered' : 'shown';
-  $('lb-back').addEventListener('click', () => { ctx.leaderboard?.close(); back(opener); });
+  $('lb-back').addEventListener('click', () => { ctx.cloud?.leaderboard.close(); back(opener); });
   function show(from: LeaderboardFrom = 'direct'): void {
     opener = from;
-    ctx.router.show(LEADERBOARD_DEF.id); render(); ctx.leaderboard?.open(where);
+    ctx.router.show(LEADERBOARD_DEF.id); render(); ctx.cloud?.leaderboard.open(where);
   }
   render();
   return { el, def: LEADERBOARD_DEF, render, show, from: () => opener };

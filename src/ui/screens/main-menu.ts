@@ -118,7 +118,12 @@ export const MAIN_MENU_DEF: ScreenDef = screenDef('m-step1');
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   /** The server's numbers while its economy is live (#1346). */
-  economy?: EconomyPorts;
+  cloud?: {
+    account: AccountUi;
+    /** The Friends tile and its request mark (#2326). */
+    friends: Pick<FriendsUi, 'incoming' | 'poll' | 'online'>;
+    economy?: EconomyPorts;
+  } | null;
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
@@ -129,9 +134,6 @@ export interface MainMenuPorts {
   /** Opens the career screen from the quick play row (#1839, #2408) and starts the first match; absent, the row never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
-  account?: AccountUi;
-  /** The Friends tile and its request mark (#2326); absent without the account service. */
-  friends?: Pick<FriendsUi, 'incoming' | 'poll' | 'online'>;
   accountNudge?: UiContext['accountNudge'];
   fullscreen?: UiContext['fullscreen'];
   referralOffer?: UiContext['referralOffer'];
@@ -246,7 +248,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }
   nudge.addEventListener('click', () => {
     dismissNudge();
-    if (ctx.account?.view.enabled && !ctx.account.view.session) ctx.account.open();
+    const account = ctx.cloud?.account;
+    if (account?.view.enabled && !account.view.session) account.open();
   });
   // The router also hides panels without rendering them (hide/hideAll); closing the menu hides its container.
   if (ctx.accountNudge) {
@@ -294,7 +297,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   /** The unread badge on the news icon. */
   function renderNews(): void {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     const pending = account?.view.enabled && !account.ready && !account.view.session;
     const unread = pending ? 0 : unreadCount(NEWS, ctx.session.newsRead, Date.now(), account?.view.session?.previousVisit);
     const badge = $('m-news-badge'), icon = $('m-news-icon');
@@ -337,7 +340,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
    * green dot under it counts the friends online or in a match (#2327), hidden while none is.
    */
   function renderFriends(): void {
-    const tile = $('m-friends1'), friends = ctx.friends, on = !!friends && !!ctx.account?.view.session;
+    const tile = $('m-friends1'), friends = ctx.cloud?.friends, on = !!friends && !!ctx.cloud?.account.view.session;
     if (tile.hidden === on) tile.hidden = !on;
     if (!on) return;
     friends.poll();
@@ -363,7 +366,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     wardrobe.title = locked ? title : '';   // the entry has a visible label; only the lock reason needs a hint
     describeLock(wardrobe, $('m-inv1-reason'), locked ? title : null);
     const f = ctx.query.features;   // purist mode: bar without wardrobe, replays and achievements
-    const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
+    const enabled = !!ctx.cloud?.account.view.enabled, signedIn = !!ctx.cloud?.account.view.session;
     pill.classList.toggle('account-signed-in', enabled && signedIn);
     pill.classList.toggle('account-signed-out', enabled && !signedIn && f.accountNudges);
     // The painter (updateProfileButton) owns data-label; the state suffix is appended here and kept for its repaints.
@@ -387,7 +390,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
     $('m-purist').hidden = !ctx.session.purist;
     if (profile && f.progression) {
-      const shown = shownEconomy(ctx.economy?.shown(profile.id), ctx.session.stats[profile.id]);   // the server's balance while its economy is live (#1346)
+      const shown = shownEconomy(ctx.cloud?.economy?.shown(profile.id), ctx.session.stats[profile.id]);   // the server's balance while its economy is live (#1346)
       const n = String(shown.gold);
       if ($('m-gold-n').textContent !== n) $('m-gold-n').textContent = n;
       // Gold of finished matches the server has not booked yet (the device was offline): a small note after the balance.

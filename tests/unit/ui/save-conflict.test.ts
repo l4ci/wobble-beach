@@ -58,7 +58,7 @@ function setup(conflict: AccountSaveConflict | null = pair(), guestImportNote?: 
   const resolve = vi.fn(async (_keep: 'local' | 'other') => {});
   const onLater = vi.fn();
   const account = { saves: { view, actions: { resolve, refresh: async () => {}, newDevice: async () => {} } } };
-  const popup = mountSaveConflict(root as unknown as HTMLElement, { account }, { onLater, ...(guestImportNote ? { guestImportNote } : {}) });
+  const popup = mountSaveConflict(root as unknown as HTMLElement, { cloud: { account } }, { onLater, ...(guestImportNote ? { guestImportNote } : {}) });
   return { popup, view, resolve, onLater };
 }
 

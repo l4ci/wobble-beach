@@ -1,4 +1,5 @@
 import type {} from '../link-status-fixture';
+import { cloudOf } from '../cloud-fixture';
 import { decl } from './link-status.decl';
 export { order } from './link-status.decl';
 import type { LibraryCase } from '../types';
@@ -35,7 +36,7 @@ export const catalogCases: LibraryCase[] = [{
   async mount(fixture) {
     const svc = await serviceModel(fixture, { profile: true, sessionMode: 'online', matchPhase: 'play' });
     let offline = false;
-    svc.ctx.economy = economyPorts(svc.ctx.session, { mode: () => (offline ? 'offline' : 'live') });
+    cloudOf(svc.ctx).economy = economyPorts(svc.ctx.session, { mode: () => (offline ? 'offline' : 'live') });
     const backdrop = await (await import('./canvas')).mountMatchBackdrop(fixture, svc.ctx);
     const [{ mountLinkStatus }, { scoreBlockBox }, { view: fitView }] = await Promise.all([
       import('../../../src/ui/components/link-status'), import('../../../src/render/hud'), import('../../../src/render/view'),

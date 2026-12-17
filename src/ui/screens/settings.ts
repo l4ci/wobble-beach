@@ -111,7 +111,7 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
-  admin?: AdminUi;
+  cloud?: { admin: AdminUi } | null;
   fullscreen?: FullscreenUi;
   /** Optional safe language-selection port for catalogues that preview future choices. */
   languageChoices?: { options: readonly DropdownOption<string>[]; value(): string; select(code: string): Promise<boolean> };
@@ -243,7 +243,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
       inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettingsKeepingPlace(); }, () => s.profile === profile && !el.hidden);
     }
     $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
-    $('r-admin').hidden = !ctx.admin?.view.allowed;
+    $('r-admin').hidden = !ctx.cloud?.admin.view.allowed;
     renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
     $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
@@ -314,7 +314,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
   }));
-  $('settings-admin').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin.open(); });
+  $('settings-admin').addEventListener('click', () => { if (ctx.cloud?.admin.view.allowed) ctx.cloud?.admin.open(); });
   return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; renderBackLabel(); },

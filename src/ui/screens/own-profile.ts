@@ -41,11 +41,13 @@ export interface OwnProfilePorts {
   query: Pick<SessionQuery, 'features'>;
   actions: Pick<UiActions, 'showProfile' | 'showStats'>;
   /** The server's XP while its economy is live (#1346), as the profile header shows it. */
-  economy?: Pick<EconomyPorts, 'shown'>;
-  account?: Pick<AccountUi, 'view'>;
-  board?: Pick<BoardUi, 'view' | 'publicIdOf'>;
-  leaderboard?: Pick<LeaderboardUi, 'view' | 'refresh'>;
-  referrals?: ReferralUi;
+  cloud?: {
+    economy?: Pick<EconomyPorts, 'shown'>;
+    account: Pick<AccountUi, 'view'>;
+    board: Pick<BoardUi, 'view' | 'publicIdOf'>;
+    leaderboard: Pick<LeaderboardUi, 'view' | 'refresh'>;
+    referrals: ReferralUi;
+  } | null;
 }
 export type OwnProfileHandle = ScreenHandle & {
   /** Shows the own card and reads the board again for its rank and rating. */
@@ -82,10 +84,10 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
 
   // Rank, rating and the line about this device's numbers belong to the signed-in account's board profile only.
   const onBoard = (profileId: string): boolean => {
-    const board = ctx.board?.view();
-    return !!ctx.account?.view.session && !!board && board.status !== 'off' && board.boardProfileId === profileId;
+    const board = ctx.cloud?.board.view();
+    return !!ctx.cloud?.account.view.session && !!board && board.status !== 'off' && board.boardProfileId === profileId;
   };
-  const share = (): OwnShare => (ctx.session.profile ? ownShare(!!ctx.account?.view.session, ctx.board, ctx.session.profile.id) : { state: 'none' });
+  const share = (): OwnShare => (ctx.session.profile ? ownShare(!!ctx.cloud?.account.view.session, ctx.cloud?.board, ctx.session.profile.id) : { state: 'none' });
   const canInvite = (): boolean => inviteOffered(ctx);
   function render(): void {
     applyI18n(el);
@@ -95,8 +97,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     if (!el.hidden) { const title = $('m-title'), text = t('screens.ownProfile.title'); if (title.textContent !== text) title.textContent = text; }
     const stats = ctx.session.stats[profile.id];
     const listed = onBoard(profile.id);
-    const me = listed ? ctx.leaderboard?.view().reply?.me ?? null : null;
-    const html = profileCard(ownCardModel(profile, stats, shownEconomy(ctx.economy?.shown(profile.id), stats).xp, me, ctx.query.features.progression));
+    const me = listed ? ctx.cloud?.leaderboard.view().reply?.me ?? null : null;
+    const html = profileCard(ownCardModel(profile, stats, shownEconomy(ctx.cloud?.economy?.shown(profile.id), stats).xp, me, ctx.query.features.progression));
     // Identical markup keeps its nodes and its drawn wobble (a board refresh re-renders the screen).
     if (shown !== html) {
       shown = html; body.innerHTML = html;
@@ -119,7 +121,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts): OwnPro
     ctx.router.show(OWN_PROFILE_DEF.id);
     render();
     // The rank and rating on the card (the server reads the board live); a guest or another local profile shows none, so no read.
-    if (ctx.session.profile && onBoard(ctx.session.profile.id)) void ctx.leaderboard?.refresh();
+    if (ctx.session.profile && onBoard(ctx.session.profile.id)) void ctx.cloud?.leaderboard.refresh();
   }
   async function copy(url: string): Promise<boolean> {
     try { await navigator.clipboard.writeText(url); toast(t('screens.ownProfile.copied')); return true; } catch { return false; }

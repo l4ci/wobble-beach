@@ -24,7 +24,7 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
     let mode: 'local' | 'live' = 'local';
     const read = vi.fn(async () => paidWins);
     const ctx = {
-      economy: { shown: () => null, mode: () => mode },
+      cloud: { economy: { shown: () => null, mode: () => mode } },
       achievementRewards: createAchievementRewards({ scope: () => 'a', mode: () => mode, read }),
       router: { show: (id: string) => { d.get(id).hidden = false; } },
       home: { title() {} },
@@ -48,7 +48,7 @@ describe('1983 the Gold tile reads the gold the profile shows', () => {
   const goldTile = (economy?: { shown: () => { gold: number; xp: number; pending: number } | null }): string => {
     const d = dom();
     const ctx = {
-      ...economy ? { economy: { ...economy, mode: () => 'live' } } : {},
+      cloud: economy ? { economy: { ...economy, mode: () => 'live' } } : null,
       router: { show: (id: string) => { d.get(id).hidden = false; } },
       home: { title() {} },
       query: { features: { achievements: true, progression: true } },

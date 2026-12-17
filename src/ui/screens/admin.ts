@@ -189,7 +189,7 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface AdminPorts {
   router: Pick<ScreenRouter, 'show'>;
-  admin?: AdminUi;
+  cloud?: { admin: AdminUi } | null;
 }
 
 /** No link for a hidden entry; absent fields keep the older UUID/time row. */
@@ -208,15 +208,15 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   function selectTab(id: string): void {
     tab = id as AdminTab;
     render();
-    if (tab === 'accounts' && !accountsLoaded && ctx.admin?.view.allowed) {
+    if (tab === 'accounts' && !accountsLoaded && ctx.cloud?.admin.view.allowed) {
       accountsLoaded = true;
-      void ctx.admin.loadAccounts();
+      void ctx.cloud?.admin.loadAccounts();
     }
   }
   function render(): void {
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('admin.title');
-    const view = ctx.admin?.view, allowed = !!view?.allowed;
+    const view = ctx.cloud?.admin.view, allowed = !!view?.allowed;
     if (!allowed) accountsLoaded = false;
     const stats = allowed ? view.stats : null;
     tabRow($('admin-tabs'), TABS.map(id => ({ id, label: t(`admin.tab.${id}`), elId: `admin-tab-${id}`, controls: 'admin-panel' })), tab, selectTab);
@@ -268,19 +268,19 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   }
   $('admin-back').addEventListener('click', back);
   function refresh(): void {
-    if (!ctx.admin?.view.allowed) return;
-    void ctx.admin.refresh();
-    if (accountsLoaded) void ctx.admin.loadAccounts();
+    if (!ctx.cloud?.admin.view.allowed) return;
+    void ctx.cloud?.admin.refresh();
+    if (accountsLoaded) void ctx.cloud?.admin.loadAccounts();
   }
   $('admin-refresh').addEventListener('click', refresh);
   $('admin-go-statistics').addEventListener('click', () => { selectTab('statistics'); $('admin-tab-statistics').focus(); });
   for (const days of [7, 30] as const) $(`admin-period-${days}`).addEventListener('click', () => { period = days; render(); });
   $('admin-accounts-next').addEventListener('click', () => {
-    const admin = ctx.admin;
+    const admin = ctx.cloud?.admin;
     if (admin?.view.allowed && admin.view.accountsStatus !== 'loading' && admin.view.accounts?.nextCursor) void admin.loadAccounts(admin.view.accounts.nextCursor);
   });
   function show(): void {
-    if (!ctx.admin?.view.allowed) return;
+    if (!ctx.cloud?.admin.view.allowed) return;
     tab = 'home'; period = 7; accountsLoaded = false; roomsTable = false; modes.clear(); botLevel = 'all';
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }

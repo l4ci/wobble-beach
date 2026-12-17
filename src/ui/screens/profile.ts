@@ -1,6 +1,7 @@
 import { screenDef } from './defs';
 import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { EconomyPorts } from '../contracts/economy';
+import type { AccountUi } from '../contracts/account';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
@@ -185,13 +186,16 @@ export function showStatusState(view: FriendsView | undefined): { shown: boolean
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ProfilePorts extends AccountPorts {
   /** The server's numbers while its economy is live (#1346). */
-  economy?: EconomyPorts;
-  board?: BoardUi;
-  leaderboard?: LeaderboardUi;
-  /** 'Allow friend requests' (#2326); absent without the account service. */
-  friends?: Pick<FriendsUi, 'view' | 'setAllowRequests' | 'setShowStatus'>;
-  /** Invite friends (#1703); absent without the account service. */
-  referrals?: ReferralUi;
+  cloud?: {
+    account: AccountUi;
+    economy?: EconomyPorts;
+    board: BoardUi;
+    leaderboard: LeaderboardUi;
+    /** 'Allow friend requests' (#2326). */
+    friends: Pick<FriendsUi, 'view' | 'setAllowRequests' | 'setShowStatus'>;
+    /** Invite friends (#1703). */
+    referrals: ReferralUi;
+  } | null;
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
   actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'openLeaderboard' | 'showOwnProfile' | 'saveSettings'>;
@@ -207,11 +211,11 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   mountHelpTip($('pf-board-help'), { label: 'screens.profile.visibility', text: 'screens.profile.visibilityHint' });
   const s = ctx.session, a = ctx.actions;
   const accountTab = mountAccountTab($('pf-account'), ctx, () => {
-    const id = ctx.board?.view().boardProfileId;
+    const id = ctx.cloud?.board.view().boardProfileId;
     return (s.profiles.find(profile => profile.id === id) ?? s.profile)?.name ?? '';
   });
   const inviteTab = mountReferralTab($('pf-invite'), ctx);
-  const accountOn = () => !!ctx.account?.view.enabled;
+  const accountOn = () => !!ctx.cloud?.account.view.enabled;
   /** The invite tab (#1703): a signed-in account outside Purist. */
   const inviteOn = () => inviteOffered(ctx);
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
@@ -228,8 +232,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     const on = ctx.query.features.progression && !!s.profile;   // purist mode: no level header
     $('pf-head').style.display = on ? '' : 'none';
     if (!on) return;
-    const rank = profileRank(ctx.leaderboard?.view() ?? null, ctx.board?.view().boardProfileId ?? null, s.profile!.id);
-    const head = profileHeader(s.profile!, shownEconomy(ctx.economy?.shown(s.profile!.id), s.stats[s.profile!.id]).xp, rank);   // the server's XP while its economy is live (#1346)
+    const rank = profileRank(ctx.cloud?.leaderboard.view() ?? null, ctx.cloud?.board.view().boardProfileId ?? null, s.profile!.id);
+    const head = profileHeader(s.profile!, shownEconomy(ctx.cloud?.economy?.shown(s.profile!.id), s.stats[s.profile!.id]).xp, rank);   // the server's XP while its economy is live (#1346)
     // Identical markup keeps its nodes (a leaderboard refresh re-renders the header): WebKit drops a click whose pressed node was replaced.
     if (head !== shownHead) { shownHead = head; $('pf-head').innerHTML = head; }
   }
@@ -269,7 +273,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   }
   /** The leaderboard group of the settings tab: only for a signed-in account whose collection is in place. */
   function renderBoard(): void {
-    const board = ctx.board, view = board?.view();
+    const board = ctx.cloud?.board, view = board?.view();
     const on = !!board && !!view && view.status !== 'off' && s.profiles.length > 0;
     for (const id of ['pf-board-headrow', 'pf-board-profilerow', 'pf-board-visrow']) $(id).hidden = !on;
     renderFriendRequests(on);
@@ -289,7 +293,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
    * change, so it keeps its focus.
    */
   function renderFriendRequests(board: boolean): void {
-    const friends = ctx.friends;
+    const friends = ctx.cloud?.friends;
     const row = (rowId: string, holder: string, label: string, state: ReturnType<typeof allowRequestsState>, set: (v: boolean) => Promise<{ ok: boolean }>) => {
       const on = board && !!friends && state.shown;
       $(rowId).hidden = !on;
@@ -308,7 +312,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   const lockedUntil = (view: { countryChangeAt: number | null }): number | null => view.countryChangeAt !== null && view.countryChangeAt > Date.now() ? view.countryChangeAt : null;
   /** While the lock runs, the board profile's country cannot change: its select is disabled and the note names the date. */
   function renderCountryLock(until: number | null): void {
-    const own = until !== null && ctx.board?.view().boardProfileId === s.profile?.id;
+    const own = until !== null && ctx.cloud?.board.view().boardProfileId === s.profile?.id;
     const sel = $<HTMLSelectElement>('pf-country'), note = $('pf-country-lock');
     sel.disabled = own; note.hidden = !own;
     note.textContent = own ? t('screens.profile.countryLocked', { date: referralDate(until!) }) : '';
@@ -334,7 +338,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) $<HTMLInputElement>('pf-name').value = s.profile.name;
     ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
-    void ctx.leaderboard?.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
+    void ctx.cloud?.leaderboard.refresh();   // the rank in the header; the server reads the board live, so a settled match shows here
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }
@@ -366,7 +370,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   // The rank is re-rendered with the header, so the click is taken on the stable header element.
   $('pf-head').addEventListener('click', e => { if ((e.target as Element | null)?.closest?.('#pf-rank')) ctx.actions.openLeaderboard('profile'); });
   $('pf-board-profile').addEventListener('change', e => {
-    void ctx.board?.choose((e.target as HTMLSelectElement).value)
+    void ctx.cloud?.board.choose((e.target as HTMLSelectElement).value)
       .catch((err: unknown) => toast(isCountryLocked(err) ? t('screens.profile.countryLocked', { date: referralDate(err.countryChangeAt) }) : t('screens.profile.boardError')))
       .finally(renderBoard);
   });

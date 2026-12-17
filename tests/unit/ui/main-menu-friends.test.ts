@@ -18,10 +18,9 @@ function mount(opts: { signedIn: boolean; incoming?: number; online?: number; fr
   const openFriends = vi.fn();
   const ctx = {
     router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
-    account: { ready: true, view: { enabled: true, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() },
+    cloud: { account: { ready: true, view: { enabled: true, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() }, ...(opts.friends === false ? {} : { friends }) },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
     actions: { openFriends }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
-    ...(opts.friends === false ? {} : { friends }),
   } as unknown as UiContext;
   mountMainMenu(d.root, ctx).render();
   return { d, friends, openFriends };

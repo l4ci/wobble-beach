@@ -17,8 +17,8 @@ function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: str
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = {
-    admin: undefined, router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
-    account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() },
+    router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
+    cloud: { account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn() } },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: !opts.purist, accountNudges: opts.nudges ?? true } },
     actions: { showSettings: showSettings }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
   } as unknown as UiContext;
@@ -33,7 +33,7 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   const m = mount({ enabled: true, ready: false });
   const badge = m.d.get('m-news-badge');
   expect(badge.hidden).toBe(true);
-  const account = m.ctx.account! as { ready: boolean; view: { session: object | null } };
+  const account = m.ctx.cloud!.account as { ready: boolean; view: { session: object | null } };
   account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
   account.ready = true;
   m.handle.render();

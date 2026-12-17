@@ -129,11 +129,13 @@ export interface OnlineEndPorts {
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
   session: Pick<SessionView, 'mode' | 'lastAwards'>;
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
-  account?: OnlineCardAccount;
+  cloud?: {
+    account: OnlineCardAccount;
   /** Add friend (#2326): the opponent's public id the server confirmed for this match (null: none), and the request. */
-  friendOffer?: { publicId(): string | null; send(publicId: string): Promise<FriendActionResult> };
+    friendOffer: { publicId(): string | null; send(publicId: string): Promise<FriendActionResult> };
   /** The friends list (#2326): an opponent already a friend gets no Add friend, a request already out shows Request sent. */
-  friends?: Pick<FriendsUi, 'view'>;
+    friends: Pick<FriendsUi, 'view'>;
+  } | null;
 }
 
 /** Overlay over the canvas like game over (no router screen: the input keeps running); asks for a rematch, searches ranked again or leaves. */
@@ -161,7 +163,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   }
   /** The side that won on the court: only a match the simulation played out (`over`) has one. */
   const courtWinner = (): 0 | 1 | null => ctx.query.phase === 'over' ? winnerSide(ctx.query.matchScore) : null;
-  const model = () => endModel(ctx.session.mode, ctx.query.online, ctx.actions.online.eventNow?.(), rankedStart(ctx.query.online.reach, ctx.account) === 'search', courtWinner());
+  const model = () => endModel(ctx.session.mode, ctx.query.online, ctx.actions.online.eventNow?.(), rankedStart(ctx.query.online.reach, ctx.cloud?.account) === 'search', courtWinner());
   function confirmed(m: OnlineEndModel): boolean {
     const consent = activationPlaylist === undefined ? shownPlaylist : activationPlaylist;
     activationPlaylist = undefined;
@@ -233,9 +235,9 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   }
   /** Add friend (#2326): written only when it changes (the board renders every frame). */
   function renderFriend(): void {
-    const id = ctx.friendOffer?.publicId() ?? null;
+    const id = ctx.cloud?.friendOffer.publicId() ?? null;
     if (id !== friendFor) { friendFor = id; friendOutcome = null; }
-    const f = onlineEndFriend(!!ctx.account?.view.session, id, friendOutcome, id === null ? 'none' : friendRelationIn(ctx.friends?.view().reply ?? null, id));
+    const f = onlineEndFriend(!!ctx.cloud?.account.view.session, id, friendOutcome, id === null ? 'none' : friendRelationIn(ctx.cloud?.friends.view().reply ?? null, id));
     const key = JSON.stringify(f);
     if (key === shownFriend) return;
     shownFriend = key;
@@ -245,7 +247,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     friendNote.textContent = f.note;
   }
   friendButton.addEventListener('click', () => {
-    const id = friendFor, offer = ctx.friendOffer;
+    const id = friendFor, offer = ctx.cloud?.friendOffer;
     if (id === null || !offer || friendOutcome === 'busy') return;
     friendOutcome = 'busy'; render();
     void offer.send(id).then(result => { if (friendFor === id) { friendOutcome = result; render(); } });

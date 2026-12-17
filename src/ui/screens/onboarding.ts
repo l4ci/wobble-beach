@@ -101,12 +101,14 @@ export interface OnboardingPorts extends DevicePorts {
   query: Pick<SessionQuery, 'tiltDenied'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
   /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the account tab. */
-  account?: {
-    readonly view: Pick<AccountView, 'status' | 'session' | 'retryAfterMs'>;
-    readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
-    readonly saves?: SoleProfileSaves;
-    open?(): void;
-  };
+  cloud?: {
+    account: {
+      readonly view: Pick<AccountView, 'status' | 'session' | 'retryAfterMs'>;
+      readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
+      readonly saves?: SoleProfileSaves;
+      open?(): void;
+    };
+  } | null;
 }
 
 export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): OnboardingHandle {
@@ -234,7 +236,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   $('ob-resend').addEventListener('click', () => { if (sentTo) void sendLink(sentTo); });
   $('ob-mail-change').addEventListener('click', () => { resetLogin(); $('ob-email').focus(); });
   async function sendLink(email: string): Promise<void> {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     sending = true; paintSend();
     try { await account?.actions.requestLink(email); } finally { sending = false; paintSend(); }
     if (view !== 'login') return;
@@ -269,7 +271,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     setStatus(() => `${t(accountStatusKey(id))} ${id === 'error' ? '' : t(accountStatusHintKey(id))}`.trim());
   }
   async function signInWithCode(raw: string): Promise<void> {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     code.setBusy(true);
     try { await account?.actions.submitCode(raw); } finally { code.setBusy(false); }
     if (view !== 'login') return;
@@ -288,7 +290,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
    * ready (a conflict, a paused cloud), the account tab opens, as a sign-in link does.
    */
   async function finishSignIn(): Promise<void> {
-    const account = ctx.account;
+    const account = ctx.cloud?.account;
     setStatus(() => t('screens.onboard.signedIn'));
     if (await pickSoleProfileSave(account?.saves)) return;
     setStatus('');

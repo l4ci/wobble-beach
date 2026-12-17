@@ -18,7 +18,7 @@ export interface QuestPorts {
   query: Pick<SessionQuery, 'features' | 'profileAt'>;
   quests?: QuestUi;
   /** The server's economy (#1346): offline, a claim button is disabled and says why. */
-  economy?: Pick<EconomyPorts, 'mode'>;
+  cloud?: { economy?: Pick<EconomyPorts, 'mode'> } | null;
   /** Clock for the reset countdown; the catalog pins it, the game uses the real one. */
   now?: () => number;
 }
@@ -89,7 +89,7 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
     const status = view.status === 'saving' ? 'saving' : 'loading';
     return error || `<p role="status" data-quest-state="${status}">${esc(t(`quests.${status}`))}</p>`;
   }
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.economy?.mode?.(id) === 'offline';
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.cloud?.economy?.mode?.(id) === 'offline';
   const clock: QuestRowClock = { now: now(ctx), reset: calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly'] };
   return `${error}<div data-quest-tabs data-fit="--ctl-font" aria-label="${esc(t('quests.title'))}"></div><div id="${scope}-list" role="tabpanel" aria-labelledby="${scope}-tab-${period}"><ul class="quest-list quest-lines" data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock)).join('')}</ul></div><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }

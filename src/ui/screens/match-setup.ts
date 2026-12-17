@@ -78,7 +78,7 @@ export interface MatchSetupPorts extends DevicePorts {
   query: Pick<SessionQuery, 'blobColor' | 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'tiltDenied' | 'twoHumans'>;
   session: SessionView;
   /** The server's XP while a profile's economy is live (#1983): the plates show its level. */
-  economy?: Pick<EconomyPorts, 'shown'>;
+  cloud?: { economy?: Pick<EconomyPorts, 'shown'> } | null;
 }
 
 /** Match-Setup card in #cardwrap (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). `root` is #cardwrap. */
@@ -102,7 +102,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
     const bot1 = s.mode === 'bot' || botsM;
     const [side0, side1] = setupSides({
       mode: s.mode, level: s.level, bracket: tn, botName: side => ctx.query.botName(side), playerNames: [s.playerNames[0], s.playerNames[1]],
-      profile: s.profile, profileAt: i => ctx.query.profileAt(i), profileById: ref => ctx.query.profileById(ref), xp: id => shownEconomy(ctx.economy?.shown(id), s.stats[id]).xp,
+      profile: s.profile, profileAt: i => ctx.query.profileAt(i), profileById: ref => ctx.query.profileById(ref), xp: id => shownEconomy(ctx.cloud?.economy?.shown(id), s.stats[id]).xp,
     });
     // A bracket match of a Custom run plays by the run's copy of the rules (#1667): the setup shows that copy, locked, never Sets and Tempo from the settings.
     const runRules = tn && s.tour.rules.on ? s.tour.rules : null;

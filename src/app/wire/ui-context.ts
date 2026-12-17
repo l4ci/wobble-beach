@@ -13,6 +13,7 @@ import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
 import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
+import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
 import { createReplayPlayback } from '../replay-playback';
 import type { AccountGroup } from './account';
@@ -78,6 +79,25 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   h.match.careerScreenSlot.bind(() => h.profileScreens.career.open());
   // Back in the viewer and the screen-leave table close through the same port.
   const replayViewer = h.routing.replayCloseSlot.bind(createReplayPlayback(S, replayState));
+  // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
+  // economy needs an account API.
+  const cloud: CloudPorts = {
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
+    account: accountContext(h),
+    board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
+    leaderboard: {
+      view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
+      open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
+      scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
+    },
+    publicProfiles: h.account.publicProfiles,
+    friends: h.account.friends,
+    // Add friend on the online end board (#2326): the opponent's public id the server confirmed for the match.
+    friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },
+    rating: h.account.rating,
+    referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh(), freshen: () => h.account.referralUi.freshen() },
+    ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
+  };
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,
@@ -115,22 +135,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     get hasGamepadApi() { return hasGamepadApi(); },
     // The input layer is wired after the screens: read it on use.
     bindingPad: { capture: (onButton, onCancel) => h.input.inputApi.pad.capture(onButton, onCancel), state: () => h.input.inputApi.pad.state() },
-    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), open: () => h.profileScreens.adminScreen.show() },
-    account: accountContext(h),
-    board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
-    leaderboard: {
-      view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
-      open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
-      scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),
-    },
-    publicProfiles: h.account.publicProfiles,
-    friends: h.account.friends,
+    cloud,
     challenges: h.challenges,
-    // Add friend on the online end board (#2326): the opponent's public id the server confirmed for the match.
-    friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },
-    rating: h.account.rating,
-    referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh(), freshen: () => h.account.referralUi.freshen() },
-    ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
     quests: { ...quests, claim: claimQuest },
     recentUnlocks,
@@ -162,7 +168,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   return { setLanguage, replayState, uiCtx };
 }
 
-function accountContext(h: UiContextInputs): UiContext['account'] {
+function accountContext(h: UiContextInputs): CloudPorts['account'] {
   const { accountCloud } = h.core.host;
   const { identity } = h.account;
   return {
