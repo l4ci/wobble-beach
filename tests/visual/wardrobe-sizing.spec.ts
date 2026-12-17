@@ -5,6 +5,7 @@ import { PRESETS, unlockedWardrobe } from './presets';
 import { deScreens } from '../../src/i18n/lang/de/screens';
 import { esScreens } from '../../src/i18n/lang/es/screens';
 import { waitForStable } from './wait-for-state';
+import { editProfiles } from './seed-save';
 
 // A real touch context covers the 44px target requirement, including tablet portrait.
 test.use({ hasTouch: true });
@@ -206,9 +207,8 @@ test('wardrobe tiles keep one size across categories on large desktops @desktop'
  * and the Spanish costume (four words). The costume is seasonal; owning it puts it in the wardrobe out of season. */
 function inventoryIn(lang: 'de' | 'es'): Record<string, string> {
   const base = unlockedWardrobe(PRESETS.playerInventory);
-  const [profile] = JSON.parse(base['bv.profiles']) as { inventory: string[] }[];
-  return { ...base, 'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }),
-    'bv.profiles': JSON.stringify([{ ...profile, inventory: [...profile.inventory, 'lifeguardswimsuit', 'eastereggcostume'] }]) };
+  return { ...editProfiles(base, p => ({ ...p, inventory: [...(p.inventory as string[]), 'lifeguardswimsuit', 'eastereggcostume'] })),
+    'bv.settings': JSON.stringify({ ...JSON.parse(base['bv.settings']), lang }) };
 }
 
 const LONG_NAMES = { de: deScreens, es: esScreens } as const;

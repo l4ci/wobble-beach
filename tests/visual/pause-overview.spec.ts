@@ -5,12 +5,13 @@ import { SCENARIOS, finishAnimations } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 import { waitForRealFrames } from './wait-for-state';
 import { openPlay, pickSetupInput } from './menu-entry';
+import { editProfiles } from './seed-save';
 
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
   const first = 'Alexandria'.repeat(2).slice(0,18), second = 'Maximilian'.repeat(2).slice(0,18);
   const settings = { ...JSON.parse(PRESETS.twoPlayers['bv.settings']), lang, playerNames: [first, second], coopProf: [null, null],
     custom: { on: true, speed: 1.25, sets: 5, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } };
-  await seedPage(page, { preset: { ...PRESETS.twoPlayers, 'bv.profiles': JSON.stringify(JSON.parse(PRESETS.twoPlayers['bv.profiles']).map((p: object) => ({ ...p, name: first }))), 'bv.settings': JSON.stringify(settings) }, clock: 'deterministic' }, () => {
+  await seedPage(page, { preset: { ...editProfiles(PRESETS.twoPlayers, p => ({ ...p, name: first })), 'bv.settings': JSON.stringify(settings) }, clock: 'deterministic' }, () => {
     const native = window.matchMedia.bind(window);
     window.matchMedia = query => { const result = native(query); if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true }); return result; };
   });

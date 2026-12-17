@@ -1,18 +1,18 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
+import { editProfiles, ownOnly } from './seed-save';
 
 for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Neck', 'Body']] as const) {
   test.describe(locale, () => {
     test.use({ locale });
     test('separate neck/body categories equip together and persist @desktop @mobile', async ({ page }) => {
-      await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) }, () => {
-        const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-        profiles[0].stats.gold = 500; profiles[0].stats.goldEarned = 500; // 110 + 130 + 260: exactly enough for the three gold chains.
-        profiles[0].inventory = ['bumps', 'lei', 'leatherbelt', 'piratebelt'];
-        profiles[0].skin = { id: 'bumps', parts: [] };
-        localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-      });
+      const preset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
+        ...ownOnly(p, ['bumps', 'lei', 'leatherbelt', 'piratebelt']),
+        stats: { ...(p.stats as object), gold: 500, goldEarned: 500 }, // 110 + 130 + 260: exactly enough for the three gold chains.
+        skin: { id: 'bumps', parts: [] },
+      }));
+      await seedPage(page, { preset });
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/dist/index.html');
       await page.click('#m-inv1');

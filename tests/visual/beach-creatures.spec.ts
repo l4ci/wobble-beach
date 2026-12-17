@@ -15,10 +15,10 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
     window.__wbDebug!.setGimmicks([{ type: 'clam', x: 470, y: 565, t: 100, dir: 1, done: false, opening: 0, pearl: false }]);
   });
   const p = await page.evaluate(() => { const v = window.__wbDebug!.sceneView(); return { x: v.ox + 470 * v.s, y: v.oy + 565 * v.s }; });
-  const before = await page.evaluate(() => localStorage.getItem('bv.profiles'));
+  const before = await page.evaluate(() => localStorage.getItem('bv.identities'));
   if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ type: 'clam', opening: 1 });
-  expect(await page.evaluate(() => localStorage.getItem('bv.profiles'))).toEqual(before);
+  expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toEqual(before);
   await page.evaluate(() => window.__tick(180));
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks()[0])).toMatchObject({ type: 'clam', opening: 0 });
   await page.evaluate(() => window.__wbDebug!.setGimmicks([{ type: 'starfish', x: 470, y: 565, t: 100, dir: 1, done: false, angle: 0, turn: 0 }]));
@@ -36,7 +36,7 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   expect(settled).toMatchObject({ type: 'starfish', turn: 0 });
   if (settled.type !== 'starfish') throw new Error('expected starfish');
   expect(settled.angle).toBeCloseTo(Math.PI / 2);
-  expect(await page.evaluate(() => localStorage.getItem('bv.profiles'))).toEqual(before);
+  expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toEqual(before);
   await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
   await page.locator('#c-gimmicks button[role=switch]').click();
   await page.click('#m-settings-back');

@@ -6,6 +6,7 @@ import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
+import { editProfiles } from './seed-save';
 
 /** Browser projects: tagged @desktop, so it runs on the desktop and webkit projects (1280x800). The home-ball placement is mirrored in home-scene.ts. Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
 const OWNED = ['ball:white', 'ball:donut', 'ball:disco', 'color:Pink', 'color:Gold'];
@@ -13,13 +14,8 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getIt
 
 async function boot(page: Page, extra: Record<string, unknown> = {}) {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await seedPage(page, { preset: PRESETS.playerGold, clock: 'deterministic' }, ({ owned, extra }) => {
-    const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-    profiles[0].stats = { gold: 1000, goldEarned: 1000 };
-    profiles[0].inventory = [...(profiles[0].inventory ?? ['bumps']), ...owned];
-    Object.assign(profiles[0], extra);
-    localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-  }, { owned: OWNED, extra });
+  const preset = editProfiles(PRESETS.playerGold, p => ({ ...p, stats: { gold: 1000, goldEarned: 1000 }, inventory: [...(p.inventory as string[]), ...OWNED], ...extra }));
+  await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, BOOT_TIMEOUT_MS);
   await page.evaluate(() => Promise.all([document.fonts.load('400 16px Fredoka'), document.fonts.load('700 16px Fredoka')]).then(() => document.fonts.ready));
