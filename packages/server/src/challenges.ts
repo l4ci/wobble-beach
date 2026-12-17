@@ -69,8 +69,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (p.to !== id || !p.receivers.includes(conn)) return;
     const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to);
     if (reason) { finish(p, reason); return; }
-    // Only a player's own decline starts the pause; a client's automatic decline (`auto`) does not. A client from before the flag never sets it.
-    if (!msg.accept) { if (!msg.auto) declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
+    if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
     const room = rooms.reserveChallenge([p.from, p.to]);
     if ('error' in room) { finish(p, room.error === 'busy' ? 'busy' : 'unavailable'); return; }
     pending.delete(p.id);

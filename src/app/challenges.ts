@@ -134,7 +134,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           const crossed = view.state === 'sending' && id === null && publicId === message.publicId;
           if (active() && view.state !== 'choosing' && !crossed) return;
           const offered = message.rules === undefined ? QUICK_RULES : decodeChallengeRules(message.rules);
-          if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false, auto: true }); return; }
+          if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
           // The winning incoming rules replace an unsent draft or the unacknowledged crossed send.
           rules = copyRules({ ...offered, mode: 'online' });
           cancelPending = false;

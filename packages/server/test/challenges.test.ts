@@ -52,20 +52,6 @@ describe('friend challenges', () => {
     expect(parsePresenceServerMsg(wire)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
   });
 
-  it("starts the decline pause only for a player's own decline, not an automatic one", () => {
-    const w = setup(); w.send();
-    // A client from before `auto` sends none: today's behaviour.
-    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
-    w.send('c', 'b');
-    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
-    w.at(20_000); w.send('a', 'b');
-    const second = w.messages('b').filter(m => m.t === 'challenge-offer').at(-1)!;
-    w.action('b', { t: 'challenge-answer', id: (second as { id: string }).id, accept: false, auto: true });
-    expect(w.messages('a').at(-1)).toMatchObject({ t: 'challenge-ended', reason: 'declined' });
-    w.send('c', 'b');
-    expect(w.messages('c').at(-1)?.t).toBe('challenge-pending');
-  });
-
   it('does not let match reports cycle an unclaimed reservation for either account', () => {
     const w = setup(); w.send();
     w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });

@@ -24,19 +24,6 @@ describe('challenge presence protocol', () => {
     expect(parsePresenceServerMsg(JSON.stringify({ t: 'future-self-state' }))).toBeNull();
   });
 
-  it('keeps answers without `auto` valid for the new parser and an automatic decline within the cap', () => {
-    // The answer validator before `auto`: exact keys, so an old server refuses the flag (a new client needs the server first).
-    const oldAnswer = exact({ t: lit('challenge-answer'), id: (v): v is string => typeof v === 'string', accept: (v): v is boolean => typeof v === 'boolean' });
-    const player = { t: 'challenge-answer', id: 'x'.repeat(64), accept: false };
-    const auto = { ...player, auto: true };
-    expect(oldAnswer(player)).toBe(true);
-    expect(oldAnswer(auto)).toBe(false);
-    expect(parsePresenceClientMsg(JSON.stringify(player))).toEqual(player);
-    expect(parsePresenceClientMsg(JSON.stringify(auto))).toEqual(auto);
-    for (const bad of [{ ...player, auto: false }, { ...player, auto: 'true' }, { ...player, other: true }]) expect(parsePresenceClientMsg(JSON.stringify(bad))).toBeNull();
-    expect(Buffer.byteLength(JSON.stringify(auto))).toBeLessThanOrEqual(PRESENCE_MAX_BYTES);
-  });
-
   it('parses a compact rule selection on a challenge send', () => {
     const message = { t: 'challenge-send', publicId: 'p'.repeat(22), rules: '1020102000200000000' };
     expect(parsePresenceClientMsg(JSON.stringify(message))).toEqual(message);

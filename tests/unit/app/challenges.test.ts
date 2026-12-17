@@ -258,15 +258,11 @@ describe('2328 friend challenge rule choice', () => {
     r.service.receive({ t: 'challenge-error', reason: 'unavailable' });
     expect(r.service.view().state).toBe('unavailable');
   });
-  it("sends a player's decline without the automatic flag", () => {
-    const r = rig(); r.service.connected(true); r.offer(); r.service.decline();
-    expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: false }]);
-  });
-  it('flags the decline of an offer whose rules it cannot read as automatic, with no prompt', () => {
+  it('declines an offer whose rules it cannot read with a plain decline and shows no prompt', () => {
     const r = rig(); r.service.connected(true);
     r.service.receive({ t: 'challenge-offer', id: 'offer-1', publicId: ID, expiresAt: 1_020_000, serverTime: 1_000_000, rules: 'not-a-rule-code' });
     expect(r.service.view().state).toBe('idle');
-    expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: false, auto: true }]);
+    expect(r.sent).toEqual([{ t: 'challenge-answer', id: 'offer-1', accept: false }]);
   });
   it('keeps an acknowledged waiting challenge when an unrelated offer arrives', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID); r.service.confirm(QUICK_RULES); r.pending();
