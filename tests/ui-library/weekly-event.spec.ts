@@ -46,7 +46,7 @@ test('weekly event keeps a pressed chip label stable across a foreground refresh
 });
 
 test('weekly event canonical cases render and verify all declared admission states', async ({ page }) => {
-  for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch']) {
+  for (const state of ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch', 'late-rules']) {
     await navigateCase(page, `weekly-event-${state}`);
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
