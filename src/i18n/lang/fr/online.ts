@@ -34,6 +34,7 @@ export const frOnline = {
   "online.status.bot": "JOUER CONTRE LE BOT",
   "online.status.copy": "Copier dans le presse-papiers",
   "online.status.copied": "Lien copié",
+  "online.qr.label": "QR code du lien. Scannez-le avec l'appareil photo du téléphone.",
   "online.status.shareTitle": "Wobble Beach : défie-moi",
   "online.bar.searching": "Recherche d’un adversaire …",
   "online.bar.found": "{name} · {n} s",

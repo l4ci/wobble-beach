@@ -12,7 +12,7 @@ import type { ChallengesUi, ChallengeView } from '../../../src/ui/contracts/chal
 import { CHALLENGE_MESSAGE } from '../../../src/ui/components/friend-challenge';
 import { screenModel } from '../screen-fixture';
 import { specimen } from '../scaffold';
-import { click } from '../acts';
+import { click, until } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
 
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -138,6 +138,9 @@ const friendsCase: LibraryCase = {
     { state: 'friends-empty-invite', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row', act: inviteShown },
     { state: 'friends-empty-invite', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: key('referral.intro') },
     { state: 'friends-empty-invite', selector: '#fr-ref-link:not([hidden]) #fr-ref-link-value', text: INVITE_LINK },
+    // #2586: the QR code of the invite link, drawn on first use.
+    { state: 'friends-empty-invite', selector: '#fr-ref-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: () => until('#fr-ref-qr:not([hidden]) svg') },
+    { state: 'friends-empty-invite', selector: '#fr-ref-qr:not([hidden])', attribute: ['data-qr-link', INVITE_LINK] },
     { state: 'friends-empty-invite', selector: '#fr-ref-copy', role: 'button', text: key('referral.copy') },
     { state: 'friends-empty-invite', selector: '#fr-ref-share', role: 'button', text: key('referral.share') },
     { state: 'friends-empty-invite', selector: '#fr-tab-requests[role="tab"]', text: key('screens.friends.requests') },

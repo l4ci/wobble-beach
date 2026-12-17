@@ -36,6 +36,7 @@ export const plOnline = {
   'online.status.bot': "ZAGRAJ Z BOTEM",
   'online.status.copy': "Kopiuj do schowka",
   'online.status.copied': "Link skopiowany",
+  'online.qr.label': 'Kod QR linku. Zeskanuj go aparatem w telefonie.',
   'online.status.shareTitle': "Wobble Beach: zagraj ze mną",
   // ----- bar of the background search -----
   'online.bar.searching': "Szukanie rywala …",

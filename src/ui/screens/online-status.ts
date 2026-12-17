@@ -17,6 +17,7 @@ import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
+import { mountQrCode, preloadQr } from '../components/qr-code';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -153,10 +154,13 @@ const HTML = `<div id="m-online-status" class="cv" hidden>
     <div class="ostitle" id="os-title" role="status"></div>
     <div class="osdetail" id="os-detail"></div>
     <div class="osrating" id="os-rating" hidden></div>
-    <div class="oscode" id="os-code" hidden></div>
-    <div class="osurl" id="os-url" hidden>
-      <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
-      <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
+    <div class="osroom" id="os-room">
+      <div class="oscode" id="os-code" hidden></div>
+      <div class="osurl" id="os-url" hidden>
+        <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
+        <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
+      </div>
+      <div class="qr" id="os-qr" hidden></div>
     </div>
     <div class="osplayers" id="os-players" hidden></div>
     <div class="rule-pills" id="os-rules" hidden></div>
@@ -253,6 +257,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   // #os-title and #os-detail announce the state; the rotating loading line stays silent on this screen.
   const spinLine = el.querySelector<HTMLElement>('#os-spinner .ws-msg');
   spinLine?.removeAttribute('role'); spinLine?.removeAttribute('aria-live'); spinLine?.setAttribute('aria-hidden', 'true');
+  const qr = mountQrCode($('os-qr'));
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
@@ -297,7 +302,11 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
       ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : 'os-quick-instead']
       : ['os-start', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
-    if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
+    const link = m.showLink ? roomLink(location, ctx.query.online.conn.code) : null;
+    if (m.showLink) showUrl(link); else if (!m.canShare) showUrl(null);
+    // The QR code of the room link stands with the link (#2586): a room opened by code, nothing before its code or in a quick search.
+    if (!el.hidden) preloadQr();
+    void qr.set(link);
     // The foot (dashed rule) stands only under a visible action.
     $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);
   }

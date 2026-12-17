@@ -2,6 +2,13 @@
   .ref-intro{color:var(--text-hint);font-size:14px;font-weight:600;margin:0 0 10px}
   .ref-link{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}
   .ref-link[hidden]{display:none}
+  .ref-qr{order:1;flex-basis:100%}
+  .ref-link > .ref-actions{order:2}
+  /* A short screen puts the QR code beside the link, code and buttons, so Copy and Share stay in view (#2586). */
+  @media (max-height:500px){
+    .ref-link:has(> .ref-qr:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'label qr' 'value qr' 'code qr' 'actions qr';align-items:center;gap:6px 16px}
+    .ref-link > .ref-link-label{grid-area:label}.ref-link > .ref-link-value{grid-area:value}.ref-link > .ref-code{grid-area:code}.ref-link > .ref-actions{grid-area:actions}.ref-link > .ref-qr{grid-area:qr}
+  }
   .ref-link-label{flex-basis:100%;font-size:14px;font-weight:600;color:var(--text-hint)}
   .ref-link-value{flex:1 1 16ch;min-width:0;overflow-wrap:anywhere;font-weight:700;color:var(--ink);user-select:all}
   .ref-code{font-size:13px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums;letter-spacing:.04em}

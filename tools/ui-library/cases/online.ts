@@ -6,7 +6,7 @@ import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
-import { click } from '../acts';
+import { click, until } from '../acts';
 import { specimen } from '../scaffold';
 import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
@@ -15,7 +15,7 @@ import { CUSTOM_DEFAULT, QUICK_RULES, type RuleInputs } from '../../../src/confi
 import type { RatingRead } from '../../../src/ui/contracts/online';
 import type { FriendActionResult, FriendsView } from '../../../src/ui/contracts/friends';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
-import { ruleLabels } from '../../../src/ui/screens/online-status';
+import { roomLink, ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
@@ -122,15 +122,18 @@ const statusCases: LibraryCase[] = [
         ['private-connecting', 'connecting', 'guest', 'online.status.connecting'],
         ['private-found', 'found', 'host', 'online.status.found'],
         ['private-found-guest', 'found', 'guest', 'online.status.found'],
-      ] as const).map(([state, phase, role, title]) => ({ state, selector: '#os-title', text: key(title), absent: '#os-code:not([hidden]), #os-url:not([hidden]), #os-share:not([hidden]), #os-start:not([hidden])', act: setConn({ phase, role, code: CODE, privateRoom: true }, FOUND_RULES) })),
+      ] as const).map(([state, phase, role, title]) => ({ state, selector: '#os-title', text: key(title), absent: '#os-code:not([hidden]), #os-url:not([hidden]), #os-qr:not([hidden]), #os-share:not([hidden]), #os-start:not([hidden])', act: setConn({ phase, role, code: CODE, privateRoom: true }, FOUND_RULES) })),
       { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: () => setConn({ phase: 'waiting', quick: true, role: 'host', searchSince: performance.now() - 65000 })() },
-      { state: 'quick-searching', selector: '#os-detail', text: '1:05' },
+      { state: 'quick-searching', selector: '#os-detail', text: '1:05', absent: '#os-qr:not([hidden])' },
       { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
-      { state: 'quick-alternatives', selector: '#os-bot:not([hidden])' },
+      { state: 'quick-alternatives', selector: '#os-bot:not([hidden])', absent: '#os-qr:not([hidden])' },
       { state: 'host-waiting', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
       { state: 'host-waiting', selector: '#os-url:not([hidden])' },
       { state: 'host-waiting', selector: '#os-url:not([hidden]) input#os-url-box[readonly]' },
       { state: 'host-waiting', selector: '#os-url:not([hidden]) button#os-copy' },
+      // #2586: the QR code of the room link stands with the link; it loads on first use, so the act waits for it.
+      { state: 'host-waiting', selector: '#os-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: () => until('#os-qr:not([hidden]) svg') },
+      { state: 'host-waiting', selector: '#os-qr:not([hidden])', attribute: ['data-qr-link', () => roomLink(location, CODE)!] },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
       { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }, FOUND_RULES) },
       { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-players .osp .flag-icon img' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },

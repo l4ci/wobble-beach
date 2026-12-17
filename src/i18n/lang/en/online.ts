@@ -36,6 +36,7 @@ export const enOnline = {
   'online.status.bot': 'PLAY THE BOT',
   'online.status.copy': 'Copy to clipboard',
   'online.status.copied': 'Link copied',
+  'online.qr.label': 'QR code of the link. Scan it with a phone camera.',
   'online.status.shareTitle': 'Wobble Beach: play me',
   // ----- bar of the background search -----
   'online.bar.searching': 'Looking for an opponent …',
