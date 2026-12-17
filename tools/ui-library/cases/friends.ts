@@ -48,7 +48,7 @@ const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link:
 /** The same cloud ports for a signed-out player (#2542): no session, so the card shows the pitch; `ready` false is the first session read still out. */
 /** The same cloud ports with the invite gate closed (the profile does not offer "Invite friends"); the account stays signed in. */
 const noInvite = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, referrals: { ...cloud.referrals, offered: false } };
-const signedOut = (cloud: FriendsPorts['cloud'], ready = true): FriendsPorts['cloud'] => cloud && { ...cloud, account: { ...cloud.account, ready, view: { ...cloud.account.view, session: null } } };
+const signedOut = (cloud: FriendsPorts['cloud'], ready = true, status: 'idle' | 'unavailable' = 'idle'): FriendsPorts['cloud'] => cloud && { ...cloud, account: { ...cloud.account, ready, view: { ...cloud.account.view, status, session: null } } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
 let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
@@ -169,6 +169,11 @@ const friendsCase: LibraryCase = {
     { state: 'signed-out', selector: '#fr-body .fr-pitch button.btn.primary#fr-signin', role: 'button', text: key('screens.friends.signinAction') },
     { state: 'signed-out', selector: '#fr-back', role: 'button' },
     // The first session read has not answered: nothing shows (a signed-in player must not see the pitch), the body is busy.
+    // The boot session read failed (the account view says unavailable): who plays is unknown, so neither pitch nor list, only the status line.
+    { state: 'session-failed', selector: '#fr-body[aria-busy="false"] .fr-status[role="status"]', text: key('screens.friends.error'), absent: '.fr-pitch, #fr-signin, #fr-body .lb-row, #fr-tabs:not([hidden])', act: async () => {
+      if (!live) throw new Error('No friends case is mounted');
+      live.ctx.cloud = signedOut(live.cloud, true, 'unavailable'); Object.assign(live.view, { status: 'off', reply: null }); live.render();
+    } },
     { state: 'session-loading', selector: '#fr-body[aria-busy="true"]:empty', absent: '.fr-pitch, #fr-tabs:not([hidden])', act: async () => {
       if (!live) throw new Error('No friends case is mounted');
       live.ctx.cloud = signedOut(live.cloud, false); Object.assign(live.view, { status: 'off', reply: null }); live.render();

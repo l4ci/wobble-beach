@@ -25,6 +25,9 @@ const HTML = `<div id="m-friends" class="cv" hidden>
 </div>`;
 export { FRIENDS_DEF } from './defs';
 
+/** Account view statuses that mean the session read failed (the same set the sign-in nudge and the admin entry hold back on). */
+const FAILED_READ: ReadonlySet<string> = new Set(['error', 'unavailable', 'rate-limited', 'cloud-deleted']);
+
 export type FriendsTab = 'friends' | 'requests';
 
 /**
@@ -130,6 +133,8 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   const invite = mountReferralTab(invitePane, ctx, 'fr-ref');
   let tab: FriendsTab = 'friends', confirming: string | null = null, shown: string | null = null;
   const session = (): boolean => !!ctx.cloud?.account.view.session;
+  /** The boot session read got no answer (the app retries it and redraws on a later one): who plays is unknown, not a guest. */
+  const sessionReadFailed = (): boolean => FAILED_READ.has(ctx.cloud?.account.view.status ?? 'idle');
   const view = (): FriendsView => ctx.cloud?.friends.view() ?? { status: 'off', reply: null, pending: [] };
   function render(): void {
     applyI18n(el);
@@ -137,8 +142,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     const v = view();
     const tabs = $('fr-tabs');
     tabs.setAttribute('aria-label', t('screens.friends.tabs'));
-    // Without a session (#2542) the card holds the pitch, and nothing while the first session read is still out: a signed-in player must never see the pitch.
-    const mode = session() ? 'list' : ctx.cloud?.account.ready ? 'pitch' : 'wait';
+    // Without a session (#2542) the card holds the pitch. A signed-in player must never see it: while the first session read is
+    // out the card is empty, and after a read that failed (the account view's error, unavailable or rate-limited status) it says so.
+    const mode = session() ? 'list' : sessionReadFailed() ? 'failed' : ctx.cloud?.account.ready ? 'pitch' : 'wait';
     tabs.hidden = mode !== 'list';
     if (mode === 'list') tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; render(); });
     const hadFocus = body.contains(document.activeElement);
@@ -147,7 +153,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     invitePane.hidden = !offer;
     if (offer) invite.show();
     body.setAttribute('aria-busy', String(mode === 'wait' || v.status === 'loading'));
-    const html = mode === 'wait' ? '' : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges);
+    const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, tab, confirming, ctx.challenges);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     if (shown !== html) { shown = html; listEl.innerHTML = html; drawLooks(v); }
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.

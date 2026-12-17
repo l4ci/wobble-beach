@@ -281,7 +281,11 @@ export function buildAccount(h: AccountInputs): AccountGroup {
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */
 export async function startAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {
-  try { await resolveAccount(group, h); } catch (error) { h.resumeSession(true); throw error; }
+  try { await resolveAccount(group, h); } catch (error) {
+    // The lookup is over, answered or not: Friends must not wait for the latch for the rest of the session (a failed read shows its status).
+    group.account.ready = true; h.rerenderVisible?.();
+    h.resumeSession(true); throw error;
+  }
   h.resumeSession();
 }
 async function resolveAccount(group: AccountGroup, h: AccountStartInputs): Promise<void> {

@@ -4,7 +4,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'];
+const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'];
 const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES),
