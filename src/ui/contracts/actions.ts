@@ -54,7 +54,7 @@ export interface UiActions {
   /** Buys an item for the active profile (deducts gold, saves profile and stats, toasts). */
   buyItem(id: string): boolean | Promise<boolean>;
   resumeGame(): void;
-  /** "KICK OFF!" / "RESUME": resume when paused, else start a new game. */
+  /** "PLAY" / "RESUME": resume when paused, else start a new match. */
   startMatch(): void;
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;

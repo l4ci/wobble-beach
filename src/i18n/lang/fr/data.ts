@@ -263,7 +263,7 @@ export const frData = {
   "ach.post.t0": "Toc, toc",
   "ach.deadball.name": "Ballon qui roule hors du terrain touché",
   "ach.deadball.t0": "Ça roule encore",
-  "ach.owl.name": "Partie jouée entre minuit et 5 h",
+  "ach.owl.name": "Match joué entre minuit et 5 h",
   "ach.owl.t0": "Oiseau de nuit",
   "ach.zero.name": "Match perdu sans marquer un point",
   "ach.zero.t0": "Ça forge le caractère",

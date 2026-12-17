@@ -349,7 +349,7 @@ test('quest pause opens the shared card and closing restores pause focus', async
   const frame = await openQuest(page, 'quests-pause', '&verify=off&viewport=320x568');
   await frame.locator('#p-quests').click();
   await expect(frame.locator('#m-quests-screen')).toBeVisible();
-  await expect(frame.locator('.quest-durable')).toContainText('abgeschlossenen Spielen');
+  await expect(frame.locator('.quest-durable')).toContainText('abgeschlossenen Matches');
   await frame.locator('#quest-close').click();
   await expect(frame.locator('#p-quests')).toBeFocused();
   await expect(frame.locator('#m-pause')).toHaveJSProperty('hidden', false);

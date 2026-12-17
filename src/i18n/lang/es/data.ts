@@ -44,7 +44,7 @@ export const esData = {
   'ach.fish.name': 'Pez saltarín tocado', 'ach.fish.t0': 'De pesca',
   'ach.post.name': 'Cinco golpes en el poste', 'ach.post.t0': 'Toc, toc',
   'ach.deadball.name': 'Balón que sale rodando tocado', 'ach.deadball.t0': 'Sigue rodando',
-  'ach.owl.name': 'Partida entre las 00:00 y las 05:00', 'ach.owl.t0': 'Búho nocturno',
+  'ach.owl.name': 'Partido entre las 00:00 y las 05:00', 'ach.owl.t0': 'Búho nocturno',
   'ach.zero.name': 'Partido perdido a cero', 'ach.zero.t0': 'Esto forja el carácter',
   'ach.credits.name': 'Créditos leídos', 'ach.credits.t0': 'Hasta el último crédito',
   'ach.polyglot.name': 'Idioma cambiado', 'ach.polyglot.t0': 'Políglota de la arena',
