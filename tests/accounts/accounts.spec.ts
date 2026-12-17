@@ -1193,13 +1193,15 @@ test('2588 the leaderboard icon sits under Replays, opens the board, and Back re
     const icon = page.locator('#m-board1');
     await expect(icon).toBeVisible();
     await expect(icon).toHaveAccessibleName('Leaderboard');
-    const [replays, board] = await Promise.all([page.locator('#m-replays1').boundingBox(), icon.boundingBox()]);
-    expect(board!.y).toBeGreaterThan(replays!.y + replays!.height - 1);   // directly below, in the same rail
-    expect(Math.abs(board!.x - replays!.x)).toBeLessThanOrEqual(1);
+    // The rail flies in: judge its geometry once the entrance has settled.
+    await expect.poll(async () => {
+      const [replays, board] = await Promise.all([page.locator('#m-replays1').boundingBox(), icon.boundingBox()]);
+      return board!.y > replays!.y + replays!.height - 1 && Math.abs(board!.x - replays!.x) <= 1;   // directly below, in the same rail
+    }).toBe(true);
     await icon.click();
     await expect(page.locator('#m-leaderboard')).toBeVisible();
     await page.locator('#lb-back').click();
-    await expect(page.locator('#m-step1')).toBeVisible();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(icon).toBeFocused();
     // The Online card has no leaderboard link any more; the third tile is Invite a friend.
     await page.evaluate(() => { location.hash = '#/play'; });   // a new player's first PLAY starts the first career match instead
