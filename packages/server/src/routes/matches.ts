@@ -91,7 +91,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ha
       const ev = weeklyEventAt(at);
       const exact = (Object.keys(ev.rules) as (keyof typeof ev.rules)[]).every(k => rules.custom[k] === ev.rules[k]) && rules.turbo === false && rules.setsMode === 1;
       if (!sameEventPlaylist(body.event, ev) || !exact) return sendMatchError(reply, MATCH_ERROR_CODES.eventUnavailable);
-      event = { kind: 'event', catalogVersion: 1, weekId: ev.weekId, eventId: ev.eventId };
+      event = { kind: 'event', catalogVersion: ev.catalogVersion, weekId: ev.weekId, eventId: ev.eventId };
     }
     // initialFrame is the client's scene clock, fixed here before the client learns the seed, so it cannot be searched
     // against the bot's random draws; any value in range is one an honest client reaches by idling in the menus.

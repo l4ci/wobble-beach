@@ -22,7 +22,7 @@ it('accepts the signaled event identity and complete canonical rules', async () 
   const cosmetics = { name: 'Player', color: 'Orange', ball: 'ball:logo' as const, country: 'XX', level: null, skin: { id: 'bumps', parts: [] } };
   const guest = guestHandshake({ channel, build: 'b', cosmetics, expectPlaylist: event, expectRules: eventRuleInputs(event, 'online') });
   channel.deliver({ t: 'hello', build: 'b', seed: 1, daytime: 'noon', seasons: [], cosmetics, rules: eventRuleInputs(event, 'online'), playlist: event });
-  expect((await guest.preview).playlist).toEqual({ kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId });
+  expect((await guest.preview).playlist).toEqual({ kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId });
   channel.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 });
   expect((await guest.started).rules).toEqual(eventRuleInputs(event, 'online'));
   guest.close();

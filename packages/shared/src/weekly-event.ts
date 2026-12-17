@@ -4,14 +4,21 @@ import { CUSTOM_CHOICES, CUSTOM_FIELD_DEFAULTS, type CustomField } from './custo
 export type WeeklyEventId = 'jupiter' | 'moon' | 'mini' | 'moon-huge' | 'slow-mini' | 'slow-jupiter';
 export type WeeklyEventNameKey = `event.name.${WeeklyEventId}`;
 
+/**
+ * The catalogue version events are scheduled under. Published versions are immutable (docs/online.md). Version 1 was released
+ * with Moon at gravity 0.55; it is no longer in the code and an identity of version 1 is not valid. Version 2 plays Moon and the
+ * large Moon ball at 0.7 (#2492); the week calculation did not change.
+ */
+export const EVENT_CATALOGUE_VERSION = 2;
+
 export interface EventPlaylist {
   readonly kind: 'event';
-  readonly catalogVersion: 1;
+  readonly catalogVersion: typeof EVENT_CATALOGUE_VERSION;
   readonly weekId: string;
   readonly eventId: WeeklyEventId;
 }
 
-/** Complete curated v1 rules; these deliberately introduce no new gameplay choice: a few fields are held at one value. */
+/** Complete curated rules; these deliberately introduce no new gameplay choice: a few fields are held at one value. */
 export type WeeklyEventRules = { readonly on: true; readonly speed: 0.75 | 1; readonly sets: 1; readonly points: 15; readonly deuce: true; readonly touches: 3 }
   & { readonly [K in Exclude<CustomField, 'speed' | 'sets' | 'points' | 'deuce' | 'touches'>]: (typeof CUSTOM_CHOICES)[K][number] };
 
@@ -36,12 +43,12 @@ function preset(eventId: WeeklyEventId, overrides: Partial<WeeklyEventRules>): W
   return Object.freeze({ eventId, nameKey, rules: Object.freeze({ ...BASE_RULES, ...overrides }) });
 }
 
-/** Catalogue order is part of schedule v1, not a presentation sort order. */
+/** Catalogue order is part of the schedule, not a presentation sort order. */
 export const EVENT_PRESETS: readonly WeeklyEventPreset[] = Object.freeze([
   preset('jupiter', { gravity: 1.4 }),
-  preset('moon', { gravity: 0.55 }),
+  preset('moon', { gravity: 0.7 }),
   preset('mini', { ball: 0.7 }),
-  preset('moon-huge', { gravity: 0.55, ball: 1.6 }),
+  preset('moon-huge', { gravity: 0.7, ball: 1.6 }),
   preset('slow-mini', { speed: 0.75, ball: 0.7 }),
   preset('slow-jupiter', { speed: 0.75, gravity: 1.4 }),
 ]);
@@ -57,7 +64,7 @@ function presetAt(entries: readonly WeeklyEventPreset[], index: number): WeeklyE
 }
 
 /**
- * Frozen v1 algorithm: signed blocks of six weeks relative to EPOCH_MS; uint32
+ * Frozen algorithm, unchanged since catalogue version 1: signed blocks of six weeks relative to EPOCH_MS; uint32
  * seed = imul(block, 0x9e3779b1) XOR 0x57424531; xorshift32 (13,17,5) supplies
  * each descending Fisher-Yates index via unsigned remainder. It never uses the
  * simulation RNG. Negative blocks use the same defined uint32 arithmetic.
@@ -87,7 +94,7 @@ function descriptor(startsAt: number, weekId: string): WeeklyEventDescriptor {
   }
   const selected = presetAt(entries, week - block * EVENT_PRESETS.length);
   return Object.freeze({
-    kind: 'event', catalogVersion: 1, weekId, ...selected,
+    kind: 'event', catalogVersion: EVENT_CATALOGUE_VERSION, weekId, ...selected,
     startsAt, endsAt: startsAt + WEEK_MS, offlineBotAvailable: true,
   });
 }
@@ -114,7 +121,7 @@ export function eventForWeek(weekId: string): WeeklyEventDescriptor | null {
 
 /** Validates scheduled identity; online admission separately checks server time. */
 export function isEventPlaylist(value: unknown): value is EventPlaylist {
-  if (!isObj(value) || value.kind !== 'event' || value.catalogVersion !== 1 || typeof value.weekId !== 'string') return false;
+  if (!isObj(value) || value.kind !== 'event' || value.catalogVersion !== EVENT_CATALOGUE_VERSION || typeof value.weekId !== 'string') return false;
   const event = eventForWeek(value.weekId);
   return event !== null && event.eventId === value.eventId;
 }

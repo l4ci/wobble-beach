@@ -1362,8 +1362,8 @@ describe('accepted friend challenge', () => {
   });
 
   it('keeps accepted custom rules through async loading, ticket issue/join and both match starts', async () => {
-    const rules: RuleInputs = { mode: 'bot', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
-    const expected = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
+    const rules: RuleInputs = { mode: 'bot', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.7 } };
+    const expected = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.7 } };
     const ticket = { id: 'challenge-ticket', side: 0, mode: 'online', seed: 777, rules: { ...expected, level: 1 }, initialFrame: 0, version: 'v', expiresAt: 60_000,
       declared: { loadout: { skin: 'plain', parts: [], color: 'Blau', ball: 'standard' }, questPeriod: { daily: '2026-11-21', weekly: '2026-11-16' } } };
     const hostApi = memoryAccount(() => replyOf(201, ticket));
@@ -1398,7 +1398,7 @@ describe('accepted friend challenge', () => {
 
   it.each(['turbo', 'setsMode', 'gravity'] as const)('rejects a host changing accepted custom challenge %s', async field => {
     const t = setup();
-    const rules: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.55 } };
+    const rules: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT, on: true, points: 10, gravity: 0.7 } };
     t.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat', rules });
     const malicious: RuleInputs = { ...rules, custom: { ...rules.custom } };
     if (field === 'turbo') { malicious.turbo = false; rules.turbo = false; }

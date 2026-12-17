@@ -150,7 +150,7 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, goldEarned: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Custom game with every rule changed from its default (#458 pause overview). */
-  twoPlayersCustom: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('"custom":{"on":false,"speed":1,"sets":1,"points":15,"deuce":true,"gravity":1,"ball":1,"touches":3,"net":1,"bounce":1,"blob":1}', '"custom":{"on":true,"speed":1.5,"sets":3,"points":21,"deuce":false,"gravity":0.55,"ball":1.6,"touches":99,"net":1,"bounce":1,"blob":1}') },
+  twoPlayersCustom: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('"custom":{"on":false,"speed":1,"sets":1,"points":15,"deuce":true,"gravity":1,"ball":1,"touches":3,"net":1,"bounce":1,"blob":1}', '"custom":{"on":true,"speed":1.5,"sets":3,"points":21,"deuce":false,"gravity":0.7,"ball":1.6,"touches":99,"net":1,"bounce":1,"blob":1}') },
   /** Guest names that wrap to two lines in the HUD (#152). */
   twoLongNames: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('["Volker","Gast"]', '["Maximilian Mustermann","Alexandra Beispiel"]') },
   /** Like twoPlayers, but with sky, sea, clouds, sun and shadows (daytime scenarios, #166). */

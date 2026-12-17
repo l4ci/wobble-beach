@@ -113,7 +113,7 @@ describe('match tickets: issue', () => {
   // #1586: an API request cannot prove which button was pressed; it proves admission to the running event with its exact rules.
   describe('weekly event admission', () => {
     const NOW = 10_000_000;
-    const identity = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId });
+    const identity = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 2, weekId: e.weekId, eventId: e.eventId });
     const withEvent = (fx: ConformanceFixture, e = weeklyEventAt(NOW), over: Record<string, unknown> = {}) => {
       const base = request(fx);
       return { ...base, rules: { ...base.rules, custom: { ...e.rules }, turbo: false, setsMode: 1 }, event: identity(e), ...over };
@@ -266,7 +266,7 @@ describe('match tickets: issue', () => {
       const ev = weeklyEventAt(10_000_000);
       const tour = request(fixtureOf('tournament-match'));
       for (const body of [
-        careerRequest(SUNNY, { event: { kind: 'event', catalogVersion: 1, weekId: ev.weekId, eventId: ev.eventId } }),
+        careerRequest(SUNNY, { event: { kind: 'event', catalogVersion: 2, weekId: ev.weekId, eventId: ev.eventId } }),
         { ...tour, profileId: undefined, profiles: ['p1', null], bracketId: await bracketOf(r, a), career: 'sunny' },
         careerRequest(SUNNY, { mode: '2p', rules: { ...careerRequest(SUNNY).rules, mode: '2p' } }),
         careerRequest(SUNNY, { profileId: undefined }),

@@ -62,7 +62,7 @@ async function assertRealEvent(a: Awaited<ReturnType<typeof openEventApp>>, b: A
     await expect(peer.page.locator('#os-rules .pill')).toHaveCount(changed.length);
     for (const n of [event.rules.speed, event.rules.gravity, event.rules.ball]) if (n !== 1) await expect(peer.page.locator('#os-rules')).toContainText(`×${n}`);
     const hello = await peer.page.evaluate(() => JSON.parse(document.documentElement.dataset.eventHello ?? 'null'));
-    expect(hello).toMatchObject({ t: 'hello', playlist: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId }, rules: eventRuleInputs(event, 'online') });
+    expect(hello).toMatchObject({ t: 'hello', playlist: { kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId }, rules: eventRuleInputs(event, 'online') });
     expect(hello.rules).toEqual(eventRuleInputs(event, 'online'));
     expect(peer.errors).toEqual([]);
   }

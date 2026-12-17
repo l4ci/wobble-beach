@@ -7,8 +7,8 @@ const EPOCH = 1767571200000; // Monday 2026-01-05 00:00 UTC
 const WEEK = 604800000;
 const ids = ['jupiter', 'moon', 'mini', 'moon-huge', 'slow-mini', 'slow-jupiter'];
 const overrides = [
-  { gravity: 1.4 }, { gravity: 0.55 }, { ball: 0.7 },
-  { gravity: 0.55, ball: 1.6 }, { speed: 0.75, ball: 0.7 },
+  { gravity: 1.4 }, { gravity: 0.7 }, { ball: 0.7 },
+  { gravity: 0.7, ball: 1.6 }, { speed: 0.75, ball: 0.7 },
   { speed: 0.75, gravity: 1.4 },
 ];
 
@@ -31,6 +31,17 @@ describe('weekly event contract', () => {
       expect(Object.isFrozen(preset.rules)).toBe(true);
     }
     expect(Object.isFrozen(shared.EVENT_PRESETS)).toBe(true);
+  });
+
+  it('schedules under catalogue version 2: Moon at 0.7, a version 1 identity (Moon at 0.55) refused (#2492)', () => {
+    expect(shared.EVENT_CATALOGUE_VERSION).toBe(2);
+    const moon = shared.EVENT_PRESETS.find(p => p.eventId === 'moon')!, huge = shared.EVENT_PRESETS.find(p => p.eventId === 'moon-huge')!;
+    expect([moon.rules.gravity, huge.rules.gravity, huge.rules.ball]).toEqual([0.7, 0.7, 1.6]);
+    const week = Array.from({ length: 12 }, (_, i) => shared.weeklyEventAt(EPOCH + i * WEEK)).find(e => e.eventId === 'moon')!;
+    expect(week.catalogVersion).toBe(2);
+    // The identity a released client sends and the descriptor it would hold for the same week are not the current catalogue.
+    expect(shared.isEventPlaylist({ kind: 'event', catalogVersion: 1, weekId: week.weekId, eventId: 'moon' })).toBe(false);
+    expect(shared.isWeeklyEventDescriptor({ ...week, catalogVersion: 1, rules: { ...week.rules, gravity: 0.55 } })).toBe(false);
   });
 
   it('pins v1 shuffle vectors, including negative blocks and boundary swaps', () => {
@@ -66,7 +77,7 @@ describe('weekly event contract', () => {
     for (const iso of ['2026-03-23', '2026-03-30', '2026-10-19', '2026-10-26', '2025-12-29', '2026-01-05']) {
       const start = Date.parse(`${iso}T00:00:00.000Z`);
       const current = shared.weeklyEventAt(start);
-      expect(current).toMatchObject({ kind: 'event', catalogVersion: 1, weekId: iso, startsAt: start, endsAt: start + WEEK, offlineBotAvailable: true });
+      expect(current).toMatchObject({ kind: 'event', catalogVersion: 2, weekId: iso, startsAt: start, endsAt: start + WEEK, offlineBotAvailable: true });
       expect(shared.weeklyEventAt(start - 1).endsAt).toBe(start);
       expect(shared.weeklyEventAt(start + WEEK - 1)).toEqual(current);
       expect(shared.weeklyEventAt(start + WEEK).weekId).not.toBe(iso);
@@ -85,18 +96,18 @@ describe('weekly event contract', () => {
 
   it('validates scheduled identity without requiring the event to be current', () => {
     const event = shared.weeklyEventAt(EPOCH);
-    const playlist = { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId };
+    const playlist = { kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId };
     expect(shared.isEventPlaylist(playlist)).toBe(true);
     expect(shared.isEventPlaylist(event)).toBe(true);
     expect(shared.isEventPlaylist(shared.weeklyEventAt(EPOCH - WEEK))).toBe(true);
-    for (const bad of [null, [], {}, { kind: 'event', catalogVersion: 1, weekId: 'bad' }, { ...playlist, kind: 'standard' }, { ...playlist, catalogVersion: 2 },
+    for (const bad of [null, [], {}, { kind: 'event', catalogVersion: 2, weekId: 'bad' }, { ...playlist, kind: 'standard' }, { ...playlist, catalogVersion: 1 }, { ...playlist, catalogVersion: 3 },
       { ...playlist, weekId: '2026-01-06' }, { ...playlist, weekId: '2026-01-12' },
       { ...playlist, eventId: 'unknown' }, { ...playlist, eventId: 'huge' }, { ...playlist, eventId: 'fast-huge' }, { ...playlist, eventId: 'moon' }]) {
       expect(shared.isEventPlaylist(bad)).toBe(false);
     }
     expect(shared.sameEventPlaylist(event, playlist)).toBe(true);
     expect(shared.sameEventPlaylist(event, shared.weeklyEventAt(EPOCH + WEEK))).toBe(false);
-    expect(shared.sameEventPlaylist(event, { ...playlist, catalogVersion: 2 })).toBe(false);
+    expect(shared.sameEventPlaylist(event, { ...playlist, catalogVersion: 1 })).toBe(false);
     expect(shared.sameEventPlaylist(event, { ...playlist, eventId: 'moon' })).toBe(false);
   });
 

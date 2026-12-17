@@ -35,6 +35,13 @@ describe('replay codec', () => {
     doc.rules.custom.points = 25;
     expect(log.rules.custom.points).toBe(15);
   });
+  it('keeps the stored gravity of a replay made before #2492 (0.55): it validates and decodes as recorded', () => {
+    const log = replayLog();
+    log.rules.custom = { ...CUSTOM_DEFAULT, on: true, gravity: 0.55 };
+    const doc = JSON.parse(JSON.stringify(codec.encodeReplay!(log, replayMeta())));
+    expect(codec.validateReplayDoc!(doc)).toBe(true);
+    expect(codec.decodeReplay!(doc).rules.custom.gravity).toBe(0.55);
+  });
   it('1864 rejects arrays in enum fields even when their string coercion names a valid value', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());
     for (const bad of [

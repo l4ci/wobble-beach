@@ -287,6 +287,41 @@ describe('quest codec', () => {
     s.weekly.quests[1]!.gold = 50;
     expect(parseQuestState(s)).toBeNull();
   });
+  describe('a stored Moon quest of before #2492 (gravity 0.55)', () => {
+    /** Turns the quest in the slot of `typeId` on `period` into that type, as an old save held it: Moon at 0.55. */
+    const asOldMoon = (period: QuestState['daily'], typeId: 'D14' | 'W10') => {
+      const def = questDefinition(typeId)!, q = period.quests.find(x => x.slot === def.slot)!;
+      Object.assign(q, { typeId, target: def.targets[0], gold: def.gold, params: { rule: 'gravity', value: 0.55 } });
+      return q;
+    };
+    it('loads a daily and a weekly one with the current value, progress and receipt kept', () => {
+      const s = board(Date.UTC(2026, 10, 11)), d = asOldMoon(s.daily, 'D14'), w = asOldMoon(s.weekly, 'W10');
+      d.progress = 1; w.progress = 0;
+      const read = parseQuestState(JSON.parse(JSON.stringify(s)));
+      expect(read).not.toBeNull();
+      expect(read!.daily.quests.find(q => q.id === d.id)).toMatchObject({ typeId: 'D14', progress: 1, params: { rule: 'gravity', value: 0.7 } });
+      expect(read!.weekly.quests.find(q => q.id === w.id)).toMatchObject({ typeId: 'W10', params: { rule: 'gravity', value: 0.7 } });
+      expect(parseQuestState(read)).toEqual(read);
+    });
+    it('loads an archived one, and leaves the stored object untouched', () => {
+      const prev = board(Date.UTC(2026, 10, 10)), today = board(Date.UTC(2026, 10, 11));
+      asOldMoon(prev.daily, 'D14');
+      const s = clone(today);
+      s.archived = [prev.daily];
+      const stored = JSON.stringify(s);
+      const read = parseQuestState(s);
+      expect(read?.archived[0]?.quests.some(q => q.typeId === 'D14' && q.params.value === 0.7)).toBe(true);
+      expect(JSON.stringify(s)).toBe(stored);
+    });
+    it('still refuses a gravity value that was never a Moon value, and 0.55 on a quest of another value', () => {
+      const s = board(Date.UTC(2026, 10, 11));
+      asOldMoon(s.daily, 'D14').params.value = 0.56;
+      expect(parseQuestState(s)).toBeNull();
+      const t = board(Date.UTC(2026, 10, 11));
+      Object.assign(asOldMoon(t.daily, 'D14'), { typeId: 'D13' });
+      expect(parseQuestState(t)).toBeNull();
+    });
+  });
   it('retains only one older archived period per kind', () => {
     const s = board();
     s.archived = [board(Date.UTC(2026, 10, 8)).daily, board(Date.UTC(2026, 10, 2)).weekly];

@@ -219,7 +219,7 @@ describe('local bot match tickets (#1346 slice 1)', () => {
     const plain = rig(); plain.facade.startMatch();
     expect(plain.requests[0]).not.toHaveProperty('event');
     const r = rig(); selectWeeklyEvent(r.s, event, r.s.level); r.facade.startMatch();
-    expect(r.requests[0]).toMatchObject({ mode: 'bot', event: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId } });
+    expect(r.requests[0]).toMatchObject({ mode: 'bot', event: { kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId } });
     expect(Object.keys((r.requests[0] as { event: object }).event).sort()).toEqual(['catalogVersion', 'eventId', 'kind', 'weekId']);
   });
 

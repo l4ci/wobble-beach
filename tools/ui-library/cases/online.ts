@@ -526,7 +526,7 @@ const ratingCase: LibraryCase = {
 // ---------------------------------------------------------------- Rule pills (#1623)
 const PILL_RULES: Record<'none' | 'turbo' | 'best-of' | 'custom', RuleInputs> = {
   none: QUICK_RULES, turbo: { ...QUICK_RULES, turbo: true }, 'best-of': { ...QUICK_RULES, setsMode: 5 },
-  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } },
+  custom: { ...QUICK_RULES, custom: { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 99, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 } },
 };
 const rulePillsCase: LibraryCase = {
   ...decl('rule-pills'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Rule pills · changed rules and the tournament rule line', group: 'Controls',
@@ -561,7 +561,7 @@ const rulePillsCase: LibraryCase = {
     for (const [name, rules] of Object.entries(PILL_RULES)) cell(name, rulePills(ruleChanges(rules)));
     // The tournament rule line (#1667): all seven base Custom rules (net height, bounce and wobble size join only when changed), changed ones marked; German at the 320 px phone's board width.
     cell('all-standard', rulePills(customRulePills(CUSTOM_DEFAULT)));
-    cell('some-changed', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, points: 21, gravity: 0.55 })));
+    cell('some-changed', rulePills(customRulePills({ ...CUSTOM_DEFAULT, on: true, points: 21, gravity: 0.7 })));
     const lang = getLang();
     setLang('de'); cell('long-locale', rulePills(customRulePills(PILL_RULES.custom.custom)), '272px'); setLang(lang);
     // Golden point drops the points and lead pills; time limit, catch-up, speed-up rally and jump power join only while set (#1694 to #1698).

@@ -32,7 +32,7 @@ Between sets, the announcement names the winner and completed set number. After 
 | Sets | 1 | 1, 3, 5 |
 | Target points | 15 | 5, 10, 15, 21, 25 |
 | Deuce (2-point lead) | yes | yes, no |
-| Gravity factor | 1 | 1, 0.55, 1.4 |
+| Gravity factor | 1 | 1, 0.7, 1.4 |
 | Ball size (radius factor) | 1 | 1, 1.6, 0.7 |
 | Touches/side (99 = unlimited) | 3 | 1, 2, 3, 99 |
 | Net height factor | 1 | 1, 0.7, 1.3 |

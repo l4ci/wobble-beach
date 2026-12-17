@@ -443,7 +443,7 @@ const setupCases: LibraryCase[] = [
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows. In a run that started with Custom rules (#1667) the step shows the run\'s copy of the seven rules, locked, never Sets and Tempo from the settings.', { mode: 'tournament' },
     [{ state: 'tournament-match', selector: '#m-vs' },
       { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
-        act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.55 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
+        act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
@@ -491,7 +491,7 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };
 /** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
-const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.55 }); api.render(); };
+const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.7 }); api.render(); };
 const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
 /** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
 const LONG_LOCALE = 'fr';
@@ -513,7 +513,7 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
     { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
-      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.55 }); api.render(); } },
+      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
   ],
   mount: tourSetup,
 }, {

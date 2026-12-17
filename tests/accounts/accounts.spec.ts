@@ -1398,7 +1398,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     await first.locator('#fccu-grav [role="option"]').nth(1).click();
     await first.locator('#fc-send').click();
     await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
-    await expect(second.locator('#fc-rules')).toContainText('0.55');
+    await expect(second.locator('#fc-rules')).toContainText('0.7');
     await expect(second.locator('#fc-rules')).toContainText('Best of 3');
     await second.locator('#fc-accept').click();
     for (const page of [first, second]) {
@@ -1408,7 +1408,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
       await expect(page).not.toHaveURL(/[?&]room=/);
       expect(match.seed).toBe(11);
       expect(match.rated).toBe(false);
-      expect(match.rules).toMatchObject({ mode: 'online', turbo: true, setsMode: 5, custom: { on: true, sets: 3, points: 5, touches: 99, gravity: .55 } });
+      expect(match.rules).toMatchObject({ mode: 'online', turbo: true, setsMode: 5, custom: { on: true, sets: 3, points: 5, touches: 99, gravity: .7 } });
       await expect(page.locator('#friend-challenge')).toBeHidden();
     }
     expect((await harness(first, h => h.online())).rules).toEqual((await harness(second, h => h.online())).rules);

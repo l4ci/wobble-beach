@@ -103,8 +103,8 @@ describe('questEligible', () => {
 
 describe('a Custom tournament match counts as a Custom local match (#1667)', () => {
   it.each([10, 21])('every quest row gives the tournament the answer of 2 Players at %i points', points => {
-    const params = { color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1, rule: 'gravity' as const, value: 0.55 };
-    const at = (mode: '2p' | 'tournament'): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, on: true, points, gravity: 0.55 } } });
+    const params = { color: 'Blau', item: 'bumps', ball: 'ball:logo', botLevel: 1, rule: 'gravity' as const, value: 0.7 };
+    const at = (mode: '2p' | 'tournament'): QuestMatchCapture => ({ ...capture, rules: { ...capture.rules, mode, custom: { ...CUSTOM_DEFAULT, on: true, points, gravity: 0.7 } } });
     for (const def of QUEST_CATALOGUE) {
       const q: QuestInstance = { id: 'q', typeId: def.id, slot: def.slot, target: 99, gold: def.gold, progress: 0, distinct: [], params };
       expect(questEligible(q, at('tournament')), def.id).toBe(questEligible(q, at('2p')));

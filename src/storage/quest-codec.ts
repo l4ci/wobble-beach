@@ -1,4 +1,4 @@
-import { eventForWeek } from '@wobble/shared/protocol';
+import { CUSTOM_KEYS, eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
 import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, customQuestModifier, eventFitsWeek, questDefinition, questTier, WEEKLY_SLOTS } from '../profile/quest-catalogue';
@@ -115,14 +115,36 @@ const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string 
 /** True when both weekly rows follow the old scaled formula for one shared count of days left. */
 const scaledWeek = (raw: unknown, profile: { id?: string }): boolean => frame(raw, 'weekly') && [1, 2, 3, 4, 5, 6, 7].some(r => rows(raw, 'weekly', profile, r));
 /**
+ * A rule quest (D13 to D18, W09 to W14) stored before #2492 can name a choice the rules no longer offer (Moon gravity 0.55);
+ * it reads as the choice that replaced it (0.7). Copies only the periods and quests that change; progress and receipts stay.
+ */
+function readRetiredChoices(raw: Record<string, unknown>): Record<string, unknown> {
+  const quest = (q: unknown): unknown => {
+    if (!record(q) || !record(q.params) || !CUSTOM_KEYS.includes(q.params.rule as CustomField)) return q;
+    const value = readCustomChoice(q.params.rule as CustomField, q.params.value);
+    return value === q.params.value ? q : { ...q, params: { ...q.params, value } };
+  };
+  const mapped = (p: unknown): unknown => {
+    if (!record(p) || !Array.isArray(p.quests)) return p;
+    const before: unknown[] = p.quests, quests = before.map(quest);
+    return quests.every((q, i) => q === before[i]) ? p : { ...p, quests };
+  };
+  const archived = Array.isArray(raw.archived) ? raw.archived.map(mapped) : raw.archived;
+  const daily = mapped(raw.daily), weekly = mapped(raw.weekly);
+  const same = daily === raw.daily && weekly === raw.weekly && (!Array.isArray(archived) || archived.every((p, i) => p === (raw.archived as unknown[])[i]));
+  return same ? raw : { ...raw, daily, weekly, archived };
+}
+/**
  * Strict playable v1 view. Callers retain the original opaque payload when this returns null.
  * A weekly set in the old scaled shape (also an archived one) is dropped, not rejected: one old weekly row
  * must not reject a whole save. The stored Monday key stays and the quest list is emptied, so the next
  * activation draws a fresh full week for that same week and the key never moves backward. Any other invalid
  * weekly set rejects the save as before. An empty weekly list is accepted so the returned state re-parses.
  */
-export function parseQuestState(raw: unknown): QuestState | null {
-  if (!record(raw) || raw.schemaVersion !== 1 || !integer(raw.settlementSequence) || typeof raw.zone !== 'string' || /^[+-]/.test(raw.zone)) return null;
+export function parseQuestState(stored: unknown): QuestState | null {
+  if (!record(stored)) return null;
+  const raw = readRetiredChoices(stored);
+  if (raw.schemaVersion !== 1 || !integer(raw.settlementSequence) || typeof raw.zone !== 'string' || /^[+-]/.test(raw.zone)) return null;
   try { new Intl.DateTimeFormat('en-US', { timeZone: raw.zone }); } catch { return null; }
   const profile: { id?: string } = {};
   if (!period(raw.daily, 'daily', profile) || !Array.isArray(raw.archived) || raw.archived.length > 2) return null;

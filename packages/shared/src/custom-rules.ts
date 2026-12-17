@@ -15,7 +15,7 @@ export const CUSTOM_FIELDS = {
   sets: field([1, 3, 5], 1),
   points: field([5, 10, 15, 21, 25], 15),
   deuce: field([true, false], true),
-  gravity: field([1, 0.55, 1.4], 1),
+  gravity: field([1, 0.7, 1.4], 1),
   ball: field([1, 1.6, 0.7], 1),
   touches: field([1, 2, 3, TOUCHES_UNLIMITED], 3),
   /** Factors on the net height (#1691), the speed the ball keeps at a contact (#1692) and the wobble size (#1693). */
@@ -54,16 +54,32 @@ export const CUSTOM_DEFAULT: CustomRules = { on: false, ...CUSTOM_FIELD_DEFAULTS
 export const isCustomChoice = (k: CustomField, v: unknown): boolean => (CUSTOM_FIELDS[k].choices as readonly unknown[]).includes(v);
 
 /**
+ * Choices an earlier release offered and a later one replaced (#2492: the Moon gravity 0.55 became 0.7), as `[old, current]`.
+ * Data written by that release can still hold the old value. A reader of stored data maps it with `readCustomChoice`; the
+ * server accepts it from a released client as it is, because that client simulated the old value.
+ */
+const RETIRED_CHOICES: { readonly [K in CustomField]?: readonly (readonly [number, number])[] } = { gravity: [[0.55, 0.7]] };
+
+const retiredEntry = (k: CustomField, v: unknown) => RETIRED_CHOICES[k]?.find(([old]) => Object.is(old, v));
+
+/** True when `v` is a retired choice of field `k`. */
+export const isRetiredCustomChoice = (k: CustomField, v: unknown): boolean => retiredEntry(k, v) !== undefined;
+
+/** The current choice that replaced `v` when it is a retired one of field `k`, else `v` itself. For stored data, never for the wire. */
+export const readCustomChoice = (k: CustomField, v: unknown): unknown => retiredEntry(k, v)?.[1] ?? v;
+
+/**
  * The custom rules in `c` when `on` is a boolean and every field holds one of its allowed values, else null. Copies only the
  * known fields (unknown keys are dropped). `fillLate`: a late field that is absent reads as its default (a server ticket from a
  * client before #1691 to #1698); without it an absent field refuses (the online handshake, where both builds are current).
+ * `keepRetired`: a retired choice passes as it is (the server's ticket for a released client, which played that value).
  */
-export function pickCustomRules(c: Readonly<Record<string, unknown>>, fillLate: boolean): CustomRules | null {
+export function pickCustomRules(c: Readonly<Record<string, unknown>>, fillLate: boolean, keepRetired = false): CustomRules | null {
   if (typeof c.on !== 'boolean') return null;
   const out: Record<string, unknown> = { on: c.on };
   for (const k of CUSTOM_KEYS) {
     const v = c[k] === undefined && fillLate && CUSTOM_FIELDS[k].late ? CUSTOM_FIELDS[k].def : c[k];
-    if (!isCustomChoice(k, v)) return null;
+    if (!isCustomChoice(k, v) && !(keepRetired && isRetiredCustomChoice(k, v))) return null;
     out[k] = v;
   }
   return out as CustomRules;

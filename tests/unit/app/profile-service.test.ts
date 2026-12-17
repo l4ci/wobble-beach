@@ -604,14 +604,14 @@ describe('online statistics count the played rules, not the local settings', () 
     S.custom = { ...CUSTOM_DEFAULT, on: true }; S.matchIdentity++;
     recordProfileGame(0, ST);
     expect(bumped()).toBeUndefined();   // custom switched on but nothing changed
-    S.custom = { ...CUSTOM_DEFAULT, on: true, gravity: 0.55 };
+    S.custom = { ...CUSTOM_DEFAULT, on: true, gravity: 0.7 };
     S.match.sets = [0, 1]; S.matchIdentity++;
     recordProfileGame(1, ST);
     expect(bumped()).toBeUndefined();   // lost
     S.match.sets = [1, 0]; S.matchIdentity++;
     recordProfileGame(0, ST);
     expect(bumped()).toBe(1);
-    S.custom = { ...CUSTOM_DEFAULT, on: false, gravity: 0.55 }; S.matchIdentity++;
+    S.custom = { ...CUSTOM_DEFAULT, on: false, gravity: 0.7 }; S.matchIdentity++;
     recordProfileGame(0, ST);
     expect(bumped()).toBe(1);   // custom rules off: a stale choice does not count
     S.custom = { ...CUSTOM_DEFAULT }; S.profile = null;

@@ -197,7 +197,7 @@ it('clears pending same-week rematch consent at rollover so the new event can be
   t.service.leave();
 });
 
-const eventKey = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 1, weekId: e.weekId, eventId: e.eventId });
+const eventKey = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 2, weekId: e.weekId, eventId: e.eventId });
 it('the event host asks for its ticket, and for the rematch ticket, with the room event (#1586)', async () => {
   const ok = <T,>(body: T): Reply<T> => ({ ok: true, status: 201, body });
   const issue = vi.fn((req: { rules: unknown }) => Promise.resolve(ok({ id: 'T', side: 0 as const, mode: 'online' as const, seed: 5, initialFrame: 0, version: 'v', expiresAt: 0, declared: {}, rules: { ...(req.rules as object), level: 1 } })));

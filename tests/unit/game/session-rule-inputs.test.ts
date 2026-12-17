@@ -25,13 +25,13 @@ describe('ruleInputs: the one rule-input source for play and profile', () => {
     const s = session();
     s.mode = 'tournament'; s.turbo = true;
     s.tour.players = ['A', 'B', 'C'].map(name => ({ name, color: 'Orange' as const, device: 'wasd' as const, profileId: null, stats: newPlayerStats() }));
-    Object.assign(s.custom, { on: true, points: 21, gravity: 0.55 });
+    Object.assign(s.custom, { on: true, points: 21, gravity: 0.7 });
     startRun(s.tour, seededRng(2), s.custom);
     s.custom.points = 10; s.custom.on = false;
     const r = ruleInputs(s);
     expect(customOn(r)).toBe(true);
     expect(effTarget(r)).toBe(21);
-    expect(r.custom.gravity).toBe(0.55);
+    expect(r.custom.gravity).toBe(0.7);
     restartRun(s.tour, seededRng(3));
     expect(effTarget(ruleInputs(s))).toBe(21);
   });
