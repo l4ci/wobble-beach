@@ -18,6 +18,8 @@ export interface SettingsBindingsPorts {
   session: Pick<SessionView, 'bindings'>;
   actions: Pick<UiActions, 'saveBindings'>;
   bindingPad: BindingPadPort;
+  /** A capture is about to start: the owner of the shared pad capture slot (the side claim) ends its own step first. */
+  onCapture?: () => void;
 }
 
 export interface SettingsBindingsHandle {
@@ -25,6 +27,8 @@ export interface SettingsBindingsHandle {
   render(): void;
   /** Ends any step in progress (capture, conflict, reserved, reset question) and returns to the list. */
   cancel(): void;
+  /** The last save failed and was not retried: the panel says "Not saved". It outlives `cancel`, so the screen can show it with the panel closed. */
+  notSaved(): boolean;
 }
 
 /** Where a capture listens for keys and focus loss. */
@@ -88,6 +92,7 @@ export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPo
 
   function startCapture(action: KeyAction): void {
     endCapture();
+    ctx.onCapture?.();
     if (model.set === 'pad') {
       const pad = model.pad;
       if (!pad.connected || !pad.standard) return;
@@ -119,7 +124,7 @@ export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPo
     const saved = ctx.actions.saveBindings(next);   // the session holds `next` from here on, saved or not
     setPhase({ kind: 'idle' });
     changed();
-    void saved.catch(() => false).then(ok => { if (save === saves && !ok) setPhase({ kind: 'not-saved' }); });
+    void saved.catch(() => false).then(ok => { if (save === saves && !ok) { setPhase({ kind: 'not-saved' }); changed(); } });
   }
 
   function cancel(): void {
@@ -129,5 +134,5 @@ export function mountSettingsBindings(host: HTMLElement, ctx: SettingsBindingsPo
 
   addEventListener('gamepadconnected', () => { if (visible()) render(); });
   addEventListener('gamepaddisconnected', () => { if (visible()) render(); });
-  return { render, cancel };
+  return { render, cancel, notSaved: () => model.phase.kind === 'not-saved' };
 }

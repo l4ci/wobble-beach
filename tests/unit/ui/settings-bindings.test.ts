@@ -177,4 +177,33 @@ describe('settings binding owner (#838)', () => {
     act().cancel();
     expect(focus.calls).toEqual(['[data-focus-id="row:left"]']);
   });
+
+  it('tells the screen before each capture starts, so a pad side claim waiting on the same pad slot ends first (#2589)', () => {
+    const s = setup();
+    const order: string[] = [];
+    const ports = { onCapture: () => order.push('claim ended') };
+    const host = { querySelector: () => null } as unknown as HTMLElement;
+    const h = mountSettingsBindings(host, {
+      session: s.session, actions: { saveBindings: () => Promise.resolve(true) },
+      bindingPad: { capture: () => { order.push('pad capture'); return () => {}; }, state: () => ({ connected: true, standard: true }) }, ...ports,
+    }, () => true, () => {});
+    act().selectSet('pad'); act().startCapture('jump');
+    expect(order).toEqual(['claim ended', 'pad capture']);
+    h.cancel();
+  });
+
+  it('keeps Not saved after cancel, tells the screen when the save fails, and clears it on a good retry (#2589)', async () => {
+    let ok = false;
+    const s = setup({ save: () => Promise.resolve(ok) });
+    expect(s.handle.notSaved()).toBe(false);
+    act().startCapture('jump');
+    key('keydown', 'KeyJ');
+    await vi.waitFor(() => expect(s.handle.notSaved()).toBe(true));
+    expect(s.changed.mock.calls.length).toBeGreaterThanOrEqual(2);   // once at the save, once at its failure
+    s.handle.cancel();                      // the panel closing must not hide the state
+    expect(s.handle.notSaved()).toBe(true);
+    ok = true;
+    act().retry();
+    await vi.waitFor(() => expect(s.handle.notSaved()).toBe(false));
+  });
 });

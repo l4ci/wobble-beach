@@ -147,6 +147,7 @@ export const trScreens = {
   "screens.settings.reactions.gamepad": "{key} tuşunu basılı tut, çubuk ya da D-Pad ile nişan al, göndermek için bırak.",
   "screens.settings.reactions.touch": "{icon} simgesine dokun, sonra bir tepkiye dokun.",
   "screens.settings.bindings.title": "Tuş atamaları",
+  "screens.settings.bindings.toggle": "Kontrolleri değiştir",
   "screens.settings.bindings.set.label": "Kontrol seti",
   "screens.settings.bindings.set.wasd": "WASD",
   "screens.settings.bindings.set.arrows": "Oklar",

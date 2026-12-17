@@ -147,6 +147,7 @@ export const esScreens = {
   'screens.settings.reactions.gamepad': 'Mantén {key}, apunta con el stick o la cruceta y suelta para enviar.',
   'screens.settings.reactions.touch': 'Toca {icon} y después una reacción.',
   'screens.settings.bindings.title': 'Asignación de teclas',
+  'screens.settings.bindings.toggle': 'Cambiar controles',
   'screens.settings.bindings.set.label': 'Juego de controles',
   'screens.settings.bindings.set.wasd': 'WASD',
   'screens.settings.bindings.set.arrows': 'Flechas',
