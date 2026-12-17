@@ -33,6 +33,7 @@ export const frQuests = {
   "quests.help.customName": "Règles personnalisées",
   "quests.help.customMin": "Avec les règles personnalisées, le match compte à partir de 15 points par set.",
   "quests.help.customMild": "Avec les règles personnalisées, seuls ces changements comptent : Sets, 15+ points, Turbo, filet haut, Rattrapage, Échange rapide, Saut lunaire.",
+  "quests.help.customAny": "Les règles personnalisées comptent aussi, quels que soient les réglages.",
   "quests.help.customReq": "Compte uniquement avec les règles personnalisées : {modifier}, au moins 15 points par set.",
   "quests.help.D01": "Termine un match sans abandonner.",
   "quests.help.points": "Marque {n} points. Seuls les matchs terminés sans abandon comptent.",

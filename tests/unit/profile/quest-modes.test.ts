@@ -31,15 +31,16 @@ function counts(q: QuestInstance, mode: GameMode, custom: 'off' | 'low' | 'ok' |
 }
 
 const STANDARD = { crossed: ['bots'], custom: 'mild' } as const;   // #1946: mild Custom rules count
+const ANY = { crossed: ['bots'], custom: 'any' } as const;   // #2587: the points quests count each Custom match
 const GUARDED = { crossed: ['bots'], custom: 'min-points' } as const;
 const BOT = { crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' } as const;
 const CUSTOM = { crossed: ['bots'], custom: 'required' } as const;   // #1667: a Custom tournament counts as a Custom 2 Players match
 /** Written out per quest on purpose: the expectation must not be computed the way quest-modes.ts computes it. */
 const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> = {
-  D01: STANDARD, D02: STANDARD, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
+  D01: STANDARD, D02: ANY, D03: STANDARD, D04: BOT, D05: GUARDED, D06: GUARDED, D07: GUARDED, D08: STANDARD,
   D09: STANDARD, D10: STANDARD, D11: STANDARD, D12: STANDARD,
   D13: CUSTOM, D14: CUSTOM, D15: CUSTOM, D16: CUSTOM, D17: CUSTOM, D18: CUSTOM,
-  W02: GUARDED, W03: BOT, W04: BOT, W05: STANDARD, W06: STANDARD, W07: STANDARD, W08: STANDARD,
+  W02: GUARDED, W03: BOT, W04: BOT, W05: STANDARD, W06: STANDARD, W07: ANY, W08: STANDARD,
   W09: CUSTOM, W10: CUSTOM, W11: CUSTOM, W12: CUSTOM, W13: CUSTOM, W14: CUSTOM,
 };
 
@@ -61,7 +62,7 @@ describe('quest help rules follow the progress rules', () => {
       const any = (custom: 'off' | 'low' | 'ok' | 'blocked') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
       const kind = questModeRules(q).custom;
       // Each kind is a claim about real matches, checked through questIncrement: [off, low, ok, blocked].
-      const claim = { crossed: [true, false, false, false], 'min-points': [true, false, true, true], mild: [true, false, true, false], required: [false, false, true, true], none: [] }[kind];
+      const claim = { crossed: [true, false, false, false], 'min-points': [true, false, true, true], mild: [true, false, true, false], required: [false, false, true, true], any: [true, true, true, true], none: [] }[kind];
       expect(kind === 'none' ? [] : [any('off'), any('low'), any('ok'), any('blocked')]).toEqual(claim);
     }
   });
