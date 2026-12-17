@@ -54,15 +54,75 @@ describe('quest boards across the 2026-12-28 switch (#2441)', () => {
     expect(w15(later)).toEqual(q);
     expect(roundTrip(later)).toEqual(later);
   });
+});
 
-  it('rejects a version 2 board naming a new mode of a week before the switch, and a version 3 week with an old identity', () => {
-    const now = Date.UTC(2026, 11, 30, 12), pid = profileAt(now), s = JSON.parse(JSON.stringify(board(pid, now))) as QuestState;
-    const q = w15(s)!;
-    q.params.eventId = q.params.eventId === 'moon-wall' ? 'giants' : 'moon-wall';
-    expect(parseQuestState(s)).toBeNull();
-    const before = JSON.parse(JSON.stringify(board(profileAt(Date.UTC(2026, 11, 23, 12)), Date.UTC(2026, 11, 23, 12)))) as QuestState;
-    w15(before)!.params.eventId = 'heat-up';
-    expect(parseQuestState(before)).toBeNull();
+// An outdated tab (loaded before the deploy, no forced reload) draws a weekly board after the switch with the OLD schedule's mode
+// for that week, e.g. { eventWeek: '2026-12-28', eventId: 'mini' } where the schedule now says 'moon-wall'. That one row must not
+// make the whole save unreadable for the profile on every device. Like an old scaled week, the week is dropped (its key stays and the
+// next activation redraws it) unless a quest in it is already claimed: a claim is never discarded, so that week reads as it is.
+describe('a week drawn by an outdated tab with the old schedule\'s mode (#2441)', () => {
+  const NOW = Date.UTC(2026, 11, 30, 12), WEEK_ID = '2026-12-28';
+  const canonical = eventForWeek(WEEK_ID)!.eventId, stale = canonical === 'mini' ? 'jupiter' : 'mini';
+  const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+  const staled = (pid: string): QuestState => { const s = clone(board(pid, NOW)); w15(s)!.params.eventId = stale; return s; };
+
+  it('reads the save, drops that week\'s quests and keeps its key, the daily quests and the zone', () => {
+    const pid = profileAt(NOW), saved = staled(pid), read = parseQuestState(clone(saved))!;
+    expect(read).not.toBeNull();
+    expect(read.weekly).toEqual({ ...saved.weekly, quests: [] });
+    expect(read.daily).toEqual(saved.daily);
+    expect([read.zone, read.settlementSequence]).toEqual([saved.zone, saved.settlementSequence]);
+    expect(parseQuestState(clone(read))).toEqual(read);
+  });
+
+  it('redraws the week with the scheduled mode on the next activation', () => {
+    const pid = profileAt(NOW), read = parseQuestState(staled(pid))!;
+    const next = activateQuests(read, { profileId: pid, now: NOW, zone: ZONE, inventory, intentional: false, event: weeklyEventAt(NOW) }, { claim: true }).state;
+    expect(next.weekly.key).toBe(read.weekly.key);
+    expect(next.weekly.quests).toHaveLength(5);
+    expect(w15(next)!.params).toEqual({ eventWeek: WEEK_ID, eventId: canonical });
+    expect(next.weekly.quests.every(q => q.progress === 0 && !q.receipt)).toBe(true);
+    expect(next.daily).toEqual(read.daily);
+    expect(parseQuestState(clone(next))).toEqual(next);
+  });
+
+  it('keeps the week as it is when a quest in it is already claimed, so no claim is lost', () => {
+    const pid = profileAt(NOW), saved = staled(pid), q = w15(saved)!;
+    Object.assign(q, { progress: q.target, receipt: `quest:${q.id}` });
+    expect(parseQuestState(clone(saved))).toEqual(saved);
+    const other = clone(staled(pid)), r = other.weekly.quests.find(x => x.typeId !== 'W15')!;
+    Object.assign(r, { progress: r.target, receipt: `quest:${r.id}` });
+    expect(parseQuestState(clone(other))).toEqual(other);
+  });
+
+  it('treats an archived week the same way: dropped without a claim, kept with one; the current week and the dailies are untouched', () => {
+    const before = Date.UTC(2026, 11, 23, 12), pid = profileAt(before);
+    const old = board(pid, before), later = Date.UTC(2027, 0, 6, 12);
+    const roll = (state: QuestState) => clone(activateQuests(state, { profileId: pid, now: later, zone: ZONE, inventory, intentional: false, inFlightInstanceIds: state.weekly.quests.map(q => q.id), event: weeklyEventAt(later) }, { claim: true }).state);
+    const rolled = roll(old);
+    const archivedWeekly = (s: QuestState) => s.archived.find(p => p.kind === 'weekly')!;
+    expect(archivedWeekly(rolled)).toBeDefined();
+    const arch = archivedWeekly(rolled), row = arch.quests.find(q => q.typeId === 'W15')!;
+    row.params.eventId = stale;
+    const read = parseQuestState(clone(rolled))!;
+    expect(read).not.toBeNull();
+    expect(read.archived.some(p => p.kind === 'weekly')).toBe(false);
+    expect(read.weekly).toEqual(rolled.weekly);
+    expect(read.daily).toEqual(rolled.daily);
+    Object.assign(row, { progress: row.target, receipt: `quest:${row.id}` });
+    expect(parseQuestState(clone(rolled))).toEqual(rolled);
+  });
+
+  it('still rejects a W15 that names no event week of this board, and a second W15', () => {
+    const pid = profileAt(NOW), bad = staled(pid);
+    w15(bad)!.params.eventWeek = '2026-12-07';
+    expect(parseQuestState(clone(bad))).toBeNull();
+    const garbled = staled(pid);
+    w15(garbled)!.params.eventWeek = 'not-a-week';
+    expect(parseQuestState(clone(garbled))).toBeNull();
+    const extra = staled(pid);
+    (w15(extra)!.params as Record<string, unknown>).more = 1;
+    expect(parseQuestState(clone(extra))).toBeNull();
   });
 });
 

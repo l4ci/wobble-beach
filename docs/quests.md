@@ -29,6 +29,8 @@ With live economy, the server draws using its clock. Progress requires a ticket 
 
 Older clients cannot read catalogue version 2. Locally, strict parsing rejects the quest state and shows "These quests cannot be loaded. Your save remains intact." Gold, stats and stored quest state remain unchanged; quests neither progress nor pay. With live economy, older clients cannot read server state and indefinitely show "Loading quests ..." without quests. Reloading fixes both. Measured using pre-#1586 `main` against saved version 2 state.
 
+A tab that keeps running the schedule from before 2026-12-28 can draw a weekly board after that Monday whose W15 names the old schedule's mode for the week (#2441). The new build reads such a save: that weekly set is dropped like an old scaled week (its Monday key stays, the next activation redraws it with the scheduled mode), unless one of its quests is already claimed; then it reads as it is, and its W15 cannot progress. The daily quests, the zone and every other week are untouched.
+
 Rollback: `questEventAt` in `src/profile/quest-catalogue.ts` controls new W15 draws on client/server. Returning `null` restores version 1 draws; stored W15 remains readable, progresses and pays until its deadline. Never redeploy pre-#1586 code while version 2 states exist: its server ignores event deadlines and its clients cannot load them. Additive migration 039 remains.
 
 ## Storage and sync
