@@ -310,7 +310,7 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   if (!isEyes) return renderPartStrip(partId, items, { issues, box, metrics, warnings }, doc);
 
   const shapeIds = Object.keys(HEAD_SHAPES);
-  const rowsA = shapeIds.length * 2, rowsB = isEyes ? items.length * 2 + 2 : Math.ceil((items.length * 2) / COLS);
+  const rowsA = shapeIds.length * 2, rowsB = items.length * 2 + 2;
   const W = PAD + COLS * (TILE + PAD), rowH = TILE + LABEL_H + PAD;
   const H = HEAD_H + (rowsA + rowsB) * rowH + HEAD_H + PAD + reportLines({ issues, box, metrics, warnings }).length * LABEL_H;
   const cv = doc.createElement('canvas'); cv.width = W * S; cv.height = H * S;
@@ -326,40 +326,37 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     SHEET_STATES.forEach((s, c) => {
       const g = blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0);
       const x = PAD + c * (TILE + PAD);
-      tile(ctx, x, y, base, shapeId, g, idx, 'neutral', isEyes && idx === 1 ? Math.PI : 0);
+      tile(ctx, x, y, base, shapeId, g, idx, 'neutral', idx === 1 ? Math.PI : 0);
       label(`${shapeId} ${idx === 0 ? '▶' : '◀'} ${s.label}`, x, y + TILE + 2);
     });
     y += rowH;
   }
   ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif';
-  ctx.fillText(isEyes ? 'Variants × 5 expressions; sunglasses; gaze targets' : 'Variants (rest, head shape bumps; ▶ faces right, ◀ faces left)', PAD, y - 4);
+  ctx.fillText('Variants × 5 expressions; sunglasses; gaze targets', PAD, y - 4);
   y += HEAD_H - 2;
   const g0 = blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0);
-  if (isEyes) {
-    for (const it of items) for (const idx of [0, 1] as const) {
-      SHEET_EXPRESSIONS.forEach((kind, c) => {
-        const x = PAD + c * (TILE + PAD);
-        tile(ctx, x, y, it, 'bumps', g0, idx, kind, idx === 0 ? 0 : Math.PI);
-        label(`${it.id} ${idx === 0 ? '▶' : '◀'} ${kind}`, x, y + TILE + 2);
-      });
-      const x = PAD + 5 * (TILE + PAD);
-      tile(ctx, x, y, it, 'bumps', g0, idx, 'neutral', idx === 0 ? 0 : Math.PI, true);
-      label(`${it.id} + sunglasses`, x, y + TILE + 2);
-      y += rowH;
-    }
-    for (const idx of [0, 1] as const) {
-      [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((gaze, c) => {
-        const x = PAD + c * (TILE + PAD);
-        tile(ctx, x, y, base, 'bumps', g0, idx, 'neutral', gaze);
-        label(`${idx === 0 ? '▶' : '◀'} gaze ${['right', 'down', 'left', 'up'][c]}`, x, y + TILE + 2);
-      });
-      y += rowH;
-    }
-    ctx.font = '10px sans-serif';
-    const lines = reportLines({ issues, box, metrics, warnings });
-    lines.forEach((line, n) => { ctx.fillStyle = line.startsWith('WARNING') ? '#8a5300' : '#333'; ctx.fillText(line, PAD, y + n * LABEL_H, W - 2 * PAD); });
-    return { canvas: cv, issues, box, metrics, warnings };
+  for (const it of items) for (const idx of [0, 1] as const) {
+    SHEET_EXPRESSIONS.forEach((kind, c) => {
+      const x = PAD + c * (TILE + PAD);
+      tile(ctx, x, y, it, 'bumps', g0, idx, kind, idx === 0 ? 0 : Math.PI);
+      label(`${it.id} ${idx === 0 ? '▶' : '◀'} ${kind}`, x, y + TILE + 2);
+    });
+    const x = PAD + 5 * (TILE + PAD);
+    tile(ctx, x, y, it, 'bumps', g0, idx, 'neutral', idx === 0 ? 0 : Math.PI, true);
+    label(`${it.id} + sunglasses`, x, y + TILE + 2);
+    y += rowH;
   }
+  for (const idx of [0, 1] as const) {
+    [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((gaze, c) => {
+      const x = PAD + c * (TILE + PAD);
+      tile(ctx, x, y, base, 'bumps', g0, idx, 'neutral', gaze);
+      label(`${idx === 0 ? '▶' : '◀'} gaze ${['right', 'down', 'left', 'up'][c]}`, x, y + TILE + 2);
+    });
+    y += rowH;
+  }
+  ctx.font = '10px sans-serif';
+  const lines = reportLines({ issues, box, metrics, warnings });
+  lines.forEach((line, n) => { ctx.fillStyle = line.startsWith('WARNING') ? '#8a5300' : '#333'; ctx.fillText(line, PAD, y + n * LABEL_H, W - 2 * PAD); });
   return { canvas: cv, issues, box, metrics, warnings };
 }
 
