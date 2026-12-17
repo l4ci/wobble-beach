@@ -188,13 +188,16 @@ export function createAccountService(d: AccountDeps): AccountService {
     const code = normalizeLoginCode(raw);
     // Not six digits: no request, the same message as a wrong code.
     if (code === null) { status = 'wrong-code'; d.changed(); return; }
-    busy = true; d.changed();
+    busy = true; retryAfterMs = undefined; d.changed();
     try {
       const reply = await api.send(ROUTES.accountLoginCode, { auth: { session: 'none', device: 'none' }, body: { code }, errorBody: true });
       const data = bodyOf(reply), res = { status: statusOf(reply), ok: reply.kind === 'ok' };
       const error = (data as { error?: unknown } | null)?.error;
       if (res.ok) { session = sessionOf(data, d.onRegistered); token = null; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; settleRead(false); }
-      else if (res.status === 429) status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
+      else if (res.status === 429) {
+        status = error === 'too-many-attempts' ? 'code-locked' : 'rate-limited';
+        if (reply.kind === 'failed' || reply.kind === 'unauthorized') retryAfterMs = reply.retryAfterMs ?? undefined;
+      }
       else if (res.status === 401) status = error === 'expired' ? 'code-expired' : 'wrong-code';
       else if (res.status === 400) status = 'wrong-code';
       else if (res.status === 503) status = 'unavailable';
