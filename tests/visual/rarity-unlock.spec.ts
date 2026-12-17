@@ -3,12 +3,10 @@ import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { reachGameOver } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
+import { editProfiles } from './seed-save';
 
 test('settled result announces the newly opened rarity once @desktop', async ({ page }) => {
-  const preset = { ...PRESETS.twoPlayers };
-  const profiles = JSON.parse(preset['bv.profiles']);
-  profiles[0].stats = { xp: 8099, games: 100, wins: 50, losses: 50, points: 1000, pointsAgainst: 1000 };
-  preset['bv.profiles'] = JSON.stringify(profiles);
+  const preset = editProfiles(PRESETS.twoPlayers, (p, i) => i === 0 ? { ...p, stats: { xp: 8099, games: 100, wins: 50, losses: 50, points: 1000, pointsAgainst: 1000 } } : p);
   preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: 'en' });
   await seedPage(page, { preset, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');

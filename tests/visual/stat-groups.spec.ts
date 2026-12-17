@@ -2,14 +2,13 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';
+import { editProfiles } from './seed-save';
 
 // Stats grouped by subject (#1129): large values stay inside their tile at 390px, and the label and chip colours reach 4.5:1.
 const BUILD = '/dist/index.html';
 
 async function openStats(page: Page, stats: Record<string, unknown>, locale: string): Promise<void> {
-  const seed = { ...PRESETS.player };
-  const [profile] = JSON.parse(seed['bv.profiles']) as Record<string, unknown>[];
-  seed['bv.profiles'] = JSON.stringify([{ ...profile, stats }]);
+  const seed = editProfiles(PRESETS.player, profile => ({ ...profile, stats }));
   await page.setViewportSize({ width: 390, height: 844 });
   await seedPage(page, { preset: seed, clear: true }, lang => {
     Object.defineProperty(navigator, 'language', { get: () => lang });

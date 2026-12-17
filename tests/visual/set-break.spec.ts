@@ -5,6 +5,7 @@ import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
+import { editProfiles } from './seed-save';
 
 // Observe actual painted text and its transformed ink bounds on the game's canvas.
 interface Paint { text: string; x: number; y: number; right: number; bottom: number; size: number }
@@ -17,8 +18,8 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     const preset = { ...PRESETS.twoPlayers };
     preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang: locale.startsWith('de') ? 'de' : 'en', setsMode: 3, turbo: true, playerNames: [name, name] });
     // Profiles overwrite side 0's display name, so use the same long name there too.
-    const profiles = JSON.parse(preset['bv.profiles']); profiles[0].name = name; preset['bv.profiles'] = JSON.stringify(profiles);
-    await seedPage(page, { preset: { ...preset, 'bv.lang': locale.startsWith('de') ? 'de' : 'en' }, clock: 'deterministic' }, () => {
+    const named = editProfiles(preset, p => ({ ...p, name }));
+    await seedPage(page, { preset: { ...named, 'bv.lang': locale.startsWith('de') ? 'de' : 'en' }, clock: 'deterministic' }, () => {
       window.__setPaint = [];
       const fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {

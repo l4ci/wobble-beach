@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
+import { editProfiles } from './seed-save';
 
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
@@ -88,12 +89,10 @@ async function itemBounds(page: Page, color = [214, 47, 63]) {
 for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]]) {
   test(`Body preview stays clear through purchase and rotation ${width}x${height} @desktop`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' }, () => {
-      const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-      profiles[0].stats.gold = 1000; profiles[0].stats.goldEarned = 1000;
-      profiles[0].skin.parts = [];
-      localStorage.setItem('bv.profiles', JSON.stringify(profiles));
-    });
+    const preset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
+      ...p, skin: { ...(p.skin as object), parts: [] }, stats: { ...(p.stats as object), gold: 1000, goldEarned: 1000 },
+    }));
+    await seedPage(page, { preset, clock: 'deterministic' });
     await page.goto('/dist/index.html?wbdebug=1');
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await page.evaluate(() => window.__tick(5));
@@ -122,7 +121,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     };
     const preview = await assertClear();
     await page.screenshot({ path: info.outputPath('body-preview.png') });
-    const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? localStorage.getItem('bv.profiles')!)[0].skin.parts);
+    const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts);
     expect(await savedParts()).not.toContain('herocape');
     const price = Number((await page.locator('#inv-buy-price').innerText()).match(/\d+/)![0]);
     await page.click('#inv-buy');

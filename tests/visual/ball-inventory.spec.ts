@@ -1,13 +1,17 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
+import { DEFAULT_BALL } from '../../src/data/balls';
+import { editProfiles } from './seed-save';
 
 for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mobile']) {
   test(`273 ball ownership and insufficient funds ${locale} @${viewport}`, async ({ page }) => {
-    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) }, ({ locale }) => {
-      const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-      profiles[0].ball = 'random'; profiles[0].stats = { ...profiles[0].stats, gold: 30, goldEarned: 30 };
-      localStorage.setItem('bv.profiles', JSON.stringify(profiles));
+    const preset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
+      ...p, stats: { ...(p.stats as object), gold: 30, goldEarned: 30 },
+      // This spec starts with only the default ball: it owns no other and wears the logo ball.
+      ball: DEFAULT_BALL, inventory: (p.inventory as string[]).filter(id => !id.startsWith('ball:') || id === DEFAULT_BALL),
+    }));
+    await seedPage(page, { preset }, ({ locale }) => {
       const settings = JSON.parse(localStorage.getItem('bv.settings')!);
       settings.lang = locale === 'de-DE' ? 'de' : 'en';
       localStorage.setItem('bv.settings', JSON.stringify(settings));

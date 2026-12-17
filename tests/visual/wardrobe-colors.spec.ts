@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
+import { editProfiles } from './seed-save';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 
 const BLUE = [47, 140, 255], RED = [230, 57, 70], PINK = [255, 79, 163];
@@ -34,15 +35,12 @@ for (const locale of ['de-DE', 'en-US']) {
       async function open(page: Page, gold: number) {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: new Date('2026-12-01T12:00:00Z') }, ({ gold, lang }) => {
-          // The unversioned preset profile migrates on load: five free colours plus its own Blau.
-          const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
-          profiles[0].stats = { ...profiles[0].stats, gold, goldEarned: gold };
-          localStorage.setItem('bv.profiles', JSON.stringify(profiles));
+        const preset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({ ...p, stats: { ...(p.stats as object), gold, goldEarned: gold } }));
+        await seedPage(page, { preset, clock: new Date('2026-12-01T12:00:00Z') }, ({ lang }) => {
           const settings = JSON.parse(localStorage.getItem('bv.settings')!);
           settings.lang = lang;
           localStorage.setItem('bv.settings', JSON.stringify(settings));
-        }, { gold, lang: locale === 'de-DE' ? 'de' : 'en' });
+        }, { lang: locale === 'de-DE' ? 'de' : 'en' });
         await page.goto('/dist/index.html');
         await expect(page.locator('#m-inv1')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
       }

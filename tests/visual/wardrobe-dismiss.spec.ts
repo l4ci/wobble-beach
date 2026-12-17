@@ -59,7 +59,7 @@ for (const touch of [false, true]) {
     await page.evaluate(() => window.__tick(25));
     const backUrl = page.url();
     const backView = await page.evaluate(() => window.__wbDebug!.sceneView());
-    const saved = await page.evaluate(() => localStorage.getItem('bv.profiles'));
+    const saved = await page.evaluate(() => localStorage.getItem('bv.identities'));
     await open(page, touch);
     await act('[data-chip="ball"]');
     await act('.inv-main[data-part="ball:donut"]');
@@ -75,7 +75,7 @@ for (const touch of [false, true]) {
     await expect(page.locator('#m-playbig')).toBeVisible();
     await expect(page).toHaveURL(backUrl);
     expect(await page.evaluate(() => window.__wbDebug!.sceneView())).toEqual(backView);
-    expect(await page.evaluate(() => localStorage.getItem('bv.profiles'))).toBe(saved);
+    expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(saved);
     await open(page, touch);
     await expect(page.locator('#inv-foot')).toBeHidden();
     // The preview is also gone when returning to its category.

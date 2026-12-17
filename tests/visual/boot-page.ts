@@ -22,7 +22,11 @@ export async function seedPage<Arg = undefined>(page: Page, options: SeedOptions
     if (missing && localStorage.getItem(missing)) return false;
     if (clear) localStorage.clear();
     if (once) storage.setItem(once.key, once.value ?? '1');
-    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    // The profile save (identities, active id, stats) seeds a fresh device only: once the app wrote its own, a reload keeps it,
+    // as it did when presets held the read-only migration source `bv.profiles` instead (see seed-save.ts).
+    const hasSave = localStorage.getItem('bv.identities') !== null;
+    const isProfileSave = (key: string) => key === 'bv.identities' || key === 'bv.activeProfile' || key.startsWith('bv.stats.');
+    for (const [key, value] of Object.entries(preset)) if (!(hasSave && isProfileSave(key))) localStorage.setItem(key, value);
     return true;
   };
   let content = `if ((${seed.toString()})(${JSON.stringify(options)})) {`;
