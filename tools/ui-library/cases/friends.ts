@@ -214,7 +214,7 @@ const rowCase: LibraryCase = {
 
 /** One canonical menu dialog, with controlled service state; no copied prompt markup. */
 let liveChallenge: { view: ChallengeView; clock: { now: number }; render(): void } | null = null;
-const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.55, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
+const CUSTOM_CHALLENGE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, speed: 1.25, sets: 3, points: 21, gravity: 0.7, golden: true, time: 90, catchup: true, speedup: true, jump: 1.25 } };
 const challengeState = (state: ChallengeView['state'], seconds = 20, custom = false, guarded?: 'choosing' | 'sending') => (): void => {
   if (!liveChallenge) throw new Error('No challenge case is mounted');
   // Catalog states are independent snapshots; the explicit incoming trigger exercises a live replacement.

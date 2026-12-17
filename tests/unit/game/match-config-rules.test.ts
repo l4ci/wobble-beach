@@ -67,7 +67,7 @@ function ruleFields(r: R.RuleInputs): Partial<MatchConfig> {
     netTop: R.netTop(r), bounceK: R.bounceK(r), blobK: R.blobK(r), timeLimit: R.timeLimitTicks(r), catchUp: R.catchUpOn(r), speedUp: R.speedUpOn(r), jumpK: R.jumpK(r) };
 }
 /** Session custom rules no career, event or tournament match may read: a leak changes ball, points and gravity. */
-const LEAK: R.CustomRules = { ...R.CUSTOM_DEFAULT, on: true, ball: 1.6, points: 5, gravity: 0.55, touches: 2 };
+const LEAK: R.CustomRules = { ...R.CUSTOM_DEFAULT, on: true, ball: 1.6, points: 5, gravity: 0.7, touches: 2 };
 
 /**
  * Starts the match through `newGame` and checks the live config against the recorded rules and the old builders. The old

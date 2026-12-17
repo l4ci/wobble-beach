@@ -74,7 +74,7 @@ describe('weekly event signaling admission', () => {
       }
     }
   });
-  const playlist = { kind: 'event', catalogVersion: 1, weekId: '2026-11-09', eventId: 'mini' };
+  const playlist = { kind: 'event', catalogVersion: 2, weekId: '2026-11-09', eventId: 'mini' };
   it('does not silently downgrade an invalid event selector to Standard', () => {
     for (const t of ['create', 'quick', 'playlist']) {
       expect(parseClientMsg(JSON.stringify({ t, build: 'abcdef123456', playlist: null }))).toBeNull();

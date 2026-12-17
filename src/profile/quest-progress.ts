@@ -1,4 +1,4 @@
-import { eventForWeek } from '@wobble/shared/protocol';
+import { eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, customOn, effSets, speedFactor, type CustomRules, type RuleInputs } from '../config/rules';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { baseItemId } from '../data/items';
@@ -25,6 +25,12 @@ export function mildCustom(r: RuleInputs): boolean {
 }
 
 /**
+ * A quest names a rule value and a match plays one. The retired Moon gravity (0.55, #2492) and its replacement (0.7) are the same
+ * choice: a server row drawn before the change keeps 0.55 and its client plays 0.7, or a released client plays 0.55 against a row drawn at 0.7.
+ */
+const sameRuleValue = (rule: CustomField, played: unknown, named: unknown): boolean => readCustomChoice(rule, played) === readCustomChoice(rule, named);
+
+/**
  * Whether a match of this shape can count for the quest at all, before the end kind and the metric are read.
  * Each row owns its eligibility; there is deliberately no global Custom policy. The help texts derive the
  * modes a quest does not count in from this function (see quest-modes.ts), so every rule lives here only.
@@ -45,7 +51,7 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
     return false;
   }
   if (def.restriction === 'custom'
-    && (!custom || !q.params.rule || match.rules.custom[q.params.rule] !== q.params.value)) {
+    && (!custom || !q.params.rule || !sameRuleValue(q.params.rule, match.rules.custom[q.params.rule], q.params.value))) {
     return false;
   }
   if ((id === 'D04' || id === 'W03' || id === 'W04') && !bot) {

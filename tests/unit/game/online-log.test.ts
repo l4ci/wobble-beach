@@ -21,7 +21,7 @@ import { fakeLink, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TURBO_BO3: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
-const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6, gravity: 0.55, touches: 2, points: 5, sets: 3 } };
+const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6, gravity: 0.7, touches: 2, points: 5, sets: 3 } };
 /** Own mode to 5 points, one set, no lead: a match that ends by itself within a few thousand ticks. */
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });

@@ -1,4 +1,4 @@
-import { clipPlayerName, CUSTOM_KEYS, isCustomChoice } from '@wobble/shared/protocol';
+import { clipPlayerName, CUSTOM_KEYS, isCustomChoice, readCustomChoice } from '@wobble/shared/protocol';
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
 import { DEFAULT_TILT_SENSITIVITY, MAX_VOLUME, VIEW_ZOOM_MIN } from '../config/constants';
@@ -122,7 +122,9 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
     out.custom = { ...CUSTOM_DEFAULT };
     if (typeof st.custom.on === 'boolean') out.custom.on = st.custom.on;
     for (const k of CUSTOM_KEYS) {
-      if (isCustomChoice(k, st.custom[k])) (out.custom as Record<string, unknown>)[k] = st.custom[k];
+      // A value an earlier release offered reads as the choice that replaced it (Moon gravity 0.55 is 0.7, #2492).
+      const v = readCustomChoice(k, st.custom[k]);
+      if (isCustomChoice(k, v)) (out.custom as Record<string, unknown>)[k] = v;
     }
   }
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];

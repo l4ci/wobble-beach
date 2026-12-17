@@ -17,6 +17,15 @@ describe('compact challenge rules', () => {
     expect(encodeChallengeRules({ mode: 'online', ...standard() })).toBe(encodeChallengeRules(standard()));
   });
 
+  it('keeps the gravity index when Moon changed from 0.55 to 0.7 (#2492): code and index stay valid, the value is the current one', () => {
+    expect(CUSTOM_FIELDS.gravity.choices).toEqual([1, 0.7, 1.4]);
+    const code = encodeChallengeRules({ ...standard(), custom: { ...CUSTOM_DEFAULT, on: true, gravity: 0.7 } })!;
+    expect(code[4 + CUSTOM_KEYS.indexOf('gravity')]).toBe('1');
+    expect(decodeChallengeRules(code)?.custom.gravity).toBe(0.7);
+    // The retired value has no code of its own: a client cannot encode it any more.
+    expect(encodeChallengeRules({ ...standard(), custom: { ...CUSTOM_DEFAULT, on: true, gravity: 0.55 } })).toBeNull();
+  });
+
   it('round-trips every allowed choice with every top-level modifier combination', () => {
     for (const turbo of [false, true]) for (const setsMode of [1, 3, 5] as const) for (const on of [false, true]) {
       for (const key of CUSTOM_KEYS) for (const choice of CUSTOM_FIELDS[key].choices) {

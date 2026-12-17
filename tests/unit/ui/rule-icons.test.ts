@@ -30,7 +30,7 @@ it.each(['de', 'en'] as const)('%s keeps labels plain and supplies approved icon
   expect(ruleLabel('menu.setup.standard').icon).toBeUndefined();
 });
 it('attaches metadata to changed gravity and ball rows and uses the same custom speed key', () => {
-  const rules = { ...CUSTOM_DEFAULT, gravity: 0.55, ball: 1.6 };
+  const rules = { ...CUSTOM_DEFAULT, gravity: 0.7, ball: 1.6 };
   expect(changedRuleRows(rules).map(row => row.icon?.id)).toEqual(['achievement:moon', 'rule:basketball']);
   expect(customSpeedKey(1.5)).toBe('menu.setup.speed.3' satisfies TextKey);
   expect(customSpeedKey(99)).toBeNull();

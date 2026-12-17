@@ -237,7 +237,7 @@ describe('the request and its reply check', () => {
   });
 
   it('sends the event, exactly its four keys, for an online and a bot ask, and no event key otherwise (#1586)', () => {
-    const event = weeklyEventAt(1767571200000), key = { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId };
+    const event = weeklyEventAt(1767571200000), key = { kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId };
     expect(ticketRequest({ ...ONLINE, event: key as never })).toMatchObject({ mode: 'online', event: key });
     expect(ticketRequest({ ...BOT, event: key as never })).toMatchObject({ mode: 'bot', event: key });
     expect(ticketRequest(ONLINE)).not.toHaveProperty('event');
@@ -245,7 +245,7 @@ describe('the request and its reply check', () => {
   });
 
   it('a reply fits without echoing the event: a server before #1586 drops it (#1586)', () => {
-    const event = weeklyEventAt(1767571200000), ask: TicketAsk = { ...BOT, event: { kind: 'event', catalogVersion: 1, weekId: event.weekId, eventId: event.eventId } };
+    const event = weeklyEventAt(1767571200000), ask: TicketAsk = { ...BOT, event: { kind: 'event', catalogVersion: 2, weekId: event.weekId, eventId: event.eventId } };
     expect(ticketFits(ticketOf(ask), ask)).toBe(true);
   });
 

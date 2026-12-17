@@ -64,7 +64,7 @@ describe('#1692 bounce', () => {
   it('differs from gravity and ball size, which leave the speed after a hit alone', () => {
     expect(hit({ gravity: 1.4 })).toBeCloseTo(hit({}));
     expect(hit({ ball: 1.6 })).toBeCloseTo(hit({}));
-    expect(hit({ gravity: 0.55, ball: 0.7, bounce: 0.8 })).toBeCloseTo(hit({}) * 0.8);
+    expect(hit({ gravity: 0.7, ball: 0.7, bounce: 0.8 })).toBeCloseTo(hit({}) * 0.8);
   });
 });
 

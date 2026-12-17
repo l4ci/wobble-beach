@@ -38,7 +38,7 @@ interface OverviewPatch { participants: [Participant, Participant]; maxSets?: nu
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
-    customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .55, ball: 1.6, touches: 99 } : null };
+    customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
   render();
 };
@@ -157,8 +157,8 @@ const tourRunning: LibraryCase = {
     { state: 'start', selector: '#tour .board-foot > #t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
     { state: 'pad-focus', selector: '#t-go', focused: true, act: () => { document.getElementById('tour')!.dispatchEvent(new Event('fixture-pad-down')); } },
     { state: 'standard-rules', selector: '#t-sub.hint', absent: '#t-rule-pills:not([hidden])' },
-    { state: 'custom-rules', selector: '#t-rule-pills:not([hidden]) .pill:nth-child(5).changed', text: key('online.rule.gravity', { n: 0.55 }),
-      act: () => { const s = live!.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.55 }); live!.render(); } },
+    { state: 'custom-rules', selector: '#t-rule-pills:not([hidden]) .pill:nth-child(5).changed', text: key('online.rule.gravity', { n: 0.7 }),
+      act: () => { const s = live!.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); live!.render(); } },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
 };

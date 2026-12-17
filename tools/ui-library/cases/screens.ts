@@ -443,7 +443,7 @@ const setupCases: LibraryCase[] = [
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows. In a run that started with Custom rules (#1667) the step shows the run\'s copy of the seven rules, locked, never Sets and Tempo from the settings.', { mode: 'tournament' },
     [{ state: 'tournament-match', selector: '#m-vs' },
       { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
-        act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.55 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
+        act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
@@ -451,15 +451,15 @@ const setupCases: LibraryCase[] = [
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
       { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },
       { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
-      { state: 'changed-tabs', selector: '#tab-cu-environment[data-changed=true]', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; api.render(); } },
+      { state: 'changed-tabs', selector: '#tab-cu-environment[data-changed=true]', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; api.render(); } },
       { state: 'points-open', selector: '#cu-points .dd.open [role=listbox]:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-basic')!.click(); document.querySelector<HTMLButtonElement>('#cu-points .dd-btn')!.click(); } },
       { state: 'gravity-open', selector: '#cu-grav .dd.open .dd-opt[aria-selected=true] .dd-check:not([hidden])', act: () => { setupApi().render(); document.getElementById('tab-cu-environment')!.click(); document.querySelector<HTMLButtonElement>('#cu-grav .dd-btn')!.click(); } },
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
       // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
       // Acts run in order in one frame: reset-enabled leaves the pause that locked-controls entered.
       { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.resetRules') },
-      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; mutableQuery(api).menuMode = 'start'; api.render(); } },
-      { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .55; mutableQuery(api).menuMode = 'pause'; api.render(); } },
+      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
+      { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'pause'; api.render(); } },
     ]),
   // VS bar on a phone (#1441): the frame width is the phone width, so open frame.html?case=…&verify=off at 320, 375 or 390 to see it there.
   { ...setup('setup-vs-bot-names', 'Setup · VS bar, long bot name', 'Each plate keeps the mark and the name on one line, a long name ends in an ellipsis, and the level or difficulty sits on its own line below.', { mode: 'bot', profile: true },
@@ -491,7 +491,7 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
   window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
 };
 /** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
-const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.55 }); api.render(); };
+const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.7 }); api.render(); };
 const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
 /** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
 const LONG_LOCALE = 'fr';
@@ -513,7 +513,7 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
     { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
-      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.55 }); api.render(); } },
+      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
   ],
   mount: tourSetup,
 }, {

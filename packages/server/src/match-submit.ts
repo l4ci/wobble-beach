@@ -37,7 +37,8 @@ const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReaso
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
 export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   // A client from before #1691 to #1698 sends no modifier fields: they are the default.
-  const custom = pickCustomRules(req.rules.custom, true);
+  // A released client may still ask for the Moon gravity of before #2492 (0.55): it plays that value, so the ticket stores it.
+  const custom = pickCustomRules(req.rules.custom, true, true);
   if (!custom) return null;
   let level = req.mode === 'online' ? ONLINE_LEVEL : req.level ?? 1;
   if (!Number.isInteger(level) || level < 0 || level >= DIFF.length) return null;

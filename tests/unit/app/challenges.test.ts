@@ -29,11 +29,11 @@ describe('2328 friend challenge rule choice', () => {
   });
   it('normalizes inactive Custom draft values when sending default Standard to T1', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
-    const draft: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, points: 5, gravity: .55 } };
+    const draft: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, points: 5, gravity: .7 } };
     r.service.confirm(draft);
     expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID }]);
     expect(r.service.view().rules).toEqual(QUICK_RULES);
-    expect(draft.custom.gravity).toBe(.55);
+    expect(draft.custom.gravity).toBe(.7);
   });
   it.each([{ turbo: true }, { setsMode: 3 as const }])('keeps the rule code for chosen Standard modifiers %j', modifiers => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
@@ -140,7 +140,7 @@ describe('2328 friend challenge rule choice', () => {
   });
   it('retains the sent rule snapshot despite caller and view mutation until host acceptance', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
-    const draft: RuleInputs = { ...QUICK_RULES, turbo: true, setsMode: 5, custom: { ...QUICK_RULES.custom, on: true, gravity: .55, points: 5, jump: 1.25 } };
+    const draft: RuleInputs = { ...QUICK_RULES, turbo: true, setsMode: 5, custom: { ...QUICK_RULES.custom, on: true, gravity: .7, points: 5, jump: 1.25 } };
     const expected = structuredClone(draft);
     r.service.confirm(draft); r.pending();
     draft.custom.gravity = 1.4; draft.setsMode = 1;
@@ -173,7 +173,7 @@ describe('2328 friend challenge rule choice', () => {
 
   it('keeps the selected rules on the cancelled outcome without reusing them for a new draft', () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
-    const chosen: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
+    const chosen: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .7 } };
     r.service.confirm(chosen); r.pending(); r.service.cancel();
     r.service.receive({ t: 'challenge-ended', id: 'send-1', reason: 'cancelled' });
     expect(r.service.view().rules).toEqual(chosen);
@@ -212,7 +212,7 @@ describe('2328 friend challenge rule choice', () => {
   });
   const crossedRig = () => {
     const r = rig(); r.service.connected(true); r.service.send(ID);
-    const own = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .55 } };
+    const own = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, on: true, gravity: .7 } };
     const incoming = { ...QUICK_RULES, turbo: true, custom: { ...QUICK_RULES.custom } };
     r.service.confirm(own);
     const winning = () => r.service.receive({ t: 'challenge-offer', id: 'winning', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: encodeChallengeRules(incoming)! });
