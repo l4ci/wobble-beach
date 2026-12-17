@@ -4,6 +4,8 @@ import type { Rooms } from './rooms';
 
 /** An explicit decline gives the receiver a short pause from new incoming challenges. */
 export const CHALLENGE_DECLINE_COOLDOWN_MS = 20_000;
+/** The friend whose challenge was declined waits longer than everyone else before asking the same player again. */
+export const CHALLENGE_DECLINE_PAIR_COOLDOWN_MS = 120_000;
 
 type Reason = Extract<ChallengeServerMsg, { t: 'challenge-ended' }>['reason'];
 export interface ChallengePeer { publicId: string; connections: readonly PresenceConnection[] }
@@ -25,6 +27,10 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   const occupied = new Map<string, number>();
   const sends = new Map<string, number[]>();
   const declinedUntil = new Map<string, number>();
+  // Directed pair `from>to`: only the declined challenger waits; the decliner may still ask. Entries leave at expiry in `sweep`,
+  // and a reconnect or an ended friendship keeps them, so neither opens a way around the pause.
+  const declinedPairUntil = new Map<string, number>();
+  const pairKey = (from: string, to: string): string => `${from}>${to}`;
   const finish = (p: Pending, reason: Reason): void => {
     if (!pending.delete(p.id)) return;
     const msg: ChallengeServerMsg = { t: 'challenge-ended', id: p.id, reason };
@@ -34,6 +40,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   const sweep = (): void => {
     const t = now();
     for (const [id, until] of declinedUntil) if (until <= t) declinedUntil.delete(id);
+    for (const [key, until] of declinedPairUntil) if (until <= t) declinedPairUntil.delete(key);
     for (const [id, until] of occupied) if (until <= t) occupied.delete(id);
     for (const p of pending.values()) if (p.expiresAt <= t) finish(p, 'no-answer');
     for (const [id, times] of sends) {
@@ -47,7 +54,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
     if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
     const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
-    if (occupied.has(target) || active || declinedUntil.has(target) || rooms.hasChallengeReservation(target)) return 'busy';
+    if (occupied.has(target) || active || declinedUntil.has(target) || declinedPairUntil.has(pairKey(id, target)) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
   const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {
@@ -69,7 +76,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (p.to !== id || !p.receivers.includes(conn)) return;
     const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to);
     if (reason) { finish(p, reason); return; }
-    if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); finish(p, 'declined'); return; }
+    if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); declinedPairUntil.set(pairKey(p.from, p.to), now() + CHALLENGE_DECLINE_PAIR_COOLDOWN_MS); finish(p, 'declined'); return; }
     const room = rooms.reserveChallenge([p.from, p.to]);
     if ('error' in room) { finish(p, room.error === 'busy' ? 'busy' : 'unavailable'); return; }
     pending.delete(p.id);
@@ -126,6 +133,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
   };
   return {
     sweep, prepare,
+    pairPauses(): number { return declinedPairUntil.size; },
     message(id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void { prepare(id, conn, msg)?.complete(true); },
     enterMatch(id: string): void { occupied.delete(id); },
     invalidate(id: string, reason: Reason, conn?: PresenceConnection): void {

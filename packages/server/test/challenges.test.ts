@@ -25,16 +25,85 @@ function setup() {
 const member = (): Member => ({ send() {} });
 
 describe('friend challenges', () => {
-  it('holds a declined receiver busy for 20000ms across challengers without charging their send budget', () => {
+  it('holds a declined receiver busy for 20000ms for other challengers without charging their send budget', () => {
     const w = setup(); w.send();
     w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: false });
     w.send('c', 'b');
     expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
-    w.at(19_999); w.send();
-    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
-    w.at(20_000); w.send();
-    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
-    expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(2);
+    w.at(19_999); w.send('c', 'b');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.at(20_000); w.send('c', 'b');
+    expect(w.messages('c').at(-1)?.t).toBe('challenge-pending');
+  });
+
+  describe('2570 the declined challenger waits 2 minutes', () => {
+    const decline = (w: ReturnType<typeof setup>, from = 'a', to = 'b') => {
+      w.send(from, to);
+      w.action(to, { t: 'challenge-answer', id: w.offer(to).id, accept: false });
+    };
+    const last = (w: ReturnType<typeof setup>, key: string) => w.messages(key).at(-1);
+
+    it('AC-1 refuses the declined challenger with the existing busy reason until 2 minutes pass', () => {
+      const w = setup(); decline(w);
+      w.at(20_000); w.send();
+      expect(last(w, 'a')).toEqual({ t: 'challenge-error', reason: 'busy' });
+      w.at(119_999); w.send();
+      expect(last(w, 'a')).toEqual({ t: 'challenge-error', reason: 'busy' });
+      expect(w.messages('b').filter(m => m.t === 'challenge-offer')).toHaveLength(1);
+    });
+
+    it('AC-2 lets a third friend challenge the decliner after 20 seconds', () => {
+      const w = setup(); decline(w);
+      w.at(20_000); w.send('c', 'b');
+      expect(last(w, 'c')?.t).toBe('challenge-pending');
+    });
+
+    it('AC-3 lets the decliner challenge the declined friend at once', () => {
+      const w = setup(); decline(w);
+      w.at(20_000); w.send('b', 'a');
+      expect(last(w, 'b')?.t).toBe('challenge-pending');
+    });
+
+    it('AC-4 lets the declined challenger ask again after 2 minutes', () => {
+      const w = setup(); decline(w);
+      w.at(120_000); w.send();
+      expect(last(w, 'a')?.t).toBe('challenge-pending');
+    });
+
+    it.each(['timeout', 'cancel'] as const)('AC-5 a %s starts no 2 minute pause', how => {
+      const w = setup(); w.send();
+      if (how === 'cancel') w.action('a', { t: 'challenge-cancel', id: (last(w, 'a') as { id: string }).id });
+      else { w.at(20_000); w.presence.sweep(); }
+      w.at(20_000); w.send();
+      expect(last(w, 'a')?.t).toBe('challenge-pending');
+    });
+
+    it('AC-6 an automatic decline is the same answer message and starts the same pause', () => {
+      const w = setup(); w.send();
+      const msg: ChallengeClientMsg = { t: 'challenge-answer', id: w.offer().id, accept: false };
+      // The game sends exactly the pressed message for an automatic decline: only these keys exist on the wire.
+      expect(Object.keys(msg).sort()).toEqual(['accept', 'id', 't']);
+      w.action('b', msg);
+      w.at(60_000); w.send();
+      expect(last(w, 'a')).toEqual({ t: 'challenge-error', reason: 'busy' });
+    });
+
+    it('keeps the pause across a reconnect of either player', () => {
+      const w = setup(); decline(w);
+      w.presence.disconnect('a', w.tabs.a!); w.add('a');
+      w.presence.disconnect('b', w.tabs.b!); w.add('b');
+      w.at(60_000); w.send();
+      expect(last(w, 'a')).toEqual({ t: 'challenge-error', reason: 'busy' });
+    });
+
+    it('removes the pair entry once the pause is over', () => {
+      const w = setup(); decline(w);
+      expect(w.presence.challengePauses()).toBe(1);
+      w.at(119_999); w.presence.sweep();
+      expect(w.presence.challengePauses()).toBe(1);
+      w.at(120_000); w.presence.sweep();
+      expect(w.presence.challengePauses()).toBe(0);
+    });
   });
 
   it("tells the sender, not the friend, is blocked when the sender's own unclaimed room holds the pair", () => {
