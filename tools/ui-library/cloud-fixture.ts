@@ -24,7 +24,7 @@ export function inertCloud(): CloudPorts {
       setAllowRequests: async () => offline, setShowStatus: async () => offline,
     },
     friendOffer: { publicId: () => null, send: async () => offline },
-    referrals: { view: () => ({ status: 'loading', reply: null }), refresh: async () => {}, freshen: async () => {} },
+    referrals: { offered: false, view: () => ({ status: 'loading', reply: null }), refresh: async () => {}, freshen: async () => {} },
     rating: { read: async () => ({ state: 'error' }) },
     admin: { view: { allowed: false, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, open() {} },
   };

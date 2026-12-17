@@ -46,6 +46,7 @@ const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
 /** The same cloud ports for a signed-out player: the invite gate (a signed-in account) is closed. */
+// The game cannot reach this state: the Friends card needs a signed-in account to open.
 const signedOut = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud && { ...cloud, account: { view: { ...cloud.account.view, session: null } } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */

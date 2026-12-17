@@ -15,7 +15,7 @@ export interface FriendOfferUi {
 }
 
 /**
- * Every port that exists only with the account service. `UiContext.cloud` is null without it: screens guard once
+ * Every port that exists only with the account service. `UiContext.cloud` is null only in fixtures and tests (the wiring always sets it): screens guard once
  * (`ctx.cloud`) instead of once per port. A port inside is always usable; what a guest or a signed-out player sees
  * is the port's own view state (`off`, `enabled: false`, no session).
  */

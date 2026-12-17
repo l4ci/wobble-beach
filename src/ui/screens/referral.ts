@@ -64,7 +64,7 @@ export interface InviteGatePorts extends ReferralPorts {
  * (off in Purist). The profile's invite tab, the own profile's button and the empty Friends tab (#2524) share it.
  */
 export const inviteOffered = (c: InviteGatePorts): boolean =>
-  !!c.cloud?.account.view.enabled && !!c.cloud.account.view.session && !!c.session.profile && c.query.features.progression;
+  c.cloud?.referrals.offered !== false && !!c.cloud?.account.view.enabled && !!c.cloud.account.view.session && !!c.session.profile && c.query.features.progression;
 export interface ReferralTabHandle {
   render(): void;
   /** The tab became visible: render and read the invitations again. */

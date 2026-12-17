@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountLeaderboard, type LeaderboardPorts } from '../../../src/ui/screens/leaderboard';
 import { mountAdmin, type AdminPorts } from '../../../src/ui/screens/admin';
 import { inviteOffered, type InviteGatePorts } from '../../../src/ui/screens/referral';
+import { t } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -13,19 +14,22 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 // #2227: the account-bound ports sit in one nullable `cloud` object; a screen guards once.
 describe('2227 cloud ports absent: no account service', () => {
-  it('the leaderboard opens and shows the sign-in hint without reading anything', () => {
+  it('the leaderboard opens and shows the sign-in hint', () => {
     const dom = fakeDom({ hidden: true, document: { hidden: false } });
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const handle = mountLeaderboard(dom.root, { router: { show }, cloud: null } as unknown as LeaderboardPorts, vi.fn());
     handle.show('play');
     expect(show).toHaveBeenCalledWith('m-leaderboard');
     expect(handle.from()).toBe('play');
+    expect(dom.get('lb-body').innerHTML).toContain(t('screens.leaderboard.signin'));
   });
 
   it('the admin screen renders as denied and loads nothing', () => {
     const dom = fakeDom({ hidden: true, document: { hidden: false } });
     const handle = mountAdmin(dom.root, { router: { show: vi.fn() }, cloud: null } as unknown as AdminPorts, () => {});
-    expect(() => handle.render()).not.toThrow();
+    handle.render();
+    expect(dom.get('admin-status').textContent).toBe(t('admin.denied'));
+    expect(dom.get('admin-figures').innerHTML).toBe('');
   });
 
   it('"Invite friends" is not offered', () => {
