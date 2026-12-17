@@ -5,9 +5,10 @@ import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { colorItemId } from '../../../src/data/items';
-import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
 
 const profile = (id: string, color: Profile['color'], inventory: string[] = []): Profile => ({
   id, name: id, color, device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
@@ -21,10 +22,10 @@ function setup(profiles: Profile[], host: Profile | null) {
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.profiles = profiles; session.profile = host;
-  const ctx = {
+  const ctx = fakePorts<TournamentSetupPorts>({
     session, hasFine: true, hasCoarse: false, hasTilt: true,
     query: { tiltDenied: false, inputSelection: () => ['wasd'], profileById: (id: string | null) => profiles.find(p => p.id === id) ?? null },
-  } as unknown as UiContext;
+  });
   return { session, handle: mountTournamentSetup(root, ctx) };
 }
 afterEach(() => vi.unstubAllGlobals());

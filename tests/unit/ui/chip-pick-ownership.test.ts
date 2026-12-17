@@ -12,8 +12,16 @@ import { mountSettings } from '../../../src/ui/screens/settings';
 import { mountProfile } from '../../../src/ui/screens/profile';
 import { mountOnboarding } from '../../../src/ui/screens/onboarding';
 import type { Profile } from '../../../src/config/types';
-import type { UiContext } from '../../../src/ui/context';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { SettingsPorts } from '../../../src/ui/screens/settings';
+import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
+import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
+import type { ProfilePorts } from '../../../src/ui/screens/profile';
+import type { OnboardingPorts } from '../../../src/ui/screens/onboarding';
+
+/** The one context all five screens under test mount against. */
+type AllScreenPorts = SettingsPorts & MatchSetupPorts & TournamentSetupPorts & ProfilePorts & OnboardingPorts;
 
 /** A tree double; writes count observable control replacement, not private render calls. */
 class Node {
@@ -58,14 +66,14 @@ function fixture() {
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.mode = '2p'; session.devs = ['wasd', 'arrows']; session.coopProf = [null, null]; session.tour.players = [];
   const saveSettings = vi.fn();
-  const ctx = {
+  const ctx = fakePorts<AllScreenPorts>({
     session, hasFine: true, hasCoarse: true, hasTilt: false, hasGamepadApi: false,
     deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 900 }),
     query: { features: { progression: false, gimmicks: true }, phase: 'menu', menuMode: 'start', tiltReady: true, tiltDenied: false,
       twoHumans: () => true, profileAt: () => null, profileById: () => null, inputSelection: () => ['touch'], botName: () => 'Bot', blobColor: () => '#000' },
     actions: { saveSettings, applyColors() {}, applyCoopProfiles() {}, requestTilt: async () => false },
     profileActions: {}, router: { show() {}, hide() {} }, home: { to() {}, title() {} },
-  } as unknown as UiContext;
+  });
   return { get, root: new Node() as unknown as HTMLElement, ctx, saveSettings };
 }
 afterEach(() => { vi.unstubAllGlobals(); });

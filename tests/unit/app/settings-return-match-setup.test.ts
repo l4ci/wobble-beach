@@ -19,11 +19,12 @@ import { createSettingsUi } from '../../../src/app/settings-ui';
 import { newProfileStats } from '../../../src/profile/model';
 import { ScreenRouter } from '../../../src/ui/router';
 import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
-import type { UiContext } from '../../../src/ui/context';
 import type { ScreenHandle } from '../../../src/ui/screens/types';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 import { economyPortOf } from './support/economy-port';
 import { elementDom } from '../ui/fake-dom';
+import { fakePorts } from '../ui/fake-ports';
+import type { MatchSetupPorts } from '../../../src/ui/screens/match-setup';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -54,8 +55,8 @@ function fixture() {
   s.mode = '2p'; s.match.phase = 'menu'; s.devs = ['wasd', 'arrows'];
   s.coopProf = [B.id, A.id];
 
-  const ctx = {
-    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
+  const ctx = fakePorts<MatchSetupPorts>({
+    session: s, hasFine: true, hasCoarse: false, hasTilt: true, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     query: {
       twoHumans: () => G.twoHumans(app), menuMode: 'start', phase: 'menu', tiltDenied: false,
       profileAt: (i: number) => ps.profileAt(i), profileById: (id: string) => ps.profileById(id),
@@ -63,7 +64,7 @@ function fixture() {
     },
     actions: { applyCoopProfiles: () => ps.applyCoopProfiles(), applyColors, saveSettings() {}, startMatch() {}, showProfile() {} },
     profileActions: { setInputs() {} },
-  } as unknown as UiContext;
+  });
   const setup = mountMatchSetup(dom.root, ctx);
   const handles = new Map<ScreenId, ScreenHandle>([['m-step2', setup]]);
 

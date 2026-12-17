@@ -163,7 +163,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     endPause: action('online.endPause'), leave: action('online.leave'),
   };
   return {
-    ctx: ctx as UiContext, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
+    ctx, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
     flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },
     setRating: (next: RatingRead) => { rating = next; },
   };

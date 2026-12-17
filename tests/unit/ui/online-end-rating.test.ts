@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UiContext } from '../../../src/ui/context';
 import type { OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { mountOnlineEnd } from '../../../src/ui/screens/online-end';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { stubDocument } from './fake-dom';
+import { fakePorts } from './fake-ports';
+import type { OnlineEndPorts } from '../../../src/ui/screens/online-end';
 
 // #1424: the end overlay mounts ONE rating element and fills it from the view's rating outcome.
 beforeEach(() => setLang('en'));
@@ -18,8 +19,8 @@ function mount(over: { ranked: boolean; rating?: OnlineRating | null }) {
   const nodes: Record<string, unknown> = { '#oe-rematch': button(), '#oe-leave': button(), '#oe-note': button(), '#oe-newroom': button(), '#oe-friend-row': { hidden: true }, '#oe-friend': { hidden: false, disabled: false, textContent: '', addEventListener() {} }, '#oe-friend-note': { textContent: '' }, '#oe-rating': rating, '.awards': awards };
   const element = { hidden: true, classList: { toggle: vi.fn() }, querySelectorAll: () => [], querySelector: (selector: string) => nodes[selector] };
   stubDocument({ activeElement: null, addEventListener() {}, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
-  const online = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, side: 0, rating: over.rating, conn: { rematch: { mine: false }, error: null, policy: over.ranked ? RANKED : UNRATED } };
-  const ctx = { session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online }, actions: { online: { rematch: vi.fn() } } } as unknown as UiContext;
+  const online = { rules: { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended' as const, message: '', connectionAlive: true, side: 0, rating: over.rating, conn: { rematch: { mine: false }, error: null, policy: over.ranked ? RANKED : UNRATED } };
+  const ctx = fakePorts<OnlineEndPorts>({ session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online }, actions: { online: { rematch: vi.fn() } } });
   const screen = mountOnlineEnd(ctx);
   return { screen, rating, online };
 }

@@ -12,7 +12,7 @@ function fixture(touch = false, tilt = false) {
   // Invariant: Session is assignable to the UI type (the typecheck breaks if Session and SessionView drift apart)
   const view: SessionView = session;
   const query = { twoHumans: () => session.mode === '2p' || session.mode === 'tournament' } as SessionQuery;
-  const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse' | 'hasTilt' | 'deviceEnv'> = { session: view, query, hasFine: true, hasCoarse: touch, hasTilt: tilt,
+  const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'> = { session: view, query, hasFine: true, hasCoarse: touch, hasTilt: tilt, hasGamepadApi: true,
     deviceEnv: () => ({ coarseOnly: false, shortSide: 800, gamepads: 0 }) };
   return { session, ctx };
 }
@@ -38,19 +38,19 @@ describe('SessionView over the real session', () => {
 
   it('deviceOptions: screen function with a real context instead of a 30-field stand-in', () => {
     const { ctx } = fixture(true);
-    const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
+    const values = () => deviceOptions(ctx, 0).map(o => o.value);
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
     ctx.session.mode = '2p';
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
-    expect(deviceOptions(ctx as UiContext, 0).find(o => o.value === 'gamepad')?.disabled).toBe(true);
-    expect(deviceOptions(ctx as UiContext, 0).find(o => o.value === 'arrows')?.disabled).toBe(true);
+    expect(deviceOptions(ctx, 0).find(o => o.value === 'gamepad')?.disabled).toBe(true);
+    expect(deviceOptions(ctx, 0).find(o => o.value === 'arrows')?.disabled).toBe(true);
   });
 
   it('deviceOptions: „Neigung“ only with touch and sensor, not in the 2-player setup (#132)', () => {
     const noSensor = fixture(true, false).ctx;
-    expect(deviceOptions(noSensor as UiContext, 0).map(o => o.value)).not.toContain('tilt');
+    expect(deviceOptions(noSensor, 0).map(o => o.value)).not.toContain('tilt');
     const { ctx } = fixture(true, true);
-    const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
+    const values = () => deviceOptions(ctx, 0).map(o => o.value);
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt']);
     ctx.session.mode = '2p';
     expect(values()).not.toContain('tilt');
@@ -60,7 +60,7 @@ describe('SessionView over the real session', () => {
     const { ctx } = fixture(true, true);
     for (const mode of ['tournament', '2p'] as const) {
       ctx.session.mode = mode;
-      expect(deviceOptions(ctx as UiContext, 0).map(o => o.value)).not.toContain('tilt');
+      expect(deviceOptions(ctx, 0).map(o => o.value)).not.toContain('tilt');
     }
   });
 

@@ -13,10 +13,11 @@ import { priceOf } from '../../../src/data/rarity';
 
 /** The wardrobe leaves out seasonal colours until they are owned (#1236). */
 const COLOR_NAMES = ALL_COLOR_NAMES.filter(n => !cosmeticById(colorItemId(n))?.season);
-import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 import { withItem } from '../../../src/profile/inventory';
 import { fakeDom, stubDocument } from './fake-dom';
+import type { Profile } from '../../../src/config/types';
+import { fakePorts } from './fake-ports';
 
 vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -255,17 +256,17 @@ describe('ball inventory', () => {
 });
 
 
-function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
+function mount(state: { color: Profile['color']; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const { get } = fakeDom();
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('ResizeObserver', class { observe() {} });
-  const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
-  const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
+  const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo' as const, ...state };
+  const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), equipRandom = vi.fn(), buyItem = vi.fn();
   const economy = live ? { shown: () => ({ gold: live.gold ?? 500, xp: thresholdFor(30), pending: 0 }), mode: () => live.mode, busy: () => live.busy ?? false } : undefined;
-  const ctx = { cloud: economy ? { economy } : null, session: { profile, stats: { p1: { gold: 500, xp: thresholdFor(30) } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+  const ctx = fakePorts<InventoryPorts>({ cloud: economy ? { economy } : null, session: { profile, stats: { p1: { gold: 500, xp: thresholdFor(30) } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
-    profileActions: { equip, unequip, preview, clearPreview, setColor }, ...extra } as unknown as UiContext;
+    profileActions: { equip, unequip, preview, clearPreview, equipRandom }, ...extra });
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   // Match the real screen lifecycle and leave these tile/action fixtures unconstrained by rarity.
   screen.show();
@@ -276,7 +277,7 @@ function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pi
   return { screen, get, live, profile, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire('click', target({ part })),
     tapSet: (id: string, complete = false) => get('inv-grid').fire('click', target(complete ? { wearSet: id } : { buySet: id })),
     select: (id: string) => get('inv-cats').fire('click', target({ chip: id })),
-    no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, setColor, buyItem };
+    no: () => press('inv-no'), buy: () => press('inv-buy'), bar: () => barOf(get('inv-foot').innerHTML), equip, unequip, preview, clearPreview, equipRandom, buyItem };
 }
 /** Reads the wardrobe's selected-item bar from its markup: the strip, the primary button and Cancel. */
 function barOf(html: string) {
@@ -332,7 +333,7 @@ describe('colour', () => {
     m.tap('Pink');
     expect(m.screen.previewColor).toBe('Pink');
     expect(m.equip).not.toHaveBeenCalled();
-    expect(m.setColor).not.toHaveBeenCalled();
+    expect(m.equipRandom).not.toHaveBeenCalled();
     expect(m.preview).not.toHaveBeenCalled();
     m.tap('Pink');
     expect(m.screen.previewColor).toBeNull();
@@ -353,7 +354,7 @@ describe('colour', () => {
 });
 
 describe('variant bar action row (#671)', () => {
-  const state = { color: 'Orange', inventory: ['bumps', 'cap'] };
+  const state = { color: 'Orange' as const, inventory: ['bumps', 'cap'] };
   it('keeps the buy bar visible with an owned state when the first colour picked is owned, and in the same layout as for a locked one', () => {
     const m = mount(state, 'head-top');
     m.tap('cap');   // base colour is owned: previews it, opens the variant bar
@@ -431,7 +432,7 @@ describe('variant bar (#671)', () => {
 
 // #1346 slice 4: the wardrobe preview Buy reflects the shared server purchase states.
 describe('preview Buy on a profile the server owns', () => {
-  const state = { color: 'Orange', inventory: ['bumps'] };
+  const state = { color: 'Orange' as const, inventory: ['bumps'] };
   const buyAfterTap = (live?: Parameters<typeof mount>[2]) => {
     const m = mount(state, 'head-top', live); m.tap('cap');
     return { m, buy: m.bar() };
