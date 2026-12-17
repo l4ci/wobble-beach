@@ -509,4 +509,51 @@ describe('pad side claim (#2571)', () => {
     expect(t.g.state().claimNeeded).toBe(false);
     expect(ownerOf(t, 0, pads)).toBe(0);
   });
+  // Tournament rule (ruling R2): a tournament has no claim step, but a saved or session claim still pins the sides.
+  it('tournament with both humans on pads: a saved claim gives each pad its stored side', () => {
+    const t = claimSetup({ mode: 'tournament', saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad B'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad A', 'Pad B'] });
+    expect(ownerOf(t, 0, pads)).toBe(1);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+  });
+  it('tournament with two pads of the same model name: the saved claim cannot apply, connection order decides', () => {
+    const t = claimSetup({ mode: 'tournament', saved: ['Pad A', 'Pad B'], menu: false });
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad A')];
+    t.set(pads);
+    expect(ownerOf(t, 0, pads)).toBe(0);
+    expect(ownerOf(t, 1, pads)).toBe(1);
+  });
+  // Documents today's behaviour: the claim names two pads, a third pad steers nothing.
+  it('three connected pads: the pressing pad takes the left side, the first-connected other pad the right side', () => {
+    const t = claimSetup();
+    const pads = [idPad(0, 'Pad A'), idPad(1, 'Pad B'), idPad(2, 'Pad C')];
+    t.set(pads);
+    expect(t.g.state().claimNeeded).toBe(true);
+    const onPad = vi.fn();
+    t.g.claim(p => { onPad(p); t.g.assign(0, p.index); }, vi.fn());
+    press(t, pads, 2);
+    expect(onPad).toHaveBeenCalledWith({ index: 2, id: 'Pad C' });
+    const host = t.host as unknown as { menuOpen: () => boolean; phase: () => string };
+    host.menuOpen = () => false; host.phase = () => 'play';
+    expect(ownerOf(t, 0, pads)).toBe(2);
+    expect(ownerOf(t, 1, pads)).toBe(0);
+    expect(t.g.state()).toMatchObject({ claimNeeded: false, sides: ['Pad C', 'Pad A'] });
+  });
+  it('a button held when "Choose sides" is activated by a pad does not claim; the next fresh press does', () => {
+    const t = claimSetup();
+    const idle = [idPad(0, 'Pad A'), idPad(1, 'Pad B')];
+    t.set(idle);
+    const confirm = [idPad(0, 'Pad A', [0]), idPad(1, 'Pad B')];
+    t.set(confirm);   // pad 0 confirms the control and still holds A as the claim starts
+    const onPad = vi.fn();
+    t.g.claim(onPad, vi.fn());
+    t.set(confirm); t.set(confirm);
+    expect(onPad).not.toHaveBeenCalled();
+    t.set(idle);
+    expect(onPad).not.toHaveBeenCalled();
+    press(t, idle, 0);
+    expect(onPad).toHaveBeenCalledWith({ index: 0, id: 'Pad A' });
+  });
 });
