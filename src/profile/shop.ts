@@ -21,10 +21,7 @@ export function shopItems(seasons: readonly SeasonId[] = []): CosmeticItem[] {
  * (a kept guest save, or the upgrade of an old save without inventory, which grants the worn parts and ball) also counts.
  */
 export function hasBoughtItem(inventory: readonly string[]): boolean {
-  return inventory.some(id => {
-    const item = cosmeticById(id);
-    return !!item && item.price > 0 && !FREE_ITEMS.includes(id) && !('level' in item && item.level !== undefined);
-  });
+  return inventory.some(id => (cosmeticById(id)?.price ?? 0) > 0);
 }
 
 function itemOrThrow(id: string): CosmeticItem {
