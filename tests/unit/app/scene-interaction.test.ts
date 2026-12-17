@@ -145,7 +145,7 @@ describe('WardrobeCamera', () => {
     w.focus(true);
     expect(camera.to.zoom).toBeGreaterThan(1);
     expect(camera.dur).toBeGreaterThan(0);
-    expect(camera.to).toEqual(wardrobeTarget(false, 200, 407));
+    expect(camera.to).toEqual(wardrobeTarget(false, 200));
   });
   it('with reduced motion the camera jumps at once', () => {
     const { camera, w } = mkCam(false, true);
@@ -164,12 +164,12 @@ describe('WardrobeCamera', () => {
     stepCamera(camera, 100);
     const head = { ...camera.to };
     const elapsed = camera.t;
-    w.focus(true, 'body');
+    w.focus(true);
     expect(camera.to).toEqual(head);
     expect(camera.t).toBe(elapsed);
     stepCamera(camera, 150);
     const middle = { ...camera.cur };
-    w.focus(true, 'body');
+    w.focus(true);
     expect(camera.cur).toEqual(middle);
     stepCamera(camera, 200);
     expect(camera.cur).toEqual(camera.to);
@@ -188,19 +188,19 @@ describe('WardrobeCamera', () => {
     const camera = createCameraState();
     let portrait = false;
     const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, isCompact: () => portrait, reducedMotion: () => reduced });
-    w.focus(true, 'body');
+    w.focus(true);
     stepCamera(camera, 100);
     portrait = true;
     w.reorient();
     stepCamera(camera, 250);
     expect(camera.cur).toEqual(camera.to);
-    expect(camera.cur).toEqual(wardrobeTarget(true, 200, 407));
+    expect(camera.cur).toEqual(wardrobeTarget(true, 200));
     portrait = false;
     w.reorient();
-    expect(camera.cur).toEqual(wardrobeTarget(false, 200, 407));
+    expect(camera.cur).toEqual(wardrobeTarget(false, 200));
     w.focus(true);
     stepCamera(camera, 350);
-    expect(camera.cur).toEqual(wardrobeTarget(false, 200, 407));
+    expect(camera.cur).toEqual(wardrobeTarget(false, 200));
   });
 
   it('resize retargets the same full-scene envelope for compact and desktop', () => {
@@ -208,12 +208,12 @@ describe('WardrobeCamera', () => {
     let compact = true;
     const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => false, isCompact: () => compact, reducedMotion: () => true });
     w.focus(true);
-    expect(camera.cur).toEqual(wardrobeTarget(false, 200, 407, 'head', true));
+    expect(camera.cur).toEqual(wardrobeTarget(false, 200, true));
     compact = false;
     w.reorient();
-    expect(camera.cur).toEqual(wardrobeTarget(false, 200, 407));
-    w.focus(true, 'body');
-    expect(camera.cur).toEqual(wardrobeTarget(false, 200, 407));
+    expect(camera.cur).toEqual(wardrobeTarget(false, 200));
+    w.focus(true);
+    expect(camera.cur).toEqual(wardrobeTarget(false, 200));
   });
 
 });

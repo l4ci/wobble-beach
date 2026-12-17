@@ -105,7 +105,7 @@ describe('match end, pause and start', () => {
     const { app, deps } = setup();
     app.session.mode = 'bot';
     setFit(800, 600, 1);
-    setCameraTarget(app.session.camera, wardrobeTarget(false, 200, 407), 350);
+    setCameraTarget(app.session.camera, wardrobeTarget(false, 200), 350);
     stepCamera(app.session.camera, 100);
     expect(app.session.camera.cur.zoom).toBeGreaterThan(1);
     startMatch(app, deps);

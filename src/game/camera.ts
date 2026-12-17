@@ -37,7 +37,6 @@ export function stepCamera(st: CameraState, dtMs: number): void {
 }
 
 /** One stable cosmetic envelope: resting ball, cape hem and tallest headwear. */
-export type WardrobeFocus = 'head' | 'body';
 export const WARDROBE_ZOOM = 3.3;
 export const WARDROBE_TWEEN_MS = 350;
 export const WARDROBE_HEAD_ABOVE_GROUND = 93;
@@ -47,7 +46,7 @@ export interface WardrobeViewport {
 }
 
 /** Fit the complete scene into measured free space; categories never change this target. */
-export function wardrobeTarget(portrait: boolean, x: number, _y: number, _focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): Camera {
+export function wardrobeTarget(portrait: boolean, x: number, compact = portrait, layout?: WardrobeViewport): Camera {
   const width = layout?.width ?? (portrait ? 393 : compact ? 844 : 1280);
   const height = layout?.height ?? (portrait ? 851 : compact ? 390 : 800);
   const rect = layout?.scene ?? { left: 8, top: 84, right: portrait ? width - 8 : width * 0.57 - 12, bottom: portrait ? height * 0.48 : height - 8 };
@@ -87,8 +86,8 @@ export function cameraTransform(width: number, height: number, cam: Camera): { s
 }
 
 /** Orientation changed (resize/rotation) with the wardrobe open: jump to the new orientation's target without a tween. */
-export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): void {
-  const to = wardrobeTarget(portrait, x, y, focus, compact, layout);
+export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, compact = portrait, layout?: WardrobeViewport): void {
+  const to = wardrobeTarget(portrait, x, compact, layout);
   if (st.t < st.dur) st.to = to;   // running tween (open/back): swap only the target, progress stays
   else setCameraTarget(st, to, 0);
 }
