@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
 import { expectBooted } from './wait-for-state';
+import { pickTab } from './wardrobe-tabs';
 
 // Text and control colours against their real backgrounds (#834). Computed styles of the production build, no pixels compared.
 const BUILD = '/dist/index.html';
@@ -55,7 +56,7 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
   // The removed shop card's price is now the wardrobe's canonical selected-item price.
   await page.click('#m-settings-back');
   await page.click('#m-inv1');
-  await page.click('#inv-cats [data-chip="head-top"]');
+  await pickTab(page, 'head-top');
   await page.click('#inv-grid [data-part="cap"]');
   await expect(page.locator('#inv-buy-price')).toBeVisible();
   const price = await colours(page, '#inv-buy-price'), foot = await colours(page, '#inv-foot');

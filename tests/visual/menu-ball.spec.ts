@@ -6,6 +6,7 @@ import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
 import { legacyBall } from '../../src/data/balls';
 import { editProfiles } from './seed-save';
+import { pickTab } from './wardrobe-tabs';
 
 async function boot(page: Page, groundEffects = false) {
   const earth = legacyBall(11)!;   // earth, deliberately different from the last server's default
@@ -102,7 +103,7 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     await page.evaluate(() => window.__tick(1));
     const bought = await ballPixels(page, wardrobe);
     expect(bought.hash).not.toBe(saved.hash);
-    await page.click('[data-chip="head-top"]');
+    await pickTab(page, 'head-top');
     await page.evaluate(() => window.__tick(1));
     expect(await wardrobeBounds(page), 'category changes do not move camera').toEqual(wardrobe);
     await page.click('#inv-back');

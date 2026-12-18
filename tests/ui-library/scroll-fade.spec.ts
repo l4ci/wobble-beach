@@ -78,12 +78,13 @@ test('the wardrobe grid fades at the top, in the middle and at the end', async (
 test('the second category row fades left and right on a phone while it scrolls sideways', async ({ page }) => {
   const cats = (await open(page, 'wardrobe-owned', '390x844', false)).locator('#inv-subcats');
   expect(await cats.evaluate(el => el.scrollWidth > el.clientWidth + 40), 'the row overflows sideways').toBe(true);
-  // The case clicks "head-top", a chip half under the right edge, and a click scrolls the active chip fully into view (#1377).
+  // Body is the last chip, half under the right edge; a click scrolls the active chip fully into view (#1377).
+  await cats.locator('[data-chip="body"]').click();
   const active = await cats.evaluate(el => {
     const chip = el.querySelector<HTMLElement>('[aria-selected="true"]')!;
     return { id: chip.dataset.chip, scrolled: el.scrollLeft > 0, inside: chip.offsetLeft >= el.scrollLeft && chip.offsetLeft + chip.offsetWidth <= el.scrollLeft + el.clientWidth };
   });
-  expect(active).toEqual({ id: 'head-top', scrolled: true, inside: true });
+  expect(active).toEqual({ id: 'body', scrolled: true, inside: true });
   await scrollTo(cats, 'left', 'start');
   await expectFade(cats, 'r', '0 0 0 1');
   await scrollTo(cats, 'left', 'mid');
