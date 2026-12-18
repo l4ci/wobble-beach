@@ -47,6 +47,16 @@ describe('registrationOutcome: a tournament podium registration reply', () => {
   });
 });
 
+describe('matchSubmission: a give-up (#2410)', () => {
+  const frames = [[IDLE, IDLE], [IDLE, IDLE]] as const;
+  it.each([0, 1, null] as const)('carries the flag for seat %s', seat => {
+    expect(matchSubmission({ frames, checksum: 5, giveUp: { seat } })).toMatchObject({ length: 2, checksum: 5, giveUp: { seat } });
+  });
+  it('has no flag field for a finished match', () => {
+    expect(matchSubmission({ frames, checksum: 5 })).not.toHaveProperty('giveUp');
+  });
+});
+
 describe('matchSubmission', () => {
   it('carries the frame count, the encoded body and the checksum as an unsigned 32-bit number', () => {
     const frames = [[IDLE, IDLE], [IDLE, IDLE]] as const;

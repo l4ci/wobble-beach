@@ -1,11 +1,14 @@
 import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ECONOMY_VERSION, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
+import { ECONOMY_VERSION, atSetBreak, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import { decodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
 import { testApp } from './test-app';
-import { TICKETS, authDeps, fixtureOf, login, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
+import { TICKETS, authDeps, fixtureOf, login, logOf, matchMs, request, resultUrl, submissionOf, type Account } from './match-http';
+import { giveUpBase } from '../../../src/profile/economy';
+import { settleGame } from '../../../src/profile/settle';
+import { matchResultOf } from '../../../src/profile/canonical-match';
 import { accountHarness } from './account-saves-contract';
 import { ledgerContract } from './ledger-contract';
 import { careerContract } from './career-contract';
@@ -69,7 +72,7 @@ async function setup() {
     now += matchMs(fx);   // a local log is bounded by the wall time since its ticket (#1497)
     return { status: (await post(a, resultUrl(id), submissionOf(fx))).statusCode, id };
   };
-  return { store, account, addProfile, play, post, advance: (ms: number) => { now += ms; } };
+  return { store, account, addProfile, play, post, useSeed: (n: number) => { seed = n; }, advance: (ms: number) => { now += ms; } };
 }
 
 /** What the client's settlement leaves in a fresh profile after `fx` for `side`. */
@@ -91,5 +94,54 @@ describe('shadow ledger: a verified local ticket', () => {
     expect(entries.find(e => e.source === 'match')).toMatchObject({ ticketId: id, accountId: a.id, profileId: 'p1', economyVersion: ECONOMY_VERSION });
     expect(entries.reduce((n, e) => n + e.gold, 0)).toBe(clientSettles(fx, 0).gold);
     expect(entries.reduce((n, e) => n + e.xp, 0)).toBe(clientSettles(fx, 0).xp);
+  });
+});
+
+describe('shadow ledger: a local give-up (#2410)', () => {
+  /** The log of `fx` cut at `cut` frames: its own checksum, as the client sends the log of a paused match. */
+  const cutOf = (fx: ConformanceFixture, cut: number) => {
+    const frames = decodeFrames(fx.frames).slice(0, cut);
+    const outcome = resimulate({ seed: fx.seed, ...(fx.initialFrame === undefined ? {} : { initialFrame: fx.initialFrame }), rules: fx.rules, frames });
+    return { frames, outcome, submission: { ...logOf(frames), checksum: outcome.checksum >>> 0, giveUp: { seat: 0 as const } } };
+  };
+
+  it('books the partial reward of the points played, as the client settles a give-up, and no flat game XP', async () => {
+    const r = await setup(), a = await r.account('ledger-giveup'), fx = fixtureOf('bot-hard-win');
+    await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
+    const total = decodeFrames(fx.frames).length, cut = cutOf(fx, Math.floor(total * 0.75));
+    expect(cut.outcome.finish).toBeNull();
+    const s = cut.outcome.state, end = { sets: [s.sets[0], s.sets[1]] as [number, number], setScores: s.setScores, score: [s.score[0], s.score[1]] as [number, number], smashes: [s.stats.smashes[0], s.stats.smashes[1]] as [number, number] };
+    const base = giveUpBase(end, 0, fx.rules, 'bot', fx.rules.level ?? 1, atSetBreak(end) ? [0, 0] : end.score);
+    expect(base.xp + base.gold).toBeGreaterThan(0);
+    // The client's settlement of the same give-up on a fresh profile.
+    const st = newProfileStats();
+    settleGame(st, { kind: 'giveup', name: '', side: 0, giver: 0, result: matchResultOf({ winner: 1, state: s, stats: s.stats }, { mode: 'bot', rules: fx.rules, botLevel: fx.rules.level ?? 1 }), base, full: true, counted: true }, { hour: 12, inventory: [] });
+    // The ticket, then the cut log with the flag.
+    const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
+    expect(issued.statusCode).toBe(201);
+    const id = (issued.json() as { id: string }).id;
+    r.advance(matchMs(fx));
+    const res = await r.post(a, resultUrl(id), cut.submission);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ status: 'accepted', result: { ending: 'giveup', giver: 0, winner: 1, ticks: cut.frames.length } });
+    expect(await r.store.ledger.balance(a.id, 'p1')).toMatchObject({ gold: st.gold, xp: st.xp });
+    expect(st.xp).toBe(base.xp);
+    const entries = await r.store.ledger.entries(a.id);
+    expect(entries.every(e => e.source === 'match' || e.source === 'level')).toBe(true);
+  });
+
+  it('refuses the same cut log without the flag, and with a seat the mode does not allow', async () => {
+    const r = await setup(), a = await r.account('ledger-giveup-refused'), fx = fixtureOf('bot-hard-win');
+    await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
+    const cut = cutOf(fx, Math.floor(decodeFrames(fx.frames).length * 0.75));
+    for (const giveUp of [undefined, { seat: 1 }, { seat: null }]) {
+      const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
+      const id = (issued.json() as { id: string }).id;
+      r.advance(matchMs(fx));
+      const { giveUp: _flag, ...plain } = cut.submission;
+      const res = await r.post(a, resultUrl(id), giveUp ? { ...plain, giveUp } : plain);
+      expect(res.json(), JSON.stringify(giveUp)).toMatchObject({ status: 'rejected', reason: 'no-finish' });
+    }
+    expect(await r.store.ledger.entries(a.id)).toEqual([]);
   });
 });

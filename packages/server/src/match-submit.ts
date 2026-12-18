@@ -1,4 +1,4 @@
-import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
 import { DIFF, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
@@ -63,6 +63,26 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
 }
 
 /**
+ * The give-up (#2410) a local ticket settles: the unfinished log with the flag, for the one seat its mode allows (0 in a bot match,
+ * 0 or 1 in a tournament, nobody for two players on one device). Anything else is no give-up and stays `no-finish`.
+ */
+const givenUpBy = (t: StoredTicket, g: MatchGiveUp | undefined): MatchGiveUp | null => {
+  if (!g) return null;
+  const ok = t.mode === 'bot' ? g.seat === 0 : t.mode === 'tournament' ? g.seat === 0 || g.seat === 1 : t.mode === '2p' && g.seat === null;
+  return ok ? g : null;
+};
+/** The verified result of a give-up: the end state where the log stops, the other side the winner (a placeholder 0 when nobody gave up). */
+function giveUpResultOf(t: StoredTicket, o: CanonicalOutcome, g: MatchGiveUp): VerifiedResult {
+  const s = o.state;
+  return {
+    ticketId: t.id, mode: t.mode, version: t.version, winner: g.seat === 0 ? 1 : 0,
+    score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
+    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    ending: 'giveup', giver: g.seat,
+  };
+}
+
+/**
  * What the re-simulation found, against the claimed length and checksum. A local ticket needs a game over on the last frame.
  * Any log, local or online, may be no longer than the time from the ticket's start (the join of an online ticket, else its issue)
  * to `at` allows at the ticket's tick rate (design 9.7; #1497 for local tickets: a real client plays a match in wall time, so a
@@ -70,16 +90,17 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
  * arrival of a local one, never later than the verifier's queue. An online log, finished or not (AFK, departure: slice 3), carries
  * the seat's end as facts (checksum trail, digest chain, score events), for the ticket to be decided later (`match-endings.ts`).
  */
-function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, at: number, lim: EndingLimits, chain: Buffer | null): Outcome {
+function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: number, at: number, lim: EndingLimits, chain: Buffer | null, giveUp?: MatchGiveUp): Outcome {
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
-  if (!o.finish && !chain) reason = 'no-finish';
+  const given = !o.finish && !chain ? givenUpBy(t, giveUp) : null;
+  if (!o.finish && !chain && !given) reason = 'no-finish';
   else if (length > allowedTicks(t, at, lim)) reason = 'too-fast';
   else if (o.ticks !== length) reason = 'trailing-frames';
   else if (computed !== checksum) reason = 'checksum';
   if (reason) return { ok: false, reason, detail };
-  const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : null;
+  const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : given ? giveUpResultOf(t, o, given) : null;
   const end = chain && { at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: chain.toString('base64'), events: o.events };
   // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
   return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
@@ -100,7 +121,7 @@ export async function submitLog(
   clock: () => number,
 ): Promise<SubmitLogResult> {
   const { store, verifier, digest: digestOf, endings, serverVersion } = deps;
-  const { proof, device, id, submission: { body, length, checksum }, receipt, arrivedAt } = input;
+  const { proof, device, id, submission: { body, length, checksum, giveUp }, receipt, arrivedAt } = input;
   // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
   //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
   let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: clock(), serverVersion, outcome: null, length, endings, receipt, arrivedAt, clock });
@@ -122,7 +143,7 @@ export async function submitLog(
           // Online: also keep the checksum trail, the digest chain and the score events, the facts later decisions read.
           const simulated = await slot.resimulate(head, body, length, t.mode === 'online' ? MATCH_CHECKPOINT_STRIDE : 0);
           const chain = t.mode === 'online' ? await matchChain(id, length, inputFrames(body, length), MATCH_CHECKPOINT_STRIDE, slot.check) : null;
-          return judge(t, simulated, length, checksum, received, endings, chain);
+          return judge(t, simulated, length, checksum, received, endings, chain, giveUp);
         }, budget);
         // 4. Outside the slot, re-check under the row lock (including receipt eviction) and write.
         res = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, length, endings, receipt, clock, outcome });

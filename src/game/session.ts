@@ -87,7 +87,8 @@ export const isTicketMode = (m: R.GameMode): m is TicketMode => m === 'bot' || m
 
 /** What the server fixed for a match: the seed and the scene frame it starts on. */
 export interface MatchTicketGrant { id: string; seed: number; initialFrame: number; weekendFactor?: number }
-export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number }
+/** `giveUp` (#2410): the log stops at a give-up, not at a game over; `seat` is the side that gave up (null: two players on one device). */
+export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number; giveUp?: { seat: Side | null } }
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
@@ -97,7 +98,7 @@ export type StartMatchDeps = MatchStartDeps & Pick<SessionDeps, 'closeMenu' | 'f
 /** What a finished match reports out: effects, profile and tournament records, streak, replay save. */
 export type GameOverDeps = Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay' | 'ticketEnded'>;
 /** A local give-up: the settlement of the end, streak, and the closing of the pause menu. */
-export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu'>;
+export type GiveUpDeps = Pick<SessionDeps, 'tourRecord' | 'recordGiveUp' | 'saveStreak' | 'closeMenu' | 'ticketEnded'>;
 /** Leaving a match for the main menu. */
 export type MenuExitDeps = Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>;
 
@@ -275,8 +276,9 @@ function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDe
  * The player gives up a paused local match (#2410): it ends as a real result with the score as it stands, settled once like a
  * played one. `giver` is the side that gives up: the human (seat 0) in a bot match, the named player in a tournament (a seat is
  * required), nobody in a two-player match on one device (nobody wins). Spectator, online and attract matches have no give-up.
- * Plays no win effects and keeps no replay or ticket log (a give-up uploads nothing yet). True when the match ended here;
- * false for anything else, so a second click settles nothing again.
+ * Plays no win effects and keeps no replay. A ticketed match uploads its log up to the pause with the give-up flag, the checksum
+ * of the state before the pause (the pause itself is no tick). True when the match ended here; false for anything else, so a
+ * second click settles nothing again.
  */
 export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boolean {
   const s = app.session, from = s.pausedFrom;
@@ -285,8 +287,10 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
   s.giveUp = { giver: by };
-  s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // no replay of a match that was not played out; the ticket expires, nothing is uploaded yet
-  s.match.phase = 'over';
+  s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
+  const ticket = s.ticketLog; s.ticketLog = null;
+  s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
+  if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum, giveUp: { seat: by } });
   clearZoom(s.hud); clearReason(s.hud);
   deps.closeMenu();
   const winner = by === null ? null : by === 0 ? 1 : 0;
