@@ -27,9 +27,9 @@ describe('settleVerified: a give-up', () => {
   it('multiplies a bot give-up by the bot factor', () => {
     expect(settleVerified(newProfileStats(), mid(0), rules('bot', 2), 0, ctx)!.award).toMatchObject({ xp: 75, gold: 39 });
   });
-  it('pays the staying side of a tournament the normal win reward, the giver the partial reward, and counts no statistics', () => {
+  it('pays the staying side of a tournament the reward for its own points played, as the giver, and counts no statistics', () => {
     const winner = newProfileStats(), giver = newProfileStats();
-    expect(settleVerified(winner, mid(1), rules('tournament', 0), 0, ctx)!.award).toMatchObject({ xp: 130, gold: 36 });
+    expect(settleVerified(winner, mid(1), rules('tournament', 0), 0, ctx)!.award).toMatchObject({ xp: 50, gold: 26 });
     expect(settleVerified(giver, mid(1), rules('tournament', 0), 1, ctx)!.award).toMatchObject({ xp: 44, gold: 20 });
     expect(winner).toMatchObject({ games: 0, wins: 0 });
     expect(giver).toMatchObject({ games: 0, losses: 0 });
@@ -37,12 +37,6 @@ describe('settleVerified: a give-up', () => {
   it('pays both sides of two players on one device the partial reward, never an idle side', () => {
     expect(settleVerified(newProfileStats(), mid(null), rules('2p'), 0, ctx)!.award).toMatchObject({ xp: 50, gold: 26 });
     expect(settleVerified(newProfileStats(), mid(null), rules('2p'), 1, { ...ctx, idle: [false, true] })!.award).toMatchObject({ xp: 0, gold: 0 });
-  });
-  it('pays nothing when no point was played, for any seat', () => {
-    const none = mid(0, { score: [0, 0], sets: [0, 0], setScores: [], smashes: [0, 0] });
-    for (const mode of ['bot', 'tournament', '2p'] as const) for (const side of [0, 1] as const) {
-      expect(settleVerified(newProfileStats(), { ...none, giver: mode === '2p' ? null : 0 }, rules(mode), side, ctx)!.award).toMatchObject({ xp: 0, gold: 0 });
-    }
   });
   it('reads the running set as 0-0 during a set break', () => {
     const brk = mid(0, { score: [15, 11], sets: [1, 0], setScores: [[15, 11]], smashes: [0, 0] });

@@ -7,7 +7,7 @@ import { createIntent, hasIntent, intentional } from '../sim/input-intent';
 import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
 import type { MatchState, MatchStats, Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
-import { fullMatchOf, gameAwards, giveUpBase, giveUpWinnerBase, payTerms, type Award, type EarlyEnd, type GameResult } from './economy';
+import { fullMatchOf, gameAwards, giveUpBase, payTerms, type Award, type EarlyEnd, type GameResult } from './economy';
 import { atSetBreak, settleEarlyEnd, settleGame, type Settlement } from './settle';
 import type { MatchResult } from './stats';
 
@@ -227,15 +227,13 @@ export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: Replay
 export { newProfileStats } from './model';
 
 /**
- * One side of a local give-up (#2410) with the client's rule (`givenUpSeats` in `app/profile-service.ts`): the giver and both sides of
- * a two-player match get the partial reward (`giveUpBase`, nothing for an `idle` side), the staying side of a tournament the normal
- * win reward for the match so far. The open set is read as 0-0 during a set break. Only a bot match counts in the statistics.
+ * One side of a local give-up (#2410) with the client's rule (`givenUpSeats` in `app/profile-service.ts`): each side, the giver and the
+ * one that stays (in a tournament too), gets the reward for its own points played (`giveUpBase`, nothing for an `idle` side). The open set is read as 0-0 during a set break. Only a bot match counts in the statistics.
  */
 function settleGiveUp(st: ProfileStats, v: VerifiedFacts, played: PlayedMatch, side: Side, name: string, stats: MatchStats, end: EarlyEnd, idle: boolean, ctx: SettleContext): Settlement | null {
   const giver = v.giver ?? null, winner: Side = giver === 1 ? 0 : 1, rules = played.rules;
   const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : end.score;
   const base: Award = idle ? { gold: 0, xp: 0 }
-    : played.mode === 'tournament' && giver !== null && giver !== side ? giveUpWinnerBase(end, side, rules, played.mode, played.botLevel, open)
     : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
   const f: FinishedMatch = {
     winner, stats,
