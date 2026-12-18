@@ -3,6 +3,11 @@ import { expect, test } from '@playwright/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles } from './seed-save';
 
+// Both input paths exercise the last locked ball, which can cost more than playerGold holds.
+const ballShopPreset = editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({
+  ...p, stats: { ...(p.stats as object), gold: 1000, goldEarned: 1000 },
+}));
+
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
@@ -10,7 +15,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`wardrobe controls ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await seedPage(page, { preset: editProfiles(unlockedWardrobe(PRESETS.playerGold), p => ({ ...p, stats: { ...(p.stats as object), gold: 1000, goldEarned: 1000 } })) });
+        await seedPage(page, { preset: ballShopPreset });
         await page.goto('/dist/index.html');
         await page.click('#m-inv1');
         const back = page.locator('#inv-back');
@@ -74,7 +79,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
   test(`touch wardrobe controls ${width}x${height} @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerGold) });
+    await seedPage(page, { preset: ballShopPreset });
     await page.goto('/dist/index.html');
     await page.locator('#m-inv1').tap();
     const category = page.locator('[data-chip="ball"]');
