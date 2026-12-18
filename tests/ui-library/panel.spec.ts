@@ -28,7 +28,8 @@ for (const viewport of ['1280x800', '844x390', '320x568']) {
       const title = document.querySelector<HTMLElement>('.ptitle')!, h1 = document.getElementById('m-title')!;
       const panel = card.getBoundingClientRect(), ribbon = title.getBoundingClientRect();
       return {
-        overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: css.borderTopWidth, radius: css.borderTopLeftRadius,
+        overflowY: css.overflowY, backgroundImage: css.backgroundImage, edge: `${Math.round(parseFloat(css.borderTopWidth) * (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1))}px`,   // borders snap to whole window pixels (#2584)
+        radius: css.borderTopLeftRadius,
         overlay: dim.backgroundColor, blur: [dim.backdropFilter, css.backdropFilter, dim.filter], ribbonAbove: ribbon.top < panel.top, ribbonInside: ribbon.left >= panel.left && ribbon.right <= panel.right,
         panelTop: panel.top, panelBottom: panel.bottom, viewport: innerHeight,
         titleColor: getComputedStyle(h1).color, ribbonFill: getComputedStyle(h1).backgroundColor, bodyColor: getComputedStyle(document.querySelector('#m-credits p:not(.big)')!).color,
@@ -91,13 +92,15 @@ for (const [name, id] of CARD_CASES) {
       const panel = card.getBoundingClientRect(), box = x.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       const footerCloses = [...card.querySelectorAll('.cv:not([hidden]) .actions:not([hidden])')].map(a => a.querySelector('#' + CSS.escape(x.id)) !== null || a.querySelectorAll('button').length === 0);
-      return { id: x.id, name: (x.textContent ?? '').trim(), dx: Math.round(panel.right - box.right), dy: Math.round(box.top - panel.top), size: [Math.round(box.width), Math.round(box.height)], hit: hit === x, footerCloses, back: x.matches('.cv > .pclose') };
+      return { id: x.id, name: (x.textContent ?? '').trim(), k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1, dx: panel.right - box.right, dy: box.top - panel.top, size: [box.width, box.height], hit: hit === x, footerCloses, back: x.matches('.cv > .pclose') };
     });
     expect(facts, `.pclose in ${id}`).not.toBeNull();
     expect(facts!.name.length, 'accessible name').toBeGreaterThan(0);
     expect(facts!.id, 'the X is the screen\'s own registered back button').toBe(screenMeta(SCREEN_OF[name]!).backButton);
-    expect([facts!.dx, facts!.dy], 'same offset from the panel corner').toEqual([-8, -12]);
-    expect(facts!.size).toEqual([32, 32]);
+    // 8 / 12 px and a 32 px X in the menu's own lengths (#2584): window pixels are the factor times that, within a pixel of rounding.
+    const near = (real: number, local: number) => Math.abs(real - local * facts!.k) <= 1;
+    expect(near(facts!.dx, -8) && near(facts!.dy, -12), `same offset from the panel corner: ${facts!.dx}, ${facts!.dy}`).toBe(true);
+    expect(near(facts!.size[0], 32) && near(facts!.size[1], 32), JSON.stringify(facts!.size)).toBe(true);
     expect(facts!.hit, 'the X is on top and not clipped by the scrolling card').toBe(true);
     expect(facts!.back, 'a direct child of the card, outside .actions').toBe(true);
     expect(facts!.footerCloses.some(Boolean), 'no footer holds only the close button').toBe(false);
@@ -322,15 +325,15 @@ test.describe('home bottom bar touch geometry', () => {
           labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),
         }));
         const css = getComputedStyle(nav);
-        return { viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom), buttons,
+        return { k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1, viewport: [innerWidth, innerHeight], bar: box(nav), bottomInset: parseFloat(css.paddingBottom) * (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1), buttons,
           sideHeight: Math.max(...buttons.filter(b => b.id !== 'm-playbig').map(b => b.height)) };
       });
       console.log('HOME #1611', name, JSON.stringify(facts));
       await info.attach('duo-bar-metrics', { body: JSON.stringify(facts, null, 2), contentType: 'application/json' });
       await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       expect(facts.viewport).toEqual([width, height]);
-      expect(facts.bottomInset).toBe(inset);
-      expect(facts.bar.bottom).toBe(height - (width > 900 ? 24 : 0));
+      expect(facts.bottomInset).toBeCloseTo(inset, 1);   // a device inset is window pixels: the zoomed menu does not enlarge it (#2584)
+      expect(facts.bar.bottom).toBeCloseTo(height - (width > 900 ? 24 * facts.k : 0), 0);
       expect(facts.buttons).toHaveLength(4);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
@@ -349,10 +352,11 @@ test.describe('home bottom bar touch geometry', () => {
         'inventory.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
-      expect(facts.bar.height, 'bar including the measured safe area').toBe(barHeight);
-      expect(facts.sideHeight).toBe(sideHeight);
-      expect(facts.buttons.find(b => b.id === 'm-playbig')!.height).toBe(goHeight);
-      if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual(48 + 8 + inset);
+      // The bar sizes are the menu's own lengths times the factor (#2584).
+      expect(facts.bar.height, 'bar including the measured safe area').toBeCloseTo((barHeight - inset) * facts.k + inset, 0);
+      expect(facts.sideHeight).toBeCloseTo(sideHeight * facts.k, 0);
+      expect(facts.buttons.find(b => b.id === 'm-playbig')!.height).toBeCloseTo(goHeight * facts.k, 0);
+      if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * facts.k + inset);
     });
   }
 
@@ -410,7 +414,8 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     const facts = await page.locator('#m-online').evaluate(root => {
       const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
       const create = box('#ol-create-card'), join = box('#ol-join-card');
-      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height,
+      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height / (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1),   // in the menu's own lengths (#2584)
+        
         columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
         setsDropdowns: root.querySelectorAll('#ol-sets [role=combobox]').length,
         setsChips: root.querySelectorAll('#ol-sets .chip').length,
@@ -420,7 +425,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
     expect(facts.viewport).toEqual([width, height]);
     expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
-    expect(facts.codeHeight).toBe(32);
+    expect(facts.codeHeight).toBeCloseTo(32, 0);
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
     expect(facts.setsDropdowns).toBe(1);
     expect(facts.overflow).toBe(false);

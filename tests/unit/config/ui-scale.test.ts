@@ -5,10 +5,10 @@ describe('menu UI factor (#2584)', () => {
   it('is 1 where the court fit is 1 or less', () => {
     for (const [w, h] of [[320, 568], [390, 844], [844, 390], [800, 600], [1, 1]]) expect(uiScale(w, h)).toBe(1);
   });
-  it('follows the table values: 1280x800, 1920x1080, 2560x1440', () => {
-    expect(uiScale(1280, 800)).toBeCloseTo(1.25, 2);
-    expect(uiScale(1920, 1080)).toBeCloseTo(1.6, 2);
-    expect(uiScale(2560, 1440)).toBeCloseTo(2.05, 2);
+  it('follows the table values: 1280x800, 1920x1080, 2560x1440 (damping 0.6, cap 1.8)', () => {
+    expect(uiScale(1280, 800)).toBeCloseTo(1.2, 2);
+    expect(uiScale(1920, 1080)).toBeCloseTo(1.48, 2);
+    expect(uiScale(2560, 1440)).toBe(UI_SCALE_CAP);
   });
   it('depends on height too: a wide, low window gets 1', () => {
     expect(uiScale(1920, 600)).toBe(1);

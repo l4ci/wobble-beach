@@ -23,7 +23,7 @@ async function brandFacts(page: import('@playwright/test').Page) {
 
 test('the logo block grows with the menu factor and stays clear on large windows', async ({ page }) => {
   let base: { logoWidth: number; logoHeight: number } | null = null;
-  let previous = 0;
+  let previous = 0, previousK = 1;
   for (const [state, width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, 'home-large', state);
@@ -34,8 +34,10 @@ test('the logo block grows with the menu factor and stays clear on large windows
     // The wordmark keeps its proportions: unzoomed size is the same at every window size.
     expect(facts.logoWidth / k, `${state} logo width`).toBeCloseTo(base.logoWidth, -1);
     expect(facts.logoHeight / k, `${state} logo height`).toBeCloseTo(base.logoHeight, -1);
-    expect(facts.logoWidth, `${state} logo grows`).toBeGreaterThan(previous);
-    previous = facts.logoWidth;
+    // The factor stops at its cap from 2560x1440 up, so there the block stays as it is.
+    if (k > previousK) expect(facts.logoWidth, `${state} logo grows`).toBeGreaterThan(previous);
+    else expect(facts.logoWidth, `${state} logo keeps its size at the capped factor`).toBeGreaterThanOrEqual(previous - 1);
+    previous = facts.logoWidth; previousK = k;
     expect(facts.block.x, state).toBeGreaterThanOrEqual(0);
     expect(facts.block.y, state).toBeGreaterThanOrEqual(0);
     expect(facts.block.r, state).toBeLessThanOrEqual(width);

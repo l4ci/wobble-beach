@@ -3,6 +3,7 @@ import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/cases/screens';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { menuScale } from './scale';
 import { languageOptions } from '../visual/settings-lang';
 
 // Dropdown (#1092): select-only combobox with a listbox popup. Keyboard, focus return, picks and the open list
@@ -102,7 +103,7 @@ test('the closed control is 32px high and draws the select chevron from the shar
   const frame = await open(page);
   const b = btn(frame, 'closed');
   const box = await b.boundingBox();
-  expect(box?.height).toBe(32);
+  expect(box?.height).toBeCloseTo(32 * await menuScale(frame), 1);   // 32 px in the menu's own lengths (#2584)
   const { caret, shared, size } = await b.evaluate(el => {
     const probe = document.createElement('i'); probe.style.backgroundImage = 'var(--select-chevron)'; document.body.append(probe);
     const shared = getComputedStyle(probe).backgroundImage; probe.remove();
@@ -118,7 +119,7 @@ test('the closed control is 32px high and draws the select chevron from the shar
 test('with icons the closed control stays 32px with icon, name and chevron; the open list checks only the current row (#1204)', async ({ page }) => {
   const frame = await open(page);
   const b = btn(frame, 'with-icons');
-  expect((await b.boundingBox())?.height).toBe(32);
+  expect((await b.boundingBox())?.height).toBeCloseTo(32 * await menuScale(frame), 1);
   const order = await b.evaluate(el => ['.dd-ic', '.dd-txt', '.dd-caret'].map(s => (el.querySelector(s) as HTMLElement).getBoundingClientRect().left));
   expect(order[0]).toBeLessThan(order[1]); expect(order[1]).toBeLessThan(order[2]);
   await expect(b.locator('.dd-txt')).toHaveText('Gamepad');
@@ -172,7 +173,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
       const [width, height] = viewport.split('x').map(Number);
       await page.setViewportSize({ width, height });
       await navigateCase(page, 'setup-custom-rules', { frame: true, query: `&verify=off&daytime=${theme === 'night' ? 'night' : 'noon'}` });
-      const frame = page;
+      const frame = page, k = await menuScale(page);
       const dimensions = await frame.locator('html').evaluate(el => [innerWidth, innerHeight, el.scrollWidth - el.clientWidth]);
       expect(dimensions).toEqual([...viewport.split('x').map(Number), 0]);
       const controls = frame.locator('#m-game .cu [role=combobox]');
@@ -188,7 +189,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
         });
         expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.width);
         expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThanOrEqual(r.height);
-        expect((await button.boundingBox())?.height).toBe(32);
+        expect((await button.boundingBox())?.height).toBeCloseTo(32 * k, 1);
         if (await button.evaluate(el => el.closest('#cu-grav') !== null)) await page.screenshot({ path: testInfo.outputPath('gravity-open.png') });
         await button.press('Escape');
       }

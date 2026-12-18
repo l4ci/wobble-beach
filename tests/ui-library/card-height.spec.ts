@@ -1,9 +1,11 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { menuScale } from './scale';
 
 // #1626: on a tall desktop window a menu card stops at an upper bound; its body scrolls past it.
 // The value is the one shown at the look; a new pick changes this constant and the token in base.css.
 const LIMIT = 760;
+// The limits are the menu's own lengths: window pixels are the menu factor (#2584) times them.
 // The page holds the whole 2560x1440 frame, so every entry can count as in view.
 test.use({ viewport: { width: 2600, height: 1500 } });
 
@@ -24,7 +26,7 @@ const LONG = [['replays-long', '#m-replays', '#replays-list article'], ['stats-a
 for (const viewport of ['1920x1080', '2560x1440']) for (const [id, body, entry] of LONG) {
   test(`${id} stops at ${LIMIT}px and its body scrolls to the last entry at ${viewport}`, async ({ page }) => {
     const frame = await open(page, id, viewport);
-    expect(await height(frame), 'the card height on a tall desktop window').toBeLessThanOrEqual(LIMIT);
+    expect(await height(frame), 'the card height on a tall desktop window').toBeLessThanOrEqual(LIMIT * await menuScale(frame));
     const cv = frame.locator(body);
     const overflow = await cv.evaluate(el => el.scrollHeight - el.clientHeight);
     expect(overflow, 'the list is longer than the card').toBeGreaterThan(0);
@@ -56,14 +58,16 @@ test(`keyboard focus reaches the last replay of a card held at ${LIMIT}px`, asyn
 test('a card with little content keeps its content height on a tall desktop window', async ({ page }) => {
   const frame = await open(page, 'replays-one', '2560x1440');
   expect(await frame.locator('#m-replays').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
-  expect(await height(frame)).toBeLessThan(LIMIT / 2);
+  expect(await height(frame)).toBeLessThan(LIMIT / 2 * await menuScale(frame));
 });
 
 // Phone and tablet keep the window-relative limit; the test windows 1280x720 and 1280x800 lie below the bound.
 for (const [viewport, expected] of [['768x1024', 976], ['390x844', 796], ['1280x800', 752], ['1280x720', 672]] as const) {
   test(`the card limit stays window-relative at ${viewport}`, async ({ page }) => {
     const frame = await open(page, 'stats-achievement-rows', viewport);
-    expect(Math.round(await maxHeight(frame))).toBe(expected);
-    expect(Math.round(await height(frame))).toBe(expected);
+    // The 48 px of room around the card are the menu's lengths too: the window pixels left are the window height over the factor, less 48.
+    const k = await menuScale(frame), local = Math.round((expected + 48) / k - 48);
+    expect(Math.round(await maxHeight(frame))).toBe(local);
+    expect(Math.abs(await height(frame) / k - local)).toBeLessThanOrEqual(1);
   });
 }

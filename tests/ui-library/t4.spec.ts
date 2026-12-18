@@ -401,7 +401,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [320, 568], [844, 390]]
       await expect(page.locator(`#admin-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
       if (tab === 'accounts') {
-        const uuid = await page.locator('[data-account-row] dt').first().evaluate(el => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }));
+        const uuid = await page.locator('[data-account-row] dt').first().evaluate(el => ({ height: el.getBoundingClientRect().height / (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1), line: parseFloat(getComputedStyle(el).lineHeight) }));   // the height in the menu's own lengths (#2584)
         expect(uuid.height).toBeLessThanOrEqual(uuid.line + 1);
       }
       const close = await page.locator('#admin-back').boundingBox();

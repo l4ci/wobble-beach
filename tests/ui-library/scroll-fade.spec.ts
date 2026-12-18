@@ -18,14 +18,15 @@ const opacities = (area: Locator) => area.evaluate(el => {
 });
 /** Where each shown overlay lies against its area's box: the list is empty when every one sits on its own edge (±1px). */
 const misplaced = (area: Locator) => area.evaluate(el => {
-  const a = el.getBoundingClientRect(), left = a.left + el.clientLeft, top = a.top + el.clientTop, right = left + el.clientWidth;
-  const foot = parseFloat(getComputedStyle(el).getPropertyValue('--fade-foot')) || 0, bottom = top + el.clientHeight - foot;
+  // Rects are in window pixels, clientWidth and the like in the menu's own lengths: bring them to window pixels (#2584).
+  const a = el.getBoundingClientRect(), z = a.width / (el as HTMLElement).offsetWidth, left = a.left + el.clientLeft * z, top = a.top + el.clientTop * z, right = left + el.clientWidth * z;
+  const foot = (parseFloat(getComputedStyle(el).getPropertyValue('--fade-foot')) || 0) * z, bottom = top + el.clientHeight * z - foot;
   const out: string[] = []; let node = el.nextElementSibling as HTMLElement;
   for (const edge of ['t', 'b', 'l', 'r']) {
     if (node.dataset.edge !== edge) return [`unexpected sibling for ${edge}`];
     if (node.hasAttribute('data-on')) {
       const r = node.getBoundingClientRect();
-      const want = { t: [left, top, right, top + r.height], b: [left, bottom - r.height, right, bottom], l: [left, top, left + r.width, top + el.clientHeight], r: [right - r.width, top, right, top + el.clientHeight] }[edge]!;
+      const want = { t: [left, top, right, top + r.height], b: [left, bottom - r.height, right, bottom], l: [left, top, left + r.width, top + el.clientHeight * z], r: [right - r.width, top, right, top + el.clientHeight * z] }[edge]!;
       const got = [r.left, r.top, r.right, r.bottom];
       if (got.some((v, i) => Math.abs(v - want[i]!) > 1)) out.push(`${edge}: ${got.map(Math.round)} not ${want.map(Math.round)}`);
     }
