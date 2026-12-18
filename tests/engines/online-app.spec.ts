@@ -784,7 +784,7 @@ test.describe('online duel in the app', () => {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
         await expect(p.locator('#online-end .award').first()).toBeVisible();   // the first match's given-up board (#gameover) keeps its own cards
         // The award shows when the game is settled; the stats reach localStorage a moment later (they are saved under a Web Lock).
-        await expect.poll(async () => (await storedResult(p)).games).toBe(round);
+        await expect.poll(async () => (await storedResult(p)).games).toBe(round + 1);   // + the first match, left through Give up (#2410)
         const paid = await storedResult(p);
         expect(paid.xp).toBeGreaterThan(0);
         const world = await p.evaluate(() => window.__wbDebug!.online.world());
