@@ -81,6 +81,8 @@ export const frGame = {
   "ball.pumpkin": "Citrouille",
   "ball.icecrystal": "Cristal de glace",
   "ball.snowball": "Boule de neige",
+  'ball.citrus': 'Service aux agrumes',
+  'ball.compass': 'Rose des vents',
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",

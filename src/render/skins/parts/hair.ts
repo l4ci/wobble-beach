@@ -69,21 +69,25 @@ export const mohawk: SkinPart = {
   headShape: HEAD_SHAPES.plain,
 };
 
-/** Swing strength of the long strands: below medium, so the strand in front of the face stays off the eyes. */
+/** Swing strength of the long strands: below medium, with the lengths drawn behind the cheeks. */
 const LONGHAIR_STRENGTH = 0.7;
 
 /** Long hair: hair cap plus two strands that fall down the outside of the head to the shoulder; the strands swing (#2302). */
 export const longhair: SkinPart = {
-  ...hair('longhair', true, (ctx, fill, edge, f) => {
+  ...hair('longhair', true, (ctx, fill, edge) => {
+    cap(ctx, 5); fillStroke(ctx, fill, edge);
+  }),
+  drawBehind(ctx, f) {
+    beginHat(ctx, f, true, 1.6);
     for (const s of [-1, 1]) {
       // each strand bends below the temple; its root under the cap stays
       const p = swingPath(ctx, f, [s * 24, 12], [s * 28, 24], LONGHAIR_STRENGTH, f.facing as 1 | -1);
       ctx.beginPath(); p.moveTo(s * 22, 6); p.bezierCurveTo(s * 31, 12, s * 32, 26, s * 28, 34);
       p.quadraticCurveTo(s * 25, 36, s * 24, 31); p.bezierCurveTo(s * 26, 22, s * 24, 14, s * 21, 10); ctx.closePath();
-      fillStroke(ctx, fill, edge);
+      fillStroke(ctx, f.tint?.fill ?? HAIR_BASE.fill, f.tint?.edge ?? HAIR_BASE.edge);
     }
-    cap(ctx, 5); fillStroke(ctx, fill, edge);
-  }),
+    ctx.restore();
+  },
   swing: LONGHAIR_STRENGTH,
 };
 

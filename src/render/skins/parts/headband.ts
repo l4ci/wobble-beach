@@ -14,17 +14,17 @@ export const headband: SkinPart = {
   draw(ctx, f) {
     const edge = f.tint?.edge ?? EDGE;
     ctx.save(); hatTransform(ctx, f, true);
-    const fill = tintFill(ctx, f.tint, FILL, [-34, 3, 22, 17]);
+    const fill = tintFill(ctx, f.tint, FILL, [-34, -1, 22, 13]);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2;
     // knot
-    // The tie ends swing behind the knot at (-22, 12); the band stays put.
-    const p = swingPath(ctx, f, [-22, 8], [-24, 15], STRENGTH, f.facing as 1 | -1);
-    ctx.beginPath(); p.moveTo(-22, 12); p.lineTo(-34, 7); p.lineTo(-32, 17); ctx.closePath();
+    // The tie ends swing behind the knot at (-22, 8); the band stays put.
+    const p = swingPath(ctx, f, [-22, 4], [-24, 11], STRENGTH, f.facing as 1 | -1);
+    ctx.beginPath(); p.moveTo(-22, 8); p.lineTo(-34, 3); p.lineTo(-32, 13); ctx.closePath();
     ctx.fill(); ctx.stroke();
     // band
-    ctx.beginPath(); ctx.moveTo(-22, 9); ctx.quadraticCurveTo(0, 3, 22, 9);
-    ctx.lineTo(22, 15); ctx.quadraticCurveTo(0, 9, -22, 15); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(-22, 5); ctx.quadraticCurveTo(0, -1, 22, 5);
+    ctx.lineTo(22, 11); ctx.quadraticCurveTo(0, 5, -22, 11); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.restore();
   },

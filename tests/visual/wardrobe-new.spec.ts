@@ -13,27 +13,27 @@ test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop
   await expect(page.locator('#m-shop, #m-shop1')).toHaveCount(0);
 
   const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts as string[]);
-  await page.locator('#inv-grid [data-part="sellerhat"]').click();
-  expect(await savedParts()).not.toContain('sellerhat');
+  await page.locator('#inv-grid [data-part="rallyband"]').click();
+  expect(await savedParts()).not.toContain('rallyband');
   const price = Number((await page.locator('#inv-buy-price').textContent())!.match(/\d+/)![0]);
   const gold = Number(await page.locator('#inv-gold').textContent());
   expect(price).toBeLessThanOrEqual(gold);
   await page.locator('#inv-buy').click();
-  await expect.poll(savedParts).toContain('sellerhat');
+  await expect.poll(savedParts).toContain('rallyband');
   await expect(page.locator('#inv-gold')).toHaveText(String(gold - price));
 
   await page.locator('#inv-back').click();
   await page.locator('#m-inv1').click();
   await expect(page.locator('#inv-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
   await page.locator('#inv-cats [data-chip="head-top"]').click();
-  await page.locator('#inv-grid [data-part="sellerhat"]').click(); // removes the worn hat
-  await expect.poll(savedParts).not.toContain('sellerhat');
+  await page.locator('#inv-grid [data-part="rallyband"]').click(); // removes the worn headband
+  await expect.poll(savedParts).not.toContain('rallyband');
   await page.locator('#inv-back').click();
   await page.locator('#m-gold').click();
-  await expect(page.locator('#inv-grid .inv-tile:has([data-part="sellerhat"])')).not.toHaveClass(/locked/);
-  await page.locator('#inv-grid [data-part="sellerhat"]').click();
+  await expect(page.locator('#inv-grid .inv-tile:has([data-part="rallyband"])')).not.toHaveClass(/locked/);
+  await page.locator('#inv-grid [data-part="rallyband"]').click();
   await expect(page.locator('#inv-buy')).toBeEnabled();
   await page.locator('#inv-buy').click();
-  await expect.poll(savedParts).toContain('sellerhat');
+  await expect.poll(savedParts).toContain('rallyband');
   await expect(page.locator('#inv-gold')).toHaveText(String(gold - price));
 });

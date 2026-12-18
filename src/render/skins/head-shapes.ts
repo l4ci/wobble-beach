@@ -51,4 +51,32 @@ const spiky: HeadShape = {
   },
 };
 
-export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps, spiky };
+/** Retain the circular temples so the flanks, glasses and hat anchors meet as before.
+ * Draw the crown in a 23-unit frame, starting and ending at the 45 degree marks. */
+function crown(id: string, draw: (ctx: CanvasRenderingContext2D, edge: number) => void): HeadShape {
+  return {
+    id,
+    arc(ctx, ux, uy, r) {
+      ctx.arc(ux, uy, r, A0, Math.PI * 1.25);
+      ctx.save();
+      ctx.translate(ux, uy); ctx.scale(r / 23, r / 23);
+      draw(ctx, 23 * Math.SQRT1_2);
+      ctx.restore();
+      ctx.arc(ux, uy, r, Math.PI * 1.75, A1);
+    },
+  };
+}
+
+const wavehead = crown('wavehead', (ctx, edge) => {
+  ctx.bezierCurveTo(-11, -23, -5, -28, 7, -27);
+  ctx.quadraticCurveTo(2, -25, 3, -21);
+  ctx.quadraticCurveTo(10, -23, edge, -edge);
+});
+
+const scallophead = crown('scallophead', (ctx, edge) => {
+  ctx.quadraticCurveTo(-15, -25, -7, -21);
+  ctx.bezierCurveTo(-5, -29, 5, -29, 7, -21);
+  ctx.quadraticCurveTo(15, -25, edge, -edge);
+});
+
+export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps, spiky, wavehead, scallophead };

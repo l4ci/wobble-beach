@@ -214,7 +214,54 @@ function candy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   ctx.restore();
 }
 
+/** Novelty eyes keep the coloured outline on every expression. The pupil tracks the
+ * same gaze as the classic eyes and closes into a single arc during a cheer. */
+function shapedEye(id: string, outline: (ctx: Ctx) => void): EyeStyle {
+  return {
+    id, swatch: BASE.fill,
+    draw(ctx, kind, side, gx, gy, f) {
+      const c = colors(f);
+      ctx.save(); ctx.scale(f.facing, 1);
+      brow(ctx, kind, side * f.facing, c.edge);
+      ctx.scale(1, kind === 'jump' ? 1.12 : kind === 'lost' ? 0.73 : kind === 'smash' ? 0.86 : 1);
+      ctx.beginPath(); outline(ctx); ctx.closePath();
+      ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1.1);
+      ctx.clip();
+      if (kind === 'cheer') {
+        ctx.beginPath(); ctx.moveTo(-3.2, 1); ctx.quadraticCurveTo(0, -3, 3.2, 1);
+        stroke(ctx, INK, 1.7);
+      } else {
+        ctx.translate(gx * f.facing, gy);
+        ctx.beginPath(); ctx.arc(0, 0, 2.15, 0, TAU);
+        ctx.fillStyle = INK; ctx.fill();
+        ctx.beginPath(); ctx.arc(-0.75, -0.85, 0.72, 0, TAU);
+        ctx.fillStyle = '#fff'; ctx.fill();
+      }
+      ctx.restore();
+    },
+  };
+}
+
+const stareyes = shapedEye('stareyes', ctx => {
+  ctx.moveTo(0, -6.4); ctx.lineTo(2.4, -2.6); ctx.lineTo(6.7, -1.7);
+  ctx.lineTo(3.6, 1.5); ctx.lineTo(4.1, 5.9); ctx.lineTo(0, 3.8);
+  ctx.lineTo(-4.1, 5.9); ctx.lineTo(-3.6, 1.5); ctx.lineTo(-6.7, -1.7); ctx.lineTo(-2.4, -2.6);
+});
+
+const hearteyes = shapedEye('hearteyes', ctx => {
+  ctx.moveTo(0, 6);
+  ctx.bezierCurveTo(-12, -2, -4.5, -9, 0, -4);
+  ctx.bezierCurveTo(4.5, -9, 12, -2, 0, 6);
+});
+
+const pixeleyes = shapedEye('pixeleyes', ctx => {
+  ctx.moveTo(-4, -5.5); ctx.lineTo(4, -5.5); ctx.lineTo(4, -3.5);
+  ctx.lineTo(6, -3.5); ctx.lineTo(6, 3.5); ctx.lineTo(4, 3.5); ctx.lineTo(4, 5.5);
+  ctx.lineTo(-4, 5.5); ctx.lineTo(-4, 3.5); ctx.lineTo(-6, 3.5); ctx.lineTo(-6, -3.5); ctx.lineTo(-4, -3.5);
+});
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
+  stareyes, hearteyes, pixeleyes,
   candyeyes: { id: 'candyeyes', swatch: CANDY.fill, draw: candy },
   charcoaleyes: { id: 'charcoaleyes', swatch: CHARCOAL.fill, draw: charcoal },
   roundeyes: { id: 'roundeyes', swatch: BASE.fill, draw: round },

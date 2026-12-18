@@ -26,6 +26,7 @@ import { ACH } from '../../../src/data/achievements';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import { cosmeticSetKey } from '../../../src/ui/text-keys';
+import { gateLevelOf } from '../../../src/data/rarity';
 import { shopItems } from '../../../src/profile/shop';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -257,7 +258,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 
   it('997 a milestone grant announces and remembers the same collector achievement as a purchase', async () => {
-    const paid = shopItems().slice(0, 5).map(i => i.id);
+    const paid = shopItems().filter(i => gateLevelOf(i.id) === 1).slice(0, 5).map(i => i.id);
     const buyer = createProfile({ name: 'Buyer', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     buyer.inventory = [...FREE_ITEMS, ...paid.slice(0, 4)];
     S.stats[buyer.id].gold = 100000; S.stats[buyer.id].goldEarned = 100000;

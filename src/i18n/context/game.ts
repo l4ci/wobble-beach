@@ -82,6 +82,8 @@ export const ctxGame = {
   'ball.pumpkin': ballName + ' A jack-o-lantern: orange pumpkin with a green stem and a glowing carved face.',
   'ball.icecrystal': ballName + ' A faceted ice crystal: light blue facets with a white snowflake and sparkles.',
   'ball.snowball': ballName + ' A packed snowball: white snow with bluish lumps and a few glittering ice specks.',
+  'ball.citrus': ballName + ' An orange slice with a lime rind. Serve refers to serving a volleyball.',
+  'ball.compass': ballName + ' A nautical compass rose with one red point.',
   "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
   "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
   "hud.speedup": "HUD line: how much faster the ball flies in the running rally (speed-up rally). {n} is a percentage. Keep under 14 characters.",

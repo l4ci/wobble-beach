@@ -1,5 +1,6 @@
 import { COLOR_NAMES } from '../../../src/data/colors';
-import { COLOR_TIER, RARITIES, colorTierOf } from '../../../src/data/rarity';
+import { COLOR_TIER, RARITIES, colorTierOf, gateLevelOf, setGateLevel } from '../../../src/data/rarity';
+import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { COSMETICS, recordItemIds } from '../../../src/data/cosmetic-records';
 import { saleCatalogue } from '../../../src/profile/shop';
 import { describe, expect, it } from 'vitest';
@@ -24,6 +25,14 @@ const newerThan = (release: string | undefined, base: string): boolean => {
 const tier = (id: string): unknown => Reflect.get(catalog.find(i => i.id === id)!, 'rarity');
 
 describe('rarity economy', () => {
+  it('offers the new outfits across the four purchase levels and keeps an entry-level silhouette', () => {
+    expect(gateLevelOf('scallophead')).toBe(1);
+    expect(gateLevelOf('wavehead')).toBe(10);
+    expect(['rallyclub', 'referee', 'sunsetdj', 'harbourkeeper', 'moonjelly']
+      .map(id => setGateLevel(cosmeticSetById(id)!))).toEqual([1, 10, 10, 20, 30]);
+    expect(['stareyes', 'hearteyes', 'pixeleyes', 'pixeleyes:lila'].map(gateLevelOf)).toEqual([1, 10, 20, 30]);
+  });
+
   it('offers eight Pebble body families and at least six in every other shop category (#2316)', () => {
     const categories = ['head', 'hair', 'eyes', 'glasses', 'mouth', 'neck', 'body', 'ball', 'color'];
     const category = (r: typeof COSMETICS[number]) => r.kind !== 'part' ? r.kind
