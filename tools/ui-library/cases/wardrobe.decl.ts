@@ -72,7 +72,6 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.blocked', 'footer primary action', ['footer-too-expensive'], ['wardrobe-footer-states']),
-  at('src/ui/cosmetic-tiles.ts', 'control:input', 'rarity switches', ['all-unlocked', 'some-locked', 'locked-enabled'], ['wardrobe-rarity-unlocked', 'wardrobe-rarity-locked', 'wardrobe-rarity-enabled']),
   at('src/ui/components/help-tip.ts', 'control:create:button@mountFilterPanel', 'rarity filter trigger', ['panel-closed', 'some-locked'], ['wardrobe-rarity-locked']),
   at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar)', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.

@@ -115,7 +115,7 @@ test('rarity legend exposes every live tier as executable wardrobe states', asyn
   await openCase(page, 'wardrobe-rarity-help', { query: '&viewport=390x844' });
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(6);
-  await expect(page.frameLocator('iframe').locator('.rarity-help-row')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
+  await expect(page.frameLocator('iframe').locator('.rarity-help-row [id^="rarity-filter-name-"]')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
 });
 
 for (const id of ['wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-set-bar-some-owned', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-owned-out-of-season', 'wardrobe-sets-zero-saving', 'wardrobe-sets-buy-pending', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season']) {
@@ -215,12 +215,20 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
   await expect(frame.locator('.inv-tile.locked[data-rarity="pearl"]')).toHaveCount(0);
   await frame.locator('#inv-rarity-help .helpbtn').click();
-  await expect(frame.locator('.rarity-filter input[role="switch"]')).toHaveCount(4);
-  await expect(frame.locator('.rarity-filter input:checked')).toHaveCount(1);
+  await expect(frame.locator('.rarity-filter [role="switch"]')).toHaveCount(4);
+  // #2609: the rows use the shared switch (as Settings), not a native checkbox that `#menu input` restyled into a ring.
+  await expect(frame.locator('.rarity-filter input')).toHaveCount(0);
+  await expect(frame.locator('.rarity-filter .swhost > button.swt[role="switch"]')).toHaveCount(4);
+  for (const rarity of ['pebble', 'shell', 'starfish', 'pearl']) {
+    const row = await frame.locator(`.rarity-filter .rarity-help-row[data-rarity="${rarity}"]`).boundingBox(), sw = await frame.locator(`[data-filter-rarity="${rarity}"]`).boundingBox();
+    expect(Math.abs(sw!.y + sw!.height / 2 - (row!.y + row!.height / 2)), `${rarity} switch is centred in its row`).toBeLessThanOrEqual(1);
+    expect(Math.abs(row!.x + row!.width - (sw!.x + sw!.width)), `${rarity} switch is right-aligned`).toBeLessThanOrEqual(1);
+  }
+  await expect(frame.locator('.rarity-filter [role="switch"][aria-checked="true"]')).toHaveCount(1);
   await expect(frame.locator('.rarity-filter small:not([hidden])')).toHaveText(['ab Level 10', 'ab Level 20', 'ab Level 30']);
   for (const rarity of ['shell', 'starfish', 'pearl']) await expect(frame.locator(`.rarity-filter [data-rarity="${rarity}"] small`)).toHaveCount(1);
   await expect(frame.locator('#inv-grid')).not.toContainText('ab Level');
-  const pearl = frame.locator('input[data-filter-rarity="pearl"]');
+  const pearl = frame.locator('[data-filter-rarity="pearl"]');
   await expect(pearl).not.toBeChecked();
   await expect(frame.locator('.rarity-filter [data-rarity="pearl"] small')).toHaveText('ab Level 30');
   await pearl.check();
@@ -231,7 +239,7 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await frame.locator('#inv-rarity-help .helpbtn').click();
   await pearl.uncheck();
   await expect(frame.locator('[data-part="knightarmor"]')).toBeVisible();
-  await frame.locator('input[data-filter-rarity="pebble"]').uncheck();
+  await frame.locator('[data-filter-rarity="pebble"]').uncheck();
   await expect(frame.locator('.inv-tile[data-rarity="pebble"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(frame.locator('.rarity-filter')).toBeHidden();
@@ -239,7 +247,7 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await frame.locator('#m-inv1').click();
   await frame.locator('#inv-rarity-help .helpbtn').click();
   await expect(pearl).not.toBeChecked();
-  await expect(frame.locator('input[data-filter-rarity="pebble"]')).toBeChecked();
+  await expect(frame.locator('[data-filter-rarity="pebble"]')).toBeChecked();
 });
 
 test('wardrobe rarity filter clears landscape safe areas and every switch remains reachable', async ({ page, context }) => {
@@ -262,7 +270,7 @@ test('wardrobe rarity filter clears landscape safe areas and every switch remain
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(844 - insets.right);
   expect(bounds!.y).toBeGreaterThanOrEqual(insets.top);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(390 - insets.bottom);
-  const switches = panel.locator('input[role="switch"]');
+  const switches = panel.locator('[role="switch"]');
   await expect(switches).toHaveCount(4);
   for (const input of await switches.all()) {
     await input.scrollIntoViewIfNeeded();
