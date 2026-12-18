@@ -12,6 +12,8 @@ import { ITEMS, ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import type { CosmeticSet } from '../../data/cosmetic-sets';
+import { setLoadoutIds } from '../../profile/cosmetic-sets';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
 import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
@@ -123,6 +125,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let selectedSet: string | null = null;
   let visit = 0;   // counts wardrobe visits: a purchase answer belongs to the visit that started it (#2576)
   let preview: string | null = null;   // item not owned that the figure currently wears on trial; never saved
+  let trialSet: CosmeticSet | null = null;   // set not fully owned that the figure wears on trial: all its parts, colour and ball (#2610); never saved
 
   /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
@@ -204,7 +207,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   function selectedSetBar(sets: readonly WardrobeSet[]): ItemBarView | null {
     const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
-    if (!p || !chosen || !definition) { selectedSet = null; return null; }
+    if (!p || !chosen || !definition) { dropPreview(); selectedSet = null; return null; }
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
@@ -334,7 +337,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const resizeObserver = new ResizeObserver(sizeGrid);
   resizeObserver.observe($('inv-grid'));
   /** Discard the preview: the figure wears the saved skin again. */
-  function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
+  function dropPreview(): void { if (preview || trialSet) { preview = null; trialSet = null; ctx.profileActions.clearPreview(); } }
+  /** Selecting a buyable set puts the whole set on the figure at once (#2610); the previous trial, item or set, ends first. */
+  function tryOnSet(id: string): void {
+    dropPreview(); picked = null; selectedSet = id;
+    const set = ctx.sets?.list.find(set => set.id === id); if (!set) return;
+    trialSet = set;
+    ctx.profileActions.preview(setLoadoutIds(set).parts);
+  }
   function show(options?: WardrobeOpenOptions): void {
     visit++;
     legend.close();
@@ -381,10 +391,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
     if (cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
       const id = b.dataset.wearSet;
-      if (b.dataset.buySet) { dropPreview(); picked = null; selectedSet = b.dataset.buySet; render(); focusTile(tileFocus(b)); return; }
-      if (id && ctx.sets) { dropPreview(); picked = null; ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
+      if (b.dataset.buySet) { tryOnSet(b.dataset.buySet); render(); focusTile(tileFocus(b)); return; }
+      if (id && ctx.sets) { dropPreview(); picked = null; selectedSet = null; ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
       return;
     }
+    if (trialSet) dropPreview();   // an item tile ends a set trial; its own trial (`preview`) is still the toggle `tapFor` reads
     selectedSet = null;
     const none = itemSlotOf(b.dataset.none);
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
@@ -398,7 +409,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       const t = tapFor(tile, swatch, preview);
       if (t.kind === 'random') { dropPreview(); ctx.profileActions.equipRandom(t.slot); }
-      else if (t.kind === 'locked' || t.kind === 'preview') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
+      else if (t.kind === 'locked' || t.kind === 'preview') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview([t.id]); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);
@@ -476,5 +487,5 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8 && outside(e.clientX, e.clientY)) $('inv-back').click();
   }, true);
   applyI18n(el);
-  return { el, def: INVENTORY_DEF, render, show, dispose, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
+  return { el, def: INVENTORY_DEF, render, show, dispose, get previewBall() { return preview ? ballById(preview)?.id ?? null : trialSet ? setLoadoutIds(trialSet).ball ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : trialSet ? setLoadoutIds(trialSet).color ?? null : null; } };
 }

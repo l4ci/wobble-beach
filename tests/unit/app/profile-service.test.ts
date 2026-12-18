@@ -826,16 +826,27 @@ describe('inventory: preview and direct purchase (#96)', () => {
   it('preview writes only the menu figure: no save, profile skin unchanged', async () => {
     const p = setup();
     const save = vi.spyOn(repo, 'saveProfiles');
-    profileActions.preview('cap:rot');
+    profileActions.preview(['cap:rot']);
     expect(S.skins[0].parts).toContain('cap:rot');
     expect(p.skin.parts).not.toContain('cap:rot');
     expect(save).not.toHaveBeenCalled();
     profileActions.clearPreview();
     expect(S.skins[0]).toEqual(p.skin);
   });
+  it('preview of a whole set wears all its parts; its colour and ball are left to their own previews, nothing saved (#2610)', () => {
+    const p = setup();
+    const save = vi.spyOn(repo, 'saveProfiles');
+    profileActions.preview(['pineapplehat', 'lei', 'hawaiishirt', 'color:Kleeblatt', 'ball:coconut']);
+    expect(S.skins[0].parts).toEqual(expect.arrayContaining(['pineapplehat', 'lei', 'hawaiishirt']));
+    expect(S.skins[0].parts).toHaveLength(3);
+    expect(p.skin.parts).toEqual([]);
+    expect(save).not.toHaveBeenCalled();
+    profileActions.clearPreview();
+    expect(S.skins[0]).toEqual(p.skin);
+  });
   it('buy + equip saves profile and stats, the profile wears the item', async () => {
     const p = setup();
-    profileActions.preview('cap:rot');
+    profileActions.preview(['cap:rot']);
     void buyItem('cap:rot'); profileActions.equip('cap:rot');
     expect(p.inventory).toContain('cap:rot');
     expect(p.skin.parts).toContain('cap:rot');
@@ -950,7 +961,7 @@ describe('273 ball equipment authority', () => {
 
   it('previews and clears unowned balls without saving or changing equipped equipment', () => {
     const p = create(), before = structuredClone(p), save = vi.spyOn(repo, 'saveProfiles');
-    profileActions.preview('ball:donut');
+    profileActions.preview(['ball:donut']);
     profileActions.clearPreview();
     expect(p).toEqual(before);
     expect(save).not.toHaveBeenCalled();

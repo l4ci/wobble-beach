@@ -179,6 +179,70 @@ describe('match tickets: issue', () => {
     });
   });
 
+  // #2441: from Monday 2026-12-28 00:00 UTC the event is catalogue version 3 with fourteen modes; a week has exactly one version.
+  describe('weekly event admission after the switch (#2441)', () => {
+    const WEEK = 604_800_000, SWITCH = Date.UTC(2026, 11, 28);
+    const identity = (e: { catalogVersion: number; weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId });
+    const withEvent = (fx: ConformanceFixture, e: ReturnType<typeof weeklyEventAt>, over: Record<string, unknown> = {}) => {
+      const base = request(fx);
+      return { ...base, rules: { ...base.rules, custom: { ...e.rules }, turbo: false, setsMode: 1 }, event: identity(e), ...over };
+    };
+    /** A rig whose clock stands Wednesday noon of `week` (the setup clock starts at 10_000_000). */
+    async function at(week: ReturnType<typeof weeklyEventAt>) {
+      const r = await setup();
+      r.advance(week.startsAt + 2.5 * 86_400_000 - 10_000_000);
+      return r;
+    }
+    const NEW_MODES = ['heat-up', 'blitz', 'giants', 'ants', 'trampoline', 'moon-wall', 'smash-court', 'rubber-ball'] as const;
+    const weekOf = (id: string) => Array.from({ length: 14 }, (_, i) => weeklyEventAt(SWITCH + i * WEEK)).find(e => e.eventId === id)!;
+
+    it.each(NEW_MODES)('%s: a bot ticket and an online ticket with exactly the mode\'s rules, version 3, are admitted; one changed rule is not', async id => {
+      const ev = weekOf(id), r = await at(ev), a = await r.account(`m-${id}`);
+      expect(ev.catalogVersion).toBe(3);
+      const bot = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), ev));
+      expect(bot.statusCode, bot.body).toBe(201);
+      expect(bot.json().event).toEqual({ kind: 'event', catalogVersion: 3, weekId: ev.weekId, eventId: id });
+      const online = await r.post(a, TICKETS, withEvent(fixtureOf('online-turbo-bo3'), ev));
+      expect(online.statusCode, online.body).toBe(201);
+      expect(online.json().event).toEqual(identity(ev));
+      const base = withEvent(fixtureOf('bot-hard-win'), ev);
+      const changed = { ...base, rules: { ...base.rules, custom: { ...base.rules.custom, points: 21 } } };
+      const refused = await r.post(a, TICKETS, changed);
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json()).toEqual({ error: 'event-unavailable' });
+    });
+
+    it('refuses the identity of the other version for the same week: invalid-ticket, as every identity that is not scheduled', async () => {
+      const ev = weekOf('giants'), r = await at(ev), a = await r.account('v-other');
+      for (const catalogVersion of [2, 1, 4]) {
+        const res = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), ev, { event: { ...identity(ev), catalogVersion } }));
+        expect(res.statusCode, `version ${catalogVersion}`).toBe(400);
+        expect(res.json()).toEqual({ error: 'invalid-ticket' });
+      }
+    });
+
+    it('refuses version 3 for the last week before the switch and admits version 2 there', async () => {
+      const last = weeklyEventAt(SWITCH - 1), r = await at(last), a = await r.account('v-before');
+      expect(last.catalogVersion).toBe(2);
+      const ok = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), last));
+      expect(ok.statusCode).toBe(201);
+      expect(ok.json().event.catalogVersion).toBe(2);
+      const res = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), last, { event: { ...identity(last), catalogVersion: 3 } }));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'invalid-ticket' });
+    });
+
+    it('refuses the event of the week before when the new week has begun: event-unavailable', async () => {
+      const first = weeklyEventAt(SWITCH), r = await setup();
+      r.advance(SWITCH + 1000 - 10_000_000);
+      const a = await r.account('v-late');
+      const res = await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), weeklyEventAt(SWITCH - 1)));
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: 'event-unavailable' });
+      expect((await r.post(a, TICKETS, withEvent(fixtureOf('bot-hard-win'), first))).statusCode).toBe(201);
+    });
+  });
+
   // #1725: a career ticket plays exactly its opponent's record, and only an opponent the profile has reached.
   describe('career admission', () => {
     const SUNNY = CAREER[0]!.opponents[0]!, SECOND = CAREER[0]!.opponents[1]!, BOSS = CAREER[0]!.opponents[4]!;

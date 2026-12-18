@@ -232,7 +232,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     let scope: LeaderboardScope = options.leaderboardScope ?? 'global';
     const carries = (s: LeaderboardScope) => s === 'global' || !!view.reply?.regional.some(b => b.scope === s);
     cloudOf(ctx).leaderboard = {
-      view: () => view, refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
+      view: () => view, refreshPlace: () => emit('leaderboard.refreshPlace'), rankedEnded: () => emit('leaderboard.rankedEnded'), refresh: async () => emit('leaderboard.refresh'), open: () => emit('leaderboard.refresh'), close() {},
       scope: () => carries(scope) ? scope : 'global',
       select: s => { emit('leaderboard.select', s); scope = carries(s) ? s : 'global'; },
     };

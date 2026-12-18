@@ -11,7 +11,7 @@ import type { OnlineActions } from './online';
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
 /** Opener of the leaderboard card: the profile header rank, the lobby's Ranked card, or a direct address. */
-export type LeaderboardFrom = 'profile' | 'play' | 'direct';
+export type LeaderboardFrom = 'profile' | 'menu' | 'direct';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); profile operations: `ProfileActions`. */
 export interface UiActions {
@@ -98,8 +98,12 @@ export interface ProfileActions {
   claimAchievement(id: string, rewardTier?: number): number | Promise<number>;
   /** Inventory: equip an owned item; the menu figure changes at once, the profile is saved. */
   equip(id: string): void;
-  /** Inventory: show an item on trial on the menu figure (session only, never saved, no ownership needed). */
-  preview(id: string): void;
+  /**
+   * Inventory: show items on trial on the menu figure (session only, never saved, no ownership needed). One call sets the whole
+   * look: each item replaces what the worn skin has in its slot, other slots stay, and a later call starts again from the worn
+   * skin. A single item and a set's parts use this one rule (#2610). Balls and colours have their own previews.
+   */
+  preview(ids: readonly string[]): void;
   /** Inventory: discard the preview; the figure wears the saved skin again. */
   clearPreview(): void;
   /** Inventory: clear a slot (head shape falls back to the default). */

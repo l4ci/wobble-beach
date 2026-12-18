@@ -76,7 +76,6 @@ export const itMenu = {
   'menu.online.friend': 'Invita un amico',
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Accedi per Ranked',
-  'menu.online.leaderboard': 'Classifica',
   'menu.online.unreachable': 'Server non raggiungibile',
   'menu.online.offline': 'Nessuna connessione a Internet',
   'menu.online.retry': 'Riprova',

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { afterAll, expect, it } from 'vitest';
-import { EVENT_PRESETS, weeklyEventAt } from '@wobble/shared/protocol';
+import { EVENT_PRESETS_V3, EVENT_SWITCH_MS, weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { newMatchState, resetPositions, restartMatch, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
@@ -10,8 +10,9 @@ import { cfgFrom } from './helpers';
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 // Same 20-minute tick ceiling as support/strength.ts; unchanged botControl drives both sides.
 const MAX_TICKS = 60 * 60 * 20;
-const events = Array.from({ length: 6 }, (_, i) => weeklyEventAt(1767571200000 + i * 604800000));
-const cases = EVENT_PRESETS.flatMap(preset => {
+// The fourteen modes of catalogue version 3 (#2441): one block of fourteen weeks from the switch shows each once.
+const events = Array.from({ length: 14 }, (_, i) => weeklyEventAt(EVENT_SWITCH_MS + i * 604800000));
+const cases = EVENT_PRESETS_V3.flatMap(preset => {
   const event = events.find(candidate => candidate.eventId === preset.eventId);
   if (!event) throw new Error(`Missing scheduled preset ${preset.eventId}`);
   return ([0, 1, 2] as const).flatMap(level => [1, 42, 1337].flatMap(seed =>
@@ -27,6 +28,7 @@ interface MatrixResult {
   finite: boolean;
   ticks: number;
   score: [number, number];
+  points: number;
   sets: [number, number];
   maxRallyTicks: number;
   longestRallyTouches: number;
@@ -42,15 +44,21 @@ afterAll(() => {
     failed: results.filter(row => !row.completed || !row.finite),
     maxTicks: Math.max(...results.map(row => row.ticks)),
     maxRallyTicks: Math.max(...results.map(row => row.maxRallyTicks)),
-    perPreset: EVENT_PRESETS.map(preset => {
+    perPreset: EVENT_PRESETS_V3.map(preset => {
       const rows = results.filter(row => row.eventId === preset.eventId);
       return { eventId: preset.eventId, matches: rows.length, completed: rows.filter(row => row.completed).length,
-        minTicks: Math.min(...rows.map(row => row.ticks)), maxTicks: Math.max(...rows.map(row => row.ticks)),
+        minTicks: Math.min(...rows.map(row => row.ticks)), points: rows.map(row => row.points), maxTicks: Math.max(...rows.map(row => row.ticks)),
         maxRallyTicks: Math.max(...rows.map(row => row.maxRallyTicks)) };
     }),
   };
   writeFileSync(path, JSON.stringify({ scope: 'Automated liveness and finite physics; no manual fun/fairness claim',
     seeds: [1, 42, 1337], levels: [0, 1, 2], initialServeSides: [0, 1], tickHz: 60, maxTicks: MAX_TICKS, summary, results }, null, 2));
+});
+
+it('covers fourteen presets, each scheduled in one week of the first block', () => {
+  expect(EVENT_PRESETS_V3).toHaveLength(14);
+  expect(events.map(event => event.eventId).sort()).toEqual(EVENT_PRESETS_V3.map(preset => preset.eventId).sort());
+  expect(cases).toHaveLength(14 * 3 * 3 * 2);
 });
 
 it.each(cases)('$eventId level=$level seed=$seed initialServe=$serveSide completes with finite physics', ({ event, level, seed, serveSide }) => {
@@ -75,10 +83,12 @@ it.each(cases)('$eventId level=$level seed=$seed initialServe=$serveSide complet
   }
   const result: MatrixResult = {
     eventId: event.eventId, level, seed, serveSide, completed: match.phase === 'over', finite, ticks,
-    score: [...match.score], sets: [...match.sets], maxRallyTicks: Math.max(maxRallyTicks, rallyTicks),
+    score: [...match.score], points: match.score[0] + match.score[1], sets: [...match.sets], maxRallyTicks: Math.max(maxRallyTicks, rallyTicks),
     longestRallyTouches: match.stats.longest,
   };
   results.push(result);
   expect(result.finite, JSON.stringify(result)).toBe(true);
   expect(result.completed, JSON.stringify(result)).toBe(true);
+  // Blitz: the 60 second limit ends the set before anyone reaches 15 points.
+  if (event.eventId === 'blitz') expect(Math.max(...result.score), JSON.stringify(result)).toBeLessThan(15);
 }, 10_000);

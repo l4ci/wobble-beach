@@ -85,6 +85,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
     leaderboard: {
+      refreshPlace: () => h.account.leaderboard.refreshPlace(), rankedEnded: () => h.account.leaderboard.rankedEnded(),
       view: () => h.account.leaderboard.view(), refresh: opts => h.account.leaderboard.refresh(opts),
       open: screen => h.account.leaderboard.open(screen), close: () => h.account.leaderboard.close(),
       scope: () => h.account.leaderboard.scope(), select: scope => h.account.leaderboard.select(scope),

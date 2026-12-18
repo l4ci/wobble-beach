@@ -246,7 +246,10 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   /** Inventory preview: only the menu figure, never saved. */
-  function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
+  function previewItems(ids: readonly string[]): void {
+    const parts = ids.filter(id => !ballById(id) && !colorOfItem(id));
+    if (S.profile && parts.length) previewSkin(app, S.profile, parts);
+  }
   function clearItemPreview(): void { clearPreview(app, S.profile); }
 
   /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
@@ -477,7 +480,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   const profileActions = {
     setInputs, setName: setProfileName, setCountry: setProfileCountry,
     create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
-    equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
+    equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItems, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
     claimAchievement,
   };
 
