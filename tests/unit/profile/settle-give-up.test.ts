@@ -56,7 +56,7 @@ describe('settleGame giveup', () => {
 });
 
 describe('settleGame: who a toast names', () => {
-  const first = (o: Outcome) => settleGame(newProfileStats(), o, hour).unlocks.map(u => u.name ?? u.label ?? JSON.stringify(u));
+  const first = (o: Outcome) => settleGame(newProfileStats(), o, hour).unlocks.map(u => JSON.stringify(u));
   const game = (mode: 'tournament' | '2p' | 'bot'): Outcome => ({ kind: 'game', name: 'Ann', side: 0, result: result({ winner: 0, mode }), base: WIN, full: true });
   it('a normally finished tournament game names no profile, as before #2410; a 2p game does', () => {
     const tour = first(game('tournament')), twoP = first(game('2p'));
