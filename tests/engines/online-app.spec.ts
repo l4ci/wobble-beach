@@ -794,7 +794,7 @@ test.describe('online duel in the app', () => {
         expect(await storedResult(p)).toEqual(paid);
       }
       const [host, guest] = await Promise.all([storedResult(a.page), storedResult(b.page)]);
-      expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round]);
+      expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round + 2]);   // + the two first matches, each a counted loss through Give up (#2410)
       if (round === 1) {
         await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
         // The session phase flips to 'playing' at once, the end overlay only on the next frame: wait for it to go, or round 2 reads round 1's.
