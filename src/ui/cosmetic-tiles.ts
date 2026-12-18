@@ -169,6 +169,12 @@ export function rarityFilter(host: HTMLElement, state: { shown: () => ReadonlySe
       const key = caption + t('rarity.fromLevel', { n: 10 });
       if (!panel || language !== key) {
         host.innerHTML = ''; panel = mountFilterPanel(host, caption, rows); language = key;
+        // The whole row (pill and name) is the 44px tap target, as when it was a label. It is no second focus stop and no second control: the switch button takes the click.
+        panel.addEventListener('click', event => {
+          const target = event.target instanceof Element ? event.target : null;
+          if (!target || target.closest('.swt')) return;
+          target.closest('.rarity-help-row')?.querySelector<HTMLButtonElement>('.swt')?.click();
+        });
       }
       for (const row of panel.querySelectorAll<HTMLElement>('.rarity-help-row[data-rarity]')) {
         const rarity = row.dataset.rarity as Rarity;
