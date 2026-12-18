@@ -74,6 +74,7 @@ const HTML = `<div id="m-brand" hidden>
     <div class="home-rail fly d1">
       <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
       <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
+      <button class="home-icon" id="m-board1" type="button" data-i18n-aria-label="screens.title.leaderboard" hidden><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M9 21V5h6v16z"/><path d="M9 21V5h6v16M3 21v-7h6M15 21V10h6v11M2 21h20"/></svg></button>
     </div>
     <div class="home-quick fly d1">
       <button type="button" data-quick="bot">${modeIcon('bot')}<span data-i18n="menu.main.quickBot"></span></button>
@@ -127,7 +128,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openFriends' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void; returnFocus?(id: string): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'playCounts' | 'lastPlayedMode' | 'firstMatch'>;
@@ -212,8 +213,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
 
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const tooltips = [
-    ...(['m-replays1', 'm-news-icon'] as const).map(id =>
-      mountIconTooltip($(id), { enabled: visible, placement: 'beside', text: () => t(id === 'm-replays1' ? 'menu.main.replays' : 'menu.news.icon') })),
+    ...(['m-replays1', 'm-board1', 'm-news-icon'] as const).map(id =>
+      mountIconTooltip($(id), { enabled: visible, placement: 'beside', text: () => t(id === 'm-replays1' ? 'menu.main.replays' : id === 'm-board1' ? 'screens.title.leaderboard' : 'menu.news.icon') })),
     // The wardrobe entry has a visible label; only the lock reason needs a tooltip.
     mountIconTooltip($('m-inv1'), {
       enabled: () => visible() && inventoryTile(ctx.session.profile).locked,
@@ -291,6 +292,9 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
+  // Back from the leaderboard lands on its icon (one-shot, taken by `render`); any later click here starts something else.
+  el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
+  $('m-board1').addEventListener('click', () => { el.dataset.returnFocus = 'm-board1'; ctx.actions.openLeaderboard('menu'); });
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-friends1').addEventListener('click', () => ctx.actions.openFriends());
   $('m-profile1').addEventListener('click', () => ctx.actions.showOwnProfile());
@@ -390,6 +394,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    $('m-board1').hidden = !enabled;   // the leaderboard reads the account service: without it there is no board to open
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;
     gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
@@ -411,6 +416,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderFriends();
     tooltips.forEach(tip => tip.refresh());
     syncOffer();
+    const back = el.dataset.returnFocus;
+    if (back && visible()) { delete el.dataset.returnFocus; el.querySelector<HTMLElement>(`#${back}`)?.focus(); }
   }
   function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }

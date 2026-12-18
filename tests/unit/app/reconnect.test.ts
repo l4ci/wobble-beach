@@ -13,7 +13,7 @@ function link(remoteFingerprint: string): PeerLink & { close: ReturnType<typeof 
 }
 
 function setup(allowTurn = true) {
-  const attempts = createAttempts<RelinkState>({ fresh: () => ({ relinking: false, pinned: PINNED }), release: () => {} });
+  const attempts = createAttempts<RelinkState>({ fresh: () => ({ linkState: 'down', pinned: PINNED }), release: () => {} });
   const calls: Array<{ resolve(l: PeerLink): void; reject(e: unknown): void }> = [];
   const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>((resolve, reject) => { calls.push({ resolve, reject }); }));
   const st = { phase: 'reconnecting', now: 0, deadline: 1_000_000 as number | null };
@@ -140,27 +140,71 @@ describe('createReconnect', () => {
     expect(connectPeer).toHaveBeenCalledTimes(1);
   });
 
-  it('resets relinking after the loop ends so a new reconnect starts a new loop', async () => {
+  it('leaves relinking after the loop ends so a new reconnect starts a new loop', async () => {
     const { r, g, calls, connectPeer, adopt } = setup();
     const p = r.reconnect(g);
     calls[0]!.resolve(link(PINNED));
     await p;
     expect(adopt).toHaveBeenCalledTimes(1);
-    expect(g.run(s => s.relinking)).toBe(false);
+    expect(g.run(s => s.linkState)).toBe('down');
     void r.reconnect(g);
     await vi.advanceTimersByTimeAsync(0);
     expect(connectPeer).toHaveBeenCalledTimes(2);
   });
 
-  it('resets relinking when the deadline has passed', async () => {
+  it('leaves relinking when the deadline has passed', async () => {
     const { r, g, st, connectPeer } = setup();
     st.now = 2_000_000;
     await r.reconnect(g);
     expect(connectPeer).not.toHaveBeenCalled();
-    expect(g.run(s => s.relinking)).toBe(false);
+    expect(g.run(s => s.linkState)).toBe('down');
     st.now = 0;
     void r.reconnect(g);
     await vi.advanceTimersByTimeAsync(0);
     expect(connectPeer).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the link relinking while the loop runs and down when it ends without a link', async () => {
+    const { r, g, calls, st } = setup();
+    expect(g.run(s => s.linkState)).toBe('down');
+    const p = r.reconnect(g);
+    expect(g.run(s => s.linkState)).toBe('relinking');
+    st.now = 2_000_000;
+    calls[0]!.reject(new ConnectError('ice-failed'));
+    await vi.advanceTimersByTimeAsync(500);
+    await p;
+    expect(g.run(s => s.linkState)).toBe('down');
+  });
+
+  it('keeps a link the loop adopted up when the loop ends', async () => {
+    const { r, g, calls, adopt } = setup();
+    adopt.mockImplementation(() => { g.run(s => { s.linkState = 'up'; }); return true; });
+    const p = r.reconnect(g);
+    calls[0]!.resolve(link(PINNED));
+    await p;
+    expect(g.run(s => s.linkState)).toBe('up');
+  });
+
+  it('refuses a second reconnect of the attempt while one runs, also in the stretch where the adopted link is up', async () => {
+    const { r, g, calls, connectPeer, adopt } = setup();
+    let second: Promise<void> | undefined;
+    adopt.mockImplementation(() => { g.run(s => { s.linkState = 'up'; }); second = r.reconnect(g); return true; });
+    const first = r.reconnect(g);
+    await r.reconnect(g);
+    expect(connectPeer).toHaveBeenCalledTimes(1);
+    calls[0]!.resolve(link(PINNED));
+    await first; await second;
+    expect(connectPeer).toHaveBeenCalledTimes(1);
+    expect(g.run(s => s.linkState)).toBe('up');
+  });
+
+  it('a later attempt starts its own loop while an earlier one still runs', async () => {
+    const { r, g, attempts, calls, connectPeer } = setup();
+    void r.reconnect(g);
+    const next = attempts.supersede();
+    void r.reconnect(next);
+    expect(connectPeer).toHaveBeenCalledTimes(2);
+    expect(next.run(s => s.linkState)).toBe('relinking');
+    expect(calls).toHaveLength(2);
   });
 });

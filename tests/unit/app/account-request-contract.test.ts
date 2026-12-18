@@ -54,7 +54,7 @@ type Rig = ReturnType<typeof rig>;
 const api = (r: Rig) => createAccountRequests({ origin: ORIGIN, fetch: r.fetch, build: BUILD_ID, identity: () => r.who.session, deviceToken: () => r.who.device });
 const make = {
   leaderboard: (r: Rig) => createLeaderboard({
-    api: api(r), changed: () => {}, country: () => 'XX',
+    api: api(r), changed: () => {}, country: () => 'XX', now: () => 0, online: () => true,
     pageHidden: () => false, onVisibilityChange: () => {},
     setInterval: () => undefined as unknown as ReturnType<typeof setInterval>, clearInterval: () => {},
   }),

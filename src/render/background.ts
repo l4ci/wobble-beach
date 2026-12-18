@@ -10,6 +10,7 @@ import type { FxFlags } from '../config/types';
 import { drawClouds } from './clouds';
 import { daytimeLook, glitterSource, type DaytimeLook, STAR_FIELD, sunPosition, type Shadow } from './daytime';
 import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { roundPostGradient } from './net';
 import { bandRect, LayerCache, type LayerKey } from './layer-cache';
 import type { View } from './view';
 
@@ -140,11 +141,22 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
     ctx.fillRect(view.x0, view.y0, -view.x0, view.y1 - view.y0); ctx.fillRect(W, view.y0, view.x1 - W, view.y1 - view.y0);
     for (const px of [0, W]) {
       postShadow(ctx, shadow, px, 6, 95);
-      ctx.fillStyle = '#5a4634'; ctx.fillRect(px - 3, GROUND - 230, 6, 230);
+      drawFlagPole(ctx, px);
       const fl = flagFlapT[px ? 1 : 0], amp = fl > 0 ? 3 + fl * 0.25 : 3, spd = fl > 0 ? 0.45 : 0.08;
       ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
     }
   }
+}
+
+const POLE_HALF_W = 4, POLE_TOP = GROUND - 230;
+const POLE_WOOD = ['#4a3727', '#a07e5a', '#7a5c40', '#3d2e21'] as const;
+/** Wooden flag pole: the net post's gradient in wood tones, rounded top. */
+function drawFlagPole(ctx: CanvasRenderingContext2D, px: number): void {
+  ctx.fillStyle = roundPostGradient(ctx, px, POLE_HALF_W, POLE_WOOD);
+  ctx.beginPath();
+  ctx.moveTo(px - POLE_HALF_W, GROUND); ctx.lineTo(px - POLE_HALF_W, POLE_TOP + POLE_HALF_W);
+  ctx.arc(px, POLE_TOP + POLE_HALF_W, POLE_HALF_W, Math.PI, 0);
+  ctx.lineTo(px + POLE_HALF_W, GROUND); ctx.closePath(); ctx.fill();
 }
 
 /*

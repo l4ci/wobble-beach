@@ -1,0 +1,36 @@
+import { openCase } from './open-case';
+import { expect, test } from '@playwright/test';
+
+// #2588: the leaderboard icon is the third round icon of the home rail, directly below Replays, and the rail still fits every window.
+const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];
+const OTHERS = ['#m-profile1', '#m-gold', '#m-news-icon', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+
+for (const viewport of SIZES) {
+  test(`Home rail #2588: leaderboard icon below Replays, 32px, over nothing at ${viewport}`, async ({ page }) => {
+    await openCase(page, 'home-account-signed-in', { query: `&viewport=${viewport}&verify=off` });
+    const frame = page.frameLocator('iframe[title="Production UI preview"]');
+    await frame.locator('#m-board1').evaluate(async el => {
+      await el.ownerDocument.fonts.ready;
+      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    });
+    const [w, h] = viewport.split('x').map(Number);
+    const rail = await frame.locator('body').evaluate((body, others) => {
+      const box = (selector: string) => { const e = body.querySelector<HTMLElement>(selector); const r = e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; return r && { x: r.x, y: r.y, w: r.width, h: r.height }; };
+      return { icons: ['#m-news-icon', '#m-replays1', '#m-board1'].map(box), others: others.map(selector => ({ selector, box: box(selector) })), name: body.querySelector('#m-board1')?.getAttribute('aria-label') };
+    }, OTHERS);
+    const [news, replays, board] = rail.icons;
+    expect(board, 'the icon shows with the account service on').not.toBeNull();
+    expect([board!.w, board!.h]).toEqual([32, 32]);
+    expect(Math.abs(board!.x - replays!.x)).toBeLessThanOrEqual(1);
+    expect(board!.y - (replays!.y + replays!.h), 'directly below Replays, in the rail gap').toBeGreaterThanOrEqual(0);
+    expect(board!.y - (replays!.y + replays!.h)).toBeLessThanOrEqual(replays!.y - (news!.y + news!.h) + 1);
+    expect(board!.x + board!.w).toBeLessThanOrEqual(w);
+    expect(board!.y + board!.h).toBeLessThanOrEqual(h);
+    expect(rail.name).toBeTruthy();
+    for (const { selector, box } of rail.others) {
+      if (!box || selector === '#m-news-icon') continue;
+      const overlap = board!.x < box.x + box.w - 1 && box.x < board!.x + board!.w - 1 && board!.y < box.y + box.h - 1 && box.y < board!.y + board!.h - 1;
+      expect(overlap, `${selector} over the leaderboard icon`).toBe(false);
+    }
+  });
+}
