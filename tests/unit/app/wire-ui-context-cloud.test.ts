@@ -26,9 +26,9 @@ function inputs(economy: object | null) {
       board: stub({ view: vi.fn() }), leaderboard: stub({ view: vi.fn() }), publicProfiles: stub({ read: vi.fn() }), friends: stub({ view: vi.fn(), send: vi.fn() }),
       rating: stub({ read: vi.fn() }), economy: economy as never, achievementRewards: stub(), referralUi: stub({ view: vi.fn() }), referralOffer: stub(),
     },
-    match: { session: stub(), deps: stub(), matchAdmissionSlot: { bind: vi.fn() }, careerScreenSlot: { bind: vi.fn() } },
+    match: { session: stub(), deps: stub(), matchAdmissionSlot: { bind: vi.fn() } },
     online: { online: stub({ service: null }), onlineActions: stub(), eventNow: () => 0 },
-    routing: { router: stub(), home: stub(), screenNav: stub(), wardrobe: stub(), setPurist: vi.fn(), replayCloseSlot: { bind: (x: unknown) => x } },
+    routing: { router: stub(), home: stub(), screenNav: stub(), wardrobe: stub(), setPurist: vi.fn(), replayViewer: stub(), replayState: { loading: false } },
     menuScreens: stub(), profileScreens: stub({ career: { open: vi.fn() } }), input: stub(), navigation: stub({ navigation: {} }), menu: stub(),
   } as unknown as Parameters<typeof BuildUiContext>[0];
 }
