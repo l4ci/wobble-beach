@@ -421,7 +421,7 @@ async function backgroundSearchHome(page: Page) {
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#online-quick-bar'), 'pause: search still running').toBeVisible();
   await page.click('#p-main');
-  await page.evaluate(() => window.__tick(2));
+  await page.clock.runFor(100);   // this page runs on Playwright's clock, not the harness clock: let the result board paint
   await page.click('#go-exit');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#online-quick-bar')).toBeVisible();
