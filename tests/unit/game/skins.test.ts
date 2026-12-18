@@ -70,19 +70,28 @@ describe('preview in the inventory', () => {
   const owned = () => ({ skin: { id: 'bumps', parts: ['lei'] }, inventory: ['bumps', 'lei'] }) as Profile;
   it('previewSkin changes only the menu figure, not the profile, and needs no ownership', () => {
     const app = mk(), p = owned();
-    previewSkin(app, p, 'cap:rot');
+    previewSkin(app, p, ['cap:rot']);
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
     expect(p.skin).toEqual({ id: 'bumps', parts: ['lei'] });
     expect(app.session.skins[1]).toEqual(defaultSkinRef());
   });
   it('a second preview builds on the saved skin, not on the first', () => {
     const app = mk(), p = owned();
-    previewSkin(app, p, 'cap:rot'); previewSkin(app, p, 'headband:gelb');
+    previewSkin(app, p, ['cap:rot']); previewSkin(app, p, ['headband:gelb']);
     expect(app.session.skins[0].parts).toEqual(['lei', 'headband:gelb']);
+  });
+  it('previews several items in one assignment: each replaces its slot, other slots stay (#2610)', () => {
+    const app = mk(), p = owned();
+    const seen: unknown[] = [];
+    Object.defineProperty(app.session.skins, 0, { set: v => seen.push(v), get: () => seen.at(-1), configurable: true });
+    previewSkin(app, p, ['cap:rot', 'apron']);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot', 'apron'] });
+    expect(p.skin).toEqual({ id: 'bumps', parts: ['lei'] });
   });
   it('clearPreview restores the profile', () => {
     const app = mk(), p = owned();
-    previewSkin(app, p, 'plain'); clearPreview(app, p);
+    previewSkin(app, p, ['plain']); clearPreview(app, p);
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei'] });
   });
 });

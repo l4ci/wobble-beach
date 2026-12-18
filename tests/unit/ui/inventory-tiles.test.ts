@@ -541,7 +541,7 @@ it('season expiry clears its trial, falls through to the next active season, and
   m.screen.show({ tab: 'seasonal:christmas' });
   expect(m.grid.innerHTML).toContain('inv-countdown');
   m.tap('treestar');
-  expect(m.preview).toHaveBeenCalledWith('treestar');
+  expect(m.preview).toHaveBeenCalledWith(['treestar']);
   seasons = ['winter']; remaining = 119000;
   vi.advanceTimersByTime(1000);
   expect(m.clearPreview).toHaveBeenCalledOnce();
@@ -711,11 +711,91 @@ it('reopening the wardrobe clears the host trial for both an explicit tab and th
   const m = mount({ color: 'Orange', inventory: ['bumps'] });
   m.screen.show({ tab: 'head-top' });
   m.tap('cap');
-  expect(m.preview).toHaveBeenLastCalledWith('cap');
+  expect(m.preview).toHaveBeenLastCalledWith(['cap']);
   m.screen.show({ tab: 'featured' });
   expect(m.clearPreview).toHaveBeenCalledTimes(1);
   m.screen.show({ tab: 'head-top' });
   m.tap('cap');
   m.screen.show();
   expect(m.clearPreview).toHaveBeenCalledTimes(2);
+});
+
+describe('selecting an unowned set tries on the whole set (#2610)', () => {
+  const setOf = (id: string) => COSMETIC_SETS.find(s => s.id === id)!;
+  const chef = setOf('chef'), santa = setOf('santa');
+  const chefParts = ['chefhat', 'apron'];
+  const mountSets = (inventory: string[], sets: typeof COSMETIC_SETS, seasons: ('winter')[] = []) => mount({ color: 'Orange', inventory: ['bumps', ...inventory] }, null, { mode: 'live', gold: 10000 }, {
+    sets: { list: [...sets], buySet: vi.fn(() => true), equipSet: vi.fn() }, query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
+  });
+
+  it('puts every part of the set on the figure in one call, in the Sets tab', () => {
+    const m = mountSets([], [chef]);
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('chef');
+    expect(m.preview).toHaveBeenCalledTimes(1);
+    expect(m.preview).toHaveBeenLastCalledWith(chefParts);
+  });
+  it('does the same for a partly owned set and in the season tab', () => {
+    const m = mountSets(['santahat'], [santa], ['winter']);
+    m.screen.show({ tab: 'seasonal:winter' });
+    m.tapSet('santa');
+    expect(m.preview).toHaveBeenLastCalledWith(['santahat', 'santabeard', 'santaoutfit']);
+  });
+  it('replaces the trial of set A fully with set B', () => {
+    const m = mountSets([], [chef, setOf('gentleman')]);
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('chef'); m.tapSet('gentleman');
+    expect(m.preview).toHaveBeenLastCalledWith(['tophat', 'blacksuit', 'bowtie']);
+    expect(m.screen.previewColor).toBeNull();
+  });
+  it('ends on another category and on the next visit', () => {
+    const m = mountSets([], [chef]);
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('chef');
+    m.select('head-top');
+    expect(m.clearPreview).toHaveBeenCalledTimes(1);
+    m.select('sets'); m.tapSet('chef');
+    m.screen.show({ tab: 'sets' });
+    expect(m.clearPreview).toHaveBeenCalledTimes(2);
+  });
+  it('a single item after a set ends the set trial and previews only the item', () => {
+    const m = mountSets([], [santa], ['winter']);
+    m.screen.show({ tab: 'seasonal:winter' });
+    m.tapSet('santa');
+    m.tap('santahat');
+    expect(m.preview).toHaveBeenLastCalledWith(['santahat']);
+    expect(m.get('inv-foot').innerHTML).not.toContain('data-buy-set');
+  });
+  it('wearing an owned set ends the trial of the selected one', () => {
+    const elf = setOf('elf');
+    const m = mount({ color: 'Orange', inventory: ['bumps', ...elf.items] }, null, { mode: 'live', gold: 10000 }, {
+      sets: { list: [chef, elf], buySet: vi.fn(() => true), equipSet: vi.fn() },
+    });
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('chef'); m.tapSet('elf', true);
+    expect(m.clearPreview).toHaveBeenCalledTimes(1);
+  });
+  it('ends on purchase and keeps the trial while the answer is pending or refused', async () => {
+    let answer!: (ok: boolean) => void;
+    const buySet = vi.fn(() => new Promise<boolean>(r => { answer = r; }));
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [chef], buySet, equipSet: vi.fn() } });
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('chef'); m.buy();
+    expect(m.clearPreview).not.toHaveBeenCalled();
+    m.profile.inventory.push(...chef.items);
+    answer(true); await Promise.resolve(); await Promise.resolve();
+    expect(m.clearPreview).toHaveBeenCalledTimes(1);
+  });
+  it('shows the set colour and ball too, and drops them with the trial', () => {
+    const snowman = setOf('snowman');
+    const m = mountSets([], [snowman], ['winter']);
+    m.screen.show({ tab: 'sets' });
+    m.tapSet('snowman');
+    expect(m.preview).toHaveBeenLastCalledWith(['carrotnose', 'charcoaleyes', 'bobblebeanie']);
+    expect(m.screen.previewColor).toBe('Schneemann');
+    expect(m.screen.previewBall).toBe('ball:snowball');
+    m.select('head-top');
+    expect(m.screen.previewColor).toBeNull();
+    expect(m.screen.previewBall).toBeNull();
+  });
 });

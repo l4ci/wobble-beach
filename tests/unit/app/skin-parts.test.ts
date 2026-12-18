@@ -39,3 +39,14 @@ it('drawableSkin draws the default look while a skin waits for its parts, and st
   await registry.loadSkinParts([hat]);
   expect(parts.drawableSkin(hat).parts.map(p => p.id)).toEqual(['tophat']);
 });
+
+// #2610: a set preview is one skin ref; while any of its parts is still loading, no part of it draws, never half a set.
+it('drawableSkin draws a whole set preview or none of it, never part of it', async () => {
+  const set: SkinRef = { id: 'bumps', parts: ['chefhat', 'apron'] };
+  const loaded = { all: false, refs: false };
+  const { parts, registry } = await withRegistry(() => new Promise<void>(() => {}), loaded);
+  expect(parts.drawableSkin(set).parts).toEqual([]);
+  loaded.refs = true;
+  await registry.loadSkinParts([set]);
+  expect(parts.drawableSkin(set).parts.map(p => p.id)).toHaveLength(2);
+});
