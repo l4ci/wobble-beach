@@ -20,6 +20,7 @@ import { withPanelClose } from '../../ui/panel-close';
 import { toast } from '../../ui/components/toast';
 import { screenMeta, type ScreenId } from '../../config/screens';
 import type { ReplayViewerUi } from '../../ui/contracts/replay';
+import { createReplayPlayback } from '../replay-playback';
 import type { createMenuBrand } from '../../ui/components/menu-brand';
 import { skinPartsReady } from '../skin-parts';
 import type { bindReplayLinks } from '../replay-links';
@@ -54,7 +55,9 @@ export interface RoutingGroup {
   /** What each screen tears down when it stops being visible (#2105); `onShow` and the route intake both run it. */
   screenLeave: ScreenLeave;
   /** The viewer's playback port (bound by the UI context): `close` is the one replay close step, Back or any other leave. */
-  replayCloseSlot: Slot<ReplayViewerUi>;
+  replayViewer: ReplayViewerUi;
+  /** The viewer's loading flag, shared with the replay screens (`UiContextGroup.replayState`). */
+  replayState: { loading: boolean };
 }
 
 interface RoutingInputs {
@@ -71,10 +74,14 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const { saveSettings } = h.core.persistence;
   const { profileAt, secret, refreshProfileButton, rerollRandomPicks } = h.core.profiles;
   // Read by onShow but built later: an early access throws instead of silently doing nothing.
+  // The settings UI is built with the input, which needs the router; `#m-brand` exists only once the main menu mounts;
+  // the replay links come from the navigation, built last.
   const updateSettingsUiSlot = late<() => void>('settings UI');
   const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand');
   const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links');
-  const replayCloseSlot = late<ReplayViewerUi>('replay close');
+  // The viewer's playback port reads only the session: built here, so the leave table needs no slot for it.
+  const replayState = { loading: false };
+  const replayViewer = createReplayPlayback(S, replayState);
   const router = new ScreenRouter();
   const menuSceneLayout = createMenuSceneLayout(canvas, () => {
     // The router retains its selected panel when the menu container closes for a match (#1887).
@@ -87,7 +94,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const screenCamera = createScreenCamera(S.camera, homeCamera);
   const attract = createAttract({ app, deps: () => h.match.deps, rng: mathRng, visibleScreen: () => router.visible(), onboardingView: () => h.profileScreens.onboarding.view, skinPartsReady });
   const screenLeave = createScreenLeave({
-    replay: { open: () => !!S.replayPlayer, close: () => replayCloseSlot.ref.close() },
+    replay: { open: () => !!S.replayPlayer, close: () => replayViewer.close() },
     quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },
     stats: { leave: () => h.profileScreens.statsScreen.leave() },
     profile: { leave: () => h.profileScreens.profileScreen.leave() },
@@ -130,7 +137,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
-  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, router, menuSceneLayout, wardrobe, homeCamera, screenCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave, replayCloseSlot };
+  return { updateSettingsUiSlot, menuBrandSlot, replayLinksSlot, replayViewer, replayState, router, menuSceneLayout, wardrobe, homeCamera, screenCamera, scene, home, screenNav, setPurist, screenHandles, rerenderDevicePanels, rerenderAllVisible, tiltDenied, attract, screenLeave };
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'screenCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {

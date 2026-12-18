@@ -1,7 +1,7 @@
 import { itemSeasons, seasonRemainingMs } from '../seasons';
 import { createSetLanguage } from '../language';
 import { createFullscreen } from '../fullscreen';
-import { matchOverview } from '../match-overview';
+import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
@@ -15,7 +15,6 @@ import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
-import { createReplayPlayback } from '../replay-playback';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
@@ -39,9 +38,9 @@ interface UiContextInputs {
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
-  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
+  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen' | 'friendsScreen' | 'ownProfileScreen'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
@@ -55,7 +54,6 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
   const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, claimQuest } = h.core.profiles;
-  const replayState = { loading: false };
   const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -75,9 +73,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     openOnline: from => h.menuScreens.onlineStatus.open(from),
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
-  h.match.careerScreenSlot.bind(() => h.profileScreens.career.open());
-  // Back in the viewer and the screen-leave table close through the same port.
-  const replayViewer = h.routing.replayCloseSlot.bind(createReplayPlayback(S, replayState));
+  // Back in the viewer and the screen-leave table close through the same port (built with the routing).
+  const { replayViewer, replayState } = h.routing;
   // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
   // economy needs an account API.
   const cloud: CloudPorts = {
@@ -164,7 +161,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       itemSeasons,
       itemSeasonRemaining: seasonRemainingMs,
       get matchOverview() { return matchOverview(app); },
-      get matchScore() { return { sets: S.match.sets, setScores: S.match.setScores, stats: S.match.stats }; },
+      get matchScore() { return matchScoreOf(S); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
@@ -196,7 +193,7 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
   const { app, S, applyColors } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
-  const { newGame, resumeGame, startMatch, toMainMenu, showTournament, leaveTournament, startOrRestart } = h.match.session;
+  const { newGame, resumeGame, startMatch, toMainMenu, giveUp, showTournament, leaveTournament, startOrRestart } = h.match.session;
   const saveBindings = async (b: Bindings): Promise<boolean> => {
     S.bindings = b;   // the input adapters read the session table on every event
     h.menu.menu.refreshHelp();
@@ -206,5 +203,5 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
     showProfile: (from, tab) => h.profileScreens.profileScreen.show(from, tab), showOwnProfile: () => h.profileScreens.ownProfileScreen.open(), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: h.online.onlineActions };
+    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, giveUp, online: h.online.onlineActions };
 }

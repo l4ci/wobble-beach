@@ -17,21 +17,22 @@ import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, typ
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { eventAdmits, eventForWeek, isEventPlaylist, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
-import { bufferHello, type HelloInbox } from '../net/hello-inbox';
+import { bufferHello } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { EventConnectError, ConnectError, connectPeer, pageCertificate, type ConnectCommon, type ConnectOptions, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
-import { sendConnectFailureReport, reportOpenLink, type ConnectAttempt } from './online/connect-report';
+import { sendConnectFailureReport, reportOpenLink } from './online/connect-report';
 import { failureOf, failureVerdict, type FailureVerdict } from './online/failure-verdict';
-import { createAttempts, type Attempt } from './online/attempt';
+import type { OnlineAttempt, OnlineAttemptState } from './online/session';
+import { createOnlineSession } from './online/session';
+import { startGate } from './start-gate';
 import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
-import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
-import { createReconnect, type LinkState } from './online/reconnect';
-import { createEventSession, type EventAttempt } from './online/event-session';
+import { createReconnect } from './online/reconnect';
+import { createEventSession } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
-import { createSeatTickets, TICKET_DEADLINE_MS, type RankedWait } from './online/seat-tickets';
+import { createSeatTickets, TICKET_DEADLINE_MS } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
@@ -39,7 +40,6 @@ import type { MatchDeclared, MatchTicket } from '@wobble/shared/protocol';
 import { createTicketIssuer, ONLINE_BACKOFF } from './ticket-issuer';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { estimateFor } from './settlement';
-import { startGate } from './start-gate';
 import type { HandshakePreview } from '../net/handshake';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
@@ -126,34 +126,6 @@ export interface OnlineDeps {
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
 
-/** What one connect attempt owns; a fresh record is where every reset starts. Reached only through `Attempt.run`. */
-interface OnlineAttemptState {
-  event: EventAttempt;
-  rematchToken: number;
-  /** The running handshake, tagged by role so the host side is reached without a cast. */
-  hs: { role: 'host'; shake: HandshakeHost } | { role: 'guest'; shake: HandshakeGuest } | null;
-  link: PeerLink | null;
-  /** Where the link is: none yet, up, down since its close, or being looked for again. */
-  linkState: LinkState;
-  /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
-  inbox: HelloInbox | null;
-  /** The host's finished handshake, waiting for the start. */
-  ready: HandshakeResult | null;
-  /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
-  pinned: string | null;
-  /** This guest attempt came from a room link; set by `join`. */
-  viaLink: boolean;
-  /** Accepted challenge rules: exact guest expectation and first-link host auto-start only. */
-  challengeRules: RuleInputs | null;
-  /** The failure report of the connect in progress; null once the match began. */
-  report: ConnectAttempt | null;
-  /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
-  ticket: MatchTicket | null;
-  /** Ranked (#1330): the ticket the server sends on the socket for this pairing, and the wait for it. */
-  ranked: RankedWait;
-}
-type OnlineAttempt = Attempt<OnlineAttemptState>;
-
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs }): void;
@@ -188,22 +160,6 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   match.conn.subscribe(() => d.changed());
   const events = createEventSession({ connect: () => d.net.connectSignaling(d.signalUrl), now: d.now, wallNow: () => d.wallNow?.() ?? Date.now() });
   let recordedRunner: typeof o.runner = null;
-  const signalLife = createSignalLifecycle({
-    connect: () => d.net.connectSignaling(d.signalUrl),
-    isHost: () => c.role === 'host',
-    running: () => isLive(o.phase),
-  });
-  const signal = signalLife.session, closeSignal = signalLife.close, announceMatch = signalLife.announce;
-  const openSignal = () => {
-    const sig = signalLife.open();
-    const g = attempts.current();
-    sig.onMessage(msg => {
-      if (msg.t !== 'playlist' || !g.isCurrent()) return;
-      if (!g.run(r => r.event.observe(msg.playlist, msg.serverTime))) return;
-      d.changed();
-    });
-    return sig;
-  };
   const { own, inviteOffer, linkJoinOf, countLinkJoin, newSeed } = createCosmetics({ session: S, rng: d.rng, invite: d.invite, serverEconomy: d.serverEconomy, publicIdOf: d.publicIdOf });
   const tickets = d.tickets ?? null;
   const seatLog: SeatLog = d.log ?? { info: line => console.info(line), warn: line => console.warn(line) };
@@ -248,20 +204,24 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
-  /**
-   * Every reset supersedes the attempt: a late promise of an earlier one sees it is not current and does nothing, and
-   * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
-   */
-  const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, ranked: seatTickets.rankedWait() }),
-    release(r) {
-      r.event.release();
-      r.hs?.shake.close(); r.hs = null;
-      closeSignal();
-      r.link?.close(); r.link = null; r.linkState = 'none'; match.setLink(false);
-      r.inbox?.dispose(); r.inbox = null;
-    },
+  const { attempts, signalLife } = createOnlineSession({
+    connect: () => d.net.connectSignaling(d.signalUrl),
+    isHost: () => c.role === 'host',
+    running: () => isLive(o.phase),
+    freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
+    setLink: up => match.setLink(up),
   });
+  const openSignal = () => {
+    const sig = signalLife.open();
+    const g = attempts.current();
+    sig.onMessage(msg => {
+      if (msg.t !== 'playlist' || !g.isCurrent()) return;
+      if (!g.run(r => r.event.observe(msg.playlist, msg.serverTime))) return;
+      d.changed();
+    });
+    return sig;
+  };
+  const signal = signalLife.session, announceMatch = signalLife.announce;
   const selected = (g: OnlineAttempt): WeeklyEventDescriptor | null => g.run(r => r.event.selected) ?? null;
   const room = (g: OnlineAttempt): WeeklyEventDescriptor | null => g.run(r => r.event.room) ?? null;
   const quick = createQuickMatch<OnlineAttempt>({

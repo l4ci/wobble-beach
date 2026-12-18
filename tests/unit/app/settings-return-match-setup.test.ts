@@ -43,7 +43,7 @@ function fixture() {
   const ps = createProfileService({
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
-    quests: { activateQuestProfile() {}, settleQuestMatch() {}, quests: { claim: async () => 0 } },
+    quests: { activateQuestProfile() {}, settleQuestMatch() {}, settleQuestGiveUp() {}, quests: { claim: async () => 0 } },
     ui: profileUi,
     economy: economyPortOf({ S: s, persistence: { saveProfile, saveStatsOf } }),
   });

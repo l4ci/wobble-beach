@@ -19,6 +19,8 @@ export interface MatchResult {
   /** Best-of-N sets setting; > 1 shows set score in the result text. */
   setsMode: number;
   stats: MatchStats;
+  /** The match ended by the other player's give-up (#2410): the winner advances, the match is flagged `Match.givenUp`. */
+  givenUp?: boolean;
 }
 
 /** What the next game needs from the current match: blob colours and input devices per side. */
@@ -64,6 +66,7 @@ export function matchParams(tour: Tournament, rng: Rng, poolOf: ColorPoolOf): Ma
 export function recordResult(tour: Tournament, r: MatchResult): void {
   const m = tour.cur!.m, ids = [m.a, m.b] as number[];
   m.winner = ids[r.winIdx]; m.done = true;
+  if (r.givenUp) m.givenUp = true;
   m.score = r.setsMode > 1 ? `${r.sets[0]}:${r.sets[1]} (${r.score[0]}:${r.score[1]})` : `${r.score[0]}:${r.score[1]}`;
   ids.forEach((pid, i) => {
     const st = tour.players[pid].stats;

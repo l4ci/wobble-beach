@@ -322,7 +322,7 @@ async function mountQuickBar(fixture: Parameters<LibraryCase['mount']>[0], optio
       const { mountGameOver } = await import('../../../src/ui/screens/game-over');
       const query = svc.ctx.query as { -readonly [K in keyof typeof svc.ctx.query]: (typeof svc.ctx.query)[K] };
       query.phase = 'over';
-      query.matchScore = { sets: [1, 0], setScores: [[15, 11]], stats: { longest: 4, smashes: [2, 0], faults: [0, 1] } } as typeof query.matchScore;
+      query.matchScore = { sets: [1, 0], setScores: [[15, 11]], stats: { longest: 4, smashes: [2, 0], faults: [0, 1] }, result: { givenUp: false, giver: null, winner: 0 } };
       mountGameOver(svc.ctx).render();
     }
   } else if (backdrop === 'card') {

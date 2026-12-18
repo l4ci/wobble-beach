@@ -47,7 +47,7 @@ import type { VisitGroup } from './visits';
 import type { MenuGroup } from './menu';
 import type { InputGroup } from './input';
 import type { OnlineGroup } from './online';
-import type { MatchScreens } from './screens';
+import type { MatchScreens, ProfileScreens } from './screens';
 import type { AppCore } from '../core';
 import type { AccountGroup } from './account';
 import { pickPersonality } from '../personality-pick';
@@ -57,8 +57,6 @@ type Slot<T extends object> = ReturnType<typeof late<T>>;
 
 export interface MatchGroup {
   matchAdmissionSlot: Slot<() => boolean>;
-  /** Opens the career screen; bound once the screens exist (#1852). */
-  careerScreenSlot: Slot<() => void>;
   fxSeed: number;
   fxRng: ReturnType<typeof createFxRng>;
   seasonCalendar: ReturnType<typeof createSeasons>;
@@ -82,6 +80,8 @@ interface MatchInputs {
   online: Pick<OnlineGroup, 'online' | 'eventNow'>;
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
+  /** Read when the career opens (#1852): the screens are mounted after this group. */
+  profileScreens: Pick<ProfileScreens, 'career'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -97,10 +97,11 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion: MatchGroup['reducedMotion'] = () => reducedMotionQuery.matches;
   // Session changes go through the facade: it reports each change exactly once to URL navigation (deps below, lazy)
+  // URL navigation is built last, from every group; the session facade and the router call it before it exists.
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
+  // The weekly-event admission is built in the UI context, from `session.startMatch`: the session asks it before each new match.
   const matchAdmissionSlot = late<() => boolean>('match admission');
-  const careerScreenSlot = late<() => void>('career screen');
   /**
    * The profile on a side of the match a ticket is for. In a tournament `tour.cur` still names the last match until the next one
    * starts, so a ticket asked for before that looks at the upcoming bracket match: the same one `nextMatch` makes current.
@@ -141,10 +142,10 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.
     view: { ready: () => gameView.current() !== null, load: gameView.load, failed: loadFailed },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => lifecycle.started(mode, how),
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
-    openCareer: () => careerScreenSlot.ref(),
+    openCareer: () => h.profileScreens.career.open(),
     // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
     skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
@@ -154,14 +155,14 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   const deps = createDeps({ ...h, debug, fxRng, tickets, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, careerScreenSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
 }
 
 function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
-  const { profileAt, tourRecord, recordProfileGame, recordBotWatchTime } = h.core.profiles;
+  const { profileAt, tourRecord, recordProfileGame, recordGiveUp, recordBotWatchTime } = h.core.profiles;
   const botRng = createFxRng(h.debug.botSeed);
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
@@ -175,7 +176,8 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
       if (S.mode === 'bot' && h.unpaid()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
     },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
-    tourRecord: (winIdx, ms) => { tourRecord(winIdx, ms); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
+    recordGiveUp: (giver, ms) => { recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); },
+    tourRecord: (winIdx, ms, givenUp) => { tourRecord(winIdx, ms, givenUp); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,
     showInputAssignments: createShowInputAssignments({

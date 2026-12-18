@@ -39,7 +39,7 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
   const docs: ReplayDoc[] = [], kv = new Map<string, string>();
   const service = new ReplayService(new ReplayStore({ get: k => kv.get(k) ?? null, set: (k, v) => { kv.set(k, v); }, remove: k => { kv.delete(k); }, keys: () => [...kv.keys()] }));
   const deps: SessionDeps = { rng, profileOf: () => null,
-    burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, recordGiveUp: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop,
     replay: { meta: () => ({ id: `replay-${docs.length}`, createdAt: docs.length, build: 'test' }), save: doc => { docs.push(doc); service.onMatchEnd(doc); } },
   };

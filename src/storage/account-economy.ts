@@ -65,7 +65,8 @@ export function readEconomyCache(kv: KeyValueStore): EconomyCache {
 /** The cache is a convenience: a refused write leaves the old one, and the next read of the route tries again. */
 export function writeEconomyCache(kv: KeyValueStore, cache: EconomyCache): void { save(kv, KEYS.economy, cache); }
 
-const isSubmission = (v: unknown): v is MatchSubmission => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1;
+const isSubmission = (v: unknown): v is MatchSubmission => isObj(v) && isInt(v.length) && v.length >= 1 && typeof v.body === 'string' && isNonNegInt(v.checksum) && v.checksum <= 2 ** 32 - 1
+  && (v.giveUp === undefined || (isObj(v.giveUp) && (v.giveUp.seat === null || v.giveUp.seat === 0 || v.giveUp.seat === 1)));
 const isParticipant = (v: unknown): v is ResultParticipant =>
   isObj(v) && typeof v.profileId === 'string' && v.profileId !== '' && isObj(v.estimate) && isInt(v.estimate.gold) && isInt(v.estimate.xp);
 
@@ -77,7 +78,7 @@ function queued(v: unknown): QueuedResult | null {
   if (!Array.isArray(participants) || !participants.length || !participants.every(isParticipant)
     || new Set(participants.map(p => p.profileId)).size !== participants.length) return null;
   return {
-    accountId: v.accountId, ticketId: v.ticketId, submission: { length: v.submission.length, body: v.submission.body, checksum: v.submission.checksum },
+    accountId: v.accountId, ticketId: v.ticketId, submission: { length: v.submission.length, body: v.submission.body, checksum: v.submission.checksum, ...(v.submission.giveUp ? { giveUp: { seat: v.submission.giveUp.seat } } : {}) },
     ...(isObj(v.career) && typeof v.career.profileId === 'string' && typeof v.career.opponentId === 'string'
       && v.career.opponentId !== '' && participants.some(p => isObj(v.career) && p.profileId === v.career.profileId) ? { career: { profileId: v.career.profileId, opponentId: v.career.opponentId } } : {}),
     expiresAt: v.expiresAt, participants: participants.map(p => ({ profileId: p.profileId, estimate: { gold: p.estimate.gold, xp: p.estimate.xp } })), state: v.state,

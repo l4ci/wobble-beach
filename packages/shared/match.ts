@@ -10,7 +10,7 @@ export { LIVE_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBo
 export type { InputFrame } from '../../src/sim/types';
 export { ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
 // The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.
-export { podiumCounts } from '../../src/config/rules';
+export { PODIUM_MIN_WINS, podiumCounts } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
 // Bot personalities (#1724): the ticket route admits only an id the client's table knows.
 export { isBotPersonality } from '../../src/config/bot-personality';
@@ -48,6 +48,7 @@ export type { SeasonId } from '../../src/data/seasons';
 export { ACH_TIERS, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
 // The tournament podium (#1346 T6): the server books the winner's award with the client's own rule.
 export { levelRewards, tournamentAward } from '../../src/profile/economy';
+export { atSetBreak, pointPlayed } from '../../src/profile/settle';
 // The save fence keeps client-granted milestone cosmetics, including hats earned at their original thresholds (#2324).
 export { LEGACY_MILESTONE_LEVELS } from '../../src/data/level-rewards';
 export { milestoneItemsUpTo } from '../../src/profile/economy';

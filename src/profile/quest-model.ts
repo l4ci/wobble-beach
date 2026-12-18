@@ -209,7 +209,7 @@ export function settleQuestMatch(previous: QuestState, capture: QuestMatchCaptur
     archived: previous.archived.map(copyPeriod),
   };
   let gold = 0;
-  if (result.endKind !== 'normal' || result.replay || capture.rules.mode === 'bots') {
+  if ((result.endKind !== 'normal' && result.endKind !== 'giveup') || result.replay || capture.rules.mode === 'bots') {
     state.settlementSequence = capture.sequence;
     return { state, gold };
   }

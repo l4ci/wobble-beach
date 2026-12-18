@@ -10,8 +10,8 @@ import type { MatchStats, Side } from '../sim/types';
 import type { SeatResult, SettlementService } from './settlement';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 
-/** How a match ended, for the settlement: an online end event of the game, or a played finish (local or online). */
-export type MatchEnd = OnlineEvent | { kind: 'played'; winner: Side; stats: MatchStats; unpaid?: boolean };
+/** How a match ended, for the settlement: an online end event of the game, a played finish (local or online), or a local give-up (#2410; `giver` null: two players on one device, nobody wins). */
+export type MatchEnd = OnlineEvent | { kind: 'played'; winner: Side; stats: MatchStats; unpaid?: boolean } | { kind: 'giveup'; giver: Side | null; stats: MatchStats; unpaid?: boolean };
 
 /**
  * `settled`: written and shown. `retrying`: counted and in memory, the stats write is retried until it lands or about
@@ -32,6 +32,10 @@ export interface MatchSettlementDeps {
   settlement: Pick<SettlementService, 'settle'>;
   /** The seats a played finish settles (the profiles at both sides and their awards). */
   playedSeats(winner: Side, stats: MatchStats): readonly SeatResult[];
+  /** The seats a local give-up settles: the giver's partial reward, the tournament winner's win reward, both seats of two players. */
+  givenUpSeats(giver: Side | null, stats: MatchStats): readonly SeatResult[];
+  /** Runs once a paid give-up was settled: the quest credit for the points, sets, touches and smashes played. */
+  afterGivenUp(giver: Side | null, stats: MatchStats): void;
   /** Runs once a paid played finish was settled: the quest credit. An unpaid one gets none (#2443); its quest match is abandoned when the match ends. */
   afterPlayed(winner: Side, stats: MatchStats): void;
   /** Whether the rules in play make a full match (the forfeit's `full`). */
@@ -110,6 +114,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   /** The seats an end settles, after its claim; or why it settles nothing. Never awaits: the claim and the settle stay in one step. */
   function admit(e: MatchEnd): readonly SeatResult[] | 'duplicate' | 'not-counted' {
     if (e.kind === 'played') return claim() ? deps.playedSeats(e.winner, e.stats) : 'duplicate';
+    if (e.kind === 'giveup') return claim() ? deps.givenUpSeats(e.giver, e.stats) : 'duplicate';
     if (S.mode !== 'online') return 'not-counted';
     const side = onlineView(S).side as Side, p = onlineProfileAt(S, side);
     if (!p) return 'not-counted';
@@ -170,10 +175,12 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   async function end(e: MatchEnd): Promise<SettleOutcome> {
     const seats = admit(e);
     if (typeof seats === 'string') return seats;
-    const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(seats, e.kind === 'played' && !!e.unpaid);
+    const local = e.kind === 'played' || e.kind === 'giveup';
+    const identity = S.matchIdentity, since = deps.now(), booked = deps.settlement.settle(seats, local && !!e.unpaid);
     const early = e.kind === 'afk' || e.kind === 'departure';
     if (!early) booked.publish();
     if (e.kind === 'played' && !e.unpaid) deps.afterPlayed(e.winner, e.stats);
+    if (e.kind === 'giveup' && !e.unpaid) deps.afterGivenUp(e.giver, e.stats);
     const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
     if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
     pending.push({ ids: seats.map(s => s.p.id), identity, publish, since });
