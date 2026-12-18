@@ -79,6 +79,10 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
       clipped: chips.some(chip => chip.scrollWidth > chip.clientWidth + 0.5),
       outside: rects.some(r => r.left < box.left - 0.5 || r.right > box.right + 0.5),
       width: Math.round(rects[rects.length - 1]!.right - rects[0]!.left),
+      icons: row.classList.contains('icons'),
+      // On a narrow phone the names are not drawn; each chip still has its name for a screen reader and as a tooltip.
+      named: chips.every(chip => chip.getAttribute('aria-label') === chip.textContent!.trim() && chip.title === chip.textContent!.trim() && !!chip.getAttribute('aria-label')),
+      tap: Math.min(...rects.map(r => r.width)),
     };
   });
   console.log(`level 1 at 320 px, ${lang}: content ${facts.width} px of ${facts.have} px`);
@@ -87,4 +91,19 @@ for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lan
   expect(facts.overlap, 'chips do not overlap').toBe(false);
   expect(facts.clipped, 'no label is cut').toBe(false);
   expect(facts.outside, 'every chip is inside the row').toBe(false);
+  expect(facts.icons, 'the names give way to the icons').toBe(true);
+  expect(facts.named, 'icon-only chips keep their names').toBe(true);
+  expect(facts.tap, 'an icon chip stays a 44 px target with its hit area').toBeGreaterThanOrEqual(40);
+});
+
+test('level 1 keeps the names while they fit and names the icons when they do not', async ({ page }) => {
+  for (const viewport of ['320x568', '390x844', '1280x800']) {
+    const frame = await open(page, 'wardrobe-new', viewport, 'en');
+    const facts = await frame.locator('#inv-cats').evaluate(row => {
+      const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
+      return { icons: row.classList.contains('icons'), scrolls: row.scrollWidth > row.clientWidth, named: chips.every(c => c.hasAttribute('aria-label')), plain: chips.every(c => !c.hasAttribute('aria-label')) };
+    });
+    expect(facts.scrolls, viewport).toBe(false);
+    expect(facts.icons ? facts.named : facts.plain, viewport).toBe(true);
+  }
 });

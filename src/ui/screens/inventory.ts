@@ -199,6 +199,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
   const revealChips = (): void => { revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
+  /** Level 1 shows icon and name while both fit the row. On a narrow phone it keeps the icons and names them for the reader and as a tooltip (#2608). */
+  function fitLevelOne(): void {
+    const row = $('inv-cats');
+    if (!row.clientWidth) return;   // the screen is hidden
+    row.classList.remove('icons');
+    const icons = row.scrollWidth > row.clientWidth;
+    row.classList.toggle('icons', icons);
+    for (const chip of row.querySelectorAll<HTMLElement>('[data-chip]')) {
+      if (!icons) { chip.removeAttribute('aria-label'); chip.removeAttribute('title'); }
+      else if (!chip.hasAttribute('aria-label')) { const name = chip.textContent?.trim() ?? ''; chip.setAttribute('aria-label', name); chip.title = name; }
+    }
+  }
   function renderChips(): void {
     const rows = [$('inv-cats'), $('inv-subcats')];
     const kept = rows.map(row => ({ row, scrollLeft: row.scrollLeft, focused: row.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined }));
@@ -212,6 +224,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       if (focused) row.querySelector<HTMLButtonElement>(`[data-chip="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       row.scrollLeft = scrollLeft;
     }
+    fitLevelOne();
   }
   /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
   let footAction: { id: string; action: FootAction } | null = null;
@@ -333,6 +346,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
+    fitLevelOne();
     const grid = $('inv-grid');
     if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
     const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;

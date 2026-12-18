@@ -96,6 +96,7 @@
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
+  #inv-cats.icons .chip{font-size:0;gap:0;padding-inline:10px}   /* level 1 on a phone: the icons alone fit five entries in every language; the names are the chips' accessible names (#2608) */
   #m-inventory.inv-two-rows{--inv-body-min:calc(180px + 2 * (var(--ctl-h) + 19px))}   /* the second chip row (#2608) */
   /* Showcase and category tabs share one scrolling row at every size (#2296). */
   .inv-grid{flex:1;min-height:180px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;box-sizing:border-box;padding:3px 3px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;align-content:start}

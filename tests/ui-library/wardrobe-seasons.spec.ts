@@ -23,20 +23,22 @@ for (const [id, seasons] of [
     if (entry === 'wobble') expect(await second.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip))).toEqual(WOBBLE);
     else if (entry === 'seasons' && seasons.length > 1) expect(await second.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.chip))).toEqual(seasons.map(s => `seasonal:${s}`));
     else await expect(second).toHaveCount(0);
+    // Seasons shows the season last shown: the one the case opened on (Christmas alone, Winter when two run).
     if (entry === 'seasons') {
-      await expect(frame.locator('[data-part="treestar"]')).toHaveCount(1);
-      await expect(frame.locator('[data-part="icingoutfit"]')).toHaveCount(0);
+      const [shown, other] = seasons.length > 1 ? ['icingoutfit', 'treestar'] : ['treestar', 'icingoutfit'];
+      await expect(frame.locator(`[data-part="${shown}"]`)).toHaveCount(1);
+      await expect(frame.locator(`[data-part="${other}"]`)).toHaveCount(0);
     }
   }
   if (seasons.length > 1) {
     await frame.locator('#inv-cats [data-chip="seasons"]').click();
-    await frame.locator('#inv-subcats [data-chip="seasonal:winter"]').click();
-    await expect(frame.locator('#inv-subcats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasonal:winter');
-    await expect(frame.locator('[data-part="icingoutfit"]')).toHaveCount(1);
-    await expect(frame.locator('[data-part="treestar"]')).toHaveCount(0);
+    await frame.locator('#inv-subcats [data-chip="seasonal:christmas"]').click();
+    await expect(frame.locator('#inv-subcats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasonal:christmas');
+    await expect(frame.locator('[data-part="treestar"]')).toHaveCount(1);
+    await expect(frame.locator('[data-part="icingoutfit"]')).toHaveCount(0);
     await frame.locator('#inv-cats [data-chip="sets"]').click();
     await frame.locator('#inv-cats [data-chip="seasons"]').click();   // Seasons returns to the season last shown
-    await expect(frame.locator('#inv-subcats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasonal:winter');
+    await expect(frame.locator('#inv-subcats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasonal:christmas');
   }
   await frame.locator('#inv-cats [data-chip="wobble"]').click();
   await frame.locator('#inv-subcats [data-chip="color"]').focus();
