@@ -17,7 +17,8 @@
   /* Panel tokens (#1112): the beach board every card screen sits on, from docs/design/2026-11-15-overlay-game-feel.html. */
   :root{--card-max-height:760px;--panel-fill:#f4e2b8;--panel-shade:#e9d09a;--panel-radius:22px;--ribbon-fill:var(--o-fill);--ribbon-end:#1b5aa8;--overlay-alpha:.55;--overlay-rgb:18,24,52;--text-hint:#5f5237;--panel-light:#fff7e0;--panel-line:rgba(29,35,64,.28);--panel-scroll:rgba(29,35,64,.55);--danger-text:#a82615;--motion-panel:200ms}
   /* color-scheme: the one brand look is light; native popups (select lists, range inputs) follow it on a dark OS too (#1784 F7). */
-  #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);color-scheme:light;overflow:hidden;overflow:clip}
+  /* #2584: the menu UI grows with the window; --ui-scale is published by app/viewport.ts (1 up to a phone-sized fit). */
+  #menu{zoom:var(--ui-scale,1);position:fixed;inset:0;z-index:20;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);color-scheme:light;overflow:hidden;overflow:clip}
   /* A match started from the match-setup card leaves that card shown in the router; the hidden menu must still beat the card rule below (#1441). */
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere).

@@ -1,3 +1,4 @@
+import { uiScale } from '../config/ui-scale';
 import { readViewportMetrics, type ViewportMetrics } from '../render/view';
 
 /** Keep all fixed app descendants in one visible-viewport containing block. */
@@ -17,6 +18,8 @@ export function attachViewport(resize: () => void): () => void {
     const style = document.body.style;
     style.width = next.width + 'px'; style.height = next.height + 'px';
     style.transform = `translate(${next.left}px, ${next.top}px)`;
+    // Published for CSS `zoom` on the menu (#2584); rounded so a drag does not rewrite styles for tiny steps.
+    style.setProperty('--ui-scale', String(Math.round(uiScale(next.width, next.height) * 1000) / 1000));
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
     if (dimensionsChanged) resize();

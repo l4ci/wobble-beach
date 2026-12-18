@@ -46,6 +46,10 @@ async function mount(): Promise<void> {
   // A device's bottom safe-area inset (#1556): the browser cannot fake env(), so the frame sets the token the rules read.
   const insetBottom = cellState ? selected.viewports?.[cellState]?.insetBottom : undefined;
   if (insetBottom) document.documentElement.style.setProperty('--safe-area-bottom', `${insetBottom}px`);
+  // The menu grows with the window in the game (#2584, app/viewport.ts); the frame publishes the same factor for its own size.
+  const { uiScale } = await import('../../src/config/ui-scale');
+  const publishUiScale = () => document.body.style.setProperty('--ui-scale', String(Math.round(uiScale(innerWidth, innerHeight) * 1000) / 1000));
+  publishUiScale(); window.addEventListener('resize', publishUiScale);
   // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.
   await Promise.all([document.fonts.load('16px Fredoka'), document.fonts.load('32px "Luckiest Guy"')]);
   if (selected.group !== 'Canvas' && !whiteSheet) {
