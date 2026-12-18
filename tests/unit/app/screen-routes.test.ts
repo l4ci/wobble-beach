@@ -208,7 +208,7 @@ describe('stats screen routes', () => {
     expect(g.openLeaderboard).not.toHaveBeenCalled();
     expect(g.notice).toHaveBeenCalledTimes(1);
   });
-  it.each([['m-step1', 'direct'], ['m-online', 'direct'], ['m-sub', 'play'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388, #1426)', (previous, from) => {
+  it.each([['m-step1', 'menu'], ['m-online', 'direct'], ['m-sub', 'direct'], ['m-profile', 'profile']] as const)('from %s, /leaderboard opens with the opener %s (#1388, #1426)', (previous, from) => {
     const f = routeFixture();
     f.setVisible(previous);
     f.routes.apply(at('/leaderboard'), 'history');
@@ -233,9 +233,9 @@ describe('stats screen routes', () => {
   });
   it('Back from a player profile reopens the leaderboard with its own opener (#2325)', () => {
     const f = routeFixture();
-    f.setVisible('m-player'); f.setLeaderboardFrom('play');
+    f.setVisible('m-player'); f.setLeaderboardFrom('menu');
     f.routes.apply(at('/leaderboard'), 'history');
-    expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('play');
+    expect(f.openLeaderboard).toHaveBeenCalledExactlyOnceWith('menu');
   });
   it('keeps the profile open under leaderboard and player profile, and leaves it on the way elsewhere (#2325)', () => {
     const f = routeFixture();

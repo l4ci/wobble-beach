@@ -45,7 +45,7 @@ describe('play menu groups (#1439)', () => {
     const tree = (n: Node): Node[] => [n, ...n.children.flatMap(tree)];
     const named = tree(online!).filter(n => n.getAttribute('aria-labelledby')?.split(/\s+/).includes('oc-title'));
     expect(named.map(label), 'one element announces Online').toEqual(['mg-online']);
-    expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry', 'oc-leaderboard']);
+    expect(ids(card.querySelectorAll('button'))).toEqual(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-retry']);
     expect(root.querySelector('#m-mode-subtitle')).toBeNull();
   });
 
@@ -60,7 +60,7 @@ describe('play menu groups (#1439)', () => {
   it('Tab order is the DOM order: Back, banner, Online controls, then the solo and local tiles', () => {
     const root = rootOf(playScreen(SIGNED_IN, { weeklyEvent: true }));
     const focusable = root.querySelectorAll('button').filter(b => !b.closest('[hidden], [inert]'));
-    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-leaderboard', 'bot', 'bots', '2p', 'tournament']);
+    expect(ids(focusable)).toEqual(['m-sub-back', 'weekly-event-toggle', 'oc-quick', 'oc-ranked', 'oc-friend', 'bot', 'bots', '2p', 'tournament']);
     expect(root.querySelectorAll('button').some(b => Number(b.getAttribute('tabindex')) > 0)).toBe(false);
   });
 
@@ -72,5 +72,22 @@ describe('play menu groups (#1439)', () => {
     expect([back.tagName, back.className, back.getAttribute('type')]).toEqual(['BUTTON', 'pclose', 'button']);
     const text = back.children[0];
     expect([text?.className, text?.getAttribute('data-i18n')]).toEqual(['x-label', 'menu.back']);
+  });
+});
+
+describe('the Play menu reads the place when it is shown (#2588 AC-9)', () => {
+  it('asks the leaderboard service once per show of the Play menu, never for another screen', () => {
+    const screen = playScreen(SIGNED_IN);
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(1);   // mounted and shown
+    screen.router.show('m-online-status');
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(1);
+    screen.router.show('m-sub');
+    expect(screen.refreshPlace).toHaveBeenCalledTimes(2);
+  });
+  it('a reply that arrives while the menu shows renders the place on the Ranked tile', () => {
+    const screen = playScreen(SIGNED_IN);
+    expect(screen.$('oc-ranked-place').hidden).toBe(true);
+    screen.setBoard({ state: 'listed', row: { rank: 7, name: 'Me', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } });
+    expect(screen.$('oc-ranked-place').hidden).toBe(false);
   });
 });

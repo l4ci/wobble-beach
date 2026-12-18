@@ -138,7 +138,7 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   await page.click('#pf-back'); await page.click('#me-back');
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
-  const top = await page.locator('#m-profile1, .home-rail button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
+  const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);
   for (const height of top) expect.soft(height).toBe(32);
   await page.click('#m-inv1');

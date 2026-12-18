@@ -55,14 +55,12 @@ test.describe('touch hover feedback', () => {
   });
 });
 
-test('six existing mouse hover effects keep their appearance (#1895)', async ({ page }) => {
+test('five existing mouse hover effects keep their appearance (#1895)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let frame = await open(page, 'mode-select');
   await frame.locator('#weekly-event-toggle').hover();
   await expect(frame.locator('.weekly-event')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)');
   await expect(frame.locator('#weekly-event-toggle')).toHaveCSS('box-shadow', 'rgb(29, 35, 64) 0px 6px 0px 0px, rgba(0, 0, 0, 0.2) 0px 16px 20px 0px');
-  await frame.locator('.online-card .oc-link').first().hover();
-  await expect(frame.locator('.online-card .oc-link').first()).toHaveCSS('text-decoration-thickness', '2px');
   for (const [id, selector, property, expected] of [
     ['controls-compact', '.pclose', 'background-color', 'rgb(255, 247, 224)'],
     ['online-quick-bar', '#oq-cancel', 'background-color', 'rgba(29, 35, 64, 0.08)'],
@@ -73,7 +71,7 @@ test('six existing mouse hover effects keep their appearance (#1895)', async ({ 
     await control.hover();
     await expect(control).toHaveCSS(property, expected);
   }
-  console.log('existing mouse hover effects preserved: 6/6');
+  console.log('existing mouse hover effects preserved: 5/5');
 });
 
 const pressDistances = {

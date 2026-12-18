@@ -1185,6 +1185,32 @@ test('2521 reload on Friends waits for the session and opens Friends again', asy
   } finally { await ctx.close(); }
 });
 
+test('2588 the leaderboard icon sits under Replays, opens the board, and Back returns to home with the focus on it', async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await ctx.newPage();
+    await profile(page, 'Board Icon');
+    const icon = page.locator('#m-board1');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAccessibleName('Leaderboard');
+    // The rail flies in: judge its geometry once the entrance has settled.
+    await expect.poll(async () => {
+      const [replays, board] = await Promise.all([page.locator('#m-replays1').boundingBox(), icon.boundingBox()]);
+      return board!.y > replays!.y + replays!.height - 1 && Math.abs(board!.x - replays!.x) <= 1;   // directly below, in the same rail
+    }).toBe(true);
+    await icon.click();
+    await expect(page.locator('#m-leaderboard')).toBeVisible();
+    await page.locator('#lb-back').click();
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(icon).toBeFocused();
+    // The Online card has no leaderboard link any more; the third tile is Invite a friend.
+    await page.evaluate(() => { location.hash = '#/play'; });   // a new player's first PLAY starts the first career match instead
+    await expect(page.locator('#m-sub')).toBeVisible();
+    await expect(page.locator('#oc-leaderboard')).toHaveCount(0);
+    await expect(page.locator('.online-card .modebtn:not([hidden])')).toHaveCount(3);
+  } finally { await ctx.close(); }
+});
+
 test('2521 an address change while the session loads drops the held Friends address', async ({ browser }) => {
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {
