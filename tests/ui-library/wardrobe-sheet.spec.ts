@@ -17,7 +17,7 @@ test('portrait: a bottom sheet with sand fill, ribbon and X, gold and Rarity in 
   const sheet = await box(page, '.cardwrap');
   expect(sheet.w).toBe(390);
   expect(Math.round(sheet.bottom)).toBe(844);
-  expect(sheet.h / 844).toBeCloseTo(0.52, 1);
+  expect((sheet.h - 32) / 844, 'the sheet is 52 % plus the 32px title row of a narrow sheet').toBeCloseTo(0.52, 2);
   expect(await page.locator('#menu').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.cardwrap > .ptitle')).toBeVisible();
@@ -115,16 +115,18 @@ for (const size of SIZES) {
         .filter(t => t.top >= top - 0.5 && t.bottom <= bottom + 0.5).map(t => Math.round(t.top)));
       const shown = (s: string) => { const b = r(s); return b.top >= 0 && b.bottom <= innerHeight && getComputedStyle(document.querySelector(s)!).visibility === 'visible'; };
       const sheet = r('.cardwrap'), head = r('#m-inventory > .ov-head');
-      return { rows: rows.size, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headBottom: head.bottom, headRight: head.right };
+      return { rows: rows.size, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
     });
     expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
     expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     const portrait = size.height > size.width;
     if (portrait) {
       // AC-4: 60 % of the room inside the safe area up to 700 px of height, 52 % above.
-      expect(facts.sheet / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);
-      expect(facts.headBottom, 'the header is above the sheet').toBeLessThanOrEqual(facts.sheetTop);
-    } else expect(facts.headRight, 'the header is beside the panel').toBeLessThanOrEqual(facts.sheetLeft);
+      expect((facts.sheet - 32) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
+    }
+    // #2607: the title row hangs on the sheet.
+    expect(facts.headTop, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetTop - 20);
+    expect(facts.headLeft, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetLeft);
   });
 }
 
