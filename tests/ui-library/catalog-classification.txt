@@ -342,6 +342,8 @@ wardrobe-sizes composition
 wardrobe-snowman-hidden composition
 wardrobe-snowman-owned composition
 wardrobe-tile-states composition
+wardrobe-title-row-few composition
+wardrobe-title-row-many composition
 wardrobe-variant-bar composition
 weekend-bonus-home-active composition
 weekend-bonus-home-inactive composition

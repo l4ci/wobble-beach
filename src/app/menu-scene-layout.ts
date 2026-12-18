@@ -70,11 +70,11 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
       // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
       // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
-      // Gold and the rarity help stand above the figure (#1556): the scene starts below that header.
-      const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!, head = element('#m-inventory > .ov-head');
-      const p = rect(panel, m), r = rect(ribbon, m), h = head && rect(head, m);
+      // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
+      const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
+      const p = rect(panel, m), r = rect(ribbon, m);
       const portrait = m.height > m.width;
-      wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: h && h.bottom > h.top ? h.bottom + 8 : 8,
+      wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
         right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
       return wardrobe;
     },

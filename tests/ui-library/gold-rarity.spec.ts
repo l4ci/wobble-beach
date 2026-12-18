@@ -2,13 +2,13 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 
 // One gold display and the rarity legend in the overlay header (#1238).
-async function open(page: Page, id: string, viewport = '1280x800'): Promise<FrameLocator> {
-  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}` });
+async function open(page: Page, id: string, viewport = '1280x800', locale = ''): Promise<FrameLocator> {
+  return navigateCase(page, id, { query: `&verify=off&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
 }
 
 const OVERLAYS = [
-  // The header stands above the figure in the free area beside or above the sheet.
-  { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: true },
+  // The header is the title row of the sheet (#2607): beside the ribbon on a wide card, on the line under it on a narrow one.
+  { id: 'wardrobe-owned', card: '#m-inventory', grid: '#inv-grid', tile: '.inv-tile', free: false },
 ] as const;
 
 test('main menu and wardrobe draw the gold amount with the same coin icon', async ({ page }) => {
@@ -92,3 +92,47 @@ for (const o of OVERLAYS) {
     }
   });
 }
+
+// #2607: the title row, measured at the seven target sizes in every language, with few and many gold digits and the filter open.
+test('wardrobe title row: nothing overlaps, the title stays centred and the open filter stays on screen', async ({ page }) => {
+  test.setTimeout(480_000);
+  const sizes = ['320x568', '375x667', '390x844', '568x320', '667x375', '844x390', '1280x800'];
+  const runs = [
+    ...['en', 'de', 'fr', 'es', 'it', 'pl', 'da', 'tr'].map(locale => ({ id: 'wardrobe-title-row-many', locale })),
+    ...['en', 'da'].map(locale => ({ id: 'wardrobe-title-row-few', locale })),
+  ];
+  for (const { id, locale } of runs) for (const viewport of sizes) {
+    const frame = await open(page, id, viewport, locale);
+    const measure = () => frame.locator('body').evaluate(() => {
+      const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const title = document.querySelector<HTMLElement>('#m-title')!;
+      return { title: r(title), clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
+        help: r(document.querySelector('#inv-rarity-help .helpbtn')), close: r(document.querySelector('#inv-back')), panel: r(document.querySelector('.rarity-filter:not([hidden])')), vw: innerWidth, vh: innerHeight };
+    });
+    for (const open of [false, true]) {
+      if (open) await frame.locator('#inv-rarity-help .helpbtn').click();
+      const m = await measure(), where = `${id} ${locale} ${viewport}${open ? ' open' : ''}`;
+      type Box = NonNullable<typeof m.gold>;
+      const apart = (a: Box, b: Box) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+      expect(m.clipped, `${where}: the title is not cut`).toBe(false);
+      expect(Math.abs((m.title!.l + m.title!.r) / 2 - (m.card!.l + m.card!.r) / 2), `${where}: the title is centred on the card`).toBeLessThanOrEqual(1.5);
+      expect(apart(m.gold!, m.title!), `${where}: gold clear of the title`).toBe(true);
+      expect(apart(m.help!, m.title!), `${where}: filter clear of the title`).toBe(true);
+      expect(apart(m.gold!, m.help!), `${where}: gold clear of the filter`).toBe(true);
+      expect(apart(m.gold!, m.close!) && apart(m.help!, m.close!), `${where}: clear of the close X`).toBe(true);
+      expect(m.gold!.l >= 0 && m.help!.r <= m.vw && m.gold!.t >= 0, `${where}: on screen`).toBe(true);
+      if (open) expect(m.panel && m.panel.l >= 0 && m.panel.r <= m.vw && m.panel.t >= 0 && m.panel.b <= m.vh, `${where}: the open filter is inside the screen`).toBeTruthy();
+    }
+  }
+});
+
+test('wardrobe title row: keyboard order follows the visual order', async ({ page }) => {
+  for (const viewport of ['390x844', '1280x800']) {
+    const frame = await open(page, 'wardrobe-title-row-many', viewport);
+    await frame.locator('#inv-rarity-help .helpbtn').focus();
+    await page.keyboard.press('Tab');
+    expect(await frame.locator('body').evaluate(() => document.activeElement?.closest('#inv-cats') !== null), `${viewport}: Tab leaves the filter for the category chips`).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expect(frame.locator('#inv-rarity-help .helpbtn'), `${viewport}: Shift+Tab returns to the filter`).toBeFocused();
+  }
+});
