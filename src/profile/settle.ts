@@ -154,6 +154,9 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   return { ...result, unlocks, raritiesOpened: result.view ? raritiesOpened(levelFor(result.view.xpBefore), levelFor(result.view.xpAfter)) : [] };
 }
 
+/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up counts nothing (#2410), on the client and on the server. */
+export const pointPlayed = (m: { score: readonly number[]; sets: readonly number[]; setScores: readonly unknown[] }): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
+
 /**
  * Whether an early end was read during a set break: the running score is already the last finished set's. Read from the score,
  * so the client and the server, which keeps no phase, decide alike. A time-limit set level with the set before it (set 1 ends

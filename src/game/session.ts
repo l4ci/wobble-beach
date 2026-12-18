@@ -6,6 +6,7 @@ import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { levelFor, shownEconomy } from '../profile/economy';
+import { pointPlayed } from '../profile/settle';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
 import { checksumMatch } from '../sim/checksum';
@@ -16,7 +17,7 @@ import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Device, Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
-import type { InputFrame, MatchState, MatchStats, Side } from '../sim/types';
+import type { InputFrame, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
 import type { SimEvent } from '../sim/events';
@@ -297,8 +298,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   return true;
 }
 
-/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up counts nothing (#2410). */
-export const pointPlayed = (m: Pick<MatchState, 'score' | 'sets' | 'setScores'>): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
+export { pointPlayed };
 /** A paused, running local match of a mode that can give up (#2410): spectators, online, the attract match and a result have none. */
 function givesUpHere(app: AppState): boolean {
   const s = app.session, from = s.pausedFrom;
