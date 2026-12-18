@@ -5,6 +5,8 @@ export const deWeeklyEvent = {
   'event.title': 'Wochen-Event',
   'event.name.jupiter': 'Jupiter', 'event.name.moon': 'Mond', 'event.name.mini': 'Mini',
   'event.name.moon-huge': 'Riesenball auf dem Mond', 'event.name.slow-mini': 'Mini in Zeitlupe', 'event.name.slow-jupiter': 'Jupiter in Zeitlupe',
+  'event.name.heat-up': 'Aufheizen', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Riesen', 'event.name.ants': 'Ameisen',
+  'event.name.trampoline': 'Trampolin', 'event.name.moon-wall': 'Mondmauer', 'event.name.smash-court': 'Smash-Court', 'event.name.rubber-ball': 'Gummiball',
   'event.remainingDays': 'Noch {days} {days|Tag|Tage} und {hours} {hours|Stunde|Stunden}', 'event.remainingHours': 'Noch {hours} {hours|Stunde|Stunden} und {minutes} {minutes|Minute|Minuten}', 'event.remainingMinutes': 'Noch {minutes} {minutes|Minute|Minuten}',
   'event.bannerDays': '{days} {days|Tag|Tage}', 'event.bannerHours': '{hours} Std.', 'event.bannerMinutes': '{minutes} Min.',
   'event.gravity': 'Schwerkraft: {value}×', 'event.ball': 'Ballgröße: {value}×', 'event.speed': 'Tempo: {value}×',

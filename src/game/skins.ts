@@ -29,9 +29,12 @@ export function assignMenuSkins(app: AppState, profile: Profile | null): void {
   app.session.skins[1] = defaultSkinRef();
 }
 
-/** Inventory preview: the menu figure wears the item (even if not owned) on the stored skin; the profile stays untouched. */
-export function previewSkin(app: AppState, profile: Profile, itemId: string): void {
-  app.session.skins[0] = copy(withItem(profile.skin, itemId));
+/**
+ * Inventory preview: the menu figure wears the items (even if not owned) on the stored skin, in one assignment so a frame never
+ * draws half a set; the profile stays untouched. Each item replaces its slot, in order, like `equipSet` wears a set.
+ */
+export function previewSkin(app: AppState, profile: Profile, itemIds: readonly string[]): void {
+  app.session.skins[0] = copy(itemIds.reduce(withItem, profile.skin));
 }
 
 /** Discard the preview: the menu figure wears the stored skin again. */
