@@ -15,7 +15,6 @@ import { currentCourtZoomFloor } from '../../render/view';
 import type { UiContext } from '../../ui/context';
 import type { CloudPorts } from '../../ui/contracts/cloud';
 import type { ChallengesUi } from '../../ui/contracts/challenges';
-import { createReplayPlayback } from '../replay-playback';
 import type { AccountGroup } from './account';
 import type { MatchGroup } from './match';
 import type { OnlineGroup } from './online';
@@ -39,9 +38,9 @@ interface UiContextInputs {
   core: AppCore;
   destination: { dest: Destinations };
   account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
-  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot' | 'careerScreenSlot'>;
+  match: Pick<MatchGroup, 'session' | 'deps' | 'matchAdmissionSlot'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow'>;
-  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayCloseSlot'>;
+  routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
   profileScreens: Pick<ProfileScreens, 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'leaderboardScreen' | 'friendsScreen' | 'ownProfileScreen'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
@@ -55,7 +54,6 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
   const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, claimQuest } = h.core.profiles;
-  const replayState = { loading: false };
   const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -75,9 +73,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     openOnline: from => h.menuScreens.onlineStatus.open(from),
   });
   h.match.matchAdmissionSlot.bind(weeklyEvent.admitNewMatch);
-  h.match.careerScreenSlot.bind(() => h.profileScreens.career.open());
-  // Back in the viewer and the screen-leave table close through the same port.
-  const replayViewer = h.routing.replayCloseSlot.bind(createReplayPlayback(S, replayState));
+  // Back in the viewer and the screen-leave table close through the same port (built with the routing).
+  const { replayViewer, replayState } = h.routing;
   // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
   // economy needs an account API.
   const cloud: CloudPorts = {

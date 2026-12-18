@@ -24,11 +24,9 @@ const declared: Declared[] = files.flatMap(f =>
 
 /** Every slot with the file that declares it and the name its error message carries. */
 const EXPECTED: readonly string[] = [
-  'wire/match.ts careerScreenSlot "career screen"',
   'wire/match.ts matchAdmissionSlot "match admission"',
   'wire/match.ts navigationSlot "navigation"',
   'wire/routing.ts menuBrandSlot "menu brand"',
-  'wire/routing.ts replayCloseSlot "replay close"',
   'wire/routing.ts replayLinksSlot "replay links"',
   'wire/routing.ts updateSettingsUiSlot "settings UI"',
   'wiring.ts inputSlot "input and frame"',
