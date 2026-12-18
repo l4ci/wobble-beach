@@ -43,8 +43,8 @@ export function raritiesOpened(fromLevel: number, toLevel: number): Rarity[] {
   return (Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => fromLevel < RARITY_LEVEL[rarity] && toLevel >= RARITY_LEVEL[rarity]);
 }
 
-/** Whether a toast names the profile: only in a 2p game, where two profiles share the screen. AFK ends never do. */
-const toastNamesProfile = (o: Outcome): boolean => (o.kind === 'game' || o.kind === 'giveup') && (o.result.mode === '2p' || o.result.mode === 'tournament');
+/** Whether a toast names the profile: a 2p game, where two profiles share the screen, and a local give-up (#2410) in 2p or a tournament. AFK ends never do. */
+const toastNamesProfile = (o: Outcome): boolean => (o.kind === 'game' && o.result.mode === '2p') || (o.kind === 'giveup' && (o.result.mode === '2p' || o.result.mode === 'tournament'));
 
 /** The gold factor shown on the card: only a local bot game scales by difficulty; AFK ends are online-only, so 1. */
 const goldFactorOf = (o: Outcome): number => (o.kind === 'game' || o.kind === 'giveup') && o.result.mode === 'bot' ? (BOT_FACTOR[o.result.level] ?? 1) : 1;

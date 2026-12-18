@@ -36,7 +36,7 @@ async function boot(page: Page, purist = false) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expectBooted(page);   // the module server answers slowly while a gate runs
-  await page.evaluate(() => window.__tick?.(2));
+  await page.evaluate(() => window.__tick(2));
   await finishAnimations(page);
 }
 
@@ -67,7 +67,7 @@ async function startBot(page: Page) {
   await page.click('.modebtn[data-mode="bot"]');
   await finishAnimations(page);
   await page.click('#m-play');
-  await page.evaluate(() => window.__tick?.(2));
+  await page.evaluate(() => window.__tick(2));
 }
 
 // These run against the real app and repository. The library separately covers the complete presentation matrix.
@@ -211,7 +211,7 @@ async function finishParticipationQuest(page: Page): Promise<void> {
     m.phase = 'play';
     m.score = [14, 0];
     Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
-    window.__tick?.(2);
+    window.__tick(2);
   });
 }
 
@@ -300,7 +300,7 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
   for (const [width, height] of [[900, 600], [768, 1024]]) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => {
-      window.__tick?.(2);
+      window.__tick(2);
       return document.body.clientWidth === innerWidth;
     })).toBe(true);
     await finishAnimations(page);
@@ -392,9 +392,9 @@ test('pad B closes quests and restores the opener @desktop', async ({ page }) =>
   await page.evaluate(() => {
     const pad = (window as unknown as { questPad: { buttons: { pressed: boolean; value: number }[] } }).questPad;
     pad.buttons[1] = { pressed: true, value: 1 };
-    window.__tick?.(2);
+    window.__tick(2);
     pad.buttons[1] = { pressed: false, value: 0 };
-    window.__tick?.(2);
+    window.__tick(2);
   });
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-quests')).toBeFocused();
@@ -421,7 +421,7 @@ async function backgroundSearchHome(page: Page) {
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#online-quick-bar'), 'pause: search still running').toBeVisible();
   await page.click('#p-main');
-  await page.evaluate(() => window.__tick?.(2));
+  await page.clock.runFor(100);   // this page runs on Playwright's clock, not the harness clock: let the result board paint
   await page.click('#go-exit');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#online-quick-bar')).toBeVisible();
