@@ -115,7 +115,7 @@ test('rarity legend exposes every live tier as executable wardrobe states', asyn
   await openCase(page, 'wardrobe-rarity-help', { query: '&viewport=390x844' });
   await expect(page.locator('#expectations [data-status="fail"]')).toHaveCount(0);
   await expect(page.locator('#expectations [data-status="pass"]')).toHaveCount(6);
-  await expect(page.frameLocator('iframe').locator('.rarity-help-row')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
+  await expect(page.frameLocator('iframe').locator('.rarity-help-row [id^="rarity-filter-name-"]')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
 });
 
 for (const id of ['wardrobe-new', 'wardrobe-seasonal', 'wardrobe-season-overlap', 'wardrobe-sets', 'wardrobe-set-bar-some-owned', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-owned-out-of-season', 'wardrobe-sets-zero-saving', 'wardrobe-sets-buy-pending', 'wardrobe-all-owned', 'wardrobe-no-new', 'wardrobe-no-new-season']) {
@@ -206,7 +206,7 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(frame.locator('.rarity-filter input')).toHaveCount(0);
   await expect(frame.locator('.rarity-filter .swhost > button.swt[role="switch"]')).toHaveCount(4);
   for (const rarity of ['pebble', 'shell', 'starfish', 'pearl']) {
-    const row = await frame.locator(`.rarity-filter [data-rarity="${rarity}"]`).boundingBox(), sw = await frame.locator(`[data-filter-rarity="${rarity}"]`).boundingBox();
+    const row = await frame.locator(`.rarity-filter .rarity-help-row[data-rarity="${rarity}"]`).boundingBox(), sw = await frame.locator(`[data-filter-rarity="${rarity}"]`).boundingBox();
     expect(Math.abs(sw!.y + sw!.height / 2 - (row!.y + row!.height / 2)), `${rarity} switch is centred in its row`).toBeLessThanOrEqual(1);
     expect(Math.abs(row!.x + row!.width - (sw!.x + sw!.width)), `${rarity} switch is right-aligned`).toBeLessThanOrEqual(1);
   }
@@ -256,7 +256,7 @@ test('wardrobe rarity filter clears landscape safe areas and every switch remain
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(844 - insets.right);
   expect(bounds!.y).toBeGreaterThanOrEqual(insets.top);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(390 - insets.bottom);
-  const switches = panel.locator('input[role="switch"]');
+  const switches = panel.locator('[role="switch"]');
   await expect(switches).toHaveCount(4);
   for (const input of await switches.all()) {
     await input.scrollIntoViewIfNeeded();

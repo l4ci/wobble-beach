@@ -76,7 +76,7 @@ for (const o of OVERLAYS) {
     const frame = await open(page, o.id);
     await frame.locator(`${o.card} .rarity-help .helpbtn`).click();
     const tip = frame.locator(`${o.card} .rarity-help .helppanel`);
-    await expect(tip.locator('.rarity-help-row')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
+    await expect(tip.locator('.rarity-help-row [id^="rarity-filter-name-"]')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
     await expect(tip).not.toContainText('Gold');
     await expect(tip.locator('.rarity-help-note')).toHaveCount(0);
   });
