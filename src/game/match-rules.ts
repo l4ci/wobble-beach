@@ -21,7 +21,8 @@ export function ruleInputs(s: Session): R.RuleInputs {
   if (career) return careerRuleInputs(career);
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
-  return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode };
+  // The attract match behind onboarding is scenery: it never plays by the saved Custom rules.
+  return { mode: s.mode, custom: s.attract ? { ...R.CUSTOM_DEFAULT } : s.custom, turbo: s.turbo, setsMode: s.setsMode };
 }
 export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
 /** Effective custom rules, null while the standard rules apply. */
