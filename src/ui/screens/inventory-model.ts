@@ -19,12 +19,33 @@ export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: strin
   return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;
 }
 
-/** New, active seasons in calendar order, Sets, then the item categories. */
+/** New, active seasons in calendar order, Sets, Ball, then the Wobble categories: the order of the two rows, left to right. */
 export function wardrobeTabs(seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
-  const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
+  const categories: CosmeticCategory[] = [...new Set<CosmeticCategory>(['color', ...ITEM_SLOT_ORDER.map(categoryOfSlot)])];
   return [...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
-    ...[...new Set(seasons)].map(seasonTab), SETS_TAB,
-    ...categories.filter(c => c === 'color' || c === 'ball' || slotsInCategory(c).some(slot => ITEMS.some(i => i.slot === slot)))];
+    ...[...new Set(seasons)].map(seasonTab), SETS_TAB, 'ball',
+    ...categories.filter(c => c === 'color' || slotsInCategory(c).some(slot => ITEMS.some(i => i.slot === slot)))];
+}
+
+/** Level 1 of the wardrobe (#2608). Wobble holds every item category except Ball; Seasons holds the running seasons. */
+export type WardrobeGroup = 'featured' | 'seasons' | 'sets' | 'ball' | 'wobble';
+export const WARDROBE_GROUPS: readonly WardrobeGroup[] = ['featured', 'seasons', 'sets', 'ball', 'wobble'];
+
+export function groupOf(tab: InventoryTab): WardrobeGroup {
+  if (tab === FEATURED_TAB) return 'featured';
+  if (shopTabSeason(tab)) return 'seasons';
+  return tab === SETS_TAB ? 'sets' : tab === 'ball' ? 'ball' : 'wobble';
+}
+
+/** Both rows for the tab shown: the level-1 entries that exist, and the second row (Wobble categories; the seasons while two or more run, a single season opens directly). */
+export function wardrobeLevels(tabs: readonly InventoryTab[], current: InventoryTab): { first: WardrobeGroup[]; second: InventoryTab[] } {
+  const group = groupOf(current), inGroup = tabs.filter(tab => groupOf(tab) === group);
+  return { first: WARDROBE_GROUPS.filter(g => tabs.some(tab => groupOf(tab) === g)), second: group === 'wobble' || group === 'seasons' && inGroup.length > 1 ? inGroup : [] };
+}
+
+/** The tab a level-1 entry opens: the one last shown in that group while it still exists, else the group's first. */
+export function tabOfGroup(tabs: readonly InventoryTab[], group: WardrobeGroup, remembered?: InventoryTab): InventoryTab | undefined {
+  return remembered && tabs.includes(remembered) && groupOf(remembered) === group ? remembered : tabs.find(tab => groupOf(tab) === group);
 }
 
 /** Tiles of a slot in `ITEMS` order; the category "hair" lists the head shapes first, then the hairstyles (the tile `slot` stays the item's). Owned = any item of the part in the inventory; "on" = an item of the part is worn. */

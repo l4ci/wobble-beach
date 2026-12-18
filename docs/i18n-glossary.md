@@ -34,6 +34,8 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Wardrobe | Umkleide | Wardrobe | Where cosmetics are bought and put on the figure. |
 | Inventory | Umkleide | Wardrobe | Not a separate term: the owned-items screen is the Wardrobe. "Inventory" and "Inventar" no longer appear in the UI. |
 | Cosmetic | Kosmetik | Cosmetic | An item that changes looks only. |
+| Wardrobe tab: seasons | Saisons | Seasons | Level-1 wardrobe tab for the running seasons. Not the game's season names (Christmas, Winter). |
+| Wardrobe tab: the character | Wobble | Wobble | Level-1 wardrobe tab for colour, hair, head and the other body categories. Never translated: it is the character's name. |
 | Achievements | Erfolge | Achievements | Badges with tiers. |
 | Replays | Replays | Replays | Saved matches to watch again. |
 | Profile | Profil | Profile | |

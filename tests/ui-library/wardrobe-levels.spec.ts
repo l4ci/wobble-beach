@@ -1,0 +1,90 @@
+import { openCase } from './open-case';
+import { expect, test, type FrameLocator } from '@playwright/test';
+import { LANGS } from '../../src/i18n';
+
+// #2608: the wardrobe has two chip rows. Level 1: New, Seasons (while one runs), Sets, Ball, Wobble. Wobble opens a second row.
+const open = (page: Parameters<typeof openCase>[0], id: string, viewport = '390x844', locale = '') =>
+  openCase(page, id, { query: `&verify=off&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
+const selected = (frame: FrameLocator, row: 'inv-cats' | 'inv-subcats') => frame.locator(`#${row} [aria-selected="true"]`);
+
+test('Wobble opens the second row; New, Sets and Ball show their content with no second row', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-new');
+  // The first opening of a case without an entry tab is the New showcase; the player's own first opening is Wobble (unit test).
+  await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'featured');
+  await expect(frame.locator('#inv-subcats')).toBeHidden();
+  for (const entry of ['sets', 'ball', 'featured']) {
+    await frame.locator(`#inv-cats [data-chip="${entry}"]`).click();
+    await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', entry);
+    await expect(frame.locator('#inv-subcats')).toBeHidden();
+    await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', `inv-grid-chip-${entry}`);
+  }
+  await frame.locator('#inv-cats [data-chip="wobble"]').click();
+  await expect(selected(frame, 'inv-cats')).toHaveAttribute('data-chip', 'wobble');
+  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'color');
+  await expect(frame.locator('#inv-subcats')).toBeVisible();
+  await expect(frame.locator('#inv-grid')).toHaveAttribute('aria-labelledby', 'inv-sub-chip-color');
+  // Both rows are tab lists with one selected tab each, named for a screen reader.
+  for (const row of ['inv-cats', 'inv-subcats']) {
+    await expect(frame.locator(`#${row}`)).toHaveAttribute('role', 'tablist');
+    await expect(frame.locator(`#${row}`)).toHaveAttribute('aria-label', /\S/);
+    await expect(frame.locator(`#${row} [role="tab"][aria-selected="true"]`)).toHaveCount(1);
+  }
+  const names = await Promise.all(['inv-cats', 'inv-subcats'].map(row => frame.locator(`#${row}`).getAttribute('aria-label')));
+  expect(names[0]).not.toBe(names[1]);
+});
+
+test('each entry remembers its own last tab', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-new');
+  await frame.locator('#inv-cats [data-chip="wobble"]').click();
+  await frame.locator('#inv-subcats [data-chip="hair"]').click();
+  await frame.locator('#inv-cats [data-chip="ball"]').click();
+  await frame.locator('#inv-cats [data-chip="wobble"]').click();
+  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'hair');
+});
+
+test('entry points open the right level 1 entry and second row tab', async ({ page }) => {
+  for (const [id, entry, second] of [
+    ['wardrobe-new', 'featured', null], ['wardrobe-sets', 'sets', null], ['wardrobe-seasonal', 'seasons', null],
+    ['wardrobe-season-overlap', 'seasons', 'seasonal:winter'], ['wardrobe-season-no-sets', 'seasons', null],
+  ] as const) {
+    const frame = await open(page, id);
+    await expect(selected(frame, 'inv-cats'), id).toHaveAttribute('data-chip', entry);
+    if (second) await expect(selected(frame, 'inv-subcats'), id).toHaveAttribute('data-chip', second);
+    else await expect(frame.locator('#inv-subcats'), id).toBeHidden();
+  }
+});
+
+test('a second row tab of Wobble is reached by keyboard in visual order', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-categories');
+  await frame.locator('#inv-cats [data-chip="wobble"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(frame.locator('#inv-subcats')).toBeVisible();
+  // Tab walks level 1's selected tab, then the second row's selected tab, then the grid.
+  await page.keyboard.press('Tab');
+  await expect(frame.locator('#inv-subcats [data-chip="color"]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(frame.locator('#inv-subcats [data-chip="hair"]')).toBeFocused();
+  await expect(selected(frame, 'inv-subcats')).toHaveAttribute('data-chip', 'hair');
+});
+
+// AC-4: on a 320 px phone level 1 fits without scrolling and no chip overlaps another, in every language. Seasons shows, so five chips.
+for (const lang of LANGS) test(`320x568: level 1 fits without scrolling in ${lang}`, async ({ page }) => {
+  const frame = await open(page, 'wardrobe-seasonal', '320x568', lang);
+  const facts = await frame.locator('#inv-cats').evaluate(row => {
+    const chips = [...row.querySelectorAll<HTMLElement>('[data-chip]')];
+    const rects = chips.map(chip => chip.getBoundingClientRect()), box = row.getBoundingClientRect();
+    return {
+      ids: chips.map(chip => chip.dataset.chip), need: row.scrollWidth, have: row.clientWidth,
+      overlap: rects.some((r, i) => i > 0 && r.left < rects[i - 1]!.right - 0.5),
+      clipped: chips.some(chip => chip.scrollWidth > chip.clientWidth + 0.5),
+      outside: rects.some(r => r.left < box.left - 0.5 || r.right > box.right + 0.5),
+      width: Math.round(rects[rects.length - 1]!.right - rects[0]!.left),
+    };
+  });
+  console.log(`level 1 at 320 px, ${lang}: content ${facts.width} px of ${facts.have} px`);
+  expect(facts.ids).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble']);
+  expect(facts.need, 'level 1 does not scroll').toBeLessThanOrEqual(facts.have);
+  expect(facts.overlap, 'chips do not overlap').toBe(false);
+  expect(facts.clipped, 'no label is cut').toBe(false);
+  expect(facts.outside, 'every chip is inside the row').toBe(false);
+});

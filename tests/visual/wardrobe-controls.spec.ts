@@ -131,33 +131,38 @@ test('a tapped wardrobe category chip keeps its node and its selected look @mobi
   await seedPage(page, { preset: unlockedWardrobe(PRESETS.playerWardrobeSets), clock: new Date('2026-12-01T12:00:00Z') });
   await page.goto('/dist/index.html');
   await page.locator('#m-inv1').tap();
-  const chips = page.locator('#inv-cats [data-chip]');
-  await expect(chips).toHaveCount(12);
-  await chips.evaluateAll(nodes => { (window as unknown as { chipNodes: Element[] }).chipNodes = nodes; });
-  const ids = await chips.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.chip!));
-  expect(ids).toContain('sets');
-  for (const id of [...ids.slice(1), ids[0]!]) {
-    const chip = page.locator(`#inv-cats [data-chip="${id}"]`);
-    await chip.scrollIntoViewIfNeeded();
-    await chip.tap();
-    await expect(chip).toHaveAttribute('aria-selected', 'true');
-    const look = await chip.evaluate(el => {
-      const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
-      const lum = (c: string) => { const [r, g, b] = rgb(c).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-      const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
-      let host = el.parentElement!;   // the row is transparent: the panel behind it paints the background
-      while (getComputedStyle(host).backgroundColor === 'rgba(0, 0, 0, 0)') host = host.parentElement!;
-      const style = getComputedStyle(el), box = el.getBoundingClientRect();
-      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return {
-        kept: (window as unknown as { chipNodes: Element[] }).chipNodes.includes(el),
-        fill: ratio(style.backgroundColor, getComputedStyle(host).backgroundColor), label: ratio(style.color, style.backgroundColor),
-        opacity: Number(style.opacity), onTop: !!top && el.contains(top),
-      };
-    });
-    expect(look, id).toEqual({ kept: true, fill: expect.any(Number), label: expect.any(Number), opacity: 1, onTop: true });
-    expect(look.fill, `${id} fill against the panel`).toBeGreaterThanOrEqual(3);
-    expect(look.label, `${id} label against the fill`).toBeGreaterThanOrEqual(3);
-    await expect(page.locator('#inv-cats .chip.on')).toHaveCount(1);
+  // Both rows (#2608): level 1 holds New, Seasons (winter runs), Sets, Ball and Wobble; Wobble's categories are on the second row.
+  for (const [row, count] of [['#inv-cats', 5], ['#inv-subcats', 8]] as const) {
+    if (row === '#inv-subcats') await page.locator('#inv-cats [data-chip="wobble"]').tap();
+    const chips = page.locator(`${row} [data-chip]`);
+    await expect(chips).toHaveCount(count);
+    await chips.evaluateAll(nodes => { (window as unknown as { chipNodes: Element[] }).chipNodes = nodes; });
+    const ids = await chips.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).dataset.chip!));
+    if (row === '#inv-cats') expect(ids).toContain('sets');
+    for (const id of [...ids.slice(1), ids[0]!]) {
+      const chip = page.locator(`${row} [data-chip="${id}"]`);
+      await chip.scrollIntoViewIfNeeded();
+      await chip.tap();
+      await expect(chip).toHaveAttribute('aria-selected', 'true');
+      const look = await chip.evaluate(el => {
+        const rgb = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+        const lum = (c: string) => { const [r, g, b] = rgb(c).map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+        const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+        let host = el.parentElement!;   // the row is transparent: the panel behind it paints the background
+        while (getComputedStyle(host).backgroundColor === 'rgba(0, 0, 0, 0)') host = host.parentElement!;
+        const style = getComputedStyle(el), box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return {
+          kept: (window as unknown as { chipNodes: Element[] }).chipNodes.includes(el),
+          fill: ratio(style.backgroundColor, getComputedStyle(host).backgroundColor), label: ratio(style.color, style.backgroundColor),
+          opacity: Number(style.opacity), onTop: !!top && el.contains(top),
+        };
+      });
+      // A level 1 tap that closes or opens the second row leaves level 1's own chips in place.
+      expect(look, id).toEqual({ kept: true, fill: expect.any(Number), label: expect.any(Number), opacity: 1, onTop: true });
+      expect(look.fill, `${id} fill against the panel`).toBeGreaterThanOrEqual(3);
+      expect(look.label, `${id} label against the fill`).toBeGreaterThanOrEqual(3);
+      await expect(page.locator(`${row} .chip.on`)).toHaveCount(1);
+    }
   }
 });

@@ -54,10 +54,11 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 40 tiles with Zufall first, the grid scrolls ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        // New, winter and Sets share the row with the nine item categories (#2296).
-        await expect(page.locator('#inv-cats .chip')).toHaveCount(12);
+        // Level 1: New, winter, Sets, Ball and Wobble; Wobble's eight categories are the second row (#2608).
+        await expect(page.locator('#inv-cats .chip')).toHaveCount(5);
+        await expect(page.locator('#inv-subcats .chip')).toHaveCount(8);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
-        const cats = page.locator('#inv-cats');
+        const cats = page.locator('#inv-subcats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         await act(page, '[data-chip="color"]');
         await expect(page.locator('#inv-grid .inv-main')).toHaveCount(40);   // Random + 29 colours + 10 permanent pattern skins; seasonal colours are hidden until owned (#1045, #1236, #1273)

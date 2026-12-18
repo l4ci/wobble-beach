@@ -16,10 +16,10 @@ import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
 import type { CosmeticCategory } from '../../profile/categories';
 import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOptions, Swatch, Tile, WardrobeSet } from '../contracts/inventory';
-import { FEATURED_TAB, SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
+import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, countdownText, groupOf, tabOfGroup, wardrobeLevels, WARDROBE_GROUPS, type WardrobeGroup } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { itemLabel, variantName } from '../item-label';
@@ -40,6 +40,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
       ${overlayHeadHtml('inv')}
       <div class="inv-body">
         <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
+        <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
       <div class="inv-foot item-bar" id="inv-foot" hidden></div>
@@ -115,6 +116,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryTab = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let shownTabs: InventoryTab[] = [];
+  const lastIn: Partial<Record<WardrobeGroup, InventoryTab>> = {};   // the tab last shown in each level-1 entry, for the session (#2608)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   let filterLevel = 1;
   let shown = new Set<Rarity>();
@@ -180,19 +182,36 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
-  /** All showcase tabs precede the categories in a single row. */
+  /** Level 1 (#2608): New, Seasons, Sets, Ball, Wobble. Wobble and, with two seasons running, Seasons open the second row. */
+  const groupChip = (group: WardrobeGroup): ChipSpec => {
+    switch (group) {
+      case 'featured': return { id: group, icon: 'achievement:star', label: t('screens.shop.new') };
+      case 'seasons': return { id: group, icon: 'achievement:clock', label: t('screens.inv.seasons') };
+      case 'sets': return { id: group, icon: SETS_ICON, label: t('screens.shop.sets') };
+      case 'ball': return { id: group, icon: SLOTS.find(c => c.slot === 'ball')!.ic, label: t(inventoryCategoryKey('ball')) };
+      case 'wobble': return { id: group, icon: 'achievement:people', label: t('screens.inv.wobble') };
+    }
+  };
+  const tabChip = (id: InventoryTab): ChipSpec => {
+    const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
+    return { id, icon: season ? 'achievement:clock' : category!.ic, label: season ? t(seasonNameKey(season)) : t(inventoryCategoryKey(category!.slot)) };
+  };
+  /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
+  const activeChip = (): HTMLElement | null => $('inv-subcats').hidden ? $('inv-cats').querySelector('[data-chip][aria-selected="true"]') : $('inv-subcats').querySelector('[data-chip][aria-selected="true"]');
+  const revealChips = (): void => { revealActiveChip($('inv-cats')); revealActiveChip($('inv-subcats')); };
   function renderChips(): void {
-    const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
-    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined;
-    const chips = s.profile ? wardrobeTabs(ctx.query.itemSeasons?.() ?? [], ctx.newUpTo).map((id): ChipSpec => {
-      const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
-      return { id, icon: id === FEATURED_TAB ? 'achievement:star' : season ? 'achievement:clock' : id === SETS_TAB ? SETS_ICON : category!.ic,
-        label: id === FEATURED_TAB ? t('screens.shop.new') : season ? t(seasonNameKey(season)) : id === SETS_TAB ? t('screens.shop.sets') : t(inventoryCategoryKey(category!.slot)) };
-    }) : [];
-    renderChipRow(cats, chips, cat, 'inv-grid');
-    $('inv-grid').setAttribute('aria-labelledby', chipId('inv-grid', cat));
-    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-chip="${focusedCat}"]`)?.focus({ preventScroll: true });
-    cats.scrollLeft = scrollLeft;
+    const rows = [$('inv-cats'), $('inv-subcats')];
+    const kept = rows.map(row => ({ row, scrollLeft: row.scrollLeft, focused: row.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.chip : undefined }));
+    const { first, second } = wardrobeLevels(s.profile ? shownTabs : [], cat);
+    renderChipRow(rows[0], first.map(groupChip), groupOf(cat), 'inv-grid');
+    rows[1].hidden = !second.length;
+    el.classList.toggle('inv-two-rows', second.length > 0);
+    renderChipRow(rows[1], second.map(tabChip), cat, 'inv-grid', 'inv-sub');
+    $('inv-grid').setAttribute('aria-labelledby', second.length ? chipId('inv-sub', cat) : chipId('inv-grid', groupOf(cat)));
+    for (const { row, scrollLeft, focused } of kept) {
+      if (focused) row.querySelector<HTMLButtonElement>(`[data-chip="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      row.scrollLeft = scrollLeft;
+    }
   }
   /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
   let footAction: { id: string; action: FootAction } | null = null;
@@ -254,6 +273,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       cat = shopTabSeason(cat) ? (prior < 0 ? undefined : shownTabs.slice(prior + 1).find(id => tabs.includes(id))) ?? SETS_TAB : wardrobeStartTab(seasons, ctx.newUpTo);
     }
     shownTabs = tabs;
+    lastIn[groupOf(cat)] = cat;
     const sets = setSections();
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
@@ -264,7 +284,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
       if (barButton === 'inv-buy' && selectedSet) $opt('inv-buy')?.focus({ preventScroll: true });
-      if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
+      if (changedTab) { revealChips(); activeChip()?.focus({ preventScroll: true }); }
       sizeGrid(); syncCountdown();
       return;
     }
@@ -300,7 +320,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // keyboard and pad focus back to the same button.
     // A selected set's Buy keeps the focus the same way (#2491).
     if (restoreOrigin && preview || barButton === 'inv-buy' && selectedSet) $opt(barButton)?.focus({ preventScroll: true });
-    if (changedTab) { revealActiveChip($('inv-cats')); $('inv-cats').querySelector<HTMLElement>(`[data-chip="${cat}"]`)?.focus({ preventScroll: true }); }
+    if (changedTab) { revealChips(); activeChip()?.focus({ preventScroll: true }); }
     sizeGrid(); syncCountdown();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
@@ -352,9 +372,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     filterLevel = levelFor(p ? shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).xp : 0);
     shown = new Set((Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => RARITY_LEVEL[rarity] <= filterLevel));
     dropPreview();
-    cat = tabOf(options?.tab) ?? visibleCategories()[0]; selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
+    // An entry point that names a tab wins; otherwise the wardrobe opens where the player left it, the first time on Wobble's first category (#2608).
+    const tabs = p ? wardrobeTabs(ctx.query.itemSeasons?.() ?? [], ctx.newUpTo) : [];
+    cat = tabOf(options?.tab) ?? (tabs.includes(cat) ? cat : tabOfGroup(tabs, 'wobble') ?? visibleCategories()[0]); selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
-    revealActiveChip($('inv-cats'));
+    revealChips();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
@@ -363,7 +385,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
-  bindChipRow($('inv-cats'), id => { const next = tabOf(id); if (next) selectTab(next); });
+  bindChipRow($('inv-cats'), id => { const group = WARDROBE_GROUPS.find(g => g === id), next = group && tabOfGroup(shownTabs, group, lastIn[group]); if (next) selectTab(next); });
+  bindChipRow($('inv-subcats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
   let swipe: { id: number; x: number; y: number; type: string } | null = null, swipedAt = -Infinity;
   $('inv-grid').addEventListener('pointerdown', e => { swipe = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType } : null; });
@@ -371,15 +394,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-grid').addEventListener('pointerup', e => {
     const start = swipe; swipe = null;
     if (start?.id !== e.pointerId) return;
-    const tabs = [...$('inv-cats').querySelectorAll<HTMLElement>('[data-chip]')].flatMap(chip => tabOf(chip.dataset.chip) ?? []);
-    const next = swipeCategory(tabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
+    const next = swipeCategory(shownTabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
     if (!next) return;
     swipedAt = e.timeStamp;
     const hadFocus = el.contains(document.activeElement);
     selectTab(next);
-    revealActiveChip($('inv-cats'));
+    revealChips();
     // The tile under the finger is gone: focus lands on the new category's chip, as after a chip tap.
-    if (hadFocus) $('inv-cats').querySelector<HTMLElement>('[data-chip][aria-selected="true"]')?.focus({ preventScroll: true });
+    if (hadFocus) activeChip()?.focus({ preventScroll: true });
   });
   // The release of a swipe is not a tap on the tile it ended on. Only a pointer click right after the release is dropped:
   // a keyboard or gamepad activation (detail 0) and any later tap go through, so nothing stays armed.

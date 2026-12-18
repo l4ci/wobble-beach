@@ -19,7 +19,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       await expect(page.locator('[data-chip="neck"]')).toContainText(neck);
       await expect(page.locator('[data-chip="body"]')).toContainText(body);
       await expect(page.locator('[data-chip="waist"]')).toHaveCount(0);
-      for (const cat of await page.locator('#inv-cats .chip').all()) {
+      for (const cat of await page.locator('#inv-cats .chip, #inv-subcats .chip').all()) {
         // The label stays inside the padding box. Not `scrollWidth`: on touch screens the chip's invisible hit-area extender
         // (#2014) overflows the chip and counts there.
         expect(await cat.evaluate(e => {

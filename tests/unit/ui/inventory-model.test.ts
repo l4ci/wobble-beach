@@ -183,8 +183,8 @@ describe('wardrobe season tabs and merged sets (#2296 T2)', () => {
     expect(tiles.some(tile => tile.id === 'earmuffs' && !tile.owned)).toBe(true);
     expect(wardrobeModel.tilesFor('head-top', p, labels).some(tile => tile.id === 'earmuffs')).toBe(false);
   });
-  it('puts active seasons in calendar order, then Sets, before the category tabs', () => {
-    expect(wardrobeModel.wardrobeTabs(['christmas', 'winter', 'christmas']).slice(0, 5)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter', 'sets', 'color']);
+  it('puts active seasons in calendar order, then Sets, Ball and the Wobble categories', () => {
+    expect(wardrobeModel.wardrobeTabs(['christmas', 'winter', 'christmas']).slice(0, 6)).toEqual(['featured', 'seasonal:christmas', 'seasonal:winter', 'sets', 'ball', 'color']);
   });
   it('includes incomplete sets with the canonical missing-part price', () => {
     const sets = wardrobeSets(profile(), COSMETIC_SETS);
@@ -274,5 +274,38 @@ describe('season tab sets (#2491)', () => {
       const hidden = new Set<Rarity>();
       expect(wardrobeModel.tilesFor(seasonTab(season), { ...p, seasons: [season] }, labels, hidden).length, season).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('wardrobe two levels (#2608)', () => {
+  const { groupOf, wardrobeLevels, wardrobeTabs } = wardrobeModel;
+  it('maps every tab to one level-1 entry', () => {
+    expect((([FEATURED_TAB, 'seasonal:winter', SETS_TAB, 'ball', 'color', 'hair', 'body']) as const).map(tab => groupOf(tab))).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble', 'wobble', 'wobble']);
+  });
+  it('level 1 is New, Seasons, Sets, Ball, Wobble; Seasons only while one runs', () => {
+    expect(wardrobeLevels(wardrobeTabs(['winter']), 'color').first).toEqual(['featured', 'seasons', 'sets', 'ball', 'wobble']);
+    expect(wardrobeLevels(wardrobeTabs([]), 'color').first).toEqual(['featured', 'sets', 'ball', 'wobble']);
+  });
+  it('Wobble opens a second row with every other category, Ball and the rest of level 1 have none', () => {
+    const tabs = wardrobeTabs(['winter']);
+    expect(wardrobeLevels(tabs, 'hair').second).toEqual(tabs.filter(t => groupOf(t) === 'wobble'));
+    expect(wardrobeLevels(tabs, 'hair').second).toEqual(expect.arrayContaining(['color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']));
+    expect(wardrobeLevels(tabs, 'hair').second).not.toContain('ball');
+    for (const tab of [FEATURED_TAB, SETS_TAB, 'ball'] as const) expect(wardrobeLevels(tabs, tab).second).toEqual([]);
+  });
+  it('one season opens directly, two seasons put the choice on the second row', () => {
+    expect(wardrobeLevels(wardrobeTabs(['winter']), 'seasonal:winter').second).toEqual([]);
+    expect(wardrobeLevels(wardrobeTabs(['christmas', 'winter']), 'seasonal:winter').second).toEqual(['seasonal:christmas', 'seasonal:winter']);
+  });
+  it('picks the tab a level-1 entry opens: the remembered one while it exists, else its first', () => {
+    const tabs = wardrobeTabs(['christmas', 'winter']);
+    const { tabOfGroup } = wardrobeModel;
+    expect(tabOfGroup(tabs, 'wobble')).toBe('color');
+    expect(tabOfGroup(tabs, 'wobble', 'neck')).toBe('neck');
+    expect(tabOfGroup(tabs, 'wobble', 'seasonal:winter')).toBe('color');
+    expect(tabOfGroup(tabs, 'seasons')).toBe('seasonal:christmas');
+    expect(tabOfGroup(tabs, 'seasons', 'seasonal:winter')).toBe('seasonal:winter');
+    expect(tabOfGroup(wardrobeTabs([]), 'seasons')).toBeUndefined();
+    expect(tabOfGroup(tabs, 'featured')).toBe(FEATURED_TAB);
   });
 });

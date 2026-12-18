@@ -37,9 +37,11 @@ for (const state of ['new-first', 'owned', 'locked', 'preview', 'bought', 'worn'
   });
 }
 
-test('wardrobe keeps one scrolling tab row on desktop', async ({ page }) => {
+test('wardrobe keeps each of its two tab rows on one line on desktop', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openCase(page, 'wardrobe-sheet', { frame: true, query: 'verify=off' });
-  const rows = await page.locator('#inv-cats .chip').evaluateAll(chips => new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top))).size);
-  expect(rows).toBe(1);
+  for (const row of ['#inv-cats', '#inv-subcats']) {
+    const rows = await page.locator(`${row} .chip`).evaluateAll(chips => new Set(chips.map(chip => Math.round(chip.getBoundingClientRect().top))).size);
+    expect(rows, row).toBe(1);
+  }
 });

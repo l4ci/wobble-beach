@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { pickTab } from '../visual/wardrobe-tabs';
 
 // The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, ribbon, X, gold, the 180px grid.
 async function open(page: Page, width: number, height: number): Promise<void> {
@@ -59,7 +60,7 @@ test('the grid height does not change with the category', async ({ page }) => {
   await open(page, 390, 844);
   const heights = new Set<number>();
   for (const cat of ['head-top', 'color', 'ball', 'hair', 'body']) {
-    await page.locator(`#inv-cats [data-chip="${cat}"]`).click();
+    await pickTab(page, cat);
     heights.add(Math.round((await box(page, '#inv-grid')).h));
   }
   expect([...heights]).toHaveLength(1);
@@ -67,7 +68,7 @@ test('the grid height does not change with the category', async ({ page }) => {
 
 test('freckles use the canonical thumbnail in the wardrobe sheet', async ({ page }, info) => {
   await open(page, 390, 844);
-  await page.locator('#inv-cats [data-chip="eye-line"]').click();
+  await pickTab(page, 'eye-line');
   const thumb = page.locator('canvas[data-thumb="freckles"]');
   await expect(thumb).toBeVisible();
   expect(await thumb.evaluate(async element => {
@@ -208,13 +209,16 @@ test('320x568 in German (long labels): every footer state keeps its content heig
   }
 });
 
-test('keyboard order: categories, items, colours, then the buttons', async ({ page }) => {
+test('keyboard order: both tab rows, items, colours, then the buttons', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'owned-386x534');
-  const order = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#m-inventory :is(#inv-cats, #inv-grid, #inv-vbar, #inv-buybar) button')]
+  const order = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#m-inventory :is(#inv-cats, #inv-subcats, #inv-grid, #inv-vbar, #inv-buybar) button')]
     .filter(b => b.tabIndex >= 0 && b.getClientRects().length && getComputedStyle(b).visibility === 'visible')
-    .map(b => b.closest('#inv-cats, #inv-grid, #inv-vbar, #inv-buybar')!.id));
-  expect([...new Set(order)]).toEqual(['inv-cats', 'inv-grid', 'inv-vbar', 'inv-buybar']);
+    .map(b => b.closest('#inv-cats, #inv-subcats, #inv-grid, #inv-vbar, #inv-buybar')!.id));
+  // #2608: the second row, when it shows, sits between level 1 and the grid.
+  const seen = [...new Set(order)];
+  expect(seen.filter(id => id !== 'inv-subcats')).toEqual(['inv-cats', 'inv-grid', 'inv-vbar', 'inv-buybar']);
+  if (seen.includes('inv-subcats')) expect(seen.indexOf('inv-subcats')).toBe(1);
 });
 
 // AC-6: a real touch swipe through the browser's gesture handling (Chromium's touch input), so pan-y and pointercancel apply.
@@ -230,9 +234,14 @@ test.describe('category swipe', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.waitForTimeout(50);
     };
-    const current = () => page.locator('#inv-cats [aria-selected="true"]').getAttribute('data-chip');
-    const chips = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
-    await page.locator(`#inv-cats [data-chip="${chips[1]}"]`).click();
+    // The swipe walks the tabs in visual order: level 1, with Wobble replaced by its second row (#2608). The selected tab is the lowest row's.
+    const current = () => page.locator('#inv-subcats:not([hidden]) [aria-selected="true"], #inv-cats [aria-selected="true"]').last().getAttribute('data-chip');
+    const level1 = await page.locator('#inv-cats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    expect(level1, 'this case runs no season').not.toContain('seasons');
+    await pickTab(page, 'wobble');
+    const second = await page.locator('#inv-subcats [data-chip]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.chip!));
+    const chips = level1.flatMap(id => id === 'wobble' ? second : [id]);
+    await pickTab(page, chips[1]!);
     const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + Math.min(60, grid.h / 2);
     await swipe(x + 60, y, -120, 10);
     expect(await current(), 'left swipe: next category').toBe(chips[2]);
@@ -244,15 +253,15 @@ test.describe('category swipe', () => {
     expect(await current(), 'a diagonal under 2:1 keeps the category').toBe(chips[1]);
     await page.mouse.move(x + 60, y); await page.mouse.down(); await page.mouse.move(x - 60, y, { steps: 8 }); await page.mouse.up();
     expect(await current(), 'a mouse drag keeps the category').toBe(chips[1]);
-    await page.locator('#inv-cats [data-chip="head-top"]').click();
+    await pickTab(page, 'head-top');
     await page.locator('#inv-grid .inv-main[data-part="cap"]').click();
     const strip = await box(page, '#inv-vbar');
     await swipe(strip.x + strip.w - 10, strip.y + strip.h / 2, -Math.min(120, strip.w - 20), 0);
     expect(await current(), 'a swipe on the colour strip keeps the category').toBe('head-top');
-    await page.locator(`#inv-cats [data-chip="${chips[0]}"]`).click();
+    await pickTab(page, chips[0]!);
     await swipe(x - 60, y, 120, 0);
     expect(await current(), 'no wrap before the first category').toBe(chips[0]);
-    await page.locator(`#inv-cats [data-chip="${chips.at(-1)}"]`).click();
+    await pickTab(page, chips.at(-1)!);
     await swipe(x + 60, y, -120, 0);
     expect(await current(), 'no wrap after the last category').toBe(chips.at(-1));
   });
@@ -283,12 +292,12 @@ test('after a touch swipe the next keyboard activation of a tile is not swallowe
   await open(page, 386, 534);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
-  await page.locator('#inv-cats [data-chip="hair"]').click();
+  await pickTab(page, 'hair');
   const grid = await box(page, '#inv-grid'), x = grid.x + grid.w / 2, y = grid.y + 60;
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + 60, y }] });
   for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 60 - 15 * i, y }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(page.locator('#inv-cats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
+  await expect(page.locator('#inv-subcats [data-chip="head-top"][aria-selected="true"]')).toBeVisible();
   await page.waitForTimeout(600);
   const cap = page.locator('#inv-grid .inv-main[data-part="cap"]');
   await cap.focus();

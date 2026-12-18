@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
+import { pickTab } from '../visual/wardrobe-tabs';
 
 for (const [width, height] of [[1280, 800], [390, 844]] as const) {
   test(`2316 body Pebble borders and prices at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openCase(page, 'wardrobe-owned', { frame: true, query: 'state=owned&verify=off' });
-    await page.locator('#inv-cats [data-chip="body"]').click();
+    await pickTab(page, 'body');
     for (const id of ['overalls', 'swimring', 'stripedswimsuit', 'lifevest', 'apron', 'boardshorts', 'volleyballjersey']) {
       const button = page.locator(`.inv-main[data-part="${id}"]`);
       await expect(button.locator('..')).toHaveAttribute('data-rarity', 'pebble');

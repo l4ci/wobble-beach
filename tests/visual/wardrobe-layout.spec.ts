@@ -20,17 +20,24 @@ for (const locale of ['de-DE', 'en-US']) {
           const ribbon = box(document.querySelector('.cardwrap > .ptitle')!), card = box(document.querySelector('#cardwrap')!);
           const gold = box(document.querySelector('#m-inventory > .ov-head > .gold-chip')!), grid = box(document.querySelector('#inv-grid')!);
           const strip = document.querySelector('#inv-cats')!, edge = box(strip);
+          const sub = [...document.querySelectorAll('#inv-subcats .chip')];
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size, count: cats.length,
+            subRows: new Set(sub.map(c => Math.round(box(c).top))).size, subCount: sub.length, subBelow: sub.every(c => box(c).top >= edge.bottom - 0.5),
             catsScroll: strip.scrollWidth > strip.clientWidth, catsCut: cats.some(c => box(c).left < edge.left - 0.5 || box(c).right > edge.right + 0.5),
             ribbonTop: ribbon.top, ribbonBottom: ribbon.bottom, ribbonX: ribbon.left, ribbonRight: ribbon.right, cardLeft: card.left, cardRight: card.right, cardTop: card.top,
             goldTop: gold.top, goldLeft: gold.left, goldRight: gold.right, goldBottom: gold.bottom, gridHeight: grid.height,
             overflowX: document.querySelector('#m-inventory')!.scrollWidth > document.querySelector('#m-inventory')!.clientWidth };
         });
-        // #2296: showcase and category tabs share one scrolling row at every viewport.
+        // #2608: level 1 is one row that needs no scrolling at any viewport; Wobble's categories are one row below it, which may scroll.
         expect(layout.rows).toBe(1);
+        expect(layout.catsScroll, 'level 1 does not scroll').toBe(false);
+        expect(layout.catsCut, 'no level 1 chip is cut').toBe(false);
+        expect(layout.subRows).toBe(1);
+        expect(layout.subBelow).toBe(true);
         // The ribbon on the panel edge, the gold small beside it.
-        // New, winter and Sets precede all nine item categories.
-        expect(layout.count).toBe(12);
+        // Level 1: New, Seasons (winter runs), Sets, Ball and Wobble; the second row holds the eight Wobble categories.
+        expect(layout.count).toBe(5);
+        expect(layout.subCount).toBe(8);
         await expect(page.locator('#inv-cats [data-chip="sets"]')).toHaveCount(1);
         await expect(page.locator('#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.ribbonTop).toBeGreaterThanOrEqual(0);
@@ -54,11 +61,11 @@ for (const locale of ['de-DE', 'en-US']) {
         await page.click('#inv-back');
         await expect(page.locator('#m-playbig')).toBeVisible();
         await page.click('#m-inv1');
-        const active = await page.locator('#inv-cats .chip.on').evaluate(e => {
+        const active = await page.locator('#inv-cats .chip.on, #inv-subcats .chip.on').evaluateAll(chips => chips.map(e => {
           const a = e.getBoundingClientRect(), row = e.parentElement!.getBoundingClientRect();
           return a.left >= row.left && a.right <= row.right;
-        });
-        expect(active, 'reopening reveals the default category').toBe(true);
+        }));
+        expect(active, 'reopening reveals the selected tab of each row').toEqual([true, true]);
       });
     }
   });
