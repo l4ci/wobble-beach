@@ -9,7 +9,7 @@ import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
 import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { careerAdvance } from './career';
-import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
+import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordGiveUpSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
 
 /**
  * One finished game for one profile, by how it ended. The kinds differ as follows (each difference is named in `settleGame`):
@@ -17,12 +17,15 @@ import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordOnli
  * - game: played to the end; stats, reward and streak; toasts name the profile in 2p.
  * - afk: peer-agreed scored AFK end; partial stats, reward, streak and the outcome receipt; toasts never name the profile.
  * - departure: current-score online win, or an unrewarded local loss; observed stats, streak and receipt.
+ * - giveup: a local give-up (#2410): `giver` is the side that gave up (null: two players on one device, no winner); `counted` false
+ *   (two players, tournament) changes no statistics; pays `base` (the partial reward, or the tournament winner's win reward), never a first win or career step.
  * - forfeit: agreed forfeit; games/wins/losses and the reward streak (advanced for the winner, broken for the loser); no reward; toasts never name the profile.
  */
 export type Outcome =
   | { kind: 'game'; name: string; side: 0 | 1; result: Omit<MatchResult, 'hour'>; base: Award; full: boolean }
   | { kind: 'afk' | 'departure'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string; full: boolean }
-  | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full: boolean };
+  | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1; full: boolean }
+  | { kind: 'giveup'; name: string; side: 0 | 1; giver: 0 | 1 | null; result: Omit<MatchResult, 'hour'>; base: Award; full: boolean; counted: boolean };
 
 export interface Settlement {
   /** The match reward after streak and weekend boosts; null when the outcome pays none. */
@@ -40,14 +43,17 @@ export function raritiesOpened(fromLevel: number, toLevel: number): Rarity[] {
   return (Object.keys(RARITY_LEVEL) as Rarity[]).filter(rarity => fromLevel < RARITY_LEVEL[rarity] && toLevel >= RARITY_LEVEL[rarity]);
 }
 
-/** Whether a toast names the profile: only in a 2p game, where two profiles share the screen. AFK ends never do. */
-const toastNamesProfile = (o: Outcome): boolean => o.kind === 'game' && o.result.mode === '2p';
+/** Whether a toast names the profile: a 2p game, where two profiles share the screen, and a local give-up (#2410) in 2p or a tournament. AFK ends never do. */
+const toastNamesProfile = (o: Outcome): boolean => (o.kind === 'game' && o.result.mode === '2p') || (o.kind === 'giveup' && (o.result.mode === '2p' || o.result.mode === 'tournament'));
 
 /** The gold factor shown on the card: only a local bot game scales by difficulty; AFK ends are online-only, so 1. */
-const goldFactorOf = (o: Outcome): number => o.kind === 'game' && o.result.mode === 'bot' ? (BOT_FACTOR[o.result.level] ?? 1) : 1;
+const goldFactorOf = (o: Outcome): number => (o.kind === 'game' || o.kind === 'giveup') && o.result.mode === 'bot' ? (BOT_FACTOR[o.result.level] ?? 1) : 1;
 
 /** Online AFK and forfeit ends are always online matches; a game carries its own mode. */
-const modeOf = (o: Outcome): GameMode => o.kind === 'game' ? o.result.mode : 'online';
+const modeOf = (o: Outcome): GameMode => o.kind === 'game' || o.kind === 'giveup' ? o.result.mode : 'online';
+
+/** The side that wins a match; null for a give-up without a giver (two players on one device: nobody wins). */
+const winnerOf = (o: Outcome): 0 | 1 | null => o.kind === 'game' ? o.result.winner : o.kind === 'giveup' ? (o.giver === null ? null : o.giver === 0 ? 1 : 0) : o.winner;
 
 const streakFields = (b: StreakAward | null) => b
   ? { streakCount: b.count, streakTenths: b.tenths, ...(b.extraXp || b.extraGold ? { streakExtraXp: b.extraXp, streakExtraGold: b.extraGold } : {}) }
@@ -99,13 +105,13 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  */
 export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean }): Settlement {
   const mode = modeOf(o), streaming = streakEligible(mode, o.full);
-  const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
+  const winner = winnerOf(o), won = winner === o.side;
 
   const { result, unlocks } = mutateWithUnlocks(
     { stats: () => st, owned: () => ownedCounts(ctx.inventory), name: o.name, withName: toastNamesProfile(o) },
     () => {
       if (o.kind === 'forfeit') {
-        recordForfeitSide(st, o.side, winner);
+        recordForfeitSide(st, o.side, o.winner);
         if (won) recordOnlineWin(st);
         // A forfeit pays no reward, but the winner's streak advances and the loser's breaks, as for a played online game.
         if (streaming) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, won));
@@ -115,7 +121,8 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       if (ctx.unpaid) return { award: null, view: null };
       const xpBefore = st.xp;
       if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
-      else recordAfkSide(st, o.side, { winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
+      else if (o.kind === 'giveup') { if (o.counted) recordGiveUpSide(st, o.side, o.result); }
+      else recordAfkSide(st, o.side, { winner: o.winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });
       if (mode === 'online' && won) recordOnlineWin(st);
       if (o.kind === 'game' && o.result.houseRules && won) bumpSecret(st, 'houserules');
 
@@ -131,7 +138,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const careerGold = o.kind === 'game' && mode === 'bot' && ctx.career && ctx.careerProgress !== false ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);
       if (streaming) setRewardStreak(st, next);
-      if (o.kind !== 'game') addAfkReceipt(st, o.receiptId);
+      if (o.kind === 'afk' || o.kind === 'departure') addAfkReceipt(st, o.receiptId);
       const view: GameAwardView = {
         name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
         ...(levelGold ? { levelGold } : {}),
@@ -146,6 +153,9 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   );
   return { ...result, unlocks, raritiesOpened: result.view ? raritiesOpened(levelFor(result.view.xpBefore), levelFor(result.view.xpAfter)) : [] };
 }
+
+/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up counts nothing (#2410), on the client and on the server. */
+export const pointPlayed = (m: { score: readonly number[]; sets: readonly number[]; setScores: readonly unknown[] }): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
 
 /**
  * Whether an early end was read during a set break: the running score is already the last finished set's. Read from the score,

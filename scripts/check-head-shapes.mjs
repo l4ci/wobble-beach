@@ -17,9 +17,9 @@ try {
     const { blobGeometry } = await import('/src/render/skins/geometry.ts');
     const { SHEET_STATES, renderSheet } = await import('/src/render/skins/sheet.ts');
     const { ITEMS } = await import('/src/data/items.ts');
-    const rasters = {}, counts = [];
+    const rasters = {}, counts = [], silhouettes = new Map();
     const check = (ok, message) => { if (!ok) throw new Error(message); };
-    for (const id of baseline ? ['plain', 'bumps'] : ['plain', 'bumps', 'spiky']) {
+    for (const id of baseline ? ['plain', 'bumps'] : Object.keys(HEAD_SHAPES)) {
       check(!!HEAD_SHAPES[id], `missing head shape ${id}`);
       for (const state of SHEET_STATES) for (const idx of [0, 1]) {
         const g = blobGeometry({ ...state, wobT: 0 }, idx, 0);
@@ -27,7 +27,12 @@ try {
         const ctx = cv.getContext('2d', { willReadFrequently: true });
         ctx.translate(120, 250); ctx.scale(2 * g.sx * g.shr, 2 * g.sy * g.shr);
         buildBodyPath(ctx, g, HEAD_SHAPES[id]); ctx.fill();
-        rasters[`${id}/${state.label}/${idx}`] = cv.toDataURL();
+        const view = `${state.label}/${idx}`, pixelsUrl = cv.toDataURL();
+        if (!silhouettes.has(view)) silhouettes.set(view, new Set());
+        const seenShapes = silhouettes.get(view);
+        check(!seenShapes.has(pixelsUrl), `duplicate silhouette ${id}/${view}`);
+        seenShapes.add(pixelsUrl);
+        if (id === 'plain' || id === 'bumps') rasters[`${id}/${view}`] = pixelsUrl;
         if (id === 'plain') continue;
         // Flood-fill both the body and the background: one solid component, no enclosed holes.
         const pixels = ctx.getImageData(0, 0, cv.width, cv.height).data;
@@ -44,8 +49,10 @@ try {
             }
             components.push(queue.length);
           }
-          check(components.length === 1, `disconnected silhouette/holes ${state.label}/${idx}: ${components}`);
+          check(components.length === 1, `disconnected silhouette/holes ${id}/${state.label}/${idx}: ${components}`);
         }
+        // Only the two radial crowns have a fixed number of peaks. The wave can curl back on itself.
+        if (id !== 'bumps' && id !== 'spiky') continue;
         // Probe the real path along upper radial rays; each ray has exactly one exit.
         const radii = [];
         for (let n = 0; n <= 1600; n++) {
@@ -124,7 +131,7 @@ try {
     }
     return { rasters, counts, combinations, partPng };
   }, { baseline: process.argv.includes('--write-baseline'), sheet: process.argv.includes('--sheet') });
-  const hashes = Object.fromEntries(Object.entries(result.rasters).filter(([key]) => !key.startsWith('spiky/')).map(([key, png]) => [key, createHash('sha256').update(png).digest('hex')]));
+  const hashes = Object.fromEntries(Object.entries(result.rasters).map(([key, png]) => [key, createHash('sha256').update(png).digest('hex')]));
   const fixture = new URL('../tests/fixtures/head-shape-pixels.json', import.meta.url);
   if (process.argv.includes('--write-baseline')) writeFileSync(fixture, JSON.stringify(hashes, null, 2) + '\n');
   else assert.deepEqual(hashes, JSON.parse(readFileSync(fixture, 'utf8')), 'plain/bumps pixels changed');

@@ -190,4 +190,6 @@ export const deData = {
   'color.Zombie': "Zombie",
   'color.Lebkuchen': "Lebkuchen",
   'color.Raureif': "Raureif",
+  'color.Brandung': 'Brandung',
+  'color.Koi': 'Koiteich',
 } as const satisfies Record<string, Msg>;

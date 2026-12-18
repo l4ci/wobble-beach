@@ -68,6 +68,12 @@ describe('OnlineMatch', () => {
     expect(m.view().cosmetics.map(c => c.name)).toEqual(['Hanna', 'Gus']);
   });
 
+  it('an online start drops the give-up of the local match before it, so the online end board reads none (#2410)', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) });
+    app.session.giveUp = { giver: 0 };
+    onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b', now: () => 0, present: () => true, peerGone: () => false });
+    expect(app.session.giveUp).toBeNull();
+  });
   it('shows the host\'s sky while the match runs and gives the local sky back at every end', () => {
     const sky = { ...HS, daytime: 'dusk' as const, seasons: ['winter' as const] };
     const start = () => {

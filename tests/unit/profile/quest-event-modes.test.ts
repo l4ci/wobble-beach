@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_SWITCH_MS, eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
+import { EVENT_PRESETS_V3, EVENT_SWITCH_MS, eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
 import type { QuestActivation, QuestInstance, QuestMatchResult, QuestState } from '../../../src/config/quests';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
@@ -123,6 +123,35 @@ describe('a week drawn by an outdated tab with the old schedule\'s mode (#2441)'
     const extra = staled(pid);
     (w15(extra)!.params as Record<string, unknown>).more = 1;
     expect(parseQuestState(clone(extra))).toBeNull();
+  });
+
+  // #2643: an event id this build does not know can come from a newer build (a mode added later) that an older tab, a cached
+  // build or a rolled-back server reads. It is a stale week, not a broken save: the week is dropped and redrawn, nothing else is lost.
+  it.each(['nonsense', 'Mini', '__proto__', 'moon-wall ', 'a-mode-of-a-later-build'])('repairs the unknown event id %j like a stale week', id => {
+    const pid = profileAt(NOW), saved = staled(pid);
+    w15(saved)!.params.eventId = id;
+    const read = parseQuestState(clone(saved))!;
+    expect(read).not.toBeNull();
+    expect(read.weekly).toEqual({ ...saved.weekly, quests: [] });
+    expect(read.daily).toEqual(saved.daily);
+    expect([read.zone, read.settlementSequence]).toEqual([saved.zone, saved.settlementSequence]);
+    // A claimed quest in that week is never discarded: the week reads as it is.
+    const claimed = staled(pid), q = w15(claimed)!;
+    Object.assign(q, { progress: q.target, receipt: `quest:${q.id}` });
+    q.params.eventId = id;
+    expect(parseQuestState(clone(claimed))).toEqual(claimed);
+  });
+
+  it.each([[''], [5], [null], [['mini']], ['x'.repeat(257)]])('still rejects the malformed event id %j', id => {
+    const bad = staled(profileAt(NOW));
+    (w15(bad)!.params as Record<string, unknown>).eventId = id;
+    expect(parseQuestState(clone(bad))).toBeNull();
+  });
+
+  it.each(EVENT_PRESETS_V3.map(p => p.eventId).filter(id => id !== canonical))('reads the real mode %s as a stale week, not a broken save', id => {
+    const pid = profileAt(NOW), saved = staled(pid);
+    w15(saved)!.params.eventId = id;
+    expect(parseQuestState(clone(saved))!.weekly).toEqual({ ...saved.weekly, quests: [] });
   });
 });
 

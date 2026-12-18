@@ -121,11 +121,19 @@ const ANIMALS: Readonly<Record<string, readonly [string, string]>> = {
   lion: ['lionmane', 'lionbody'],
 };
 
-it('ships the confirmed sets of #1686 and #1742, then the beach sets Shark (#1729), Seagull (#1733), Sandcastle (#1732) and Ice cream seller (#1730), then the animals (#1727), after Santa and Elf', () => {
+const COLLECTION: Record<string, string[]> = {
+  rallyclub: ['rallyband', 'sashjersey'],
+  moonjelly: ['jellyhood', 'jellyskirt'],
+  referee: ['signalwhistle', 'refereeshirt'],
+  sunsetdj: ['headphones', 'equaliser'],
+  harbourkeeper: ['lighthouse', 'raincoat'],
+};
+
+it('preserves the established sets and appends the five wardrobe additions', () => {
   const order = Object.keys(CONFIRMED);
   order.splice(order.indexOf('tourist') + 1, 0, 'surfer'); // #1728: the Surfer beach set follows the #1742 sets
-  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS)]);
-  for (const [id, items] of Object.entries(CONFIRMED)) expect(wearables(id), id).toEqual(items);
+  expect(COSMETIC_SETS.map(s => s.id)).toEqual(['santa', 'elf', ...order, 'shark', 'seagull', 'sandcastle', 'icecream', ...Object.keys(ANIMALS), ...Object.keys(COLLECTION)]);
+  for (const [id, items] of Object.entries({ ...CONFIRMED, ...COLLECTION })) expect(wearables(id), id).toEqual(items);
 });
 
 it('an item, in any colour, belongs to one set only (ruling 1)', () => {

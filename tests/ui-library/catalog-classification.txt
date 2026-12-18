@@ -183,6 +183,7 @@ panel-transition composition
 pause-actions composition
 pause-online composition
 pause-overview composition
+pause-who composition
 pie-chart per-state-atom
 player composition
 player-friends composition

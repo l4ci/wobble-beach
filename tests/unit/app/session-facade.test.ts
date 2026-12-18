@@ -5,12 +5,14 @@ import { seededRng } from '../../../src/sim/rng';
 import { createSessionFacade, type SessionOps } from '../../../src/app/session-facade';
 import { late } from '../../../src/app/late';
 
+let leaves = false;
 function setup(withTracker = false, beforeNewMatch?: () => boolean) {
+  leaves = false;
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const log: string[] = [];
   const op = (name: string, result?: unknown) => vi.fn(() => { log.push(name); return result; });
   const game = { newGame: op('newGame', true), pauseGame: op('pauseGame'), resumeGame: op('resumeGame'), startOrRestart: op('startOrRestart'), startMatch: op('startMatch'),
-    toMainMenu: op('toMainMenu'), showTournament: op('showTournament') } as unknown as SessionOps;
+    toMainMenu: op('toMainMenu'), showTournament: op('showTournament'), giveUp: op('giveUp', true), giveUpLeaves: vi.fn(() => { log.push('giveUpLeaves'); return leaves; }) } as unknown as SessionOps;
   const changed = vi.fn((replace?: boolean) => { log.push(`changed(${replace})`); });
   const deps = {} as never;
   const started = vi.fn();
@@ -81,6 +83,19 @@ describe('session facade', () => {
     f.facade.toMainMenu(); f.facade.leaveTournament();
     expect(f.log).toEqual(['reroll', 'toMainMenu', 'refreshBlob', 'toMainMenu']);
     expect(f.changed).not.toHaveBeenCalled();
+  });
+  it('2410 a give-up before the first point takes the leave path of today and settles nothing', () => {
+    const f = setup();
+    leaves = true;
+    f.facade.giveUp(1);
+    expect(f.log).toEqual(['giveUpLeaves', 'reroll', 'toMainMenu', 'refreshBlob']);
+    expect(f.game.giveUp).not.toHaveBeenCalled();
+  });
+  it('2410 a give-up after a played point goes to the game', () => {
+    const f = setup();
+    f.facade.giveUp(1);
+    expect(f.log).toEqual(['giveUpLeaves', 'giveUp', 'changed(true)']);
+    expect(f.game.giveUp).toHaveBeenCalledWith(f.app, f.deps, 1);
   });
   it('draws the next Random pick before the bracket shows, then notifies navigation once', () => {
     const f = setup();

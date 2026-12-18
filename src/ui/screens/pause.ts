@@ -13,7 +13,7 @@ import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
-import { insertScreen, type ScreenHandle } from './types';
+import { insertScreen, type PreparedScreenHandle } from './types';
 
 const HTML = boardHtml({
   id: 'm-pause', titleKey: 'menu.pause.title', size: 'narrow',
@@ -22,11 +22,19 @@ const HTML = boardHtml({
   body: `<div class="pause-board">
         <p id="p-pads" class="pause-pads" role="status" hidden></p>
         <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
-        <div class="pause-list">
+        <div class="pause-list" id="p-list">
           <button class="btn" id="p-settings" type="button" data-i18n="menu.pause.settings"></button>
           <button class="btn" id="p-stats" type="button" data-i18n="menu.pause.stats"></button>
           <button class="btn" id="p-quests" type="button" data-i18n="quests.title"></button>
         </div>
+        <section id="p-who" class="pause-who" role="group" aria-labelledby="p-who-title" hidden>
+          <h2 id="p-who-title" data-i18n="menu.pause.whoGivesUp"></h2>
+          <div class="pause-list">
+            <button class="btn" id="p-who-0" type="button"></button>
+            <button class="btn" id="p-who-1" type="button"></button>
+            <button class="btn" id="p-who-back" type="button" data-i18n="screens.common.back"></button>
+          </div>
+        </section>
       </div>`,
   foot: `<div class="left"><button id="p-main" class="danger" type="button"></button></div>
         <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
@@ -36,6 +44,11 @@ const HTML = boardHtml({
 export function pauseMainLabel(phase: string, mode: GameMode): string {
   if (mode === 'bots') return t('menu.pause.endGame');
   return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');
+}
+
+/** Whether the footer button gives up the match (#2410): a local match with people in it that is not over; spectators and the result leave. */
+export function givesUp(phase: string, mode: GameMode): boolean {
+  return mode !== 'bots' && mode !== 'online' && phase !== 'over';
 }
 
 export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
@@ -60,34 +73,52 @@ export function padLossHtml(lost: readonly [PadLossState | null, PadLossState | 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PausePorts {
   padClaim: Pick<PadClaimPort, 'lost'>;
-  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
+  actions: Pick<UiActions, 'online' | 'resumeGame' | 'giveUp' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
   query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
 /** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
-export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
+export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
+  // A tournament asks which of its two players gives up (#2410); the question closes with the pause.
+  let asking = false;
+  const ask = (on: boolean, focus?: 'who' | 'main'): void => {
+    asking = on;
+    $('p-who').hidden = !on; $('p-main').hidden = on;
+    $('p-list').hidden = on;
+    if (focus === 'who') $('p-who-0').focus(); else if (focus === 'main') $('p-main').focus();
+  };
+  const resume = (): void => { ask(false); ctx.actions.resumeGame(); };
   $('p-quests').addEventListener('click', () => { ctx.actions.showQuests('pause', $('p-quests')); });
-  $('p-resume').addEventListener('click', ctx.actions.resumeGame);
+  $('p-resume').addEventListener('click', resume);
   // The X is the registered back button (Escape and pad B click it, #1204); like every back button it owns its action.
-  $('p-close').addEventListener('click', ctx.actions.resumeGame);
+  // While the question is open it steps back to the list, as Back does; otherwise it resumes the match.
+  $('p-close').addEventListener('click', () => { if (asking) ask(false, 'main'); else resume(); });
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
+    const { mode } = ctx.session;
     // Online, giving up tells the other side (`leave`) before the link goes.
-    if (ctx.session.mode === 'online') ctx.actions.online.leave();
-    ctx.actions.toMainMenu();
+    if (mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); return; }
+    if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
+    if (mode === 'tournament') ask(true, 'who'); else ctx.actions.giveUp();
   });
+  for (const seat of [0, 1] as const) $(`p-who-${seat}`).addEventListener('click', () => { ask(false); ctx.actions.giveUp(seat); });
+  $('p-who-back').addEventListener('click', () => { ask(false, 'main'); });
   return {
     el, def: PAUSE_DEF,
+    // Every opening of the pause starts on the list: a resume that did not use the pause buttons (`startMatch`) leaves the question open.
+    prepare() { ask(false); },
     render() {
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-quests').hidden = !ctx.query.features.quests;
       $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
+      ctx.query.matchOverview.participants.forEach((p, seat) => { $(`p-who-${seat}`).textContent = p.name; });
+      $('p-who').hidden = !asking;
       const pads = padLossHtml(ctx.padClaim.lost());
       $('p-pads').innerHTML = pads; $('p-pads').hidden = pads === '';
     },

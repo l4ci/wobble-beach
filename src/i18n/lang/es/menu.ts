@@ -172,6 +172,7 @@ export const esMenu = {
   'menu.pause.settings': 'Ajustes',
   'menu.pause.stats': 'Estadísticas y logros',
   'menu.pause.giveUp': 'Rendirse',
+  'menu.pause.whoGivesUp': '¿Quién se rinde?',
   'menu.pause.endGame': 'Terminar partido',
   'menu.pause.leave': 'Salir',
   'menu.ctrl.holdLeftTitle': 'Mantén el botón izquierdo',

@@ -29,7 +29,7 @@ const persistence = createPersistence({ app, repo, deviceRepo: repo });
 const deps = (server?: ServerEconomy) => ({
   host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
   persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
-  quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), quests: { claim: vi.fn(async () => 5) } },
+  quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), settleQuestGiveUp: vi.fn(), quests: { claim: vi.fn(async () => 5) } },
   ui,
   economy: economyPortOf({ S, persistence, server }),
 });

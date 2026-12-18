@@ -29,11 +29,19 @@ const boards = (s: QuestState | null | undefined) => s && { daily: s.daily, week
 
 type Step =
   | { kind: 'visit'; at: number }
-  | { kind: 'match'; at: number; settleAt: number; mode: MatchTicketMode; custom?: typeof CUSTOM_OFF; level?: number; won: boolean; ending?: 'afk' };
+  | { kind: 'match'; at: number; settleAt: number; mode: MatchTicketMode; custom?: typeof CUSTOM_OFF; level?: number; won: boolean; ending?: 'afk'; giveUp?: GiveUpAt };
+/** Where a local give-up (#2410) stops the match: in the running set or in a set break. Before the first point nothing is given up. */
+type GiveUpAt = 'mid' | 'break';
 
 const result = (id: string, mode: MatchTicketMode, won: boolean, ending?: 'afk'): VerifiedResult => ({
   ticketId: id, mode, version: V, winner: won ? 0 : 1, score: won ? [15, 9] : [9, 15], sets: won ? [1, 0] : [0, 1], setScores: [won ? [15, 9] : [9, 15]],
   smashes: [4, 2], touches: [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ...(ending ? { ending } : {}),
+});
+const GIVE_UP_STATE: Record<GiveUpAt, Pick<VerifiedResult, 'score' | 'sets' | 'setScores'>> = {
+  mid: { score: [6, 9], sets: [1, 0], setScores: [[15, 11]] }, break: { score: [15, 11], sets: [1, 0], setScores: [[15, 11]] }
+};
+const giveUpResult = (id: string, mode: MatchTicketMode, at: GiveUpAt): VerifiedResult => ({
+  ticketId: id, mode, version: V, winner: 1, ...GIVE_UP_STATE[at], smashes: [4, 2], touches: [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ending: 'giveup', giver: 0,
 });
 const seatEnd = (): SeatEnd => {
   const lk = (n: number) => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b; };
@@ -82,6 +90,13 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
     now = s.settleAt;
     // The client settles quests only on a played game over; an AFK end leaves the match unsettled.
     if (s.ending === 'afk') { svc.abandon(); continue; }
+    if (s.giveUp) {
+      // The client's own quest result of a give-up (`questGiveUpResult`): the running set is 0-0 during a set break.
+      const g = giveUpResult('x', s.mode, s.giveUp), open: [number, number] = s.giveUp === 'break' ? [0, 0] : [g.score[0], g.score[1]];
+      await svc.settle({ endKind: 'giveup', winner: 1, setScores: g.setScores, open, touches: g.touches!, smashes: g.smashes });
+      await claimAll();
+      continue;
+    }
     const r = result('x', s.mode, s.won);
     await svc.settle({ endKind: 'normal', winner: r.winner, setScores: r.setScores, touches: r.touches!, smashes: r.smashes });
     await claimAll();
@@ -106,7 +121,7 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
     if (s.kind === 'visit') { expect(await f.store.quests.visit(f.proof, f.device, pid, s.at)).toBe('ok'); await claimAll(s.at); continue; }
     const id = `t${n++}`, custom = s.custom ?? CUSTOM_OFF;
     await m.issue(f.proof, f.device, { id, profileId: pid, declared, mode: s.mode, rules: { mode: s.mode, custom, turbo: false, setsMode: 1, level: s.level ?? 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: s.at, expiresAt: s.at + MATCH_TICKET_TTL_MS, ranked: false }, 20);
-    const outcome: Outcome = { ok: true, result: result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
+    const outcome: Outcome = { ok: true, result: s.giveUp ? giveUpResult(id, s.mode, s.giveUp) : result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
     const commit = (proof: typeof f.proof, dev: string) => m.commit(proof, dev, id, { digest: Buffer.alloc(32, 1), now: s.settleAt, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
     if (s.mode === 'online') {
       await m.join(opponent, device, id, { now: s.at, clock: () => s.at, version: V, serverVersion: V, profileId: null, declared });
@@ -140,6 +155,27 @@ describe('server quests: parity over Custom matches with any rule values (#2587)
       counted += points(quests).reduce((n, q) => n + q.progress, 0);
     }
     // The matrix is not vacuous: some profile holds a points quest and the client counted its points in non-mild Custom matches.
+    expect(counted).toBeGreaterThan(0);
+  });
+});
+
+/** #2410: give-ups of bot matches settle the points, sets, touches and smashes only; no play, win or colour goal moves. */
+const GIVE_UPS: Step[] = (['mid', 'break', 'mid', 'mid', 'break', 'mid'] as const).map((giveUp, n) =>
+  ({ kind: 'match', at: MONDAY + (10 + n) * H, settleAt: MONDAY + (10 + n) * H + 300_000, mode: 'bot', level: n % 3, won: false, giveUp }) as Step);
+
+describe('server quests: parity with the client over local give-ups (#2410)', () => {
+  it('credits a give-up as the client does, with the running set read as 0-0 during a set break', async () => {
+    let counted = 0;
+    for (const pid of ['p-alpha', 'p-beta', 'p-gamma', 'p-delta', 'p-eps', 'p-zeta', 'p-eta', 'p-theta']) {
+      const c = await client(pid, [], GIVE_UPS);
+      const quests = c.stats.quests as QuestState;
+      const s = await server(pid, [], GIVE_UPS, quests);
+      expect(boards(s.state), pid).toEqual(boards(quests));
+      expect(s.receipts, pid).toEqual(c.paid);
+      expect(s.gold, pid).toBe(c.stats.gold);
+      counted += [...(quests.daily.quests), ...(quests.weekly.quests)].reduce((n, q) => n + q.progress, 0);
+    }
+    // Not vacuous: some profile holds a quest the give-ups moved.
     expect(counted).toBeGreaterThan(0);
   });
 });

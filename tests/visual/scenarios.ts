@@ -1388,7 +1388,7 @@ export const SCENARIOS: Scenario[] = [
     run: async page => {
       await click(page, '#m-gold');
       await settleMenuScene(page);
-      await click(page, '.inv-main[data-part="sellerhat"]');
+      await click(page, '.inv-main[data-part="rallyband"]');
       await tick(page, 2);
     },
   })),

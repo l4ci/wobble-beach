@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, startResimulation, type CanonicalOutcome } from '@wobble/shared/match';
-import type { MatchSubmission, MatchVerdict, VerifiedResult } from '@wobble/shared';
+import { isMatchSubmission, type MatchSubmission, type MatchVerdict, type VerifiedResult } from '@wobble/shared';
 import { issuedRow, type CommitInput, type CommitResult, type MatchStore, type Outcome, type StoredTicket } from '../src/match-store';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import { matchDigest } from '../src/match-digest';
@@ -45,6 +45,74 @@ function rig(options: { steps?: CommitResult[]; outcome?: CanonicalOutcome; tick
     { proof, device: 'device', id: 'ticket', submission: options.body ?? submission, receipt: 'receipt', arrivedAt: options.at ?? 1_000_000 }, () => 1_000_001);
   return { run, inputs, calls, budgets, digest, read, change };
 }
+
+/** The log of a local match that stops before a game over: the re-simulation finds no finish at the last frame. */
+const stopped: CanonicalOutcome = { ...finished, finish: null };
+const stoppedBody = (giveUp?: MatchSubmission['giveUp']): MatchSubmission => ({ ...submission, checksum: finished.checksum >>> 0, ...(giveUp ? { giveUp } : {}) });
+const outcomeOf = async (mode: StoredTicket['mode'], giveUp: MatchSubmission['giveUp'] | undefined, outcome: CanonicalOutcome = stopped): Promise<Outcome | null | undefined> => {
+  const r = rig({ outcome, ticket: row(mode), body: stoppedBody(giveUp) });
+  await r.run();
+  return r.inputs[2]?.outcome;
+};
+
+/** The stopped state with the score as given: a give-up is settled only once a point was played (maintainer decision on #2410). */
+const stoppedAt = (score: [number, number], sets: [number, number] = [0, 0], setScores: [number, number][] = []): CanonicalOutcome =>
+  ({ ...stopped, state: { ...stopped.state, score, sets, setScores } });
+
+describe('a local give-up before the first point (#2410)', () => {
+  it.each(['bot', 'tournament', '2p'] as const)('refuses a %s log with no point played as no-finish, as an abandoned log is refused: nothing to settle', async mode => {
+    const seat = mode === 'bot' ? 0 : mode === '2p' ? null : 1;
+    expect(await outcomeOf(mode, { seat }, stoppedAt([0, 0]))).toMatchObject({ ok: false, reason: 'no-finish' });
+  });
+  it.each([
+    ['one point', [1, 0], [0, 0], []],
+    ['one point for the other side', [0, 1], [0, 0], []],
+    ['a finished set and 0:0 in the next', [0, 0], [1, 0], [[15, 11]]],
+  ] as const)('settles a bot give-up with %s', async (_label, score, sets, setScores) => {
+    const out = await outcomeOf('bot', { seat: 0 }, stoppedAt([score[0], score[1]], [sets[0], sets[1]], setScores.map(p => [p[0], p[1]] as [number, number])));
+    expect(out).toMatchObject({ ok: true, result: { ending: 'giveup', giver: 0 } });
+  });
+});
+
+describe('a local give-up (#2410)', () => {
+  it('settles an unfinished bot log with seat 0 as a give-up: the bot wins, the end state is the last frame', async () => {
+    const out = await outcomeOf('bot', { seat: 0 });
+    expect(out).toMatchObject({ ok: true, result: { ending: 'giveup', giver: 0, winner: 1, ticks: stopped.ticks, checksum: finished.checksum >>> 0, mode: 'bot' } });
+    expect(out && out.ok && out.result?.score).toEqual([stopped.state.score[0], stopped.state.score[1]]);
+  });
+  it('lets a tournament match end on either seat; the other seat wins', async () => {
+    expect(await outcomeOf('tournament', { seat: 1 })).toMatchObject({ ok: true, result: { ending: 'giveup', giver: 1, winner: 0 } });
+    expect(await outcomeOf('tournament', { seat: 0 })).toMatchObject({ ok: true, result: { ending: 'giveup', giver: 0, winner: 1 } });
+  });
+  it('settles two players on one device with no giver and no winner read (placeholder 0), with the idle sides', async () => {
+    expect(await outcomeOf('2p', { seat: null })).toMatchObject({ ok: true, result: { ending: 'giveup', giver: null, winner: 0 }, idle: expect.any(Array) });
+  });
+  it.each([
+    ['bot', { seat: 1 }], ['bot', { seat: null }], ['2p', { seat: 0 }], ['2p', { seat: 1 }], ['tournament', { seat: null }],
+  ] as const)('refuses the flag on a %s ticket with seat %j as no-finish', async (mode, giveUp) => {
+    expect(await outcomeOf(mode, giveUp)).toMatchObject({ ok: false, reason: 'no-finish' });
+  });
+  it('keeps an unfinished log without the flag as no-finish', async () => {
+    expect(await outcomeOf('bot', undefined)).toMatchObject({ ok: false, reason: 'no-finish' });
+  });
+  it('settles a finished log as finished even with the flag', async () => {
+    const r = rig({ ticket: row('bot'), body: { ...submission, giveUp: { seat: 0 } } });
+    await r.run();
+    const out = r.inputs[2]?.outcome;
+    expect(out).toMatchObject({ ok: true, result: { winner: finished.finish!.winner } });
+    expect(out && out.ok && out.result).not.toHaveProperty('ending');
+  });
+  it('still checks the length and the checksum of a give-up log', async () => {
+    const r = rig({ outcome: stopped, ticket: row('bot'), body: { ...stoppedBody({ seat: 0 }), checksum: (finished.checksum ^ 1) >>> 0 } });
+    await r.run();
+    expect(r.inputs[2]?.outcome).toMatchObject({ ok: false, reason: 'checksum' });
+  });
+  it('the wire guard takes the flag with a seat of 0, 1 or null and nothing else', () => {
+    for (const seat of [0, 1, null]) expect(isMatchSubmission({ ...submission, giveUp: { seat } })).toBe(true);
+    expect(isMatchSubmission(submission)).toBe(true);
+    for (const giveUp of [{ seat: 2 }, { seat: '0' }, {}, { seat: 0, extra: 1 }, null, 0]) expect(isMatchSubmission({ ...submission, giveUp })).toBe(false);
+  });
+});
 
 describe('submitLog', () => {
   it('orders all three commits around two verifier runs and shares one compute budget', async () => {

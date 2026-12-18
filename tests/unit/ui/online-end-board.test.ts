@@ -32,7 +32,7 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
   const nodes: Record<string, ReturnType<typeof node>> = {};
   const element = { hidden: true, classList: { toggle: vi.fn(), contains: () => false }, querySelectorAll: () => [], querySelector: (selector: string) => (nodes[selector] ??= node()) };
   stubDocument({ activeElement: null, addEventListener() {}, documentElement: { style: { setProperty: vi.fn(), removeProperty: vi.fn() } }, getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
-  const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] } };
+  const score = { sets, setScores: [[15, 11]], stats: { longest: 4, smashes: [1, 0], faults: [0, 2] }, result: { givenUp: false, giver: null, winner: (sets[1]! > sets[0]! ? 1 : 0) as 0 | 1 } };
   const ctx = fakePorts<OnlineEndPorts>({ session: { mode: 'online', lastAwards: [null, null] }, query: { features: { progression: false }, online, phase, matchScore: score, matchOverview: { maxSets: 3 } }, actions: { online: { rematch: vi.fn() } } });
   const screen = mountOnlineEnd(ctx);
   return { screen, title: () => nodes['.board > .ptitle > h1']?.textContent, node: (selector: string) => element.querySelector(selector) };

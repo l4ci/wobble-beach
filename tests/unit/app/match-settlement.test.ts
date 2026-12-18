@@ -40,7 +40,7 @@ function fixture(server?: ServerEconomy) {
   const booking = createSettlement({ session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy });
   const afterPlayed = vi.fn(), announceUnsaved = vi.fn();
   const settlement = createMatchSettlement({
-    session: S, repo, reportSave, settlement: booking, afterPlayed, forfeitFull: () => true,
+    session: S, repo, reportSave, settlement: booking, afterPlayed, givenUpSeats: () => [], afterGivenUp: vi.fn(), forfeitFull: () => true,
     // The played seats as profile-service builds them: this device's profile at its side.
     playedSeats: (winner, stats) => {
       const finished = { winner, state: S.match, stats }, played = { mode: S.mode, rules: ruleInputs(S), botLevel: 1 };

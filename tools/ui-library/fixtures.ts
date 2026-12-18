@@ -53,8 +53,8 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
   };
   const query: SessionQuery = {
     phase: paused ? 'paused' : 'menu', menuMode: paused ? 'pause' : 'start',
-    matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null },
-    matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } },
+    matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null, pointPlayed: true },
+    matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { givenUp: false, giver: null, winner: 0 } },
     get features() { return visibleFeatures(session); },
     tiltDenied: false, tiltReady: false, inputSelection: () => selection,
     twoHumans: () => paused, profileById: () => null, profileAt: () => null,
@@ -74,7 +74,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
-    toMainMenu: unsupported('toMainMenu'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
+    toMainMenu: unsupported('toMainMenu'), giveUp: unsupported('giveUp'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
     secret: unsupported('secret'), newGame: unsupported('newGame'), newRound: unsupported('newRound'),
     exitToMenu: unsupported('exitToMenu'), leaveTournament: unsupported('leaveTournament'), online: unavailable<UiActions['online']>('actions.online'),
   };

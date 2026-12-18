@@ -55,12 +55,18 @@ export interface Wired {
  * Each area returns its finished group. Only real back references to areas built later go through named slots.
  */
 export function wire(core: AppCore): Wired {
+  // Each slot is a real cycle: its group is built from the groups that already call it back (a callback's first use is later than its build).
+  /** Screens mount from the UI context, which needs account, routing and match first; those call the screens back. */
   const menuScreensSlot = late<MenuScreens>('menu screens');
   const profileScreensSlot = late<ProfileScreens>('profile screens');
   const matchScreensSlot = late<MatchScreens>('match screens');
+  /** The menu needs the mounted screens and routing; match, online, routing and the profile screens call it. */
   const menuSlot = late<MenuGroup>('menu');
+  /** Input needs menu and screens; match and online start from its frame and API. */
   const inputSlot = late<InputGroup>('input and frame');
+  /** Online needs the match group; the match group records an online result through it. */
   const onlineSlot = late<OnlineGroup>('online');
+  /** Navigation reads every group; online and the profile screens ask it to navigate. */
   const navigationCallbacksSlot = late<NavigationGroup>('navigation callbacks');
 
   const visits = buildVisits({ core });
@@ -70,7 +76,7 @@ export function wire(core: AppCore): Wired {
     resetChallenges: () => resetChallengeIdentity?.(),
   });
   const dest = createDestinations(account.accountLinks);
-  const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref });
+  const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref });
   const online = onlineSlot.bind(buildOnline({
     core, match, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref,

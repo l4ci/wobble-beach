@@ -24,14 +24,32 @@ export function gameOverVisible(phase: string, mode: GameMode): boolean {
   return phase === 'over' && mode !== 'bots' && mode !== 'online';
 }
 
-/** The side that won: the one with more sets (a local match ends only on a won set, `sim/rules.ts`). */
+/** The side that won: the one with more sets (a local match ends only on a won set, `sim/rules.ts`), after a give-up the side that did not give up. */
 export function winnerSide(score: MatchScore): 0 | 1 {
-  return score.sets[1] > score.sets[0] ? 1 : 0;
+  return score.result.winner ?? (score.sets[1] > score.sets[0] ? 1 : 0);
 }
 
 /** Ribbon text of the result board: the winner in one line ("Lena gewinnt!"); the canvas keeps its own `hud.gameWin`. */
 export function winnerTitle(overview: MatchOverview, score: MatchScore): string {
   return t('screens.go.winner', { name: overview.participants[winnerSide(score)].name });
+}
+
+/**
+ * Ribbon of the board: the winner; after a give-up (#2410) "Given up" in a bot match (no winner is named), "Match ended early"
+ * for two players on one device (nobody wins), the other player as the winner in a tournament.
+ */
+export function resultTitle(overview: MatchOverview, score: MatchScore, mode: GameMode): string {
+  const r = score.result;
+  if (!r.givenUp) return winnerTitle(overview, score);
+  if (r.giver === null) return t('screens.go.endedEarly');
+  return mode === 'tournament' ? winnerTitle(overview, score) : t('screens.go.givenUp');
+}
+
+/** The line under the ribbon after a give-up: in a tournament who gave up; empty otherwise. */
+export function resultNote(overview: MatchOverview, score: MatchScore, mode: GameMode): string {
+  const r = score.result;
+  if (!r.givenUp) return '';
+  return mode === 'tournament' && r.giver !== null ? t('screens.go.gaveUp', { name: overview.participants[r.giver].name }) : '';
 }
 
 /** Visible score under the ribbon: sets won, then each set's points; a one-set match shows its points large and no set line (#2162). */
@@ -80,6 +98,7 @@ export function statsHtml(score: MatchScore): string {
 const HTML = boardHtml({
   id: 'gameover', titleKey: 'screens.go.winner',
   body: `<div class="go-score"></div>
+      <p class="go-note" hidden></p>
       <p class="go-stats"></p>
       <div class="awards"></div>`,
   foot: '',
@@ -96,7 +115,7 @@ export interface GameOverPorts {
 export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
-  const stats = el.querySelector<HTMLElement>('.go-stats')!;
+  const stats = el.querySelector<HTMLElement>('.go-stats')!, note = el.querySelector<HTMLElement>('.go-note')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
   const scoreFloor = createScoreFloor();
   const act: Record<string, () => void> = {
@@ -145,10 +164,12 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
       if (board) board.classList.toggle('narrow', !el.classList.contains('twoawards'));
       if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; }
-      const key = JSON.stringify([overview.participants.map(p => p.name), overview.maxSets, result.sets, result.setScores, result.stats]);
+      const key = JSON.stringify([overview.participants.map(p => p.name), overview.maxSets, result.sets, result.setScores, result.stats, result.result, mode]);
       if (key !== shownResult) {
         shownResult = key;
-        setBoardTitle(el, winnerTitle(overview, result));
+        setBoardTitle(el, resultTitle(overview, result, mode));
+        const line = resultNote(overview, result, mode);
+        note.textContent = line; note.hidden = line === '';
         score.innerHTML = setScoreHtml(result, overview.maxSets);
         stats.innerHTML = statsHtml(result);
       }

@@ -28,7 +28,7 @@ const meanX = (pts: Array<[number, number]>) => pts.reduce((s, [x]) => s + x, 0)
 const draw = drawPart, frame = partFrame;
 
 describe('every part', () => {
-  it('draws its rest pose as before the swing (calls stored from origin/main d69bd2f2d)', () => {
+  it('keeps the reviewed drawing at rest on both sides', () => {
     expect(Object.keys(REST).sort()).toEqual(Object.keys(PARTS).sort());
     for (const id of Object.keys(PARTS)) expect(restHash(id), id).toBe(REST[id as keyof typeof REST]);
   });

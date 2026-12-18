@@ -64,8 +64,10 @@ describe('merged hair category', () => {
     expect(tapTarget(tile('hair', p, 'bumps'))).toEqual({ kind: 'preview', id: 'bumps' });
     expect(tapTarget(tile('hair', prof(bare, ['bumps']), 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
   });
-  it('previewing a locked hair style on a spiky head shows the default head', () => {
-    expect(withItem({ id: 'spiky', parts: [] }, 'shorthair')).toEqual({ id: 'bumps', parts: ['shorthair'] });
+  it.each(['spiky', 'wavehead', 'scallophead'])('hair and the %s silhouette replace one another', id => {
+    const hair = { id: 'bumps', parts: ['shorthair'] };
+    expect(withItem({ id, parts: [] }, 'shorthair')).toEqual(hair);
+    expect(withItem(hair, id)).toEqual({ id, parts: [] });
   });
 });
 
@@ -102,10 +104,10 @@ describe('tilesFor', () => {
     expect(gold).toMatchObject({ owned: false, level: 5 });
     expect(tapTarget(headband, gold)).toEqual({ kind: 'locked', id: 'headband:gold', price: 0, level: 5 });
   });
-  it('shows six eye shapes and previews color ownership independently of glasses', () => {
+  it('shows nine permanent eye styles and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
-    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']);
+    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']);
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
@@ -124,6 +126,7 @@ describe('tilesFor', () => {
       ['clownnose', false],
       ['plaster', false],
       ['freckles', false],
+      ['zincstripe', false], ['sunsticker', false], ['cheekbolt', false],
     ]);
   });
   it('ownership comes only via variants: only cap:rot → tile owned, base dot locked', () => {
@@ -216,8 +219,9 @@ describe('tilesFor', () => {
       'giraffehorns',
       'showercap',
       'plungerhat',
+      'jellyhood', 'lighthouse', 'headphones', 'rallyband',
     ]);
-    expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
+    expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 5)).toEqual(['bumps', 'plain', 'spiky', 'wavehead', 'scallophead']);
   });
 });
 
