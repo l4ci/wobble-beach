@@ -591,22 +591,22 @@ test('icon tooltip atom: native hover, focus, Escape, locked text and locales', 
   const frame = await openCase(page, 'icon-tooltip', { query: '&view=whole&verify=off' });
   const button = frame.locator('#tooltip-trigger');
   await button.hover();
-  await expect(frame.getByRole('tooltip')).toHaveText('Inventar');
+  await expect(frame.getByRole('tooltip')).toHaveText('Umkleide');
   await frame.getByRole('tooltip').hover();
   await expect(frame.getByRole('tooltip')).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(frame.getByRole('tooltip')).toHaveCount(0);
   await button.focus();
-  await expect(frame.getByRole('tooltip')).toHaveText('Inventar');
+  await expect(frame.getByRole('tooltip')).toHaveText('Umkleide');
   await page.keyboard.press('Escape');
   await expect(frame.getByRole('tooltip')).toHaveCount(0);
   await expect(button).toBeFocused();
   await frame.locator('#tooltip-locked').focus();
-  await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
+  await expect(frame.getByRole('tooltip')).toHaveText('Umkleide: erst ein Profil anlegen');
   await page.getByLabel('Locale', { exact: true }).selectOption('en');
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   await preview(page).locator('#tooltip-locked').focus();
-  await expect(preview(page).getByRole('tooltip')).toHaveText('Inventory: create a profile first');
+  await expect(preview(page).getByRole('tooltip')).toHaveText('Wardrobe: create a profile first');
 });
 
 test('icon tooltip atom: every catalog state verifies', async ({ page }) => {
@@ -629,14 +629,14 @@ test.describe('touch tooltip', () => {
     });
     await button.scrollIntoViewIfNeeded();
     await button.focus();
-    await expect(frame.getByRole('tooltip')).toHaveText('Inventar: erst ein Profil anlegen');
+    await expect(frame.getByRole('tooltip')).toHaveText('Umkleide: erst ein Profil anlegen');
     // Playwright's locator.tap waits for aria-disabled to clear; the real locked control explains the lock on tap.
     const box = (await button.boundingBox())!;
     expect(box.y + box.height / 2, 'raw touch target is inside the outer viewport').toBeLessThan(page.viewportSize()!.height);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(frame.getByRole('tooltip')).toHaveCount(0);
     await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
-    await expect(frame.locator('#toast')).toContainText('Inventar: erst ein Profil anlegen.');
+    await expect(frame.locator('#toast')).toContainText('Umkleide: erst ein Profil anlegen.');
   });
 });
 

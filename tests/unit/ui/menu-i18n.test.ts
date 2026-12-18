@@ -14,8 +14,8 @@ afterEach(() => setLang('de'));
 
 describe('menu texts follow the language', () => {
   it.each([
-    ['de', 'Spiel beenden', 'Aufgeben'],
-    ['en', 'End game', 'Give up'],
+    ['de', 'Match beenden', 'Aufgeben'],
+    ['en', 'End match', 'Give up'],
   ] as const)('%s: bot vs bot offers end game instead of give up', (lang, endGame, giveUp) => {
     setLang(lang);
     for (const phase of ['countdown', 'serve', 'play', 'point', 'paused', 'over']) {
@@ -27,11 +27,11 @@ describe('menu texts follow the language', () => {
   });
   it('pause, inventory tile, 2-player lock', () => {
     expect(pauseMainLabel('play', 'bot')).toBe('Aufgeben');
-    expect(inventoryTile(null).title).toBe('Inventar: erst ein Profil anlegen');
+    expect(inventoryTile(null).title).toBe('Umkleide: erst ein Profil anlegen');
     setLang('en');
     expect(pauseMainLabel('play', 'bot')).toBe('Give up');
     expect(pauseMainLabel('over', 'bot')).toBe('Leave');
-    expect(inventoryTile(null).title).toBe('Inventory: create a profile first');
+    expect(inventoryTile(null).title).toBe('Wardrobe: create a profile first');
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
   });
   it('control help and device names', () => {

@@ -11,7 +11,7 @@ export const esOnline = {
   'online.join.go': 'UNIRSE',
   'online.status.searching': 'Buscando rival …',
   'online.status.rankedSearching': 'Buscando rival de Ranked …',
-  'online.status.quickInstead': 'MEJOR PARTIDA RÁPIDA',
+  'online.status.quickInstead': 'MEJOR PARTIDO RÁPIDO',
   'online.rating.rated': 'Tu puntuación: {rating}',
   'online.rating.provisional': 'Tu puntuación provisional: {rating}',
   'online.rating.unrated': 'Aún sin puntuación',
