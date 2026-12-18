@@ -27,7 +27,7 @@ import { createAttempts, type Attempt } from './online/attempt';
 import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createSignalLifecycle } from './online/signal-lifecycle';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
-import { createReconnect } from './online/reconnect';
+import { createReconnect, type LinkState } from './online/reconnect';
 import { createEventSession, type EventAttempt } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
@@ -133,14 +133,12 @@ interface OnlineAttemptState {
   /** The running handshake, tagged by role so the host side is reached without a cast. */
   hs: { role: 'host'; shake: HandshakeHost } | { role: 'guest'; shake: HandshakeGuest } | null;
   link: PeerLink | null;
-  /** The link is open; false from its close until a reconnect found a new one. */
-  linkAlive: boolean;
+  /** Where the link is: none yet, up, down since its close, or being looked for again. */
+  linkState: LinkState;
   /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
   inbox: HelloInbox | null;
   /** The host's finished handshake, waiting for the start. */
   ready: HandshakeResult | null;
-  /** A reconnect loop runs. */
-  relinking: boolean;
   /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
   pinned: string | null;
   /** This guest attempt came from a room link; set by `join`. */
@@ -255,12 +253,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, ranked: seatTickets.rankedWait() }),
+    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, ranked: seatTickets.rankedWait() }),
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
       closeSignal();
-      r.link?.close(); r.link = null; r.linkAlive = false; match.setLink(false);
+      r.link?.close(); r.link = null; r.linkState = 'none'; match.setLink(false);
       r.inbox?.dispose(); r.inbox = null;
     },
   });
@@ -353,11 +351,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** `l` is the attempt's link now; call only while `g` is current. */
   function watch(g: OnlineAttempt, l: PeerLink): void {
-    g.run(r => { r.linkAlive = true; });
+    g.run(r => { r.linkState = 'up'; });
     match.setLink(true); signal.forgetReady();
     l.onClose(() => g.run(r => {
       if (l !== r.link) return;
-      r.linkAlive = false; match.setLink(false);
+      r.linkState = 'down'; match.setLink(false);
       if (isLive(o.phase) || match.holdsResult()) { match.linkLost(); void reconnector.reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
@@ -706,7 +704,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     rematch(playlist) {
       if (!c.policy.rematch) return;   // one pairing, one ticket: Ranked offers no rematch
       const g = attempts.current();
-      const l = g.run(r => (r.linkAlive ? r.link : null));
+      const l = g.run(r => (r.linkState === 'up' ? r.link : null));
       if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       match.conn.apply({ type: 'rematchAsked', asked: true });
       const token = g.run(r => ++r.rematchToken);
