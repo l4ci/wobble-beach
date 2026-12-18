@@ -171,7 +171,8 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.click('#m-inv1');
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
-    expect(hat.x1 - hat.x0).toBeGreaterThan(30);
+    // #2608: the taller portrait sheet leaves the figure a smaller scene; the hat on a 320x568 phone is 30px wide (scale 0.55), 25px is still a visible hat.
+    expect(hat.x1 - hat.x0).toBeGreaterThan(25);
     // #1122: the title is the panel's ribbon now; the hat only has to stay on screen and clear the panel and its ribbon.
     await expect(page.locator('#m-title')).toBeVisible();
     expect(hat.y0).toBeGreaterThan(0);
