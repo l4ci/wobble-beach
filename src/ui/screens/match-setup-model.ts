@@ -9,7 +9,7 @@ import type { CurrentMatch } from '../../tournament/model';
 
 /** What the setup screen shows for the current mode: which rows exist and which of them are replaced by the Custom rows. */
 export interface SetupLayout {
-  /** Local match (coop or bot) outside a bracket: the Standard/Custom switch row is offered. A bracket match of a Custom run shows it locked. */
+  /** Local match (coop, bot or bot versus bot) outside a bracket: the Standard/Custom switch row is offered. A bracket match of a Custom run shows it locked. */
   rulesSwitch: boolean;
   /** Custom rows replace the sets and speed rows (in a bracket match of a Custom run: the run's rules, locked). */
   customRows: boolean;
@@ -50,7 +50,7 @@ export interface SetupFacts {
 export function setupLayout(f: SetupFacts): SetupLayout {
   const bots = f.mode === 'bots', vsBot = f.mode === 'bot';
   const two = f.twoHumans, bracket = f.bracketMatch;
-  const customAllowed = (two || vsBot) && !bracket, run = bracket && !!f.runCustom;
+  const customAllowed = (two || vsBot || bots) && !bracket, run = bracket && !!f.runCustom;
   const coopSlots = two && !bracket;
   const soloProfile = vsBot && f.profile !== null;
   return {

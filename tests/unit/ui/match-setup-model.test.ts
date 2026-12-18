@@ -11,7 +11,7 @@ const profile = { id: 'p1', name: 'Ada', country: 'DE' } as Profile;
 /** The conditions the screen used before they moved into the model, written as the screen had them. */
 function legacy(mode: GameMode, two: boolean, tn: boolean, customOn: boolean, p: Profile | null) {
   const botsM = mode === 'bots', p0 = mode === 'bot' ? p : null, coop = two && !tn;
-  const cu = (two || mode === 'bot') && !tn;
+  const cu = (two || mode === 'bot' || botsM) && !tn;
   return {
     rulesSwitch: cu, customRows: cu && customOn, botLevel: !two,
     inputRows: mode !== 'bot' && !botsM && (!two || tn),
@@ -29,8 +29,10 @@ describe('setupLayout', () => {
     }
   });
 
-  it('offers the Custom switch for local coop and bot play, never in a bracket', () => {
+  it('offers the Custom switch for local coop, bot play and bot versus bot, never in a bracket', () => {
     expect(setupLayout({ mode: '2p', twoHumans: true, bracketMatch: false, customOn: true, profile: null })).toMatchObject({ rulesSwitch: true, customRows: true, coopSlots: true, botLevel: false });
+    expect(setupLayout({ mode: 'bots', twoHumans: false, bracketMatch: false, customOn: true, profile: null })).toMatchObject({ rulesSwitch: true, customRows: true, inputRows: false });
+    expect(setupLayout({ mode: 'bots', twoHumans: false, bracketMatch: false, customOn: false, profile: null })).toMatchObject({ rulesSwitch: true, customRows: false });
     expect(setupLayout({ mode: 'tournament', twoHumans: true, bracketMatch: true, customOn: true, profile: null })).toMatchObject({ rulesSwitch: false, customRows: false, coopSlots: false, inputRows: true });
   });
 

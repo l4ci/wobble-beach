@@ -7,7 +7,7 @@ const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 describe('seasonalShop', () => {
   it('lists the winter items in winter and nothing in summer', () => {
     const ids = seasonalShop(winter).map(i => i.id);
-    expect(ids).toEqual(expect.arrayContaining(['santahat', 'ball:present', 'color:Schneemann']));
+    expect(ids).toEqual(expect.arrayContaining(['icingoutfit', 'ball:snowball', 'color:Schneemann']));
     expect(seasonalShop(summer)).toEqual([]);
   });
   it('holds only seasonal items', () => {

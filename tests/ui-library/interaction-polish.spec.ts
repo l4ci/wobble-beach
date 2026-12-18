@@ -163,7 +163,7 @@ test.describe('interaction polish', () => {
 
   test('wardrobe showcase keeps keyboard focus on rebuilt chips and selected tiles', async ({ page }) => {
     const frame = await open(page, 'wardrobe-seasonal');
-    const chip = frame.locator('#inv-cats [data-chip="seasonal:winter"]');
+    const chip = frame.locator('#inv-cats [data-chip="seasonal:christmas"]');
     await chip.focus(); await page.keyboard.press('Enter');
     await expect(chip).toHaveAttribute('aria-selected', 'true');
     await expect(chip).toBeFocused();

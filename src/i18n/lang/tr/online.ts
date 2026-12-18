@@ -68,7 +68,7 @@ export const trOnline = {
   'online.rule.net': "File yüksekliği ×{n}", 'online.rule.bounce': "Sekme ×{n}", 'online.rule.wobble': "Wobble boyutu ×{n}",
   "online.pause.reconnecting": "Bağlantı koptu – {n} sn kaldı",
   "online.pause.remote": "Rakip durdurdu ({why})",
-  "online.pause.local": "Oyunu durdurdun",
+  "online.pause.local": "Maçı durdurdun",
   "online.pause.title.remote": "Rakip durdurdu",
   "online.pause.title.reconnecting": "Bağlantı koptu",
   "online.pause.title.afk": "Pasif",

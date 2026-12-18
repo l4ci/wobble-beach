@@ -2,7 +2,7 @@
    action (layout A). The whole row opens the profile: the name link stretches over the row, the action sits above it. */
 #menu:has(#m-friends:not([hidden])) .cardwrap{height:var(--app-height,100dvh)}
 #m-friends:not([hidden]){display:flex;flex-direction:column}
-#fr-tabs{margin:0 0 8px}
+#fr-tabs{margin:0 0 8px;flex-shrink:0}
 #fr-body{flex:1 0 auto}
 .fr-status{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
 #fr-retry{margin:4px 0 8px}
