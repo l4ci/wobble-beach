@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resimulate } from '@wobble/shared/match';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
-import { giveUp, newGame, pauseGame, tickGame, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
+import { giveUp, giveUpLeaves, newGame, pauseGame, pointPlayed, tickGame, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
 import { matchReplayRules } from '../../../src/game/match-rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { quantDrag } from '../../../src/sim/input-grid';
@@ -36,11 +36,20 @@ function rig(mode: 'bot' | '2p' | 'tournament' = 'bot') {
   return { app, s, deps, ended, tick };
 }
 
+/** Plays until the first point is on the board, then `more` frames; the scripted player scores within a few hundred frames. */
+function playPoint(r: ReturnType<typeof rig>, more = 0): number {
+  let n = 0;
+  while (!pointPlayed(r.s.match) && n < 6000) { r.tick(1); n++; }
+  expect(pointPlayed(r.s.match)).toBe(true);
+  r.tick(more);
+  return n + more;
+}
+
 describe('the log a real client uploads at a give-up (#2410)', () => {
-  it.each([5, 60, 200, 600, 1500, 3000])('re-simulates to the checksum the client sends, after %i frames, with no finish', frames => {
+  it.each([0, 1, 30, 200, 600, 1500])('re-simulates to the checksum the client sends, %i frames after the first point, with no finish', more => {
     const r = rig();
     expect(newGame(r.app, r.deps as never)).toBe(true);
-    r.tick(frames);
+    const frames = playPoint(r, more);
     expect(r.s.match.phase).not.toBe('over');
     pauseGame(r.app, r.deps);
     expect(giveUp(r.app, r.deps, 0)).toBe(true);
@@ -52,31 +61,32 @@ describe('the log a real client uploads at a give-up (#2410)', () => {
     expect(outcome.finish).toBeNull();
     expect(outcome.ticks).toBe(up.frames.length);
     expect(outcome.checksum >>> 0).toBe(up.checksum);
+    expect(pointPlayed(outcome.state)).toBe(true);
   });
 
-  it('holds for the phases a match pauses in: countdown, serve, play and the point end', () => {
+  it('holds for the phases a match pauses in once a point was played: serve, play and the point end', () => {
     const seen = new Set<Phase>();
-    for (let frames = 1; frames < 1200; frames += 7) {
+    for (let more = 0; more < 900; more += 7) {
       const r = rig();
       newGame(r.app, r.deps as never);
-      r.tick(frames);
+      playPoint(r, more);
       const phase = r.s.match.phase;
       pauseGame(r.app, r.deps);
       if (r.s.match.phase !== 'paused') continue;
       seen.add(phase);
-      giveUp(r.app, r.deps, 0);
+      expect(giveUp(r.app, r.deps, 0), `${phase} +${more}`).toBe(true);
       const up = r.ended[0]!;
       const outcome = resimulate({ seed: TICKET.seed, initialFrame: TICKET.initialFrame, rules: matchReplayRules(r.s), frames: up.frames });
-      expect(outcome.checksum >>> 0, `${phase} after ${frames} frames`).toBe(up.checksum);
+      expect(outcome.checksum >>> 0, `${phase} +${more}`).toBe(up.checksum);
     }
     // Not vacuous: the sweep paused in more than one phase.
-    expect(seen.size).toBeGreaterThan(2);
+    expect(seen.size).toBeGreaterThan(1);
   });
 
   it('holds for a two-player match', () => {
     const r = rig('2p');
     newGame(r.app, r.deps as never);
-    r.tick(400);
+    playPoint(r, 100);
     pauseGame(r.app, r.deps);
     giveUp(r.app, r.deps, null);
     const up = r.ended[0]!;
@@ -85,13 +95,16 @@ describe('the log a real client uploads at a give-up (#2410)', () => {
   });
 });
 
-describe('a give-up before the first tick (#2410)', () => {
-  it('hands over an empty log: the client counts the game, nothing is uploaded', () => {
+describe('a give-up before the first point (#2410)', () => {
+  it.each([0, 5, 60, 200])('after %i frames with no point on the board the client uploads nothing and does not give up', frames => {
     const r = rig();
     newGame(r.app, r.deps as never);
+    r.tick(frames);
+    expect(pointPlayed(r.s.match)).toBe(false);
     pauseGame(r.app, r.deps);
-    expect(giveUp(r.app, r.deps, 0)).toBe(true);
-    expect(r.ended).toHaveLength(1);
-    expect(r.ended[0]!.frames).toHaveLength(0);
+    expect(giveUpLeaves(r.app)).toBe(true);
+    expect(giveUp(r.app, r.deps, 0)).toBe(false);
+    expect(r.ended).toHaveLength(0);
+    expect(r.s.giveUp).toBeNull();
   });
 });

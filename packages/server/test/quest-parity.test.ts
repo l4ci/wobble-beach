@@ -30,18 +30,18 @@ const boards = (s: QuestState | null | undefined) => s && { daily: s.daily, week
 type Step =
   | { kind: 'visit'; at: number }
   | { kind: 'match'; at: number; settleAt: number; mode: MatchTicketMode; custom?: typeof CUSTOM_OFF; level?: number; won: boolean; ending?: 'afk'; giveUp?: GiveUpAt };
-/** Where a local give-up (#2410) stops the match: in the running set, in a set break or before the first point. */
-type GiveUpAt = 'mid' | 'break' | 'none';
+/** Where a local give-up (#2410) stops the match: in the running set or in a set break. Before the first point nothing is given up. */
+type GiveUpAt = 'mid' | 'break';
 
 const result = (id: string, mode: MatchTicketMode, won: boolean, ending?: 'afk'): VerifiedResult => ({
   ticketId: id, mode, version: V, winner: won ? 0 : 1, score: won ? [15, 9] : [9, 15], sets: won ? [1, 0] : [0, 1], setScores: [won ? [15, 9] : [9, 15]],
   smashes: [4, 2], touches: [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ...(ending ? { ending } : {}),
 });
 const GIVE_UP_STATE: Record<GiveUpAt, Pick<VerifiedResult, 'score' | 'sets' | 'setScores'>> = {
-  mid: { score: [6, 9], sets: [1, 0], setScores: [[15, 11]] }, break: { score: [15, 11], sets: [1, 0], setScores: [[15, 11]] }, none: { score: [0, 0], sets: [0, 0], setScores: [] },
+  mid: { score: [6, 9], sets: [1, 0], setScores: [[15, 11]] }, break: { score: [15, 11], sets: [1, 0], setScores: [[15, 11]] }
 };
 const giveUpResult = (id: string, mode: MatchTicketMode, at: GiveUpAt): VerifiedResult => ({
-  ticketId: id, mode, version: V, winner: 1, ...GIVE_UP_STATE[at], smashes: at === 'none' ? [0, 0] : [4, 2], touches: at === 'none' ? [0, 0] : [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ending: 'giveup', giver: 0,
+  ticketId: id, mode, version: V, winner: 1, ...GIVE_UP_STATE[at], smashes: [4, 2], touches: [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ending: 'giveup', giver: 0,
 });
 const seatEnd = (): SeatEnd => {
   const lk = (n: number) => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b; };
@@ -160,7 +160,7 @@ describe('server quests: parity over Custom matches with any rule values (#2587)
 });
 
 /** #2410: give-ups of bot matches settle the points, sets, touches and smashes only; no play, win or colour goal moves. */
-const GIVE_UPS: Step[] = (['mid', 'break', 'none', 'mid', 'mid', 'break'] as const).map((giveUp, n) =>
+const GIVE_UPS: Step[] = (['mid', 'break', 'mid', 'mid', 'break', 'mid'] as const).map((giveUp, n) =>
   ({ kind: 'match', at: MONDAY + (10 + n) * H, settleAt: MONDAY + (10 + n) * H + 300_000, mode: 'bot', level: n % 3, won: false, giveUp }) as Step);
 
 describe('server quests: parity with the client over local give-ups (#2410)', () => {

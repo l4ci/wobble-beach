@@ -130,6 +130,20 @@ describe('shadow ledger: a local give-up (#2410)', () => {
     expect(entries.every(e => e.source === 'match' || e.source === 'level')).toBe(true);
   });
 
+  it('refuses a give-up log with no point played: no verdict result, no ledger row, no game', async () => {
+    const r = await setup(), a = await r.account('ledger-giveup-zero'), fx = fixtureOf('bot-hard-win');
+    await r.addProfile(a, 'p1'); r.useSeed(fx.seed);
+    const cut = cutOf(fx, 40);
+    expect(cut.outcome.state.score).toEqual([0, 0]);
+    expect(cut.outcome.state.sets).toEqual([0, 0]);
+    const issued = await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' });
+    const id = (issued.json() as { id: string }).id;
+    r.advance(matchMs(fx));
+    const res = await r.post(a, resultUrl(id), cut.submission);
+    expect(res.json()).toMatchObject({ status: 'rejected', reason: 'no-finish' });
+    expect(await r.store.ledger.entries(a.id)).toEqual([]);
+  });
+
   it('refuses the same cut log without the flag, and with a seat the mode does not allow', async () => {
     const r = await setup(), a = await r.account('ledger-giveup-refused'), fx = fixtureOf('bot-hard-win');
     await r.addProfile(a, 'p1'); r.useSeed(fx.seed);

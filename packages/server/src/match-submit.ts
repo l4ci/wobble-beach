@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, ONLINE_LEVEL, idleSides, isBotPersonality, inputFrames, pointPlayed, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -66,8 +66,11 @@ function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<C
  * The give-up (#2410) a local ticket settles: the unfinished log with the flag, for the one seat its mode allows (0 in a bot match,
  * 0 or 1 in a tournament, nobody for two players on one device). Anything else is no give-up and stays `no-finish`.
  */
-const givenUpBy = (t: StoredTicket, g: MatchGiveUp | undefined): MatchGiveUp | null => {
+const givenUpBy = (t: StoredTicket, g: MatchGiveUp | undefined, o: CanonicalOutcome): MatchGiveUp | null => {
   if (!g) return null;
+  // Before the first played point nothing counts (maintainer decision on #2410): the log is refused as any unfinished one is, so no
+  // result is stored, no row booked and no game counted. The client never sends it; an old or crafted one gets nothing.
+  if (!pointPlayed(o.state)) return null;
   const ok = t.mode === 'bot' ? g.seat === 0 : t.mode === 'tournament' ? g.seat === 0 || g.seat === 1 : t.mode === '2p' && g.seat === null;
   return ok ? g : null;
 };
@@ -94,7 +97,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
   const computed = o.checksum >>> 0;
   const detail = { ticks: o.ticks, claimed: checksum, computed };
   let reason: MatchRejectReason | null = null;
-  const given = !o.finish && !chain ? givenUpBy(t, giveUp) : null;
+  const given = !o.finish && !chain ? givenUpBy(t, giveUp, o) : null;
   if (!o.finish && !chain && !given) reason = 'no-finish';
   else if (length > allowedTicks(t, at, lim)) reason = 'too-fast';
   else if (o.ticks !== length) reason = 'trailing-frames';

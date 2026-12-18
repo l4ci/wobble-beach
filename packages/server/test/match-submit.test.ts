@@ -55,6 +55,25 @@ const outcomeOf = async (mode: StoredTicket['mode'], giveUp: MatchSubmission['gi
   return r.inputs[2]?.outcome;
 };
 
+/** The stopped state with the score as given: a give-up is settled only once a point was played (maintainer decision on #2410). */
+const stoppedAt = (score: [number, number], sets: [number, number] = [0, 0], setScores: [number, number][] = []): CanonicalOutcome =>
+  ({ ...stopped, state: { ...stopped.state, score, sets, setScores } });
+
+describe('a local give-up before the first point (#2410)', () => {
+  it.each(['bot', 'tournament', '2p'] as const)('refuses a %s log with no point played as no-finish, as an abandoned log is refused: nothing to settle', async mode => {
+    const seat = mode === 'bot' ? 0 : mode === '2p' ? null : 1;
+    expect(await outcomeOf(mode, { seat }, stoppedAt([0, 0]))).toMatchObject({ ok: false, reason: 'no-finish' });
+  });
+  it.each([
+    ['one point', [1, 0], [0, 0], []],
+    ['one point for the other side', [0, 1], [0, 0], []],
+    ['a finished set and 0:0 in the next', [0, 0], [1, 0], [[15, 11]]],
+  ] as const)('settles a bot give-up with %s', async (_label, score, sets, setScores) => {
+    const out = await outcomeOf('bot', { seat: 0 }, stoppedAt([score[0], score[1]], [sets[0], sets[1]], setScores.map(p => [p[0], p[1]] as [number, number])));
+    expect(out).toMatchObject({ ok: true, result: { ending: 'giveup', giver: 0 } });
+  });
+});
+
 describe('a local give-up (#2410)', () => {
   it('settles an unfinished bot log with seat 0 as a give-up: the bot wins, the end state is the last frame', async () => {
     const out = await outcomeOf('bot', { seat: 0 });
