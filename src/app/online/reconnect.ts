@@ -9,10 +9,15 @@ const RELINK_RETRY_MS = 500;
 /** After `full` (the old socket may still hold the seat) the pause doubles up to this, so one stuck seat does not use up the join and ICE budgets. */
 const RELINK_FULL_MAX_MS = 4000;
 
+/**
+ * The link of one attempt: `none` until a link is watched (and again once the attempt released it), `up` while it is open,
+ * `down` from its close until a reconnect found a new one, `relinking` while a reconnect loop looks for it.
+ */
+export type LinkState = 'none' | 'up' | 'down' | 'relinking';
+
 /** The part of an attempt's state the reconnect loop reads and writes. */
 export interface RelinkState {
-  /** A reconnect loop runs. */
-  relinking: boolean;
+  linkState: LinkState;
   /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
   pinned: string | null;
 }
@@ -53,6 +58,8 @@ export interface Reconnect<S extends RelinkState> {
 
 export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>): Reconnect<S> {
   const { signal, match } = ports;
+  /** Attempts with a loop running: a second request for the same attempt is refused, a later attempt starts its own. A new link is `up` before its loop ends, so the state alone cannot say it. */
+  const looping = new WeakSet<Attempt<S>>();
   /**
    * Finds the other side again in the room under the same code; nobody leaves the room for it. The socket is the one
    * that is open: a member says where it is, one outside joins again, and a dead one is replaced by a new one that joins.
@@ -82,7 +89,9 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
   const canRelink = (): boolean => ports.phase() === 'reconnecting' || (match.holdsResult() && ports.reconnectSince() !== null);
   return {
     async reconnect(g) {
-      if (g.run(r => { if (r.relinking) return false; r.relinking = true; return true; }) !== true) return;
+      if (!g.isCurrent() || looping.has(g)) return;
+      looping.add(g);
+      g.run(r => { r.linkState = 'relinking'; });
       let fulls = 0;
       try {
         while (g.isCurrent() && canRelink()) {
@@ -112,7 +121,10 @@ export function createReconnect<S extends RelinkState>(ports: ReconnectPorts<S>)
             await new Promise<void>(resolve => { setTimeout(resolve, pause); });
           }
         }
-      } finally { g.run(r => { r.relinking = false; }); }
+      } finally {
+        looping.delete(g);
+        g.run(r => { if (r.linkState === 'relinking') r.linkState = 'down'; });   // an adopted link is `up` already
+      }
     },
   };
 }
