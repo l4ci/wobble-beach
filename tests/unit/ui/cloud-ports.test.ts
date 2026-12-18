@@ -18,9 +18,9 @@ describe('2227 cloud ports absent: no account service', () => {
     const dom = fakeDom({ hidden: true, document: { hidden: false } });
     const show = vi.fn((id: string) => { dom.get(id).hidden = false; });
     const handle = mountLeaderboard(dom.root, { router: { show }, cloud: null } as unknown as LeaderboardPorts, vi.fn());
-    handle.show('play');
+    handle.show('menu');
     expect(show).toHaveBeenCalledWith('m-leaderboard');
-    expect(handle.from()).toBe('play');
+    expect(handle.from()).toBe('menu');
     expect(dom.get('lb-body').innerHTML).toContain(t('screens.leaderboard.signin'));
   });
 

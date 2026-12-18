@@ -7,7 +7,7 @@ import { NEWS, newestFirst } from '../../../src/data/news.ts';
 export const order = 10;
 export const caseDecls = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
-  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden'),
+  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden', 'leaderboard-icon-absent'),
   kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-gold-pending', 'gold-pending'),
   kase('home-ach-claims', 'claims-open', 'claims-server', 'claims-unpaid', 'claims-pending'),
@@ -19,8 +19,8 @@ export const caseDecls = [
   kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label'),
   kase('home-event', 'event-chip'),
-  kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
-  kase('home-account-signed-in', 'account-signed-in'),
+  kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed', 'leaderboard-icon'),
+  kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
   kase('home-friends-signed-out', 'friends-tile-signed-out'),
   kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
@@ -28,6 +28,7 @@ export const caseDecls = [
   kase('mode-select-purist', 'purist'),
   kase('mode-select-event-long-name', 'banner-long-name'),
   kase('online-card', 'default'),
+  kase('online-card-rank', 'ranked-place'),
   kase('online-card-lookup', 'lookup-pending'),
   kase('online-card-signed-out', 'signed-out'),
   kase('online-card-accounts-off', 'accounts-off'),
@@ -86,6 +87,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   // #2326: the Friends tile, signed in only, with and without the request mark.
+  // #2588: the leaderboard icon under Replays, where the account service is on; the Online card no longer links there.
+  at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out'], ['home-friends', 'home-friends-signed-out']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
@@ -95,15 +98,15 @@ export const obligations: readonly Obligation[] = [
   // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
   at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
   at(`${U}career-model.ts`, 'ui-module', 'career entry model (#2089: apart from the career screen, which loads when first opened)', ['career', 'career-complete'], ['mode-select', 'mode-select-career-complete']),
-  // Online card (#1426): Quick-Match and Freund einladen in the Online group.
+  // Online card (#1426): Quick-Match and Freund einladen in the Online group, both big tiles (#2588).
   ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
-  // Ranked and the leaderboard link (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off.
-  ...['control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out'], ['online-card', 'online-card-signed-out'])),
+  // Ranked (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off. With the player's place (#2588).
+  at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['default', 'signed-out', 'ranked-place'], ['online-card', 'online-card-signed-out', 'online-card-rank']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.default', 'online card state', ['default'], ['online-card']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.signed-out', 'online card state', ['signed-out'], ['online-card-signed-out']),
   at(`${C}online-card.ts`, 'state:OnlineCardModel.state.accounts-off', 'online card state', ['accounts-off'], ['online-card-accounts-off']),
   // Server reach and a running search (#1426 T3): the three buttons are disabled; offline and unreachable show the status line and Retry.
-  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked', 'control:button#oc-leaderboard'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
+  ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-ranked'].map(id => at(`${C}online-card.ts`, id, 'online card', ['unreachable', 'offline', 'search-running'], ['online-card-unreachable', 'online-card-offline', 'online-card-search-running'])),
   at(`${C}online-card.ts`, 'control:button#oc-retry', 'online card retry', ['unreachable', 'offline', 'retried'], ['online-card-unreachable', 'online-card-offline']),
   ...(['offline', 'unreachable', 'search-running'] as const).map(state => at(`${C}online-card.ts`, `state:OnlineCardModel.state.${state}`, 'online card state', [state], [`online-card-${state}`])),
   at('src/config/online-view.ts', 'state:OnlineReach.ok', 'online card reach', ['default'], ['online-card']),

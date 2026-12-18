@@ -18,6 +18,13 @@ export interface LeaderboardUi {
   /** Reads the board. `background`: an automatic reload that keeps the shown board while in flight and on failure. */
   refresh(opts?: { background?: boolean }): Promise<void>;
   /**
+   * The Play menu was shown (#2588): reads the player's own place for the Ranked tile. Signed-in with an account service and online only;
+   * at most one read per 30 s, no timer; a failed read keeps the last place. The leaderboard and profile paths (`refresh`) are untouched.
+   */
+  refreshPlace(): void;
+  /** A ranked match changed the rating: the next `refreshPlace` reads even inside the 30 s window, once. */
+  rankedEnded(): void;
+  /**
    * The screen opened: reads the board and reloads it in the background while the screen is shown and the page visible (#1438).
    * `screen` is read on every reload; a screen that reports `closed` ends the reload as `close()` does.
    */

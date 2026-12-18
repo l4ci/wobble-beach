@@ -314,8 +314,7 @@ test('995 admin account paging uses the production action and UUIDs fit a narrow
 test('ranked: the Online card starts the search, signed out it opens sign-in; the status cases verify each visible text', async ({ page }) => {
   let frame = await openCase(page, 'online-card', { query: pristine });
   await expect(frame.locator('#oc-ranked')).toHaveText('Ranked-Match');
-  await frame.locator('#oc-leaderboard').click();
-  await event(page, 'leaderboard.open: "play"');
+  await expect(frame.locator('#oc-leaderboard')).toHaveCount(0);   // #2588: the leaderboard is the home icon
   await frame.locator('#oc-ranked').click();
   await event(page, 'online.ranked');
   frame = await openCase(page, 'online-card-signed-out');

@@ -16,7 +16,7 @@ export function inertCloud(): CloudPorts {
       actions: { refresh: async () => {}, requestLink: async () => {}, confirm: async () => {}, submitCode: async () => {}, logout: async () => {} },
     },
     board: { view: () => ({ status: 'off', visibility: 'public', boardProfileId: null, saving: false, countryChangeAt: null }), setVisibility: async () => {}, choose: async () => {}, publicIdOf: () => null },
-    leaderboard: { view: () => ({ status: 'off', reply: null }), refresh: async () => {}, open() {}, close() {}, scope: () => 'global', select() {} },
+    leaderboard: { view: () => ({ status: 'off', reply: null }), refresh: async () => {}, refreshPlace() {}, rankedEnded() {}, open() {}, close() {}, scope: () => 'global', select() {} },
     publicProfiles: { read: async () => ({ state: 'offline' }) },
     friends: {
       view: () => ({ status: 'off', reply: null, pending: [] }), refresh: async () => {}, poll() {}, incoming: () => 0, online: () => 0,

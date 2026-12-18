@@ -76,7 +76,6 @@ export const frMenu = {
   "menu.online.friend": "Inviter un ami",
   "menu.online.ranked": "Match Ranked",
   "menu.online.rankedSignIn": "Connecte-toi pour Ranked",
-  "menu.online.leaderboard": "Classement",
   "menu.online.unreachable": "Serveur injoignable",
   "menu.online.offline": "Pas de connexion Internet",
   "menu.online.retry": "Réessayer",

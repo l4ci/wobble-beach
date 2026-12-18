@@ -85,7 +85,6 @@ export const enMenu = {
   'menu.online.friend': 'Invite a friend',
   'menu.online.ranked': 'Ranked match',
   'menu.online.rankedSignIn': 'Sign in for Ranked',
-  'menu.online.leaderboard': 'Leaderboard',
   'menu.online.unreachable': 'Server unreachable',
   'menu.online.offline': 'No internet connection',
   'menu.online.retry': 'Try again',
