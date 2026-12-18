@@ -74,7 +74,7 @@ export const trMenu = {
   "menu.online.title": "Online",
   "menu.online.quick": "Hızlı maç",
   "menu.online.friend": "Arkadaşını davet et",
-  "menu.online.ranked": "Dereceli maç",
+  "menu.online.ranked": "Ranked",
   "menu.online.rankedSignIn": "Ranked için giriş yap",
   "menu.online.unreachable": "Sunucuya ulaşılamıyor",
   "menu.online.offline": "İnternet bağlantısı yok",

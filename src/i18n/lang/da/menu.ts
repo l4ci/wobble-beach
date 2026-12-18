@@ -78,7 +78,7 @@ export const daMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Hurtigkamp',
   'menu.online.friend': 'Inviter en ven',
-  'menu.online.ranked': 'Rangeret kamp',
+  'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Log ind til Ranked',
   'menu.online.unreachable': 'Serveren kan ikke nås',
   'menu.online.offline': 'Ingen internetforbindelse',

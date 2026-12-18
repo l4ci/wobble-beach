@@ -82,7 +82,7 @@ export const deMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Quick-Match',
   'menu.online.friend': 'Freund einladen',
-  'menu.online.ranked': 'Ranked-Match',
+  'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Für Ranked anmelden',
   'menu.online.unreachable': 'Server nicht erreichbar',
   'menu.online.offline': 'Keine Internetverbindung',

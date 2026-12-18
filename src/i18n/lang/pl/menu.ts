@@ -83,7 +83,7 @@ export const plMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Szybki mecz',
   'menu.online.friend': 'Zaproś znajomego',
-  'menu.online.ranked': 'Mecz rankingowy',
+  'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Zaloguj się do Ranked',
   'menu.online.unreachable': 'Serwer niedostępny',
   'menu.online.offline': 'Brak połączenia z internetem',
