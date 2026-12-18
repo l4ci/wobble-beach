@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 
 for (const [id, seasons] of [
   ['wardrobe-new', []],
-  ['wardrobe-seasonal', ['winter']],
+  ['wardrobe-seasonal', ['christmas']],
   ['wardrobe-season-overlap', ['christmas', 'winter']],
 ] as const) test(`wardrobe tabs cycle with ${seasons.length} active seasons`, async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1600 });
@@ -18,10 +18,10 @@ for (const [id, seasons] of [
     await expect(frame.locator('#inv-grid > .inv-countdown')).toHaveCount(tab.startsWith('seasonal:') ? 1 : 0);
     if (tab === 'seasonal:christmas') {
       await expect(frame.locator('[data-part="treestar"]')).toHaveCount(1);
-      await expect(frame.locator('[data-part="santahat"]')).toHaveCount(0);
+      await expect(frame.locator('[data-part="icingoutfit"]')).toHaveCount(0);
     }
     if (tab === 'seasonal:winter') {
-      await expect(frame.locator('[data-part="santahat"]')).toHaveCount(1);
+      await expect(frame.locator('[data-part="icingoutfit"]')).toHaveCount(1);
       await expect(frame.locator('[data-part="treestar"]')).toHaveCount(0);
     }
   }

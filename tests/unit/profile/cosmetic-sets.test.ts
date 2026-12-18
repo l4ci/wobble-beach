@@ -8,7 +8,7 @@ import { thresholdFor } from '../../../src/profile/level';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 
-const winter = activeSeasons(2026, 12, 1), july = activeSeasons(2026, 7, 1);
+const xmas = activeSeasons(2026, 12, 14), winter = activeSeasons(2026, 12, 1), july = activeSeasons(2026, 7, 1);
 const santa = cosmeticSetById('santa')!, elf = cosmeticSetById('elf')!;
 const price = (id: string) => itemById(id)!.price;
 const profile = (inventory: string[] = ['bumps']): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory });
@@ -36,11 +36,11 @@ describe('setOffer', () => {
 
 
   it('lists owned and missing parts; an owned part lowers the price', () => {
-    const full = setOffer(['bumps'], santa, winter);
+    const full = setOffer(['bumps'], santa, xmas);
     expect(full).toMatchObject({ owned: [], missing: ['santahat', 'santabeard', 'santaoutfit'], offered: true, complete: false });
     expect(full.fullPrice).toBe(price('santahat') + price('santabeard') + price('santaoutfit'));
     expect(full.price).toBe(Math.floor(full.fullPrice * 0.8));
-    const part = setOffer(['bumps', 'santabeard'], santa, winter);
+    const part = setOffer(['bumps', 'santabeard'], santa, xmas);
     expect(part).toMatchObject({ owned: ['santabeard'], missing: ['santahat', 'santaoutfit'] });
     expect(part.fullPrice).toBe(price('santahat') + price('santaoutfit'));
     expect(part.price).toBe(Math.floor(part.fullPrice * 0.8));
@@ -48,15 +48,15 @@ describe('setOffer', () => {
   });
 
   it('a complete set costs nothing and counts as complete', () => {
-    const offer = setOffer(['santahat', 'santabeard', 'santaoutfit'], santa, winter);
+    const offer = setOffer(['santahat', 'santabeard', 'santaoutfit'], santa, xmas);
     expect(offer).toMatchObject({ missing: [], fullPrice: 0, price: 0, complete: true, offered: true });
   });
 
-  it('is offered only while every part is on sale: Santa and Elf only in winter', () => {
-    for (const month of [12, 1, 2, 3, 7, 11]) {
-      const seasons = activeSeasons(2026, month, 1), on = [12, 1, 2].includes(month);
-      expect(setOffer([], santa, seasons).offered, `santa, month ${month}`).toBe(on);
-      expect(setOffer([], elf, seasons).offered, `elf, month ${month}`).toBe(on);
+  it('is offered only while every part is on sale: Santa and Elf only at Christmas (13 to 26 Dec)', () => {
+    for (const [month, day] of [[12, 12], [12, 13], [12, 26], [12, 27], [1, 15], [2, 15], [7, 1], [11, 30]] as const) {
+      const seasons = activeSeasons(2026, month, day), on = month === 12 && day >= 13 && day <= 26;
+      expect(setOffer([], santa, seasons).offered, `santa, ${month}/${day}`).toBe(on);
+      expect(setOffer([], elf, seasons).offered, `elf, ${month}/${day}`).toBe(on);
     }
     expect(setOffer(['santahat', 'santabeard', 'santaoutfit'], santa, july).offered).toBe(false);
   });
@@ -70,29 +70,29 @@ describe('setOffer', () => {
 
 describe('setBuyStatus and buySet', () => {
   it('buys every missing part for the set price, once', () => {
-    const p = profile(['bumps', 'santabeard']), st = stats(1000), offer = setOffer(p.inventory, santa, winter);
-    expect(setBuyStatus(p, st, santa, winter)).toEqual({ kind: 'buyable' });
-    buySet(p, st, 'santa', winter);
+    const p = profile(['bumps', 'santabeard']), st = stats(1000), offer = setOffer(p.inventory, santa, xmas);
+    expect(setBuyStatus(p, st, santa, xmas)).toEqual({ kind: 'buyable' });
+    buySet(p, st, 'santa', xmas);
     expect(st.gold).toBe(1000 - offer.price);
     expect(p.inventory).toEqual(['bumps', 'santabeard', 'santahat', 'santaoutfit']);
     expect(completeSets(p.inventory)).toBe(1);
-    expect(setBuyStatus(p, st, santa, winter)).toEqual({ kind: 'owned' });
+    expect(setBuyStatus(p, st, santa, xmas)).toEqual({ kind: 'owned' });
   });
 
   it('one gold short: throws and changes neither gold nor inventory', () => {
-    const p = profile(), gold = setOffer(p.inventory, elf, winter).price - 1, st = stats(gold);
-    expect(setBuyStatus(p, st, elf, winter)).toEqual({ kind: 'short', missing: 1 });
-    expect(() => buySet(p, st, 'elf', winter)).toThrow();
+    const p = profile(), gold = setOffer(p.inventory, elf, xmas).price - 1, st = stats(gold);
+    expect(setBuyStatus(p, st, elf, xmas)).toEqual({ kind: 'short', missing: 1 });
+    expect(() => buySet(p, st, 'elf', xmas)).toThrow();
     expect(st.gold).toBe(gold);
     expect(p.inventory).toEqual(['bumps']);
   });
 
   it('out of season or complete: throws without change', () => {
     const p = profile(), st = stats(5000);
-    expect(setBuyStatus(p, st, santa, july)).toEqual({ kind: 'season', season: 'winter' });
+    expect(setBuyStatus(p, st, santa, july)).toEqual({ kind: 'season', season: 'christmas' });
     expect(() => buySet(p, st, 'santa', july)).toThrow();
     const done = profile(['elfhat', 'elfoutfit']);
-    expect(() => buySet(done, st, 'elf', winter)).toThrow();
+    expect(() => buySet(done, st, 'elf', xmas)).toThrow();
     expect(() => buySet(p, st, 'nope', winter)).toThrow();
     expect(st.gold).toBe(5000);
     expect(p.inventory).toEqual(['bumps']);
@@ -102,9 +102,9 @@ describe('setBuyStatus and buySet', () => {
   it('single parts of a set stay buyable at their normal price', () => {
     const p = profile(), st = stats(1000);
     for (const id of COSMETIC_SETS.flatMap(s => s.items)) expect(buyStatus(p, st, id, SEASON_IDS), id).toEqual({ kind: 'buyable' });
-    buy(p, st, 'elfhat', winter);
+    buy(p, st, 'elfhat', xmas);
     expect(st.gold).toBe(1000 - price('elfhat'));
-    expect(setOffer(p.inventory, elf, winter).price).toBe(Math.floor(price('elfoutfit') * 0.8));
+    expect(setOffer(p.inventory, elf, xmas).price).toBe(Math.floor(price('elfoutfit') * 0.8));
   });
 });
 
@@ -154,10 +154,10 @@ describe('setSections', () => {
     expect(ids(setSections(sets, s => s, july))).toEqual([['jobs', ['chef']], ['heroes', ['knight']], ['sport', ['ski']], ['holidays', ['santa', 'elf']]]);
   });
   it('puts Holidays first while one of its sets is in season', () => {
-    expect(ids(setSections(sets, s => s, winter))[0]).toEqual(['holidays', ['santa', 'elf']]);
+    expect(ids(setSections(sets, s => s, xmas))[0]).toEqual(['holidays', ['santa', 'elf']]);
   });
   it('names the season of a seasonal set, none for a permanent one', () => {
-    expect([setSeason(santa), setSeason(cosmeticSetById('ski')!), setSeason(cosmeticSetById('knight')!)]).toEqual(['winter', 'winter', undefined]);
+    expect([setSeason(santa), setSeason(cosmeticSetById('ski')!), setSeason(cosmeticSetById('knight')!)]).toEqual(['christmas', 'winter', undefined]);
   });
 });
 

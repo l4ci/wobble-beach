@@ -45,7 +45,7 @@ export const plData = {
   'ach.fish.name': "Dotknięta skacząca ryba", 'ach.fish.t0': "Na ryby",
   'ach.post.name': "Pięć stuknięć w słupek", 'ach.post.t0': "Puk, puk",
   'ach.deadball.name': "Dotknięta tocząca się piłka", 'ach.deadball.t0': "Jeszcze się toczy",
-  'ach.owl.name': "Gra między północą a 5 rano", 'ach.owl.t0': "Nocny marek",
+  'ach.owl.name': "Mecz między północą a 5 rano", 'ach.owl.t0': "Nocny marek",
   'ach.zero.name': "Mecz przegrany do zera", 'ach.zero.t0': "Hartowanie ducha",
   'ach.credits.name': "Przeczytane informacje o twórcach", 'ach.credits.t0': "Fan napisów końcowych",
   'ach.polyglot.name': "Zmieniony język", 'ach.polyglot.t0': "Piaskowy poliglota",

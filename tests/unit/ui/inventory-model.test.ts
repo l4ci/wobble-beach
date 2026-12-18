@@ -132,8 +132,8 @@ describe('wardrobeSetSections (#1734)', () => {
     expect(shape([]).flatMap(section => section[1])).not.toContain('gingerbread');
   });
   it('puts Holidays first while its season is active', () => {
-    expect(shape(['winter'])[0][0]).toBe('holidays');
-    expect(shape(['winter'])[0][1]).toContain('santa');
+    expect(shape(['christmas'])[0][0]).toBe('holidays');
+    expect(shape(['christmas'])[0][1]).toContain('santa');
   });
 });
 
@@ -205,9 +205,9 @@ it('shows a seasonal set in season, else only when every part is owned (#2344)',
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
   const p = profile();
   const some = { ...p, inventory: [...p.inventory, 'santabeard'] };
-  expect(wardrobeSets(p, [santa], ['winter'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
-  expect(wardrobeSets(some, [santa], ['winter'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
-  expect(wardrobeSets(some, [santa], ['winter'])[0].price).toBeGreaterThan(0);
+  expect(wardrobeSets(p, [santa], ['christmas'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
+  expect(wardrobeSets(some, [santa], ['christmas'])).toMatchObject([{ id: 'santa', complete: false, offered: true }]);
+  expect(wardrobeSets(some, [santa], ['christmas'])[0].price).toBeGreaterThan(0);
   expect(wardrobeSets(p, [santa], [])).toEqual([]);
   expect(wardrobeSets(some, [santa], [])).toEqual([]);
   expect(wardrobeModel.tilesFor('mouth', some, labels).some(tile => tile.id === 'santabeard' && tile.owned)).toBe(true);
@@ -249,11 +249,11 @@ describe('season tab sets (#2491)', () => {
   const seasonSets = (season: Parameters<typeof wardrobeModel.wardrobeSeasonSets>[2], seasons: Parameters<typeof wardrobeModel.wardrobeSeasonSets>[3]) =>
     wardrobeModel.wardrobeSeasonSets(p, COSMETIC_SETS, season, seasons);
   it("lists only that season's sets, in the Sets tab order", () => {
-    expect(seasonSets('winter', ['christmas', 'winter']).map(w => w.id)).toEqual(['santa', 'elf', 'snowman', 'penguin', 'ski']);
-    expect(seasonSets('christmas', ['christmas', 'winter']).map(w => w.id)).toEqual(['gingerbread']);
+    expect(seasonSets('winter', ['christmas', 'winter']).map(w => w.id)).toEqual(['snowman', 'gingerbread', 'penguin', 'ski']);
+    expect(seasonSets('christmas', ['christmas', 'winter']).map(w => w.id)).toEqual(['santa', 'elf']);
   });
   it('offers an incomplete set with its price and wears a complete one', () => {
-    const [santa, elf] = seasonSets('winter', ['winter']);
+    const [santa, elf] = seasonSets('christmas', ['christmas']);
     expect(santa).toMatchObject({ id: 'santa', complete: false, offered: true });
     expect(santa.price).toBeGreaterThan(0);
     expect(santa.price).toBeLessThan(santa.fullPrice);

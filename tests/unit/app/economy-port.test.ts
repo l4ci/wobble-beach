@@ -80,7 +80,7 @@ function rig(kind: 'local' | 'server', start: { gold: number; owned?: string[]; 
   return { port, p, st, claimQuest, server, gold: () => (server ? server.book.gold : st.gold) };
 }
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 10, 12)); });   // elf parts are winter items
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 14, 12)); });   // elf parts are Christmas items
 afterEach(() => { vi.useRealTimers(); });
 
 describe.each(['local', 'server'] as const)('economy port, %s adapter', kind => {

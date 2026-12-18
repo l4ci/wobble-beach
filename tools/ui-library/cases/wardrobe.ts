@@ -75,11 +75,11 @@ async function mountWardrobeShowcase(fixture: FixtureContext, options: { skinPar
 }
 const wardrobeShowcases: LibraryCase[] = [
   {
-    ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Winter · owned and unowned',
-    description: `Winter has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Christmas · owned and unowned',
+    description: `Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
-      { state: 'winter-tab', selector: '#inv-cats [data-chip="seasonal:winter"].on' },
-      { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="winter"]', text: '3d 04:12:09' },
+      { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasonal:christmas"].on' },
+      { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="christmas"]', text: '3d 04:12:09' },
       { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
       { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
       { state: 'season-set-wear', selector: '#inv-grid .inv-set[data-set="elf"].complete [data-wear-set="elf"]' },
@@ -96,16 +96,16 @@ const wardrobeShowcases: LibraryCase[] = [
       { state: 'season-set-bar', selector: '#inv-foot .set-part', act: () => { if (!document.querySelector('#inv-foot .set-part')) click('#inv-grid [data-buy-set="santa"]'); } },
       { state: 'season-set-worn', selector: '#inv-grid .inv-set[data-set="elf"].on .inv-check', act: () => { if (!document.querySelector('#inv-grid .inv-set[data-set="elf"].on')) click('#inv-grid [data-wear-set="elf"]'); } },
     ],
-    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'seasonal:winter', owned: ['santahat', 'elfhat', 'elfoutfit'] }),
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas'], tab: 'seasonal:christmas', owned: ['santahat', 'elfhat', 'elfoutfit'] }),
   },
   {
     ...invMeta, ...decl('wardrobe-season-overlap'), title: 'Wardrobe · Christmas and Winter',
     description: `Overlapping seasons remain separate tabs before Sets and the item categories. Each tab shows only its season's sets and items and one countdown. ${NOTE}`,
     expectations: [
       { state: 'season-tabs', selector: '#inv-cats [data-chip="featured"] + [data-chip="seasonal:christmas"] + [data-chip="seasonal:winter"] + [data-chip="sets"]' },
-      { state: 'winter-isolated', selector: '#inv-grid [data-part="santahat"]', absent: '#inv-grid [data-part="treestar"]', act: () => click('#inv-cats [data-chip="seasonal:winter"]') },
-      { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="santahat"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
-      { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="gingerbread"]', absent: '#inv-grid .inv-set[data-set="santa"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
+      { state: 'winter-isolated', selector: '#inv-grid [data-part="icingoutfit"]', absent: '#inv-grid [data-part="treestar"]', act: () => click('#inv-cats [data-chip="seasonal:winter"]') },
+      { state: 'christmas-isolated', selector: '#inv-grid [data-part="treestar"]', absent: '#inv-grid [data-part="icingoutfit"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
+      { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="santa"]', absent: '#inv-grid .inv-set[data-set="gingerbread"]', act: () => click('#inv-cats [data-chip="seasonal:christmas"]') },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
   },
@@ -400,7 +400,7 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/inventory'),
       screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: ['bumps', 'ball:logo', ...(state === 'owned' ? ['ball:present'] : [])], gold: 500 }),
     ]);
-    const seasons = activeSeasons(2026, state === 'in-season' ? 12 : 7, 1);
+    const seasons = activeSeasons(2026, state === 'in-season' ? 12 : 7, 14);
     const p = model.ctx.session.profile!;
     Object.assign(model.ctx.query, { itemSeasons: () => seasons });
     const inventory = mountInventory(cardRoot(), { ...model.ctx,
@@ -460,14 +460,14 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'set-price', selector: invSet('lifeguard', ' .inv-set-prices') },
       { state: 'set-categories', selector: '#inv-grid > h2.inv-setsec' },
     ],
-    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'sets', owned: [...OWNED, 'lei', 'curls', ...SETS_OWNED], skinParts: ['curls', 'cap', 'sunglasses', 'lei'], gold: 500 }),
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'sets', owned: [...OWNED, 'lei', 'curls', ...SETS_OWNED], skinParts: ['curls', 'cap', 'sunglasses', 'lei'], gold: 500 }),
   },
   ...[
-    { id: 'wardrobe-set-bar-some-owned', title: 'some set parts owned', seasons: ['winter'], owned: ['santabeard'], gold: 1000, select: 'set:santa' },
-    { id: 'wardrobe-sets-incomplete', title: 'no complete set', seasons: ['winter'], owned: ['santabeard'], gold: 1000 },
-    { id: 'wardrobe-sets-too-expensive', title: 'too little gold', seasons: ['winter'], owned: [], gold: 50 },
+    { id: 'wardrobe-set-bar-some-owned', title: 'some set parts owned', seasons: ['christmas'], owned: ['santabeard'], gold: 1000, select: 'set:santa' },
+    { id: 'wardrobe-sets-incomplete', title: 'no complete set', seasons: ['christmas'], owned: ['santabeard'], gold: 1000 },
+    { id: 'wardrobe-sets-too-expensive', title: 'too little gold', seasons: ['christmas', 'winter'], owned: [], gold: 50 },
     { id: 'wardrobe-sets-out-of-season', title: 'permanent sets outside seasonal windows', seasons: [], owned: [], gold: 1000, select: 'set:chef' },
-    { id: 'wardrobe-sets-buy-pending', title: 'purchase pending', seasons: ['winter'], owned: [], gold: 1000, live: { mode: 'live', busy: true } },
+    { id: 'wardrobe-sets-buy-pending', title: 'purchase pending', seasons: ['christmas', 'winter'], owned: [], gold: 1000, live: { mode: 'live', busy: true } },
   ].map(options => ({
     ...invMeta, ...decl(options.id), title: `Wardrobe · Sets · ${options.title}`,
     description: `Merged Sets uses the canonical set card and shared selected-item bar. ${NOTE}`,
@@ -477,7 +477,7 @@ const wardrobeSetCases: LibraryCase[] = [
         { state: 'positive-bar', selector: '#inv-foot .item-foot-save' },
       ] : [],
     ],
-    mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { ...options, seasons: options.seasons as ('winter')[], tab: 'sets', select: options.select ?? 'set:elf', live: options.live as { mode: 'live'; busy: boolean } | undefined }),
+    mount: (fixture: FixtureContext) => mountWardrobeShowcase(fixture, { ...options, seasons: options.seasons as ('christmas' | 'winter')[], tab: 'sets', select: options.select ?? 'set:elf', live: options.live as { mode: 'live'; busy: boolean } | undefined }),
   })),
   {
     ...invMeta, ...decl('wardrobe-all-owned'), title: 'Wardrobe · all owned',
@@ -489,12 +489,12 @@ const wardrobeSetCases: LibraryCase[] = [
     async mount(fixture) {
       const [{ ITEMS, COLOR_ITEMS }, { BALL_ITEMS }] = await Promise.all([import('../../../src/data/items'), import('../../../src/data/balls')]);
       const ids = [...ITEMS, ...COLOR_ITEMS, ...BALL_ITEMS].map(item => item.id);
-      await mountWardrobeShowcase(fixture, { seasons: ['winter'], tab: 'featured', owned: ids });
+      await mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'featured', owned: ids });
     },
   },
   {
     ...invMeta, ...decl('wardrobe-sets-owned-out-of-season'), title: 'Wardrobe · Sets · owned outside their season',
-    description: `Outside Winter only a complete seasonal set is a set (#2344): the complete Elf set can still be worn, the partly owned Santa set is hidden (its owned beard stays a single item), and unowned seasonal sets stay hidden. ${NOTE}`,
+    description: `Outside Christmas only a complete seasonal set is a set (#2344): the complete Elf set can still be worn, the partly owned Santa set is hidden (its owned beard stays a single item), and unowned seasonal sets stay hidden. ${NOTE}`,
     expectations: [
       { state: 'partial-hidden', selector: invSet('elf'), absent: invSet('santa') },
       { state: 'unowned-hidden', selector: invSet('chef'), absent: invSet('snowman') },
@@ -634,7 +634,7 @@ const rarityCases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-rarity-unlocked'), title: 'Wardrobe · all rarities unlocked',
     description: 'Level 30 starts with every switch on, without level requirements.',
-    expectations: [{ state: 'all-unlocked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked', absent: '.rarity-filter small:not([hidden])' }],
+    expectations: [{ state: 'all-unlocked', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="true"]', absent: '.rarity-filter small:not([hidden])' }],
     async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps'], gold: 1000 }); click('#inv-rarity-help .helpbtn'); },
   },
   {
@@ -643,7 +643,7 @@ const rarityCases: LibraryCase[] = [
     expectations: [
       { state: 'panel-closed', selector: '#inv-rarity-help button[aria-expanded="false"]' },
       { state: 'owned-visible', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="knightarmor"])' },
-      { state: 'some-locked', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:not(:checked)', act: () => click('#inv-rarity-help .helpbtn') },
+      { state: 'some-locked', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="false"]', act: () => click('#inv-rarity-help .helpbtn') },
       { state: 'level-requirement', selector: '.rarity-filter [data-rarity="pearl"] small:not([hidden])', text: () => t('rarity.fromLevel', { n: 30 }) },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { xp: thresholdFor(30), inventory: ['bumps', 'knightarmor'], gold: 1000 }, true, { mode: 'live', xp: 0 }); click('#inv-cats [data-chip="body"]'); },
@@ -652,7 +652,7 @@ const rarityCases: LibraryCase[] = [
     ...invMeta, ...decl('wardrobe-rarity-enabled'), title: 'Wardrobe · locked Pearl switched on',
     description: 'Pearl switched on at level 1 reveals its locked tiles. The requirement appears once in its switch row.',
     expectations: [
-      { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) input[data-filter-rarity="pearl"]:checked' },
+      { state: 'locked-enabled', selector: '.rarity-filter:not([hidden]) [data-filter-rarity="pearl"][aria-checked="true"]' },
       { state: 'locked-grid', selector: '#inv-grid .inv-tile.locked[data-rarity="pearl"]' },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold: 1000 }); click('#inv-cats [data-chip="body"]'); click('#inv-rarity-help .helpbtn'); click('[data-filter-rarity="pearl"]'); },

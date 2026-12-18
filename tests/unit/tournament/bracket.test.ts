@@ -119,7 +119,7 @@ describe('resolve / next / record', () => {
     // 2 players: one WB round, no lb; GF = WB final winner vs its loser
     play(t, 0);
     play(t, 1);
-    expect(t.gf.map(g => g.label)).toEqual(['Grand Final', 'Entscheidungsspiel']);
+    expect(t.gf.map(g => g.label)).toEqual(['Grand Final', 'Entscheidungsmatch']);
     expect(nextMatch(t)).toBe(t.gf[1]);
   });
 });
@@ -148,7 +148,7 @@ describe('podium / elimination', () => {
   it('double 4 players, b always wins: decider crowns the LB winner', () => {
     const t = make(4, 'double');
     playAll(t, 1);
-    expect(t.gf.map(g => g.label)).toEqual(['Grand Final', 'Entscheidungsspiel']);
+    expect(t.gf.map(g => g.label)).toEqual(['Grand Final', 'Entscheidungsmatch']);
     const decider = t.gf[1];
     expect(decider.winner).toBe(decider.b);
     const lbFinal = t.lb[t.lb.length - 1][0];

@@ -139,7 +139,7 @@ describe('inactive own line and the 30-day rule (#1699 AC-9, AC-11)', () => {
     const html = leaderboardBody(ready({ state: 'inactive', rating: 1100, games: 3, provisional: true, hidden: false }, others));
     expect(html).toContain('Kein Rang');
     expect(html).toContain('30 Tagen');
-    expect(html).toMatch(/Spiel[e]? ein gewertetes Duell/);
+    expect(html).toMatch(/Spiel[e]? ein Ranked-Match/);
     expect(html).not.toContain('lb-row you');
   });
   it('the rules tip names the activity rule with the window of the reply and the regional boards, not the visibility hint', () => {
