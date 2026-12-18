@@ -392,6 +392,30 @@ describe('sign-in code', () => {
     await Promise.all([service.submitCode('123456'), service.submitCode('123456')]);
     expect(requests).toHaveLength(1);
   });
+  it('binds the wait of a refused request to that request (#2579)', async () => {
+    // Link then code: the older link wait never shows for a code request.
+    const a = setup([replyOf(429, {}, 90_000), replyOf(429, { error: 'rate-limit' }), replyOf(429, { error: 'too-many-attempts' }, 120_000), reply(identity)]);
+    await a.service.requestLink('a@b.test');
+    expect(a.service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: 90_000 });
+    await a.service.submitCode('123456');
+    expect(a.service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: undefined });
+    // The code request's own wait shows, and the next code request drops it.
+    await a.service.submitCode('123456');
+    expect(a.service.view).toMatchObject({ status: 'code-locked', retryAfterMs: 120_000 });
+    await a.service.submitCode('123456');
+    expect(a.service.view).toMatchObject({ session: identity, retryAfterMs: undefined });
+    // Code then link: the older code wait never shows for a link request.
+    const b = setup([replyOf(429, { error: 'rate-limit' }, 120_000), replyOf(429, {}), reply({ status: 'sent' }, 202)]);
+    await b.service.submitCode('123456');
+    expect(b.service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: 120_000 });
+    await b.service.requestLink('a@b.test');
+    expect(b.service.view).toMatchObject({ status: 'rate-limited', retryAfterMs: undefined });
+    // A request that is not refused shows no wait either.
+    const c = setup([replyOf(429, { error: 'rate-limit' }, 120_000), reply({ error: 'wrong-code' }, 401)]);
+    await c.service.submitCode('123456');
+    await c.service.submitCode('123456');
+    expect(c.service.view).toMatchObject({ status: 'wrong-code', retryAfterMs: undefined });
+  });
   it('drops a received link token once the code has signed in', async () => {
     const { service } = setup([reply(identity)], 'secret');
     expect(service.view.pendingConfirmation).toBe(true);

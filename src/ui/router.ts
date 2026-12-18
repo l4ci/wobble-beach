@@ -46,7 +46,12 @@ export class ScreenRouter {
       target.host.hidden = false;
       this.onShow?.(id);
     });
+    for (const fn of this.shown) fn(id);
   }
+
+  private readonly shown: Array<(id: ScreenId) => void> = [];
+  /** A screen's own hook: called after every `show`, once the visibility has switched (the Play menu reads the player's place, #2588). */
+  onShown(fn: (id: ScreenId) => void): void { this.shown.push(fn); }
 
   hide(id: ScreenId): void {
     const e = this.find(id);

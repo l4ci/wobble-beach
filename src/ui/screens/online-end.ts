@@ -132,6 +132,8 @@ export interface OnlineEndPorts {
   /** Whether a new ranked search can start (Nochmal Ranked); absent without the account service. */
   cloud?: {
     account: OnlineCardAccount;
+    /** A ranked result changes the rating: the Play menu reads the player's place again on the next visit (#2588). */
+    leaderboard?: { rankedEnded(): void };
   /** Add friend (#2326): the opponent's public id the server confirmed for this match (null: none), and the request. */
     friendOffer: { publicId(): string | null; send(publicId: string): Promise<FriendActionResult> };
   /** The friends list (#2326): an opponent already a friend gets no Add friend, a request already out shows Request sent. */
@@ -156,6 +158,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   /** The opponent the Add friend state belongs to; a new opponent starts over. */
   let friendFor: string | null = null, friendOutcome: FriendActionResult | 'busy' | null = null, shownFriend = '';
   let shownTitle = '', shownScore = '', shownEvent = '';
+  /** The rating of this end board already told the leaderboard service (#2588); closing the board starts the next match over. */
+  let rankedMarked = false;
   let shownPlaylist: WeeklyEventDescriptor | null = null;
   let activationPlaylist: WeeklyEventDescriptor | null | undefined;
   for (const button of [rematch, newRoom]) {
@@ -221,6 +225,10 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
     renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating));
+    // Once per ranked match: the rating step arrived, so the place on the Ranked tile is out of date (#2588 AC-9).
+    const ratingIn = online.conn.policy.rated && (online.rating?.kind === 'rated' || online.rating?.kind === 'unknown');
+    if (ratingIn && !rankedMarked) ctx.cloud?.leaderboard?.rankedEnded();
+    rankedMarked = ratingIn;
     renderFriend();
     if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
     if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
@@ -255,7 +263,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   });
   /** Hides the board; a focus still inside goes back to the opener, or leaves the board when the opener is gone or hidden. */
   function close(holding: boolean): void {
-    el.hidden = true;
+    el.hidden = true; rankedMarked = false;
     const back = opener; opener = null;
     if (!holding) return;
     if (back?.isConnected && !back.closest('[hidden], [inert]') && back.getClientRects().length) back.focus({ preventScroll: true });

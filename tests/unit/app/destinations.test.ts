@@ -234,7 +234,7 @@ describe('Back', () => {
   it.each([['pause', '/match/bot/pause'], ['home', ''], ['profile', '/profile'], ['card', '/me']])('sends Stats Close opened from %s to %s', (stats, route) => {
     expect(parentOf('st-back', { from: { ...base.from, stats } })).toBe(route);
   });
-  it.each([['play', '/play'], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {
+  it.each([['menu', ''], ['direct', '/play/online'], ['profile', undefined]] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {
     expect(parentOf('lb-back', { from: { ...base.from, leaderboard } })).toBe(route);
   });
   it('sends news Close home and other Backs one step', () => {

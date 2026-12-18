@@ -80,7 +80,6 @@ export const daMenu = {
   'menu.online.friend': 'Inviter en ven',
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedSignIn': 'Log ind til Ranked',
-  'menu.online.leaderboard': 'Rangliste',
   'menu.online.unreachable': 'Serveren kan ikke nås',
   'menu.online.offline': 'Ingen internetforbindelse',
   'menu.online.retry': 'Prøv igen',

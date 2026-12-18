@@ -29,27 +29,27 @@ describe('rankedStart: the one rule for whether a ranked search can start (card 
 });
 
 describe('online card model', () => {
-  it('signed in: Quick-Match, Ranked, Freund einladen and the leaderboard link, all enabled', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_IN))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: ON, friend: ON, leaderboard: ON, retry: OFF });
+  it('signed in: Quick-Match, Ranked and Freund einladen, all enabled', () => {
+    expect(onlineCardModel(online(), acct(SIGNED_IN))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: ON, friend: ON, rank: null, retry: OFF });
   });
   it('signed out with accounts on: Ranked stays visible and turns into sign-in; Quick-Match stays open to guests', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_OUT))).toEqual({ state: 'signed-out', signIn: true, quick: ON, ranked: ON, friend: ON, leaderboard: ON, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_OUT))).toEqual({ state: 'signed-out', signIn: true, quick: ON, ranked: ON, friend: ON, rank: null, retry: OFF });
   });
-  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): no Ranked and no leaderboard link', (_name, account) => {
-    expect(onlineCardModel(online(), acct(account))).toEqual({ state: 'accounts-off', signIn: false, quick: ON, ranked: OFF, friend: ON, leaderboard: OFF, retry: OFF });
+  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): no Ranked', (_name, account) => {
+    expect(onlineCardModel(online(), acct(account))).toEqual({ state: 'accounts-off', signIn: false, quick: ON, ranked: OFF, friend: ON, rank: null, retry: OFF });
   });
   it('account lookup not settled: Ranked waits, disabled, until it is known whether to search or to ask for sign-in', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: DIMMED, friend: ON, leaderboard: ON, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: DIMMED, friend: ON, rank: null, retry: OFF });
     expect(onlineCardModel(online(), acct(SIGNED_IN, false))).toMatchObject({ ranked: DIMMED });
   });
-  it.each(['offline', 'unreachable'] as const)('%s: Quick-Match, Ranked and Freund einladen are disabled, Retry shows, the leaderboard link stays', reach => {
-    expect(onlineCardModel(online(reach), acct(SIGNED_IN))).toEqual({ state: reach, signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, leaderboard: ON, retry: ON });
+  it.each(['offline', 'unreachable'] as const)('%s: Quick-Match, Ranked and Freund einladen are disabled, Retry shows', reach => {
+    expect(onlineCardModel(online(reach), acct(SIGNED_IN))).toEqual({ state: reach, signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, rank: null, retry: ON });
   });
-  it('unreachable with accounts off: Ranked and the leaderboard link stay hidden', () => {
-    expect(onlineCardModel(online('unreachable'), acct(null))).toEqual({ state: 'unreachable', signIn: false, quick: DIMMED, ranked: OFF, friend: DIMMED, leaderboard: OFF, retry: ON });
+  it('unreachable with accounts off: Ranked stays hidden', () => {
+    expect(onlineCardModel(online('unreachable'), acct(null))).toEqual({ state: 'unreachable', signIn: false, quick: DIMMED, ranked: OFF, friend: DIMMED, rank: null, retry: ON });
   });
   it.each(['waiting', 'connecting', 'found'])('a running search (%s) disables the three buttons: no second search', phase => {
-    expect(onlineCardModel(online('ok', phase), acct(SIGNED_IN))).toEqual({ state: 'search-running', signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, leaderboard: ON, retry: OFF });
+    expect(onlineCardModel(online('ok', phase), acct(SIGNED_IN))).toEqual({ state: 'search-running', signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, rank: null, retry: OFF });
   });
   it('a failed search is over: the card is open again', () => {
     expect(onlineCardModel(online('ok', 'failed'), acct(SIGNED_IN)).state).toBe('default');
@@ -103,7 +103,7 @@ describe('online card: server unreachable (#1426 T3)', () => {
   });
 });
 
-describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
+describe('online card: Ranked and lobby (#1426)', () => {
   it('signed in: Ranked starts the ranked search from the play screen', () => {
     const t = setup(SIGNED_IN);
     expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.ranked'));
@@ -121,11 +121,11 @@ describe('online card: Ranked, leaderboard and lobby (#1426)', () => {
     expect(t.ranked).not.toHaveBeenCalled();
     expect(t.router.visible()).toBe('m-sub');
   });
-  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): Ranked and the leaderboard link are not rendered, Quick-Match is', (_name, account) => {
+  it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): Ranked is not rendered, Quick-Match and Freund einladen are', (_name, account) => {
     const t = setup(account);
     expect(t.$('oc-ranked').hidden).toBe(true);
-    expect(t.$('oc-leaderboard').hidden).toBe(true);
     expect(t.$('oc-quick').hidden).toBe(false);
+    expect(t.$('oc-friend').hidden).toBe(false);
   });
   it('Back from the lobby opened by Freund einladen lands on #oc-friend', () => {
     const t = setup(SIGNED_IN);
@@ -179,12 +179,13 @@ describe('online card: Quick-Match and cancel (#1426)', () => {
 
 // The label is the only mutable part: account and locale changes must keep each tile's picture.
 describe('Online search tiles (#1888)', () => {
-  it('uses the mode tile structure, with different decorative pictures and a label below each', () => {
+  it('uses the mode tile structure, with different decorative pictures and a label below each (three tiles since #2588)', () => {
     const t = setup(SIGNED_OUT);
-    for (const id of ['oc-quick', 'oc-ranked']) {
+    for (const id of ['oc-quick', 'oc-ranked', 'oc-friend']) {
       const tile = t.$(id);
       expect(tile.classList.contains('modebtn'), id).toBe(true);
-      expect(tile.children.map(n => n.className), id).toEqual(['mode-art', 'mode-name']);
+      // Ranked also holds the place line (#2588), hidden until a place is known.
+      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-art', 'mode-name', 'mode-sub'] : ['mode-art', 'mode-name']);
       expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
       expect(tile.querySelector('svg')).toBeTruthy();
     }
@@ -202,5 +203,68 @@ describe('Online search tiles (#1888)', () => {
     t.popTo('m-sub');
     expect(t.doc.activeElement?.id).toBe('oc-ranked');
     expect(t.ranked).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('online card: the three big buttons and the Ranked place (#2588)', () => {
+  const place = (t: ReturnType<typeof setup>) => t.$('oc-ranked-place');
+  const LISTED = { state: 'listed', row: { rank: 42 } };
+  it('has no leaderboard link: the home screen owns the way to the leaderboard', () => {
+    const t = setup(SIGNED_IN);
+    expect(t.doc.getElementById('oc-leaderboard')).toBeNull();
+    expect(t.modes.el.querySelectorAll('.oc-link')).toHaveLength(0);
+  });
+  it('Invite a friend is a big tile like Quick-Match and Ranked: icon and name, in one row, for a guest too (it opens the lobby: see the Back test above)', () => {
+    for (const account of [SIGNED_IN, SIGNED_OUT]) {
+      const t = setup(account);
+      const [quick, ranked, friend] = ['oc-quick', 'oc-ranked', 'oc-friend'].map(id => t.$(id));
+      for (const tile of [quick, ranked, friend]) {
+        expect(tile.classList.contains('modebtn'), `#${tile.id} is a modebtn`).toBe(true);
+        expect(tile.querySelector('.mode-art'), `#${tile.id} has an icon`).not.toBeNull();
+        expect(tile.querySelector('.mode-name'), `#${tile.id} has a name`).not.toBeNull();
+      }
+      expect(friend.querySelector('.mode-name')!.getAttribute('data-i18n')).toBe('menu.online.friend');
+      expect(quick.parent).toBe(friend.parent);   // one row: the three tiles share the card
+      expect(ranked.parent).toBe(friend.parent);
+    }
+  });
+  it('a listed player sees the place under Ranked, in the profile chip wording', () => {
+    const t = setup(SIGNED_IN, { board: { me: LISTED } });
+    expect(place(t).hidden).toBe(false);
+    expect(place(t).textContent).toBe(t$('screens.profile.rank', { rank: 42 }));
+    expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.ranked'));
+  });
+  it.each([['no board read yet', undefined], ['unrated', { state: 'unrated' }], ['hidden', { state: 'hidden', rating: 1, games: 1, provisional: true }], ['inactive', { state: 'inactive' }]])('without a place (%s) Ranked shows its name alone', (_name, me) => {
+    const t = setup(SIGNED_IN, me ? { board: { me } } : {});
+    expect(place(t).hidden).toBe(true);
+    expect(place(t).textContent).toBe('');
+  });
+  it('the place of another board profile is not the active profile\'s place', () => {
+    const t = setup(SIGNED_IN, { board: { me: LISTED, boardProfileId: 'other' } });
+    expect(place(t).hidden).toBe(true);
+  });
+  it('signed out: Sign in for Ranked, no place', () => {
+    const t = setup(SIGNED_OUT, { board: { me: LISTED } });
+    expect(t.$('oc-ranked').querySelector('.mode-name')!.textContent).toBe(t$('menu.online.rankedSignIn'));
+    expect(place(t).hidden).toBe(true);
+  });
+  it('the place appears when the board answers, and follows a new rank, without a click', () => {
+    const t = setup(SIGNED_IN);
+    expect(place(t).hidden).toBe(true);
+    t.setBoard(LISTED);
+    expect(place(t).textContent).toBe(t$('screens.profile.rank', { rank: 42 }));
+    t.setBoard({ state: 'listed', row: { rank: 7 } });
+    expect(place(t).textContent).toBe(t$('screens.profile.rank', { rank: 7 }));
+  });
+  it('the place stays while the server is unreachable; the three buttons are disabled', () => {
+    const t = setup(SIGNED_IN, { reach: 'unreachable', board: { me: LISTED } });
+    expect(place(t).hidden).toBe(false);
+    expect(t.$('oc-friend').disabled).toBe(true);
+  });
+  it('the model gives the place to a signed-in player only', () => {
+    expect(onlineCardModel(online(), acct(SIGNED_IN), 42).rank).toBe(42);
+    expect(onlineCardModel(online(), acct(SIGNED_OUT), 42).rank).toBeNull();
+    expect(onlineCardModel(online(), acct(null), 42).rank).toBeNull();
+    expect(onlineCardModel(online(), acct(SIGNED_IN, false), 42).rank).toBeNull();
   });
 });
