@@ -427,7 +427,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   // Both sides come from the handshake snapshot in canonical [host, guest] order; the remote claim is never replaced by local data.
   s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
-  s.lastAwards = [null, null];
+  s.lastAwards = [null, null]; s.giveUp = null;   // the online board must not read the give-up of a local match before it (#2410)
   s.ballBySide = [o.cosmetics[0].ball, o.cosmetics[1].ball];
   showZoom(s.hud, '3', '#ffffff');
 

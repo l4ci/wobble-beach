@@ -5,7 +5,7 @@ import { matchLiveness } from '../game/match-liveness';
 import type { Session } from '../game/state';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 import { createQuestService } from './quest-service';
-import { questInventory, questParticipants, questResult } from './quest-context';
+import { questGiveUpResult, questInventory, questParticipants, questResult } from './quest-context';
 
 export interface QuestsDeps {
   S: Session;
@@ -120,6 +120,11 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
     settleQuestMatch(winner: Side, stats: MatchStats): void {
       if (initialized) {
         run(quests.settle(questResult(S, winner, stats)));
+      }
+    },
+    settleQuestGiveUp(giver: Side | null, stats: MatchStats): void {
+      if (initialized) {
+        run(quests.settle(questGiveUpResult(S, giver, stats)));
       }
     },
     observeQuestMatch,

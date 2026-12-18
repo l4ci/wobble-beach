@@ -102,12 +102,18 @@ export interface QuestMatchCapture extends QuestCaptureInput {
 }
 
 export interface QuestMatchResult {
-  endKind: 'normal' | 'afk' | 'forfeit' | 'abandoned';
+  /**
+   * `giveup` (#2410): a local match given up. Only the points (finished sets and `open`), the sets won and the touches and smashes
+   * count; every other goal, play, win, colour and bot level included, gets nothing, and `winner` is not read.
+   */
+  endKind: 'normal' | 'afk' | 'forfeit' | 'abandoned' | 'giveup';
   replay?: boolean;
   setScores: readonly (readonly [
     number,
     number
   ])[];
+  /** The running set of a give-up, 0-0 during a set break (the finished set is in `setScores`); never counts as a won set. */
+  open?: readonly [number, number];
   winner: 0 | 1;
   touches: readonly [
     number,

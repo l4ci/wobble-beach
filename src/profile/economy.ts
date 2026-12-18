@@ -124,6 +124,21 @@ export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: Ru
   });
 }
 
+/**
+ * Base award of a local give-up for either side, the one that gives up and the one that stays (#2410): what was played, and
+ * nothing for playing it as a game. The points (the open set at `openScore` included, `atSetBreak` reads 0-0 during a set break), the
+ * won sets and the smashes pay at the ordinary rates and the bot factor; the flat game XP, the win bonus and the game gold do not.
+ * A give-up before the first played point never reaches here: it is no game (`pointPlayed`). In a tournament the staying side is paid
+ * the same way, not as a win at the end (decision of 2026-12-18).
+ */
+export function giveUpBase(e: EarlyEnd, side: 0 | 1, rules: RuleInputs, mode: GameMode, botLevel: number, openScore: readonly [number, number]): Award {
+  const f = mode === 'bot' ? (BOT_FACTOR[botLevel] ?? 1) : 1, scores = [...e.setScores, openScore], target = targetScore(!customOn(rules) && rules.turbo);
+  const { setExtra } = payTerms(rules, scores);
+  const points = scores.reduce((n, s) => n + s[side], 0);
+  const goldPoints = scores.reduce((n, s) => n + Math.min(s[side], target), 0) * GOLD_PER_POINT, goldSets = e.sets[side] * setExtra;
+  return { gold: Math.round((goldPoints + goldSets) * f), xp: Math.round((points * XP_PER_POINT + e.smashes[side] * XP_PER_SMASH) * f), goldPoints, goldSets, goldGame: 0 };
+}
+
 /** Credits of both sides; `null` for a side without a profile. An `idle` side (local two-player, never any input) gets nothing. */
 export function gameAwards(r: Omit<GameResult, 'side'>, hasProfile: readonly [boolean, boolean], idle: readonly [boolean, boolean] = [false, false]): [Award | null, Award | null] {
   return [0, 1].map(i => hasProfile[i] ? (idle[i] ? { ...NONE } : awardFor({ ...r, side: i as 0 | 1 })) : null) as [Award | null, Award | null];

@@ -85,7 +85,7 @@ export function createMenu(d: MenuDeps): Menu {
     const s = d.screens();
     app.ui.menuMode = kind; showContainer();
     router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
-    if (kind !== 'pause') { s.mainMenu.render(); d.home.title(); if (!S.profile) s.onboarding.render(); replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
+    if (kind !== 'pause') { s.mainMenu.render(); d.home.title(); if (!S.profile) s.onboarding.render(); replay($('m-step1')); replay($('m-brand')); } else { enterScreen(s.pauseMenu); replay($('m-pause')); }
     d.releasePointerLock();
     d.resetInput();
     if (kind === 'start') d.menuEntered?.();

@@ -18,7 +18,8 @@ function params(q: Record<string, unknown>, key: string, anyEvent: boolean): boo
   const one = (key: string) => Object.keys(p).length === 1 && text(p[key]);
   // W15 (#1586): exactly the scheduled event of one UTC week that can overlap this local week.
   if (id === 'W15') {
-    return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && typeof p.eventId === 'string'
+    return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && text(p.eventId)
+      // `anyEvent` (the stale read) takes any well-formed id: a mode a newer build added is unknown here, and that week is repaired, not rejected.
       && (anyEvent ? eventForWeek(p.eventWeek) !== null : eventForWeek(p.eventWeek)?.eventId === p.eventId) && eventFitsWeek(p.eventWeek, key);
   }
   if (id === 'D04') return Object.keys(p).length === 1 && integer(p.botLevel) && p.botLevel <= 2;

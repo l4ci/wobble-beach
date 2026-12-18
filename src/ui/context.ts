@@ -19,7 +19,7 @@ import type { CosmeticSetUi } from './contracts/cosmetic-sets';
 import type { AchievementRewardsUi } from './contracts/achievement-rewards';
 
 // The ports moved to their own modules (#2227); screens keep importing them from here.
-export type { SessionView, SessionQuery, MatchOverview, MatchScore, MatchParticipant } from './contracts/session';
+export type { SessionView, SessionQuery, MatchOverview, MatchScore, MatchEnding, MatchParticipant } from './contracts/session';
 export type { ProfileFrom, LeaderboardFrom, UiActions, ProfileActions } from './contracts/actions';
 export type { ScreenRegistry } from './contracts/screen-registry';
 export type { DevicePorts, BindingPadPort, PadClaimPort } from './contracts/device';

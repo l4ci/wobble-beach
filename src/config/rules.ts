@@ -19,6 +19,12 @@ export const PRIZE_MIN_POINTS = 15;
 export function podiumCounts(custom: Pick<CustomRules, 'on' | 'points'> & Partial<Pick<CustomRules, 'golden' | 'time'>>): boolean {
   return !custom.on || (custom.points >= PRIZE_MIN_POINTS && !endsSetsEarly(custom));
 }
+/**
+ * The matches a tournament champion must have won for the podium award, when a give-up ended any of its wins (#2410): a match won by the
+ * other player's give-up lets the champion advance but does not count here. The server registration holds every champion to it
+ * (`PODIUM_MIN_WINS` there is this value).
+ */
+export const PODIUM_MIN_WINS = 2;
 /** True when `r` differs from the default rules in any field other than `on` (the play-time choice that counts for house rules). */
 export function customDiffers(r: CustomRules): boolean {
   return (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).some(k => k !== 'on' && r[k] !== CUSTOM_DEFAULT[k]);

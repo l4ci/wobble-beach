@@ -4,7 +4,7 @@ import { createFxState } from '../../../src/fx/state';
 import { expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
-import { matchOverview } from '../../../src/app/match-overview';
+import { matchOverview, matchScoreOf } from '../../../src/app/match-overview';
 import { startRun, nextMatch } from '../../../src/tournament/run';
 
 const fixture = () => createAppState({ createFxState, rng: seededRng(1) });
@@ -69,4 +69,43 @@ it.each([0, 1, 2])('shows event difficulty %i independently of the ordinary pref
   selectWeeklyEvent(s, weeklyEventAt(1767571200000), level);
   s.level = (level + 1) % 3;
   expect(matchOverview(app).participants.map(p => p.difficulty)).toEqual([null, level]);
+});
+
+// #2410: `matchScoreOf` picks the winner of every normally finished local match by its sets and shows a give-up's running set.
+const scored = (sets: [number, number], setScores: [number, number][], score: [number, number]) => {
+  const s = fixture().session;
+  s.match.sets = sets; s.match.setScores = setScores; s.match.score = score;
+  return s;
+};
+it.each([
+  [[2, 1], 0], [[1, 2], 1], [[2, 0], 0], [[0, 2], 1], [[1, 0], 0], [[0, 1], 1],
+] as const)('a finished local match with sets %j has the winner by sets: %i, and no give-up', (sets, winner) => {
+  const s = scored([sets[0], sets[1]], [[15, 11]], [0, 0]);
+  expect(matchScoreOf(s)).toMatchObject({ sets: [...sets], setScores: [[15, 11]], result: { givenUp: false, giver: null, winner } });
+});
+it('shows the finished sets only for a match that was played to the end', () => {
+  expect(matchScoreOf(scored([2, 0], [[15, 3], [15, 9]], [15, 9])).setScores).toEqual([[15, 3], [15, 9]]);
+});
+it.each([
+  [[0, 0], [0, 0], [], false], [[1, 0], [0, 0], [], true], [[0, 3], [0, 0], [], true], [[0, 0], [1, 0], [[15, 11]], true], [[0, 0], [0, 0], [[15, 11]], true],
+] as const)('pointPlayed for score %j, sets %j, finished sets %j is %s', (score, sets, setScores, played) => {
+  const s = scored([sets[0], sets[1]], setScores.map(p => [p[0], p[1]] as [number, number]), [score[0], score[1]]);
+  const app = fixture(); app.session.match.score = [score[0], score[1]]; app.session.match.sets = [sets[0], sets[1]]; app.session.match.setScores = setScores.map(p => [p[0], p[1]] as [number, number]);
+  expect(matchOverview(app).pointPlayed).toBe(played);
+  expect(s).toBeDefined();
+});
+it('a give-up adds the running set after the finished sets and names no winner for two players', () => {
+  const s = scored([1, 0], [[15, 11]], [6, 9]);
+  s.giveUp = { giver: null };
+  expect(matchScoreOf(s)).toMatchObject({ setScores: [[15, 11], [6, 9]], result: { givenUp: true, giver: null, winner: null } });
+});
+it.each([[0, 1], [1, 0]] as const)('a give-up by seat %i makes seat %i the winner', (giver, winner) => {
+  const s = scored([1, 0], [[15, 11]], [6, 9]);
+  s.giveUp = { giver };
+  expect(matchScoreOf(s).result).toEqual({ givenUp: true, giver, winner });
+});
+it('a give-up during a set break shows no extra running set', () => {
+  const s = scored([1, 0], [[15, 11]], [15, 11]);
+  s.giveUp = { giver: 0 };
+  expect(matchScoreOf(s).setScores).toEqual([[15, 11]]);
 });

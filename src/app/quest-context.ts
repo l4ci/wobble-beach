@@ -3,6 +3,7 @@ import type { QuestCaptureInput, QuestMatchResult } from '../config/quests';
 import type { Session } from '../game/state';
 import type { MatchStats, Side } from '../sim/types';
 import { ruleInputs } from '../game/session';
+import { atSetBreak } from '../profile/settle';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { COLORS, type ColorName } from '../data/colors';
 
@@ -30,4 +31,10 @@ export function questParticipants(s: Session, profileAt: (side: Side) => Profile
 }
 export function questResult(s: Session, winner: Side, stats: MatchStats): QuestMatchResult {
   return { endKind: 'normal', winner, ...(s.replayPlayer ? { replay: true } : {}), setScores: s.match.setScores.map(score => [score[0], score[1]]), touches: [...stats.touches], smashes: [...stats.smashes] };
+}
+
+/** A local give-up (#2410): the finished sets, the running set (0-0 during a set break) and the touches and smashes so far. `winner` is not read for it. */
+export function questGiveUpResult(s: Session, giver: Side | null, stats: MatchStats): QuestMatchResult {
+  const { score, setScores } = s.match, open: [number, number] = atSetBreak({ score, setScores }) ? [0, 0] : [score[0], score[1]];
+  return { endKind: 'giveup', winner: giver === 1 ? 0 : 1, setScores: setScores.map(p => [p[0], p[1]]), open, touches: [...stats.touches], smashes: [...stats.smashes] };
 }

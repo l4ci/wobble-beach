@@ -58,6 +58,11 @@ export interface UiActions {
   startMatch(): void;
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;
+  /**
+   * Gives up the paused local match (#2410): it ends with the score now and the partial reward. `giver` is the side that gives
+   * up in a tournament ("Who gives up?"); a bot match takes the human, two players on one device nobody.
+   */
+  giveUp(giver?: 0 | 1): void;
   showTournament(): void;
   applyProfileToPlayer1(): void;
   /** Bumps a hidden-achievement counter on the active profile. */

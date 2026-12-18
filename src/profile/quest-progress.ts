@@ -98,13 +98,17 @@ function eventMatch(q: QuestInstance, match: QuestMatchCapture): boolean {
 
 export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {
   const def = questDefinition(q.typeId);
-  if (!def || result.endKind !== 'normal' || result.replay || !questEligible(q, match)) {
+  if (!def || (result.endKind !== 'normal' && result.endKind !== 'giveup') || result.replay || !questEligible(q, match)) {
     return 0;
   }
-  const side = match.side;
+  const side = match.side, givenUp = result.endKind === 'giveup';
+  // A given-up match counts what was played (#2410): never a match played or won, a colour or a bot level.
+  if (givenUp && !['points', 'sets', 'touches', 'smashes'].includes(def.metric)) {
+    return 0;
+  }
   switch (def.metric) {
     case 'points':
-      return result.setScores.reduce((n, s) => n + s[side], 0);
+      return result.setScores.reduce((n, s) => n + s[side], 0) + (givenUp ? result.open?.[side] ?? 0 : 0);
     case 'sets':
       return result.setScores.filter(s => s[side] > s[side === 0 ? 1 : 0]).length;
     case 'wins':

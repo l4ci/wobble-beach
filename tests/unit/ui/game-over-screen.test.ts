@@ -15,7 +15,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
     for (const k of kids) { if (k === left) built.push(...left.kids); else built.push(k as Btn); }
   }) };
   const score = { innerHTML: '', offsetTop: 40, offsetHeight: 34, offsetParent: { offsetTop: 220, offsetParent: null } }, title = { textContent: '', removeAttribute: vi.fn() };
-  const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.go-stats': { innerHTML: '' }, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
+  const parts: Record<string, unknown> = { '.board-foot': foot, '.go-score': score, '.go-stats': { innerHTML: '' }, '.go-note': { textContent: '', hidden: true }, '.board > .ptitle > h1': title, '.awards': { replaceChildren: vi.fn() } };
   Object.assign(d.get('gameover'), { querySelector: (sel: string) => parts[sel] ?? null });
   let created = 0;
   const rootVars = new Map<string, string>();
@@ -27,8 +27,8 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   } });
   const actions = { newRound: vi.fn(), exitToMenu: vi.fn(), showTournament: vi.fn() };
   const ctx: GameOverPorts = { actions, query: { phase, features: { progression: false } as never,
-    matchOverview: { participants: [{ name: 'Lena', color: '#f70', difficulty: null }, { name: 'Tom', color: '#28f', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null },
-    matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } } },
+    matchOverview: { participants: [{ name: 'Lena', color: '#f70', difficulty: null }, { name: 'Tom', color: '#28f', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null, pointPlayed: true },
+    matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { givenUp: false, giver: null, winner: 0 } } },
     session: { mode, lastAwards: [null, null] } };
   const screen = mountGameOver(ctx);
   screen.render();
