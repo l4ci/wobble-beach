@@ -139,7 +139,7 @@ test('menu controls are 32px and nested surfaces follow their contents @desktop 
   });
   const ring = await zoomAt(page.locator('.pfhead .lvring'));
   if (ring === 1) expect.soft(profile.radius).toBe(profile.inner + profile.padding);
-  else expect.soft(profile.radius).toBeCloseTo(profile.inner / ring + profile.padding, 1);   // the ring is a window-pixel rect, the radius a menu length; measured 40 vs 40.00
+  else expect.soft(profile.radius).toBeCloseTo(profile.inner / ring + profile.padding, 1);   // the ring is a window-pixel rect, the radius a menu length; measured 40 vs 39.995 at 1280x800 (0.005 px)
   await page.click('#pf-back'); await page.click('#me-back');
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
@@ -254,9 +254,8 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
       const drawing = button.querySelector('svg')!.getBoundingClientRect();
       return { height: box.height, iconWidth: drawing.width, iconHeight: drawing.height };
     });
-    expect.soft(geometry.height).toBe(32);
-    expect.soft(geometry.iconWidth).toBe(24);
-    expect.soft(geometry.iconHeight).toBe(20);
+    const zoom = await zoomAt(keyboard);
+    expectPx(geometry.height, 32, zoom, 'keyboard button height'); expectPx(geometry.iconWidth, 24, zoom, 'keyboard icon width'); expectPx(geometry.iconHeight, 20, zoom, 'keyboard icon height');   // measured at 1280x800: 38.390625 for 32 x 1.2 (0.01 px)
   }
 });
 

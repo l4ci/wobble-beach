@@ -103,7 +103,7 @@ for (const [name, id] of CARD_CASES) {
       expect([Math.round(facts!.dx), Math.round(facts!.dy)], 'same offset from the panel corner').toEqual([-8, -12]);
       expect(facts!.size.map(Math.round)).toEqual([32, 32]);
     } else {
-      // Measured at 1280x800 (factor 1.2): the corner offset is 0.6 px off 12 x 1.2 (borders snap to whole window pixels), the size is exact.
+      // Measured at 1280x800 (factor 1.2): the corner offset is up to 0.79 px off 8 x 1.2 and 12 x 1.2 (borders snap to whole window pixels), the size is within 0.01 px.
       expectPx(facts!.dx, -8, facts!.k, 'X offset x', 1); expectPx(facts!.dy, -12, facts!.k, 'X offset y', 1);
       expectPx(facts!.size[0], 32, facts!.k, 'X width', 0.05); expectPx(facts!.size[1], 32, facts!.k, 'X height', 0.05);
     }
@@ -340,6 +340,7 @@ test.describe('home bottom bar touch geometry', () => {
       expect(facts.viewport).toEqual([width, height]);
       // A device inset is window pixels: the zoomed menu does not enlarge it (#2584); above factor 1 the computed padding x factor carries float noise.
       if (facts.k === 1) expect(facts.bottomInset).toBe(inset); else expect(facts.bottomInset).toBeCloseTo(inset, 3);
+      // Measured at 1280x800 (k 1.2) and 867x669: bar, side and Play heights and the bottom distance are within 0.0125 px of the factor times the menu value.
       expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.k, 'bar distance from the bottom');
       expect(facts.buttons).toHaveLength(4);
       for (const b of facts.buttons) {

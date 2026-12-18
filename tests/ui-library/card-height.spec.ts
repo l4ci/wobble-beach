@@ -6,8 +6,9 @@ import { menuScale, expectPx } from './scale';
 // The value is the one shown at the look; a new pick changes this constant and the token in base.css.
 const LIMIT = 760;
 // The limits are the menu's own lengths: window pixels are the menu factor (#2584) times them.
-// The page holds the whole 2560x1440 frame, so every entry can count as in view.
-test.use({ viewport: { width: 2600, height: 1500 } });
+// The page holds the whole 2560x1440 frame (it starts 340px down the page), so every entry can count as in view. At factor 1.8 the card
+// reaches the frame's lower part: 1500 px of page left the last delete button below the page edge (frame y 1307 + 340).
+test.use({ viewport: { width: 2600, height: 1800 } });
 
 async function open(page: Page, id: string, viewport: string): Promise<FrameLocator> {
   return navigateCase(page, id, { query: `&locale=en&viewport=${viewport}` });
@@ -35,8 +36,11 @@ for (const viewport of ['1920x1080', '2560x1440']) for (const [id, body, entry] 
     const last = frame.locator(`${body} ${entry}`).last();
     await expect(last).not.toBeInViewport({ ratio: 1 });
     await cv.hover();
-    for (let i = 0; i < Math.ceil(overflow / 400) + 1; i++) await page.mouse.wheel(0, 400);
-    await expect.poll(() => cv.evaluate(el => el.scrollTop)).toBe(overflow);
+    // The wheel moves window pixels, the range is in the menu's lengths: the factor times it.
+    const k = await menuScale(frame);
+    for (let i = 0; i < Math.ceil(overflow * k / 400) + 1; i++) await page.mouse.wheel(0, 400);
+    // Above factor 1 the zoomed end of the range is fractional: measured 339.86 of 340 and 269.44 of 270 (0.56 px) at 1920x1080 and 2560x1440.
+    await expect.poll(() => cv.evaluate((el, o) => Math.abs(el.scrollTop - o), overflow)).toBeLessThanOrEqual(1);
     await expect(last).toBeInViewport();
     expect(await fixedParts(frame, body), 'ribbon, close X, head row and footer stay in place').toEqual(before);
   });
@@ -68,6 +72,6 @@ for (const [viewport, expected] of [['768x1024', 976], ['390x844', 796], ['1280x
     // The 48 px of room around the card are the menu's lengths too: the window pixels left are the window height over the factor, less 48.
     const k = await menuScale(frame), local = Math.round((expected + 48) / k - 48);
     expect(Math.round(await maxHeight(frame))).toBe(local);
-    expectPx(await height(frame), local, k, 'card height', 1);   // measured at 1280x800: layout rounding of the factor, under 1 px
+    expectPx(await height(frame), local, k, 'card height', 1);   // measured at 1280x800 and the other three sizes: up to 0.41 px (layout rounding of the factor)
   });
 }
