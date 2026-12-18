@@ -1,4 +1,5 @@
 import { readSafeAreaInsets } from '../dom';
+import { menuZoom } from '../zoom';
 import { dismissStack } from '../dismiss-stack';
 
 /** A label tooltip: it never consumes activation or makes touch focus sticky. */
@@ -17,33 +18,33 @@ export function mountIconTooltip(trigger: HTMLElement, options: { text(): string
 
   function place(): void {
     if (!panel || panel.hidden) return;
-    const margin = 8, gap = 12;
+    const margin = 8, gap = 12, z = menuZoom(panel);
     const viewport = window.visualViewport, safe = readSafeAreaInsets();
     const left = (viewport?.offsetLeft ?? 0) + safe.left, top = (viewport?.offsetTop ?? 0) + safe.top;
     const width = (viewport?.width ?? window.innerWidth) - safe.left - safe.right, height = (viewport?.height ?? window.innerHeight) - safe.top - safe.bottom;
-    panel.style.maxWidth = `${Math.min(280, width - margin * 2)}px`;
+    panel.style.maxWidth = `${Math.min(280, (width - margin * 2) / z)}px`;
     const button = trigger.getBoundingClientRect(), tip = panel.getBoundingClientRect();
     delete panel.dataset.placement;
     if (options.placement === 'beside' && tip.height <= height - margin * 2) {
       const side = [button.left - gap - tip.width, button.right + gap].find(x => x >= left + margin && x + tip.width <= left + width - margin);
       if (side !== undefined) {
         panel.dataset.placement = 'beside';
-        panel.style.left = `${side}px`;
-        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top + (button.height - tip.height) / 2))}px`;
+        panel.style.left = `${side / z}px`;
+        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top + (button.height - tip.height) / 2)) / z}px`;
         return;
       }
     }
     const above = button.top - gap - tip.height;
     const y = above >= top + margin ? above : button.bottom + gap;
     const x = Math.max(left + margin, Math.min(left + width - margin - tip.width, button.left + (button.width - tip.width) / 2));
-    panel.style.left = `${x}px`;
-    panel.style.top = `${y}px`;
+    panel.style.left = `${x / z}px`;
+    panel.style.top = `${y / z}px`;
     // Extremely short viewports may have no room above or below; try the free side.
     if (y + tip.height > top + height - margin) {
       const side = button.left - gap - tip.width >= left + margin ? button.left - gap - tip.width : button.right + gap;
       if (side + tip.width <= left + width - margin) {
-        panel.style.left = `${side}px`;
-        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top))}px`;
+        panel.style.left = `${side / z}px`;
+        panel.style.top = `${Math.max(top + margin, Math.min(top + height - margin - tip.height, button.top)) / z}px`;
       } else hide(); // No non-overlapping position exists at this viewport size.
     }
   }

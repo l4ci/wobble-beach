@@ -20,6 +20,7 @@ export function attachViewport(resize: () => void): () => void {
     style.transform = `translate(${next.left}px, ${next.top}px)`;
     // Published for CSS `zoom` on the menu (#2584); rounded so a drag does not rewrite styles for tiny steps.
     style.setProperty('--ui-scale', String(Math.round(uiScale(next.width, next.height) * 1000) / 1000));
+    style.setProperty('--menu-height', next.height / uiScale(next.width, next.height) + 'px');
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
     if (dimensionsChanged) resize();

@@ -1,9 +1,9 @@
 import { H, W } from './constants';
 
 /** Share of the court fit's growth above 1 that the menu UI takes over (#2584). */
-export const UI_SCALE_DAMPING = 0.75;
+export const UI_SCALE_DAMPING = 0.6;
 /** The menu UI never grows past this factor, however large the window. */
-export const UI_SCALE_CAP = 2.2;
+export const UI_SCALE_CAP = 1.8;
 
 /**
  * Menu UI factor `k` for a window: 1 while the court fit `s = min(w / W, h / H)` is 1 or less (phones, wide low
