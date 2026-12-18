@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
-import { mountReplays, replayList } from '../../../src/ui/screens/replays';
+import { mountReplays, replayList, replayOrder, replayResult, replayScore, replayWinner } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
 import { toast } from '../../../src/ui/components/toast';
@@ -15,7 +15,7 @@ import { fakePorts } from './fake-ports';
 import type { ReplaysPorts } from '../../../src/ui/screens/replays';
 
 function dom() {
-  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div'), querySelectorAll: () => [], classList: { toggle: () => false } }) });
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
@@ -49,19 +49,22 @@ describe('local replay list (#377)', () => {
 });
 
 function doc(id: string, createdAt: number, name: string): ReplayDoc {
-  return { id, createdAt, names: [name, 'Opponent'], rules: { mode: 'bot' }, score: [15, 8], sets: [2, 1] } as unknown as ReplayDoc;
+  const skin = { id: 'bumps', parts: [] };
+  return { id, createdAt, names: ['Me', name], rules: { mode: 'bot', setsMode: 3 }, score: [15, 8], sets: [2, 1], length: 3600,
+    skins: [skin, skin], colors: [['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']] } as unknown as ReplayDoc;
 }
-it.each(['de', 'en'] as const)('lists newest first with translated date, mode, names, points and sets in %s', lang => {
+const NOW = Date.parse('2026-11-19T12:00:00Z');
+it.each(['de', 'en'] as const)('lists newest first with the day, time, length, mode, names and the set score in %s', lang => {
   setLang(lang);
   const docs = [doc('older', Date.UTC(2026, 10, 1), 'Older'), doc('newer', Date.UTC(2026, 10, 4), '<Newer>')];
-  const html = replayList(docs);
+  const html = replayList(docs, () => 'ok', false, false, NOW);
   expect(html.indexOf('&lt;Newer&gt;')).toBeLessThan(html.indexOf('Older'));
   expect(html).toContain('2026-11-04T00:00:00.000Z');
-  expect(html).toContain(new Date(docs[1].createdAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }));
+  expect(html).toContain(new Date(docs[1].createdAt).toLocaleTimeString(lang, { timeStyle: 'short' }));
   expect(html).toContain(lang === 'de' ? 'Gegen Bot' : 'Vs Bot');
-  expect(html).toContain('Opponent'); expect(html).toContain('15 : 8'); expect(html).toContain('2 : 1');
-  expect(html).toContain(lang === 'de' ? 'Punkte:' : 'Points:');
-  expect(html).toContain(lang === 'de' ? 'Sätze:' : 'Sets:');
+  expect(html).toContain('1:00'); expect(html).not.toContain('>Me<');
+  expect(html).toContain('<span class="rp-score">2<i>:</i>1</span>');
+  expect(html).not.toContain('15<i>');
   expect(html).not.toContain('<Newer>');
   expect(docs.map(d => d.id)).toEqual(['older', 'newer']);
 });
@@ -103,6 +106,7 @@ describe('delete and unplayable entries (#381)', () => {
     expect(html.match(/data-unplayable/g)).toHaveLength(2);
     expect(html.match(/id="rp-del-\d"/g)).toHaveLength(3);
     expect(html).toContain(lang === 'de' ? 'Nicht abspielbar' : 'Cannot play');
+    expect(html).toContain(lang === 'de' ? 'Alte Versionen' : 'Old versions');
     expect(html).toContain(lang === 'de' ? 'Löschen' : 'Delete');
   });
   it('deletes a confirmed entry through the service and refreshes the list', () => {
@@ -223,5 +227,62 @@ describe('share a replay (#383)', () => {
     d.get('replays-list').fire('click', { target: { closest: (s: string) => s === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } });
     await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith(message));
     expect(writeText).not.toHaveBeenCalled();
+  });
+});
+
+describe('a row tells the result at a glance (#2612)', () => {
+  const match = (mode: ReplayDoc['rules']['mode'], sets: [number, number], score: [number, number] = [15, 8], extra: Partial<ReplayDoc> = {}): ReplayDoc =>
+    ({ ...doc('m', 1, 'Sunny'), rules: { mode, setsMode: 3 } as ReplayDoc['rules'], sets, score, ...extra });
+  it('names the winner by sets, then by points, and none for a level result', () => {
+    expect(replayWinner(match('bot', [2, 1]))).toBe(0);
+    expect(replayWinner(match('online', [0, 2]))).toBe(1);
+    expect(replayWinner(match('2p', [1, 1], [9, 15]))).toBe(1);
+    expect(replayWinner(match('2p', [0, 0], [0, 0]))).toBeNull();
+  });
+  it('gives win or loss only for a bot match, where the player is on the left', () => {
+    expect(replayResult(match('bot', [2, 0]))).toBe('win');
+    expect(replayResult(match('bot', [0, 2]))).toBe('loss');
+    for (const mode of ['online', '2p', 'bots', 'tournament'] as const) expect(replayResult(match(mode, [2, 0]))).toBeNull();
+  });
+  it('shows a bot win with its stripe and word, and a neutral row with a trophy on the winner only', () => {
+    setLang('en');
+    const bot = replayList([match('bot', [2, 0])]);
+    expect(bot).toContain('rp-row rp-w'); expect(bot).toContain('<span class="rp-res">Victory</span>'); expect(bot).not.toContain('rp-won');
+    expect(replayList([match('bot', [0, 2])])).toContain('rp-row rp-l');
+    const online = replayList([match('online', [0, 2])]);
+    expect(online).toContain('rp-row rp-n'); expect(online).not.toContain('rp-res');
+    expect(online.match(/class="rp-won"/g)).toHaveLength(1);
+    expect(online).toMatch(/rp-name">Me[^]*rp-name"><span class="rp-won"/);
+  });
+  it('shows the points when the match was one set, the sets otherwise', () => {
+    expect(replayScore(match('bot', [1, 0], [21, 17], { rules: { mode: 'bot', setsMode: 1 } as ReplayDoc['rules'] }))).toEqual([21, 17]);
+    expect(replayScore(match('bot', [2, 1]))).toEqual([2, 1]);
+  });
+  it('shows the bot level, the flag of a side and the round of a tournament match', () => {
+    setLang('en');
+    const level = replayList([match('bot', [2, 0], [15, 8], { rules: { mode: 'bot', setsMode: 3, level: 2 } as ReplayDoc['rules'] })]);
+    expect(level).toContain('Vs Bot · Hard');
+    const flag = replayList([match('online', [2, 0], [15, 8], { countries: ['DE', null] })]);
+    expect(flag).toContain('data-icon="flag:DE"');
+    expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('Tournament · Final · Match 1');
+  });
+  it('groups by day with Today and Yesterday in words and puts replays that cannot play last', () => {
+    setLang('en');
+    const day = (id: string, daysAgo: number) => doc(id, NOW - daysAgo * 86_400_000, id);
+    const docs = [day('today', 0), day('yesterday', 1), day('last-week', 6), day('old', 0)];
+    const html = replayList(docs, d => d.id === 'old' ? 'checksum' : 'ok', true, true, NOW);
+    expect([...html.matchAll(/<h3 class="rp-day">([^<]*)</g)].map(m => m[1]).slice(0, 2)).toEqual(['Today', 'Yesterday']);
+    expect(html.match(/<h3 class="rp-day">/g)).toHaveLength(4);
+    expect(html.lastIndexOf('Old versions')).toBeGreaterThan(html.indexOf('last-week'));
+    expect(replayOrder(docs, d => d.id === 'old' ? 'checksum' : 'ok').map(d => d.id)).toEqual(['today', 'yesterday', 'last-week', 'old']);
+  });
+  it('says how many replays the device or the account keeps, and when the list is full', () => {
+    setLang('en');
+    const d = dom(), c = context(); let source: 'local' | 'account' = 'local', n = 5;
+    c.ctx.replays = { list: () => Array.from({ length: n }, (_, i) => doc(`r${i}`, i, `R${i}`)), verify: () => 'ok', remove: () => true, source: () => source, signedIn: () => true };
+    const screen = mountReplays(d.root, c.ctx);
+    expect(d.get('replays-keeps').textContent).toBe('This device keeps the latest 5 replays.');
+    source = 'account'; n = 6; screen.render();
+    expect(d.get('replays-keeps').textContent).toBe('Your account keeps the latest 20 replays.');
   });
 });

@@ -18,3 +18,5 @@
 /* A wardrobe tile wears the border; its button inside takes the focus. Worn and picked keep their blue halo, so a worn tile
    with focus shows both. A rarity edge is a mid tone, so focus contrasts less with it than with ink (see #2321). */
 .inv-tile:has(> .inv-main:is(:focus-visible,.focus)),#menu.kb .inv-tile:has(> .inv-main:focus){border-color:var(--focus)}
+/* A replay row wears the border; its main button inside takes the focus (#2612). */
+.rp-row:has(> .rp-main:is(:focus-visible,.focus)),#menu.kb .rp-row:has(> .rp-main:focus){border-color:var(--focus)}

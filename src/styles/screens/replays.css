@@ -1,0 +1,46 @@
+/* Replays (#2612, direction "Clean list"): one row per match, grouped by day. A result stripe, both looks, the opponent with mode,
+   time and length, the score. The row's main part is one button that plays; Share and Delete are small buttons at its end.
+   While Delete asks, the row shows only the confirm buttons (the shared confirm toggles the Delete button's hidden attribute). */
+#replays-list{display:flex;flex-direction:column;gap:var(--space-3);margin:0}
+.rp-group{display:flex;flex-direction:column;gap:6px}
+.rp-day{margin:0;font-size:14px;font-weight:700;color:var(--text-hint)}
+.rp-row{position:relative;display:grid;grid-template-columns:6px minmax(0,1fr) auto;align-items:stretch;min-height:52px;overflow:hidden;box-sizing:border-box;border:2px solid var(--panel-line);border-radius:12px;background:var(--panel-light);color:var(--ink);overflow-wrap:anywhere}
+.rp-bar{background:#c9bd9b}
+.rp-w .rp-bar{background:var(--ok-fill)}
+.rp-l .rp-bar{background:#d34330}
+.rp-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;margin:0;padding:4px 8px;box-sizing:border-box;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;box-shadow:none}
+button.rp-main{cursor:pointer;outline:none}
+button.rp-main:is(:active,.pressed){background:rgba(29,35,64,.06)}
+button.rp-main:disabled{cursor:default;opacity:.6}
+.rp-looks{display:flex}
+/* base.css fixes every canvas over the screen (the court): a look is a static picture here. */
+.rp-look{position:static;display:block;width:30px;height:30px;touch-action:auto}
+.rp-look + .rp-look{margin-left:-6px}
+.rp-mid{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.rp-title{font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.rp-vs{font-weight:400;color:var(--text-hint)}
+.rp-name .flag-icon{display:inline-block;width:1.2em;vertical-align:-.15em}
+.rp-won{display:inline-block;width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
+.rp-won svg{display:block;width:100%;height:100%}
+.rp-sub{display:block;font-size:12px;line-height:1.25;color:var(--text-hint)}
+.rp-mode .mode-icon{width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
+.rp-old{color:var(--danger-text);font-weight:700}
+.rp-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.rp-score{font-size:20px;font-weight:700;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rp-score i{font-style:normal;margin:0 2px;opacity:.6}
+.rp-res{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
+.rp-w .rp-res{color:#157a4b}
+.rp-l .rp-res{color:var(--danger-text)}
+.rp-act{display:flex;align-items:center;gap:6px;padding:0 8px 0 2px}
+.rp-ib{min-width:36px;min-height:36px;padding:0}
+.rp-ico{display:block;width:18px;height:18px}
+#replays-list .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+#replays-list .btn:disabled{opacity:.45;cursor:default}
+/* The confirm buttons keep their words and take the row's width; the row's other actions step aside. */
+.rp-row:has(.replay-delete[hidden]) > .rp-main{display:none}
+.rp-row:has(.replay-delete[hidden]) .rp-act{grid-column:2 / -1;justify-content:flex-end;padding:6px 8px}
+.rp-row:has(.replay-delete[hidden]) [data-replay-share]{display:none}
+.rp-row .rp-act .btn:not(.rp-ib){min-height:36px;padding:4px 14px;font-size:14px}
+.rp-empty{margin:0;color:var(--ink);font-size:15px;line-height:1.4}
+.rp-keeps{margin:var(--space-3) 0 0;font-size:13px;color:var(--text-hint);text-align:center}
+.rp-keeps.full{font-weight:700;color:var(--ink)}
