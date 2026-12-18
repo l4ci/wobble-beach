@@ -10,7 +10,7 @@ import { editProfiles, ownOnly } from './seed-save';
 const DECEMBER = new Date(2026, 11, 15, 12), NOVEMBER = new Date(2026, 10, 15, 12);
 const SANTA = cosmeticSetById('santa')!;
 
-async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean; owned?: string[] }): Promise<void> {
+async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean; owned?: string[]; hook?: boolean }): Promise<void> {
   await page.clock.setFixedTime(at);
   const preset = editProfiles(PRESETS.playerGold, p => ({
     ...ownOnly(p, ['bumps', 'plain', 'sunglasses', ...(opts.owned ?? [])]), stats: { gold: opts.gold, goldEarned: opts.gold }, skin: { id: 'bumps', parts: ['sunglasses'] },
@@ -20,7 +20,7 @@ async function boot(page: Page, at: Date, opts: { gold: number; purist?: boolean
     settings.lang = 'de'; settings.purist = purist;
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { purist: !!opts.purist });
-  await page.goto('/dist/index.html');
+  await page.goto(opts.hook ? '/dist/index.html?wbdebug=1' : '/dist/index.html');
 }
 
 /** What the game saved: the identity list and the stats document. */
@@ -55,6 +55,20 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   await page.locator('#inv-grid [data-wear-set="santa"]').click();
   // #1974: the set puts on its look as a whole; the worn sunglasses come off.
   await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual([...SANTA.items]);
+});
+
+// #2610: selecting a set that is not fully owned puts all its parts on the menu figure, never on the saved profile.
+test('2610 an unowned set is tried on as a whole and the trial ends with the category @desktop', async ({ page }) => {
+  await boot(page, DECEMBER, { gold: 1000, hook: true });
+  const figure = () => page.evaluate(() => [...window.__wbDebug!.session().skins[0].parts].sort());
+  await page.locator('#m-inv1').click();
+  await page.locator('#inv-cats [data-chip="sets"]').click();
+  await page.locator('#inv-grid [data-buy-set="santa"]').click();
+  // The set's parts replace their slots; the worn sunglasses stay (a trial keeps other slots, unlike wearing an owned set).
+  await expect.poll(figure).toEqual(['sunglasses', ...SANTA.items].sort());
+  expect((await storedProfile(page)).skin.parts).toEqual(['sunglasses']);
+  await page.locator('#inv-cats [data-chip="head-top"]').click();
+  await expect.poll(figure).toEqual(['sunglasses']);
 });
 
 test('1282 too little gold changes nothing; November hides unowned seasonal sets @desktop', async ({ page }) => {
