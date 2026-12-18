@@ -31,7 +31,7 @@ import { createReconnect } from './online/reconnect';
 import { createEventSession, type EventAttempt } from './online/event-session';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
-import { createSeatTickets } from './online/seat-tickets';
+import { createSeatTickets, TICKET_DEADLINE_MS, type RankedWait } from './online/seat-tickets';
 import { createPeerPublicId } from './online/peer-public-id';
 import type { QueuedResult } from '../storage/account-economy';
 import { unsentResult } from './unsent-result';
@@ -45,8 +45,7 @@ import type { HandshakePreview } from '../net/handshake';
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. The server drops a lone host's room after the same time (it cannot be refreshed), so both read `SIGNAL_IDLE_MS`. */
 export const HOST_WAIT_MS = SIGNAL_IDLE_MS;
 const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
-/** How long a host waits for its ticket before `hello`, and a guest for its join before `welcome`: past it the match runs unverified. */
-export const TICKET_DEADLINE_MS = 3_000;
+export { TICKET_DEADLINE_MS };
 
 export { failureOf } from './online/failure-verdict';
 
@@ -152,9 +151,8 @@ interface OnlineAttemptState {
   report: ConnectAttempt | null;
   /** The server ticket of the next match: the host's issued one, the guest's joined one (#1329). Taken by `begin`. */
   ticket: MatchTicket | null;
-  /** Ranked (#1330): the ticket the server sent on the socket for this pairing, and who waits for it. */
-  rankedTicket: MatchTicket | null;
-  rankedWaiter: ((t: MatchTicket) => void) | null;
+  /** Ranked (#1330): the ticket the server sends on the socket for this pairing, and the wait for it. */
+  ranked: RankedWait;
 }
 type OnlineAttempt = Attempt<OnlineAttemptState>;
 
@@ -216,18 +214,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const issuer = tickets ? createTicketIssuer({ client: tickets, now: d.now, timers, deadlineMs: TICKET_DEADLINE_MS, backsOff: ONLINE_BACKOFF }) : null;
   /** What this seat claims at match start, stored unverified by the server (slice 4 checks it). */
   const declared = (): MatchDeclared => declaredOf(own(), d.wallNow?.() ?? Date.now());
-  /** Ranked: settles within `TICKET_DEADLINE_MS`; null when the waiter or the pass did not answer in time. */
-  const bounded = <T>(p: Promise<T>): Promise<T | null> => new Promise(resolve => {
-    const timer = timers.set(() => resolve(null), TICKET_DEADLINE_MS);
-    void p.then(v => { timers.clear(timer); resolve(v); }, () => { timers.clear(timer); resolve(null); });
-  });
-  const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), declared, log: seatLog });
+  const seatTickets = createSeatTickets({ issuer, usable: () => !!tickets?.usable(), declared, log: seatLog, timers });
   /** The other seat's hello public id, confirmed on this match's ticket (#2370); the replay links only a confirmed one. */
   const peerPublicId = createPeerPublicId(tickets);
-  /** The guest joins the host's ticket before `welcome`, so the join precedes `start` (the server bounds checkpoints from the join). */
-  async function admitTicket(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
-    g.run(r => { r.ticket = null; });
-    const t = await seatTickets.forGuest(preview);
+  /** The guest's ticket, before `welcome`: casual joins the host's (the join precedes `start`, the server bounds checkpoints from it), ranked takes the server's. A ranked hello that does not fit ends the pairing, never an unverified match. */
+  async function admit(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
+    const ranked = g.run(r => { r.ticket = null; return r.ranked; }) ?? seatTickets.rankedWait();
+    const t = await seatTickets.ticketFor({ ranked }, { kind: 'guest', policy: c.policy.ticket, preview });
+    if (t === 'refused') { if (g.isCurrent()) fail(g, new RankedFailed()); return; }
     if (t) g.run(r => { r.ticket = t; });
   }
   /** The seat of this match's ticket, when both sides agreed on it. */
@@ -249,34 +243,19 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     return seat;
   }
-  /** Ranked: the server's ticket for this pairing, within `TICKET_DEADLINE_MS` of asking; null when it did not come. */
-  function awaitRankedTicket(g: OnlineAttempt): Promise<MatchTicket | null> {
-    const have = g.run(r => r.rankedTicket);
-    if (have) return Promise.resolve(have);
-    return bounded(new Promise<MatchTicket>(resolve => { g.run(r => { r.rankedWaiter = resolve; }); }));
-  }
-  /** Ranked guest: the ticket is the server's; hello must name exactly it. A mismatch ends the pairing, never an unverified match. */
-  async function admitRanked(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
-    g.run(r => { r.ticket = null; });
-    const got = await awaitRankedTicket(g);
-    if (!g.isCurrent()) return;
-    const t = seatTickets.forRankedGuest(got, preview);
-    if (!t) { fail(g, new RankedFailed()); return; }
-    g.run(r => { r.ticket = t; });
-  }
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
     hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
-    guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => c.policy.ticket === 'paired' ? admitRanked(g, p) : admitTicket(g, p),
+    guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
   /**
    * Every reset supersedes the attempt: a late promise of an earlier one sees it is not current and does nothing, and
    * cannot reach the state below. Superseding releases the old attempt's handshake, socket, link and inbox.
    */
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, rankedTicket: null, rankedWaiter: null }),
+    fresh: () => ({ event: events.fresh(), rematchToken: 0, hs: null, link: null, linkAlive: false, inbox: null, ready: null, relinking: false, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, ranked: seatTickets.rankedWait() }),
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
@@ -509,7 +488,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
     if (!linked) { l.close(); return; }
     // The server re-simulates with the ticket's seed, so the ticket comes before `hello` (#1329).
-    const ticket = await seatTickets.forHost(c.policy.ticket, rules, event, () => awaitRankedTicket(g));
+    const ticket = await seatTickets.ticketFor({ ranked: g.run(r => r.ranked) ?? seatTickets.rankedWait() }, { kind: 'host', policy: c.policy.ticket, rules, event });
     if (ticket === 'refused') { l.close(); fail(g, new RankedFailed()); return; }   // a ranked room never runs without its ticket
     const host = g.run(r => {
       if (r.link !== l) return undefined;   // the link closed while the ticket was asked for
@@ -605,7 +584,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       };
       // A pass is a ranked search (the server's queue and ticket); a ranked socket names no playlist.
       return d.net.connectPeer(pass !== undefined
-        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.rankedTicket = t; r.rankedWaiter?.(t); r.rankedWaiter = null; }); } } }
+        ? { ...common, role: 'ranked', ranked: { ...search, pass, onTicket: t => { g.run(r => { r.ranked.deliver(t); }); } } }
         : { ...common, role: 'quick', playlist: event ?? undefined, quick: search });
     }).then(l => (c.role === 'host' ? hostLink(g, l, event ? eventRuleInputs(event, 'online') : QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
   }
@@ -692,7 +671,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       match.conn.apply({ type: 'quick', policy: RANKED, since: d.now() }); quick.startSearch(c.policy.alternatives);   // no bot or share offer; a failed try ends the search (`fail`)
       match.conn.apply({ type: 'searching' });
       startSearchTicker();
-      void bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
+      void seatTickets.bounded(tickets.rankedPass({ version: CANONICAL_VERSION, declared: declared() })).then(reply => {
         if (!g.isCurrent()) return;
         if (!reply?.ok) { fail(g, new RankedFailed()); return; }
         match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()], playlist: null });
