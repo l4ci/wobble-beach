@@ -677,10 +677,12 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     // A slow boot, as in a loaded gate (#2456): the pill gets its text while the start menu is still hidden.
     const cdp = await a.newCDPSession(first);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+    // At 20x throttle the boot fills the pill 2.2 s after goto and shows the menu 0.9 s later (measured alone);
+    // until then the pill reads "Profile" in its signed-out state. The default 5 s fails on a busy machine.
     await first.goto('/');
-    await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
+    await expect(first.locator('#m-profile1')).toContainText('Upgrade player', { timeout: 15_000 });
     // The fullscreen offer opens with the start menu; account() accepts a covered menu, so wait for the menu here.
-    await expect(first.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(first.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: 15_000 });
     await account(first);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await confirmLink(first, await requestLink(first, 'ball-upgrade@example.test'));
