@@ -1,6 +1,13 @@
 import { GROUND, NET_TOP, NET_X } from '../config/constants';
 import type { Shadow } from './daytime';
 
+/** Light-to-dark gradient across a round post (light side left of centre, same for every post); colours: edge, highlight, body, shade. */
+export function roundPostGradient(ctx: CanvasRenderingContext2D, cx: number, halfW: number, c: readonly [string, string, string, string]): CanvasGradient {
+  const g = ctx.createLinearGradient(cx - halfW, 0, cx + halfW, 0);
+  g.addColorStop(0, c[0]); g.addColorStop(0.35, c[1]); g.addColorStop(0.6, c[2]); g.addColorStop(1, c[3]);
+  return g;
+}
+
 export function drawNet(ctx: CanvasRenderingContext2D, shadow: Shadow | null, onlyPost: boolean, netTop = NET_TOP): void {
   // Net: shadow of the whole net area (slanted to the left, with mesh), then post + net strip
   if (shadow && !onlyPost) {
@@ -40,8 +47,7 @@ export function drawNet(ctx: CanvasRenderingContext2D, shadow: Shadow | null, on
   }
   const NET_BOTTOM = netTop + Math.round((GROUND - netTop) * 0.4);   // Net bottom edge (the net itself is hidden from this view)
   // Post: aluminium with a highlight edge, base plate, cap
-  const postG = ctx.createLinearGradient(NET_X - 6, 0, NET_X + 6, 0);
-  postG.addColorStop(0, '#5f6670'); postG.addColorStop(0.35, '#d7dbe0'); postG.addColorStop(0.6, '#aeb5bd'); postG.addColorStop(1, '#545a62');
+  const postG = roundPostGradient(ctx, NET_X, 6, ['#5f6670', '#d7dbe0', '#aeb5bd', '#545a62']);
   ctx.fillStyle = postG; ctx.fillRect(NET_X - 6, netTop, 12, GROUND - netTop);
   ctx.fillStyle = '#3f444b'; ctx.beginPath(); ctx.ellipse(NET_X, GROUND, 16, 5, 0, 0, Math.PI * 2); ctx.fill();   // base plate
   ctx.fillStyle = '#2f3338'; ctx.fillRect(NET_X - 9, GROUND - 6, 18, 6);                                           // foot sleeve
