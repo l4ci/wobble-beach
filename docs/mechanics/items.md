@@ -199,29 +199,28 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | earmuffs | head-top | 60 | Pebble | ![earmuffs](../item-images/earmuffs.png) | – | – |
 | skisuit | body | 240 | Starfish | ![skisuit](../item-images/skisuit.png) | – | – |
 | penguincostume | body | 440 | Pearl | ![penguincostume](../item-images/penguincostume.png) | – | – |
-| flathead | headShape | 60 | Pebble | ![flathead](../item-images/flathead.png) | – | – |
 | wavehead | headShape | 130 | Shell | ![wavehead](../item-images/wavehead.png) | – | – |
-| scallophead | headShape | 130 | Shell | ![scallophead](../item-images/scallophead.png) | – | – |
-| stareyes | eyes | 20 | Pebble | ![stareyes](../item-images/stareyes.png) | blau (Pebble, 20) ![stareyes:blau](../item-images/stareyes%253Ablau.png), grün (Pebble, 20) ![stareyes:grün](../item-images/stareyes%253Agr%25C3%25BCn.png), braun (Pebble, 20) ![stareyes:braun](../item-images/stareyes%253Abraun.png), lila (Pebble, 50) ![stareyes:lila](../item-images/stareyes%253Alila.png) | 20, 50 |
-| hearteyes | eyes | 20 | Pebble | ![hearteyes](../item-images/hearteyes.png) | blau (Pebble, 20) ![hearteyes:blau](../item-images/hearteyes%253Ablau.png), grün (Pebble, 20) ![hearteyes:grün](../item-images/hearteyes%253Agr%25C3%25BCn.png), braun (Pebble, 20) ![hearteyes:braun](../item-images/hearteyes%253Abraun.png), lila (Pebble, 50) ![hearteyes:lila](../item-images/hearteyes%253Alila.png) | 20, 50 |
-| pixeleyes | eyes | 90 | Shell | ![pixeleyes](../item-images/pixeleyes.png) | blau (Shell, 90) ![pixeleyes:blau](../item-images/pixeleyes%253Ablau.png), grün (Shell, 90) ![pixeleyes:grün](../item-images/pixeleyes%253Agr%25C3%25BCn.png), braun (Shell, 90) ![pixeleyes:braun](../item-images/pixeleyes%253Abraun.png), lila (Shell, 120) ![pixeleyes:lila](../item-images/pixeleyes%253Alila.png) | 90, 120 |
+| scallophead | headShape | 60 | Pebble | ![scallophead](../item-images/scallophead.png) | – | – |
+| stareyes | eyes | 20 | Pebble | ![stareyes](../item-images/stareyes.png) | blau (Pebble, 20) ![stareyes:blau](../item-images/stareyes%253Ablau.png), grün (Pebble, 20) ![stareyes:grün](../item-images/stareyes%253Agr%25C3%25BCn.png), braun (Pebble, 20) ![stareyes:braun](../item-images/stareyes%253Abraun.png), lila (Shell, 120) ![stareyes:lila](../item-images/stareyes%253Alila.png) | 20, 120 |
+| hearteyes | eyes | 90 | Shell | ![hearteyes](../item-images/hearteyes.png) | blau (Shell, 90) ![hearteyes:blau](../item-images/hearteyes%253Ablau.png), grün (Shell, 90) ![hearteyes:grün](../item-images/hearteyes%253Agr%25C3%25BCn.png), braun (Shell, 90) ![hearteyes:braun](../item-images/hearteyes%253Abraun.png), lila (Starfish, 230) ![hearteyes:lila](../item-images/hearteyes%253Alila.png) | 90, 230 |
+| pixeleyes | eyes | 200 | Starfish | ![pixeleyes](../item-images/pixeleyes.png) | blau (Starfish, 200) ![pixeleyes:blau](../item-images/pixeleyes%253Ablau.png), grün (Starfish, 200) ![pixeleyes:grün](../item-images/pixeleyes%253Agr%25C3%25BCn.png), braun (Starfish, 200) ![pixeleyes:braun](../item-images/pixeleyes%253Abraun.png), lila (Pearl, 430) ![pixeleyes:lila](../item-images/pixeleyes%253Alila.png) | 200, 430 |
 | zincstripe | eye-line | 20 | Pebble | ![zincstripe](../item-images/zincstripe.png) | blau (Pebble, 20) ![zincstripe:blau](../item-images/zincstripe%253Ablau.png), rosa (Pebble, 20) ![zincstripe:rosa](../item-images/zincstripe%253Arosa.png) | 20 |
 | sunsticker | eye-line | 20 | Pebble | ![sunsticker](../item-images/sunsticker.png) | – | – |
-| cheekbolt | eye-line | 20 | Pebble | ![cheekbolt](../item-images/cheekbolt.png) | blau (Pebble, 20) ![cheekbolt:blau](../item-images/cheekbolt%253Ablau.png), rosa (Pebble, 20) ![cheekbolt:rosa](../item-images/cheekbolt%253Arosa.png) | 20 |
-| sailorcollar | neck | 110 | Shell | ![sailorcollar](../item-images/sailorcollar.png) | – | – |
+| cheekbolt | eye-line | 90 | Shell | ![cheekbolt](../item-images/cheekbolt.png) | blau (Shell, 90) ![cheekbolt:blau](../item-images/cheekbolt%253Ablau.png), rosa (Shell, 90) ![cheekbolt:rosa](../item-images/cheekbolt%253Arosa.png) | 90 |
+| sailorcollar | neck | 220 | Starfish | ![sailorcollar](../item-images/sailorcollar.png) | – | – |
 | sharktooth | neck | 40 | Pebble | ![sharktooth](../item-images/sharktooth.png) | – | – |
 | beachpass | neck | 40 | Pebble | ![beachpass](../item-images/beachpass.png) | – | – |
 | sashjersey | body | 60 | Pebble | ![sashjersey](../item-images/sashjersey.png) | – | – |
 | refereeshirt | body | 60 | Pebble | ![refereeshirt](../item-images/refereeshirt.png) | – | – |
-| jellyhood | head-top | 240 | Starfish | ![jellyhood](../item-images/jellyhood.png) | – | – |
-| jellyskirt | body | 130 | Shell | ![jellyskirt](../item-images/jellyskirt.png) | – | – |
+| jellyhood | head-top | 440 | Pearl | ![jellyhood](../item-images/jellyhood.png) | – | – |
+| jellyskirt | body | 240 | Starfish | ![jellyskirt](../item-images/jellyskirt.png) | – | – |
 | lighthouse | head-top | 240 | Starfish | ![lighthouse](../item-images/lighthouse.png) | – | – |
 | raincoat | body | 130 | Shell | ![raincoat](../item-images/raincoat.png) | – | – |
 | headphones | head-top | 130 | Shell | ![headphones](../item-images/headphones.png) | – | – |
 | equaliser | body | 130 | Shell | ![equaliser](../item-images/equaliser.png) | – | – |
-| kitefestival | body | 130 | Shell | ![kitefestival](../item-images/kitefestival.png) | – | – |
+| kitefestival | body | 440 | Pearl | ![kitefestival](../item-images/kitefestival.png) | – | – |
 | rallyband | head-top | 60 | Pebble | ![rallyband](../item-images/rallyband.png) | – | – |
-| signalwhistle | neck | 40 | Pebble | ![signalwhistle](../item-images/signalwhistle.png) | – | – |
+| signalwhistle | neck | 110 | Shell | ![signalwhistle](../item-images/signalwhistle.png) | – | – |
 
 ## Level rewards
 
@@ -304,4 +303,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:icecrystal | 220 | Starfish | winter | ![ball:icecrystal](../item-images/ball%253Aicecrystal.png) |
 | ball:snowball | 40 | Pebble | winter | ![ball:snowball](../item-images/ball%253Asnowball.png) |
 | ball:citrus | 40 | Pebble | – | ![ball:citrus](../item-images/ball%253Acitrus.png) |
-| ball:compass | 110 | Shell | – | ![ball:compass](../item-images/ball%253Acompass.png) |
+| ball:compass | 220 | Starfish | – | ![ball:compass](../item-images/ball%253Acompass.png) |

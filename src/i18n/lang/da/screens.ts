@@ -612,7 +612,6 @@ export const daScreens = {
   'screens.item.octopusbody': 'Blækspruttekostume',
   'screens.item.giraffebody': 'Girafkostume',
   'screens.item.lionbody': 'Løvekostume',
-  'screens.item.flathead': 'Flad top',
   'screens.item.wavehead': 'Bølgetop',
   'screens.item.scallophead': 'Muslingehoved',
   'screens.item.stareyes': 'Stjerneøjne',

@@ -612,7 +612,6 @@ export const frScreens = {
   "screens.item.octopusbody": "Costume de pieuvre",
   "screens.item.giraffebody": "Costume de girafe",
   "screens.item.lionbody": "Costume de lion",
-  'screens.item.flathead': 'Tête plate',
   'screens.item.wavehead': 'Crête de vague',
   'screens.item.scallophead': 'Tête coquillage',
   'screens.item.stareyes': 'Yeux étoilés',

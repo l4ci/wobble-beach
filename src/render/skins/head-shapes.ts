@@ -67,12 +67,6 @@ function crown(id: string, draw: (ctx: CanvasRenderingContext2D, edge: number) =
   };
 }
 
-const flathead = crown('flathead', (ctx, edge) => {
-  ctx.quadraticCurveTo(-13, -20.5, -9, -20.5);
-  ctx.lineTo(9, -20.5);
-  ctx.quadraticCurveTo(13, -20.5, edge, -edge);
-});
-
 const wavehead = crown('wavehead', (ctx, edge) => {
   ctx.bezierCurveTo(-11, -23, -5, -28, 7, -27);
   ctx.quadraticCurveTo(2, -25, 3, -21);
@@ -85,4 +79,4 @@ const scallophead = crown('scallophead', (ctx, edge) => {
   ctx.quadraticCurveTo(15, -25, edge, -edge);
 });
 
-export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps, spiky, flathead, wavehead, scallophead };
+export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps, spiky, wavehead, scallophead };

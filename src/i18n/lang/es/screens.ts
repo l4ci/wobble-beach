@@ -612,7 +612,6 @@ export const esScreens = {
   'screens.item.octopusbody': 'Disfraz de pulpo',
   'screens.item.giraffebody': 'Disfraz de jirafa',
   'screens.item.lionbody': 'Disfraz de león',
-  'screens.item.flathead': 'Cabeza plana',
   'screens.item.wavehead': 'Cresta de ola',
   'screens.item.scallophead': 'Cabeza de concha',
   'screens.item.stareyes': 'Ojos de estrella',

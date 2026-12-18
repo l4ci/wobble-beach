@@ -68,10 +68,10 @@ describe('shopItems', () => {
     expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
   });
   it.each([
-    ['flathead', 'stareyes:blau', 'cheekbolt:rosa', 'sailorcollar'],
+    ['scallophead', 'stareyes:blau', 'cheekbolt:rosa', 'sailorcollar'],
     ['wavehead', 'hearteyes:grün', 'zincstripe:blau', 'sharktooth'],
     ['scallophead', 'pixeleyes:lila', 'sunsticker', 'beachpass'],
-  ])('buys, wears and restores the %s outfit across all four slots', (id, eyes, detail, neck) => {
+  ])('buys, wears and restores %s with %s across all four slots', (id, eyes, detail, neck) => {
     const p = profile(), st = withGold(5000);
     for (const part of [id, eyes, detail, neck]) {
       buy(p, st, part);

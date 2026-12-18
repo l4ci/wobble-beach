@@ -64,7 +64,7 @@ describe('merged hair category', () => {
     expect(tapTarget(tile('hair', p, 'bumps'))).toEqual({ kind: 'preview', id: 'bumps' });
     expect(tapTarget(tile('hair', prof(bare, ['bumps']), 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
   });
-  it.each(['spiky', 'flathead', 'wavehead', 'scallophead'])('hair and the %s silhouette replace one another', id => {
+  it.each(['spiky', 'wavehead', 'scallophead'])('hair and the %s silhouette replace one another', id => {
     const hair = { id: 'bumps', parts: ['shorthair'] };
     expect(withItem({ id, parts: [] }, 'shorthair')).toEqual(hair);
     expect(withItem(hair, id)).toEqual({ id, parts: [] });
@@ -221,7 +221,7 @@ describe('tilesFor', () => {
       'plungerhat',
       'jellyhood', 'lighthouse', 'headphones', 'rallyband',
     ]);
-    expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 6)).toEqual(['bumps', 'plain', 'spiky', 'flathead', 'wavehead', 'scallophead']);
+    expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 5)).toEqual(['bumps', 'plain', 'spiky', 'wavehead', 'scallophead']);
   });
 });
 

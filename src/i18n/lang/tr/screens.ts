@@ -612,7 +612,6 @@ export const trScreens = {
   "screens.item.octopusbody": "Ahtapot kostümü",
   "screens.item.giraffebody": "Zürafa kostümü",
   "screens.item.lionbody": "Aslan kostümü",
-  'screens.item.flathead': 'Düz kafa',
   'screens.item.wavehead': 'Dalga tepesi',
   'screens.item.scallophead': 'Deniz kabuğu kafa',
   'screens.item.stareyes': 'Yıldız gözler',

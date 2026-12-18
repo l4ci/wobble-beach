@@ -624,7 +624,6 @@ export const plScreens = {
   'screens.item.octopusbody': 'Strój ośmiornicy',
   'screens.item.giraffebody': 'Strój żyrafy',
   'screens.item.lionbody': 'Strój lwa',
-  'screens.item.flathead': 'Płaska głowa',
   'screens.item.wavehead': 'Grzbiet fali',
   'screens.item.scallophead': 'Głowa muszelka',
   'screens.item.stareyes': 'Oczy gwiazdki',

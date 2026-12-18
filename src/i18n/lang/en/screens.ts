@@ -624,7 +624,6 @@ export const enScreens = {
   'screens.item.octopusbody': 'Octopus costume',
   'screens.item.giraffebody': 'Giraffe costume',
   'screens.item.lionbody': 'Lion costume',
-  'screens.item.flathead': 'Flat top',
   'screens.item.wavehead': 'Wave crest',
   'screens.item.scallophead': 'Scalloped head',
   'screens.item.stareyes': 'Star eyes',

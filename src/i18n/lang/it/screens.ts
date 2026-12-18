@@ -611,7 +611,6 @@ export const itScreens = {
   'screens.item.octopusbody': 'Costume da polpo',
   'screens.item.giraffebody': 'Costume da giraffa',
   'screens.item.lionbody': 'Costume da leone',
-  'screens.item.flathead': 'Testa piatta',
   'screens.item.wavehead': 'Cresta d’onda',
   'screens.item.scallophead': 'Testa a conchiglia',
   'screens.item.stareyes': 'Occhi a stella',

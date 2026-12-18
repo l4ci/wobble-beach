@@ -623,7 +623,6 @@ export const deScreens = {
   'screens.item.octopusbody': 'Krakenkostüm',
   'screens.item.giraffebody': 'Giraffenkostüm',
   'screens.item.lionbody': 'Löwenkostüm',
-  'screens.item.flathead': 'Flachkopf',
   'screens.item.wavehead': 'Wellenkamm',
   'screens.item.scallophead': 'Muschelkopf',
   'screens.item.stareyes': 'Sternaugen',
