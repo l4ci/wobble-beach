@@ -6,6 +6,8 @@ export const plWeeklyEvent = {
   'event.title': "Wydarzenie tygodnia",
   'event.name.jupiter': "Jowisz", 'event.name.moon': "Księżyc", 'event.name.mini': "Mini",
   'event.name.moon-huge': "Olbrzym na Księżycu", 'event.name.slow-mini': "Mini w zwolnionym tempie", 'event.name.slow-jupiter': "Jowisz w zwolnionym tempie",
+  'event.name.heat-up': 'Rozgrzewka', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Olbrzymy', 'event.name.ants': 'Mrówki',
+  'event.name.trampoline': 'Trampolina', 'event.name.moon-wall': 'Księżycowy mur', 'event.name.smash-court': 'Kort smeczy', 'event.name.rubber-ball': 'Gumowa piłka',
   'event.remainingDays': "Do końca: {days} {days|dzień|dni|dni} i {hours} {hours|godzina|godziny|godzin}", 'event.remainingHours': "Do końca: {hours} {hours|godzina|godziny|godzin} i {minutes} {minutes|minuta|minuty|minut}", 'event.remainingMinutes': "Do końca: {minutes} {minutes|minuta|minuty|minut}",
   'event.bannerDays': '{days} {days|dzień|dni|dni}', 'event.bannerHours': '{hours} godz.', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': "Grawitacja: {value}×", 'event.ball': "Rozmiar piłki: {value}×", 'event.speed': "Tempo: {value}×",
