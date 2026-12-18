@@ -228,6 +228,17 @@ test('wardrobe rarity switches reveal locked tiles and preserve owned items', as
   await expect(frame.locator('.rarity-filter small:not([hidden])')).toHaveText(['ab Level 10', 'ab Level 20', 'ab Level 30']);
   for (const rarity of ['shell', 'starfish', 'pearl']) await expect(frame.locator(`.rarity-filter [data-rarity="${rarity}"] small`)).toHaveCount(1);
   await expect(frame.locator('#inv-grid')).not.toContainText('ab Level');
+  // A tap on the row (name or pill) switches it, as before; the row adds no focus stop and the switch is the one control.
+  const shell = frame.locator('[data-filter-rarity="shell"]');
+  await expect(frame.locator('.rarity-filter [tabindex]')).toHaveCount(0);
+  await frame.locator('.rarity-filter .rarity-help-row[data-rarity="shell"] .rarity-pill').click();
+  await expect(shell).toHaveAttribute('aria-checked', 'true');
+  await frame.locator('.rarity-filter .rarity-help-row[data-rarity="shell"] [id^="rarity-filter-name-"]').click();
+  await expect(shell).toHaveAttribute('aria-checked', 'false');
+  await shell.click();
+  await expect(shell).toHaveAttribute('aria-checked', 'true');
+  await shell.click();
+  await expect(shell).toHaveAttribute('aria-checked', 'false');
   const pearl = frame.locator('[data-filter-rarity="pearl"]');
   await expect(pearl).not.toBeChecked();
   await expect(frame.locator('.rarity-filter [data-rarity="pearl"] small')).toHaveText('ab Level 30');

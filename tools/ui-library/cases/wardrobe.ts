@@ -659,7 +659,24 @@ const rarityCases: LibraryCase[] = [
   },
 ];
 
-export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
+/** The title row (#2607): gold left, the rarity filter right of the ribbon title; compare the phone, side-panel and desktop sizes. */
+const titleRowCase = (id: 'wardrobe-title-row-few' | 'wardrobe-title-row-many', gold: number, label: string, states: readonly [string, string, string]): LibraryCase => ({
+  ...invMeta, ...decl(id), title: `Wardrobe · title row · ${label}`,
+  description: `Gold on the left and "Rarity" on the right of the Wardrobe title, nothing in the screen corners. A card under 540px (portrait) or a screen under 1280px (side panel) puts the row on the line under the ribbon; wider ones put it on the ribbon's line. ${gold} Gold; pick the 320×568, 568×320, 390×844 and 1280×800 viewports.`,
+  obligations: ['Overlaps, centring, order and the open panel are measured in tests/ui-library/gold-rarity.spec.ts at seven sizes and eight languages.'],
+  expectations: [
+    { state: states[0], selector: '#m-inventory > .ov-head > .gold-chip #inv-gold', text: () => String(gold) },
+    { state: states[1], selector: '#inv-rarity-help .helpbtn[aria-expanded="false"]' },
+    { state: states[2], selector: '#inv-rarity-help .helpbtn[aria-expanded="true"]', act: () => click('#inv-rarity-help .helpbtn') },
+  ],
+  mount: fixture => mountWardrobe(fixture, { xp: 0, inventory: ['bumps'], gold }),
+});
+const titleRowCases: LibraryCase[] = [
+  titleRowCase('wardrobe-title-row-few', 5, 'few gold digits', ['title-row-gold-few', 'title-row-filter-closed', 'title-row-filter-open']),
+  titleRowCase('wardrobe-title-row-many', 99999, 'many gold digits', ['title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open']),
+];
+
+export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, ...titleRowCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = wardrobeCases;

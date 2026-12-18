@@ -36,6 +36,8 @@ export const caseDecls = [
   kase('wardrobe-rarity-unlocked', 'all-unlocked'),
   kase('wardrobe-rarity-locked', 'panel-closed', 'owned-visible', 'some-locked', 'level-requirement'),
   kase('wardrobe-rarity-enabled', 'locked-enabled', 'locked-grid'),
+  kase('wardrobe-title-row-few', 'title-row-gold-few', 'title-row-filter-closed', 'title-row-filter-open'),
+  kase('wardrobe-title-row-many', 'title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),

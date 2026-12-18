@@ -123,7 +123,7 @@ function placeFloating(panel: HTMLElement): boolean {
   const s = panel.style;
   panel.classList.remove('up');
   // Measure in the CSS position, anchored at the top: overflow upward extends no scroll range.
-  s.position = s.left = s.width = ''; s.top = 'auto'; s.bottom = '0';
+  s.position = s.left = s.width = s.maxHeight = ''; s.top = 'auto'; s.bottom = '0';
   const row = panel.offsetParent as HTMLElement | null;
   if (!row) { s.top = s.bottom = ''; return false; }
   const box = panel.getBoundingClientRect(), r = row.getBoundingClientRect();
@@ -136,9 +136,15 @@ function placeFloating(panel: HTMLElement): boolean {
   const up = !fits(below, ceiling, floor) && (fits(above, ceiling, floor)
     || (!fits(below, safe.top, viewportBottom) && (fits(above, safe.top, viewportBottom) || rowTop - safe.top > viewportBottom - rowBottom)));
   panel.classList.toggle('up', up);
+  // A scrolling panel (the rarity filter) that fits on neither side takes the room on its side and scrolls inside it (#2607).
+  let height = box.height;
+  if (getComputedStyle(panel).overflowY !== 'visible') {
+    const room = Math.max(96, up ? rowTop - TIP_GAP - safe.top - 8 : viewportBottom - below - 8);
+    if (height > room) { height = room; s.maxHeight = `${room}px`; }
+  }
   s.position = 'fixed'; s.bottom = 'auto'; s.left = '0px'; s.top = '0px'; s.width = `${box.width}px`;
   const origin = panel.getBoundingClientRect();   // the fixed frame is not always the viewport (a transformed ancestor)
-  s.left = `${box.left - origin.left}px`; s.top = `${(up ? above : below) - origin.top}px`;
+  s.left = `${box.left - origin.left}px`; s.top = `${(up ? rowTop - TIP_GAP - height : below) - origin.top}px`;
   return rowBottom > ceiling && rowTop < floor;
 }
 
