@@ -16,6 +16,7 @@ import { playerTextColor } from '../data/colors';
 import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import { setViewTransform, type View } from './view';
 import { drawBall } from './ball';
+import { withGroupAlpha } from './group-alpha';
 import type { BallStyle } from './ball-styles';
 
 export interface HudRules {
@@ -143,8 +144,11 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
 
   if (reasonTimer > 0) {
     ctx.font = LABEL_FONT(16); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.globalAlpha = Math.min(1, reasonTimer / 20);
-    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m) + ruleH, '#fff'); ctx.globalAlpha = 1;
+    const text = reason.toUpperCase(), y = reasonY(labelH, m) + ruleH, half = ctx.measureText(text).width / 2 + 10;
+    withGroupAlpha(ctx, Math.min(1, reasonTimer / 20), { x: -half, y: y - 6, w: 2 * half, h: 34 }, c => {
+      c.font = LABEL_FONT(16); c.textAlign = 'center'; c.textBaseline = 'top';
+      inkText(c, text, 0, y, '#fff');
+    });
   }
   ctx.restore();
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
@@ -224,6 +228,9 @@ function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
   ctx.restore();
 }
 
+/** Room around lettering for its outline and shadow (6 % and 10 % of the 64 px font, plus antialiasing). */
+const INK_PAD = 20;
+
 function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): void {
   const { view } = s;
   // 0-6: slaps from large to target size · 6-30: wobbles out (damped oscillation) · 30-84: holds · 84-102: disappears as a mirror of the entry
@@ -236,8 +243,8 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   let drift = 0;
   if (t >= 84 && !z.hold) { const p = Math.min(1, (t - 84) / 18); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
   if (z.setAnnouncement) {
-    ctx.save(); ctx.translate(W / 2, 250); ctx.rotate(rot); ctx.scale(sx, sy); ctx.globalAlpha = alpha;
-    drawSetAnnouncement(ctx, view, z);
+    ctx.save(); ctx.translate(W / 2, 250); ctx.rotate(rot); ctx.scale(sx, sy);
+    drawSetAnnouncement(ctx, view, z, alpha);
     ctx.restore(); return;
   }
   ctx.save();
@@ -246,18 +253,21 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   const maxW = Math.max(...lines0.map((l: string) => ctx.measureText(l).width)), avail = (view.x1 - view.x0) - 40;
   const fit = Math.min(k, avail / Math.max(1, maxW));   // never wider than the screen
   ctx.translate(W / 2, 250 + drift - (k - 1) * 20); ctx.rotate(rot); ctx.scale(sx * fit, sy * fit);
-  ctx.globalAlpha = alpha;
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   const lines = z.text.split('\n'), LH = 62;
   const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optical centre
-  lines.forEach((ln, i) => {
-    const y = yOff + i * LH;
-    inkText(ctx, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : playerTextColor(z.color));
+  // The lettering fades as one picture: its outline, shadow and fill layers must not show through each other (#2618).
+  withGroupAlpha(ctx, alpha, { x: -maxW / 2 - INK_PAD, y: yOff - 80, w: maxW + 2 * INK_PAD, h: 80 + 30 + (lines.length - 1) * LH }, c => {
+    c.font = LABEL_FONT(64); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    lines.forEach((ln, i) => {
+      const y = yOff + i * LH;
+      inkText(c, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : playerTextColor(z.color));
+    });
   });
   ctx.restore();
 }
 /** Fit the winner separately: even an unbroken name cannot shrink the result line. */
-function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx): void {
+function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx, alpha: number): void {
   const name = z.setAnnouncement!.name, result = z.text.split('\n').at(-1)!;
   const avail = view.x1 - view.x0 - 64;
   const font = (size: number) => { ctx.font = LABEL_FONT(size); };
@@ -278,11 +288,14 @@ function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomF
   const height = names.length * (nameSize + 6) + resultSize + 12;
   // Fixed center region keeps this clear of score/names above and court controls below.
   const fit = Math.min(1, 190 / height);
-  ctx.scale(fit, fit); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  let y = -height / 2;
-  font(nameSize);
-  for (const line of names) { inkText(ctx, line, 0, y, playerTextColor(z.color)); y += nameSize + 6; }
-  font(resultSize); inkText(ctx, result, 0, y + 6, '#fff');
+  ctx.scale(fit, fit);
+  withGroupAlpha(ctx, alpha, { x: -avail / 2 - INK_PAD, y: -height / 2 - INK_PAD, w: avail + 2 * INK_PAD, h: height + 2 * INK_PAD }, c => {
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    let y = -height / 2;
+    c.font = LABEL_FONT(nameSize);
+    for (const line of names) { inkText(c, line, 0, y, playerTextColor(z.color)); y += nameSize + 6; }
+    c.font = LABEL_FONT(resultSize); inkText(c, result, 0, y + 6, '#fff');
+  });
 }
 
 /** The HUD over the court. Zoomed out (#1559), score, names and announcements keep the unzoomed fit; the court, its players and the ball preview stay in `view`. Expects the court transform on `ctx`. */
