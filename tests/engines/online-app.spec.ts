@@ -558,7 +558,8 @@ test.describe('online duel in the app', () => {
         await expect.poll(() => checksumAt(p, 299), { timeout: 20_000 }).not.toBeNull();
       }
       expect(await checksumAt(a.page, 299)).toBe(await checksumAt(b.page, 299));
-      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+      // The first PLAY of each app started a match that was left through Give up (#2410): one counted loss, nothing else.
+      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before.map(r => ({ ...r, games: r.games + 1, losses: r.losses + 1 })));
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
   }
@@ -781,7 +782,7 @@ test.describe('online duel in the app', () => {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-        await expect(p.locator('.award').first()).toBeVisible();
+        await expect(p.locator('#online-end .award').first()).toBeVisible();   // the first match's given-up board (#gameover) keeps its own cards
         // The award shows when the game is settled; the stats reach localStorage a moment later (they are saved under a Web Lock).
         await expect.poll(async () => (await storedResult(p)).games).toBe(round);
         const paid = await storedResult(p);
