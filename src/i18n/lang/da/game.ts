@@ -81,6 +81,8 @@ export const daGame = {
   'ball.pumpkin': 'Græskar',
   'ball.icecrystal': 'Iskrystal',
   'ball.snowball': 'Snebold',
+  'ball.citrus': 'Citrusserv',
+  'ball.compass': 'Kompasrose',
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",

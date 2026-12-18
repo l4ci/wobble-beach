@@ -35,4 +35,6 @@ export const ctxData: Record<string, string> = {
   'color.Zombie': "Name of a patterned body skin in the wardrobe and shop: Halloween zombie, grey-green skin with rot patches, a torn shirt and black stitches. One to three words, max ~20 characters. The key (color.Zombie) is a stable save id, never translate it.",
   'color.Lebkuchen': "Name of a patterned body skin in the wardrobe and shop: Christmas gingerbread figure, brown dough with white icing squiggles and red gumdrop buttons. One to three words, max ~20 characters. The key (color.Lebkuchen) is a stable save id, never translate it.",
   'color.Raureif': "Name of a patterned body skin in the wardrobe and shop: winter hoarfrost, pale ice with blue and white crystal facets and small sparkles. One to three words, max ~20 characters. The key (color.Raureif) is a stable save id, never translate it.",
+  'color.Brandung': 'Body skin with a curling wave and white foam. Shore break is a wave breaking near the beach.',
+  'color.Koi': 'Body skin with orange, black and gold koi carp markings on cream.',
 };

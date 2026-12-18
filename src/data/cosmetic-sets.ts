@@ -75,6 +75,11 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'octopus', category: 'animals', items: ['octopushat', 'octopusbody'] },
   { id: 'giraffe', category: 'animals', items: ['giraffehorns', 'giraffebody', 'color:Giraffe'] },
   { id: 'lion', category: 'animals', items: ['lionmane', 'lionbody'] },
+  { id: 'rallyclub', category: 'sport', items: ['rallyband', 'sashjersey'] },
+  { id: 'moonjelly', category: 'animals', items: ['jellyhood', 'jellyskirt'] },
+  { id: 'referee', category: 'sport', items: ['signalwhistle', 'refereeshirt'] },
+  { id: 'sunsetdj', category: 'style', items: ['headphones', 'equaliser'] },
+  { id: 'harbourkeeper', category: 'beach', items: ['lighthouse', 'raincoat'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */

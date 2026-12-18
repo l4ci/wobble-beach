@@ -1,5 +1,6 @@
 import type { BallId } from '../config/balls';
 import { drawBall } from './ball';
+import { dot, line, polygon } from './drawing-primitives';
 /** Drawing of one ball; its display name lives with the id (`ballKey` in `ui/text-keys`). */
 export interface BallStyle {
   /** Rotating decoration drawn over the shaded ball; may leave the circle by up to `overlayExtent` ball radii. */
@@ -162,18 +163,25 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(50, 25, 86, 28); ctx.stroke();
       ctx.restore();
     } },
-  'ball:coconut': { draw: (ctx, R) => {                   // Coconut: brown fibre shell with three eyes
-      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#8a5a34'); g.addColorStop(1, '#4a2c16');
-      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      ctx.strokeStyle = 'rgba(30,15,5,.55)'; ctx.lineWidth = 1;
-      for (let k = 0; k < 22; k++) { const a = k * 2.399, r = R * (0.15 + (k % 7) * 0.13); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a * 1.7); ctx.beginPath(); ctx.moveTo(-R * 0.16, 0); ctx.quadraticCurveTo(0, R * 0.05, R * 0.16, 0); ctx.stroke(); ctx.restore(); }
-      ctx.strokeStyle = 'rgba(200,150,95,.4)';
-      for (let k = 0; k < 14; k++) { const a = k * 1.9 + 0.5, r = R * (0.2 + (k % 5) * 0.16); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a * 2.3); ctx.beginPath(); ctx.moveTo(-R * 0.12, 0); ctx.lineTo(R * 0.12, 0); ctx.stroke(); ctx.restore(); }
-      ctx.fillStyle = '#1e1008';
-      for (const [x, y] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.16]]) { ctx.beginPath(); ctx.arc(x * R * 1.2, y * R * 1.2, R * 0.12, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,220,170,.35)';
-      for (const [x, y] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.16]]) { ctx.beginPath(); ctx.arc(x * R * 1.2 - R * 0.03, y * R * 1.2 - R * 0.03, R * 0.04, 0, Math.PI * 2); ctx.fill(); }
-    } },
+  'ball:coconut': { draw(ctx, radius) {
+    ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineCap = 'round';
+    const husk = ctx.createLinearGradient(0, -28, 0, 28);
+    husk.addColorStop(0, '#b7743c'); husk.addColorStop(1, '#74391b');
+    ctx.fillStyle = husk; ctx.fillRect(-28, -28, 56, 56);
+    for (let i = 0; i < 15; i++) {
+      ctx.rotate(Math.PI * 2 / 15);
+      const y = -24 + (i * 3 % 7);
+      ctx.beginPath(); ctx.moveTo(-4, y); ctx.quadraticCurveTo(1, y - 2, 5, y + 2);
+      ctx.strokeStyle = i % 2 ? '#5c2c14' : '#de9d63'; ctx.lineWidth = 1.45; ctx.stroke();
+      line(ctx, 0, y + 3, 3, y + 5, '#67381c', 1);
+    }
+    for (const [x, y] of [[-8, -5], [8, -5], [0, 9]]) {
+      dot(ctx, x, y, 4.9, '#301807', '#edb276', 1.35);
+      dot(ctx, x - 1.3, y - 1.5, 1.2, '#ac6b34');
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 26.4, 0, Math.PI * 2);
+    ctx.strokeStyle = '#ffdea6'; ctx.lineWidth = 2.8; ctx.stroke(); ctx.restore();
+  } },
   'ball:pufferfish': { draw: (ctx, R) => {                   // Pufferfish: yellow belly, greenish back, spines, eyes
       ctx.fillStyle = '#f2d96b'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#7da34a'; ctx.beginPath(); ctx.moveTo(-R, -R); ctx.lineTo(R, -R); ctx.lineTo(R, -R * 0.05); ctx.quadraticCurveTo(0, R * 0.3, -R, -R * 0.05); ctx.closePath(); ctx.fill();
@@ -373,6 +381,32 @@ export const BALL_STYLES: Readonly<Record<BallId, BallStyle>> = {
       ctx.fillStyle = '#7fb0e6';
       for (const [x, y] of [[-0.35, -0.3], [0.25, -0.3], [0.7, -0.1], [-0.6, 0.62], [0.32, 0.72], [-0.08, 0.2], [-0.9, -0.1]]) blob(x, y, 0.035);
     } },
+  'ball:citrus': { draw(ctx, radius) {
+    ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineCap = 'round';
+    dot(ctx, 0, 0, 29, '#237341'); dot(ctx, 0, 0, 25, '#b0e853'); dot(ctx, 0, 0, 22.5, '#fff9c9');
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(-6.8, -18);
+      ctx.quadraticCurveTo(0, -22, 6.8, -18); ctx.closePath();
+      ctx.fillStyle = i % 2 ? '#ff8b17' : '#ffb900'; ctx.fill();
+      line(ctx, 0, -9, 2, -15, '#ffd962', 1.3);
+    }
+    dot(ctx, 0, 0, 3.3, '#fffbe7'); ctx.restore();
+  } },
+  'ball:compass': { draw(ctx, radius) {
+    const ink = '#14244d', gold = '#ffca38';
+    ctx.save(); ctx.scale(radius / 28, radius / 28); ctx.lineJoin = 'round';
+    dot(ctx, 0, 0, 29, ink); dot(ctx, 0, 0, 25, '#154677', gold, 2.4);
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2);
+    ctx.strokeStyle = '#4fc4bf'; ctx.lineWidth = 1.3; ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      polygon(ctx, [-3, -7, 0, -22, 4, -5, 0, 0], i === 0 ? '#ff4d71' : '#fffbe7', ink, 1);
+      polygon(ctx, [0, -21, 4, -5, 0, 0], i === 0 ? '#c62d45' : '#68dfde');
+      polygon(ctx, [3, -6, 11, -11, 6, -3, 0, 0], gold, ink, 0.8);
+      ctx.rotate(Math.PI / 2);
+    }
+    dot(ctx, 0, 0, 4.1, gold, ink); ctx.restore();
+  } },
 };
 
 // Small preview images for the menu: own offscreen canvas, no global ctx

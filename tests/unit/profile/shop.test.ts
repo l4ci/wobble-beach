@@ -49,10 +49,10 @@ describe('shopItems', () => {
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
     ]);
   });
-  it('sells all six eye shapes in blue, green, brown and purple', () => {
+  it('sells all nine permanent eye styles in blue, green, brown and purple', () => {
     const eyes = bodyItems().filter(i => i.slot === 'eyes');
-    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']);
-    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes']) {
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']);
+    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops', 'googlyeyes', 'stareyes', 'hearteyes', 'pixeleyes']) {
       expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
         part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
       ]);
@@ -66,6 +66,21 @@ describe('shopItems', () => {
     expect(p.inventory).toContain('spiky');
     p.skin = withItem(p.skin, 'spiky');
     expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
+  });
+  it.each([
+    ['flathead', 'stareyes:blau', 'cheekbolt:rosa', 'sailorcollar'],
+    ['wavehead', 'hearteyes:grün', 'zincstripe:blau', 'sharktooth'],
+    ['scallophead', 'pixeleyes:lila', 'sunsticker', 'beachpass'],
+  ])('buys, wears and restores the %s outfit across all four slots', (id, eyes, detail, neck) => {
+    const p = profile(), st = withGold(5000);
+    for (const part of [id, eyes, detail, neck]) {
+      buy(p, st, part);
+      p.skin = equip(p, part);
+    }
+    const restored = decodeProfiles(encodeProfiles([p]), p.id, () => 'unused').profiles[0];
+    expect(restored.skin.id).toBe(id);
+    expect(restored.skin.parts.slice().sort()).toEqual([eyes, detail, neck].sort());
+    expect(resolveSkin(restored.skin).headShape.id).toBe(id);
   });
   it('lists every in-season item except the free ones', () => {
     expect(shopItems().map(i => i.id).sort()).toEqual([...ITEMS, ...BALL_ITEMS].filter(i => !FREE_ITEMS.includes(i.id) && !(itemById(i.id)?.level !== undefined) && itemInSeason(i, [])).map(i => i.id).sort());
@@ -198,12 +213,12 @@ describe('buy', () => {
   });
 });
 
-it('offers all twenty-one paid balls through the shared purchase catalogue', () => {
+it('offers all twenty-three permanent paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(21);
+  expect(balls).toHaveLength(23);
   const paid = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:football', 'ball:basketball', 'ball:tennis',
     'ball:sunset', 'ball:watermelon', 'ball:smiley', 'ball:donut', 'ball:coconut', 'ball:eight', 'ball:pizza', 'ball:moon',
-    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball'];
+    'ball:rainbow', 'ball:earth', 'ball:pufferfish', 'ball:disco', 'ball:eyeball', 'ball:citrus', 'ball:compass'];
   expect(Object.fromEntries(balls.map(ball => [ball.id, ball.price]))).toEqual(Object.fromEntries(paid.map(id => [id, priceOf(id)])));
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
