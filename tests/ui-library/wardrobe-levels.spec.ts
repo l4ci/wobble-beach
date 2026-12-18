@@ -107,3 +107,13 @@ test('level 1 keeps the names while they fit and names the icons when they do no
     expect(facts.icons ? facts.named : facts.plain, viewport).toBe(true);
   }
 });
+
+test('the icon of the selected level 1 chip keeps its ink: the drawing shows on the selected fill', async ({ page }) => {
+  const frame = await open(page, 'wardrobe-season-overlap', '320x568', 'en');
+  await expect(frame.locator('#inv-cats')).toHaveClass(/icons/);
+  for (const chip of ['seasons', 'ball', 'sets']) {
+    await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
+    const ink = await frame.locator('#inv-cats [aria-selected="true"] .ci').evaluate(el => getComputedStyle(el).color);
+    expect(ink, `${chip}: white ink on the selected fill would blank the drawing`).not.toBe('rgb(255, 255, 255)');
+  }
+});

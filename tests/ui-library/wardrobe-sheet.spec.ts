@@ -11,6 +11,11 @@ async function open(page: Page, width: number, height: number): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 }
+// The extra room of the portrait sheet (#2608): one chip row, the same for every category. Read from the sheet's own custom property.
+const chipRow = (page: Page) => page.locator('.cardwrap').evaluate(el => {
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--inv-chip-row)'; el.append(probe);
+  const h = probe.getBoundingClientRect().height; probe.remove(); return h;
+});
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
 test('portrait: a bottom sheet with sand fill, ribbon and X, gold and Rarity in its title row; the scene is not dimmed', async ({ page }) => {
@@ -18,7 +23,7 @@ test('portrait: a bottom sheet with sand fill, ribbon and X, gold and Rarity in 
   const sheet = await box(page, '.cardwrap');
   expect(sheet.w).toBe(390);
   expect(Math.round(sheet.bottom)).toBe(844);
-  expect((sheet.h - 32) / 844, 'the sheet is 52 % plus the 32px title row of a narrow sheet').toBeCloseTo(0.52, 2);
+  expect((sheet.h - 32 - await chipRow(page)) / 844, 'the sheet is 52 % plus the 32px title row of a narrow sheet plus one chip row').toBeCloseTo(0.52, 2);
   expect(await page.locator('#menu').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.cardwrap > .ptitle')).toBeVisible();
@@ -56,14 +61,26 @@ test('the item grid keeps 180px at 390px height; below that the sheet scrolls in
   expect((await box(page, '.inv-foot')).bottom).toBeLessThanOrEqual(390);
 });
 
-test('the grid height does not change with the category', async ({ page }) => {
+test('the sheet has one height for every category; the grid gains one chip row where there is no second row', async ({ page }) => {
   await open(page, 390, 844);
-  const heights = new Set<number>();
+  const sheets = new Set<number>(), grids = new Map<string, number>();
   for (const cat of ['head-top', 'color', 'ball', 'hair', 'body']) {
     await pickTab(page, cat);
-    heights.add(Math.round((await box(page, '#inv-grid')).h));
+    sheets.add(Math.round((await box(page, '.cardwrap')).h));
+    grids.set(cat, Math.round((await box(page, '#inv-grid')).h));
   }
-  expect([...heights]).toHaveLength(1);
+  expect([...sheets], 'one sheet height').toHaveLength(1);
+  expect(new Set(['head-top', 'color', 'hair', 'body'].map(c => grids.get(c))).size, 'Wobble categories share one grid height').toBe(1);
+  expect(grids.get('ball')! - grids.get('head-top')!, 'a category without a second row gets its room').toBeCloseTo(await chipRow(page), -1);
+});
+
+test('landscape 844x390: a one-row category keeps a full row of items above the footer', async ({ page }) => {
+  await open(page, 844, 390);
+  await pickTab(page, 'ball');
+  expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(180);
+  // The footer shows once an item is picked (caption plus buttons, 82px, see the footer test below): the first row ends above it.
+  const rowEnd = await page.evaluate(() => Math.round(document.querySelector('#inv-grid .inv-tile')!.getBoundingClientRect().bottom));
+  expect(rowEnd + 82, 'the first row of items fits above the footer').toBeLessThanOrEqual(390);
 });
 
 test('freckles use the canonical thumbnail in the wardrobe sheet', async ({ page }, info) => {
@@ -105,7 +122,7 @@ const SIZES = [
   { state: 'size-844x390', width: 844, height: 390, inset: 0 },
 ] as const;
 for (const size of SIZES) {
-  test(`${size.state}: one full row of items, the strip and both buttons show without a scroll`, async ({ page }) => {
+  test(`${size.state}: one full row of items (portrait), the strip and both buttons show`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await openVerifiedFrame(page, 'wardrobe-sizes', size.state);
     const facts = await page.evaluate(() => {
@@ -115,15 +132,19 @@ for (const size of SIZES) {
       const rows = new Set([...document.querySelectorAll('#inv-grid .inv-tile')].map(t => t.getBoundingClientRect())
         .filter(t => t.top >= top - 0.5 && t.bottom <= bottom + 0.5).map(t => Math.round(t.top)));
       const shown = (s: string) => { const b = r(s); return b.top >= 0 && b.bottom <= innerHeight && getComputedStyle(document.querySelector(s)!).visibility === 'visible'; };
+      const scrolls = document.querySelector('#m-inventory')!.scrollHeight > document.querySelector('#m-inventory')!.clientHeight;
       const sheet = r('.cardwrap'), head = r('#m-inventory > .ov-head');
-      return { rows: rows.size, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
+      return { rows: rows.size, scrolls, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
     });
-    expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
-    expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     const portrait = size.height > size.width;
+    // #2608: the portrait sheet is one chip row taller, so a full row shows above the footer on a two-row category too. The landscape
+    // panel keeps its height: a two-row category scrolls a little instead (the sizes case picks a Wobble category).
+    if (portrait) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
+    else expect(facts.scrolls, 'a two-row category scrolls the side panel').toBe(true);
+    expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     if (portrait) {
-      // AC-4: 60 % of the room inside the safe area up to 700 px of height, 52 % above.
-      expect((facts.sheet - 32) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
+      // AC-4 and #2608: 60 % of the room inside the safe area up to 700 px of height, 52 % above, plus one chip row.
+      expect((facts.sheet - 32 - await chipRow(page)) / (size.height - size.inset)).toBeCloseTo(size.height <= 700 ? 0.6 : 0.52, 2);   // + the 32px title row of a narrow sheet (#2607)
     }
     // #2607: the title row hangs on the sheet.
     expect(facts.headTop, 'the title row is on the sheet').toBeGreaterThanOrEqual(facts.sheetTop - 20);
