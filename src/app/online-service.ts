@@ -25,6 +25,7 @@ import { sendConnectFailureReport, reportOpenLink } from './online/connect-repor
 import { failureOf, failureVerdict, type FailureVerdict } from './online/failure-verdict';
 import type { OnlineAttempt, OnlineAttemptState } from './online/session';
 import { createOnlineSession } from './online/session';
+import { startGate } from './start-gate';
 import { createQuickMatch, QuickUnanswered, RankedFailed, QUICK_START_MS, QUICK_WAIT_PEER_MS } from './online/quick-match';
 import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/cosmetics';
 import { createReconnect } from './online/reconnect';
@@ -203,22 +204,23 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
-  const { attempts, signalLife, withCertificate, connectCommon } = createOnlineSession({
-    connectSignaling: () => d.net.connectSignaling(d.signalUrl),
+  const { attempts, signalLife } = createOnlineSession({
+    connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
     running: () => isLive(o.phase),
-    newEvent: () => events.fresh(),
-    newRankedWait: () => seatTickets.rankedWait(),
+    freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
     setLink: up => match.setLink(up),
-    changed: () => d.changed(),
-    now: d.now,
-    turn, allowTurn, onTurnUnavailable: turnUnavailable,
-    learnPlaylist: (g, event, serverTime) => learnPlaylist(g, event, serverTime),
-    matchCode: () => d.matchCode?.() ?? null,
-    skinParts: () => d.skinParts?.() ?? null,
-    certificate: () => d.net.certificate?.() ?? null,
-    iceServers: d.iceServers,
   });
+  const openSignal = () => {
+    const sig = signalLife.open();
+    const g = attempts.current();
+    sig.onMessage(msg => {
+      if (msg.t !== 'playlist' || !g.isCurrent()) return;
+      if (!g.run(r => r.event.observe(msg.playlist, msg.serverTime))) return;
+      d.changed();
+    });
+    return sig;
+  };
   const signal = signalLife.session, announceMatch = signalLife.announce;
   const selected = (g: OnlineAttempt): WeeklyEventDescriptor | null => g.run(r => r.event.selected) ?? null;
   const room = (g: OnlineAttempt): WeeklyEventDescriptor | null => g.run(r => r.event.room) ?? null;
@@ -320,6 +322,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     }));
   }
 
+  /** Prepare the page certificate before opening signaling or starting the transport timer. */
+  function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
+    // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
+    const code = d.matchCode?.() ?? null, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
+    return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
+      run: c => { try { resolve(start(d.iceServers, c ?? undefined)); } catch (e) { reject(e); } },
+      failed: reject,
+      superseded: () => reject(new ConnectError('signaling-closed')),
+    }));
+  }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. Call only while `g` is current. */
   function adopt(g: OnlineAttempt, l: PeerLink): boolean {
     const held = g.run(r => {
@@ -393,6 +406,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The host's finished handshake and its link, when the match can begin now. */
   const startable = (g: OnlineAttempt): { result: HandshakeResult; link: PeerLink; host: HandshakeHost } | null =>
     g.run(r => (r.ready && r.link && r.hs?.role === 'host' ? { result: r.ready, link: r.link, host: r.hs.shake } : null)) ?? null;
+  /** The options every first connect shares (host, guest, quick and Ranked); each adds its role. Opens the attempt's signalling socket. */
+  function connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'> {
+    return {
+      signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
+      onNegotiating: () => { g.run(r => { if (r.report) r.report.negotiated = d.now(); }); },
+      turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
+    };
+  }
   /** The host makes a room and shows its code; the guest joins `code`. */
   function connect(seat: { role: 'host' } | { role: 'guest'; code: string }, timeoutMs: number, g: OnlineAttempt, reserved?: { code: string; seat: string }): Promise<PeerLink> {
     g.run(r => { r.report = { started: d.now(), role: seat.role, stage: 'transport', finished: false }; });

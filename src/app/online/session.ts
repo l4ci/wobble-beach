@@ -1,16 +1,13 @@
-import type { MatchTicket, WeeklyEventDescriptor } from '@wobble/shared/protocol';
-import type { IceServer } from '../../config/net';
+import type { MatchTicket } from '@wobble/shared/protocol';
 import type { RuleInputs } from '../../config/rules';
 import type { HandshakeGuest, HandshakeHost, HandshakeResult } from '../../net/handshake';
 import type { HelloInbox } from '../../net/hello-inbox';
-import type { Signaling } from '../../net/signaling';
-import { ConnectError, type ConnectCommon, type ConnectOptions, type PeerLink } from '../../net/webrtc';
-import { startGate } from '../start-gate';
+import type { PeerLink } from '../../net/webrtc';
 import { createAttempts, type Attempt, type Attempts } from './attempt';
 import type { ConnectAttempt } from './connect-report';
 import type { EventAttempt } from './event-session';
 import type { RankedWait } from './seat-tickets';
-import { createSignalLifecycle, type SignalLifecycle } from './signal-lifecycle';
+import { createSignalLifecycle, type SignalLifecycle, type SignalLifecyclePorts } from './signal-lifecycle';
 import type { LinkState } from './reconnect';
 
 /** What one connect attempt owns; a fresh record is where every reset starts. Reached only through `Attempt.run`. */
@@ -41,52 +38,31 @@ export interface OnlineAttemptState {
 }
 export type OnlineAttempt = Attempt<OnlineAttemptState>;
 
-export interface OnlineSessionPorts {
-  /** A new signaling socket. */
-  connectSignaling(): Signaling;
-  /** This side hosts the room. */
-  isHost(): boolean;
-  /** A match runs right now. */
-  running(): boolean;
-  /** The attempt's event admission, fresh per attempt. */
-  newEvent(): EventAttempt;
-  /** The ranked wait of a fresh attempt. */
-  newRankedWait(): RankedWait;
-  /** The link flag of the match: the attempt released its link. */
-  setLink(up: boolean): void;
-  /** Something the screens show changed behind their back. */
-  changed(): void;
-  now(): number;
-  /** Survives retries, replacement sockets and new rooms for this page's online service. */
-  turn: NonNullable<ConnectOptions['turn']>;
-  allowTurn: boolean;
-  onTurnUnavailable(): void;
-  /** The room's playlist, or the server's, reached the attempt. */
-  learnPlaylist(g: OnlineAttempt, event: WeeklyEventDescriptor | null, serverTime?: number): void;
-  /** The match code (game-view chunk, #2088), awaited before a new attempt opens its transport; null: nothing to wait for. */
-  matchCode(): Promise<unknown> | null;
-  /** Skin parts the opponent's look may need (#2091); null when all are loaded. */
-  skinParts(): Promise<void> | null;
-  /** The page's one DTLS certificate; null: none. */
-  certificate(): Promise<RTCCertificate | null> | null;
-  iceServers: readonly IceServer[];
+/** What a fresh attempt gets from modules that own their part of it. */
+export interface FreshParts {
+  event: EventAttempt;
+  ranked: RankedWait;
 }
 
-/** The attempt and its signalling socket: who is current, what an attempt owns, how it is released, and the options every first connect shares. */
+/** The signalling socket's three ports, plus the two the attempt itself needs. */
+export interface OnlineSessionPorts extends SignalLifecyclePorts {
+  /** The event admission and the ranked wait of a fresh attempt. */
+  freshParts(): FreshParts;
+  /** The link flag of the match: the attempt released its link. */
+  setLink(up: boolean): void;
+}
+
+/** Who is the current attempt, what an attempt owns, and how it is released together with its signalling socket. */
 export interface OnlineSession {
   /** Every reset supersedes the attempt; superseding releases the old attempt's handshake, socket, link and inbox. */
   readonly attempts: Attempts<OnlineAttemptState>;
   readonly signalLife: SignalLifecycle;
-  /** Prepare the page certificate before opening signaling or starting the transport timer. */
-  withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink>;
-  /** The options every first connect shares (host, guest, quick and Ranked); each adds its role. Opens the attempt's signalling socket. */
-  connectCommon(g: OnlineAttempt, iceServers: readonly IceServer[], certificate: RTCCertificate | undefined, timeoutMs: number): Omit<ConnectCommon, 'playlist'>;
 }
 
 export function createOnlineSession(ports: OnlineSessionPorts): OnlineSession {
-  const signalLife = createSignalLifecycle({ connect: ports.connectSignaling, isHost: ports.isHost, running: ports.running });
-  const attempts: Attempts<OnlineAttemptState> = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ event: ports.newEvent(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null, ranked: ports.newRankedWait() }),
+  const signalLife = createSignalLifecycle({ connect: ports.connect, isHost: ports.isHost, running: ports.running });
+  const attempts = createAttempts<OnlineAttemptState>({
+    fresh: () => ({ ...ports.freshParts(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null }),
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
@@ -95,35 +71,5 @@ export function createOnlineSession(ports: OnlineSessionPorts): OnlineSession {
       r.inbox?.dispose(); r.inbox = null;
     },
   });
-  const openSignal = (): Signaling => {
-    const sig = signalLife.open();
-    const g = attempts.current();
-    sig.onMessage(msg => {
-      if (msg.t !== 'playlist' || !g.isCurrent()) return;
-      if (!g.run(r => r.event.observe(msg.playlist, msg.serverTime))) return;
-      ports.changed();
-    });
-    return sig;
-  };
-  return {
-    attempts,
-    signalLife,
-    withCertificate(g, start) {
-      // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-      const code = ports.matchCode(), parts = ports.skinParts(), cert = ports.certificate();
-      const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
-      return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
-        run: c => { try { resolve(start(ports.iceServers, c ?? undefined)); } catch (e) { reject(e); } },
-        failed: reject,
-        superseded: () => reject(new ConnectError('signaling-closed')),
-      }));
-    },
-    connectCommon(g, iceServers, certificate, timeoutMs) {
-      return {
-        signaling: openSignal(), iceServers, iceServerSource: 'fallback', certificate, timeoutMs, keepSignaling: true,
-        onNegotiating: () => { g.run(r => { if (r.report) r.report.negotiated = ports.now(); }); },
-        turn: ports.turn, allowTurn: ports.allowTurn, onTurnUnavailable: ports.onTurnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => ports.learnPlaylist(g, event, time),
-      };
-    },
-  };
+  return { attempts, signalLife };
 }
