@@ -34,7 +34,13 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
       document.removeEventListener('animationend', onSettle, true); document.removeEventListener('transitionend', onSettle, true);
     }
   };
-  const onMove = () => { if (!panel.isConnected) unbind(); else if (place() === false) send('outside-click'); };
+  const onMove = (event?: Event) => {
+    if (!panel.isConnected) { unbind(); return; }
+    // Scrolling inside the filter leaves its anchor in place. Measuring it again clears
+    // max-height temporarily and clamps scrollTop before the last switch can be tapped.
+    if (event?.target === panel) return;
+    if (place() === false) send('outside-click');
+  };
   // Opened while a panel around it still lifts in (`panel-lift` scales it), the fixed panel was measured in the scaled frame: place it again once that ends.
   const onSettle = (ev: Event) => { if (ev.target instanceof Node && ev.target !== panel && ev.target.contains(panel)) onMove(); };
   // If a redraw removed the panel, the next event call cleans up the listeners.
