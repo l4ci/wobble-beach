@@ -95,6 +95,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   // Hints are refreshed at match start; resuming keeps the original hint's fade timer.
   await page.click('#menubtn');
   await page.click('#p-main');
+  await page.click('#go-exit');
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');

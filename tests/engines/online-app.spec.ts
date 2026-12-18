@@ -1361,6 +1361,7 @@ test.describe('online duel in the app', () => {
       await a.page.keyboard.press('Escape');
       await shown(a.page, '#m-pause');
       await a.page.click('#p-main');
+      await a.page.click('#go-exit');
       await shown(a.page, '#m-step1');
       await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
       await quick(b.page);

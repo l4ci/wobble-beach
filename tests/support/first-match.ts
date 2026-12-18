@@ -9,7 +9,8 @@ import { dismissFullscreenOffer } from './fullscreen-offer';
 export async function leaveFirstMatch(page: Page): Promise<void> {
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.locator('#menubtn').click();
-  await page.locator('#p-main').click();
+  await page.locator('#p-main').click();   // Give up ends the match with a result (#2410); the board leads back to the menu
+  await page.locator('#go-exit').click();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await dismissDueFullscreenOffer(page);
 }

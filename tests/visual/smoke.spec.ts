@@ -333,6 +333,7 @@ test.describe('language switch reaches hidden screens', () => {
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
     await press('#p-main');
+    await press('#go-exit');   // Give up ends the match with a result board (#2410)
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await page.click('#m-playbig');
@@ -414,6 +415,7 @@ test.describe('smoke', () => {
 
     // give up -> main menu -> profile pill -> own card -> all statistics: no finished game yet
     await page.click('#p-main');
+    await page.click('#go-exit');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await page.click('#m-profile1');

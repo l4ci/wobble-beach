@@ -34,7 +34,8 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await frame.locator('#p-stats').click();
   await event(page, 'stats.show');
   await frame.locator('#p-main').click();
-  await event(page, 'match.toMainMenu');
+  await event(page, 'match.giveUp');   // a local match is given up, not left (#2410)
+  await expect(page.locator('#events li', { hasText: 'match.toMainMenu' })).toHaveCount(0);
   await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);
   frame = await openCase(page, 'pause-overview', { query: pristine });
   await expect(frame.locator('#p-overview .pause-participant')).toHaveCount(2);

@@ -350,6 +350,8 @@ for (const [width, height] of [[390, 844], [844, 390]]) for (const supported of 
     await page.clock.runFor(1000);
     await page.locator('#p-main').click();
     await page.clock.runFor(1000);
+    await page.locator('#go-exit').click();
+    await page.clock.runFor(1000);
     // The offer opens only on the visible home screen, so it also proves the return from the match.
     await expect(page.locator('#fullscreen-offer')).toBeVisible();
     await page.locator('#fullscreen-decline').click();
