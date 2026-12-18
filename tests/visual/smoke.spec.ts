@@ -333,6 +333,7 @@ test.describe('language switch reaches hidden screens', () => {
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
     await press('#p-main');
+    await page.evaluate(() => window.__tick(2));
     await press('#go-exit');   // Give up ends the match with a result board (#2410)
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
@@ -413,8 +414,9 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> profile pill -> own card -> all statistics: no finished game yet
+    // give up -> main menu -> profile pill -> own card -> all statistics: the given-up game is the only one
     await page.click('#p-main');
+    await page.evaluate(() => window.__tick(2));
     await page.click('#go-exit');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
@@ -432,7 +434,7 @@ test.describe('smoke', () => {
     await expect(page.locator('#st-tabs')).toBeHidden();   // statistics only from the card (#2325 T4)
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
-    await expect(games.locator('b')).toHaveText('0');
+    await expect(games.locator('b')).toHaveText('1');   // the given-up bot match counts as one game (#2410)
     await page.click('#st-back');   // stats -> own card
     await shown(page, '#m-me');
     await page.click('#me-back');   // own card -> menu

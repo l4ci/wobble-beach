@@ -61,7 +61,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await page.click('#p-resume'); await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page.locator('#menu')).toBeHidden();   // the pause card must not keep the closed menu on screen (#1204)
-  await page.keyboard.press('Escape'); await page.click('#p-main'); await page.click('#go-exit');
+  await page.keyboard.press('Escape'); await page.click('#p-main'); await page.evaluate(() => window.__tick(2)); await page.click('#go-exit');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
@@ -76,7 +76,7 @@ for (const [name, tag, scrolls] of [['pause-custom-portrait', '@mobile', false],
       const b = body.getBoundingClientRect(), f = foot.getBoundingClientRect();
       const shadow = (el: Element) => Math.max(0, ...[...getComputedStyle(el).boxShadow.matchAll(/(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)].map(m => Number(m[2]) + Number(m[3])));
       return { scroll: body.scrollHeight, client: body.clientHeight, fade: body.dataset.fade ?? '', bodyTop: b.top, bodyBottom: b.bottom, footTop: f.top, footBottom: f.bottom,
-        list: [...body.querySelectorAll('.pause-list .btn')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + shadow(el) }; }),
+        list: [...body.querySelectorAll('#p-list .btn')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + shadow(el) }; }),
         footButtons: [...foot.querySelectorAll('button')].map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }) };
     });
     expect(g.footTop, 'the footer sits below the body, never over it').toBeGreaterThanOrEqual(g.bodyBottom - 0.5);
