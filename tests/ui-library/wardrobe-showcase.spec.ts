@@ -8,7 +8,7 @@ async function open(page: Page, id: string, viewport = '390x844') {
   return openCase(page, id, { query: `&verify=off&viewport=${viewport}` });
 }
 
-const winterSets = COSMETIC_SETS.filter(set => !setSeason(set) || setSeason(set) === 'winter');
+const winterSets = COSMETIC_SETS.filter(set => !setSeason(set) || setSeason(set) === 'winter' || setSeason(set) === 'christmas');
 const permanentSets = COSMETIC_SETS.filter(set => !setSeason(set));
 const winterCategories = SET_CATEGORIES.filter(category => winterSets.some(set => set.category === category));
 const winterHeadings = [...winterCategories.filter(category => category === 'holidays'), ...winterCategories.filter(category => category !== 'holidays')];

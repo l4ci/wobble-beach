@@ -61,7 +61,7 @@ describe('match setup as a board', () => {
     expect(dom.get('l-sets')?.html).toContain('class="lockmark"');
     expect(dom.get('l-diff')?.html).toContain('class="lockmark"');
     expect(dom.get('m-locked-hint')?.hidden).toBe(false);
-    expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Spiel nicht ändern.');
+    expect(dom.get('m-locked-hint')?.textContent).toBe('Regeln lassen sich im laufenden Match nicht ändern.');
   });
   it('returns via the home path on close, also into the pause', () => {
     for (const mode of ['pause', 'start'] as const) {

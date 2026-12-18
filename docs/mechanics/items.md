@@ -239,7 +239,7 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Ostereier | easteregg | 230 | easter | ![color:Ostereier](../item-images/color%253AOstereier.png) |
 | color:Skelett | skeleton | 230 | halloween | ![color:Skelett](../item-images/color%253ASkelett.png) |
 | color:Zombie | zombie | 230 | halloween | ![color:Zombie](../item-images/color%253AZombie.png) |
-| color:Lebkuchen | gingerbread | 230 | christmas | ![color:Lebkuchen](../item-images/color%253ALebkuchen.png) |
+| color:Lebkuchen | gingerbread | 230 | winter | ![color:Lebkuchen](../item-images/color%253ALebkuchen.png) |
 | color:Raureif | frostedice | 230 | winter | ![color:Raureif](../item-images/color%253ARaureif.png) |
 
 ## Balls
@@ -269,7 +269,7 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:pufferfish | 220 | Starfish | – | ![ball:pufferfish](../item-images/ball%253Apufferfish.png) |
 | ball:disco | 220 | Starfish | – | ![ball:disco](../item-images/ball%253Adisco.png) |
 | ball:eight | 110 | Shell | – | ![ball:eight](../item-images/ball%253Aeight.png) |
-| ball:present | 110 | Shell | winter | ![ball:present](../item-images/ball%253Apresent.png) |
+| ball:present | 110 | Shell | christmas | ![ball:present](../item-images/ball%253Apresent.png) |
 | ball:pizza | 110 | Shell | – | ![ball:pizza](../item-images/ball%253Apizza.png) |
 | ball:eyeball | 220 | Starfish | – | ![ball:eyeball](../item-images/ball%253Aeyeball.png) |
 | ball:moon | 110 | Shell | – | ![ball:moon](../item-images/ball%253Amoon.png) |

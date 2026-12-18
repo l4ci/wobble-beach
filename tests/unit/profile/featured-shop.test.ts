@@ -24,7 +24,7 @@ describe('featuredShop', () => {
   it('in season: the newest release stays permanent items only; the seasonal offer is in seasonalShop', () => {
     const f = featuredShop(winter);
     expect(f.newest?.items.some(i => 'season' in i && i.season)).toBe(false);
-    expect(seasonalShop(winter).map(i => i.id)).toEqual(expect.arrayContaining(['santahat', 'ball:present', 'color:Schneemann']));
+    expect(seasonalShop(winter).map(i => i.id)).toEqual(expect.arrayContaining(['icingoutfit', 'ball:snowball', 'color:Schneemann']));
   });
 });
 
