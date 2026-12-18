@@ -14,15 +14,16 @@ button.rp-main:is(:active,.pressed){background:rgba(29,35,64,.06)}
 button.rp-main:disabled{cursor:default;opacity:.6}
 .rp-looks{display:flex}
 /* base.css fixes every canvas over the screen (the court): a look is a static picture here. */
-.rp-look{position:static;display:block;width:30px;height:30px;touch-action:auto}
-.rp-look + .rp-look{margin-left:-6px}
+.rp-look{position:static;display:block;width:26px;height:26px;touch-action:auto}
+.rp-look + .rp-look{margin-left:-5px}
 .rp-mid{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .rp-title{font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .rp-vs{font-weight:400;color:var(--text-hint)}
 .rp-name .flag-icon{display:inline-block;width:1.2em;vertical-align:-.15em}
 .rp-won{display:inline-block;width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
 .rp-won svg{display:block;width:100%;height:100%}
-.rp-sub{display:block;font-size:12px;line-height:1.25;color:var(--text-hint)}
+.rp-sub{display:block;font-size:12px;line-height:1.25;color:var(--text-hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-old{white-space:normal}
 .rp-mode .mode-icon{width:1.1em;height:1.1em;margin-right:3px;vertical-align:-.2em}
 .rp-old{color:var(--danger-text);font-weight:700}
 .rp-end{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
@@ -31,10 +32,12 @@ button.rp-main:disabled{cursor:default;opacity:.6}
 .rp-res{font-size:11px;font-weight:700;line-height:1.1;white-space:nowrap}
 .rp-w .rp-res{color:#157a4b}
 .rp-l .rp-res{color:var(--danger-text)}
-.rp-act{display:flex;align-items:center;gap:6px;padding:0 8px 0 2px}
-.rp-ib{min-width:36px;min-height:36px;padding:0}
+.rp-act{display:flex;align-items:center;gap:2px;padding:0 4px 0 0}
+/* Share and Delete are quiet icon buttons: the row is the loud action. */
+.rp-ib{min-width:36px;min-height:36px;padding:0;border-color:transparent;background:none;box-shadow:none;color:var(--ink)}
+.rp-ib.replay-delete{color:var(--danger-text)}
 .rp-ico{display:block;width:18px;height:18px}
-#replays-list .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+#replays-list .btn.danger:not(.rp-ib){background:linear-gradient(#d34330,#c9331f);color:#fff}
 #replays-list .btn:disabled{opacity:.45;cursor:default}
 /* The confirm buttons keep their words and take the row's width; the row's other actions step aside. */
 .rp-row:has(.replay-delete[hidden]) > .rp-main{display:none}

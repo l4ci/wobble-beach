@@ -47,8 +47,8 @@ test('replay row confirmation hides browsing actions and restores them on cancel
   await expect(idle).toHaveClass(/\bbtn\b/);
   await expect(idle).toHaveAccessibleName('Löschen'); await expect(share).toHaveAccessibleName('Teilen');
   await expect(play).toHaveClass(/\brp-main\b/);
-  await expect(idle).toHaveCSS('background-image', 'linear-gradient(rgb(211, 67, 48), rgb(201, 51, 31))');
-  await expect(idle).toHaveCSS('color', 'rgb(255, 255, 255)');
+  // The idle Delete is a quiet icon button in the danger colour; the final button is the red one.
+  await expect(idle).toHaveCSS('color', 'rgb(168, 38, 21)');
   await assertLayout();
   await activate('#rp-del-0');
   await expect(play).toBeHidden(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
@@ -120,14 +120,16 @@ test('persisted replays open through the dock and survive reload with Back and E
     await expect(rows.nth(0).locator('.rp-score')).toHaveText('15:8');
     await expect(rows.nth(0).locator('.rp-res')).toHaveText('Sieg');
     await expect(rows.nth(0).locator('time')).toHaveAttribute('datetime', new Date(newest.createdAt).toISOString());
-    await expect(page.locator('.rp-day').nth(0)).toContainText('04.11.2026');
+    // The fixture's checksum is 0, so both replays count as old versions: one group, each row with its date.
+    await expect(page.locator('.rp-day')).toHaveText(['Alte Versionen']);
+    await expect(rows.nth(0).locator('time')).toContainText('04.11.2026');
     await expect(rows.nth(1)).toContainText('Old Player');
     await expect(rows.nth(1)).toContainText('Old Winner');
     await expect(rows.nth(1)).toContainText('2 Spieler');
     await expect(rows.nth(1).locator('.rp-score')).toHaveText('10:15');
     await expect(rows.nth(1).locator('.rp-res')).toHaveCount(0);
     await expect(rows.nth(1).locator('.rp-won')).toHaveCount(1);
-    await expect(page.locator('.rp-day').nth(1)).toContainText('01.11.2026');
+    await expect(rows.nth(1).locator('time')).toContainText('01.11.2026');
     await expect(page.locator('#replays-keeps')).toHaveText('Dieses Gerät behält die neuesten 5 Replays.');
     await expect(rows.nth(1).locator('time')).toHaveAttribute('datetime', new Date(oldest.createdAt).toISOString());
     await expect(page.locator('#m-replays-back')).toBeInViewport({ ratio: 1 });

@@ -10,6 +10,7 @@
 @import './components/profile-card.css';
 @import './components/modal-popup.css';
 @import './components/pad-claim.css';
+@import './components/empty-state.css';
 @import './screens/main-menu.css';
 @import './screens/mode-select.css';
 @import './screens/match-setup.css';

@@ -95,7 +95,8 @@ function sideName(doc: ReplayDoc, side: 0 | 1, mark: boolean): string {
  */
 function replayRow(doc: ReplayDoc, i: number, unplayable: boolean, canOpen: boolean, canShare: boolean): string {
   const result = replayResult(doc), winner = replayWinner(doc), score = replayScore(doc);
-  const time = new Date(doc.createdAt).toLocaleTimeString(getLang(), { timeStyle: 'short' });
+  // A replay under a day heading shows its time; one under "Old versions" has no day above it, so it shows its date too.
+  const time = new Date(doc.createdAt).toLocaleString(getLang(), unplayable ? { dateStyle: 'medium', timeStyle: 'short' } : { timeStyle: 'short' });
   const title = doc.rules.mode === 'bot'
     ? `<span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${sideName(doc, 1, false)}`
     : `${sideName(doc, 0, winner === 0)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${sideName(doc, 1, winner === 1)}`;
