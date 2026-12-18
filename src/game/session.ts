@@ -6,6 +6,7 @@ import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { levelFor, shownEconomy } from '../profile/economy';
+import { pointPlayed } from '../profile/settle';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
 import { checksumMatch } from '../sim/checksum';
@@ -282,8 +283,9 @@ function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDe
  */
 export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boolean {
   const s = app.session, from = s.pausedFrom;
-  if (s.attract || s.match.phase !== 'paused' || from === null || !isMatchRunning(from)) return false;
-  if (s.mode !== 'bot' && s.mode !== '2p' && s.mode !== 'tournament') return false;
+  if (!givesUpHere(app)) return false;
+  if (!pointPlayed(s.match)) return false;   // before the first point nothing counts: the host leaves instead (`giveUpLeaves`)
+  if (from === null) return false;
   const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
   s.giveUp = { giver: by };
@@ -299,6 +301,19 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;
 }
+
+export { pointPlayed };
+/** A paused, running local match of a mode that can give up (#2410): spectators, online, the attract match and a result have none. */
+function givesUpHere(app: AppState): boolean {
+  const s = app.session, from = s.pausedFrom;
+  if (s.attract || s.match.phase !== 'paused' || from === null || !isMatchRunning(from)) return false;
+  return s.mode === 'bot' || s.mode === '2p' || s.mode === 'tournament';
+}
+/**
+ * A give-up in a match without a played point is no give-up (maintainer decision on #2410): no game, no loss, no reward, no log
+ * uploaded. The host takes the leave path of today (`toMainMenu`) instead.
+ */
+export const giveUpLeaves = (app: AppState): boolean => givesUpHere(app) && !pointPlayed(app.session.match);
 
 /** Recording is optional: a failed replay must never interrupt the match or its awards. */
 function replayFailed(session: Session, error: unknown): void {

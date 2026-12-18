@@ -1,8 +1,9 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { gameOver, giveUp, pauseGame, resumeGame, toMainMenu } from '../../../src/game/session';
+import { gameOver, giveUp, giveUpLeaves, pauseGame, pointPlayed, resumeGame, toMainMenu } from '../../../src/game/session';
 import { checksumMatch } from '../../../src/sim/checksum';
+import { IDLE } from '../../../src/sim/input-frame';
 import { seededRng } from '../../../src/sim/rng';
 import type { GameMode } from '../../../src/config/rules';
 import type { Phase } from '../../../src/sim/types';
@@ -50,6 +51,54 @@ describe('giveUp: the ticket log (#2410)', () => {
     const twice = setup('bot');
     giveUp(twice.app, twice.deps, 0); giveUp(twice.app, twice.deps, 0);
     expect(twice.deps.ticketEnded).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Maintainer decision on #2410: a give-up before the first played point counts nothing; it is the leave of today.
+describe('giveUp before the first point (#2410)', () => {
+  const at = (mode: GameMode, score: [number, number], sets: [number, number] = [0, 0], setScores: [number, number][] = [], phase: Phase = 'play') => {
+    const r = setup(mode, phase);
+    r.app.session.match.score = score; r.app.session.match.sets = sets; r.app.session.match.setScores = setScores;
+    return r;
+  };
+  it.each(['bot', '2p'] as const)('refuses a %s give-up at 0:0 in set 1: nothing settles, no board, no upload, the match stays paused', mode => {
+    const { app, deps } = at(mode, [0, 0]);
+    app.session.ticketLog!.frames.push([IDLE, IDLE]);
+    expect(giveUp(app, deps, mode === 'bot' ? 0 : null)).toBe(false);
+    expect(app.session.match.phase).toBe('paused');
+    expect(app.session.giveUp).toBeNull();
+    expect(deps.recordGiveUp).not.toHaveBeenCalled();
+    expect(deps.saveStreak).not.toHaveBeenCalled();
+    expect(deps.ticketEnded).not.toHaveBeenCalled();
+    expect(deps.closeMenu).not.toHaveBeenCalled();
+  });
+  it('refuses a tournament give-up at 0:0 and records nothing on the bracket', () => {
+    const { app, deps } = at('tournament', [0, 0]);
+    expect(giveUp(app, deps, 1)).toBe(false);
+    expect(deps.tourRecord).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['one point in set 1', [1, 0], [0, 0], []],
+    ['one point for the other side', [0, 1], [0, 0], []],
+    ['a finished set and 0:0 in the next', [0, 0], [1, 0], [[15, 11]]],
+    ['a set break (the finished set is the score)', [15, 11], [1, 0], [[15, 11]]],
+  ] as const)('gives up with %s', (_label, score, sets, setScores) => {
+    const { app, deps } = at('bot', [score[0], score[1]], [sets[0], sets[1]], setScores.map(p => [p[0], p[1]] as [number, number]));
+    expect(giveUp(app, deps, 0)).toBe(true);
+    expect(deps.recordGiveUp).toHaveBeenCalledOnce();
+  });
+  it('pointPlayed reads the score, the sets and the finished sets', () => {
+    expect(pointPlayed({ score: [0, 0], sets: [0, 0], setScores: [] })).toBe(false);
+    expect(pointPlayed({ score: [0, 1], sets: [0, 0], setScores: [] })).toBe(true);
+    expect(pointPlayed({ score: [0, 0], sets: [0, 1], setScores: [[11, 15]] })).toBe(true);
+  });
+  it('giveUpLeaves is true for a paused local match without a point, and for nothing else', () => {
+    expect(giveUpLeaves(at('bot', [0, 0]).app)).toBe(true);
+    expect(giveUpLeaves(at('tournament', [0, 0]).app)).toBe(true);
+    expect(giveUpLeaves(at('bot', [1, 0]).app)).toBe(false);
+    const spectator = at('bots', [0, 0]); expect(giveUpLeaves(spectator.app)).toBe(false);
+    const running = setup('bot'); resumeGame(running.app, running.deps); running.app.session.match.score = [0, 0];
+    expect(giveUpLeaves(running.app)).toBe(false);
   });
 });
 

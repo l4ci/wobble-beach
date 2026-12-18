@@ -28,7 +28,7 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
-      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
+      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true,
     } },
   });
   const screen = mountPause(root as unknown as HTMLElement, ctx);
@@ -103,6 +103,24 @@ it.each(['2p', 'bot', 'tournament', 'online'] as const)('%s uses semantic resume
 });
 
 // #2410: Give up ends a local match as a result; a tournament first asks which of its two players gives up.
+// Maintainer decision on #2410: before the first played point nothing counts, so Give up is today's leave: the main menu.
+describe('give up before the first point', () => {
+  const noPoint = (f: ReturnType<typeof fixture>) => { (f.ctx.query.matchOverview as { pointPlayed: boolean }).pointPlayed = false; };
+  it.each(['bot', '2p', 'tournament'] as const)('%s: leaves to the main menu, gives up nothing, asks no question', mode => {
+    const f = fixture(mode); noPoint(f);
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.toMainMenu).toHaveBeenCalledOnce();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+    expect(f.nodes.get('p-who')!.hidden).not.toBe(false);
+  });
+  it('one played point gives up again', () => {
+    const f = fixture('bot');
+    f.nodes.get('p-main')!.click();
+    expect(f.actions.giveUp).toHaveBeenCalledOnce();
+    expect(f.actions.toMainMenu).not.toHaveBeenCalled();
+  });
+});
+
 describe('give up', () => {
   it.each(['bot', '2p'] as const)('%s: one press gives up, with no seat named', mode => {
     const f = fixture(mode);

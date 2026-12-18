@@ -65,6 +65,8 @@ export interface MatchOverview {
   readonly custom: boolean;
   /** Effective custom rules, null while the standard rules apply. */
   readonly customRules: CustomRules | null;
+  /** Whether a point was played: before the first one Give up leaves to the menu and counts nothing (#2410). */
+  readonly pointPlayed: boolean;
 }
 /** How the match ended (#2410): `givenUp` with the side that gave up (null: two players on one device); `winner` null when nobody won. */
 export interface MatchEnding {

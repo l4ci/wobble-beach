@@ -56,8 +56,6 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   expect(await sky(page)).toEqual(menuNoon);
   await page.keyboard.press('Escape');
   await page.click('#p-main');
-  await page.evaluate(() => window.__tick(2));
-  await page.click('#go-exit');
   await page.evaluate(() => window.__tick(60));
   expect(await sky(page), 'the home keeps its zoomed noon while Purist is active').toEqual(homeNoon);
   await page.click('#m-playbig');
@@ -72,8 +70,6 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   expect(await sky(page), 'disabling must reveal the still-pinned night').toEqual(regularNight);
   await page.click('#m-settings-back');
   await page.click('#p-main');
-  await page.evaluate(() => window.__tick(2));
-  await page.click('#go-exit');
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');

@@ -61,7 +61,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await page.click('#p-resume'); await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page.locator('#menu')).toBeHidden();   // the pause card must not keep the closed menu on screen (#1204)
-  await page.keyboard.press('Escape'); await page.click('#p-main'); await page.evaluate(() => window.__tick(2)); await page.click('#go-exit');
+  await page.keyboard.press('Escape'); await page.click('#p-main');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 

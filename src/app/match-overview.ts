@@ -1,7 +1,7 @@
 import { effectiveBotLevel } from '../game/weekly-event';
 import type { AppState, Session } from '../game/state';
 import { atSetBreak } from '../profile/settle';
-import { customRulesOn, effCustom, effSets, isBot, nameOf, speedFactor } from '../game/session';
+import { customRulesOn, effCustom, effSets, isBot, nameOf, pointPlayed, speedFactor } from '../game/session';
 import type { MatchOverview, MatchParticipant, MatchScore } from '../ui/context';
 
 /** Uses the same identities and effective rules as the running simulation/HUD. */
@@ -11,7 +11,7 @@ export function matchOverview(app: AppState): MatchOverview {
     name: nameOf(app, i), color: s.match.blobs[i].color,
     difficulty: isBot(app, i) ? effectiveBotLevel(s) : null,
   });
-  return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customRulesOn(app), customRules: effCustom(app) };
+  return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customRulesOn(app), customRules: effCustom(app), pointPlayed: pointPlayed(s.match) };
 }
 
 /**
