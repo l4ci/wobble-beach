@@ -1,6 +1,8 @@
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
+import { ruleInputs } from '../../../src/game/match-rules';
+import { CUSTOM_DEFAULT, customOn } from '../../../src/config/rules';
 import { gameOver, onMatchRestarted, pauseGame, startAttract, startOrRestart, stopAttract, toMainMenu } from '../../../src/game/session';
 import { matchLiveness } from '../../../src/game/match-liveness';
 import { collectSettings } from '../../../src/game/settings-store';
@@ -36,6 +38,14 @@ describe('attract match behind onboarding', () => {
     expect(s.replayRecorder).toBeNull();
     expect(generateBot).toHaveBeenCalledTimes(2);
     expect(s.botIdentities.every(b => b !== null)).toBe(true);
+  });
+
+  it('plays by the standard rules even when the saved settings have Custom on', () => {
+    const { app, deps } = fixture();
+    app.session.custom = { ...CUSTOM_DEFAULT, on: true, points: 3, gravity: 0.7 };
+    startAttract(app, deps);
+    expect(customOn(ruleInputs(app.session))).toBe(false);
+    expect(app.session.custom.on).toBe(true);
   });
 
   it('restarts with new bots and still records nothing', () => {

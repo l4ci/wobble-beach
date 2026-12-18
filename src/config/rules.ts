@@ -39,7 +39,7 @@ export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode:
 /** Bot level of an online match: only bots read it, so any fixed value keeps both sides' `MatchConfig` equal. */
 export const ONLINE_LEVEL = 1;
 
-export function customOn(r: RuleInputs): boolean { return (r.mode === '2p' || r.mode === 'online' || r.mode === 'bot' || r.mode === 'tournament') && r.custom.on; }
+export function customOn(r: RuleInputs): boolean { return (r.mode === '2p' || r.mode === 'online' || r.mode === 'bot' || r.mode === 'bots' || r.mode === 'tournament') && r.custom.on; }
 export function speedFactor(r: RuleInputs): number { return customOn(r) ? r.custom.speed : (r.turbo ? 1.25 : 1); }
 /** Points to win a set; derived from `turbo`, never stored. */
 export function targetScore(turbo: boolean): number { return turbo ? 10 : 15; }
