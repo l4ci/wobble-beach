@@ -5,7 +5,7 @@ import type { MatchOverview, MatchScore } from '../../../src/ui/context';
 // #1204 T6: the result board names the winner in its ribbon and shows the set score, both visible (no longer canvas only).
 const overview: MatchOverview = {
   participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null }, { name: 'Tom', color: '#2f8cff', difficulty: null }],
-  maxSets: 3, speedFactor: 1, custom: false, customRules: null,
+  maxSets: 3, speedFactor: 1, custom: false, customRules: null, pointPlayed: true,
 };
 const PLAYED = { givenUp: false, giver: null } as const;
 const won21: MatchScore = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { ...PLAYED, winner: 0 } };

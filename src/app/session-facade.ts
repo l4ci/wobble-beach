@@ -11,7 +11,7 @@ import { startGate } from './start-gate';
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
 
-export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament' | 'giveUp'>;
+export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament' | 'giveUp' | 'giveUpLeaves'>;
 
 /**
  * The one way the host changes the session (new game, pause, match start, tournament plan). Every change tells
@@ -185,6 +185,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     /** Gives up the paused local match (#2410): ends it with the score now and settles it once; a second call does nothing. */
     giveUp(giver?: Side): void {
       endWait();
+      // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
+      if (game.giveUpLeaves(app)) { toMainMenu(); return; }
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },

@@ -27,7 +27,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   } });
   const actions = { newRound: vi.fn(), exitToMenu: vi.fn(), showTournament: vi.fn() };
   const ctx: GameOverPorts = { actions, query: { phase, features: { progression: false } as never,
-    matchOverview: { participants: [{ name: 'Lena', color: '#f70', difficulty: null }, { name: 'Tom', color: '#28f', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null },
+    matchOverview: { participants: [{ name: 'Lena', color: '#f70', difficulty: null }, { name: 'Tom', color: '#28f', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null, pointPlayed: true },
     matchScore: { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { givenUp: false, giver: null, winner: 0 } } },
     session: { mode, lastAwards: [null, null] } };
   const screen = mountGameOver(ctx);

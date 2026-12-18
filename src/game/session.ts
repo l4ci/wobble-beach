@@ -16,7 +16,7 @@ import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Device, Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import { hasIntent } from '../sim/input-intent';
-import type { InputFrame, MatchStats, Side } from '../sim/types';
+import type { InputFrame, MatchState, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
 import type { SimEvent } from '../sim/events';
@@ -280,8 +280,9 @@ function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDe
  */
 export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boolean {
   const s = app.session, from = s.pausedFrom;
-  if (s.attract || s.match.phase !== 'paused' || from === null || !isMatchRunning(from)) return false;
-  if (s.mode !== 'bot' && s.mode !== '2p' && s.mode !== 'tournament') return false;
+  if (!givesUpHere(app)) return false;
+  if (!pointPlayed(s.match)) return false;   // before the first point nothing counts: the host leaves instead (`giveUpLeaves`)
+  if (from === null) return false;
   const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
   s.giveUp = { giver: by };
@@ -295,6 +296,20 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;
 }
+
+/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up counts nothing (#2410). */
+export const pointPlayed = (m: Pick<MatchState, 'score' | 'sets' | 'setScores'>): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
+/** A paused, running local match of a mode that can give up (#2410): spectators, online, the attract match and a result have none. */
+function givesUpHere(app: AppState): boolean {
+  const s = app.session, from = s.pausedFrom;
+  if (s.attract || s.match.phase !== 'paused' || from === null || !isMatchRunning(from)) return false;
+  return s.mode === 'bot' || s.mode === '2p' || s.mode === 'tournament';
+}
+/**
+ * A give-up in a match without a played point is no give-up (maintainer decision on #2410): no game, no loss, no reward, no log
+ * uploaded. The host takes the leave path of today (`toMainMenu`) instead.
+ */
+export const giveUpLeaves = (app: AppState): boolean => givesUpHere(app) && !pointPlayed(app.session.match);
 
 /** Recording is optional: a failed replay must never interrupt the match or its awards. */
 function replayFailed(session: Session, error: unknown): void {

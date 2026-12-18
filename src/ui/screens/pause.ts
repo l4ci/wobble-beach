@@ -102,7 +102,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
     const { mode } = ctx.session;
     // Online, giving up tells the other side (`leave`) before the link goes.
     if (mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); return; }
-    if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode)) { ctx.actions.toMainMenu(); return; }
+    if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
     if (mode === 'tournament') ask(true, 'who'); else ctx.actions.giveUp();
   });
   for (const seat of [0, 1] as const) $(`p-who-${seat}`).addEventListener('click', () => { ask(false); ctx.actions.giveUp(seat); });

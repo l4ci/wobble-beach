@@ -558,8 +558,7 @@ test.describe('online duel in the app', () => {
         await expect.poll(() => checksumAt(p, 299), { timeout: 20_000 }).not.toBeNull();
       }
       expect(await checksumAt(a.page, 299)).toBe(await checksumAt(b.page, 299));
-      // The first PLAY of each app started a match that was left through Give up (#2410): one counted loss, nothing else.
-      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before.map(r => ({ ...r, games: r.games + 1, losses: r.losses + 1 })));
+      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
   }
@@ -782,9 +781,9 @@ test.describe('online duel in the app', () => {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-        await expect(p.locator('#online-end .award').first()).toBeVisible();   // the first match's given-up board (#gameover) keeps its own cards
+        await expect(p.locator('.award').first()).toBeVisible();
         // The award shows when the game is settled; the stats reach localStorage a moment later (they are saved under a Web Lock).
-        await expect.poll(async () => (await storedResult(p)).games).toBe(round + 1);   // + the first match, left through Give up (#2410)
+        await expect.poll(async () => (await storedResult(p)).games).toBe(round);
         const paid = await storedResult(p);
         expect(paid.xp).toBeGreaterThan(0);
         const world = await p.evaluate(() => window.__wbDebug!.online.world());
@@ -794,7 +793,7 @@ test.describe('online duel in the app', () => {
         expect(await storedResult(p)).toEqual(paid);
       }
       const [host, guest] = await Promise.all([storedResult(a.page), storedResult(b.page)]);
-      expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round + 2]);   // + the two first matches, each a counted loss through Give up (#2410)
+      expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round]);
       if (round === 1) {
         await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
         // The session phase flips to 'playing' at once, the end overlay only on the next frame: wait for it to go, or round 2 reads round 1's.
@@ -1362,7 +1361,6 @@ test.describe('online duel in the app', () => {
       await a.page.keyboard.press('Escape');
       await shown(a.page, '#m-pause');
       await a.page.click('#p-main');
-      await a.page.click('#go-exit');
       await shown(a.page, '#m-step1');
       await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
       await quick(b.page);

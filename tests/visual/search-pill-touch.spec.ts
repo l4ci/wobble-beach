@@ -42,7 +42,6 @@ test('search pill: a tap on Cancel ends the search on the home screen @mobile', 
   await page.locator('#menubtn').tap();
   await expect(page.locator('#m-pause')).toBeVisible();
   await page.locator('#p-main').tap();
-  await page.locator('#go-exit').tap();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#online-quick-bar')).toBeVisible();
   await page.locator('#oq-cancel').tap();
