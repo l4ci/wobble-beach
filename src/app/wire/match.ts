@@ -176,7 +176,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
     recordGiveUp: (giver, ms) => { recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); },
-    tourRecord: (winIdx, ms) => { tourRecord(winIdx, ms); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
+    tourRecord: (winIdx, ms, givenUp) => { tourRecord(winIdx, ms, givenUp); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,
     showInputAssignments: createShowInputAssignments({

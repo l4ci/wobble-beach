@@ -708,7 +708,6 @@ export const itScreens = {
   'screens.go.givenUp': 'Resa',
   'screens.go.endedEarly': 'Partita terminata in anticipo',
   'screens.go.gaveUp': '{name} si è arreso',
-  'screens.go.giveUpNothing': 'Nessun punto giocato: nessuna ricompensa',
   'screens.go.setResults': 'Set · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} oro',

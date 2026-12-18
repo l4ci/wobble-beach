@@ -709,7 +709,6 @@ export const daScreens = {
   'screens.go.givenUp': 'Givet op',
   'screens.go.endedEarly': 'Kampen blev afsluttet tidligt',
   'screens.go.gaveUp': '{name} gav op',
-  'screens.go.giveUpNothing': 'Intet point spillet: ingen belønning',
   'screens.go.setResults': "Sæt · {list}",
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "+{n} guld",

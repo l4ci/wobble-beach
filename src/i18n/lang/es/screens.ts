@@ -709,7 +709,6 @@ export const esScreens = {
   'screens.go.givenUp': 'Te has rendido',
   'screens.go.endedEarly': 'Partido terminado antes de tiempo',
   'screens.go.gaveUp': '{name} se ha rendido',
-  'screens.go.giveUpNothing': 'Ningún punto jugado: sin recompensa',
   'screens.go.setResults': 'Sets · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} de oro',

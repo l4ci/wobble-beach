@@ -725,7 +725,6 @@ export const plScreens = {
   'screens.go.givenUp': 'Mecz poddany',
   'screens.go.endedEarly': 'Mecz zakończony wcześniej',
   'screens.go.gaveUp': 'Mecz poddany przez: {name}',
-  'screens.go.giveUpNothing': 'Nie rozegrano punktu: brak nagrody',
   'screens.go.setResults': "Sety · {list}",
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "Złoto: +{n}",

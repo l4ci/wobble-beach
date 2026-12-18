@@ -1595,13 +1595,6 @@ describe('recordGiveUp', () => {
     expect(S.stats[mine.id].xp).toBeGreaterThanOrEqual(50);
     expect(settleQuestGiveUp).toHaveBeenCalledOnce();
   });
-  it('a give-up before the first point pays nothing but is still a loss', () => {
-    const mine = player(); midMatch('bot');
-    S.match.score = [0, 0]; S.match.sets = [0, 0]; S.match.setScores = [];
-    recordGiveUp(0, ST);
-    expect(S.lastAwards[0]).toMatchObject({ xp: 0, gold: 0 });
-    expect(S.stats[mine.id]).toMatchObject({ games: 1, losses: 1 });
-  });
   it('an unpaid bot match counts nothing and credits no quest', () => {
     const mine = player(); midMatch('bot');
     recordGiveUp(0, stats, true);
@@ -1613,7 +1606,7 @@ describe('recordGiveUp', () => {
     recordGiveUp(null, stats);
     expect(S.stats[mine.id]).toMatchObject({ games: 0, wins: 0, losses: 0 });
   });
-  it('a tournament pays the staying seat the win reward and the giver the partial one, with no statistics', () => {
+  it('a tournament pays the staying seat and the giver the reward for their own points played, no win reward, with no statistics', () => {
     const mine = player(); midMatch('tournament'); S.setsMode = 3;
     tour.format = 'single';
     tour.players.splice(0, tour.players.length,
@@ -1622,7 +1615,8 @@ describe('recordGiveUp', () => {
     startRun(tour, seededRng(3));
     const m = nextMatch(tour)!.m, side = (m.a === 0 ? 0 : 1) as 0 | 1;
     recordGiveUp(side === 0 ? 1 : 0, stats);   // the other seat gives up: this profile wins
-    expect(S.lastAwards[side]).toMatchObject({ xp: 130, gold: 36 });
+    // Set 1 finished 15:11, the open set at 6:9: seat 0 played 21 points and seat 1 26, each at the plain rates.
+    expect(S.lastAwards[side]).toMatchObject(side === 0 ? { xp: 50, gold: 26 } : { xp: 44, gold: 20 });
     expect(S.stats[mine.id]).toMatchObject({ games: 0, wins: 0, losses: 0 });
   });
 });

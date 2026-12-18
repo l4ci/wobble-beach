@@ -357,7 +357,6 @@ const gameOverButtons: LibraryCase = {
     { state: 'given-up-tournament', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }), act: setGameOver({ mode: 'tournament', score: givenUp(1) }) },
     { state: 'given-up-tournament', selector: '#gameover .go-note:not([hidden])', text: key('screens.go.gaveUp', { name: 'Bo' }) },
     { state: 'given-up-tournament', selector: '#gameover .board-foot > #go-plan.primary', absent: '#go-new' },
-    { state: 'given-up-nothing', selector: '#gameover .go-note:not([hidden])', text: key('screens.go.giveUpNothing'), act: setGameOver({ mode: 'bot', score: givenUp(0, [[0, 0]]) }) },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
     { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
     { state: 'keyboard-open', selector: '#go-new', focused: true, act: () => openGameOver(true) },

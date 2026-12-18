@@ -724,7 +724,6 @@ export const deScreens = {
   'screens.go.givenUp': 'Aufgegeben',
   'screens.go.endedEarly': 'Match vorzeitig beendet',
   'screens.go.gaveUp': '{name} hat aufgegeben',
-  'screens.go.giveUpNothing': 'Kein Punkt gespielt: keine Belohnung',
   'screens.go.setResults': 'Sätze · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} Gold',

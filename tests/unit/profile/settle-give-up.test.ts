@@ -41,10 +41,10 @@ describe('settleGame giveup', () => {
     expect(award).toMatchObject({ xp: 50, gold: 26 });
     expect(st).toMatchObject({ games: 0, wins: 0, losses: 0, rewardStreak: 2 });
   });
-  it('the tournament winner is paid the win reward and no statistics change', () => {
+  it('the tournament stayer is paid the reward for the points played and no statistics change', () => {
     const st = newProfileStats();
-    const { award } = settleGame(st, giveUp({ giver: 1, counted: false, base: WIN, result: result({ mode: 'tournament', winner: 0 }) }), hour);
-    expect(award).toMatchObject({ xp: 130, gold: 36 });
+    const { award } = settleGame(st, giveUp({ giver: 1, counted: false, base: PARTIAL, result: result({ mode: 'tournament', winner: 0 }) }), hour);
+    expect(award).toMatchObject({ xp: 50, gold: 26 });
     expect(st).toMatchObject({ games: 0, wins: 0, losses: 0 });
   });
   it('an unpaid bot match counts nothing', () => {
