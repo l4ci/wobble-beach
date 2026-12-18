@@ -18,7 +18,7 @@ export const order = 11.5;
 export const caseDecls = [
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
-  kase('wardrobe-seasonal', 'winter-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
+  kase('wardrobe-seasonal', 'christmas-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
   kase('wardrobe-season-overlap', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
@@ -36,6 +36,8 @@ export const caseDecls = [
   kase('wardrobe-rarity-unlocked', 'all-unlocked'),
   kase('wardrobe-rarity-locked', 'panel-closed', 'owned-visible', 'some-locked', 'level-requirement'),
   kase('wardrobe-rarity-enabled', 'locked-enabled', 'locked-grid'),
+  kase('wardrobe-title-row-few', 'title-row-gold-few', 'title-row-filter-closed', 'title-row-filter-open'),
+  kase('wardrobe-title-row-many', 'title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
   kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-768x1024', 'size-1280x800'),
@@ -72,7 +74,6 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/item-foot-model.ts', 'state:FootAction.equip', 'footer primary action', ['footer-owned'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.equipped', 'footer primary action', ['footer-equipped'], ['wardrobe-footer-states']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.blocked', 'footer primary action', ['footer-too-expensive'], ['wardrobe-footer-states']),
-  at('src/ui/cosmetic-tiles.ts', 'control:input', 'rarity switches', ['all-unlocked', 'some-locked', 'locked-enabled'], ['wardrobe-rarity-unlocked', 'wardrobe-rarity-locked', 'wardrobe-rarity-enabled']),
   at('src/ui/components/help-tip.ts', 'control:create:button@mountFilterPanel', 'rarity filter trigger', ['panel-closed', 'some-locked'], ['wardrobe-rarity-locked']),
   at('src/ui/cosmetic-tiles.ts', 'control:button.inv-sw', 'variant swatch (wardrobe bar)', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
   // The scanner numbers same-class buttons in source order: bare = item tile (incl. the Random tiles), @2 = the none tile.

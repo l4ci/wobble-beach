@@ -587,11 +587,11 @@ it('no New release opens the first active season, then Sets when none are active
 });
 
 it('rechecks the calendar at Buy even without a countdown ticker (#2296)', () => {
-  let seasons: ('winter')[] = ['winter'];
+  let seasons: ('christmas')[] = ['christmas'];
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
   });
-  m.screen.show({ tab: 'seasonal:winter' });
+  m.screen.show({ tab: 'seasonal:christmas' });
   m.tap('santahat');
   seasons = [];
   m.buy();
@@ -699,7 +699,7 @@ it.each([true, false])('set card speaks the full-price comparison only for posit
 it('an unowned seasonal set offers its price and Buy during its season (#2296 relay2)', () => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
-    query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'] }, sets: { list: [santa], buySet: vi.fn(), equipSet() {} },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['christmas'] }, sets: { list: [santa], buySet: vi.fn(), equipSet() {} },
   });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).toContain('data-buy-set="santa"');
@@ -724,7 +724,7 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
   const setOf = (id: string) => COSMETIC_SETS.find(s => s.id === id)!;
   const chef = setOf('chef'), santa = setOf('santa');
   const chefParts = ['chefhat', 'apron'];
-  const mountSets = (inventory: string[], sets: typeof COSMETIC_SETS, seasons: ('winter')[] = []) => mount({ color: 'Orange', inventory: ['bumps', ...inventory] }, null, { mode: 'live', gold: 10000 }, {
+  const mountSets = (inventory: string[], sets: typeof COSMETIC_SETS, seasons: ('christmas' | 'winter')[] = []) => mount({ color: 'Orange', inventory: ['bumps', ...inventory] }, null, { mode: 'live', gold: 10000 }, {
     sets: { list: [...sets], buySet: vi.fn(() => true), equipSet: vi.fn() }, query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
   });
 
@@ -736,8 +736,8 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
     expect(m.preview).toHaveBeenLastCalledWith(chefParts);
   });
   it('does the same for a partly owned set and in the season tab', () => {
-    const m = mountSets(['santahat'], [santa], ['winter']);
-    m.screen.show({ tab: 'seasonal:winter' });
+    const m = mountSets(['santahat'], [santa], ['christmas']);
+    m.screen.show({ tab: 'seasonal:christmas' });
     m.tapSet('santa');
     expect(m.preview).toHaveBeenLastCalledWith(['santahat', 'santabeard', 'santaoutfit']);
   });
@@ -759,8 +759,8 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
     expect(m.clearPreview).toHaveBeenCalledTimes(2);
   });
   it('a single item after a set ends the set trial and previews only the item', () => {
-    const m = mountSets([], [santa], ['winter']);
-    m.screen.show({ tab: 'seasonal:winter' });
+    const m = mountSets([], [santa], ['christmas']);
+    m.screen.show({ tab: 'seasonal:christmas' });
     m.tapSet('santa');
     m.tap('santahat');
     expect(m.preview).toHaveBeenLastCalledWith(['santahat']);

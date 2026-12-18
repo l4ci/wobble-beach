@@ -162,7 +162,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toContainText('Umkleide');   // the menu is still hidden behind onboarding, so the name is read below
   await expect(inventory).toHaveAttribute('aria-describedby', 'm-inv1-reason');
-  await expect(page.locator('#m-inv1-reason')).toHaveText('Inventar: erst ein Profil anlegen');
+  await expect(page.locator('#m-inv1-reason')).toHaveText('Umkleide: erst ein Profil anlegen');
   await expect(inventory).toHaveCSS('opacity', '0.5');
   await onboard(page, 'Icons');
   await shown(page, '#m-step1');
@@ -341,17 +341,17 @@ test.describe('language switch reaches hidden screens', () => {
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     await press('#menubtn');
     await shown(page, '#m-pause');
-    await expect(page.locator('#p-main')).toHaveText('Spiel beenden');
+    await expect(page.locator('#p-main')).toHaveText('Match beenden');
     await page.click('#p-settings');
     await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
-    await expect(page.locator('#p-main')).toHaveText('End game');
+    await expect(page.locator('#p-main')).toHaveText('End match');
     await press('#p-resume');
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     await press('#menubtn');
     await shown(page, '#m-pause');
-    await expect(page.locator('#p-main')).toHaveText('End game');
+    await expect(page.locator('#p-main')).toHaveText('End match');
     await press('#p-main');
     await shown(page, '#m-step1');
     expect(errors).toEqual([]);

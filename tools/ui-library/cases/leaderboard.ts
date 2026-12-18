@@ -63,6 +63,7 @@ const VIS = '#lb-visrow:not([hidden]) #lb-vis[role=group][aria-labelledby="l-lb-
 const ready = (me: LeaderboardMe) => set('ready', reply(me, withMe(me)));
 const expectations: StateExpectation[] = [
   { state: 'off', selector: '#lb-body .lb-status', text: key('screens.leaderboard.signin'), absent: '#lb-visrow:not([hidden])', act: set('off', null) },
+  { state: 'off', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
   { state: 'off', selector: '#lb-body', absent: '#lb-rulesrow:not([hidden])' },
   { state: 'off', selector: '#lb-body', absent: '#lb-scopes:not([hidden])' },
   // Loading and error keep the tab row and the list area of the board (#2313).
@@ -72,6 +73,7 @@ const expectations: StateExpectation[] = [
   { state: 'error', selector: `${TABS} #lb-scope-global[aria-selected="true"]`, text: key('screens.leaderboard.scopeGlobal') },
   { state: 'error', selector: '#lb-retry', text: key('screens.leaderboard.retry') },
   { state: 'empty', selector: '#lb-body .lb-status', text: key('screens.leaderboard.empty'), absent: '.lb-row', act: set('ready', reply({ state: 'unrated' }, [])) },
+  { state: 'empty', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
   { state: 'empty', selector: '#lb-body .lb-me', text: key('screens.leaderboard.meUnrated') },
   { state: 'ready', selector: '.lb-list .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '.lb-gap', act: ready(mine(2)) },
   { state: 'ready', selector: '.lb-row:nth-child(4) .lb-prov[title]', text: '?' },

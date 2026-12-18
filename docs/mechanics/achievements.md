@@ -29,7 +29,7 @@ The list groups achievements by gold to claim, progress toward another tier, com
 |  |  | 2 | 100 | Sledgehammer |
 |  |  | 3 | 500 | Jackhammer |
 |  |  | 4 | 2000 | Thor |
-| Smashes in one game | no | 1 | 5 | Hot Day |
+| Smashes in one match | no | 1 | 5 | Hot Day |
 |  |  | 2 | 10 | Thunderstorm |
 |  |  | 3 | 20 | Volcano |
 | Longest rally | no | 1 | 10 | Endurance |
@@ -94,7 +94,7 @@ The list groups achievements by gold to claim, progress toward another tier, com
 | Knocked on the post five times | yes | 1 | 5 | Knock, Knock |
 | Tapped the rolling-out ball | yes | 1 | 1 | Still Rolling |
 | Played between midnight and 5 a.m. | yes | 1 | 1 | Night Owl |
-| Lost a game to zero | yes | 1 | 1 | Character Building |
+| Lost a match to zero | yes | 1 | 1 | Character Building |
 | Read the credits | yes | 1 | 1 | Credits Watcher |
 | Changed the language | yes | 1 | 1 | Sand Polyglot |
 | Play time | no | 1 | 1 h 0 min | One Hour of Sand |

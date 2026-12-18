@@ -11,7 +11,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Concept | German | English | Notes |
 | --- | --- | --- | --- |
 | Game name | Wobble Beach | Wobble Beach | Never translated. |
-| Start button on the main menu | SPIELEN | PLAY | Verb, upper case. |
+| Start button on the main menu | SPIELEN | PLAY | Verb, upper case. The same word starts every match; see "One word per concept". |
 | Single player mode | Singleplayer | Single player | |
 | Local multiplayer mode | Lokaler Multiplayer | Local multiplayer | Two players on one device. |
 | Two players on one device | 2 Spieler | 2 Players | Sub text: "On one device". |
@@ -32,7 +32,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | XP | XP | XP | Experience points. |
 | Level | Level | Level | Player level; short form "Lv" / "LV". |
 | Wardrobe | Umkleide | Wardrobe | Where cosmetics are bought and put on the figure. |
-| Inventory | Inventar | Inventory | Owned items. |
+| Inventory | Umkleide | Wardrobe | Not a separate term: the owned-items screen is the Wardrobe. "Inventory" and "Inventar" no longer appear in the UI. |
 | Cosmetic | Kosmetik | Cosmetic | An item that changes looks only. |
 | Achievements | Erfolge | Achievements | Badges with tiers. |
 | Replays | Replays | Replays | Saved matches to watch again. |
@@ -42,7 +42,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Credits | Credits | Credits | |
 | News | News | News | Posts stay German and English. |
 | Purist mode | Puristen-Modus | Purist mode | Classic look, no meta game. |
-| Match | Match / Spiel | Match / game | German uses both. English: "match" for one game between two sides, "game" in counts ("{n} games"). Check the context of each string. |
+| Match | Match | Match | One contest between two sides. Full rule in "One word per concept" below. |
 | Set | Satz | Set | Volleyball set (part of a best-of match), not a settings "set". |
 | Best of 3 / Best of 5 | Best of 3 / Best of 5 | Best of 3 / Best of 5 | Keep the numerals. |
 | Point | Punkt | Point | Score unit. |
@@ -58,10 +58,28 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Ball size modes | Normal · Riesig · Mini | Normal · Huge · Mini | |
 | House rules | Eigene Regeln | Custom rules | Player-made rule set. |
 | Reaction | Reaktion | Reaction | Emoji sent in an online match. |
-| Account | Konto | Account | Optional sign-in that syncs a profile. |
+| Account | Konto | Account | Optional sign-in that syncs a profile. Say "sign in", never "log in". |
 | Code from the email | Code aus der Mail | Code from the mail | 6 digits, sent by email, valid in this browser only. |
 
-Terms of the German column are taken from `src/i18n/lang/de/`. Where this table gives two German words, both occur in the source; check the string's context file before you pick one.
+Terms of the German column are taken from `src/i18n/lang/de/`.
+
+## One word per concept
+
+Decided in #2308 (2026-12-17). Each row has one term per language. Use it on every screen, in every button, toast and help text. Buttons are upper case where they are today. Where a language needs a different grammatical form (case, plural), the stem stays the same.
+
+| Concept | en | de | da | es | fr | it | pl | tr | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Start a match | PLAY | SPIELEN | SPIL | JUGAR | JOUER | GIOCA | GRAJ | OYNA | One word on every button that starts a match: home menu, last setup button, tournament overview, online bar. "KICK OFF!" and "START GAME" are gone. "START TOURNAMENT" starts a tournament, not a match, and stays. |
+| Resume a paused match | RESUME | WEITER | FORTSÆT | CONTINUAR | REPRENDRE | RIPRENDI | WZNÓW | DEVAM | Same word on setup (from pause) and in the pause menu. |
+| First-run invitation | Play now | Jetzt spielen | Spil nu | Jugar ahora | Jouer maintenant | Gioca ora | Zagraj teraz | Hemen oyna | Two words are intended. "Play now" on the first screen opens the name form and starts no match, so it is not PLAY. The name form button ("Let's go" / "Los geht's" / "Af sted" / "¡Vamos!" / "C’est parti" / "Si parte" / "Zaczynamy" / "Hadi başlayalım") confirms the name. The in-match serve shout (HUD) is a third thing and stays. |
+| Sign in (verb) | Sign in | Anmelden | Log ind | Iniciar sesión | Se connecter | Accedi | Zaloguj się | Giriş yap | English never says "log in" or "login" as a verb. |
+| Sign-in (noun) | sign-in | Anmeldung, Anmeldelink | login | acceso | connexion | accesso | logowanie | giriş | English noun is "sign-in" (for example "sign-in link"). The other languages keep the noun their file already used; it belongs to the same word family as the verb. |
+| One match | match | Match | kamp | partido | match | partita | mecz | maç | One contest between two sides, from start to the end screen. Also tournament rounds ("Third-place match") and the pause menu ("End match"). German says "Match", not "Spiel", for one contest. |
+| Matches as a count | games | Spiele | kampe | partidos | matchs | partite | mecze | maç | English and German use "games" / "Spiele" only in counts such as "{n} games" (stats, achievements, tournament table). Every other language uses its match word for the count. |
+| The software | game | Spiel | spil | juego | jeu | gioco | gra | oyun | "game" also means the product: "Reload the game", "game version". That is a different concept from one match and keeps the word. German "Spielstand" (save) and "Spielfeld" (court) stay. |
+| Computer opponent | bot | Bot | bot | bot | bot | bot | bot | bot | Never "computer" in player-facing text. |
+| Ranked match | Ranked match | Ranked-Match | rangeret kamp | partido Ranked | match Ranked | partita Ranked | mecz rankingowy | dereceli maç | "duel" and its translations are gone. Sentences that name the contest use this term. The short mode name "Ranked" stays on the Online tile (no room for a second word, see online-tiles.spec.ts), on two more tight buttons (sign in for Ranked, Ranked again) and in the search status line. Danish "duel" still means a rally (see Danish). |
+| Wardrobe | Wardrobe | Umkleide | Garderobe | Vestuario | Vestiaire | Guardaroba | Szatnia | Gardırop | The tile, its tooltip, its lock text and the screen title all say Wardrobe. |
 
 ## Tone
 

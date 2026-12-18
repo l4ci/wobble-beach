@@ -57,10 +57,10 @@ export const enMenu = {
   'menu.news.prev': 'Older',
   'menu.news.next': 'Newer',
   'menu.main.settings': 'Settings',
-  'menu.main.inventory': 'Inventory',
+  'menu.main.inventory': 'Wardrobe',
   'menu.main.wardrobe': 'Wardrobe',
-  'menu.main.inventoryLockedTitle': 'Inventory: create a profile first',
-  'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
+  'menu.main.inventoryLockedTitle': 'Wardrobe: create a profile first',
+  'menu.main.inventoryLockedToast': 'Wardrobe: create a profile first.',
   'menu.main.replays': 'Replays',
   'menu.main.achievements': 'Achievements',
   "menu.main.friends": "Friends",
@@ -68,7 +68,7 @@ export const enMenu = {
   "menu.main.friendsOnline": "{n} {n|friend online|friends online}",
 
   // mode select
-  'menu.mode.title': 'Pick your game',
+  'menu.mode.title': 'Pick your match',
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': 'Two on one device',
   'menu.mode.online': 'Online',
@@ -90,7 +90,7 @@ export const enMenu = {
   'menu.online.retry': 'Try again',
 
   // match setup
-  'menu.setup.game': 'Game',
+  'menu.setup.game': 'Match',
   'menu.setup.rules': 'Rules',
   'menu.setup.resetRules': 'Reset to defaults',
   'menu.setup.sets': 'Sets',
@@ -104,7 +104,7 @@ export const enMenu = {
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Players',
   'menu.setup.colors': 'Colors',
-  'menu.setup.kickoff': 'KICK OFF!',
+  'menu.setup.kickoff': 'PLAY',
   'menu.setup.resume': 'RESUME',
   'menu.setup.header': 'MATCH SETUP',
   'menu.setup.headerPause': 'MATCH SETUP · PAUSED',
@@ -140,7 +140,7 @@ export const enMenu = {
   'menu.tsetup.format': 'Format',
   'menu.tsetup.single': 'Single Elimination',
   'menu.tsetup.double': 'Double Elimination',
-  'menu.tsetup.colorsRandom': 'More players than colors – everyone gets a random color each game',
+  'menu.tsetup.colorsRandom': 'More players than colors – everyone gets a random color each match',
   'menu.tsetup.addPlayer': '+ Player',
   'menu.tsetup.minPlayers': 'AT LEAST 3 PLAYERS',
   'menu.tsetup.start': 'START TOURNAMENT',
@@ -150,7 +150,7 @@ export const enMenu = {
 
   // tournament overview
   'menu.tour.abort': 'Cancel',
-  'menu.tour.startGame': 'START GAME',
+  'menu.tour.startGame': 'PLAY',
   'menu.tour.thirdHead': '3rd place',
   'menu.tour.grandFinal': 'Grand Final',
   'menu.tour.deciderHead': 'Decider',
@@ -158,7 +158,7 @@ export const enMenu = {
   'menu.tour.losersBracket': 'Losers bracket · second chance',
   'menu.tour.done': 'Tournament over',
   'menu.tour.doneSub': '{n} players · {games} {games|game|games}',
-  'menu.tour.nowSub': '{label} · Game {n}',
+  'menu.tour.nowSub': '{label} · Match {n}',
   'menu.tour.stats': 'Stats',
   'menu.tour.col.player': 'Player',
   'menu.tour.col.games': 'Games',
@@ -173,7 +173,7 @@ export const enMenu = {
   'menu.tour.bracket': 'Bracket',
   'menu.tour.abortAsk': 'Really cancel the tournament? The progress will be lost.',
   'menu.tour.abortGo': 'End tournament',
-  'menu.tour.last': 'Last game: <b>{winner}</b> wins {score} – <b>{loser}</b> {fate}.',
+  'menu.tour.last': 'Last match: <b>{winner}</b> wins {score} – <b>{loser}</b> {fate}.',
   'menu.tour.fate.out': 'is out',
   'menu.tour.fate.losers': 'drops to the losers bracket',
   'menu.tour.fate.fourth': 'finishes fourth',
@@ -181,7 +181,7 @@ export const enMenu = {
   'menu.tour.inputSide': 'Input · {side}',
   'menu.tour.left': 'left',
   'menu.tour.right': 'right',
-  'menu.tour.next': 'Next game · {label}',
+  'menu.tour.next': 'Next match · {label}',
 
   // pause
   'menu.pause.title': 'PAUSED',
@@ -189,7 +189,7 @@ export const enMenu = {
   'menu.pause.settings': 'Settings',
   'menu.pause.stats': 'Stats & achievements',
   'menu.pause.giveUp': 'Give up',
-  'menu.pause.endGame': 'End game',
+  'menu.pause.endGame': 'End match',
   'menu.pause.leave': 'Leave',
 
   // in-game control hints
@@ -236,7 +236,7 @@ export const enMenu = {
   "menu.setup.tab.basic": "Basic",
   "menu.setup.tab.environment": "Environment",
   "menu.setup.tab.special": "Special",
-  "menu.setup.help.speed": "Changes the speed of the whole game.",
+  "menu.setup.help.speed": "Changes the speed of the whole match.",
   "menu.setup.help.sets": "Play one set, or a best-of-three or best-of-five match.",
   "menu.setup.help.points": "The score needed to win a set. Golden point ignores this target.",
   "menu.setup.help.deuce": "Require a two-point lead to win the set, or let a one-point lead suffice. Golden point ignores this setting.",

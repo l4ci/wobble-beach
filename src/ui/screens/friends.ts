@@ -6,6 +6,7 @@ import type { AccountUi } from '../contracts/account';
 import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
+import { emptyState } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
 import { headToHeadText } from '../components/profile-card';
 import { friendRefusalText } from '../components/friend-action';
@@ -82,7 +83,9 @@ export function friendsTabs(view: FriendsView): TabSpec[] {
 export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
   // Signed out (#2542): what friends give and the one way in. The screen shows it only once the session read has answered.
-  if (view.status === 'off') return `<div class="fr-pitch">${status('screens.friends.signin')}<button class="btn primary" id="fr-signin" type="button">${esc(t('screens.friends.signinAction'))}</button></div>`;
+  if (view.status === 'off') return emptyState({ icon: 'achievement:people', text: t('screens.friends.signin'), textClass: 'fr-status', live: true, className: 'fr-pitch',
+    action: `<button class="btn primary" id="fr-signin" type="button">${esc(t('screens.friends.signinAction'))}</button>` });
+  const empty = (icon: 'achievement:people' | 'mark:person', key: TextKey) => emptyState({ icon, text: t(key), textClass: 'fr-status', live: true });
   const head = view.status === 'loading' && !view.reply ? status('screens.friends.loading')
     : view.status === 'error' ? status('screens.friends.error') + `<button class="btn" id="fr-retry" type="button">${esc(t('screens.friends.retry'))}</button>`
     : '';
@@ -92,7 +95,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
   const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
   const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
   if (tab === 'friends') {
-    if (reply.friends.length === 0) return head + status('screens.friends.empty');
+    if (reply.friends.length === 0) return head + empty('achievement:people', 'screens.friends.empty');
     // Grouped by state (#2327), each group by name as the reply sorts it; an empty group is left out.
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
@@ -100,7 +103,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
       : (challenges ? actButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId), ' primary') : '')
         + actButton('remove', p.publicId, 'screens.friends.remove', busy(p.publicId)), state)))).join('');
   }
-  if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + status('screens.friends.requestsEmpty');
+  if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mark:person', 'screens.friends.requestsEmpty');
   return head
     + section('screens.friends.incoming', reply.incoming.map(r => friendRow(r.player,
       actButton('accept', r.player.publicId, 'screens.friends.accept', busy(r.player.publicId), ' primary') + actButton('decline', r.player.publicId, 'screens.friends.decline', busy(r.player.publicId)))))
