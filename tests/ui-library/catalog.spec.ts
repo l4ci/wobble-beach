@@ -652,7 +652,7 @@ test('monocle contact sheet shows every eye family in both directions', async ({
 for (const lang of ['de', 'en']) test(`wardrobe seasonal offer is isolated from ordinary categories (${lang})`, async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-seasonal', { query: `&view=whole&locale=${lang}&verify=off` });
   await expect(frame.locator('#inv-grid > .inv-countdown')).toBeVisible();
-  for (const id of ['santahat', 'ball:present', 'Schneemann']) await expect(frame.locator(`#inv-grid .inv-main[data-part="${id}"]`)).toBeEnabled();
+  for (const id of ['santahat', 'ball:present', 'treestar']) await expect(frame.locator(`#inv-grid .inv-main[data-part="${id}"]`)).toBeEnabled();
   await frame.locator('#inv-cats [data-chip="ball"]').click();
   await expect(frame.locator('#inv-grid .inv-main[data-part="ball:present"]')).toHaveCount(0);
 });
