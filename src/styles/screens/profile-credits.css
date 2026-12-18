@@ -80,7 +80,7 @@
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-chip-row:calc(var(--ctl-h) + 19px);--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:calc(34px + var(--inv-row)) var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-chip-row:0px;--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:calc(34px + var(--inv-row)) var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
@@ -88,6 +88,10 @@
   }
   /* Short portrait screens (#1556): the sheet takes 60 % so one full row of items fits; the figure keeps the rest. */
   @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:calc(60% + var(--inv-row) + var(--inv-chip-row));height:calc(60% + var(--inv-row) + var(--inv-chip-row))}}
+  /* The second chip row (#2608) takes its height from the item grid. From 884px of height the sheet grows by that row, so the figure keeps main's size:
+     the figure scale follows the sheet's top edge (0.00586 per px) up to the width cap (0.004126 x width); a 414px phone reaches the cap at 883px
+     (390px at 848px, 360px at 803px). Below, the sheet keeps its old height and the grid is one chip row shorter. */
+  @media (orientation:portrait) and (min-height:884px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-chip-row:calc(var(--ctl-h) + 19px)}}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
   /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
