@@ -9,6 +9,7 @@ import type { BoardContinent } from '@wobble/shared/protocol';
 import { countryName } from '../../data/countries';
 import type { ScreenRouter } from '../router';
 import { closeButton } from '../components/close-button';
+import { emptyState } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
 import { visibilityChoice } from '../components/visibility-choice';
 import { mountHelpTip } from '../components/help-tip';
@@ -16,7 +17,7 @@ import { toast } from '../components/toast';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { t } from '../../i18n';
+import { t, type TextKey } from '../../i18n';
 import { LEADERBOARD_DEF } from './defs';
 
 const HTML = `<div id="m-leaderboard" class="cv" hidden>
@@ -79,15 +80,16 @@ export function leaderboardScopeTabs(reply: LeaderboardReply | null): TabSpec[] 
  */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const status = (text: string) => `<p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>`;
+  const empty = (key: TextKey) => emptyState({ icon: 'achievement:trophy', text: t(key), textClass: 'lb-status', live: true });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
-  if (view.status === 'off') return status(t('screens.leaderboard.signin'));
+  if (view.status === 'off') return empty('screens.leaderboard.signin');
   const head = view.status === 'loading' ? status(t('screens.leaderboard.loading'))
     : view.status === 'error' ? status(t('screens.leaderboard.error')) + `<button class="btn" id="lb-retry" type="button">${esc(t('screens.leaderboard.retry'))}</button>`
     : '';
   if (!view.reply) return head;
   // The selected board; Global when the reply does not carry it (#1699 AC-10).
   const reply = { ...view.reply, ...view.reply.regional.find(b => b.scope === scope) };
-  if (reply.top.length === 0) return head + status(t('screens.leaderboard.empty')) + leaderboardMe(reply.me, reply.activeDays);
+  if (reply.top.length === 0) return head + empty('screens.leaderboard.empty') + leaderboardMe(reply.me, reply.activeDays);
   const outside = reply.me.state === 'listed' && !reply.top.some(r => r.you)
     ? `<li class="lb-gap" aria-hidden="true">⋯</li>${leaderboardRow({ ...reply.me.row, you: true })}` : '';
   return head + `<ol class="lb-list" aria-label="${esc(t('screens.title.leaderboard'))}">${reply.top.map(leaderboardRow).join('')}${outside}</ol>` + leaderboardMe(reply.me, reply.activeDays);
