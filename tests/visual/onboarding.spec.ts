@@ -268,7 +268,7 @@ test('start explains the game, translates the brand and carries language into th
   await expect(page.locator('#ob-lang')).toHaveValue('en');
   await expect(page.locator('#ob-explanation')).toContainText('Beach volleyball');
   await expect(page.locator('#ob-new')).toHaveText('Play now');
-  await expect(page.locator('#ob-login')).toHaveText('Already have an account - login');
+  await expect(page.locator('#ob-login')).toHaveText('Have an account - sign in');
   await expect(tagline).toHaveText('only for experienced LAN gamers');
   await expect(page.locator('#ob-lang')).toHaveAccessibleName('Language');
   await expect(page.locator('label[for="ob-lang"]')).toHaveCount(0);

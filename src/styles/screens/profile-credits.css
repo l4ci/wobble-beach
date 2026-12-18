@@ -80,14 +80,14 @@
      The safe-area insets come through the --safe-area-* tokens (env() in base.css), so the UI library can show a device inset.
      --inv-top: the room above the sheet; while the search pill shows it takes the shared --panel-floor (online.css, #1719). */
   #menu:has(#m-inventory:not([hidden])){background:none;justify-content:flex-end;align-items:stretch;padding:var(--safe-area-top) var(--safe-area-right) var(--safe-area-bottom) var(--safe-area-left);pointer-events:none}
-  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:34px var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:32px;--inv-top:max(36px,calc(var(--panel-floor,0px) - var(--safe-area-top)));pointer-events:auto;flex:0 0 43%;width:43%;align-self:flex-end;height:calc(100% - var(--inv-top));max-height:calc(100% - var(--inv-top));box-sizing:border-box;display:flex!important;flex-direction:column;min-height:0;overflow:visible;transform:none;animation:none;border-bottom-width:0;border-radius:var(--radius-card) 0 0 0;background:var(--panel-fill);--inv-pad:var(--space-6);padding:calc(34px + var(--inv-row)) var(--inv-pad) 0;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{right:8px}   /* the panel touches the screen edge: keep the X on screen */
   @media (orientation:portrait){
     #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch}
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;height:52%;width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 calc(52% + var(--inv-row));height:calc(52% + var(--inv-row));width:100%;border-radius:var(--radius-card) var(--radius-card) 0 0;border-bottom-width:0}
   }
   /* Short portrait screens (#1556): the sheet takes 60 % so one full row of items fits; the figure keeps the rest. */
-  @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:60%;height:60%}}
+  @media (orientation:portrait) and (max-height:700px){#menu:has(#m-inventory:not([hidden])) .cardwrap{flex-basis:calc(60% + var(--inv-row));height:calc(60% + var(--inv-row))}}
   @media (max-width:400px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-pad:14px}}
 
   /* The card is a grid: category row and item grid on top, the footer (variants above, actions below) at the bottom.
@@ -199,13 +199,16 @@
   .ov-head .gold-chip{pointer-events:none}
   .rarity-help{position:relative}
   .rarity-help .helppanel{left:auto;right:0;width:220px;max-width:calc(100vw - 32px);text-align:left}
-  /* The wardrobe's header stands above the figure, outside the sheet, on every screen (#1556): the top of the free area,
-     under the safe-area inset. Portrait: the full width above the sheet. Side panel: the area beside the panel (43 %). */
+  /* The wardrobe's title row (#2607): gold at the left, the rarity filter at the right of the ribbon title. The row hangs on the card
+     (the card is its containing block, as for the close X), so nothing stands in the screen corners.
+     Wide card (portrait from 540px, side panel from a 1280px screen): one line, centred on the card's top edge like the ribbon, clear of the X.
+     Narrower card: the ribbon keeps its line; the row wraps to the line under it and the card's top padding grows by that line. */
   /* The gold is part of the wardrobe, not the beach: a tap on it must not count as an outside tap. */
   #m-inventory > .ov-head > .gold-chip{pointer-events:auto}
-  #m-inventory > .ov-head{position:fixed;top:calc(var(--safe-area-top) + 10px);left:calc(var(--safe-area-left) + 12px);right:calc(var(--safe-area-right) + 12px);z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
-  @media (orientation:landscape){
-    #m-inventory > .ov-head{right:calc(var(--safe-area-right) + (100vw - var(--safe-area-left) - var(--safe-area-right)) * .43 + 12px)}
+  #m-inventory > .ov-head{position:absolute;top:28px;left:12px;right:12px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+  @media (orientation:portrait) and (min-width:540px),(orientation:landscape) and (min-width:1280px){
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-row:0px}
+    #m-inventory > .ov-head{top:-16px;right:52px}
   }
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */
@@ -337,11 +340,6 @@
   .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(100dvh - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}
-  .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0;cursor:pointer}
+  .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0}
   .rarity-filter .rarity-help-row small{display:block;font-size:11px;font-weight:400;line-height:1.4}
   .rarity-filter .rarity-help-row small[hidden]{display:none}
-  .rarity-filter input{appearance:none;box-sizing:border-box;width:36px;height:22px;border:2px solid var(--ink);border-radius:20px;background:#d6d3cb;cursor:pointer;position:relative;margin:0}
-  .rarity-filter input:before{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--ink)}
-  .rarity-filter input:checked{background:var(--sun)}
-  .rarity-filter input:checked:before{left:16px}
-  .rarity-filter input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}

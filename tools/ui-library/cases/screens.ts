@@ -482,7 +482,8 @@ const setupCases: LibraryCase[] = [
       // #1815: no personality row; every bot match draws one at random and never shows it.
       { state: 'bot', selector: '#m-step2 #r-diff', absent: '#r-pers, #c-pers, #m-pers-hint' },
     ]),
-  setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
+  setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' },
+      { state: 'custom-on', selector: '#cu-points [role=combobox]', also: '#c-rules', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
      [
       { state: 'input-dropdown', selector: '#m-slots .dd-btn[role=combobox]' },

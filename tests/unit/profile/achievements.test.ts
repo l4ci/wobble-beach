@@ -62,7 +62,7 @@ describe('mutateWithUnlocks', () => {
       country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: [...FREE_ITEMS, ...santa.slice(0, -1)] };
     const st = Object.assign(newProfileStats(), { gold: 100000, goldEarned: 100000 });
     const c = context(st, { owned: () => ownedCounts(p.inventory) });
-    const { unlocks } = mutateWithUnlocks(c, stats => buy(p, stats, santa[santa.length - 1]!, ['winter']));
+    const { unlocks } = mutateWithUnlocks(c, stats => buy(p, stats, santa[santa.length - 1]!, ['christmas']));
     expect(unlocks).toEqual([expect.objectContaining({ id: 'sets', tier: 1, title: def('sets').tiers[0]![1], gold: 20 })]);
     expect(mutateWithUnlocks(c, () => {}).unlocks).toEqual([]);
   });

@@ -319,7 +319,7 @@ test.describe('online duel in the app', () => {
     for (const p of pages) {
       await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
       await advanceBoth(pages, 32, 16);
-      await expect(p.locator('#oe-note')).toContainText(p === a.page ? 'Dein Gegner war zu lange inaktiv. Du gewinnst das Spiel.' : 'Du warst zu lange inaktiv. Anna gewinnt das Spiel.');
+      await expect(p.locator('#oe-note')).toContainText(p === a.page ? 'Dein Gegner war zu lange inaktiv. Du gewinnst das Match.' : 'Du warst zu lange inaktiv. Anna gewinnt das Match.');
       await expect(p.locator('#op-afk')).toBeHidden();
     }
     const after = await Promise.all(pages.map(storedResult));
@@ -343,7 +343,7 @@ test.describe('online duel in the app', () => {
     for (const p of pages) {
       await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
       await advanceBoth(pages, 32, 16);
-      await expect(p.locator('#oe-note')).toContainText(/gewinn(t|st) das Spiel|endet ohne Ergebnis/);
+      await expect(p.locator('#oe-note')).toContainText(/gewinn(t|st) das Match|endet ohne Ergebnis/);
       notes.push((await p.locator('#oe-note').textContent())!);
     }
     // Same verdict from both sides: either one winner (one note says "Du gewinnst") or no result for both.

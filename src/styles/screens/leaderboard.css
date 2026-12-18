@@ -6,7 +6,7 @@
   #m-leaderboard:not([hidden]){display:flex;flex-direction:column}
   #lb-body{flex:1 0 auto}
   /* Scope tabs (#1699): Global, continent, country. Global stands alone before the reply and without a regional board (#2313). */
-  #lb-scopes{margin:0 0 8px}
+  #lb-scopes{margin:0 0 8px;flex-shrink:0}
   #lb-scopes[hidden]{display:none}
   #lb-signin{margin:0 0 8px}
   .lb-status,.lb-me{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}

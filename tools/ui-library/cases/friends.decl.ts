@@ -31,6 +31,10 @@ export const obligations: readonly Obligation[] = [
     const states = state === 'cancelled' ? ['cancelled', 'cancelled-custom'] : state === 'choosing' ? ['rules-standard', 'rules-custom'] : state === 'incoming' ? ['incoming-standard', 'incoming-guarded', 'incoming-crossed-guarded'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
     return at(`${C}friend-challenge.ts`, `registry:CHALLENGE_MESSAGE.${state}`, 'challenge message', states, ['friend-challenge']);
   }),
+  // The shared empty state (#2614): icon, text, optional action; the leaderboard and the invite list use it too (their cases check the icon).
+  at(`${C}empty-state.ts`, 'ui-module', 'empty state', ['signed-out', 'friends-empty', 'requests-empty'], ['friends']),
+  at(`${C}empty-state.ts`, 'state:EmptyStateIconId.achievement:people', 'empty state icon', ['signed-out', 'friends-empty'], ['friends']),
+  at(`${C}empty-state.ts`, 'state:EmptyStateIconId.mark:person', 'empty state icon', ['requests-empty'], ['friends']),
   // The friends list (#2326): tabs Friends and Requests over the shared player rows.
   at(F, 'ui-module', 'screen module', ['friends-list'], ['friends']),
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),

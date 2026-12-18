@@ -62,7 +62,7 @@ async function live(over: { economyLive?: boolean; serverGold?: number; oldBundl
   const p = plain.createProfile(draft);
   const st = S.stats[p.id]!;
   st.gold = 500; Object.assign(st, over.stats ?? {});
-  const r = await economyRig({ economyLive: over.economyLive ?? true, ...(over.startAt === undefined ? {} : { startAt: over.startAt }) });
+  const r = await economyRig({ economyLive: over.economyLive ?? true, startAt: over.startAt ?? Date.UTC(2026, 11, 14, 12) });
   const a: Held = await r.account('shopper', p.id);
   const gold = over.serverGold ?? 100;
   if (gold > 0) {
@@ -164,8 +164,8 @@ describe('buyItem on a live profile', () => {
 
 describe('buySet on a live profile (#1523)', () => {
   const ELF = 'elf', ELF_PARTS = cosmeticSetById(ELF)!.items;
-  /** Elf parts are winter items: the client and the server clock are in season. */
-  const winter = () => { fakeDate(new Date(2026, 11, 10, 12)); };
+  /** Elf parts are Christmas items: the client and the server clock are in season. */
+  const winter = () => { fakeDate(new Date(2026, 11, 14, 12)); };
 
   it('sends one set command, adds the parts after the reply and the refresh, and leaves the stored gold alone', async () => {
     winter();
