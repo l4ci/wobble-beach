@@ -140,6 +140,20 @@ for (const viewport of ['320x568', '390x844', '844x390', '1280x800']) test(`set 
   expect(fit).toEqual({ buyInside: true, captionInside: true, overflow: 0 });
 });
 
+// #2610: a set that is not fully owned puts all its parts on the wobble as one trial (the fixture logs the port call).
+test('selecting a partly owned set tries on every set part, in the Sets tab and in the season tab', async ({ page }) => {
+  const all = '["santahat","santabeard","santaoutfit"]';
+  let frame = await open(page, 'wardrobe-set-bar-some-owned');
+  await expect(page.locator('#events')).toContainText(`profile.preview: ${all}`);
+  await frame.locator('#inv-cats [data-chip="head-top"]').click();
+  await expect(page.locator('#events')).toContainText('profile.clearPreview');
+  frame = await open(page, 'wardrobe-seasonal');
+  await frame.locator('#inv-grid [data-buy-set="santa"]').click();
+  await expect(page.locator('#events')).toContainText(`profile.preview: ${all}`);
+  await frame.locator('#inv-grid [data-part="santahat"]').click();
+  await expect(page.locator('#events')).toContainText('profile.preview: ["santahat"]');
+});
+
 test('variant choices update the card rarity and Cancel restores it', async ({ page }) => {
   const frame = await open(page, 'wardrobe-owned');
   const cap = frame.locator('.inv-tile:has([data-part="cap"])');

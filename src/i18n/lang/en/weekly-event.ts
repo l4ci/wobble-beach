@@ -6,6 +6,8 @@ export const enWeeklyEvent = {
   'event.title': 'Weekly Event',
   'event.name.jupiter': 'Jupiter', 'event.name.moon': 'Moon', 'event.name.mini': 'Mini',
   'event.name.moon-huge': 'Huge ball on the Moon', 'event.name.slow-mini': 'Slow-motion Mini', 'event.name.slow-jupiter': 'Slow-motion Jupiter',
+  'event.name.heat-up': 'Heat-up', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Giants', 'event.name.ants': 'Ants',
+  'event.name.trampoline': 'Trampoline', 'event.name.moon-wall': 'Moon wall', 'event.name.smash-court': 'Smash court', 'event.name.rubber-ball': 'Rubber ball',
   'event.remainingDays': '{days} {days|day|days} and {hours} {hours|hour|hours} left', 'event.remainingHours': '{hours} {hours|hour|hours} and {minutes} {minutes|minute|minutes} left', 'event.remainingMinutes': '{minutes} {minutes|minute|minutes} left',
   'event.bannerDays': '{days} {days|day|days}', 'event.bannerHours': '{hours} h', 'event.bannerMinutes': '{minutes} min',
   'event.gravity': 'Gravity: {value}×', 'event.ball': 'Ball size: {value}×', 'event.speed': 'Speed: {value}×',

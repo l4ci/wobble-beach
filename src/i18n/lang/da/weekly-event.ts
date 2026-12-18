@@ -6,6 +6,8 @@ export const daWeeklyEvent = {
   'event.title': "Ugens event",
   'event.name.jupiter': "Jupiter", 'event.name.moon': "Måne", 'event.name.mini': "Mini",
   'event.name.moon-huge': "Kæmpebold på Månen", 'event.name.slow-mini': "Mini i slowmotion", 'event.name.slow-jupiter': "Jupiter i slowmotion",
+  'event.name.heat-up': 'Opvarmning', 'event.name.blitz': 'Blitz', 'event.name.giants': 'Giganter', 'event.name.ants': 'Myrer',
+  'event.name.trampoline': 'Trampolin', 'event.name.moon-wall': 'Månemur', 'event.name.smash-court': 'Smash-bane', 'event.name.rubber-ball': 'Gummibold',
   'event.remainingDays': "{days} {days|dag|dage} og {hours} {hours|time|timer} tilbage", 'event.remainingHours': "{hours} {hours|time|timer} og {minutes} {minutes|minut|minutter} tilbage", 'event.remainingMinutes': "{minutes} {minutes|minut|minutter} tilbage",
   'event.bannerDays': '{days} {days|dag|dage}', 'event.bannerHours': '{hours} t.', 'event.bannerMinutes': '{minutes} min.',
   'event.gravity': "Tyngdekraft: {value}×", 'event.ball': "Boldstørrelse: {value}×", 'event.speed': "Tempo: {value}×",

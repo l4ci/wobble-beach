@@ -61,9 +61,9 @@ describe('weekly event contract', () => {
     }
   });
 
-  it('uses all presets once per six-week block with no consecutive repeat', () => {
+  it('uses all presets once per six-week block with no consecutive repeat (blocks before the 2026-12-28 switch, #2441)', () => {
     let previous = '';
-    for (let block = -100; block < 100; block++) {
+    for (let block = -100; block < 8; block++) {
       const blockIds = Array.from({ length: 6 }, (_, i) => shared.weeklyEventAt(EPOCH + (block * 6 + i) * WEEK).eventId);
       expect([...blockIds].sort()).toEqual([...ids].sort());
       for (const id of blockIds) {
