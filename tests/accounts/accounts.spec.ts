@@ -1393,12 +1393,14 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     const sibling = await a.newPage();
     await sibling.goto('/');
     await expect(sibling.locator('#m-profile1')).toContainText('Challenge Ada');
+    // Alone these steps take 0.1 s (ticket issued) and 1.3 s (sibling boots, joins presence, reports the
+    // match, the server pushes it to the other tab); the default 5 s is too short once the machine is busy.
     await harness(sibling, h => h.startCareer('sunny'));
-    await expect.poll(() => harness(sibling, h => h.careerReady())).toBe(true);
-    await expect(firstChallenge).toBeDisabled();
-    await expect(second.getByRole('list', { name: 'In a match', exact: true })).toBeVisible();
+    await expect.poll(() => harness(sibling, h => h.careerReady()), { timeout: 15_000 }).toBe(true);
+    await expect(firstChallenge).toBeDisabled({ timeout: 15_000 });
+    await expect(second.getByRole('list', { name: 'In a match', exact: true })).toBeVisible({ timeout: 15_000 });
     await sibling.close();
-    await expect(firstChallenge).toBeEnabled();
+    await expect(firstChallenge).toBeEnabled({ timeout: 15_000 });
     // Hidden status is likewise account-wide, including the tab that did not change it.
     expect(await command(first, '/account/presence/settings', { showStatus: false }, 'PUT')).toBe(204);
     await expect(firstChallenge).toBeDisabled();
