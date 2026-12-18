@@ -19,7 +19,7 @@ const opacities = (area: Locator) => area.evaluate(el => {
 /** Where each shown overlay lies against its area's box: the list is empty when every one sits on its own edge (±1px). */
 const misplaced = (area: Locator) => area.evaluate(el => {
   // Rects are in window pixels, clientWidth and the like in the menu's own lengths: bring them to window pixels (#2584).
-  const a = el.getBoundingClientRect(), z = a.width / (el as HTMLElement).offsetWidth, left = a.left + el.clientLeft * z, top = a.top + el.clientTop * z, right = left + el.clientWidth * z;
+  const a = el.getBoundingClientRect(), menu = el.closest('#menu'), z = menu ? Number.parseFloat(getComputedStyle(menu).zoom) || 1 : 1, left = a.left + el.clientLeft * z, top = a.top + el.clientTop * z, right = left + el.clientWidth * z;
   const foot = (parseFloat(getComputedStyle(el).getPropertyValue('--fade-foot')) || 0) * z, bottom = top + el.clientHeight * z - foot;
   const out: string[] = []; let node = el.nextElementSibling as HTMLElement;
   for (const edge of ['t', 'b', 'l', 'r']) {
@@ -179,14 +179,16 @@ test('overlays that reach the panel corner follow its curve, derived from the pa
   });
   const withTitle = await radii();
   expect(withTitle.inner, 'the panel curve is rounder than nothing').toBeGreaterThan(0);
-  expect([withTitle.bl, withTitle.br]).toEqual([withTitle.inner, withTitle.inner]);
+  // The radius is a computed length in the menu's own lengths; at zoom 1.2 the two reads differ in the 4th decimal (18.66667 vs 18.6667, measured).
+  const sameRadius = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(0.001);
+  sameRadius(withTitle.bl, withTitle.inner); sameRadius(withTitle.br, withTitle.inner);
   expect([withTitle.tl, withTitle.tr], 'under the ribbon the top overlay is square').toEqual([0, 0]);
   // Without a title the body starts at the panel's top edge, so the top overlay curves too.
   await frame.locator('#m-title').evaluate(h => { h.textContent = ''; });
   await scrollTo(body, 'top', 'mid');
   await expectFade(body, 't b', '1 1 0 0');
-  await expect.poll(async () => (await radii()).tl).toBe(withTitle.inner);
-  expect((await radii()).tr).toBe(withTitle.inner);
+  await expect.poll(async () => Math.abs((await radii()).tl - withTitle.inner)).toBeLessThan(0.001);
+  sameRadius((await radii()).tr, withTitle.inner);
 });
 
 test('a scrolling area added after boot is bound', async ({ page }) => {
