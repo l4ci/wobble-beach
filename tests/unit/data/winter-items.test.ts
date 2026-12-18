@@ -9,10 +9,11 @@ import { resolveSkin } from '../../../src/render/skins/registry';
 import { activeSeasons } from '../../../src/data/seasons';
 import { priceOf } from '../../../src/data/rarity';
 
-const wardrobe = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'antlers'];
+const wardrobe = ['antlers', 'icingoutfit', 'icingsmile', 'icingswirl'];
+const christmasWardrobe = ['santahat', 'santabeard', 'santaoutfit', 'elfhat', 'elfoutfit', 'ball:present'];
 describe('winter wardrobe', () => {
-  it('adds six correctly slotted, drawable winter parts at their rarity prices', () => {
-    expect(wardrobe.map(id => itemById(id)?.slot)).toEqual(['head-top', 'mouth', 'body', 'head-top', 'body', 'head-top']);
+  it('adds four correctly slotted, drawable winter parts at their rarity prices', () => {
+    expect(wardrobe.map(id => itemById(id)?.slot)).toEqual(['head-top', 'body', 'mouth', 'head-top']);
     for (const id of wardrobe) {
       expect(itemById(id)).toMatchObject({ price: priceOf(id), season: 'winter' });
       expect(priceOf(id), id).toBeGreaterThan(0);
@@ -27,6 +28,18 @@ describe('winter wardrobe', () => {
       expect(itemInSeason(item, activeSeasons(2026, 7, 14))).toBe(false);
       expect(normInventory([id])).toContain(id);
       expect(normSkinRef({ id: 'plain', parts: [id] }).parts).toContain(id);
+    }
+  });
+});
+describe('christmas wardrobe (#2611)', () => {
+  it('sells Santa, Elf and the present ball only in the Christmas window and keeps them owned after it', () => {
+    for (const id of christmasWardrobe) {
+      const item = cosmeticById(id);
+      expect(item?.season, id).toBe('christmas');
+      expect(itemInSeason(item, activeSeasons(2026, 12, 14)), id).toBe(true);
+      expect(itemInSeason(item, activeSeasons(2026, 12, 27)), id).toBe(false);
+      expect(itemInSeason(item, activeSeasons(2026, 1, 14)), id).toBe(false);
+      expect(normInventory([id])).toContain(id);
     }
   });
 });

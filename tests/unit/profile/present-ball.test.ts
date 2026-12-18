@@ -12,16 +12,16 @@ import { decodeProfiles, encodeProfiles } from '../../../src/storage/profile-cod
 const profile = (): Profile => ({ id: 'p', name: 'Ada', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2,
   country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] });
 
-describe('winter present ball', () => {
-  it('uses the Shell price and winter metadata', () => {
-    expect(ballById('ball:present')).toMatchObject({ kind: 'ball', price: 110, season: 'winter' });
+describe('christmas present ball', () => {
+  it('uses the Shell price and Christmas metadata', () => {
+    expect(ballById('ball:present')).toMatchObject({ kind: 'ball', price: 110, season: 'christmas' });
   });
 
-  it.each(Array.from({ length: 12 }, (_, i) => i + 1))('lists and sells it only in winter (month %i)', month => {
-    const seasons = activeSeasons(2026, month, 1), winter = [12, 1, 2].includes(month);
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))('lists and sells it only at Christmas (month %i)', month => {
+    const seasons = activeSeasons(2026, month, 14), winter = month === 12;
     const p = profile(), stats = { ...newProfileStats(), gold: 110 };
     expect(shopItems(seasons).some(item => item.id === 'ball:present')).toBe(winter);
-    expect(buyStatus(p, stats, 'ball:present', seasons)).toEqual(winter ? { kind: 'buyable' } : { kind: 'season', season: 'winter' });
+    expect(buyStatus(p, stats, 'ball:present', seasons)).toEqual(winter ? { kind: 'buyable' } : { kind: 'season', season: 'christmas' });
     if (winter) {
       buy(p, stats, 'ball:present', seasons);
       expect(stats.gold).toBe(0);
@@ -35,7 +35,7 @@ describe('winter present ball', () => {
 
   it('preserves ownership across reload and allows equipping and Random all year', () => {
     const p = profile();
-    buy(p, { ...newProfileStats(), gold: 110 }, 'ball:present', ['winter']);
+    buy(p, { ...newProfileStats(), gold: 110 }, 'ball:present', ['christmas']);
     p.ball = equipBall(p, 'ball:present');
     const restored = decodeProfiles(encodeProfiles([p]), p.id, () => 'unused').profiles[0]!;
     expect(equippedBall(restored)).toBe('ball:present');
@@ -52,8 +52,8 @@ describe('winter present ball', () => {
     try {
       expect(levelRewards(29, 30, []).items).not.toContain('ball:present');
       expect(milestoneItemsUpTo(30, [])).not.toContain('ball:present');
-      expect(levelRewards(29, 30, ['winter']).items).toContain('ball:present');
-      expect(milestoneItemsUpTo(30, ['winter'])).toContain('ball:present');
+      expect(levelRewards(29, 30, ['christmas']).items).toContain('ball:present');
+      expect(milestoneItemsUpTo(30, ['christmas'])).toContain('ball:present');
     } finally { delete milestones[30]; }
   });
 });

@@ -16,20 +16,20 @@ const versionOf = (items: (sale: CosmeticItem[]) => CosmeticItem[], sets: (all: 
   catalogueVersionOf({ items: items(saleCatalogue()), sets: sets(COSMETIC_SETS), setDiscountPercent: SET_DISCOUNT_PERCENT });
 
 describe('server sale catalogue', () => {
-  it('quotes the four Gingerbread items and their set with the client Christmas rule (#1856)', () => {
+  it('quotes the four Gingerbread items and their set with the client Winter rule (#1856, #2611)', () => {
     const ids = ['icingoutfit', 'icingsmile', 'candyeyes', 'icingswirl'];
     // A client from before Gingerbread sells none of its items and has no Gingerbread set.
     const before = versionOf(sale => sale.filter(i => !ids.includes(i.id) && i.id !== 'color:Lebkuchen'), all => all.filter(s => s.id !== 'gingerbread'));
     expect(before).not.toBe(CATALOGUE_VERSION);
     for (const id of ids) {
-      expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'christmas' });
+      expect(quote(id, CATALOGUE_VERSION), id).toMatchObject({ kind: 'ok', season: 'winter' });
       expect(catalogueItem(id)?.price).toBe(cosmeticById(id)?.price);
       expect(quote(id, before)).toEqual({ kind: 'stale', version: CATALOGUE_VERSION });
     }
-    expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: [...ids, 'color:Lebkuchen'], seasons: ['christmas'] });
-    for (const [at, onSale] of [[Date.UTC(2026, 11, 11, 12), false], [Date.UTC(2026, 11, 13, 12), true],
-      [Date.UTC(2026, 11, 26, 0), true], [Date.UTC(2026, 11, 28, 12), false]] as const) {
-      expect(seasonsAt(at).includes('christmas')).toBe(onSale);
+    expect(quoteSet('gingerbread', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: [...ids, 'color:Lebkuchen'], seasons: ['winter'] });
+    for (const [at, onSale] of [[Date.UTC(2026, 10, 28, 12), false], [Date.UTC(2026, 11, 1, 12), true],
+      [Date.UTC(2026, 11, 28, 12), true], [Date.UTC(2027, 1, 15, 12), true], [Date.UTC(2027, 2, 3, 12), false]] as const) {
+      expect(seasonsAt(at).includes('winter')).toBe(onSale);
     }
   });
 
@@ -170,7 +170,7 @@ it('quotes the sets with a matching colour or ball at the client price and refus
     leprechaun: { add: ['color:Kleeblatt'], price: 640, seasons: ['stPatrick'] },
     easterbunny: { add: ['color:Ostereier', 'ball:easteregg'], price: 744, seasons: ['easter'] },
     halloweenghost: { add: ['ball:pumpkin'], price: 384, seasons: ['halloween'] },
-    gingerbread: { add: ['color:Lebkuchen'], price: 512, seasons: ['christmas'] },
+    gingerbread: { add: ['color:Lebkuchen'], price: 512, seasons: ['winter'] },
     sandcastle: { add: ['color:Sand', 'ball:beach'], price: 272, seasons: [] },
     frog: { add: ['color:Frosch'], price: 480, seasons: [] },
     giraffe: { add: ['color:Giraffe'], price: 424, seasons: [] },
