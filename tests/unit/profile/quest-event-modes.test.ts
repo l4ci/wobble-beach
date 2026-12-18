@@ -125,16 +125,27 @@ describe('a week drawn by an outdated tab with the old schedule\'s mode (#2441)'
     expect(parseQuestState(clone(extra))).toBeNull();
   });
 
-  // #2643: the tolerant read accepted any string as the stale event id. Like every other invalid field it now rejects the save;
-  // the id of any real mode, past or new, is still a stale week that reads and drops.
-  it.each(['', 'nonsense', 'Mini', '__proto__', 'moon-wall '])('rejects the unknown event id %j', id => {
-    const pid = profileAt(NOW), bad = staled(pid);
-    w15(bad)!.params.eventId = id;
-    expect(parseQuestState(clone(bad))).toBeNull();
+  // #2643: an event id this build does not know can come from a newer build (a mode added later) that an older tab, a cached
+  // build or a rolled-back server reads. It is a stale week, not a broken save: the week is dropped and redrawn, nothing else is lost.
+  it.each(['nonsense', 'Mini', '__proto__', 'moon-wall ', 'a-mode-of-a-later-build'])('repairs the unknown event id %j like a stale week', id => {
+    const pid = profileAt(NOW), saved = staled(pid);
+    w15(saved)!.params.eventId = id;
+    const read = parseQuestState(clone(saved))!;
+    expect(read).not.toBeNull();
+    expect(read.weekly).toEqual({ ...saved.weekly, quests: [] });
+    expect(read.daily).toEqual(saved.daily);
+    expect([read.zone, read.settlementSequence]).toEqual([saved.zone, saved.settlementSequence]);
+    // A claimed quest in that week is never discarded: the week reads as it is.
     const claimed = staled(pid), q = w15(claimed)!;
     Object.assign(q, { progress: q.target, receipt: `quest:${q.id}` });
     q.params.eventId = id;
-    expect(parseQuestState(clone(claimed))).toBeNull();
+    expect(parseQuestState(clone(claimed))).toEqual(claimed);
+  });
+
+  it.each([[''], [5], [null], [['mini']], ['x'.repeat(257)]])('still rejects the malformed event id %j', id => {
+    const bad = staled(profileAt(NOW));
+    (w15(bad)!.params as Record<string, unknown>).eventId = id;
+    expect(parseQuestState(clone(bad))).toBeNull();
   });
 
   it.each(EVENT_PRESETS_V3.map(p => p.eventId).filter(id => id !== canonical))('reads the real mode %s as a stale week, not a broken save', id => {

@@ -1,12 +1,10 @@
-import { CUSTOM_KEYS, EVENT_PRESETS_V3, eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
+import { CUSTOM_KEYS, eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
 import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, customQuestModifier, eventFitsWeek, questDefinition, questTier, WEEKLY_SLOTS } from '../profile/quest-catalogue';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
-/** Every mode a week has ever been scheduled with; a stale W15 may name any of them (#2441), nothing else. */
-const EVENT_IDS: ReadonlySet<string> = new Set(EVENT_PRESETS_V3.map(e => e.eventId));
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 256;
 function date(v: unknown): number | null {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
@@ -20,8 +18,9 @@ function params(q: Record<string, unknown>, key: string, anyEvent: boolean): boo
   const one = (key: string) => Object.keys(p).length === 1 && text(p[key]);
   // W15 (#1586): exactly the scheduled event of one UTC week that can overlap this local week.
   if (id === 'W15') {
-    return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && typeof p.eventId === 'string'
-      && (anyEvent ? eventForWeek(p.eventWeek) !== null && EVENT_IDS.has(p.eventId) : eventForWeek(p.eventWeek)?.eventId === p.eventId) && eventFitsWeek(p.eventWeek, key);
+    return Object.keys(p).length === 2 && typeof p.eventWeek === 'string' && text(p.eventId)
+      // `anyEvent` (the stale read) takes any well-formed id: a mode a newer build added is unknown here, and that week is repaired, not rejected.
+      && (anyEvent ? eventForWeek(p.eventWeek) !== null : eventForWeek(p.eventWeek)?.eventId === p.eventId) && eventFitsWeek(p.eventWeek, key);
   }
   if (id === 'D04') return Object.keys(p).length === 1 && integer(p.botLevel) && p.botLevel <= 2;
   if (id === 'D05') return one('color');
