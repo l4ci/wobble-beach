@@ -13,7 +13,7 @@ import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
-import { insertScreen, type ScreenHandle } from './types';
+import { insertScreen, type PreparedScreenHandle } from './types';
 
 const HTML = boardHtml({
   id: 'm-pause', titleKey: 'menu.pause.title', size: 'narrow',
@@ -79,7 +79,7 @@ export interface PausePorts {
 }
 
 /** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
-export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
+export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   // A tournament asks which of its two players gives up (#2410); the question closes with the pause.
@@ -94,7 +94,8 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   $('p-quests').addEventListener('click', () => { ctx.actions.showQuests('pause', $('p-quests')); });
   $('p-resume').addEventListener('click', resume);
   // The X is the registered back button (Escape and pad B click it, #1204); like every back button it owns its action.
-  $('p-close').addEventListener('click', resume);
+  // While the question is open it steps back to the list, as Back does; otherwise it resumes the match.
+  $('p-close').addEventListener('click', () => { if (asking) ask(false, 'main'); else resume(); });
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
@@ -108,6 +109,8 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   $('p-who-back').addEventListener('click', () => { ask(false, 'main'); });
   return {
     el, def: PAUSE_DEF,
+    // Every opening of the pause starts on the list: a resume that did not use the pause buttons (`startMatch`) leaves the question open.
+    prepare() { ask(false); },
     render() {
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;

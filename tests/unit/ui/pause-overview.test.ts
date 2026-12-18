@@ -136,6 +136,29 @@ describe('give up', () => {
     expect(f.actions.giveUp).not.toHaveBeenCalled();
     expect(f.nodes.get('p-main')!.focus).toHaveBeenCalled();
   });
+  it('tournament: Escape and pad B (a click on the X) step back to the list and do not resume the match', () => {
+    const f = fixture('tournament');
+    f.nodes.get('p-main')!.click();
+    f.nodes.get('p-close')!.click();
+    expect(f.nodes.get('p-who')!.hidden).toBe(true);
+    expect(f.nodes.get('p-list')!.hidden).toBe(false);
+    expect(f.nodes.get('p-main')!.focus).toHaveBeenCalled();
+    expect(f.actions.resumeGame).not.toHaveBeenCalled();
+    expect(f.actions.giveUp).not.toHaveBeenCalled();
+    f.nodes.get('p-close')!.click();   // on the list, the X resumes as before
+    expect(f.actions.resumeGame).toHaveBeenCalledOnce();
+  });
+  it('tournament: a resume that did not use the pause buttons (startMatch) leaves the next pause on the list', () => {
+    const f = fixture('tournament');
+    f.nodes.get('p-main')!.click();
+    expect(f.nodes.get('p-who')!.hidden).toBe(false);
+    // Nothing clicked the pause: the match resumed elsewhere. The next opening enters the screen afresh.
+    f.screen.prepare();
+    f.screen.render();
+    expect(f.nodes.get('p-who')!.hidden).toBe(true);
+    expect(f.nodes.get('p-list')!.hidden).toBe(false);
+    expect(f.nodes.get('p-main')!.hidden).toBe(false);
+  });
   it('tournament: resuming closes the question for the next pause', () => {
     const f = fixture('tournament');
     f.nodes.get('p-main')!.click();
