@@ -2,6 +2,7 @@ import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { gameOver, giveUp, giveUpLeaves, pauseGame, pointPlayed, resumeGame, toMainMenu } from '../../../src/game/session';
+import { checksumMatch } from '../../../src/sim/checksum';
 import { IDLE } from '../../../src/sim/input-frame';
 import { seededRng } from '../../../src/sim/rng';
 import type { GameMode } from '../../../src/config/rules';
@@ -21,6 +22,37 @@ function setup(mode: GameMode = 'bot', phase: Phase = 'play') {
   return { app, deps };
 }
 const stats = (app: AppState) => app.session.match.stats;
+const frame = { left: false, right: false, up: false, down: false } as never;
+
+describe('giveUp: the ticket log (#2410)', () => {
+  it.each(['bot', 'tournament', '2p'] as const)('hands the %s log to the upload with the give-up flag', mode => {
+    const { app, deps } = setup(mode);
+    app.session.ticketLog!.frames.push([frame, frame], [frame, frame]);
+    const seat = mode === 'bot' ? 0 : mode === 'tournament' ? 1 : null;
+    giveUp(app, deps, seat);
+    expect(deps.ticketEnded).toHaveBeenCalledTimes(1);
+    expect(deps.ticketEnded).toHaveBeenCalledWith({ id: 't1', frames: expect.any(Array), checksum: expect.any(Number), giveUp: { seat } });
+    expect(deps.ticketEnded.mock.calls[0]![0].frames).toHaveLength(2);
+  });
+  it('sends the checksum of the state before the pause, which is the state the server re-simulates', () => {
+    const { app, deps } = setup('bot', 'serve');
+    app.session.match.phase = 'serve';
+    const before = checksumMatch(app.session.match) >>> 0;
+    app.session.match.phase = 'paused';
+    expect(checksumMatch(app.session.match) >>> 0).not.toBe(before);
+    giveUp(app, deps, 0);
+    expect(deps.ticketEnded.mock.calls[0]![0].checksum).toBe(before);
+    expect(app.session.match.phase).toBe('over');
+  });
+  it('sends nothing for a match without a ticket, and nothing twice', () => {
+    const none = setup('bot'); none.app.session.ticketLog = null;
+    giveUp(none.app, none.deps, 0);
+    expect(none.deps.ticketEnded).not.toHaveBeenCalled();
+    const twice = setup('bot');
+    giveUp(twice.app, twice.deps, 0); giveUp(twice.app, twice.deps, 0);
+    expect(twice.deps.ticketEnded).toHaveBeenCalledTimes(1);
+  });
+});
 
 // Maintainer decision on #2410: a give-up before the first played point counts nothing; it is the leave of today.
 describe('giveUp before the first point (#2410)', () => {
@@ -89,14 +121,13 @@ describe('giveUp (#2410)', () => {
     expect(app.session.streaks[app.session.level]!.cur).toBe(0);
     expect(deps.saveStreak).toHaveBeenCalledTimes(1);
   });
-  it('plays no win effects, saves no replay and uploads no ticket', () => {
+  it('plays no win effects and saves no replay', () => {
     const { app, deps } = setup();
     giveUp(app, deps, 0);
     expect(deps.burstConfetti).not.toHaveBeenCalled();
     expect(deps.buzz).not.toHaveBeenCalled();
     expect(app.session.hud.zoomFx).toBeNull();
     expect(deps.replay.save).not.toHaveBeenCalled();
-    expect(deps.ticketEnded).not.toHaveBeenCalled();
     expect(app.session.ticketLog).toBeNull();
   });
   it('a second give-up (double click) settles nothing again', () => {

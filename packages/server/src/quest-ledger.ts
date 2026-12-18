@@ -1,7 +1,7 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
+  activateQuests, atSetBreak, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
@@ -108,11 +108,16 @@ export function closeAtOpening(previous: QuestState | null, profileId: string, d
   return closed ? { state: next, closed } : { state: previous, closed };
 }
 
-/** The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for no quest. */
+/**
+ * The client's quest result of a verified ending: a finished log (`one-receipt` included) is a normal end; AFK and departure count for
+ * no quest; a local give-up (#2410) counts its points (the running set read as 0-0 during a set break), sets, touches and smashes.
+ */
 export function questResultOf(result: VerifiedResult): QuestMatchResult {
-  const endKind = result.ending === 'afk' ? 'afk' : result.ending === 'departure' ? 'abandoned' : 'normal';
+  const endKind = result.ending === 'afk' ? 'afk' : result.ending === 'departure' ? 'abandoned' : result.ending === 'giveup' ? 'giveup' : 'normal';
+  const setScores = result.setScores.map(s => [s[0], s[1]] as [number, number]);
+  const open: [number, number] = atSetBreak({ score: result.score, setScores }) ? [0, 0] : [result.score[0], result.score[1]];
   return {
-    endKind, winner: result.winner, setScores: result.setScores.map(s => [s[0], s[1]] as [number, number]),
+    endKind, winner: result.winner, setScores, ...(endKind === 'giveup' ? { open } : {}),
     touches: result.touches ? [result.touches[0], result.touches[1]] : [0, 0], smashes: [result.smashes[0], result.smashes[1]],
   };
 }

@@ -48,6 +48,7 @@ export type { SeasonId } from '../../src/data/seasons';
 export { ACH_TIERS, achTierGold, ownedCounts } from '../../src/data/achievement-tiers';
 // The tournament podium (#1346 T6): the server books the winner's award with the client's own rule.
 export { levelRewards, tournamentAward } from '../../src/profile/economy';
+export { atSetBreak, pointPlayed } from '../../src/profile/settle';
 // The save fence keeps client-granted milestone cosmetics, including hats earned at their original thresholds (#2324).
 export { LEGACY_MILESTONE_LEVELS } from '../../src/data/level-rewards';
 export { milestoneItemsUpTo } from '../../src/profile/economy';

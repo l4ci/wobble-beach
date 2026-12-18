@@ -160,7 +160,13 @@ export interface MatchRankedPassRequest { version: string; profileId?: string; d
 /** A pass the signal socket's `ranked` message redeems once; `expiresAt` in milliseconds. */
 export interface MatchRankedPass { pass: string; expiresAt: number }
 export interface MatchJoinRequest { version: string; profileId?: string; declared: MatchDeclared }
-export interface MatchSubmission { length: number; body: string; checksum: number }
+/**
+ * A local log may end on a give-up (#2410): the unfinished log up to the pause, with `giveUp.seat` the side that gave up (0 in a
+ * bot match, 0 or 1 in a tournament, null for two players on one device). The server settles it only for a seat the ticket's mode
+ * allows; a log without the field and without a game over stays `no-finish`.
+ */
+export interface MatchGiveUp { seat: 0 | 1 | null }
+export interface MatchSubmission { length: number; body: string; checksum: number; giveUp?: MatchGiveUp }
 
 /** Why a log earned nothing. A version change is no rejection: the ticket is void instead (`409 ticket-void`). */
 /**
@@ -183,7 +189,7 @@ export type MatchVoidReason = 'version' | 'unattested' | 'untouched' | 'undecide
  */
 export const MATCH_CHECKPOINT_STRIDE = 30;
 /** How an online ticket ended when not both seats sent the same finished log. Absent: both logs agreed on a game over. */
-export type MatchEnding = 'one-receipt' | 'afk' | 'departure';
+export type MatchEnding = 'one-receipt' | 'afk' | 'departure' | 'giveup';
 export interface VerifiedResult {
   ticketId: string;
   mode: MatchTicketMode;
@@ -205,6 +211,11 @@ export interface VerifiedResult {
   ending?: MatchEnding;
   /** AFK only: what decided the winner (won sets, points of the running set, or who ran out of time first). */
   basis?: 'sets' | 'points' | 'tiebreak';
+  /**
+   * Give-up only (#2410): the side that gave up, null for two players on one device. `winner` is then the other side, and for null a
+   * placeholder (0) that nothing reads: nobody won.
+   */
+  giver?: 0 | 1 | null;
 }
 /**
  * A seat's progress report during an online match. `tick`: frames played, a multiple of `MATCH_CHECKPOINT_STRIDE` (the
@@ -298,7 +309,8 @@ export const isMatchJoinRequest = (v: unknown): v is MatchJoinRequest =>
 
 /** `maxTicks`: the server's result route passes `Infinity` and answers a longer log `413 log-too-long` itself. */
 export const isMatchSubmission = (v: unknown, maxTicks = MATCH_LOG_TICKS): v is MatchSubmission =>
-  isObj(v) && isInt(v.length, 1, maxTicks) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1);
+  isObj(v) && isInt(v.length, 1, maxTicks) && typeof v.body === 'string' && isInt(v.checksum, 0, 2 ** 32 - 1)
+  && (v.giveUp === undefined || (isObj(v.giveUp) && hasOnly(v.giveUp, ['seat']) && (v.giveUp.seat === null || v.giveUp.seat === 0 || v.giveUp.seat === 1)));
 
 const isStoredRules = (v: unknown): v is MatchStoredRules => isObj(v) && isMode(v.mode) && isRequestRules(v, v.mode) && isInt(v.level, 0, 1000) && (v.personality === undefined || isPersonalityPair(v.personality));
 
@@ -328,13 +340,14 @@ const VOID_REASONS: Record<MatchVoidReason, true> = {
 };
 export const isMatchRejectReason = (v: unknown): v is MatchRejectReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(REJECT_REASONS, v);
 export const isMatchVoidReason = (v: unknown): v is MatchVoidReason => typeof v === 'string' && Object.prototype.hasOwnProperty.call(VOID_REASONS, v);
-const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure'];
+const ENDINGS: readonly unknown[] = ['one-receipt', 'afk', 'departure', 'giveup'];
 const BASES: readonly unknown[] = ['sets', 'points', 'tiebreak'];
 const isResult = (v: unknown): v is VerifiedResult =>
   isObj(v) && typeof v.ticketId === 'string' && isMode(v.mode) && isVersion(v.version) && (v.winner === 0 || v.winner === 1)
   && isPair(v.score) && isPair(v.sets) && Array.isArray(v.setScores) && v.setScores.every(isPair) && isPair(v.smashes)
   && (v.touches === undefined || isPair(v.touches)) && isInt(v.ticks, 0, MATCH_LOG_TICKS) && isNum(v.playSeconds) && isInt(v.checksum, 0, 2 ** 32 - 1)
-  && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis));
+  && (v.ending === undefined || ENDINGS.includes(v.ending)) && (v.basis === undefined || BASES.includes(v.basis))
+  && (v.giver === undefined || v.giver === null || v.giver === 0 || v.giver === 1);
 
 /**
  * The `rating` of an accepted verdict. `isMatchVerdict` does not check it, so a verdict with a malformed `rating` (or one from a

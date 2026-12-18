@@ -7,8 +7,8 @@ import { createIntent, hasIntent, intentional } from '../sim/input-intent';
 import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
 import type { MatchState, MatchStats, Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
-import { fullMatchOf, gameAwards, payTerms, type Award, type GameResult } from './economy';
-import { settleEarlyEnd, settleGame, type Settlement } from './settle';
+import { fullMatchOf, gameAwards, giveUpBase, payTerms, type Award, type EarlyEnd, type GameResult } from './economy';
+import { atSetBreak, settleEarlyEnd, settleGame, type Settlement } from './settle';
 import type { MatchResult } from './stats';
 
 /**
@@ -195,7 +195,9 @@ export interface VerifiedFacts {
   setScores: readonly (readonly [number, number])[];
   smashes: readonly [number, number];
   playSeconds: number;
-  ending?: 'one-receipt' | 'afk' | 'departure';
+  ending?: 'one-receipt' | 'afk' | 'departure' | 'giveup';
+  /** With `giveup`: the side that gave up, null for two players on one device (`VerifiedResult.giver`). */
+  giver?: Side | null;
 }
 
 /**
@@ -213,6 +215,7 @@ export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: Replay
     return settleEarlyEnd(st, { kind: v.ending, name, side, winner: v.winner, end, rules, stats, playSeconds: v.playSeconds, receiptId: '' }, settle);
   }
   const played: PlayedMatch = { mode: rules.mode, rules, botLevel: configFromRules(rules).level };
+  if (v.ending === 'giveup') return settleGiveUp(st, v, played, side, name, stats, end, ctx.idle?.[side] ?? false, settle);
   const f: FinishedMatch = {
     winner: v.winner, stats,
     state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [0, 0], playSeconds: v.playSeconds },
@@ -222,3 +225,19 @@ export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: Replay
 }
 
 export { newProfileStats } from './model';
+
+/**
+ * One side of a local give-up (#2410) with the client's rule (`givenUpSeats` in `app/profile-service.ts`): each side, the giver and the
+ * one that stays (in a tournament too), gets the reward for its own points played (`giveUpBase`, nothing for an `idle` side). The open set is read as 0-0 during a set break. Only a bot match counts in the statistics.
+ */
+function settleGiveUp(st: ProfileStats, v: VerifiedFacts, played: PlayedMatch, side: Side, name: string, stats: MatchStats, end: EarlyEnd, idle: boolean, ctx: SettleContext): Settlement | null {
+  const giver = v.giver ?? null, winner: Side = giver === 1 ? 0 : 1, rules = played.rules;
+  const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : end.score;
+  const base: Award = idle ? { gold: 0, xp: 0 }
+    : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
+  const f: FinishedMatch = {
+    winner, stats,
+    state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [0, 0], playSeconds: v.playSeconds },
+  };
+  return settleGame(st, { kind: 'giveup', name, side, giver, result: matchResultOf(f, played), base, full: fullMatchOf(rules), counted: played.mode === 'bot' }, ctx);
+}
