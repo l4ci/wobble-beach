@@ -26,6 +26,8 @@ export interface Match {
   label: string;
   /** The server ticket this match was played on (#1346); set at the match start, only for a signed-in local match. Not persisted. */
   ticketId?: string;
+  /** The match ended by a give-up (#2410): the winner advances but it is no won match for the podium (`PODIUM_MIN_WINS`). */
+  givenUp?: boolean;
 }
 
 export interface Podium { first: number | null; second: number | null; third: number | null }

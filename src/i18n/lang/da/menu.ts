@@ -179,6 +179,7 @@ export const daMenu = {
   'menu.pause.settings': "Indstillinger",
   'menu.pause.stats': "Statistik & præstationer",
   'menu.pause.giveUp': "Giv op",
+  'menu.pause.whoGivesUp': 'Hvem giver op?',
   'menu.pause.endGame': "Afslut kamp",
   'menu.pause.leave': "Forlad",
   // controls

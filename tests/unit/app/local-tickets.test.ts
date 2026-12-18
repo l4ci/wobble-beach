@@ -57,7 +57,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
-    rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop, ticketEnded: ended,
   };
   const announced: boolean[] = [], waits: boolean[] = [];

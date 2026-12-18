@@ -99,6 +99,16 @@ export function recordForfeitSide(st: ProfileStats, side: 0 | 1, winner: 0 | 1):
   if (winner === side) st.wins++; else st.losses++;
 }
 
+/**
+ * A local give-up against a bot (#2410): one game and one loss, the counters of what was played, the stats streak broken. No feat
+ * counter: giving up wins nothing and `zero` (lost without a point) must not be reachable by quitting at 0:0.
+ */
+export function recordGiveUpSide(st: ProfileStats, side: 0 | 1, r: Omit<MatchResult, 'hour'>): void {
+  recordForfeitSide(st, side, side === 0 ? 1 : 0);
+  moveStreak(st, false);
+  addObservedCounters(st, side, { points: r.score, stats: r.stats, playSeconds: r.playSeconds });
+}
+
 /** Records one finished game for the profile playing `side`. No save, no achievements check. */
 export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult): void {
   const won = r.winner === side, other = side === 0 ? 1 : 0;

@@ -43,7 +43,7 @@ const padLine = (side: 'left' | 'right', state: 'missing' | 'back' | 'unsure') =
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
-    customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
+    pointPlayed: true, customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
   setPadLoss([null, null]);
   render();
@@ -103,6 +103,21 @@ const pauseActions: LibraryCase = {
     { state: 'close', selector: '#m-pause .board > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
     { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
+  ],
+  mount: fixture => mountPauseCase(fixture, {}),
+};
+/** Opens the tournament's question: presses Give up on the pause board. */
+const askWho = (): void => { cur().ctx.session.mode = 'tournament'; document.getElementById('p-main')!.click(); };
+const pauseWho: LibraryCase = {
+  ...pauseMeta, ...decl('pause-who'), title: 'Pause · who gives up (tournament)',
+  description: `In a tournament Give up asks first which of the two players gives up (#2410): one button per player name and a way back to the pause. The named player loses the match; the choice is a group named by its question. ${NOTE}`,
+  obligations: ['The settlement of the named give-up is covered by the session and profile unit tests.'],
+  capabilities: 'Real pause factory; each state sets the tournament mode before it presses Give up; a name button emits match.giveUp with its seat.',
+  expectations: [
+    { state: 'question', selector: '#p-who:not([hidden])[role="group"] #p-who-title', text: key('menu.pause.whoGivesUp'), absent: '#p-list:not([hidden]), #p-main:not([hidden])', act: askWho },
+    { state: 'names', selector: '#p-who:not([hidden]) #p-who-0.btn', role: 'button', text: 'Ada', also: '#p-who-1', act: askWho },
+    { state: 'back', selector: '#p-who:not([hidden]) #p-who-back', role: 'button', text: key('screens.common.back'), act: askWho },
+    { state: 'closed', selector: '#p-list:not([hidden]) #p-settings', absent: '#p-who:not([hidden])', act: () => { askWho(); document.getElementById('p-who-back')!.click(); } },
   ],
   mount: fixture => mountPauseCase(fixture, {}),
 };
@@ -288,7 +303,10 @@ async function awardView(name: string, xpBefore: number, won: boolean, streak = 
 }
 interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean; score?: UiContext['query']['matchScore']; maxSets?: number }
 /** Ada beat Bo 2:1 (the fixture's participants), as in the mockup's example (section C); a state may pass another score. */
-const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] } };
+const PLAYED = { givenUp: false, giver: null } as const;
+const WON_21: UiContext['query']['matchScore'] = { sets: [2, 1], setScores: [[15, 12], [9, 15], [15, 13]], stats: { longest: 4, smashes: [3, 1], faults: [0, 1] }, result: { ...PLAYED, winner: 0 } };
+/** A match given up (#2410): Ada leads 1:0 with 15:11, the second set stood at 6:9; `giver` is the side that gave up. */
+const givenUp = (giver: 0 | 1 | null, setScores: [number, number][] = [[15, 11], [6, 9]]): UiContext['query']['matchScore'] => ({ sets: [1, 0], setScores, stats: { longest: 4, smashes: [4, 2], faults: [0, 1] }, result: { givenUp: true, giver, winner: giver === null ? null : giver === 0 ? 1 : 0 } });
 const setGameOver = (spec: GameOverSpec) => (): void => {
   const { ctx, render } = cur();
   ctx.session.mode = spec.mode ?? 'bot';
@@ -326,10 +344,19 @@ const gameOverButtons: LibraryCase = {
     { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
     { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:12 · 9:15 · 15:13' }) },
     { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
-    { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] } } }) },
+    { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] }, result: { ...PLAYED, winner: 1 } } }) },
     { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
     // #2162 AC-1: a one-set match shows its points as the large score, no set line.
-    { state: 'one-set', selector: '#gameover .go-sets', text: '1 : 10', absent: '#gameover .go-score small', act: setGameOver({ mode: 'bot', maxSets: 1, score: { sets: [0, 1], setScores: [[1, 10]], stats: { longest: 3, smashes: [0, 1], faults: [1, 0] } } }) },
+    { state: 'one-set', selector: '#gameover .go-sets', text: '1 : 10', absent: '#gameover .go-score small', act: setGameOver({ mode: 'bot', maxSets: 1, score: { sets: [0, 1], setScores: [[1, 10]], stats: { longest: 3, smashes: [0, 1], faults: [1, 0] }, result: { ...PLAYED, winner: 1 } } }) },
+    // #2410: a give-up ends with the score as it stands; the ribbon names no winner for the one who gave up, the buttons are the same.
+    { state: 'given-up-bot', selector: '#gameover-title', text: key('screens.go.givenUp'), absent: '#gameover .go-note:not([hidden])', act: setGameOver({ mode: 'bot', score: givenUp(0) }) },
+    { state: 'given-up-bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:11 · 6:9' }) },
+    { state: 'given-up-bot', selector: '#gameover .board-foot > #go-new.primary' },
+    { state: 'given-up-2p', selector: '#gameover-title', text: key('screens.go.endedEarly'), absent: '#gameover .go-note:not([hidden])', act: setGameOver({ mode: '2p', score: givenUp(null) }) },
+    { state: 'given-up-2p', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit') },
+    { state: 'given-up-tournament', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }), act: setGameOver({ mode: 'tournament', score: givenUp(1) }) },
+    { state: 'given-up-tournament', selector: '#gameover .go-note:not([hidden])', text: key('screens.go.gaveUp', { name: 'Bo' }) },
+    { state: 'given-up-tournament', selector: '#gameover .board-foot > #go-plan.primary', absent: '#go-new' },
     { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
     { state: 'tournament', selector: '#gameover .board-foot > #go-plan.primary', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
     { state: 'keyboard-open', selector: '#go-new', focused: true, act: () => openGameOver(true) },
@@ -604,7 +631,7 @@ const menuBrand: LibraryCase = {
 let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
 
 export const chrome: LibraryCase[] = [
-  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
+  pauseOverview, pauseActions, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards,
   menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
 ];
 
