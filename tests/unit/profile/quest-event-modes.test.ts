@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_SWITCH_MS, eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
+import { EVENT_PRESETS_V3, EVENT_SWITCH_MS, eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
 import type { QuestActivation, QuestInstance, QuestMatchResult, QuestState } from '../../../src/config/quests';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
@@ -123,6 +123,24 @@ describe('a week drawn by an outdated tab with the old schedule\'s mode (#2441)'
     const extra = staled(pid);
     (w15(extra)!.params as Record<string, unknown>).more = 1;
     expect(parseQuestState(clone(extra))).toBeNull();
+  });
+
+  // #2643: the tolerant read accepted any string as the stale event id. Like every other invalid field it now rejects the save;
+  // the id of any real mode, past or new, is still a stale week that reads and drops.
+  it.each(['', 'nonsense', 'Mini', '__proto__', 'moon-wall '])('rejects the unknown event id %j', id => {
+    const pid = profileAt(NOW), bad = staled(pid);
+    w15(bad)!.params.eventId = id;
+    expect(parseQuestState(clone(bad))).toBeNull();
+    const claimed = staled(pid), q = w15(claimed)!;
+    Object.assign(q, { progress: q.target, receipt: `quest:${q.id}` });
+    q.params.eventId = id;
+    expect(parseQuestState(clone(claimed))).toBeNull();
+  });
+
+  it.each(EVENT_PRESETS_V3.map(p => p.eventId).filter(id => id !== canonical))('reads the real mode %s as a stale week, not a broken save', id => {
+    const pid = profileAt(NOW), saved = staled(pid);
+    w15(saved)!.params.eventId = id;
+    expect(parseQuestState(clone(saved))!.weekly).toEqual({ ...saved.weekly, quests: [] });
   });
 });
 
