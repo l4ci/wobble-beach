@@ -52,9 +52,6 @@ describe('result board', () => {
       expect(resultTitle(overview, given(0), 'tournament')).toBe('Tom gewinnt!');
       expect(resultNote(overview, given(0), 'tournament')).toBe('Lena hat aufgegeben');
     });
-    it('a give-up before the first point says that no reward is paid', () => {
-      for (const mode of ['bot', '2p', 'tournament'] as const) expect(resultNote(overview, given(mode === '2p' ? null : 0, [[0, 0]]), mode)).toBe('Kein Punkt gespielt: keine Belohnung');
-    });
     it('a played match keeps its winner title and no note', () => {
       expect(resultTitle(overview, won21, 'bot')).toBe('Lena gewinnt!');
       expect(resultNote(overview, won21, 'bot')).toBe('');

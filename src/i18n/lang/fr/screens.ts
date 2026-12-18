@@ -709,7 +709,6 @@ export const frScreens = {
   "screens.go.givenUp": "Abandon",
   "screens.go.endedEarly": "Match terminé plus tôt",
   "screens.go.gaveUp": "{name} a abandonné",
-  "screens.go.giveUpNothing": "Aucun point joué : aucune récompense",
   "screens.go.setResults": "Sets · {list}",
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} or",

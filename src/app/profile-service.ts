@@ -16,7 +16,7 @@ import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { gameResultOf, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
-import { applyAward, fullMatchOf, gameAwards, giveUpBase, giveUpWinnerBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
+import { applyAward, fullMatchOf, gameAwards, giveUpBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
 import { atSetBreak } from '../profile/settle';
 import { podiumFirst, tournamentAwards } from '../profile/tournament-awards';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
@@ -442,7 +442,6 @@ export function createProfileService(d: ProfileServiceDeps) {
       const p = profileAt(side); if (!p) continue;
       const idle = S.mode === '2p' && !S.inputSeen[side];   // local two-player: a side that never sent input earns nothing (#1048)
       const base: Award = idle ? { gold: 0, xp: 0 }
-        : S.mode === 'tournament' && giver !== null && giver !== side ? giveUpWinnerBase(end, side, rules, played.mode, played.botLevel, open)
         : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
       seats.push({ p, side, input: { kind: 'giveup', giver, result, base, full, counted: S.mode === 'bot' } });
     }
@@ -467,8 +466,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   // ---------- Tournament ----------
-  function tourRecord(winIdx: number, ms: MatchStats): void {
-    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
+  function tourRecord(winIdx: number, ms: MatchStats, givenUp = false): void {
+    recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms, ...(givenUp ? { givenUp } : {}) });
     if (tour.stage === 'done') {
       // #1667 D1: a run whose rules pay no podium raises no tournament win (the `tours` achievements read only that count).
       const first = podiumFirst(tour), awards = tournamentAwards(tour);

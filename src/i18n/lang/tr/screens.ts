@@ -709,7 +709,6 @@ export const trScreens = {
   "screens.go.givenUp": "Pes edildi",
   "screens.go.endedEarly": "Maç erken bitti",
   "screens.go.gaveUp": "{name} pes etti",
-  "screens.go.giveUpNothing": "Hiç sayı oynanmadı: ödül yok",
   "screens.go.setResults": "Set · {list}",
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} altın",

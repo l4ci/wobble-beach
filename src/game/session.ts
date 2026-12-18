@@ -57,7 +57,8 @@ export interface SessionDeps {
   ruleWords?(r: R.RuleInputs): string[];
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
   buzz(ms: number | number[]): void;
-  tourRecord(winIdx: number, ms: MatchStats): void;
+  /** `givenUp`: the match ended by the other player's give-up (#2410): the bracket advances, the match is no won match for the podium. */
+  tourRecord(winIdx: number, ms: MatchStats, givenUp?: boolean): void;
   recordProfileGame(winIdx: number, ms: MatchStats): void;
   /** A local give-up (#2410) settles like a finished match: `giver` is the side that gave up, null when nobody wins (two players on one device). */
   recordGiveUp(giver: Side | null, ms: MatchStats): void;
@@ -292,7 +293,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   clearZoom(s.hud); clearReason(s.hud);
   deps.closeMenu();
   const winner = by === null ? null : by === 0 ? 1 : 0;
-  if (s.mode === 'tournament' && winner !== null) deps.tourRecord(winner, s.match.stats);
+  if (s.mode === 'tournament' && winner !== null) deps.tourRecord(winner, s.match.stats, true);
   deps.recordGiveUp(by, s.match.stats);
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;

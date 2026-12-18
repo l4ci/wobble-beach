@@ -45,11 +45,10 @@ export function resultTitle(overview: MatchOverview, score: MatchScore, mode: Ga
   return mode === 'tournament' ? winnerTitle(overview, score) : t('screens.go.givenUp');
 }
 
-/** The line under the ribbon after a give-up: that no point was played (no reward), else in a tournament who gave up; empty otherwise. */
+/** The line under the ribbon after a give-up: in a tournament who gave up; empty otherwise. */
 export function resultNote(overview: MatchOverview, score: MatchScore, mode: GameMode): string {
   const r = score.result;
   if (!r.givenUp) return '';
-  if (score.setScores.every(([a, b]) => a === 0 && b === 0)) return t('screens.go.giveUpNothing');
   return mode === 'tournament' && r.giver !== null ? t('screens.go.gaveUp', { name: overview.participants[r.giver].name }) : '';
 }
 

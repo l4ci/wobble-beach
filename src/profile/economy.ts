@@ -124,34 +124,19 @@ export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: Ru
   });
 }
 
-const playedNothing = (e: EarlyEnd, openScore: readonly [number, number]): boolean => [...e.setScores, openScore].every(s => s[0] === 0 && s[1] === 0);
-
 /**
- * Base award of a local give-up for the side that gives up and for both sides of a two-player match (#2410): what was played, and
+ * Base award of a local give-up for either side, the one that gives up and the one that stays (#2410): what was played, and
  * nothing for playing it as a game. The points (the open set at `openScore` included, `atSetBreak` reads 0-0 during a set break), the
  * won sets and the smashes pay at the ordinary rates and the bot factor; the flat game XP, the win bonus and the game gold do not.
- * Nothing is paid when no point was played.
+ * A give-up before the first played point never reaches here: it is no game (`pointPlayed`). In a tournament the staying side is paid
+ * the same way, not as a win at the end (decision of 2026-12-18).
  */
 export function giveUpBase(e: EarlyEnd, side: 0 | 1, rules: RuleInputs, mode: GameMode, botLevel: number, openScore: readonly [number, number]): Award {
-  if (playedNothing(e, openScore)) return { ...NONE };
   const f = mode === 'bot' ? (BOT_FACTOR[botLevel] ?? 1) : 1, scores = [...e.setScores, openScore], target = targetScore(!customOn(rules) && rules.turbo);
   const { setExtra } = payTerms(rules, scores);
   const points = scores.reduce((n, s) => n + s[side], 0);
   const goldPoints = scores.reduce((n, s) => n + Math.min(s[side], target), 0) * GOLD_PER_POINT, goldSets = e.sets[side] * setExtra;
   return { gold: Math.round((goldPoints + goldSets) * f), xp: Math.round((points * XP_PER_POINT + e.smashes[side] * XP_PER_SMASH) * f), goldPoints, goldSets, goldGame: 0 };
-}
-
-/**
- * Base award of the side that stays when the other gives up in a tournament (#2410, decision 12): the normal win reward for the
- * match so far, as for a match won at the end (the open set included), the flat game amount and the win extras too.
- * Nothing is paid when no point was played.
- */
-export function giveUpWinnerBase(e: EarlyEnd, side: 0 | 1, rules: RuleInputs, mode: GameMode, botLevel: number, openScore: readonly [number, number]): Award {
-  if (playedNothing(e, openScore)) return { ...NONE };
-  return awardFor({
-    winner: side, side, sets: [e.sets[0], e.sets[1]], setScores: [...e.setScores, openScore], smashes: [e.smashes[0], e.smashes[1]],
-    target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, openScore]), mode, botLevel,
-  });
 }
 
 /** Credits of both sides; `null` for a side without a profile. An `idle` side (local two-player, never any input) gets nothing. */

@@ -725,7 +725,6 @@ export const enScreens = {
   'screens.go.givenUp': 'Given up',
   'screens.go.endedEarly': 'Match ended early',
   'screens.go.gaveUp': '{name} gave up',
-  'screens.go.giveUpNothing': 'No point played: no reward',
   'screens.go.setResults': 'Sets · {list}',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} gold',

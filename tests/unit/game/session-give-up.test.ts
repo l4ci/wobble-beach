@@ -120,11 +120,11 @@ describe('giveUp (#2410)', () => {
   it('a tournament give-up by seat 1 records winner 0 on the bracket; seat 0 records winner 1', () => {
     const a = setup('tournament');
     giveUp(a.app, a.deps, 1);
-    expect(a.deps.tourRecord).toHaveBeenCalledWith(0, stats(a.app));
+    expect(a.deps.tourRecord).toHaveBeenCalledWith(0, stats(a.app), true);
     expect(a.deps.recordGiveUp).toHaveBeenCalledWith(1, stats(a.app));
     const b = setup('tournament');
     giveUp(b.app, b.deps, 0);
-    expect(b.deps.tourRecord).toHaveBeenCalledWith(1, stats(b.app));
+    expect(b.deps.tourRecord).toHaveBeenCalledWith(1, stats(b.app), true);
   });
   it('a tournament needs a named giver; a bot match ignores the argument (the human is seat 0)', () => {
     const a = setup('tournament');
