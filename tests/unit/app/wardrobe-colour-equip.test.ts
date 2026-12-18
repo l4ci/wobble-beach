@@ -27,7 +27,7 @@ function wardrobe(inventory: string[]) {
   const service = createProfileService({
     host: { app, repo, applyColors: (reroll: boolean) => G.applyColors(app, reroll, rng), twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
-    quests: { activateQuestProfile() {}, settleQuestMatch() {}, quests: { claim: async () => 0 } },
+    quests: { activateQuestProfile() {}, settleQuestMatch() {}, settleQuestGiveUp() {}, quests: { claim: async () => 0 } },
     ui: fakeProfileUi(),
     economy: { ...economyPortOf({ S: app.session, persistence: { saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf }, claimQuest: async () => 0 }), careerGoldOnServer: () => false },
   });
