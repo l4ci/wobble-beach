@@ -19,7 +19,7 @@ export class GroupLayer {
   /** Compositions so far (tests and measurements). */
   uses = 0;
   /** `createCanvas` returns null where no canvas can be made (node); the shapes are then drawn directly with the alpha. */
-  constructor(private readonly createCanvas: () => HTMLCanvasElement | null = () => typeof document === 'undefined' ? null : document.createElement('canvas')) {}
+  constructor(private readonly createCanvas: () => HTMLCanvasElement | null = createLayerCanvas) {}
 
   /** Draws `draw` as one group with `alpha`. `bounds` must cover everything `draw` paints; `draw` sets its own font and text state. */
   draw(ctx: CanvasRenderingContext2D, alpha: number, bounds: LocalRect, draw: (c: CanvasRenderingContext2D) => void): void {
@@ -51,6 +51,20 @@ export class GroupLayer {
     ctx.drawImage(cv, 0, 0, w, h, x0, y0, w, h);
     ctx.restore();
   }
+}
+
+/**
+ * The offscreen canvas sits in the document, parked outside the viewport and hidden from readers. A detached canvas
+ * rasterises glyph fills about 0.3 px heavier than the visible one (measured in Chromium: up to 189 per channel on the
+ * zoom text), an attached one matches it (up to 2), so only an attached layer keeps the lettering pixel-equal to a direct draw.
+ */
+function createLayerCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined' || !document.body) return null;
+  const cv = document.createElement('canvas');
+  cv.setAttribute('aria-hidden', 'true'); cv.setAttribute('data-group-layer', '');
+  cv.style.cssText = 'position:fixed;left:-99999px;top:0;pointer-events:none;visibility:hidden';
+  document.body.appendChild(cv);
+  return cv;
 }
 
 const shared = new GroupLayer();

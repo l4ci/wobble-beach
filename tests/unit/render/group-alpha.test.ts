@@ -86,9 +86,24 @@ describe('GroupLayer', () => {
   });
 });
 
+describe('GroupLayer default canvas', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('is attached to the document, parked off screen and hidden from readers', () => {
+    const { off } = setup();
+    const attrs: Record<string, string> = {}, style = { cssText: '' }, appended: unknown[] = [];
+    Object.assign(off.canvas, { setAttribute: (k: string, v: string) => { attrs[k] = v; }, style });
+    vi.stubGlobal('document', { createElement: () => off.canvas, body: { appendChild: (n: unknown) => appended.push(n) } });
+    const { main } = setup();
+    new GroupLayer().draw(main.ctx, 0.5, { x: 0, y: 0, w: 10, h: 10 }, () => undefined);
+    expect(appended).toEqual([off.canvas]);
+    expect(attrs['aria-hidden']).toBe('true');
+    expect(style.cssText).toContain('left:-99999px');
+  });
+});
+
 describe('zoom text under the HUD', () => {
   let setupOff: ReturnType<typeof setup>;
-  beforeEach(() => { vi.resetModules(); setupOff = setup(); vi.stubGlobal('document', { createElement: () => setupOff.off.canvas }); });
+  beforeEach(() => { vi.resetModules(); setupOff = setup(); Object.assign(setupOff.off.canvas, { setAttribute: () => undefined, style: {} }); vi.stubGlobal('document', { createElement: () => setupOff.off.canvas, body: { appendChild: () => undefined } }); });
   afterEach(() => { vi.unstubAllGlobals(); });
 
   // A fresh module per test: the HUD's shared offscreen canvas is created from the stubbed document on first use.
