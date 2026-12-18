@@ -2,6 +2,7 @@ import type { ReferralRow } from '@wobble/shared/protocol';
 import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
+import { emptyState } from '../components/empty-state';
 import { toast, type GainToast } from '../components/toast';
 import { mountQrCode, preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
@@ -44,7 +45,7 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
     : '';
   const reply = view.reply;
   if (!reply) return head;
-  const list = reply.rows.length === 0 ? `<p class="ref-empty">${esc(t('referral.empty'))}</p>`
+  const list = reply.rows.length === 0 ? emptyState({ icon: 'achievement:people', text: t('referral.empty'), textClass: 'ref-empty' })
     : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
   return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
 }

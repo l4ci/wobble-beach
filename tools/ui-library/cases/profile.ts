@@ -160,6 +160,7 @@ const inviteCases: LibraryCase[] = [
     { state: 'link', selector: '#ref-copy', text: () => t('referral.copy') },
     { state: 'link', selector: '#ref-share', text: () => t('referral.share') },
     { state: 'empty', selector: '#pf-invite .ref-empty', text: () => t('referral.empty'), absent: '#pf-invite .ref-row' },
+    { state: 'empty', selector: '#pf-invite .empty-state > .empty-icon[aria-hidden="true"] svg' },
   ], inviteMount(inviteView([]))),
   inviteCase('profile-invite-rows', 'invited players', 'One row per invited player: the name (no number tag), the invitation day, the matches as "n of 3" and the paid state. A player without a name (deleted account or no board name) gets a neutral label.', [
     ...INVITE_ROW_STATES.filter(s => s.startsWith('progress-')).flatMap((state, games): StateExpectation[] => [
