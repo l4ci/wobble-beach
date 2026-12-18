@@ -12,6 +12,11 @@ const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jump
 const MAX_TICKS = 60 * 60 * 20;
 // The fourteen modes of catalogue version 3 (#2441): one block of fourteen weeks from the switch shows each once.
 const events = Array.from({ length: 14 }, (_, i) => weeklyEventAt(EVENT_SWITCH_MS + i * 604800000));
+// Size of the matrix (#2643): 14 modes x 3 levels x 3 seeds x 2 serve sides = 252 matches. Measured alone on 2026-12-18 (machine load
+// about 16): 7.0 to 7.6 s for the file, about 28 ms a match; 108 matches (the earlier size) would take about 3 s. It stays whole
+// because no cell is covered by another: the level changes the bot's play, the seed changes the serve and the bot's draws, and the
+// serve side decides who serves into a raised net (Giants, Moon wall) or against a shortened clock (Blitz). Cutting seeds or sides
+// would drop a combination no other cell reproduces, to save 3 to 4 s.
 const cases = EVENT_PRESETS_V3.flatMap(preset => {
   const event = events.find(candidate => candidate.eventId === preset.eventId);
   if (!event) throw new Error(`Missing scheduled preset ${preset.eventId}`);

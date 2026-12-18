@@ -188,6 +188,7 @@ export const deMenu = {
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.stats': 'Statistik & Erfolge',
   'menu.pause.giveUp': 'Aufgeben',
+  'menu.pause.whoGivesUp': 'Wer gibt auf?',
   'menu.pause.endGame': 'Match beenden',
   'menu.pause.leave': 'Verlassen',
 

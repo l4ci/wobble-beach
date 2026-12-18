@@ -11,7 +11,7 @@ import { startGate } from './start-gate';
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
 
-export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament'>;
+export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame' | 'startOrRestart' | 'startMatch' | 'toMainMenu' | 'showTournament' | 'giveUp' | 'giveUpLeaves'>;
 
 /**
  * The one way the host changes the session (new game, pause, match start, tournament plan). Every change tells
@@ -24,6 +24,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   rerollAfterQuit(): void;
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
+  /** A local match was given up and settled (#2410): the match end report of the funnel, the next Random picks, the pointer. */
+  afterGiveUp?(mode: GameMode): void;
   /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
   matchStarted?(mode: GameMode, how: 'new' | 'rematch'): void;
   /** Admission for a fresh match (for example, an expired event needs new consent). Never gates a resume. */
@@ -180,6 +182,14 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       withView(() => { d.rerollAfterQuit(); game.showTournament(app, d.deps()); d.tickets?.primeTournament(app.session, seat); announce(); });
     },
     toMainMenu,
+    /** Gives up the paused local match (#2410): ends it with the score now and settles it once; a second call does nothing. */
+    giveUp(giver?: Side): void {
+      endWait();
+      // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
+      if (game.giveUpLeaves(app)) { toMainMenu(); return; }
+      const mode = app.session.mode;
+      if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
+    },
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
     starting(): boolean { return waiting !== null; },

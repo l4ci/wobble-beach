@@ -76,6 +76,17 @@ describe('result queue', () => {
     expect(readResultQueue(kv).entries.map(e => e.ticketId)).toEqual(['t3']);
   });
 
+  it('keeps the give-up flag of a queued log and drops a malformed one with its entry (#2410)', () => {
+    const kv = memory();
+    const withFlag = (giveUp: unknown, ticketId: string) => ({ ...entry({ ticketId }), submission: { length: 3, body: 'AAAA', checksum: 7, giveUp } });
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [withFlag({ seat: 0 }, 'g0'), withFlag({ seat: null }, 'gn'), withFlag({ seat: 2 }, 'bad'), withFlag('x', 'bad2'), entry({ ticketId: 'plain' })] }));
+    const read = readResultQueue(kv).entries;
+    expect(read.map(e => e.ticketId)).toEqual(['g0', 'gn', 'plain']);
+    expect(read[0]!.submission).toEqual({ length: 3, body: 'AAAA', checksum: 7, giveUp: { seat: 0 } });
+    expect(read[1]!.submission.giveUp).toEqual({ seat: null });
+    expect(read[2]!.submission).not.toHaveProperty('giveUp');
+  });
+
   it.each(['queued', 'pending'] as const)('reads old single-profile version-1 %s entries and persists the normalized ticket', state => {
     const kv = memory();
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{

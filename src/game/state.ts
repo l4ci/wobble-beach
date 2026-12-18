@@ -260,6 +260,11 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   attract: { prevMode: GameMode } | null;
   /** Award of the last game per side for the game-over overlay; null = side without profile/award. A NEW tuple per game (reference comparison). Not saved. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
+  /**
+   * The running (or last) local match ended by a give-up (#2410); null otherwise. `giver` is the side that gave up: the human in a
+   * bot match, the named player in a tournament, null for two players on one device (nobody wins). Reset by `newGame` and the menu.
+   */
+  giveUp: { giver: Side | null } | null;
   resolvedColor: [ColorName | null, ColorName | null];
   /** The concrete personality pair of the running (or last) local match (#1724), set at its start; never `random`. */
   personality: readonly [BotPersonalityId, BotPersonalityId];
@@ -316,7 +321,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
     playerLevels: [null, null],
     playerCountries: [null, null],
     botIdentities: [null, null], botsPrepared: false, attract: null,
-    lastAwards: [null, null],
+    lastAwards: [null, null], giveUp: null,
     resolvedColor: [null, null],
     personality: CLASSIC_PAIR, personalityDraws: [CLASSIC_PAIR, CLASSIC_PAIR],
     ballBySide: [DEFAULT_BALL, DEFAULT_BALL],

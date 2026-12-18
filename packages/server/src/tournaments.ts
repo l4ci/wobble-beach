@@ -2,7 +2,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import { issuedBeforeOpening } from './issued-before-opening';
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
-import { ECONOMY_VERSION, podiumCounts, tournamentAward } from '@wobble/shared/match';
+import { ECONOMY_VERSION, PODIUM_MIN_WINS, podiumCounts, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './account-save-view';
@@ -39,7 +39,7 @@ export interface TournamentStore {
 }
 
 /** Won matches a winner's path needs before its podium pays (maintainer decision on #1497): one won match, after a bye, farms. */
-export const PODIUM_MIN_WINS = 2;
+export { PODIUM_MIN_WINS };
 
 /** The ledger key of a bracket: the unique key (receipt, account, profile, source) pays it once. */
 export const tournamentReceipt = (bracketId: string): string => `tournament:${bracketId}`;
@@ -73,6 +73,7 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   if (bracket.paid) return bracket.paid.profileId === profileId && bracket.paid.finalTicketId === matches[matches.length - 1]!.ticketId ? { kind: 'already' } : { kind: 'refused' };
   let open = false, previous = -Infinity;
   const lost: boolean[] = [];
+  let givenUpWins = 0;
   for (const claim of matches) {
     const t = state.tickets.get(claim.ticketId);
     if (!t || t.accountId !== accountId || t.mode !== 'tournament' || economyOf(t.version) !== ECONOMY_VERSION || t.bracketId !== bracket.id) return { kind: 'refused' };
@@ -84,6 +85,7 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
     if (t.status === 'open') { open = true; continue; }
     if (!t.result || t.result.winner !== claim.winnerSide) return { kind: 'refused' };
     lost.push(claim.winnerSide !== side);
+    if (claim.winnerSide === side && t.result.ending === 'giveup') givenUpWins++;
   }
   // A complete path lists every ticket of the profile in this bracket: a lost match taken out, or one never sent, is no gap to skip.
   const listed = new Set(matches.map(m => m.ticketId));
@@ -91,7 +93,9 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   if (open) return { kind: 'unsettled' };
   if (!winnerPathFits(bracket.format, bracket.players, lost)) return { kind: 'refused' };
   // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full.
-  return lost.filter(l => !l).length >= PODIUM_MIN_WINS ? { kind: 'book' } : { kind: 'refused' };
+  // A match won by the other player's give-up (#2410) lets the path go on but is no won match for the minimum.
+  const wins = lost.filter(l => !l).length;
+  return wins >= PODIUM_MIN_WINS && (givenUpWins === 0 || wins - givenUpWins >= PODIUM_MIN_WINS) ? { kind: 'book' } : { kind: 'refused' };
 }
 
 /**

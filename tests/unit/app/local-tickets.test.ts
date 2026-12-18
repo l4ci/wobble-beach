@@ -57,7 +57,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent, settled, careerWon });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
-    rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, saveStreak: noop,
+    rng, profileOf: i => profiles[i] as ReturnType<G.SessionDeps['profileOf']>, burstConfetti: noop, buzz: noop, tourRecord: noop, recordGiveUp: noop, recordProfileGame: noop, saveStreak: noop,
     openMenu: noop, closeMenu: noop, showTournamentUi: noop, flashControlHint: noop, ticketEnded: ended,
   };
   const announced: boolean[] = [], waits: boolean[] = [];
@@ -504,6 +504,14 @@ describe('local ticket upload failure goes to the result queue (#1346 slice 3)',
     await tick();
     return r;
   }
+  it('a give-up before the first tick (a log of 0 frames) uploads nothing and hands nothing over (#2410)', async () => {
+    const r = rig({ mode: '2p' }); r.setProfile('p0', 0); r.setProfile('p1', 1);
+    start(r); await tick(); rematch(r);
+    r.tickets.ended({ id: 't1', frames: [], checksum: 7, giveUp: { seat: null } });
+    await tick();
+    expect(r.submits).toHaveLength(0);
+    expect(r.unsent).not.toHaveBeenCalled();
+  });
   // Which replies are transient is tested at the classifier (match-upload.test.ts); this is the wiring of one.
   it('a transient failure hands over one ticket with its profile sides and the account of the take', async () => {
     const r = await finished(async () => ({ ok: false, status: 503, error: 'busy', reason: null, retryAfterMs: null }));

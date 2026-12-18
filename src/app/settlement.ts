@@ -18,6 +18,7 @@ export interface CareerContext { career: string; careerName: string; careerGold?
 export type SettleInput =
   | (Omit<Extract<Outcome, { kind: 'game' }>, 'name' | 'side'> & { career?: CareerContext })
   | Omit<Extract<Outcome, { kind: 'forfeit' }>, 'name' | 'side'>
+  | Omit<Extract<Outcome, { kind: 'giveup' }>, 'name' | 'side'>
   | Omit<EarlyEndOutcome, 'name' | 'side'>;
 
 /** One seat's result: its profile, its side and what ended. */
@@ -71,6 +72,7 @@ export function createSettlement(d: SettlementDeps) {
     switch (input.kind) {
       case 'afk': case 'departure': return d.economy.settle(p, st, () => settleEarlyEnd(st, { ...input, name, side }, ctx));
       case 'forfeit': return d.economy.settle(p, st, () => settleGame(st, { ...input, name, side }, ctx));
+      case 'giveup': return d.economy.settle(p, st, () => settleGame(st, { ...input, name, side }, { ...ctx, unpaid }));
       case 'game': {
         const { career, ...game } = input;
         return d.economy.settle(p, st, () => settleGame(st, { ...game, name, side }, { ...ctx, ...career, unpaid }));

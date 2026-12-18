@@ -26,6 +26,8 @@ export interface MatchLifecyclePorts {
 export interface MatchLifecycle {
   started(mode: GameMode, how: MatchStartKind): void;
   ended(winner: Side, mode: GameMode): void;
+  /** A local match was given up (#2410): settled by the session already, so only the report and the reset of the next picks remain. */
+  givenUp(mode: GameMode): void;
 }
 
 /** The one owner of "a match started" and "a match ended" for every mode (#2095); wiring only supplies the ports. */
@@ -40,6 +42,11 @@ export function createMatchLifecycle(p: MatchLifecyclePorts): MatchLifecycle {
     ended(winner, mode) {
       p.finish(winner);
       if (mode === 'bots') return;   // bot vs bot (attract included) restarts itself: no report, no reroll
+      p.visitEnd(mode);
+      p.rerollPicks(['ball', 'color'], { matchOver: true });
+      p.releasePointer();
+    },
+    givenUp(mode) {
       p.visitEnd(mode);
       p.rerollPicks(['ball', 'color'], { matchOver: true });
       p.releasePointer();

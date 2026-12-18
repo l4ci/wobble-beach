@@ -65,11 +65,21 @@ export interface MatchOverview {
   readonly custom: boolean;
   /** Effective custom rules, null while the standard rules apply. */
   readonly customRules: CustomRules | null;
+  /** Whether a point was played: before the first one Give up leaves to the menu and counts nothing (#2410). */
+  readonly pointPlayed: boolean;
 }
-/** Confirmed set results; the side with more sets has won once the match is over. */
+/** How the match ended (#2410): `givenUp` with the side that gave up (null: two players on one device); `winner` null when nobody won. */
+export interface MatchEnding {
+  readonly givenUp: boolean;
+  readonly giver: 0 | 1 | null;
+  readonly winner: 0 | 1 | null;
+}
+/** Confirmed set results; a played match is won by the side with more sets, a given-up one by the side that did not give up. */
 export interface MatchScore {
   readonly sets: readonly [number, number];
+  /** Finished sets; after a give-up also the set running at that moment, last. */
   readonly setScores: readonly (readonly [number, number])[];
+  readonly result: MatchEnding;
   /** Match stats the court paints at the end; the result board repeats them because it covers that area. */
   readonly stats: { readonly longest: number; readonly smashes: readonly [number, number]; readonly faults: readonly [number, number] };
 }

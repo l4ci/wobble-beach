@@ -172,6 +172,7 @@ export const frMenu = {
   "menu.pause.settings": "Paramètres",
   "menu.pause.stats": "Statistiques et succès",
   "menu.pause.giveUp": "Abandonner",
+  "menu.pause.whoGivesUp": "Qui abandonne ?",
   "menu.pause.endGame": "Terminer le match",
   "menu.pause.leave": "Quitter",
   "menu.ctrl.holdLeftTitle": "Maintenir le bouton gauche",
