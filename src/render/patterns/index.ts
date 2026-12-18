@@ -18,6 +18,8 @@ import { skeleton } from './skeleton';
 import { zombie } from './zombie';
 import { gingerbread } from './gingerbread';
 import { frost } from './frost';
+import { shorebreak } from './shorebreak';
+import { koi } from './koi';
 
 /** Every body pattern (#1273), one file per pattern; `PALETTES[name].pattern` names the entry. */
 export const PATTERNS: Record<PatternId, PatternSpec> = {
@@ -39,6 +41,8 @@ export const PATTERNS: Record<PatternId, PatternSpec> = {
   zombie,
   gingerbread,
   frostedice: frost,
+  shorebreak,
+  koi,
 };
 
 /** Pattern of a palette, or undefined for plain colours. */

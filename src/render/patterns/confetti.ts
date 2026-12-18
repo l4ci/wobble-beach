@@ -1,21 +1,30 @@
-import { jitterGrid } from './scatter';
-import { turned } from './shapes';
-import { clearOfFace, ell, type PatternSpec, type Shape } from './types';
-
-/** Confetti (New Year): small bright paper strips and dots on cream, four colours. */
-const bins: Shape[][] = [[], [], [], []];
-jitterGrid(61, 9.5, (x, y, rnd) => {
-  if (!clearOfFace(x, y, 3.5) || rnd(2) < 0.15) return null;
-  const bin = bins[Math.floor(rnd(3) * 4)]!;
-  bin.push(rnd(4) < 0.7 ? turned(x, y, rnd(5) * Math.PI, [[-2.9, -1.2], [2.9, -1.2], [2.9, 1.2], [-2.9, 1.2]]) : ell(x, y, 1.8));
-  return null;
-});
+import { ell, poly, type PatternSpec } from './types';
 
 export const confetti: PatternSpec = {
   layers: [
-    { fill: '#ff4f8b', shade: '#e0336f', shapes: bins[0]! },
-    { fill: '#ffbf00', shade: '#e0a400', shapes: bins[1]! },
-    { fill: '#19b3d6', shade: '#0f93b3', shapes: bins[2]! },
-    { fill: '#8a5cf0', shade: '#6d40d6', shapes: bins[3]! },
+    { fill: '#f04b75', shade: '#cb2054', shapes: [
+      poly(-23, -53, -20, -56, -13, -50, -16, -47),
+      poly(8, -25, 17, -29, 19, -24, 10, -21),
+      ell(-18, -16, 3.3),
+      ell(17, -43, 2.9),
+    ] },
+    { fill: '#7746dc', shade: '#5433b1', shapes: [
+      poly(-15, -29, -10, -30, -7, -20, -12, -19),
+      poly(-1, -45, 3, -46, 8, -40, 4, -39),
+      ell(25, -35, 3.2),
+      ell(6, -6, 3),
+    ] },
+    { fill: '#00aec4', shade: '#008ea7', shapes: [
+      ell(-19, -36, 3.7),
+      poly(-3, -8, 0, -12, 8, -17, 9, -12),
+      poly(22, -14, 18, -16, 22, -24, 26, -22),
+      ell(-9, -45, 3),
+    ] },
+    { fill: '#ffae0a', shade: '#fa8514', shapes: [
+      poly(-3, -33, -2, -38, 8, -36, 7, -31),
+      ell(0, -24, 3),
+      poly(-25, -20, -28, -23, -22, -29, -19, -25),
+      ell(16, -10, 2.7),
+    ] },
   ],
 };

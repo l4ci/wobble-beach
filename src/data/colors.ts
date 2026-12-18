@@ -93,6 +93,8 @@ export const PATTERN_IDS = [
   'zombie',
   'gingerbread',
   'frostedice',
+  'shorebreak',
+  'koi',
 ] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
@@ -150,6 +152,8 @@ export const PALETTES: Record<ColorName, Palette> = {
   Zombie: { base: '#9cbf7a', line: '#3f5a2a', shade: '#7fa15f', patch: '#f2ffe0', gloss: false, pattern: 'zombie' },
   Lebkuchen: { base: '#b87333', line: '#5a3010', shade: '#9a5a22', patch: '#fff4e6', gloss: false, pattern: 'gingerbread' },
   Raureif: { base: '#d6eef8', line: '#3d7ea6', shade: '#b7dbee', patch: '#ffffff', gloss: true, pattern: 'frostedice' },
+  Brandung: { base: '#2fd1d9', line: '#093779', shade: '#1562ce', patch: '#ffffff', gloss: true, pattern: 'shorebreak' },
+  Koi: { base: '#fff6db', line: '#4f2640', shade: '#ffdfb8', patch: '#ffffff', gloss: true, pattern: 'koi' },
 };
 
 /** [fill colour, light colour] per colour in `COLOR_NAMES` order; derived from `PALETTES` (`base`, `patch`). */

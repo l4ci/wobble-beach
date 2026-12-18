@@ -285,6 +285,8 @@ test('wardrobe rarity filter clears landscape safe areas and every switch remain
   await expect(switches).toHaveCount(4);
   for (const input of await switches.all()) {
     await input.scrollIntoViewIfNeeded();
+    // Check after the browser has delivered the scroll event to the floating panel.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
     expect(await input.evaluate(el => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));

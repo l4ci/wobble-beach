@@ -80,6 +80,8 @@ export const itGame = {
   'ball.pumpkin': 'Zucca',
   'ball.icecrystal': 'Cristallo di ghiaccio',
   'ball.snowball': 'Palla di neve',
+  'ball.citrus': 'Battuta agli agrumi',
+  'ball.compass': 'Rosa dei venti',
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",
