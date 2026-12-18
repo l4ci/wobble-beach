@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
+import { expectPx } from './scale';
 import { screenMeta } from '../../src/config/screens';
 import { focusMark } from '../support/focus-mark';
 
@@ -98,9 +99,14 @@ for (const [name, id] of CARD_CASES) {
     expect(facts!.name.length, 'accessible name').toBeGreaterThan(0);
     expect(facts!.id, 'the X is the screen\'s own registered back button').toBe(screenMeta(SCREEN_OF[name]!).backButton);
     // 8 / 12 px and a 32 px X in the menu's own lengths (#2584): window pixels are the factor times that, within a pixel of rounding.
-    const near = (real: number, local: number) => Math.abs(real - local * facts!.k) <= 1;
-    expect(near(facts!.dx, -8) && near(facts!.dy, -12), `same offset from the panel corner: ${facts!.dx}, ${facts!.dy}`).toBe(true);
-    expect(near(facts!.size[0], 32) && near(facts!.size[1], 32), JSON.stringify(facts!.size)).toBe(true);
+    if (facts!.k === 1) {
+      expect([Math.round(facts!.dx), Math.round(facts!.dy)], 'same offset from the panel corner').toEqual([-8, -12]);
+      expect(facts!.size.map(Math.round)).toEqual([32, 32]);
+    } else {
+      // Measured at 1280x800 (factor 1.2): the corner offset is 0.6 px off 12 x 1.2 (borders snap to whole window pixels), the size is exact.
+      expectPx(facts!.dx, -8, facts!.k, 'X offset x', 1); expectPx(facts!.dy, -12, facts!.k, 'X offset y', 1);
+      expectPx(facts!.size[0], 32, facts!.k, 'X width', 0.05); expectPx(facts!.size[1], 32, facts!.k, 'X height', 0.05);
+    }
     expect(facts!.hit, 'the X is on top and not clipped by the scrolling card').toBe(true);
     expect(facts!.back, 'a direct child of the card, outside .actions').toBe(true);
     expect(facts!.footerCloses.some(Boolean), 'no footer holds only the close button').toBe(false);
@@ -332,8 +338,9 @@ test.describe('home bottom bar touch geometry', () => {
       await info.attach('duo-bar-metrics', { body: JSON.stringify(facts, null, 2), contentType: 'application/json' });
       await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       expect(facts.viewport).toEqual([width, height]);
-      expect(facts.bottomInset).toBeCloseTo(inset, 1);   // a device inset is window pixels: the zoomed menu does not enlarge it (#2584)
-      expect(facts.bar.bottom).toBeCloseTo(height - (width > 900 ? 24 * facts.k : 0), 0);
+      // A device inset is window pixels: the zoomed menu does not enlarge it (#2584); above factor 1 the computed padding x factor carries float noise.
+      if (facts.k === 1) expect(facts.bottomInset).toBe(inset); else expect(facts.bottomInset).toBeCloseTo(inset, 3);
+      expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.k, 'bar distance from the bottom');
       expect(facts.buttons).toHaveLength(4);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
@@ -353,9 +360,9 @@ test.describe('home bottom bar touch geometry', () => {
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
       // The bar sizes are the menu's own lengths times the factor (#2584).
-      expect(facts.bar.height, 'bar including the measured safe area').toBeCloseTo((barHeight - inset) * facts.k + inset, 0);
-      expect(facts.sideHeight).toBeCloseTo(sideHeight * facts.k, 0);
-      expect(facts.buttons.find(b => b.id === 'm-playbig')!.height).toBeCloseTo(goHeight * facts.k, 0);
+      expectPx(facts.bar.height - inset, barHeight - inset, facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
+      expectPx(facts.sideHeight, sideHeight, facts.k, 'side button height');
+      expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.height, goHeight, facts.k, 'Play button height');
       if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * facts.k + inset);
     });
   }
@@ -414,7 +421,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     const facts = await page.locator('#m-online').evaluate(root => {
       const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
       const create = box('#ol-create-card'), join = box('#ol-join-card');
-      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height / (Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1),   // in the menu's own lengths (#2584)
+      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height, k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1,
         
         columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
         setsDropdowns: root.querySelectorAll('#ol-sets [role=combobox]').length,
@@ -425,7 +432,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
     expect(facts.viewport).toEqual([width, height]);
     expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
-    expect(facts.codeHeight).toBeCloseTo(32, 0);
+    expectPx(facts.codeHeight, 32, facts.k, 'room code height');   // measured at 1280x800: 38.390625 for 32 x 1.2
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
     expect(facts.setsDropdowns).toBe(1);
     expect(facts.overflow).toBe(false);

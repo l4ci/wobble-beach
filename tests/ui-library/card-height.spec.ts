@@ -1,6 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { menuScale } from './scale';
+import { menuScale, expectPx } from './scale';
 
 // #1626: on a tall desktop window a menu card stops at an upper bound; its body scrolls past it.
 // The value is the one shown at the look; a new pick changes this constant and the token in base.css.
@@ -68,6 +68,6 @@ for (const [viewport, expected] of [['768x1024', 976], ['390x844', 796], ['1280x
     // The 48 px of room around the card are the menu's lengths too: the window pixels left are the window height over the factor, less 48.
     const k = await menuScale(frame), local = Math.round((expected + 48) / k - 48);
     expect(Math.round(await maxHeight(frame))).toBe(local);
-    expect(Math.abs(await height(frame) / k - local)).toBeLessThanOrEqual(1);
+    expectPx(await height(frame), local, k, 'card height', 1);   // measured at 1280x800: layout rounding of the factor, under 1 px
   });
 }

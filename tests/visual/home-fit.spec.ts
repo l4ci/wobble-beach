@@ -1,3 +1,4 @@
+import { expectPx } from './menu-scale';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -105,8 +106,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const b = (await page.locator(id).boundingBox())!;
       // The icon is 32 px at menu factor 1; above it the menu zooms it (#2584), by the factors of its ancestors.
       const zoom = await page.locator(id).evaluate(el => { let z = 1; for (let n: Element | null = el; n; n = n.parentElement) z *= Number.parseFloat(getComputedStyle(n).zoom) || 1; return z; });
-      expect(b.width, id).toBeCloseTo(32 * zoom, 1);
-      expect(b.height, id).toBeCloseTo(32 * zoom, 1);
+      expectPx(b.width, 32, zoom, `${id} width`); expectPx(b.height, 32, zoom, `${id} height`);   // measured at 1280x800: 38.390625 for 32 x 1.2
     }
     // The quick-play chips are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
     for (const id of ['[data-quick="bot"]', '#m-event', '[data-quick="online"]']) {

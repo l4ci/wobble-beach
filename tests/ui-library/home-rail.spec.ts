@@ -1,6 +1,6 @@
 import { openCase } from './open-case';
 import { expect, test } from '@playwright/test';
-import { menuScale } from './scale';
+import { menuScale, expectPx } from './scale';
 
 // #2588: the leaderboard icon is the third round icon of the home rail, directly below Replays, and the rail still fits every window.
 const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];
@@ -22,8 +22,8 @@ for (const viewport of SIZES) {
     const [news, replays, board] = rail.icons;
     expect(board, 'the icon shows with the account service on').not.toBeNull();
     const k = await menuScale(frame);   // 32 px in the menu's own lengths (#2584)
-    expect(board!.w).toBeCloseTo(32 * k, 1);
-    expect(board!.h).toBeCloseTo(32 * k, 1);
+    // Measured at 1280x800: 38.390625 for 32 x 1.2 (fractional zoom snapping, 0.01 px).
+    expectPx(board!.w, 32, k, 'rail icon width', 0.05); expectPx(board!.h, 32, k, 'rail icon height', 0.05);
     expect(Math.abs(board!.x - replays!.x)).toBeLessThanOrEqual(1);
     expect(board!.y - (replays!.y + replays!.h), 'directly below Replays, in the rail gap').toBeGreaterThanOrEqual(0);
     expect(board!.y - (replays!.y + replays!.h)).toBeLessThanOrEqual(replays!.y - (news!.y + news!.h) + 1);
