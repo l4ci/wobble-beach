@@ -122,6 +122,9 @@ for (const touch of [false, true]) {
     await page.mouse.move(beach.x, beach.y); await page.mouse.down();
     await page.mouse.move(beach.x + 30, beach.y + 30); await page.mouse.up();
     await expect(page.locator('#m-inventory')).toBeVisible();
+    // The purchase toast hangs over the top of the scene until it leaves (the figure sits there since #2607 removed the header above it).
+    await page.evaluate(() => window.__tick(250));
+    await expect(page.locator('#toast .toast-item')).toHaveCount(0);
     const figure = await page.evaluate(() => {
       const v = window.__wbDebug!.sceneView();
       return { x: 200 * v.s + v.ox, y: 430 * v.s + v.oy };
