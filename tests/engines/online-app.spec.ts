@@ -1629,13 +1629,19 @@ test('260 bounded rollback is visible through a profiled real WebRTC channel', a
       const check = () => { if (api.netStats()?.waiting) resolve(); else if (performance.now() - waitStarted > 10_000) reject(new Error('the profiled stall never began')); else requestAnimationFrame(check); };
       check();
     });
-    const started = performance.now();
+    const started = performance.now(), startTick = api.ticks();
     dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
     dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
     const samples: { tick: number; y: number; waiting: boolean; at: number }[] = [];
-    await new Promise<void>(resolve => {
-      const observe = () => { samples.push({ tick: api.ticks(), y: api.world().blobs[0]!.y, waiting: api.netStats()!.waiting, at: performance.now() - started });
-        if (performance.now() - started >= 1200) resolve(); else requestAnimationFrame(observe); };
+    const sample = () => samples.push({ tick: api.ticks(), y: api.world().blobs[0]!.y, waiting: api.netStats()!.waiting, at: performance.now() - started });
+    // Sampled in the press task itself: the stall is still on there. A first sample taken in a later frame can come after the 300 ms
+    // wall-clock stall has ended when the page is starved.
+    sample();
+    // The window is 72 sim ticks after the press (the old 1200 ms of wall time), not wall time: a starved page runs few ticks per second
+    // and may not reach the jump inside a wall-clock window. The wall limit only ends a page that no longer ticks.
+    await new Promise<void>((resolve, reject) => {
+      const observe = () => { sample();
+        if (api.ticks() - startTick >= 72) resolve(); else if (performance.now() - started > 20_000) reject(new Error('the sim stopped ticking')); else requestAnimationFrame(observe); };
       requestAnimationFrame(observe);
     });
     return samples;
@@ -1651,7 +1657,7 @@ test('260 rendered free flight and local input stay responsive through short ord
   type FlightWindow = typeof window & { __flight: {
     sentNext: number;
     sentStart: boolean;
-    rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[];
+    rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number; apart: number }[];
   } };
   // Install before navigation so timers, rAF and performance share one monotonic clock from app startup.
   const installClock = (page: Page) => page.clock.install();
@@ -1676,7 +1682,13 @@ test('260 rendered free flight and local input stay responsive through short ord
     CanvasRenderingContext2D.prototype.translate = function(x, y) {
       const w = api.world();
       // The draw blends previous -> current tick, so the ball is the translate within one tick's travel of the sim ball.
-      if (api.phase === 'playing' && Math.hypot(x - w.ball.x, y - w.ball.y) < 30 ) state.rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
+      // The off-screen ball marker in the HUD (drawBall at the view's top edge) also translates near the ball while the camera is
+      // still moving, and a stalled page leaves it there longer (#2696). One draw, one sample: the translate nearest to the sim ball.
+      const apart = Math.hypot(x - w.ball.x, y - w.ball.y), at = performance.now(), last = state.rendered[state.rendered.length - 1];
+      if (api.phase === 'playing' && apart < 30) {
+        const sample = { frame: w.frame, x, y, at, blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks, apart };
+        if (last?.at !== at) state.rendered.push(sample); else if (apart < last.apart) state.rendered[state.rendered.length - 1] = sample;
+      }
       original.call(this, x, y);
     };
   });
