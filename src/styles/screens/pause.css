@@ -80,7 +80,8 @@
   /* Longhands, not the font shorthand: it would reset the tabular figures the changing numbers need (.award). */
   :is(#gameover,#online-end) .award :is(.awline,.awslot){order:4;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
   :is(#gameover,#online-end) .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
-  :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--o-fill)}
+  /* The ribbon's dark blue: 14px text needs 4.5:1 on the light reward card, which --o-fill misses (#2647). */
+  :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--ribbon-end)}
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
