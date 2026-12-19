@@ -134,14 +134,15 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
   }
   // Ordinary wardrobe links keep Colors; legacy shop links choose the showcase start (#2296).
   await page.goto('/dist/de/#/inventory');
-  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'color');
+  await expect(page.locator('#inv-subcats .on')).toHaveAttribute('data-chip', 'color');
+  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'wobble');
   await page.goto('/dist/de/#/shop');
   await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/inventory$/);
   await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'featured');
   await page.reload();
   await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', 'color');
+  await expect(page.locator('#inv-subcats .on')).toHaveAttribute('data-chip', 'color');
   for (const route of ['/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

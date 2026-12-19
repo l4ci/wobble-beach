@@ -85,12 +85,17 @@ describe('1346 award guard', () => {
     tour.format = 'single';
     tour.players.splice(0, tour.players.length,
       { name: 'Champ', color: 'Pink', device: 'wasd', profileId: p.id, stats: newPlayerStats() },
-      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
+      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() },
+      { name: 'Di', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() },
+      { name: 'Ed', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
     startRun(tour, seededRng(3));
-    const m = nextMatch(tour)!.m, idx = tour.players.findIndex(pl => pl.profileId === p.id), win = (m.a === idx ? 0 : 1) as 0 | 1;
-    S.match.score = win === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
     Object.assign(S.stats[p.id], { gold: 100, xp: 40 });
-    guarded.tourRecord(win, ST);
+    // Four players: the champion needs two won matches for the podium award (#2655).
+    for (let m = nextMatch(tour)?.m; m; m = nextMatch(tour)?.m) {
+      const idx = tour.players.findIndex(pl => pl.profileId === p.id), win = (m.a === idx ? 0 : m.b === idx ? 1 : (m.a as number) < (m.b as number) ? 0 : 1) as 0 | 1;
+      S.match.score = win === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
+      guarded.tourRecord(win, ST);
+    }
     expect(S.stats[p.id]).toMatchObject({ tournaments: 1, tournamentWins: 1, gold: 100, xp: 40 });
   });
 

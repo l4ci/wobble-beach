@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { bootPage } from './boot-page';
 import { PRESETS, unlockedWardrobe } from './presets';
+import { pickTab } from './wardrobe-tabs';
 
 test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop @mobile', async ({ page }) => {
   await bootPage(page, { preset: unlockedWardrobe(PRESETS.playerGold), clock: 'deterministic' });
@@ -24,8 +25,9 @@ test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop
 
   await page.locator('#inv-back').click();
   await page.locator('#m-inv1').click();
-  await expect(page.locator('#inv-cats [data-chip="color"]')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#inv-cats [data-chip="head-top"]').click();
+  // The wardrobe opens where the player left it (#2608): New, as the gold chip opened it.
+  await expect(page.locator('#inv-cats [data-chip="featured"]')).toHaveAttribute('aria-selected', 'true');
+  await pickTab(page, 'head-top');
   await page.locator('#inv-grid [data-part="rallyband"]').click(); // removes the worn headband
   await expect.poll(savedParts).not.toContain('rallyband');
   await page.locator('#inv-back').click();
