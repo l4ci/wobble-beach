@@ -24,6 +24,6 @@ Frozen; never edit. It references the same fonts without its own notice. MIT cov
 
 ## Dependencies
 
-`pnpm check:licences` (in `pnpm check`) reads `pnpm licenses list --prod --json`, rejecting licences outside `scripts/check-licences.mjs`: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0. Current licences: MIT, ISC, Apache-2.0, BSD-3-Clause, MIT-0 (nodemailer).
+`pnpm check:licences` (in `pnpm check`) reads `pnpm licenses list --prod --json`, rejecting licences outside `scripts/check-licences.mjs`: MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD, CC0-1.0, BlueOak-1.0.0, Unlicense, Python-2.0, MIT-0. Current licences: MIT, ISC, BSD-3-Clause, MIT-0 (nodemailer).
 
 The root invocation covers production dependencies, including transitives, of root, `packages/server`, `packages/shared`; no `-r` needed. The client bundles no third-party library; the server image bundles original code and loads `dependencies` at runtime. Development/test tools (e.g. `axe-core`, MPL-2.0) are excluded; MPL-2.0 is not allowlisted. Libraries Vite bundles into `dist/` must be `dependencies` to receive checks.
