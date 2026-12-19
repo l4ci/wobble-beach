@@ -17,6 +17,7 @@ import type { Session } from '../game/state';
 import type { MatchStats } from '../sim/types';
 import { nextMatch, recordResult } from '../tournament/run';
 import type { SkinRef } from '../config/types';
+import { RANKED } from '../config/match-policy';
 import { setCameraTarget, type Camera } from '../game/camera';
 import { view, applyCamera, type View } from '../render/view';
 
@@ -48,6 +49,8 @@ export interface OnlineDebugApi {
   dropLink(): void;
   /** After a match: saves its input log as a file (no button for players, the format prepares M02). */
   exportLog(): void;
+  /** Gives this page's running match the Ranked policy (no rematch, rating rules) without a ranked pairing: both pages of a duel call it. */
+  setRanked(): void;
 }
 
 export interface DebugApi {
@@ -172,6 +175,7 @@ export function createDebugApi(
       setBuild,
       dropLink,
       exportLog,
+      setRanked() { o.conn.policy = RANKED; },
     },
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     finishTournament() {
