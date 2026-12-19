@@ -220,7 +220,7 @@ describe('share a replay (#383)', () => {
     expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
     ask();
     expect(d.get('rp-share').hidden).toBe(false); expect(d.get('replays-list').hidden).toBe(true);
-    expect(d.get('rp-share-match').textContent).toBe('vs Good');
+    expect(d.get('rp-share-match').textContent).toBe('gegen Good');
     expect(d.get('rp-share-go').hidden).toBe(false); expect(d.get('rp-share-cancel').hidden).toBe(false);
     expect(d.get('rp-share-made').hidden).toBe(true); expect(d.get('rp-share-copy').hidden).toBe(true);
     d.get('rp-share-cancel').fire('click');
