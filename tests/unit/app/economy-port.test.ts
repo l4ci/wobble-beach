@@ -9,6 +9,7 @@ import { achTier, achTierGold, claimGoldBetween } from '../../../src/profile/ach
 import { setOffer } from '../../../src/profile/cosmetic-sets';
 import { newProfileStats } from '../../../src/profile/model';
 import { itemSeasons } from '../../../src/app/seasons';
+import { carryEdits, holdSave } from '../../../src/profile/window-edits';
 
 // #1600: one buy/claim suite for both adapters of the economy port. The local adapter runs on the profile layer; the server
 // adapter on a fake server economy that books like the ledger (gold, items, claimed tiers, quests) and answers like the routes.
@@ -221,5 +222,24 @@ describe('live purchase XP source', () => {
     expect(await r.port.buyItem(r.p, 'cap:lila')).toMatchObject({ kind: 'bought' });
     expect(r.server!.sent).toHaveLength(1);
     expect(r.st.xp).toBe(0);
+  });
+});
+
+// #2660: a purchase made while an incoming account save loads. The server adapter books on the server and only mirrors the
+// item, so the stored stats do not change and the item goes on top of the loaded save. The local adapter pays from the
+// stored gold; that purchase is left out and the loaded gold stays.
+describe.each(['local', 'server'] as const)('purchase in the load window of an incoming account save, %s adapter', kind => {
+  it(kind === 'server' ? 'carries the booked item and leaves the gold alone' : 'leaves out the item and the payment', async () => {
+    const r = rig(kind, { gold: 100 });
+    Object.assign(r.p, { color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'auto', skin: { id: 'bumps', parts: [] } });
+    const mine = { profiles: [r.p], activeId: r.p.id, stats: { [r.p.id]: r.st } };
+    const base = holdSave(mine), theirs = holdSave(mine);
+    theirs.stats[r.p.id]!.gold = 80;   // the incoming save differs from what this device held
+    expect(await r.port.buyItem(r.p, CAP)).toMatchObject({ kind: 'bought' });
+    const edits = carryEdits(base, mine, theirs);
+    expect(theirs.stats[r.p.id]!.gold).toBe(80);
+    expect(edits.stats).toEqual([]);
+    expect(theirs.profiles[0]!.inventory.includes(CAP)).toBe(kind === 'server');
+    expect(edits.profiles).toBe(kind === 'server');
   });
 });

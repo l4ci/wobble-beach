@@ -6,9 +6,9 @@
 
 Wardrobe's Balls category includes the free Wobble Beach logo ball, equipped on new profiles. Other balls, including white, have individual prices within their rarity bands, without level requirements. Locked tiles open the purchase bar; equipping requires purchase. Highlighting shows saved equipment; previews change neither ownership nor equipment.
 
-The equipped ball rests on the home screen's sand, beside the character on the left in Wardrobe. All categories show the same complete scene, including previews of unowned balls. Choosing No, another category or Back discards previews. Buy/No sit at the bottom, Back top-left.
+The equipped ball rests on the home screen's sand, beside the character on the left in Wardrobe. All categories show the same complete scene, including previews of unowned balls. Choosing Cancel, another category or the close X discards previews. Buy/Cancel sit at the bottom, the close X top-right.
 
-Each profile equips exactly one ball. Profile/setup selectors and random selection are removed; Custom rules' ball size remains separate.
+Each profile equips exactly one ball. Profile/setup selectors are removed. The Ball and Color tabs start with a Random tile, which wears a random owned ball or colour instead of a fixed pick; Custom rules' ball size remains separate.
 
 Matches capture both participants' balls at startup. The serving player's ball appears, changing with service after scoring, never on opponent contact. Guests/profileless bots use the logo ball; both online peers share assignments. Skins affect neither trajectories, collision size nor rules.
 
@@ -22,7 +22,7 @@ The tabs sit on two levels of chips (#2608). Level 1 lists New, Seasons (only wh
 
 Every tab uses the wardrobe's canonical tiles and selected-item bar. A part has one tile with its colour variants; selecting an unowned item tries it on, Buy purchases and wears it, and Wear equips an owned selection. Trying on and Cancel do not save equipment. The same canonical `buyStatus` and `buy` rules enforce prices, gold and season availability.
 
-Sets groups permanent sets and visible seasonal sets under their category headings. A seasonal set appears during its season or when at least one of its parts is owned. Outside its season, a retained seasonal set shows no price or Buy action; complete owned sets can still be worn. Available incomplete sets can be bought for the price of their missing parts with the existing set discount. Struck-through prices and savings appear only when the saving is above zero. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
+Sets groups permanent sets and visible seasonal sets under their category headings. A seasonal set appears during its season, or outside it when every part is owned; a partly owned set is then hidden and its owned parts stay in the item tabs. Outside its season, a retained seasonal set shows no price or Buy action; complete owned sets can still be worn. Available incomplete sets can be bought for the price of their missing parts with the existing set discount. Struck-through prices and savings appear only when the saving is above zero. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
 
 See the [wardrobe showcase cases](ui-library.md) at desktop and phone widths.
 

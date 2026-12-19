@@ -56,6 +56,8 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
       window.matchMedia = query => query === '(any-hover:hover)' ? { ...media(query), matches: true } as MediaQueryList : media(query);
     });
     await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    // The start hint is not the subject here (#2645): in a low window its legends reach into the HUD crop for 3 s.
+    await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
     for (const [label, maxSets, history] of [
       ['empty', 3, []], ['alternating', 5, [[15, 8], [7, 15]]],
       ['straight-final', 3, [[15, 8], [15, 7]]],

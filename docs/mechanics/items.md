@@ -241,6 +241,40 @@ Snowman has grainy snow material; disabling color effects shows its base color. 
 | --- | --- | --- | --- |
 | color:Schneemann | 230 | winter | ![color:Schneemann](../item-images/color%253ASchneemann.png) |
 
+Plain colors have no image. Price 0 means always owned.
+
+| ID | Price | Rarity |
+| --- | --- | --- |
+| color:Bordeaux | 120 | Shell |
+| color:Rot | 0 | – |
+| color:Koralle | 110 | Shell |
+| color:Pfirsich | 40 | Pebble |
+| color:Orange | 0 | – |
+| color:Braun | 110 | Shell |
+| color:Sand | 40 | Pebble |
+| color:Gold | 1000 | – |
+| color:Senf | 120 | Shell |
+| color:Gelb | 0 | – |
+| color:Oliv | 120 | Shell |
+| color:Limette | 120 | Shell |
+| color:Grün | 0 | – |
+| color:Dunkelgrün | 120 | Shell |
+| color:Mint | 40 | Pebble |
+| color:Türkis | 40 | Pebble |
+| color:Petrol | 120 | Shell |
+| color:Hellblau | 40 | Pebble |
+| color:Blau | 0 | – |
+| color:Navy | 120 | Shell |
+| color:Lavendel | 450 | Pearl |
+| color:Lila | 700 | Pearl |
+| color:Beere | 450 | Pearl |
+| color:Magenta | 450 | Pearl |
+| color:Pink | 120 | Shell |
+| color:Rosa | 40 | Pebble |
+| color:Weiß | 240 | Starfish |
+| color:Grau | 110 | Shell |
+| color:Schwarz | 240 | Starfish |
+
 Patterns deform with the body, leaving the face clear. Disabling color effects shows the base color. Seasonal patterns sell only in season; ownership and equipment persist.
 
 | ID | Pattern | Price | Season | Image |

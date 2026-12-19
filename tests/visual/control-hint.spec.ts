@@ -6,7 +6,7 @@ import { openPlay, pickSetupInput } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
-type Input = 'pad' | 'tilt';
+type Input = 'pad' | 'tilt' | 'arrows' | 'keys-swapped';
 
 async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false, input?: Input) {
   const preset = { ...PRESETS[local ? 'twoPlayers' : 'player'] };
@@ -24,6 +24,12 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
     settings.devs = ['gamepad', 'arrows'];
     settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: {}, deleted: [] };
   }
+  // #2645: one keyboard set alone, and two people with the sets swapped (arrows on the left side).
+  if (input === 'arrows') {
+    settings.devs = ['arrows', 'arrows'];
+    settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['arrows'] }, recovery: {}, deleted: [] };
+  }
+  if (input === 'keys-swapped') settings.devs = ['arrows', 'wasd'];
   if (input === 'pad') await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{
       index: 0, connected: true, id: 'Hint pad', mapping: 'standard', timestamp: 0,
@@ -32,7 +38,8 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
   });
   preset['bv.settings'] = JSON.stringify(settings);
   await seedPage(page, { preset, clock: 'deterministic' });
-  if (local) await page.addInitScript(() => {
+  const touchPair = local && !input;
+  if (touchPair) await page.addInitScript(() => {
     const mm = window.matchMedia.bind(window);
     window.matchMedia = q => {
       const result = mm(q);
@@ -46,7 +53,7 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
   await page.evaluate(() => window.__tick(2));
   await openPlay(page);
   await page.click(`.modebtn[data-mode="${local ? '2p' : 'bot'}"]`);
-  if (local) for (const slot of await page.locator('#m-slots > .slot').all()) {
+  if (touchPair) for (const slot of await page.locator('#m-slots > .slot').all()) {
     await pickSetupInput(slot.locator(':scope > .chips').last(), /Touch/);
   }
   await page.click('#m-play');
@@ -159,20 +166,97 @@ test('hint flash lasts three seconds @mobile', async ({ page }) => {
   await expect(page.locator('#ctrlhint')).toHaveClass(/\boff\b/);
 });
 
-test('local two-player keeps one hint in each half with fixed setting on @mobile', async ({ page }) => {
+/**
+ * The legend leaves the wobbles free (#2645). The court (800 x 600) is fitted and centred: a standing head ends 107 units
+ * below the centre and the ground lies at 200. A window wider than 4:3 has the legend above the heads, a narrower one
+ * below the feet, on the free sand under the court.
+ */
+function expectClearOfWobbles(page: Page, box: { y: number; height: number }): void {
+  const { width, height } = page.viewportSize()!;
+  const unit = Math.min(width / 800, height / 600);
+  if (width / height > 4 / 3) expect(box.y + box.height).toBeLessThan(height / 2 + 107 * unit);
+  else expect(box.y).toBeGreaterThan(height / 2 + 200 * unit);
+}
+
+// #2645: two people at one device get one legend per court half, each with the controls of that side only.
+test('local two-player shows one touch legend in each half, clear of the wobbles, with fixed setting on @mobile', async ({ page }) => {
   await start(page, 'button', true, false, true);
-  await expect(page.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
+  const hint = page.locator('#ctrlhint');
+  await expect(hint).toHaveClass(/\btwo\b/);
+  await expect(hint).not.toHaveClass(/fixedctl/);
   const viewport = page.viewportSize()!;
-  const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
-  expect(left.x + left.width / 2).toBeLessThan(viewport.width / 2);
-  expect(right.x + right.width / 2).toBeGreaterThan(viewport.width / 2);
-  await expect(page.locator('.ghoststick')).toBeVisible();
-  await expect(page.locator('.ghostjump')).toBeVisible();
-  // Each ghost sits in its own half, and fixed controls do not move the hint.
-  const stick = await rect(page, '.ghoststick'), jump = await rect(page, '.ghostjump');
-  expect(stick.x + stick.width / 2).toBeLessThan(viewport.width / 2);
-  expect(jump.x + jump.width / 2).toBeGreaterThan(viewport.width / 2);
-  expect(viewport.height - (left.y + left.height)).toBeCloseTo(viewport.height * 0.22, 1);
+  const left = await rect(page, '#hintP1'), right = await rect(page, '#hintP2');
+  expect(left.x).toBeGreaterThanOrEqual(0);
+  expect(left.x + left.width).toBeLessThanOrEqual(viewport.width / 2);
+  expect(right.x).toBeGreaterThanOrEqual(viewport.width / 2);
+  expect(right.x + right.width).toBeLessThanOrEqual(viewport.width);
+  for (const side of ['#hintP1', '#hintP2']) {
+    await expect(page.locator(`${side} .hintrow`)).toHaveCount(2);
+    await expect(page.locator(`${side} .key`)).toHaveText(['Ziehen', 'Tippen']);
+    await expect(page.locator(`${side} .key`).first()).toBeVisible();
+  }
+  // The move and jump boxes of a single player, and their ghost graphics, are not shown to two people.
+  await expect(page.locator('#hintL')).toBeHidden();
+  await expect(page.locator('#hintR')).toBeHidden();
+  await expect(page.locator('.ghoststick')).toBeHidden();
+  await expect(page.locator('.ghostjump')).toBeHidden();
+  // The faces stay free: both legends are clear of the wobbles.
+  expectClearOfWobbles(page, left);
+  expectClearOfWobbles(page, right);
+  await expect(page.locator('#help .touch')).toHaveText('Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen');
+});
+
+test('local two-player legends and help line follow the device of each side @desktop', async ({ page }) => {
+  await start(page, 'button', false, false, true, 'keys-swapped');
+  await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
+  // Arrows steer the left side here, WASD the right: the legends follow the assignment.
+  await expect(page.locator('#hintP1 .key')).toHaveText(['←', '→', '↑']);
+  await expect(page.locator('#hintP2 .key')).toHaveText(['A', 'D', 'W', 'Leertaste']);
+  await expect(page.locator('#ctrlhint .key:has(.inline-icon):visible')).toHaveCount(0);   // no mouse, pad or touch legend
+  await expect(page.locator('#hintL')).toBeHidden();
+  const viewport = page.viewportSize()!;
+  const left = await rect(page, '#hintP1'), right = await rect(page, '#hintP2');
+  expect(left.x + left.width).toBeLessThanOrEqual(viewport.width / 2);
+  expect(right.x).toBeGreaterThanOrEqual(viewport.width / 2);
+  expectClearOfWobbles(page, left);
+  expectClearOfWobbles(page, right);
+  await expect(page.locator('#helpkb')).toHaveText('P1: ← → bewegen, ↑ springen · P2: A D bewegen, W Leertaste springen · Esc = Pause');
+});
+
+// #2645: in a narrow portrait window the half-wide legends wrap to several rows. Above the heads they covered the
+// upper court; they start under the sand line there, so the score (top) and the serve ball stay free.
+test('narrow portrait window puts both legends under the court, clear of serve ball and score @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await start(page, 'button', false, false, true, 'keys-swapped');
+  await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
+  const unit = Math.min(320 / 800, 568 / 600), ground = 568 / 2 + 200 * unit, ballBottom = 568 / 2 - 100 * unit + 30 * unit;
+  const left = await rect(page, '#hintP1'), right = await rect(page, '#hintP2');
+  const help = await rect(page, '#help');
+  for (const box of [left, right]) {
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.y).toBeGreaterThan(ground);        // under the players' feet: the court, the ball and the score are above
+    expect(box.y).toBeGreaterThan(ballBottom);    // serve ball at court (200, 200)
+    expect(box.y + box.height).toBeLessThanOrEqual(help.y);   // and it does not run into the help line
+  }
+  expect(left.x).toBeGreaterThanOrEqual(0);
+  expect(left.x + left.width).toBeLessThanOrEqual(160);
+  expect(right.x).toBeGreaterThanOrEqual(160);
+  expect(right.x + right.width).toBeLessThanOrEqual(320);
+});
+
+test('solo legend and help line name only the chosen keyboard set, above the head @desktop', async ({ page }) => {
+  await start(page, 'button', false, false, false, 'arrows');
+  await expect(page.locator('#ctrlhint')).not.toHaveClass(/\btwo\b/);
+  await expect(page.locator('#hintL .kbonly .key')).toHaveText(['←', '→']);
+  await expect(page.locator('#hintR .kbonly .key')).toHaveText(['↑']);
+  await expect(page.locator('#hintP1')).toBeHidden();
+  await expect(page.locator('#helpkb')).toHaveText('← → bewegen, ↑ springen · Esc = Pause');
+  const { left, right } = await hintRects(page);
+  expectClearOfWobbles(page, left);
+  expectClearOfWobbles(page, right);
+  // White text on the ink plate: no see-through text over the sand any more.
+  expect(await page.locator('#help').evaluate(el => { const c = getComputedStyle(el); return [c.opacity, c.color, c.backgroundColor]; }))
+    .toEqual(['1', 'rgb(255, 255, 255)', 'rgba(29, 35, 64, 0.78)']);
 });
 
 async function hintRects(page: Page) {
@@ -229,6 +313,9 @@ test('first match after onboarding holds the hint on the own half @desktop', asy
   const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
   expect(left.x + left.width).toBeLessThanOrEqual(right.x);
   expect(right.x + right.width).toBeLessThan(viewport.width / 2);
+  // #2645: the held boxes are clear of the new player's wobble.
+  expectClearOfWobbles(page, left);
+  expectClearOfWobbles(page, right);
   // The welcome toast closed with the screen change to the match.
   await expect(page.locator('#toast .toast-item')).toHaveCount(0);
 });

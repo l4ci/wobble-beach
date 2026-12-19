@@ -216,11 +216,23 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
+      ...tournamentOwnSide(s, deps.profileOf),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
   return true;
+}
+/**
+ * #2641: the side of the profile that is active on this device, only in a tournament match and only when exactly one seat is that profile.
+ * A guest seat has no profile; the same profile on both seats, a second device profile against a guest, or no active profile gives nothing,
+ * so the replay row stays neutral. The comparison is by profile id, never by name.
+ */
+function tournamentOwnSide(s: Session, profileOf: (side: Side) => Profile | null): { ownSide?: Side } {
+  const active = s.profile?.id;
+  if (s.mode !== 'tournament' || !s.tour.cur || !active) return {};
+  const mine = ([0, 1] as const).filter(i => profileOf(i)?.id === active);
+  return mine.length === 1 ? { ownSide: mine[0] } : {};
 }
 /** Countdown zoom text; equipment is snapshotted by the match start. A career boss names its rules under it (#1725) in the rule pills' words (#1823). */
 function newGameFx(app: AppState, deps: Pick<MatchStartDeps, 'ruleWords'>): void {

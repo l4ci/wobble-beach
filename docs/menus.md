@@ -6,13 +6,13 @@ The home film icon opens [local replays](replays.md).
 
 ## Browser address
 
-`/de/` and `/en/` select language; fragments such as `#/play/local` and `#/settings` select views. [URL mapping](navigation.md) covers direct entry, Back/Forward, room links and confirmation before leaving matches.
+A language path such as `/de/` or `/en/` selects one of the eight languages; fragments such as `#/play/local` and `#/settings` select views. [URL mapping](navigation.md) covers direct entry, Back/Forward, room links and confirmation before leaving matches.
 
 ## Wardrobe
 
 Back or tapping the scene outside the drawer, including the character, closes Wardrobe, discards unowned previews and restores the home camera. Drawer actions and dragging/scrolling out of it keep it open.
 
-Sets appears once any set part is owned. Equip set equips owned parts, leaving other slots unchanged; complete sets show Set complete.
+The Sets tab is always shown. Wear set equips owned parts, leaving other slots unchanged; complete sets show Set complete.
 
 ## Pause menu
 
@@ -22,7 +22,7 @@ Bot-versus-bot shows End game; matches with humans show Give up.
 
 ## Quests
 
-Home shows [daily/weekly quests](quests.md), progress and gold. The profile-adjacent quest icon opens the full list from every view. Its badge counts unfinished daily/weekly quests, excluding completed quests awaiting persistence; zero hides it. Pause's Quests entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
+Home shows [daily/weekly quests](quests.md), progress and gold. The Quests button in the home bottom navigation opens the full list. Its badge counts quests with gold to claim while there are any, else unfinished daily/weekly quests; at zero it shows a check, or a saving mark while completed quests await persistence. Pause's Quests entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
 
 [Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
 
@@ -42,7 +42,7 @@ Invitation/room links defer offers until returning home after the online flow. O
 
 ## News
 
-Home lists the three newest articles (title, date, excerpt) below-left of the logo. Clicking opens an overlay with Close top-left, Older/Newer bottom and `#/news/<id>` address. Phones/short landscape views (width <= 700 px or height <= 500 px) replace the list with a round top-left News icon. Icon/heading share an unread count.
+Home has a News icon in the icon rail at the top right. Clicking opens an overlay with the close X top-right, Older/Newer bottom and `#/news/<id>` address. The icon's badge shows the unread count.
 
 Signed-in players count unopened articles from the previous visit's UTC calendar day (`previousVisit`), including on new devices. Older articles stop counting; list-only exposure may therefore become read next visit. Guests/accounts without previous visits count unopened articles from the last 7 days. Counters stay hidden until initial account lookup finishes. Opening immediately marks read; local `newsRead` persists across reloads without sync.
 

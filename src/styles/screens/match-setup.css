@@ -81,6 +81,7 @@
 #m-tour .t-rules-more[hidden]{display:none}
 #m-tour .t-rules-more #t-noprize{flex:1 1 12em;margin:0;text-align:left}
 #m-tour .t-rules-more #t-noprize[hidden]{display:none}
+#m-tour #t-award-hint{margin:calc(-1*var(--space-2)) 0 var(--space-3);text-align:right;text-wrap:pretty}
 /* The rules popup: the pause board (board.ts look, narrow) on the shared popup dim over the whole screen; its body scrolls. */
 #m-tour .rules-pop{position:fixed}
 #m-tour .rules-pop .board{max-height:100%}
