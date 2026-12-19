@@ -151,7 +151,7 @@ for (const variant of ['tried on', 'worn'] as const) {
     await page.locator('#m-inv1').click();
     await page.locator('#inv-cats [data-chip="sets"]').click();
     await page.locator(`#inv-grid [data-${variant === 'worn' ? 'wear' : 'buy'}-set="gingerbread"]`).click();
-    await page.locator('#inv-cats [data-chip="seasonal:winter"]').click();
+    await pickTab(page, 'seasonal:winter');
     await page.locator('#inv-grid [data-part="Raureif"]').click();
     await page.locator('#inv-foot #inv-buy').click();
     await expect.poll(async () => (await storedProfile(page)).color).toBe('Raureif');
