@@ -1393,8 +1393,13 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     // A real sibling tab reports a match through the existing presence socket. Its account's menu
     // tab must update eligibility as well, then recover when the matching tab disconnects.
     const sibling = await a.newPage();
+    // The ticket request needs the sibling's account session. A start before the session lookup settles plays without a
+    // ticket (local profile only), and `careerReady` then never turns true. The tab reads the friends list only once the
+    // session is applied, so that request is the state to wait for; the listener goes up before the page loads.
+    const sessionApplied = sibling.waitForRequest(r => r.method() === 'GET' && new URL(r.url()).pathname === '/api/account/friends');
     await sibling.goto('/');
     await expect(sibling.locator('#m-profile1')).toContainText('Challenge Ada');
+    await sessionApplied;
     // Alone these steps take 0.1 s (ticket issued) and 1.3 s (sibling boots, joins presence, reports the
     // match, the server pushes it to the other tab); the default 5 s is too short once the machine is busy.
     await harness(sibling, h => h.startCareer('sunny'));

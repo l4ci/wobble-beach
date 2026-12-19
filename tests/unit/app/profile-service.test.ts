@@ -364,34 +364,53 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     });
   });
 
-  it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
+  /** Plays a whole tournament of `n` players in which Bea (seat 0 profile) wins every match she plays; the others: lower index wins. */
+  function playBea(n: number, seed: number, bye = false): { beaIdx: number; played: number } {
     const winner = createProfile({ name: 'Bea', color: 'Pink', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = 'tournament'; S.setsMode = 1;
     tour.format = 'single';
-    tour.players.splice(0, tour.players.length,
-      { name: 'Bea', color: 'Pink', device: 'wasd', profileId: winner.id, stats: newPlayerStats() },
-      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
-    startRun(tour, seededRng(3));
-    const m = nextMatch(tour)!.m;
-    expect(tour.stage).toBe('running');
-    // Bea wins whichever side she sits on
-    const beaIdx = tour.players.findIndex(pl => pl.profileId === winner.id);
-    const winIdx = (m.a === beaIdx ? 0 : 1) as 0 | 1;
-    S.match.score = winIdx === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
-    const goldBefore = S.stats[winner.id].gold;
-
-    tourRecord(winIdx, ST);
-
-    expect(m.done).toBe(true);
-    expect(m.winner).toBe(beaIdx);
-    expect(nextMatch(tour)).toBeNull();
+    tour.players.splice(0, tour.players.length, { name: 'Bea', color: 'Pink', device: 'wasd', profileId: winner.id, stats: newPlayerStats() });
+    for (let i = 1; i < n; i++) tour.players.push({ name: `Cy${i}`, color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    startRun(tour, seededRng(seed));
+    // `bye`: reseed until Bea sits out round 1 (a bye is no match).
+    for (let k = seed + 1; bye && !tour.rounds[0]!.some(r => (r.a === 0 && r.b === null) || (r.b === 0 && r.a === null)); k++) { expect(k).toBeLessThan(seed + 50); startRun(tour, seededRng(k)); }
+    const beaIdx = 0;
+    let played = 0;
+    for (let m = nextMatch(tour)?.m; m; m = nextMatch(tour)?.m) {
+      expect(tour.stage).toBe('running');
+      const mine = m.a === beaIdx || m.b === beaIdx;
+      const winIdx = (mine ? (m.a === beaIdx ? 0 : 1) : (m.a as number) < (m.b as number) ? 0 : 1) as 0 | 1;
+      if (mine) played++;
+      S.match.score = winIdx === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
+      tourRecord(winIdx, ST);
+      expect(m.done).toBe(true);
+    }
     expect(tour.stage).toBe('done');
     expect(podium(tour).first).toBe(beaIdx);
-    const stats = S.stats[winner.id];
+    return { beaIdx, played };
+  }
+
+  it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
+    const goldBefore = 0;
+    const { played } = playBea(4, 3);
+    expect(played).toBe(2);
+    const stats = S.stats[tour.players[0]!.profileId!];
     expect(stats.tournaments).toBe(1);
     expect(stats.tournamentWins).toBe(1);
     expect(stats.gold).toBeGreaterThan(goldBefore);
-    expect(await repo.loadStats(winner.id)).toMatchObject({ tournaments: 1, tournamentWins: 1 });
+    expect(await repo.loadStats(tour.players[0]!.profileId!)).toMatchObject({ tournaments: 1, tournamentWins: 1 });
+    await afterToasts();
+  });
+
+  // #2655: a champion with one bye and one won match is first on the podium but gets no award, as the server books none.
+  it('tournament: a champion with one won match is first, counts as played, and gets no win and no gold', async () => {
+    const { played } = playBea(3, 3, true);
+    expect(played).toBe(1);
+    const id = tour.players[0]!.profileId!, stats = S.stats[id];
+    expect(stats.tournaments).toBe(1);
+    expect(stats.tournamentWins).toBe(0);
+    expect(stats.gold).toBe(0);
+    expect(await repo.loadStats(id)).toMatchObject({ tournaments: 1, tournamentWins: 0 });
     await afterToasts();
   });
 

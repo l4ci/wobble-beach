@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { winnerPathFits, TOURNAMENT_PLAYERS_MAX, TOURNAMENT_PLAYERS_MIN, type TournamentFormat } from '@wobble/shared/protocol';
-import { podiumClaim } from '../../../src/app/tournament-podium';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { seededRng } from '../../../src/sim/rng';
 import type { MatchStats } from '../../../src/sim/types';
@@ -50,10 +49,9 @@ function finish(n: number, format: TournamentFormat, seed: number, script: Scrip
 
 /** The champion's path of a finished tournament as the rule reads it: did the champion lose the i-th match it played. */
 function lostOf(tour: Tournament, played: Map<string, { a: number; b: number; winner: number }>): boolean[] {
-  const claim = podiumClaim(tour);
-  expect(claim, 'a finished tournament with tickets on every match has a podium claim').not.toBeNull();
+  // Read from the bracket itself, not from `podiumClaim`: a champion with one won match has no claim (#2655) but still a path the rule must fit.
   const champion = podium(tour).first!;
-  return claim!.matches.map(c => played.get(c.ticketId)!.winner !== champion);
+  return tour.order.filter(m => m.done && m.a !== null && m.b !== null && (m.a === champion || m.b === champion)).map(m => played.get(m.ticketId!)!.winner !== champion);
 }
 
 /** The documented bounds, written out separately from the rule: matches the champion plays. */
