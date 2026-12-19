@@ -6,7 +6,7 @@ import type { Obligation } from '../types.ts';
 export const order = 116;
 export const caseDecls = [
   ...['home', 'play'].flatMap(screen => [
-    { id: `open-match-${screen}-open`, states: ['open', 'confirm'] },
+    { id: `open-match-${screen}-open`, states: screen === 'play' ? ['open', 'confirm', 'locked'] : ['open', 'confirm'] },
     { id: `open-match-${screen}-expired`, states: ['expired'] },
   ]),
 ];

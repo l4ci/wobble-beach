@@ -115,10 +115,8 @@ export function resumable(m: OpenMatch): boolean {
 
 /** What the store holds: the entries that read, and how many records or documents did not (they are lost, the player is told). */
 export interface OpenMatchRead { entries: OpenMatch[]; damaged: number }
-/** Reads every stored entry. A damaged entry is skipped and counted; a damaged document counts as one. Never throws. */
-export function inspectOpenMatches(kv: KeyValueStore): OpenMatchRead {
-  let raw: string | null;
-  try { raw = kv.get(KEYS.openMatch); } catch { return { entries: [], damaged: 0 }; }
+/** Reads the stored document text. Never throws. */
+function parseOpenMatches(raw: string | null): OpenMatchRead {
   if (raw === null) return { entries: [], damaged: 0 };
   try {
     const doc: unknown = JSON.parse(raw);
@@ -128,12 +126,21 @@ export function inspectOpenMatches(kv: KeyValueStore): OpenMatchRead {
     return { entries, damaged: doc.entries.length - entries.length };
   } catch { return { entries: [], damaged: 1 }; }
 }
+/** The stored text, or null when there is none or the store is blocked. */
+function rawOf(kv: KeyValueStore): string | null {
+  try { return kv.get(KEYS.openMatch); } catch { return null; }
+}
+/** Reads every stored entry. A damaged entry is skipped and counted; a damaged document counts as one. Never throws. */
+export const inspectOpenMatches = (kv: KeyValueStore): OpenMatchRead => parseOpenMatches(rawOf(kv));
 /** The entries that read; see `inspectOpenMatches`. */
 export const readOpenMatches = (kv: KeyValueStore): OpenMatch[] => inspectOpenMatches(kv).entries;
+/** The text of a document, or null for an empty list (which removes the key). */
+const documentOf = (entries: readonly OpenMatch[]): string | null => entries.length === 0 ? null : JSON.stringify({ version: 1, entries });
 /** False when the store refused the write (full or blocked). An empty list removes the key. */
 export function writeOpenMatches(kv: KeyValueStore, entries: readonly OpenMatch[]): boolean {
   try {
-    if (entries.length === 0) kv.remove(KEYS.openMatch); else kv.set(KEYS.openMatch, JSON.stringify({ version: 1, entries }));
+    const raw = documentOf(entries);
+    if (raw === null) kv.remove(KEYS.openMatch); else kv.set(KEYS.openMatch, raw);
     return true;
   } catch { return false; }
 }
@@ -150,20 +157,40 @@ export interface OpenMatchStore {
    */
   claim(profileId: string, tab: string, now: number): OpenMatch | null;
 }
+/**
+ * The store over `kv`. It remembers the document it last read or wrote, as text with its entries: while the stored text is that
+ * very text, nothing is parsed or checked again (a long match's inputs are written at every point end, and the screens read the
+ * record at every render). Another tab's write changes the text, which is read and checked once. Entries are never changed in place.
+ */
 export function createOpenMatchStore(kv: KeyValueStore): OpenMatchStore {
+  let known: { raw: string; entries: OpenMatch[] } | null = null;
+  const read = (): OpenMatch[] => {
+    const raw = rawOf(kv);
+    if (raw === null) { known = null; return []; }
+    if (known?.raw === raw) return known.entries;
+    const entries = parseOpenMatches(raw).entries;
+    known = { raw, entries };
+    return entries;
+  };
+  const write = (entries: readonly OpenMatch[]): boolean => {
+    let raw: string | null;
+    try { raw = documentOf(entries); if (raw === null) kv.remove(KEYS.openMatch); else kv.set(KEYS.openMatch, raw); } catch { return false; }
+    known = raw === null ? null : { raw, entries: [...entries] };
+    return true;
+  };
   return {
-    get: profileId => readOpenMatches(kv).find(m => m.profileId === profileId) ?? null,
-    put(m) { return writeOpenMatches(kv, [...readOpenMatches(kv).filter(x => x.profileId !== m.profileId), m]); },
+    get: profileId => read().find(m => m.profileId === profileId) ?? null,
+    put(m) { return write([...read().filter(x => x.profileId !== m.profileId), m]); },
     remove(profileId) {
-      const all = readOpenMatches(kv), rest = all.filter(m => m.profileId !== profileId);
-      if (rest.length !== all.length) writeOpenMatches(kv, rest);
+      const all = read(), rest = all.filter(m => m.profileId !== profileId);
+      if (rest.length !== all.length) write(rest);
     },
     claim(profileId, tab, now) {
-      const all = readOpenMatches(kv), m = all.find(x => x.profileId === profileId);
+      const all = read(), m = all.find(x => x.profileId === profileId);
       if (!m || (m.claim && m.claim.tab !== tab && now - m.claim.at < OPEN_MATCH_CLAIM_MS)) return null;
       const taken: OpenMatch = { ...m, claim: { tab, at: Math.trunc(now) } };
       // A refused write (full storage) leaves the match unclaimed, but the player still continues it.
-      return writeOpenMatches(kv, [...all.filter(x => x !== m), taken]) ? taken : m;
+      return write([...all.filter(x => x !== m), taken]) ? taken : m;
     },
   };
 }

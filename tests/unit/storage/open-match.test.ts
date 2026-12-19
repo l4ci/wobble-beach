@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as R from '../../../src/config/rules';
 import { eventForWeek, weeklyEventAt, WEEKEND_BONUS_FACTOR } from '@wobble/shared/protocol';
 import { createOpenMatchStore, OPEN_MATCH_CLAIM_MS, OPEN_MATCH_LIFE_MS, parseOpenMatch, readOpenMatches, resumable, writeOpenMatches, type OpenMatch } from '../../../src/storage/open-match';
@@ -126,5 +126,24 @@ describe('the open match record (#2407)', () => {
     expect(read(WEEKEND_BONUS_FACTOR)).toBe(WEEKEND_BONUS_FACTOR);
     expect(read(50)).toBe(1);
     expect(read(1.5)).toBe(1);
+  });
+
+  it('parses the stored text once while it stays the same, and again when another tab changes it (M2)', () => {
+    const kv = memory(), store = createOpenMatchStore(kv), other = createOpenMatchStore(kv);
+    store.put(entry());
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      for (let i = 0; i < 5; i++) store.get('p1');
+      store.put(entry({ startedAt: 2_000 })); store.get('p1');
+      expect(parse).not.toHaveBeenCalled();                 // the own writes and the reads after them cost no parse
+      other.put(entry({ profileId: 'p2' }));                 // another tab writes
+      parse.mockClear();
+      expect(store.get('p2')).not.toBeNull();
+      expect(parse).toHaveBeenCalledTimes(1);
+      expect(store.get('p1')?.startedAt).toBe(2_000);
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally { parse.mockRestore(); }
+    kv.map.delete(KEYS.openMatch);                           // removed from outside
+    expect(store.get('p1')).toBeNull();
   });
 });

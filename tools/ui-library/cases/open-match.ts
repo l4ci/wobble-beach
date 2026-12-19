@@ -23,10 +23,16 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
     { state, selector: '[data-om-continue]', text: () => t('menu.pause.resume') },
     { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
     { state, selector: '[data-om-sure][hidden]' },
-    ...(screen === 'play' ? [{ state, selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]' }] : []),
     { state: 'confirm', selector: '[data-om-sure]:not([hidden]) [data-om-sure-text]', text: () => t('screens.menu.openMatchSure'), act: () => document.querySelector<HTMLButtonElement>('[data-om-giveup]')!.click() },
     { state: 'confirm', selector: '[data-om-yes]', text: () => t('menu.pause.giveUp') },
     { state: 'confirm', selector: '[data-om-cancel]', text: () => t('screens.common.cancel') },
+    // The start tiles that a match in progress closes (the free bot match, the career and the weekly event bot start), each with the reason.
+    ...(screen === 'play' ? [
+      { state: 'locked', selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
+      { state: 'locked', selector: '#mode-career.locked[aria-disabled="true"]', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
+      { state: 'locked', selector: '#weekly-event-bot:disabled', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
+      { state: 'locked', selector: '[data-open-match]:not([hidden]) [data-om-continue]', text: () => t('menu.pause.resume') },
+    ] : []),
   ] : [
     { state, selector: '[data-om-time]', text: () => t('screens.menu.openMatchExpired') },
     { state, selector: '[data-om-continue]', text: () => t('screens.menu.openMatchResult') },
@@ -35,6 +41,7 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
   async mount(fixture) {
     const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true }) : await screenModel(fixture, { profile: true });
     model.ctx.openMatch = ports(state);
+    if (model.ctx.weeklyEvent) model.ctx.weeklyEvent = { ...model.ctx.weeklyEvent, botBlocked: () => t('screens.menu.openMatchBlocked') };   // as the app wires it
     const root = document.getElementById('menu')!;
     const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
     if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);

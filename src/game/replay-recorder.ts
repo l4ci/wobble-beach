@@ -3,6 +3,7 @@ import type { SimEvent } from '../sim/events';
 import type { ReplayRules } from '../sim/replay';
 import type { Rng, SeededRng } from '../sim/rng';
 import type { InputFrame, MatchState, Phase } from '../sim/types';
+import { BodyEncoder } from '../storage/input-body';
 import { decodeReplay, encodeReplay, type ReplayDoc, type ReplayMeta } from '../storage/replay-codec';
 
 export type ReplayStartMeta = Omit<ReplayMeta, 'marks' | 'finalChecksum' | 'score' | 'sets'>;
@@ -15,13 +16,15 @@ export class ReplayRecorder {
   private rules: ReplayRules | null = null;
   private meta: ReplayStartMeta | null = null;
   private rng: SeededRng | null = null;
+  /** Encodes the log for the snapshots of an open match, tick by tick as it grows. */
+  private encoder = new BodyEncoder();
 
   start(seed: number, rules: ReplayRules, meta: ReplayStartMeta, rng: Rng): void {
     if (!('state' in rng) || typeof rng.state !== 'function' || !('seek' in rng) || typeof rng.seek !== 'function' || rng.state() !== (seed | 0)) {
       throw new Error('Replay recording requires a fresh seeded rng');
     }
     this.seed = seed; this.rules = structuredClone(rules); this.meta = structuredClone(meta);
-    this.rng = rng as SeededRng; this.frames = []; this.marks = [];
+    this.rng = rng as SeededRng; this.frames = []; this.marks = []; this.encoder = new BodyEncoder();
   }
 
   record(frames: readonly [InputFrame, InputFrame], events: readonly SimEvent[], match: MatchState): void {
@@ -43,7 +46,7 @@ export class ReplayRecorder {
       return encodeReplay({ seed: this.seed, rules: this.rules, initialFrame: this.meta.initialFrame ?? 0, frames: this.frames }, {
         // A fixed-step clock can hand out a fraction; a stored document keeps whole milliseconds.
         ...this.meta, createdAt: Math.trunc(this.meta.createdAt), marks: this.marks, finalChecksum: checksumMatch(match), score: [...match.score], sets: [...match.sets],
-      });
+      }, this.encoder);
     } finally { match.phase = held; }
   }
 
