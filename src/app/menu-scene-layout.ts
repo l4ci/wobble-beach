@@ -34,7 +34,9 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   const invalidate = () => { home = undefined; wardrobe = undefined; homeStage = undefined; canvasRect = undefined; };
   const canvasObserver = new ResizeObserver(() => { canvasRect = undefined; });
   let canvasObserved: HTMLCanvasElement | undefined;
-  const observer = new ResizeObserver(() => { invalidate(); changed(); });
+  // `changed()` re-reads the home layout and writes `--home-k`, which resizes the boxes observed here: out of the callback, WebKit reports that as an uncaught "ResizeObserver loop" error (#2584).
+  let notify: number | undefined;
+  const observer = new ResizeObserver(() => { invalidate(); notify ??= requestAnimationFrame(() => { notify = undefined; changed(); }); });
   const element = (selector: string) => {
     const el = document.querySelector<HTMLElement>(selector);
     if (el && !observed.has(el)) { observed.add(el); observer.observe(el); }
