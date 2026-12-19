@@ -29,8 +29,11 @@
   #ctrlhint.off{opacity:0}
   /* Legends sit above the wobbles' heads, so the faces stay free (#2645). The court is fitted to the window and centred
      (render/view setFit); a standing head ends 107 court units below the centre, the legends end at 80. */
-  #ctrlhint{--court-u:min(100vw / 800, var(--app-height,100vh) / 600);--hint-top:calc(var(--app-height,100vh) / 2 + 80 * var(--court-zoom,1) * var(--court-u));--hint-plate:rgba(29,35,64,.78)}
-  .hintbox{position:absolute;top:var(--hint-top);transform:translateY(-100%);display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  #ctrlhint{--court-u:min(100vw / 800, var(--app-height,100vh) / 600);--hint-top:calc(var(--app-height,100vh) / 2 + 80 * var(--court-zoom,1) * var(--court-u));--hint-shift:-100%;--hint-plate:rgba(29,35,64,.78)}
+  /* A window narrower than the court's 4:3 leaves free sand under the court and little room in it: there the legends start
+     below the wobbles (ground at 200 units, set marks under the feet), so they cover neither the faces nor the serve. */
+  @media (max-aspect-ratio:4/3){#ctrlhint{--hint-top:calc(var(--app-height,100vh) / 2 + 225 * var(--court-zoom,1) * var(--court-u));--hint-shift:0%}}
+  .hintbox{position:absolute;top:var(--hint-top);transform:translateY(var(--hint-shift));display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   /* Touch ghosts mark where the fingers go, so they keep the lower band beside the wobbles. */
   @media (pointer:coarse){#ctrlhint:not(.dev-kb,.pad,.tilt) .hintbox{top:auto;bottom:22%;transform:none}}
   #ctrlhint.dev-touch:not(.pad,.tilt) .hintbox{top:auto;bottom:22%;transform:none}
@@ -81,7 +84,7 @@
   /* Two people at one device (#2645): one legend per court half with that side's own controls, in place of the move and jump boxes. */
   .hintside{display:none}
   #ctrlhint.two .hintbox{display:none}
-  #ctrlhint.two .hintside{position:absolute;top:var(--hint-top);transform:translate(-50%,-100%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;box-sizing:border-box;max-width:calc(50% - 16px);padding:8px 12px;border-radius:14px;background:var(--hint-plate);font-size:14px;font-weight:600}
+  #ctrlhint.two .hintside{position:absolute;top:var(--hint-top);transform:translate(-50%,var(--hint-shift));display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;box-sizing:border-box;max-width:calc(50% - 16px);padding:8px 12px;border-radius:14px;background:var(--hint-plate);font-size:14px;font-weight:600}
   #hintP1{left:25%}#hintP2{left:75%}
   .hintrow{display:flex;flex-direction:column;align-items:center;gap:6px}
   /* The help line reads on bright and dark sand (#2645): white on an ink plate, at least 4.5:1 by day and night. */
