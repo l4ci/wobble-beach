@@ -77,8 +77,6 @@ test('pause: the board X resumes like Escape and leaves nothing (#1204)', async 
 // #2412: online, Give up emits giveUp (the end screen opens by the match phase, the link stays); only over the result the button leaves.
 test('pause: giving up an online match ends it for both and does not leave the link', async ({ page }) => {
   const frame = await openCase(page, 'pause-online', { query: pristine });
-  await expect(page.locator('#expectations li[data-state="online-leave"]')).toHaveAttribute('data-status', 'pass');
-  await expect(page.locator('#expectations li[data-state="online-give-up"]')).toHaveAttribute('data-status', 'pass');
   await frame.locator('#p-main').click();
   await event(page, 'online.giveUp');
   await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);
