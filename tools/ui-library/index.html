@@ -1,26 +1,76 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wobble Beach UI library</title></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="/favicon.svg">
+  <title>Wobble Beach UI library</title>
+</head>
 <body>
-<header><h1>Wobble Beach UI library</h1><p>Current production UI · source/family/state coverage · production view + fixture ports</p></header>
 <div class="library-layout">
-<nav aria-label="Catalog cases"><label for="search">Search cases</label><input id="search" type="search" placeholder="Name, source, owner, state…"><div id="case-list"></div><p id="no-results" hidden>No matching cases.</p></nav>
-<main>
-<h2 id="case-title"></h2><p id="case-description"></p>
-<div class="toolbar">
-<label for="locale">Locale</label> <select id="locale"><option value="de">Deutsch</option><option value="en">English</option></select>
-<label for="viewport">Viewport</label> <select id="viewport"><option value="auto">Auto (atoms 360 wide, compositions 1280×800)</option><option value="2560x1440">Wide desktop 2560×1440</option><option value="1920x1080">Large desktop 1920×1080</option><option value="1280x800">Desktop 1280×800</option><option value="1280x720">Desktop 1280×720</option><option value="900x600">Compact desktop 900×600</option><option value="768x1024">Tablet portrait 768×1024</option><option value="867x669">Duo home 867×669 (inset 34px)</option><option value="871x553">Duo browser landscape 871×553 (native bottom inset 34px)</option><option value="844x400">Short landscape 844×400</option><option value="844x390">Landscape 844×390</option><option value="740x360">Landscape 740×360</option><option value="667x375">Landscape 667×375</option><option value="568x320">Landscape 568×320</option><option value="640x360">Landscape 640×360</option><option value="500x900">Portrait 500×900</option><option value="390x844">Portrait 390×844</option><option value="375x667">Portrait 375×667</option><option value="320x568">Narrow 320×568</option><option value="320x480">Narrow 320×480</option></select>
-<label for="view">View</label> <select id="view"><option value="states">State grid (atoms)</option><option value="whole">Whole case in one frame</option></select>
-<button id="reset" type="button">Reset preview</button><span id="preview-state" role="status">Loading</span>
-</div>
-<div id="preview" aria-label="Preview viewport"></div>
-<p id="capabilities"></p><p id="frame-facts"></p><p>Motion: production CSS runs; the HUD fixture is a settled frozen scene. Hover, press and focus use actual browser interactions.</p>
-<section aria-labelledby="sources-title"><h3 id="sources-title">Production sources and context</h3><ul id="sources"></ul><p id="owners"></p><p id="states"></p></section>
-<section aria-labelledby="variants-title"><h3 id="variants-title">Mapped variants</h3><ul id="variants"></ul><h3 id="expectations-title">Runtime expectations read from this frame</h3><ul id="expectations"></ul><h3 id="obligations-title">Contextual limits of this case</h3><ul id="obligations"></ul></section>
-<section aria-labelledby="actions-title"><h3 id="actions-title">Emitted fixture actions</h3><ol id="events" aria-live="polite"></ol><p id="diagnostics" role="alert"></p></section>
-<details><summary>Accessible names, descriptions and hidden/live text at mount</summary><ul id="accessibility"></ul><p>Use browser accessibility tools for live focus and state changes. This mount snapshot is not an accessibility audit.</p></details>
-<section aria-labelledby="coverage-title"><h3 id="coverage-title">Coverage and known gaps</h3><p id="coverage-summary" role="status"></p><p id="coverage"></p><details><summary>Open gaps</summary><ul id="coverage-gaps"></ul></details></section>
-</main>
+  <nav aria-label="Catalog cases">
+    <h1><img src="/favicon.svg" width="32" height="32" alt="">Wobble Beach UI library</h1>
+    <details id="browser" open>
+      <summary>Browse cases</summary>
+      <a class="skip" href="#locale">Skip to preview controls</a>
+      <div class="search-box">
+        <label for="search">Search cases</label>
+        <input id="search" type="search" placeholder="Name, ID, source or state" aria-keyshortcuts="/">
+        <kbd aria-hidden="true">/</kbd>
+      </div>
+      <div class="catalog-links">
+        <p id="results" role="status"></p>
+        <a id="assets" href="?case=registry-items">Assets</a>
+        <a id="sounds" href="?case=sounds">Sounds</a>
+      </div>
+      <div id="case-list"></div>
+    </details>
+  </nav>
+  <main>
+    <div class="case-heading">
+      <h2 id="case-title"></h2>
+      <code id="case-id"></code>
+    </div>
+    <div class="toolbar">
+      <div class="field"><label for="locale">Locale</label><select id="locale"></select></div>
+      <div class="field"><label for="viewport">Viewport</label><select id="viewport"><option value="auto">Auto</option><option value="2560x1440">Wide desktop 2560×1440</option><option value="1920x1080">Large desktop 1920×1080</option><option value="1280x800">Desktop 1280×800</option><option value="1280x720">Desktop 1280×720</option><option value="900x600">Compact desktop 900×600</option><option value="768x1024">Tablet portrait 768×1024</option><option value="867x669">Duo home 867×669 (inset 34px)</option><option value="871x553">Duo browser landscape 871×553 (native bottom inset 34px)</option><option value="844x400">Short landscape 844×400</option><option value="844x390">Landscape 844×390</option><option value="740x360">Landscape 740×360</option><option value="667x375">Landscape 667×375</option><option value="568x320">Landscape 568×320</option><option value="640x360">Landscape 640×360</option><option value="500x900">Portrait 500×900</option><option value="390x844">Portrait 390×844</option><option value="375x667">Portrait 375×667</option><option value="320x568">Narrow 320×568</option><option value="320x480">Narrow 320×480</option></select></div>
+      <div class="field" id="view-control"><label for="view">View</label><select id="view"><option value="states">State grid</option><option value="whole">One frame</option></select></div>
+      <label class="fit" title="Turn off to inspect at 100%"><input id="fit" type="checkbox" checked>Fit width</label>
+      <button id="reset" type="button">Reset preview</button>
+      <span class="status"><span id="preview-state" role="status">Loading</span> <a id="check-summary" href="#states"></a></span>
+    </div>
+    <p id="diagnostics" role="alert"></p>
+    <div id="preview" aria-label="Preview viewport"></div>
+    <section class="actions" aria-labelledby="actions-title">
+      <h3 id="actions-title">Preview actions</h3>
+      <ol id="events" aria-live="polite"></ol>
+    </section>
+    <details id="context">
+      <summary>Case notes and sources</summary>
+      <p id="case-description"></p>
+      <ul id="sources"></ul>
+      <p id="owners"></p>
+      <p id="capabilities"></p>
+      <p id="frame-facts"></p>
+      <ul id="obligations"></ul>
+    </details>
+    <section id="states" aria-labelledby="expectations-title">
+      <h3 id="expectations-title">State checks</h3>
+      <div id="variants"><ul id="expectations"></ul></div>
+    </section>
+    <details>
+      <summary>Accessibility snapshot</summary>
+      <p>Names, descriptions and hidden text at load time. Use browser accessibility tools to inspect live changes.</p>
+      <ul id="accessibility"></ul>
+    </details>
+    <details id="coverage-panel">
+      <summary>Catalog coverage</summary>
+      <p id="coverage-summary" role="status"></p>
+      <p id="coverage"></p>
+      <details id="gaps"><summary>Show outstanding checks</summary><ul id="coverage-gaps"></ul></details>
+    </details>
+  </main>
 </div>
 <script type="module" src="./main.ts"></script>
-</body></html>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { openCase } from './open-case';
+import { decl as feedback } from '../../tools/ui-library/cases/feedback.decl';
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '@playwright/test';
 import { da } from '../../src/i18n/lang/da';
@@ -189,7 +190,8 @@ for (const destination of ['toolbar', 'preview']) {
 
 test('catalog shell keeps navigation and preview toolbar visible on wide screens', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
-  await openCase(page, 'foundation-buttons');
+  // Two rows of phone-sized frames leave room to scroll even with the smaller catalog header.
+  await openCase(page, 'foundation-buttons', { query: 'viewport=390x844' });
   await page.evaluate(() => window.scrollTo(0, 700));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
   for (const selector of ['nav', '.toolbar']) {
@@ -197,6 +199,7 @@ test('catalog shell keeps navigation and preview toolbar visible on wide screens
     expect(box!.y, selector).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height, selector).toBeLessThanOrEqual(900);
   }
+  await page.locator('#case-list > details > summary').filter({ hasText: 'Canvas' }).click();
   const last = page.locator('#case-list button').last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -216,15 +219,15 @@ test('catalog toolbar stays on one line for every viewport option and longer lab
     top: toolbar.getBoundingClientRect().top,
     previewTop: document.getElementById('preview')!.getBoundingClientRect().top,
     selectWidth: document.getElementById('viewport')!.getBoundingClientRect().width,
-    rows: new Set(Array.from(toolbar.children, child => {
+    rows: new Set(Array.from(toolbar.children).filter(child => child.getClientRects().length).map(child => {
       const box = child.getBoundingClientRect(); return Math.round(box.top + box.height / 2);
     })).size,
   }));
   const initial = await geometry();
   console.log('catalog toolbar geometry', JSON.stringify(initial));
-  expect(initial.height, 'one control row plus toolbar padding and border').toBe(67);
+  expect(initial.height, 'one control row plus toolbar padding').toBe(60);
   expect(initial.rows, 'every control stays on the same row').toBe(1);
-  expect(initial.previewTop, 'the home-profile preview keeps its top edge').toBe(427);
+  expect(initial.previewTop, 'even a case with long notes starts near the top').toBeLessThan(120);
   const options = await viewport.locator('option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
   for (const option of options) {
     await viewport.selectOption(option);
@@ -326,7 +329,7 @@ test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and
   await expect(page.locator('iframe')).toHaveAttribute('height', '844');
   await expect(page.locator('#frame-facts')).toContainText('390×844 CSS px');
   await expect(page.locator('iframe')).toHaveCount(1);
-  await expect(page.locator('#coverage')).toContainText('Open:');
+  await expect(page.locator('#coverage')).toContainText('awaiting previews');
   await expect(page.locator('#sources a').first()).toHaveAttribute('href', /src\/ui\/components\/chips.ts/);
 });
 
@@ -818,27 +821,9 @@ test('measure match-end reward card dimensions', async ({ page }) => {
 });
 
 test('compact popups catalog states all verify', async ({ page }) => {
-  await page.addInitScript(() => {
-    const rendered: string[] = []; Reflect.set(window, '__toastStates', rendered);
-    window.addEventListener('message', event => {
-      if (event.data?.channel === 'wb-ui-library' && event.data.type === 'rendered') {
-        for (const result of event.data.verification) rendered.push(result.state);
-      }
-    });
-  });
-  // State frames mount in sequence. The queue-draining state waits on the real four-second timer, so the test advances a controlled clock while navigation waits for every state.
-  await page.clock.install();
-  const opened = openCase(page, 'feedback-toast');
-  const states = ['text-toast', 'achievement-toast', 'warning-toast', 'purchase-toast', 'quest-toast', 'three-stacked', 'queue-draining', 'dismissed'];
-  for (const state of states) {
-    await expect.poll(async () => {
-      await page.clock.fastForward(1000);
-      return page.evaluate(state => (Reflect.get(window, '__toastStates') as string[]).includes(state), state);
-    }).toBe(true);
-  }
-  await opened;
-  await expect(page.locator('#preview-state')).toHaveText('Rendered');
-  for (const state of states) {
+  // The frames mount serially. Let the queue drain as in the catalog before checking every result.
+  await openCase(page, 'feedback-toast');
+  for (const state of feedback('feedback-toast').states) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });
@@ -970,3 +955,52 @@ for (const [state, message] of [
     await expect(page.locator('#toast .toast-item .tt')).toHaveText(message);
   });
 }
+
+test('catalog search opens exact IDs, clears with Escape and keeps the selected screen in view', async ({ page }) => {
+  await openCase(page, 'home-profile');
+  const search = page.getByLabel('Search cases');
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await search.fill('  SETTINGS-DEFAULT ');
+  const buttons = page.locator('#case-list button');
+  await expect(buttons).toHaveCount(1);
+  await expect(buttons.first()).toHaveAttribute('data-case-id', 'settings-default');
+  await search.press('Enter');
+  await expect(page.locator('#case-id')).toHaveText('settings-default');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await page.keyboard.press('/');
+  await search.fill('not-a-library-case');
+  await expect(page.locator('#results')).toContainText('No matches');
+  await search.press('Escape');
+  await expect(page.locator('#case-list [aria-current]')).toBeInViewport();
+  await expect(page.locator('#case-list details[open] > summary').filter({ hasText: 'Settings' })).toBeVisible();
+  await search.fill('chips.ts');
+  await expect(page.locator('[data-case-id="chips-basic"]')).toBeVisible();
+});
+
+test('catalog fits large previews without resizing or reloading the game and folds navigation on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const frame = await openCase(page, 'home-profile', { query: 'viewport=1280x800&verify=off' });
+  const preview = page.locator('#preview');
+  const overflow = () => preview.evaluate(node => node.scrollWidth - node.clientWidth);
+  await expect(preview).toBeInViewport();
+  await expect(page.locator('#check-summary')).toHaveText('Checks off');
+  expect(await overflow()).toBe(0);
+  expect(await frame.locator('body').evaluate(() => [innerWidth, innerHeight])).toEqual([1280, 800]);
+  const original = await page.locator('iframe').elementHandle();
+  await page.getByLabel('Fit width').uncheck();
+  await expect(page).toHaveURL(/fit=off/);
+  expect(await overflow()).toBeGreaterThan(800);
+  await page.getByLabel('Fit width').check();
+  expect(await page.locator('iframe').evaluate((node, saved) => node === saved, original)).toBe(true);
+  await page.locator('#browser > summary').click();
+  await page.getByLabel('Search cases').fill('chips-basic');
+  await page.locator('[data-case-id="chips-basic"]').click();
+  await expect(page.locator('#browser')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(page.locator('#preview figure').first()).toBeInViewport();
+  expect(await overflow()).toBe(0);
+  await page.setViewportSize({ width: 1600, height: 960 });
+  await expect(page.locator('#case-list [aria-current]')).toBeInViewport();
+  await expect.poll(overflow).toBe(0);
+});

@@ -46,7 +46,7 @@ test('every Foundations, Controls and Feedback case is classified as an atom; sc
   const result = await page.evaluate(async path => {
     const { cases } = await import(path) as { cases: { id: string; group: string; presentation?: string }[] };
     return {
-      notAtoms: cases.filter(item => ['Foundations', 'Controls', 'Feedback'].includes(item.group) && item.presentation !== 'atom').map(item => item.id),
+      notAtoms: cases.filter(item => ['Foundations', 'Assets', 'Controls', 'Feedback'].includes(item.group) && item.presentation !== 'atom').map(item => item.id),
       screenAtoms: cases.filter(item => item.group === 'Screens' && item.presentation === 'atom').map(item => item.id).sort(),
     };
   }, '/tools/ui-library/manifest.ts');
@@ -55,4 +55,14 @@ test('every Foundations, Controls and Feedback case is classified as an atom; sc
   // The tilt permission button and the rotate hint are in-match overlays drawn over the court (#2164), like the tilt HUD.
   // The legal page is a static document on its own background (public/impressum/ and the others), so no beach backdrop goes behind it.
   expect(result.screenAtoms).toEqual(['legal-page', 'menu-brand', 'rotate-hint', 'tilt-hud']);
+});
+
+test('catalog fits offscreen wardrobe previews and verifies them without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await navigateCase(page, 'wardrobe-sizes');
+  const last = cells(page).last();
+  await expect(last).not.toBeInViewport();
+  await expect(last.locator('iframe')).toHaveAttribute('width', '1280');
+  await expect(page.locator('#check-summary')).toHaveAttribute('data-result', 'pass');
+  expect(await page.locator('#preview').evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
 });
