@@ -44,7 +44,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
-    const event = { target: element(), preventDefault() {}, ...fields } as unknown as Event;
+    const event = { type: name, target: element(), preventDefault() {}, ...fields } as unknown as Event;
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
