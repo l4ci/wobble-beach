@@ -268,7 +268,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(ofTicket(await l.entries(me), 'cc1').filter(e => e.source === 'match')).toHaveLength(1);
     });
 
-    it('books an agreed AFK end as `afk` and a departure as `departure`, the leaver with nothing but the loss', async () => {
+    it('books an agreed AFK end as `afk` and a departure as `departure`, the leaver with the points it played (#2411)', async () => {
       const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');
       const b = await opponent(f, 'guest-a', 'p2');
@@ -288,7 +288,9 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
       expect(await m.status(f.proof, f.device, 'dp1', 250 + 90_000, V, DEFAULT_ENDINGS)).toMatchObject({ status: 'settled', result: { ending: 'departure', winner: 0 } });
       const stayed = ofTicket(await l.entries(me), 'dp1'), leaver = ofTicket(await l.entries(b.proof.accountId), 'dp1');
       expect(stayed.find(e => e.source === 'departure')!.gold).toBeGreaterThan(0);
-      expect(leaver).toEqual([expect.objectContaining({ source: 'departure', gold: 0, xp: 0 })]);
+      // Seat 1 left at 4:2: two points and its smashes, no game amount and no win extras.
+      expect(leaver).toEqual([expect.objectContaining({ source: 'departure', gold: 2, xp: 8 })]);
+      expect(leaver[0]!.xp).toBeLessThan(stayed.find(e => e.source === 'departure')!.xp);
     });
 
     it('deletes an account\'s entries and balances; the other seat of a shared ticket keeps its own', async () => {
