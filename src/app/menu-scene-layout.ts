@@ -88,8 +88,10 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
     const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
     const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
-    let { value: rects, probed } = read();
     const k = menuScale();   // the rects are in window pixels, laid out `cur` times larger than at factor 1
+    // A window back at factor 1 drops the inner factor before the read: the rects below are then the final ones, and the camera aims once.
+    if (k <= 1 && homeKPublished) { root.style.removeProperty('--home-k'); homeKPublished = false; }
+    let { value: rects, probed } = read();
     const boxed = (r?: Rect | null): r is Rect => !!r && r.bottom > r.top;
     if (k > 1 && boxed(rects.brand) && boxed(rects.quick)) {
       const cur = Number.parseFloat(root.style.getPropertyValue('--home-k')) || k;
