@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyLegend, padJumpLegend } from '../../../src/ui/screens/control-hint';
+import { keyLegend, padJumpLegend, sideLegend } from '../../../src/ui/screens/control-hint';
 import { DEFAULT_BINDINGS, cloneBindings } from '../../../src/config/bindings';
 import { deviceLabel } from '../../../src/ui/components/device-icons';
 
@@ -47,5 +47,36 @@ describe('control hint legend per chosen device', () => {
     expect(padJumpLegend(b)).toBe(`<div class="key">${deviceLabel('gamepad', 'X')}</div>`);
     b.pad.jump2 = 5;
     expect(padJumpLegend(b)).toBe(`<div class="key">${deviceLabel('gamepad', 'X')}</div><div class="key">RB</div>`);
+  });
+});
+
+describe('side legend for two people at one device (#2645)', () => {
+  const row = (keys: string, caption: string): string => `<div class="hintrow"><div class="keys">${keys}</div><span data-i18n="${caption}"></span></div>`;
+  it('shows move and jump of the keyboard set of that side and no other device', () => {
+    expect(sideLegend('wasd', 0, D)).toBe(row(keyLegend('wasd', D).left, 'menu.ctrl.move') + row(keyLegend('wasd', D).right, 'menu.ctrl.jump'));
+    expect(sideLegend('arrows', 1, D)).toBe(row(keyLegend('arrows', D).left, 'menu.ctrl.move') + row(keyLegend('arrows', D).right, 'menu.ctrl.jump'));
+    expect(sideLegend('wasd', 0, D)).not.toMatch(/←|mouse|menu\.ctrl\.hold/);
+    expect(sideLegend('arrows', 1, D)).not.toMatch(/>A<|>W<|menu\.ctrl\.space|menu\.ctrl\.hold/);
+  });
+  it('follows the side, not the player number: the same device reads the same on either side', () => {
+    for (const d of ['wasd', 'arrows', 'mouse', 'gamepad', 'touch', 'tilt'] as const) expect(sideLegend(d, 0, D)).toBe(sideLegend(d, 1, D));
+  });
+  it('names remapped keys and pad buttons', () => {
+    const b = cloneBindings(D);
+    b.arrows.left = 'KeyJ'; b.pad.jump = 2;
+    expect(sideLegend('arrows', 1, b)).toContain('<div class="key">J</div><div class="key">→</div>');
+    expect(sideLegend('gamepad', 0, b)).toContain(padJumpLegend(b));
+    expect(sideLegend('gamepad', 0, b)).toContain('menu.ctrl.stickPad');
+  });
+  it('mouse, touch and tilt each show their own two actions', () => {
+    expect(sideLegend('mouse', 1, D)).toMatch(/menu\.ctrl\.hold.*menu\.ctrl\.move.*menu\.ctrl\.leftClick.*menu\.ctrl\.jump/);
+    expect(sideLegend('touch', 0, D)).toMatch(/menu\.ctrl\.drag.*menu\.ctrl\.move.*menu\.ctrl\.tap.*menu\.ctrl\.jump/);
+    expect(sideLegend('touch', 0, D)).not.toContain('class="key">');
+    expect(sideLegend('tilt', 0, D)).toMatch(/menu\.ctrl\.tiltMove.*menu\.ctrl\.tap/);
+  });
+  it('has no legend for a side nobody steers; auto shows the default of the side', () => {
+    expect(sideLegend(null, 0, D)).toBe('');
+    expect(sideLegend('auto', 0, D)).toBe(sideLegend('wasd', 0, D));
+    expect(sideLegend('auto', 1, D)).toBe(sideLegend('touch', 1, D));
   });
 });
