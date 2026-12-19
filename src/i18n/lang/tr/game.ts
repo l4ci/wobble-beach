@@ -81,6 +81,8 @@ export const trGame = {
   "ball.pumpkin": "Bal Kabağı",
   "ball.icecrystal": "Buz Kristali",
   "ball.snowball": "Kar Topu",
+  'ball.citrus': 'Narenciye servisi',
+  'ball.compass': 'Pusula gülü',
   "hud.time.nextPoint": "Sonraki sayı kazanır",
   "hud.catchup": "Hız −%{n}",
   "hud.speedup": "Top +%{n}",

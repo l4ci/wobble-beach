@@ -80,7 +80,7 @@ The list groups achievements by gold to claim, progress toward another tier, com
 | Cosmetics owned | no | 1 | 5 | Window Shopper |
 |  |  | 2 | 15 | Fashionista |
 |  |  | 3 | 30 | Walk-In Closet |
-|  |  | 4 | 577 | Wardrobe Collector |
+|  |  | 4 | 619 | Wardrobe Collector |
 | Complete cosmetic sets | no | 1 | 1 | Matching Outfit |
 |  |  | 2 | 2 | Full Ensemble |
 | Friends who joined through your link | no | 1 | 5 | Good Host |

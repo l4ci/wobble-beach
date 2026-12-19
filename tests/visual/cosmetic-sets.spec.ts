@@ -141,3 +141,21 @@ test('out-of-season partly owned sets are hidden, the owned part stays a single 
   await expect(page.locator('#inv-grid .inv-tile:not(.locked) [data-part="santahat"]')).toBeVisible();
   expect(await storedGold(page)).toBe(1000);
 });
+
+// A colour equipped after a set was tried on or worn is the colour the profile keeps, the figure wears and a reload shows.
+for (const variant of ['tried on', 'worn'] as const) {
+  test(`set ${variant}, then another colour is equipped: it is saved and shown after reload @desktop`, async ({ page }) => {
+    const set = cosmeticSetById('gingerbread')!;
+    await boot(page, DECEMBER, { gold: 2000, owned: ['color:Raureif', ...variant === 'worn' ? set.items : []], hook: true });
+    await page.locator('#m-inv1').click();
+    await page.locator('#inv-cats [data-chip="sets"]').click();
+    await page.locator(`#inv-grid [data-${variant === 'worn' ? 'wear' : 'buy'}-set="gingerbread"]`).click();
+    await page.locator('#inv-cats [data-chip="seasonal:winter"]').click();
+    await page.locator('#inv-grid [data-part="Raureif"]').click();
+    await page.locator('#inv-foot #inv-buy').click();
+    await expect.poll(async () => (await storedProfile(page)).color).toBe('Raureif');
+    expect(await page.evaluate(() => window.__wbDebug!.session().resolvedColor[0])).toBe('Raureif');
+    await page.reload();
+    expect((await storedProfile(page)).color).toBe('Raureif');
+  });
+}

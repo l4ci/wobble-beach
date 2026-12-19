@@ -81,6 +81,8 @@ export const deGame = {
   'ball.pumpkin': 'Kürbis',
   'ball.icecrystal': 'Eiskristall',
   'ball.snowball': 'Schneeball',
+  'ball.citrus': 'Zitrusaufschlag',
+  'ball.compass': 'Windrose',
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",
