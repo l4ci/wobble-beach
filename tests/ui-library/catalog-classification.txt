@@ -264,10 +264,12 @@ reaction-picker-touch per-state-atom
 referral-offer per-state-atom
 registry-achievements single-sheet-atom
 registry-balls single-sheet-atom
+registry-career single-sheet-atom
 registry-colors single-sheet-atom
 registry-countries single-sheet-atom
 registry-devices single-sheet-atom
 registry-items single-sheet-atom
+registry-sets single-sheet-atom
 replay-viewer composition
 replays-empty composition
 replays-full composition
@@ -305,6 +307,7 @@ setup-paused composition
 setup-tournament-match composition
 setup-vs-bot-names composition
 setup-vs-two-names composition
+sounds single-sheet-atom
 stats-achievement-claim composition
 stats-achievement-filter composition
 stats-achievement-filter-empty composition
@@ -397,3 +400,7 @@ wardrobe-sets-zero-saving composition
 wardrobe-rarity-unlocked composition
 wardrobe-rarity-locked composition
 wardrobe-rarity-enabled composition
+open-match-home-expired composition
+open-match-home-open composition
+open-match-play-expired composition
+open-match-play-open composition

@@ -31,7 +31,7 @@ export interface InputGroup {
 
 interface InputInputs {
   core: AppCore;
-  match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks'>;
+  match: Pick<MatchGroup, 'session' | 'seasons' | 'reducedMotion' | 'debug' | 'fxRng' | 'fxSeed' | 'sinks' | 'deps'>;
   menu: Pick<MenuGroup, 'menu'>;
   routing: Pick<RoutingGroup, 'tiltDenied' | 'attract' | 'scene' | 'router' | 'home' | 'screenHandles' | 'updateSettingsUiSlot' | 'menuSceneLayout' | 'wardrobe' | 'homeCamera' | 'screenCamera'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'onlineStatus' | 'matchStatus' | 'matchSetup' | 'pauseMenu'>;
@@ -142,7 +142,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     menuBallPreview: () => h.profileScreens.inventory.previewBall, menuBallPlacement: h.routing.menuSceneLayout.ball,
     attract: h.routing.attract,
     screenCamera: h.routing.screenCamera,
-    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
+    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, openMatch: h.match.deps.openMatch, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.settingsUi.update(); }, ctx: ctx(),
     // Per tick: update the tilt buttons and the hint variant (idempotent, writes only on change)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

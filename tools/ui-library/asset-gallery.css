@@ -1,0 +1,45 @@
+/* Only the contact sheet owns these layout rules. The game supplies the artwork. */
+body:has(.asset-gallery) #menubtn { display: none }
+#menu:has(#library-specimen.asset-gallery) { padding: 0 }
+#menu #cardwrap:has(.asset-gallery) { max-width: none }
+#menu #library-specimen.asset-gallery {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: 12px;
+  height: calc(100dvh - 24px);
+  padding: 0;
+  font: 500 15px/1.35 Fredoka, system-ui, sans-serif;
+}
+.asset-filters, .asset-tints { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+#menu .asset-filters :is(input, select) {
+  min-height: 40px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid #97a8bd;
+  border-radius: 6px;
+  font: 15px system-ui, sans-serif;
+  color: #1d2340;
+  background: white;
+}
+#menu .asset-filters input { flex: 1 1 12rem; max-width: 28rem }
+.asset-filters output { color: #495b72; font-variant-numeric: tabular-nums }
+.asset-tints { order: 1; font-size: 14px }
+.asset-tints span { width: 18px; height: 18px; border: 2px solid; border-radius: 50% }
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr));
+  align-content: start;
+  gap: 16px 8px;
+  overflow-y: auto;
+  padding: 4px;
+  outline-offset: -2px;
+}
+.asset-grid figure { margin: 0; text-align: center; overflow-wrap: anywhere }
+.asset-grid canvas { position: static; touch-action: auto; width: min(120px, 100%); height: auto }
+.asset-grid img { width: 64px; height: 64px; margin-block: 12px }
+.asset-grid .chips.sw { justify-content: center; margin: 2px 0 6px }
+.asset-grid code { display: block; font-size: 12px; color: #4a6179; user-select: all }
+#menu .asset-filters [hidden] { display: none }

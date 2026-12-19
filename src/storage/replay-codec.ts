@@ -8,7 +8,7 @@ import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
-import { MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from './input-body';
+import { MAX_TICKS, BodyEncoder, encodeInputBody, inputFrames, scanInputBody } from './input-body';
 import { isCustomChoice, isCustomShape, isPublicId } from '@wobble/shared/protocol';
 
 export { MAX_TICKS };
@@ -80,7 +80,7 @@ function rules(v: unknown): boolean {
 }
 
 /** Strict shape validation before expanding frame runs from persisted or remote input. */
-export function validateReplayDoc(v: unknown): v is ReplayDoc {
+export function validateReplayDoc(v: unknown, scanBody = true): v is ReplayDoc {
   if (!object(v) || v.version !== 1 || !string(v.id) || !v.id || !natural(v.createdAt) || !natural(v.seed) || v.seed > 0xffffffff
     || !rules(v.rules) || !natural(v.length) || !natural(v.finalChecksum) || v.finalChecksum > 0xffffffff
     || !natural(v.ballStyle) || !string(v.build) || !pair(v.names, string) || !scores(v.score) || !scores(v.sets)
@@ -99,7 +99,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.ownSide !== undefined && v.ownSide !== 0 && v.ownSide !== 1) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
-  if (!scanInputBody(v.body as string, v.length as number)) return false;
+  if (scanBody && !scanInputBody(v.body as string, v.length as number)) return false;
   let previousTick = 0;
   for (const m of v.marks) {
     if (!object(m) || !natural(m.tick) || m.tick < previousTick || m.tick > v.length
@@ -110,10 +110,11 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
 }
 
 /** Exact up to the sampling grid in `sim/input-grid.ts`; a value off the grid is refused, never rounded. */
-export function encodeReplay(log: InputLog, meta: ReplayMeta): ReplayDoc {
+export function encodeReplay(log: InputLog, meta: ReplayMeta, encoder?: BodyEncoder): ReplayDoc {
+  // An encoder that the caller keeps writes the body it produced itself: the scan that checks a foreign body is left out.
   const doc: ReplayDoc = { ...structuredClone(meta), version: 1, seed: log.seed,
-    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: { ...structuredClone(log.rules), simVersion: log.rules.simVersion ?? SIM_VERSION }, length: log.frames.length, body: encodeInputBody(log.frames) };
-  if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
+    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: { ...structuredClone(log.rules), simVersion: log.rules.simVersion ?? SIM_VERSION }, length: log.frames.length, body: encoder ? encoder.encode(log.frames) : encodeInputBody(log.frames) };
+  if (!validateReplayDoc(doc, !encoder)) throw new Error('Invalid replay data');
   return doc;
 }
 

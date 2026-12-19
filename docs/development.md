@@ -26,7 +26,7 @@ src/app/                   wiring and bootstrap
 src/styles/                CSS
 packages/server/           API, signalling, match verification, migrations (Fastify + PostgreSQL)
 packages/shared/           wire contract shared by client and server (`@wobble/shared`)
-tools/ui-library/          component catalog (see ui-library.md)
+tools/ui-library/          interactive UI, asset and sound catalog (see ui-library.md)
 build/                     Vite build helpers: first-load budget, SEO files, language entries
 scripts/                   gate, asset, docs and check scripts
 deploy/                    production compose, Caddyfile, env template
@@ -46,6 +46,10 @@ legacy/                    frozen original, reference source
 `createAppState` receives `rng` and `createFxState`. `src/app/host.ts` supplies the factory from `src/fx/state.ts`; `game/` imports no effect logic. Shared contracts live in `src/config/fx-state.ts` and `src/config/gimmick-state.ts`; re-exports preserve existing type imports from `fx/`.
 
 `src/config/online-result.ts` classifies online endings for both results and reward streaks. Departure, AFK and pause forfeits take precedence. The court winner counts only for end reason `over`; only this played-out result repeats sets and stats on the board. Every new `OnlineEndReason` needs an exhaustive classification or typecheck fails.
+
+## UI, artwork and audio
+
+Run `pnpm ui:library` to browse screens and components. Use **Assets** for artwork and **Sounds** for audio. Follow the [library contribution workflow](ui-library.md#library-first-contribution-workflow) when adding a screen, asset family, sound or variation. The catalog reads production registries and uses the same renderers and audio as the game.
 
 ## First-load budget
 

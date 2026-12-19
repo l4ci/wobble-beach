@@ -34,6 +34,8 @@ interface RouteDeps {
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
+  /** A started bot match waits on this device (#2407): a reload of its address lands on the home screen, where its notice is. */
+  openMatchHeld(): boolean;
   /** Every registered screen by id (#1952); a route renders the screen it shows through it. */
   screenHandles: Pick<ReadonlyMap<ScreenId, EnterableScreen>, 'get'>;
   /** Refreshes the home title once the home screen has rendered. */
@@ -233,7 +235,8 @@ export function createScreenRoutes(d: RouteDeps) {
       if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
         if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
-      } else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
+      } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
+      else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
       return;
     }
     // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.

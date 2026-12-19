@@ -15,6 +15,8 @@ import { careerRuleInputs } from '../profile/career';
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
 export function ruleInputs(s: Session): R.RuleInputs {
   if (s.mode === 'online') return s.online.rules;
+  // A continued match (#2407) plays the rules it started with, even when the settings, a career step or the event week moved on.
+  if (s.resumedRules) { const { mode, custom, turbo, setsMode } = s.resumedRules; return { mode, custom: { ...custom }, turbo, setsMode }; }
   // A weekly-event match plays the event's rules, a career match its opponent's (#1725), never the local settings.
   const event = botEvent(s), career = careerMatch(s);
   if (event) return eventRuleInputs(event, 'bot');
@@ -55,6 +57,7 @@ export function nameOf(app: AppState, i: number): string {
  * live play builds it with `configFromRules` like a replay does, so a new custom rule is added in config/rules.ts and sim/replay.ts only.
  */
 export function matchReplayRules(s: Session): ReplayRules {
+  if (s.resumedRules && s.mode === 'bot') return structuredClone(s.resumedRules);
   const inputs = ruleInputs(s);
   // The pair fixed at the match start (`newGame`); online has no bot and always plays Classic.
   const personality = s.mode === 'bot' || s.mode === 'bots' ? s.personality : CLASSIC_PAIR;
