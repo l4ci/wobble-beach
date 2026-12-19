@@ -36,7 +36,7 @@ function rig() {
   const service = createProfileService({
     host: { app, repo, applyColors: vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng)), twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
-    quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), settleQuestGiveUp: vi.fn(), quests: { claim: vi.fn(async () => 0) } },
+    quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), settleQuestGiveUp: vi.fn(), settleQuestDeparture: vi.fn(), quests: { claim: vi.fn(async () => 0) } },
     ui,
     economy,
   });

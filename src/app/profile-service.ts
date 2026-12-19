@@ -56,7 +56,7 @@ export interface NewProfileDraft { name: string; color: ColorName; inputs: Input
 export interface ProfileServiceDeps {
   host: Pick<Host, 'app' | 'repo' | 'applyColors' | 'twoHumans'>;
   persistence: Pick<Persistence, 'reportSave' | 'saveProfile' | 'saveStatsOf'>;
-  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch' | 'settleQuestGiveUp'> & { quests: Pick<Quests['quests'], 'claim'> };
+  quests: Pick<Quests, 'activateQuestProfile' | 'settleQuestMatch' | 'settleQuestGiveUp' | 'settleQuestDeparture'> & { quests: Pick<Quests['quests'], 'claim'> };
   /** Called after every profile save (rename, country, switch, create, delete); the public board entry follows from it. */
   boardChanged?: () => void;
   /** The profile is gone from this device: results queued for it have no profile to book to (#1346). */
@@ -78,7 +78,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   const { devs, playerNames, tour, match } = S;
   const { reportSave, saveStatsOf } = d.persistence;
   const saveProfile = (): void => { d.persistence.saveProfile(); d.boardChanged?.(); };
-  const { activateQuestProfile, settleQuestMatch, settleQuestGiveUp } = d.quests;
+  const { activateQuestProfile, settleQuestMatch, settleQuestGiveUp, settleQuestDeparture } = d.quests;
   // ---------- Profile, stats, achievements ----------
   // Profile state (S.profile = active profile, S.profiles = all, S.coopProf = profile ids per side) lives in app.session
   function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
@@ -363,6 +363,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     givenUpSeats: (giver, ms) => givenUpSeats(giver, ms),
     afterPlayed: (winner, ms) => settleQuestMatch(winner, ms),
     afterGivenUp: (giver, ms) => settleQuestGiveUp(giver, ms),
+    afterDeparture: (departure, ms) => settleQuestDeparture(departure, ms),
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
     now: () => performance.now(), announceUnsaved: feedback.resultNotSaved,
   });

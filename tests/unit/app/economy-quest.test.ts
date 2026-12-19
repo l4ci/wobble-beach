@@ -79,7 +79,7 @@ describe('claimQuest on a live profile', () => {
     const svc = createProfileService({
       host: { app, repo, applyColors: vi.fn(), twoHumans: () => G.twoHumans(app) },
       persistence: { reportSave: persistence.reportSave, saveProfile: persistence.saveProfile, saveStatsOf: persistence.saveStatsOf },
-      quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), settleQuestGiveUp: vi.fn(), quests: { claim } },
+      quests: { activateQuestProfile: vi.fn(), settleQuestMatch: vi.fn(), settleQuestGiveUp: vi.fn(), settleQuestDeparture: vi.fn(), quests: { claim } },
       ui,
       economy: economyPortOf({ S: app.session, persistence, claimQuest: claim, server: economy }),
     });
