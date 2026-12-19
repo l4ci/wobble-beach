@@ -165,6 +165,8 @@ for (const [width, height] of [[390, 664], [844, 390]] as const) for (const lang
         stack.append(item); stack.hidden = false; stack.classList.add('show');
         window.__tick(2);
       });
+      // The stack slides in by 12px (`#toast.show`): measure its resting place.
+      await finishAnimations(page);
       const m = await measure();
       expect(m.rowHidden, 'the row opens with the notice').toBe(false);
       expect(m.toast!.top).toBeGreaterThanOrEqual(m.row.top - 2);
