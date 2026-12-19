@@ -88,9 +88,11 @@ test('admin: refresh emits, loading is busy, denied locks refresh', async ({ pag
 test('replays: unplayable entries disable open and share, playable open emits, delete arms and cancels', async ({ page }) => {
   let frame = await openCase(page, 'replays-verdict', { query: pristine });
   await expect(frame.locator('#replays-list article')).toHaveCount(3);
-  await expect(frame.locator('#replays-list article:nth-child(1)')).not.toHaveAttribute('data-unplayable');
-  await expect(frame.locator('#replays-list article:nth-child(2) [data-replay-open]')).toBeDisabled();
-  await expect(frame.locator('#replays-list article:nth-child(3) [data-replay-share]')).toBeDisabled();
+  await expect(frame.locator('#replays-list article:not([data-unplayable])')).toHaveCount(1);
+  // #2612: the replays that cannot play come last, as a group of their own.
+  await expect(frame.locator('#replays-list section:last-child article[data-unplayable]')).toHaveCount(2);
+  await expect(frame.locator('#replays-list article[data-unplayable] [data-replay-open]').first()).toBeDisabled();
+  await expect(frame.locator('#replays-list article[data-unplayable] [data-replay-share]').last()).toBeDisabled();
   frame = await openCase(page, 'replays-list', { query: pristine });
   await frame.locator('[data-replay-open]').first().click();
   await event(page, 'replays.open');

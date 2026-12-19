@@ -5,7 +5,7 @@ import { esc } from '../dom';
 
 const drawings = { ...achievements, ...marks };
 /** The icons an empty state may show: all from the game's icon set. */
-export type EmptyStateIconId = 'achievement:people' | 'achievement:trophy' | 'mark:person';
+export type EmptyStateIconId = 'achievement:people' | 'achievement:trophy' | 'achievement:film' | 'mark:person';
 
 export interface EmptyStateOptions {
   icon: EmptyStateIconId;

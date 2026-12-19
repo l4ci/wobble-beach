@@ -65,6 +65,9 @@ export interface GameResult {
 
 const NONE: Award = { gold: 0, xp: 0 };
 
+/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up or a departure counts nothing (#2410, #2411), on the client and on the server. */
+export const pointPlayed = (m: { score: readonly number[]; sets: readonly number[]; setScores: readonly unknown[] }): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
+
 /** Gold and XP of one side for a finished game. Bot vs. bot pays nothing. */
 export function awardFor(r: GameResult): Award {
   if (r.mode === 'bots') return { ...NONE };
@@ -114,10 +117,11 @@ export function afkBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInpu
 
 /**
  * Base award of a departure end for `side`: the staying winner is paid the match so far as a played game, with `openScore`
- * as the running set (0-0 during a set break, where `score` is already the last entry of `setScores`); the leaver nothing.
+ * as the running set (0-0 during a set break, where `score` is already the last entry of `setScores`); the leaving seat is paid
+ * what it played by the give-up rule (`giveUpBase`, #2411), nothing before the first point.
  */
 export function departureBase(e: EarlyEnd, winner: 0 | 1, side: 0 | 1, rules: RuleInputs, openScore: readonly [number, number]): Award {
-  if (winner !== side) return { ...NONE };
+  if (winner !== side) return pointPlayed(e) ? giveUpBase(e, side, rules, 'online', 0, openScore) : { ...NONE };
   return awardFor({
     winner, side, sets: [e.sets[0], e.sets[1]], setScores: [...e.setScores, openScore], smashes: [e.smashes[0], e.smashes[1]],
     target: targetScore(!customOn(rules) && rules.turbo), ...payTerms(rules, [...e.setScores, openScore]), mode: 'online', botLevel: 0,

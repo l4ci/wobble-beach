@@ -11,6 +11,7 @@
 @import './components/modal-popup.css';
 @import './components/pad-claim.css';
 @import './components/open-match.css';
+@import './components/empty-state.css';
 @import './screens/main-menu.css';
 @import './screens/mode-select.css';
 @import './screens/match-setup.css';
@@ -20,6 +21,7 @@
 @import './screens/profile-credits.css';
 @import './screens/leaderboard.css';
 @import './screens/friends.css';
+@import './screens/replays.css';
 @import './screens/career.css';
 @import './screens/referral.css';
 @import './screens/admin.css';

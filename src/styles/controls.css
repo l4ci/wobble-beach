@@ -100,10 +100,7 @@
   .actions .primary{background:linear-gradient(#fff09a,var(--sun))}
   /* The large primary action of a board footer (Match-Setup kick-off, #1441). */
   .actions .big{min-height:2.5rem;padding:.1875rem 1.375rem;font-size:1.0625rem}
-  .actions .danger,#replays-list .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
-  /* The shared confirmation toggles the idle Delete's hidden attribute on every reset path. */
-  .replay-actions:has(.replay-delete[hidden]) > :is([data-replay-open],[data-replay-share]){display:none}
-  #replays-list .btn:disabled{opacity:.45;cursor:default}
+  .actions .danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
   /* Close X at the panel corner (#1112): the screen's own Back button, drawn as an X. The text stays as the accessible name.
      The in-match rotate hint (#2164) wears the same X at its corner. A full screen without a panel (the play screen) is an
      `.xhost` and wears it at its top-right corner (#2309): one Back control on every menu screen. */
@@ -233,5 +230,3 @@
   #settings-button:not(:disabled):is(:hover,.hover){background-color:#fff4dc}
 }
 
-  /* Replay actions belong to their entry; separate the next date from the preceding row. */
-  #replays-list > article + article{border-top:2px dashed var(--panel-line);padding-top:var(--space-4);margin-top:var(--space-4)}

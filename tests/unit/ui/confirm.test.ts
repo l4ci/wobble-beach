@@ -73,6 +73,11 @@ describe('confirmButtons', () => {
     expect(html).toContain('<button id="rp-del-0-go" class="btn danger" hidden disabled></button>');
     expect(confirmButtons('x', 'screens.replays.delete')).toContain('<button id="x" class="btn danger">');
   });
+  it('draws an icon trigger and keeps the label as its accessible name (#2612)', () => {
+    const html = confirmButtons('rp-del-0', 'screens.replays.delete', 'rp-ib', '<svg/>');
+    expect(html).toContain('<button id="rp-del-0" class="btn danger rp-ib" aria-label="Löschen"><svg/></button>');
+    expect(html).toContain('<button id="rp-del-0-go" class="btn danger" hidden disabled></button>');
+  });
 });
 
 describe('dangerLink', () => {

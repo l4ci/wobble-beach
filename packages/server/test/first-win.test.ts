@@ -66,3 +66,15 @@ it('2165 a completed one-receipt online win pays its winning seat', () => {
 it('2165 imported zero receipt is metadata, with no paid economy revision', () => {
   expect(profileEconomyOf([{ ticketId: 'first-win', accountId: 'a', profileId: 'p1', source: 'first-win', gold: 0, xp: 0, economyVersion: 3, bookedAt: 200 }], 'p1')).toEqual({ gold: 0, xp: 0, owned: [], revision: 0 });
 });
+
+describe('2411 a held seat of a departure', () => {
+  it('books the leaver amount as an unpaid `held` row, and the staying seat as before', () => {
+    const online = { ...t('dp', 'online'), opponentAccountId: 'b', opponentProfileId: 'p2' } as StoredTicket;
+    const result = { ...win('dp'), mode: 'online', ending: 'departure', winner: 0, score: [4, 2], sets: [0, 0], setScores: [], smashes: [0, 0] } as VerifiedResult;
+    const rows = (held: [boolean, boolean]) => bookingsOf(online, result, () => null, 200, null, held).map(b => b.entries);
+    const [stayer, leaver] = rows([false, true]);
+    expect(leaver).toEqual([expect.objectContaining({ source: 'held', gold: 2, xp: 4 })]);
+    expect(stayer!.map(e => e.source)).toContain('departure');
+    expect(bookingsOf(online, result, () => null, 200, null, [false, true])[1]!.balance).toBeNull();
+  });
+});

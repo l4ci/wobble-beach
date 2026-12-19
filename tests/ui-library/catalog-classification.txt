@@ -267,9 +267,11 @@ registry-devices single-sheet-atom
 registry-items single-sheet-atom
 replay-viewer composition
 replays-empty composition
+replays-full composition
 replays-list composition
 replays-long composition
 replays-one composition
+replays-rows composition
 replays-share-denied composition
 replays-share-too-large composition
 replays-share-try-later composition

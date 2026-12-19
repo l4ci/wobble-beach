@@ -43,6 +43,11 @@ export interface ReplayDoc {
   finalChecksum: number;
   score: [number, number];
   sets: [number, number];
+  /**
+   * The side the local player was on (#2641): set for a new online replay. Absent for local, bot and bots-only matches and for
+   * replays recorded before #2641; a replay without it shows no win or loss (never guessed), except a bot match, where the player is left.
+   */
+  ownSide?: Side;
   /** Bracket label at match start and zero-based position in the tournament order. */
   tournament?: { round: string; matchIndex: number };
   /** The sky an online match showed (the host's); local replays keep the local sky and omit it. The scenery seed derives from `seed`. */
@@ -89,6 +94,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   if (v.countries !== undefined && !pair(v.countries, c => c === null || (string(c) && c !== '' && countryCode(c, '') === c))) return false;
   if (v.publicIds !== undefined && !pair(v.publicIds, id => id === null || isPublicId(id))) return false;
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
+  if (v.ownSide !== undefined && v.ownSide !== 0 && v.ownSide !== 1) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanInputBody(v.body as string, v.length as number)) return false;
   let previousTick = 0;

@@ -6,7 +6,7 @@ import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import type { MatchStats } from '../sim/types';
 import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
-import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
+import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, pointPlayed, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { careerAdvance } from './career';
 import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordGiveUpSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
@@ -154,8 +154,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
   return { ...result, unlocks, raritiesOpened: result.view ? raritiesOpened(levelFor(result.view.xpBefore), levelFor(result.view.xpAfter)) : [] };
 }
 
-/** Whether any point was played in the match: the score, a won set or a finished set. Before it a give-up counts nothing (#2410), on the client and on the server. */
-export const pointPlayed = (m: { score: readonly number[]; sets: readonly number[]; setScores: readonly unknown[] }): boolean => m.score.some(n => n > 0) || m.sets.some(n => n > 0) || m.setScores.length > 0;
+export { pointPlayed };
 
 /**
  * Whether an early end was read during a set break: the running score is already the last finished set's. Read from the score,
