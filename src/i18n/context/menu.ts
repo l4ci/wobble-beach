@@ -228,6 +228,7 @@ export const ctxMenu = {
   "menu.setup.notUsed": "Shown instead of a value for a rule that does not apply while golden point is on. Keep under 14 characters.",
   "menu.setup.time.seconds": "Time limit option. {n} is a number of seconds. Keep under 14 characters.",
   "menu.tsetup.noPrizeShort": "Short hint under the tournament rule pills: golden point or a time limit pays no first-place gold. One sentence, keep under 55 characters.",
+  "menu.tsetup.awardWins": "Short hint above the Start button of the tournament setup, shown only when the bracket has a bye that lets the champion finish with fewer than {n} (2) won matches: then no first-place gold is paid and no tournament win counts. Use the bye word of tour.bye. Two short sentences, keep under 75 characters.",
   "menu.setup.speedup": "Label of the custom-mode row where every touch of a rally speeds the ball up. Keep under 16 characters.",
   "menu.setup.jump": "Label of the custom-mode row choosing how high the wobbles jump. Keep under 16 characters.",
   "menu.setup.jump.normal": "Jump power option: the normal jump. Keep under 14 characters.",
