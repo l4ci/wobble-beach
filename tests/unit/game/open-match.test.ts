@@ -179,4 +179,46 @@ describe('an open bot match (#2407)', () => {
     expect(turns).toBeGreaterThanOrEqual(2);
     expect(reported).toEqual(Array.from({ length: turns }, (_, i) => (i + 1) * REBUILD_CHUNK));
   });
+
+  it('continues in the same arena and light, also in the sets after the break (arenas)', async () => {
+    const setup = () => { const r = rig({ points: 2, sets: 3 }); r.app.session.custom.arena = 4; r.app.session.custom.daytime = 0; return r; };
+    const whole = setup();
+    newGame(whole.app, whole.deps); whole.toEnd();
+    const broken = setup();
+    newGame(broken.app, broken.deps);
+    for (let i = 0; i < 100_000 && broken.app.session.match.phase !== 'setend'; i++) broken.tick();
+    expect(broken.app.session.match.phase).toBe('setend');
+    pauseGame(broken.app, broken.deps);
+    const { to } = await continued(broken, { points: 2, sets: 3 });
+    const a = broken.app.session, b = to.app.session;
+    expect(a.arena).toBe('snow');
+    expect(b.arena).toBe(a.arena);
+    expect(b.daytime).toBe(a.daytime);
+    expect(b.setDaytimes).toEqual(a.setDaytimes);
+    expect(b.setDaytimes.length).toBeGreaterThan(1);
+    resumeGame(to.app, to.deps); to.toEnd();
+    expect(b.arena).toBe('snow');
+    expect(b.daytime).toBe(whole.app.session.daytime);   // the light of the last set is the one of an unbroken match
+    expect(to.docs[0]).toEqual(whole.docs[0]);
+  });
+
+  it('still loads a stored match from before arenas: no arena, the stored light (arenas)', async () => {
+    const a = rig();
+    newGame(a.app, a.deps); a.tick(300); pauseGame(a.app, a.deps);
+    const last = a.writes[a.writes.length - 1]!;
+    const { arena: _a, daytime: _d, ...oldCustom } = last.replay.rules.custom as Record<string, unknown>;
+    const { arena: _x, ...oldScenery } = last.replay.scenery!;
+    const old = { ...last.replay, rules: { ...last.replay.rules, custom: oldCustom as never }, scenery: { ...oldScenery, later: undefined } };
+    const rebuilt = await rebuildMatch(old, turn);
+    expect(rebuilt).not.toBeNull();
+    const to = rig();
+    adoptOpenMatch(to.app, { profileOf: () => null, records: true, openMenu: noop }, old, rebuilt!, null, { daytime: 'dusk', weekendFactor: 1, bot: last.bot, ticketId: null });
+    expect(to.app.session.arena).toBeUndefined();
+    expect(to.app.session.daytime).toBe('dusk');
+    expect(to.app.session.setDaytimes).toEqual([oldScenery.daytime]);
+    const bare = { ...old, scenery: undefined };
+    adoptOpenMatch(to.app, { profileOf: () => null, records: true, openMenu: noop }, bare, rebuilt!, null, { daytime: 'dusk', weekendFactor: 1, bot: last.bot, ticketId: null });
+    expect(to.app.session.setDaytimes).toEqual(['dusk']);
+    expect(to.app.session.arena).toBeUndefined();
+  });
 });

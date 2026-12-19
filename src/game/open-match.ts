@@ -130,6 +130,10 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   s.botIdentities = [null, extra.bot ? { name: extra.bot.name, skin: { id: extra.bot.skin.id, parts: [...extra.bot.skin.parts] } } : null];
   s.botsPrepared = false;
   s.weekendFactor = extra.weekendFactor; s.daytime = extra.daytime;
+  // The arena and the lights of the later sets were chosen at the start (a random arena from the seed, a career opponent's home arena):
+  // the replay document holds them. A record from before arenas has none, which plays as the original beach with the stored light.
+  s.arena = doc.scenery?.arena;
+  s.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [extra.daytime];
   s.matchIdentity++; s.lastAwards = [null, null]; s.botWatchRecordedSeconds = 0;
   s.localRng = rebuilt.rng;
   s.replayRecorder = deps.records ? ReplayRecorder.resume(doc, rebuilt.rng) : null;
