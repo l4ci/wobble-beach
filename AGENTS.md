@@ -6,6 +6,9 @@ Browser beach volleyball. TypeScript + Vite, pnpm 11. `legacy/` holds the origin
 
 ```
 pnpm dev          # Vite dev server
+pnpm ui:library   # browse UI cases, Assets and Sounds
+pnpm check:ui-library  # check UI mappings, case classifications and sound coverage
+pnpm test:ui-library   # exercise the catalog in browsers
 pnpm build        # production build to dist/ (no debug hook)
 pnpm build:test   # build + `?wbdebug=1` hook for suites (also build:cloud:test); production never sets WB_DEBUG_HOOK
 pnpm typecheck    # tsc --noEmit
@@ -53,9 +56,11 @@ UI pixel rule: a change that can alter pixels or UI-library output shows in the 
 
 ## UI: Library first
 
-- Show and check new or changed UI in `tools/ui-library` before game use. Keep existing variants and states current.
+- Run `pnpm ui:library` and show new or changed UI, artwork and audio in the library before game use. Keep existing variants and states current.
 - Game and catalog share one canonical implementation: production CSS, templates, component factories, renderers. No copied sample implementation; fixture adapters only supply context and safe action ports.
 - Map new screens/components to a runnable case with states: declare case ids and states in `tools/ui-library/cases/<group>.decl.ts`, mappings in that file's `obligations` export. `tools/ui-library/obligations.ts` holds only shared helpers, registry lists, cross-group entries, and justified exceptions (checked by `tests/unit/ui-library/case-declarations.test.ts`). `pnpm check:ui-library` fails on new unmapped modules, controls or states, even text-only components. Non-visual helper modules need a concrete justified exception.
+- For artwork, update the production registry and check the matching gallery under **Assets** by stable ID. Items and skins, sets, career outfits, colors and balls populate from live data. Check the owning screen too. Add a runnable case and a registry parity test for a new asset family.
+- For audio, keep `tools/ui-library/sound-catalog.ts` in sync with the game. Give every playable sound a stable code, trigger description, covered exports and production playback function. Check **Assets → Sounds and music** and the relevant sequence. Run `pnpm test tests/unit/ui-library/sound-catalog.test.ts` for export and sequence coverage.
 - Before handoff, run `pnpm check:ui-library` and `pnpm test:ui-library`. The static check proves neither work order nor full visual parity; browser tests check the examples. Workflow and limits: [docs/ui-library.md](docs/ui-library.md).
 
 ## Production domain and Eve

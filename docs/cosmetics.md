@@ -24,7 +24,7 @@ Every tab uses the wardrobe's canonical tiles and selected-item bar. A part has 
 
 Sets groups permanent sets and visible seasonal sets under their category headings. A seasonal set appears during its season or when at least one of its parts is owned. Outside its season, a retained seasonal set shows no price or Buy action; complete owned sets can still be worn. Available incomplete sets can be bought for the price of their missing parts with the existing set discount. Struck-through prices and savings appear only when the saving is above zero. Buying every part individually also completes a set. There is no separate shop screen or owned-items setting; old saves carrying that setting still load.
 
-See the [wardrobe showcase cases](ui-library.md) at desktop and phone widths.
+Run `pnpm ui:library` and find the changed ID in [Assets](ui-library.md#finding-artwork-and-audio). Inspect the base item, its variants and any outfit or career skin using it. Check the [wardrobe showcase cases](ui-library.md#menu-profile-wardrobe-and-registry-cases) at desktop and phone widths for ownership, prices and seasonal visibility. The gallery includes all seasons.
 
 ## Bot identities
 
