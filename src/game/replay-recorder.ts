@@ -41,7 +41,8 @@ export class ReplayRecorder {
     const held = match.phase; match.phase = asPhase;
     try {
       return encodeReplay({ seed: this.seed, rules: this.rules, initialFrame: this.meta.initialFrame ?? 0, frames: this.frames }, {
-        ...this.meta, marks: this.marks, finalChecksum: checksumMatch(match), score: [...match.score], sets: [...match.sets],
+        // A fixed-step clock can hand out a fraction; a stored document keeps whole milliseconds.
+        ...this.meta, createdAt: Math.trunc(this.meta.createdAt), marks: this.marks, finalChecksum: checksumMatch(match), score: [...match.score], sets: [...match.sets],
       });
     } finally { match.phase = held; }
   }

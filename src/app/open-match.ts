@@ -55,7 +55,7 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
         const profileId = d.profileId();
         if (profileId === null) return;
         const prev = store.get(profileId), same = prev !== null && prev.replay.id === snapshot.replay.id;
-        const startedAt = same ? prev.startedAt : d.now();
+        const startedAt = same ? prev.startedAt : Math.trunc(d.now());
         const ticket = snapshot.ticketId === null ? null : same && prev.ticket ? prev.ticket : ticketOf(snapshot.ticketId, d.tickets.takenOf(snapshot.ticketId), startedAt);
         const next: OpenMatch = { profileId, startedAt, expiresAt: same ? prev.expiresAt : startedAt + OPEN_MATCH_LIFE_MS, ticket, unpaid: same ? prev.unpaid : false,
           variant: snapshot.variant, daytime: snapshot.daytime, weekendFactor: snapshot.weekendFactor, bot: snapshot.bot, replay: snapshot.replay };

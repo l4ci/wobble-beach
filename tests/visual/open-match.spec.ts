@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { waitForBuildBoot } from './wait-for-state';
+import { expectBooted, waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 /**
@@ -33,9 +33,14 @@ const summary = (page: Page) => page.evaluate(() => {
 });
 const reload = async (page: Page): Promise<void> => {
   await page.reload();
-  await waitForBuildBoot(page, test.info().timeout);
+  await expectBooted(page);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
+};
+/** A fresh load of the home address: after a finished match the old match address only leads to the setup screen. */
+const home = async (page: Page): Promise<void> => {
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
 };
 const tickUntil = (page: Page, until: string, max = 60_000) => page.evaluate(([cond, limit]) => {
   const m = window.__wbDebug!.session().match, test = new Function('m', `return ${cond}`) as (m: unknown) => boolean;
@@ -43,8 +48,8 @@ const tickUntil = (page: Page, until: string, max = 60_000) => page.evaluate(([c
 }, [until, max] as const);
 
 test('a reload in the middle of a rally continues the same match from the pause screen @desktop', async ({ page }) => {
-  test.setTimeout(120_000);
-  await boot(page, null);
+  test.setTimeout(60_000);
+  await boot(page, { sets: 1, points: 4 });
   await startBotMatch(page);
   // Past the first point, in the middle of the next rally.
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1 && m.phase === "play"');
@@ -69,7 +74,7 @@ test('a reload in the middle of a rally continues the same match from the pause 
   expect(await page.evaluate(() => window.__wbDebug!.session().match.phase)).toBe('paused');
 
   // Resume as from any pause: the rally goes on from the stored tick, and the match ends with the score only rising.
-  await page.locator('#menubtn').click();
+  await page.locator('#p-resume').click();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.evaluate(() => window.__tick(10));
   const after = await summary(page);
@@ -79,15 +84,15 @@ test('a reload in the middle of a rally continues the same match from the pause 
   await tickUntil(page, 'm.phase === "over"');
   const over = await summary(page);
   expect(over.phase).toBe('over');
-  expect(Math.max(...over.score)).toBeGreaterThanOrEqual(15);
+  expect(Math.max(...over.score)).toBeGreaterThanOrEqual(4);
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
   // The same finish does not come back after a reload: nothing is open, and a start is free again.
-  await reload(page);
+  await home(page);
   await expect(page.locator('#m-step1 [data-open-match]')).toBeHidden();
 });
 
 test('a reload during a set break keeps the sets and carries on into the next set @desktop', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   await boot(page, { sets: 3, points: 2 });
   await startBotMatch(page);
   await tickUntil(page, 'm.phase === "setend"');
@@ -101,7 +106,7 @@ test('a reload during a set break keeps the sets and carries on into the next se
   await page.locator('#m-step1 [data-om-continue]').click();
   await expect(page.locator('#m-pause')).toBeVisible();
   expect(await summary(page)).toEqual(before);
-  await page.locator('#menubtn').click();
+  await page.locator('#p-resume').click();
   await tickUntil(page, 'm.phase === "serve" || m.phase === "countdown" || m.phase === "play"');
   const next = await summary(page);
   expect(next.sets).toEqual(before.sets);
@@ -110,7 +115,7 @@ test('a reload during a set break keeps the sets and carries on into the next se
 });
 
 test('closing the tab without a pause continues from the last point end @desktop', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   await boot(page, { sets: 1, points: 5 });
   await startBotMatch(page);
   await tickUntil(page, 'm.score[0] + m.score[1] >= 2');
@@ -126,7 +131,7 @@ test('closing the tab without a pause continues from the last point end @desktop
 });
 
 test('giving the match up from the notice ends it with its score and frees the starts @desktop', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   await boot(page, { sets: 1, points: 5 });
   await startBotMatch(page);
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1');
@@ -139,10 +144,11 @@ test('giving the match up from the notice ends it with its score and frees the s
   await expect(notice.locator('[data-om-sure]')).toBeHidden();
   await notice.locator('[data-om-giveup]').click();
   await notice.locator('[data-om-yes]').click();
+  await page.evaluate(() => window.__tick(5));
   await expect(page.locator('#gameover')).toBeVisible();
   expect(await page.evaluate(() => window.__wbDebug!.session().giveUp)).toEqual({ giver: 0 });
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
-  await reload(page);
+  await home(page);
   await expect(page.locator('#m-step1 [data-open-match]')).toBeHidden();
   await expect(page.locator('#m-step1 [data-quick="bot"]')).toHaveAttribute('aria-disabled', 'false');
 });
@@ -151,8 +157,8 @@ test('a damaged stored match does not break the boot and is closed with a messag
   await boot(page, null);
   await page.evaluate(() => localStorage.setItem('bv.openMatch.v1', '{"version":1,"entries":[{"profileId":"prof0001","replay":42}]}'));
   await reload(page);
-  await expect(page.locator('#m-step1')).toBeVisible();
+  await expectBooted(page);
   await expect(page.locator('#m-step1 [data-open-match]')).toBeHidden();
-  await expect(page.locator('.toast')).toContainText('could not be continued');
+  await expect(page.getByText('could not be continued')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).toBeNull();
 });
