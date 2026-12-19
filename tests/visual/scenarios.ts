@@ -1184,6 +1184,14 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // #2645: in a portrait window the two legends start under the court, clear of the wobbles, the serve ball and the score.
+    name: 'canvas-hint-2p-mobile', preset: 'twoPlayers', viewport: 'mobile', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+    },
+  },
+  {
     name: 'game-over-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', locale: 'en-US',
     run: async (page) => {
       await reachGameOver(page);
