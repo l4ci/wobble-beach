@@ -119,7 +119,7 @@ export const frAccount = {
   "referral.paid": "Or reçu",
   "referral.open": "En cours",
   "referral.toast": "Invitation récompensée",
-  "referral.toastSub": "{n} {n|invitation t’a rapporté|invitations t’ont rapporté} de l’or. Touche pour voir.",
+  "referral.toastSub": "{n} {n|invitation t’a rapporté|invitations t’ont rapporté} de l’or.",
   "referral.offer.title": "Invitation",
   "referral.offer.body": "Accepter l’invitation de {name} ? Si tu acceptes, vous recevez tous les deux {gold} pièces d’or.",
   "referral.offer.bodyNameless": "Accepter l’invitation ? Si tu acceptes, vous recevez tous les deux {gold} pièces d’or.",

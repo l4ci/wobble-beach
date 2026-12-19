@@ -119,7 +119,7 @@ export const daAccount = {
   "referral.paid": "Guld modtaget",
   "referral.open": "I gang",
   "referral.toast": "Invitation belønnet",
-  "referral.toastSub": "{n} {n|invitation har|invitationer har} givet dig guld. Tryk for at se.",
+  "referral.toastSub": "{n} {n|invitation har|invitationer har} givet dig guld.",
   "referral.offer.title": "Invitation",
   "referral.offer.body": "Vil du tage imod invitationen fra {name}? Siger du ja, får I begge {gold} guld.",
   "referral.offer.bodyNameless": "Vil du tage imod invitationen? Siger du ja, får I begge {gold} guld.",

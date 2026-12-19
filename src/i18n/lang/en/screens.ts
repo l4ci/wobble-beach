@@ -38,7 +38,7 @@ export const enScreens = {
   'screens.common.noticeRetry': "Retry",
   'screens.common.noticeView': "View",
   'screens.common.loadFailed': "Couldn't load this screen",
-  'screens.common.loadRetry': "Tap to try again",
+  'screens.common.loadRetry': "Check your connection",
   'screens.common.yourGold': 'Your gold',
   'screens.common.gold': '{n} gold',
   'screens.menu.goldPending': '+{n} pending',

@@ -119,7 +119,7 @@ export const esAccount = {
   "referral.paid": "Oro recibido",
   "referral.open": "En curso",
   "referral.toast": "Invitación premiada",
-  "referral.toastSub": "{n} {n|invitación te ha dado|invitaciones te han dado} oro. Toca para verlo.",
+  "referral.toastSub": "{n} {n|invitación te ha dado|invitaciones te han dado} oro.",
   "referral.offer.title": "Invitación",
   "referral.offer.body": "¿Aceptas la invitación de {name}? Si aceptas, los dos recibís {gold} de oro.",
   "referral.offer.bodyNameless": "¿Aceptas la invitación? Si aceptas, los dos recibís {gold} de oro.",

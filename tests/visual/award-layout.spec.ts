@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
-import { QUEST_READY_NOTICE, SCENARIOS, finishAnimations } from './scenarios';
+import { QUEST_READY_NOTICE, QUEST_READY_TEXTS, SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 // Portrait phone, and phone landscape (#1578 AC-4): the low height must keep the footer buttons clear of the cards.
@@ -95,5 +95,48 @@ for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [
     await page.evaluate(() => window.__tick(2));
     await expect(page.locator('#gameover')).toBeHidden();
     await expect(page.locator('#m-playbig')).toBeVisible();
+  });
+}
+
+// #2690: the finished-quest notice shows its whole title in every language at the narrowest width (320px). Beside the
+// action button and the ×, a long title takes a third line; it never ends in an ellipsis and covers no result line or button.
+for (const lang of Object.keys(QUEST_READY_TEXTS) as (keyof typeof QUEST_READY_TEXTS)[]) {
+  test(`quest notice shows its whole title at 320px (${lang}) @mobile`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const scenario = SCENARIOS.find(s => s.name === 'game-over-mobile')!;
+    const preset = { ...PRESETS[scenario.preset] };
+    preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), lang });
+    await seedPage(page, { preset, clock: 'deterministic' });
+    await page.goto('/dist/index.html?wbdebug=1');
+    await waitForBuildBoot(page, info.timeout);
+    await page.evaluate(() => { window.__wbDebug!.pinDaytime('noon'); window.__wbDebug!.pinSeason(null); window.__tick(5); });
+    await scenario.run(page);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(['500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka', '64px "Luckiest Guy"'].map(f => document.fonts.load(f)));
+    });
+    await finishAnimations(page);
+    await expect(page.locator('#toast .toast-item .tt')).toHaveText([QUEST_READY_TEXTS[lang]]);
+    const m = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect();
+      const title = document.querySelector<HTMLElement>('#toast .toast-item .tt')!, item = document.querySelector('#toast .toast-item')!;
+      const toast = rect(item), body = rect(document.querySelector('#gameover .board-body')!), row = rect(document.querySelector('#gameover .go-notice')!);
+      const lh = parseFloat(getComputedStyle(title).lineHeight);
+      const covered = [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-stats, .award), #gameover .board-foot button')].filter(el => {
+        const r = rect(el), inBody = !!el.closest('.board-body');
+        const top = inBody ? Math.max(r.top, body.top) : r.top, bottom = inBody ? Math.min(r.bottom, body.bottom) : r.bottom;
+        return bottom > top && toast.top < bottom - 0.5 && toast.bottom > top + 0.5 && toast.left < r.right && toast.right > r.left;
+      }).map(el => el.id || el.className);
+      const buttons = [...item.querySelectorAll('button')].map(el => rect(el));
+      return { lines: Math.round(rect(title).height / lh), clipped: title.scrollHeight > title.clientHeight + 1, covered, toast: { top: toast.top, bottom: toast.bottom, left: toast.left, right: toast.right },
+        row: { top: row.top, bottom: row.bottom }, buttonsInside: buttons.every(b => b.left >= toast.left && b.right <= toast.right && b.top >= toast.top && b.bottom <= toast.bottom), height: toast.bottom - toast.top };
+    });
+    console.log(`MEASURE ${info.project.name} 320 ${lang}: lines=${m.lines}, toast height=${m.height}`);
+    expect(m.clipped, 'the title is not clipped').toBe(false);
+    expect(m.lines, 'at most three lines').toBeLessThanOrEqual(3);
+    expect(m.covered, 'the notice covers no result line, reward card or button').toEqual([]);
+    expect(m.buttonsInside).toBe(true);
+    expect(m.toast.left).toBeGreaterThanOrEqual(0); expect(m.toast.right).toBeLessThanOrEqual(320);
+    expect(m.toast.top).toBeGreaterThanOrEqual(m.row.top - 2); expect(m.toast.bottom).toBeLessThanOrEqual(m.row.bottom + 2);
   });
 }

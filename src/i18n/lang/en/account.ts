@@ -118,7 +118,7 @@ export const enAccount = {
   "referral.paid": "Gold received",
   "referral.open": "In progress",
   "referral.toast": "Invitation rewarded",
-  "referral.toastSub": "{n} {n|invitation|invitations} earned you gold. Tap to see.",
+  "referral.toastSub": "{n} {n|invitation|invitations} earned you gold.",
   "referral.offer.title": "Invitation",
   "referral.offer.body": "Accept the invitation from {name}? You both get {gold} gold if you accept.",
   "referral.offer.bodyNameless": "Accept the invitation? You both get {gold} gold if you accept.",
