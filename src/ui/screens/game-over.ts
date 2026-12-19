@@ -97,7 +97,9 @@ export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElemen
       if (board) { board.style.maxHeight = ''; board.style.translate = ''; }
       const host = board?.parentElement, roof = host ? parseFloat(getComputedStyle(host).paddingTop) || 0 : 0;
       const bottom = board ? board.offsetTop + board.offsetHeight : 0;
-      row.style.height = `${need + NOTICE_GAP}px`; row.hidden = false;
+      // An even height: the centred board then grows by whole pixels on both sides and nothing lands on a half pixel.
+      const height = need + NOTICE_GAP;
+      row.style.height = `${height + height % 2}px`; row.hidden = false;
       if (board) {
         // Never taller than from the host's top padding to the old bottom edge: the rest of the row scrolls in the body.
         board.style.maxHeight = `${bottom - roof}px`;

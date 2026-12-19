@@ -112,6 +112,11 @@ it('opens a row as tall as the notice and lifts the board, so its bottom edge st
   expect(m.board.offsetTop + m.board.offsetHeight - 30).toBe(bottom);
   // The toast starts at the row's top edge: board top (142) + board border (4) + row offset (60) - lift (30).
   expect(m.rootVars.get('--result-score-end')).toBe('176px');
+  // An odd notice height gets one pixel more, so the lift is a whole number of pixels.
+  m.stack.offsetHeight = 53;
+  floor(m.score, m.rowEl);
+  expect(m.row.style.height).toBe('62px');
+  expect(m.board.style.translate).toBe('0 -31px');
   m.stack.offsetHeight = 0;
   floor(m.score, m.rowEl);
   expect(m.row.hidden).toBe(true);
