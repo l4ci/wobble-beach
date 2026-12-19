@@ -2,7 +2,6 @@ import type { Arena } from '../../config/arenas';
 import type { Daytime } from '../../config/sky';
 import type { FxFlags } from '../../config/types';
 import type { Gimmick, GimmickType } from '../../config/gimmick-state';
-import { seededRng } from '../../sim/rng';
 import { brushes, type Paint } from './brushes';
 import { discoveries } from './discoveries';
 import { visitorPainter } from './visitors';
@@ -47,7 +46,6 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     timeId = skyIds.indexOf(daytime),
     light = [0, 1, 2, 1, 0, 2][timeId];
   let seed = 0;
-  const rng = seededRng(46);
   const visitor = visitorPainter(target);
   const layers: Layers = { clouds: [], lamps: [], panes: [] };
   let collecting: Layers | null = layers;
@@ -278,7 +276,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         const crabX = x - side * (r + 15 + Math.max(0, 1.42 - t) * 92);
         groundCast(crabX, ground, 14, 15);
         local(crabX, ground - 6, 0.78, () =>
-          visitor({ type: 'crab', x: 0, y: 0, t: t * 60, dir: side, done: false, variant: 'red', v: 1 }, false, rng)
+          visitor({ type: 'crab', x: 0, y: 0, t: t * 60, dir: side, done: false, variant: 'red', v: 1 }, false)
         );
       }
       if (bounce > 0 && bounce < 0.36) spray(x0 + side * drop * 82, ground, bounce / 0.36, '#ffe6a1', 13, 39);
@@ -2353,7 +2351,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
               x + dir * (34 + 26 * p),
               y,
               dir * 1.36,
-              () => visitor({ type: 'fish', x: 0, y: 0, t: 60 * p, dir: 1, done: false }, true, rng),
+              () => visitor({ type: 'fish', x: 0, y: 0, t: 60 * p, dir: 1, done: false }, true),
               0,
               1.36
             );

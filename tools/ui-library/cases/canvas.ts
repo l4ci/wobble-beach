@@ -233,7 +233,7 @@ const canvasVisitors: LibraryCase = {
       const g=state.gimmicks[0];
       g.x=132;g.y=90;g.t=id==='fish'?30:95;g.dir=1;
       paint.fillStyle='#98ccdf';paint.fillRect(0,0,264,140);
-      visitorPainter(paint)(g,true,rng);
+      visitorPainter(paint)(g,true);
       drawn(canvas);
     }
   },

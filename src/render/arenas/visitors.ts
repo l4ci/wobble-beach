@@ -1,9 +1,8 @@
 import { drawOar } from '../gimmicks/rowing';
 import { drawReindeerLegs } from '../gimmicks/reindeer';
 import type { Gimmick, GimmickOf, GimmickType, CrabVariant } from '../../config/gimmick-state';
-import { kiteGeometry, octopusGeometry, quadraticPoint } from '../../fx/gimmick-geometry';
-import { drawKite } from '../gimmicks/kite';
-import type { Rng } from '../../sim/rng';
+import { octopusGeometry, quadraticPoint } from '../../fx/gimmick-geometry';
+import { drawKiteString } from '../gimmicks/kite';
 import { brushes } from './brushes';
 
 const { sin, cos, abs, PI } = Math,
@@ -102,48 +101,34 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
       star(-22, -11, 2.2, white);
     },
     kite(g, sea = true) {
-      const {
-        body,
-        angle,
-        string: { p0, p1, p2 },
-      } = kiteGeometry(g, sea);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
-      paint(null, '#334a7096', 0.9);
-      local(
-        body.x,
-        body.y,
-        1,
-        () => {
-          let x = 0,
-            y = 18;
-          for (let j = 1; j <= 6; j++) {
-            const a = sin(g.t * 0.2 + j) * 6,
-              b = 18 + j * 9;
-            line('#fff0ad', 1.4, x, y, a, b);
-            if (j % 2)
-              local(
-                a,
-                b,
-                1,
-                () => {
-                  path('M-6 -4L6 3V-4L-6 3Z', j === 3 ? amber : coral, '#783652', 0.8);
-                  dot(0, 0, 1.65, white);
-                },
-                0.17 * (x - a)
-              );
-            x = a;
-            y = b;
-          }
-          path('M0 -21L15 0 0 20 -15 0Z', coral, navy, 1.6);
-          poly(amber, 0, -20, 14, 0, 0, 0);
-          poly('#00c5c6', 0, 0, -14, 0, 0, 19);
-          path('M0 -20V19M-14 0L14 0', null, white, 1);
-          star(0, 0, 7.6, white);
-        },
-        angle
-      );
+      ctx.save();
+      drawKiteString(ctx, g, sea);
+      let x = 0,
+        y = 18;
+      for (let j = 1; j <= 6; j++) {
+        const a = sin(g.t * 0.2 + j) * 6,
+          b = 18 + j * 9;
+        line('#fff0ad', 1.4, x, y, a, b);
+        if (j % 2)
+          local(
+            a,
+            b,
+            1,
+            () => {
+              path('M-6 -4L6 3V-4L-6 3Z', j === 3 ? amber : coral, '#783652', 0.8);
+              dot(0, 0, 1.65, white);
+            },
+            0.17 * (x - a)
+          );
+        x = a;
+        y = b;
+      }
+      path('M0 -21L15 0 0 20 -15 0Z', g.col[0], navy, 1.6);
+      poly(g.col[1], 0, -20, 14, 0, 0, 0);
+      poly('#00c5c6', 0, 0, -14, 0, 0, 19);
+      path('M0 -20V19M-14 0L14 0', null, white, 1);
+      star(0, 0, 7.6, white);
+      ctx.restore();
     },
     ufo({ t }) {
       local(0, sin(t * 0.08) * 6, 1, () => {
@@ -952,12 +937,8 @@ export function visitorPainter(ctx: CanvasRenderingContext2D) {
     }
   }
 
-  return (g: Gimmick, sea: boolean, rng: Rng) => {
-    if (g.type === 'kite') {
-      if (g.cut) drawKite(ctx, g, { sea, dark: navy, rng });
-      else revisions.kite(g, sea);
-      return;
-    }
+  return (g: Gimmick, sea: boolean) => {
+    if (g.type === 'kite') return revisions.kite(g, sea);
     const sinking = g.type === 'cruise' && g.sinking ? g.sinking.elapsed / 150 : 0;
     if (sinking) {
       ctx.beginPath();

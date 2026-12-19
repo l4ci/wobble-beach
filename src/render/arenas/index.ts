@@ -32,7 +32,7 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
     sun: () => art.sun && { x: left + art.sun.x * scale, y: art.sun.y },
     tap: (x: number, y: number, ground: boolean) => art.tap((x - left) / scale, y, ground),
     layer(env: BackgroundEnv, sand: boolean) {
-      const { fx, gimmicks, rng } = env;
+      const { fx, gimmicks } = env;
       if (!fx.gimmicks) return;
       const sea = fx.sea && hasSea(id);
       ctx.save();
@@ -42,7 +42,7 @@ function makeStage(ctx: CanvasRenderingContext2D, id: Arena, env: BackgroundEnv,
         if (inLayer(g, 'sand') !== sand || !arenaAllows(id, g.type) || (!sea && inLayer(g, 'sea'))) continue;
         ctx.save();
         if (sand) art.objectShadow(g);
-        visitors(g, sea, rng);
+        visitors(g, sea);
         ctx.restore();
       }
       if (!sand && sea) drawKiteBoats(ctx, gimmicks, true);
