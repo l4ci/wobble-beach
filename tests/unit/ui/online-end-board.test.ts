@@ -38,6 +38,46 @@ function mount(online: OnlineView, phase: string, sets: [number, number]) {
   return { screen, title: () => nodes['.board > .ptitle > h1']?.textContent, node: (selector: string) => element.querySelector(selector) };
 }
 
+// #2412: a give-up reads differently from a lost link and from a leave; the link stays, so an unranked match can ask for a rematch.
+describe('endModel: give up', () => {
+  const dep = (winner: 0 | 1, sets: [number, number] = [0, 0], score: [number, number] = [1, 3]) => ({ winner, sets, score });
+  const model = (rest: Partial<OnlineView>, conn: Partial<OnlineView['conn']> = {}) => endModel('online', view({ connectionAlive: true, ...rest }, conn));
+  it('the leaver reads the loss and the score line, and may ask for a rematch', () => {
+    const m = model({ endReason: 'gaveUp', departureEnd: dep(1) });
+    expect(m).toMatchObject({ result: 'loss', title: 'Niederlage', rematchDisabled: false, newRoom: false });
+    expect(m.note).toBe('Du hast aufgegeben: Niederlage gewertet Sätze 0:0 · Spielstand 1:3');
+  });
+  it('the staying player reads that the opponent gave up, not that the link was lost', () => {
+    const m = model({ endReason: 'peerGaveUp', departureEnd: dep(0) });
+    expect(m).toMatchObject({ result: 'win', title: 'Sieg!', rematchDisabled: false });
+    expect(m.note).toBe('Gegner hat aufgegeben: Sieg gewertet Sätze 0:0 · Spielstand 1:3');
+    expect(m.note).not.toBe(model({ endReason: 'disconnected', departureEnd: dep(0) }).note);
+    expect(m.note).not.toBe(model({ endReason: 'left', departureEnd: dep(0) }).note);
+  });
+  it('a set break counts as played: the finished set is in the sets', () => {
+    expect(model({ endReason: 'gaveUp', departureEnd: dep(1, [1, 0], [0, 0]) }).note).toContain('Niederlage gewertet');
+  });
+  it('before the first point nothing is paid and nothing counts, with no score line', () => {
+    expect(model({ endReason: 'gaveUp', departureEnd: null })).toMatchObject({ result: 'void', title: 'Ungewertet', note: 'Du hast aufgegeben: keine Belohnung' });
+    expect(model({ endReason: 'peerGaveUp', departureEnd: null })).toMatchObject({ result: 'void', note: 'Gegner hat aufgegeben: zählt nicht' });
+    expect(model({ endReason: 'gaveUp', departureEnd: dep(1, [0, 0], [0, 0]) }).note).toBe('Du hast aufgegeben: keine Belohnung');   // ranked 0:0: a loss on the server, but nothing played
+    expect(model({ endReason: 'peerGaveUp', departureEnd: dep(0, [0, 0], [0, 0]) })).toMatchObject({ result: 'win', note: expect.stringContaining('Sieg gewertet') });
+  });
+  it('each side can ask for the rematch; the ask turns into Waiting', () => {
+    for (const endReason of ['gaveUp', 'peerGaveUp'] as const) {
+      const departureEnd = dep(endReason === 'gaveUp' ? 1 : 0);
+      expect(model({ endReason, departureEnd }, { rematch: { mine: true } })).toMatchObject({ rematchLabel: 'Warte auf Gegner …', rematchDisabled: true, newRoom: false });
+    }
+  });
+  it('a ranked match offers no rematch after a give-up, as before', () => {
+    for (const endReason of ['gaveUp', 'peerGaveUp'] as const) {
+      const m = model({ endReason, departureEnd: dep(endReason === 'gaveUp' ? 1 : 0) }, { policy: RANKED });
+      expect(m).toMatchObject({ rematchDisabled: true, rankedAgain: false });
+      expect(m.note).toContain('Ranked');
+    }
+  });
+});
+
 describe('the online end board', () => {
   it('repeats the score and stats only for the court result, respecting winner-source priority', () => {
     const scored = { winner: 1 as const, sets: [0, 0] as const, score: [3, 7] as const };

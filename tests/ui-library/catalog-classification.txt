@@ -154,6 +154,7 @@ online-end composition
 online-end-afk composition
 online-end-departure composition
 online-end-friend composition
+online-end-give-up composition
 online-end-ranked composition
 online-end-reasons composition
 online-event-bar composition

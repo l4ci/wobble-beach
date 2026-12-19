@@ -403,6 +403,10 @@ const reasonOverlays: LibraryCase[] = [
       { state: 'disconnected', selector: '#online-end .go-score[hidden]' },
       { state: 'abandoned', ...title('online.end.title.void'), act: ending('abandoned', () => t('online.msg.abandoned')) },
       { state: 'left', ...title('online.end.title.void'), act: ending('left', () => t('online.msg.left')) },
+      { state: 'gaveUp', ...title('online.end.title.void'), act: ending('gaveUp', () => '', { departureEnd: null }) },
+      { state: 'gaveUp', selector: '#oe-note', text: key('online.end.gaveUp.none') },
+      { state: 'peerGaveUp', ...title('online.end.title.void'), act: ending('peerGaveUp', () => '', { departureEnd: null }) },
+      { state: 'peerGaveUp', selector: '#oe-note', text: key('online.end.peerGaveUp.none') },
       { state: 'scoreless', ...title('online.end.title.void'), act: ending('scoreless', () => t('online.msg.scoreless')) },
       { state: 'simultaneous', ...title('online.end.title.void'), act: ending('simultaneous', () => t('online.msg.simultaneous')) },
       { state: 'forfeit', ...title('online.end.title.win'), act: ending('forfeit', () => t('online.msg.forfeit', { name: 'Ada' }), { forfeitWinner: 0 }) },
@@ -419,6 +423,28 @@ const departureOverlays: LibraryCase[] = [
       { state: 'departure-win', selector: '#oe-note', text: key('online.end.departure.score', { sets: '0:0', score: '1:3' }) },
       { state: 'departure-loss', selector: '#oe-note', text: key('online.end.departure.lose'), act: () => patchOnline({ departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } }) },
       { state: 'departure-loss', ...title('online.end.title.loss') },
+    ], 'online-end.ts'),
+];
+/** A give-up (#2412) as the end board reads it: `gaveUp` is this side, `peerGaveUp` the other; the link stays open. */
+const gaveUp = (endReason: 'gaveUp' | 'peerGaveUp', departureEnd: { winner: 0 | 1; sets: [number, number]; score: [number, number] } | null, conn: Record<string, unknown> = {}) => (): void =>
+  patchOnline({ endReason, message: '', connectionAlive: true, forfeitWinner: null, afkEnd: null, departureEnd }, { policy: UNRATED, rematch: { mine: false, theirs: false }, error: null, ...conn });
+const giveUpOverlays: LibraryCase[] = [
+  overlay('online-end-give-up', 'Online end · give up', 'The end board after a give-up, for both players: the leaver reads the loss (or that nothing is paid before the first point), the staying player reads the win (or that nothing counts). The link stays open, so an unranked match offers the rematch to each side; a ranked one keeps its locked Rematch.', ['end'],
+    { ...base, online: { phase: 'ended', connectionAlive: true, endReason: 'gaveUp', departureEnd: { winner: 1, sets: [0, 0], score: [1, 3] } } }, [
+      { state: 'gave-up-points', selector: '#oe-note', text: key('online.end.gaveUp.lose') },
+      { state: 'gave-up-points', selector: '#oe-note', text: key('online.end.departure.score', { sets: '0:0', score: '1:3' }) },
+      { state: 'gave-up-points', ...title('online.end.title.loss') },
+      { state: 'gave-up-points', selector: '#oe-rematch:not(:disabled):not([hidden])' },
+      { state: 'gave-up-nothing', selector: '#oe-note', text: key('online.end.gaveUp.none'), act: gaveUp('gaveUp', null) },
+      { state: 'gave-up-nothing', ...title('online.end.title.void') },
+      { state: 'peer-gave-up-win', selector: '#oe-note', text: key('online.end.peerGaveUp.win'), act: gaveUp('peerGaveUp', { winner: 0, sets: [0, 0], score: [1, 3] }) },
+      { state: 'peer-gave-up-win', ...title('online.end.title.win') },
+      { state: 'peer-gave-up-win', selector: '#oe-rematch:not(:disabled):not([hidden])' },
+      { state: 'peer-gave-up-nothing', selector: '#oe-note', text: key('online.end.peerGaveUp.none'), act: gaveUp('peerGaveUp', null) },
+      { state: 'peer-gave-up-nothing', ...title('online.end.title.void') },
+      { state: 'gave-up-rematch-asked', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: gaveUp('gaveUp', { winner: 1, sets: [0, 0], score: [1, 3] }, { rematch: { mine: true, theirs: false } }) },
+      { state: 'gave-up-ranked', selector: '#oe-rematch:disabled', text: key('online.end.rematch'), act: gaveUp('gaveUp', { winner: 1, sets: [0, 0], score: [1, 3] }, { policy: RANKED }) },
+      { state: 'gave-up-ranked', selector: '#oe-note', text: key('online.end.rankedNote') },
     ], 'online-end.ts'),
 ];
 const afkSide = (warning: boolean, left: number) => ({ warning, left });
@@ -572,7 +598,7 @@ const rulePillsCase: LibraryCase = {
   },
 };
 
-export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
+export const online: LibraryCase[] = [lobby, relayCase, ...statusCases, rankedCase, ...overlayCases, ...quickBarCases, ...afkOverlays, ...departureOverlays, ...giveUpOverlays, ...reasonOverlays, ...eventCases, ratingCase, rulePillsCase];
 
 declare global { interface Window { __onlineStatusFixture?: { alternatives(): void }; __onlineEventFixture?: { rollover(refresh?: boolean): void }; __onlineOverlayFixture?: { phase(name: string): void; menu(open: boolean): void } } }
 
