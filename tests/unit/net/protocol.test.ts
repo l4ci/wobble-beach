@@ -39,6 +39,7 @@ const TABLE: Record<string, { ok: object; bad: object[] }> = {
   accept: { ok: {}, bad: [] },
   start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [] },   // the handshake checks delay and prediction
   leave: { ok: { match: 7 }, bad: [{}, { match: -1 }] },
+  giveUp: { ok: { match: 7 }, bad: [{}, { match: -1 }, { match: '7' }, { match: 7.5 }] },
   sync: { ok: { match: 7, next: 10, remoteNext: 0, verified: -1 }, bad: [{ match: 7, next: '10', remoteNext: 0, verified: -1 }, { match: 7, next: 1.5, remoteNext: 0, verified: -1 }, { match: 7, next: 10, remoteNext: 0, verified: -2 }, { next: 10, remoteNext: 0, verified: -1 }, { match: 7, next: 10, verified: -1 }, { match: 7, next: 10, remoteNext: 0 }] },
 };
 
@@ -55,6 +56,10 @@ describe('parseNetMsg', () => {
       expect(parseNetMsg(JSON.parse(JSON.stringify(msg)))).toEqual(msg);
     }
     for (const deadlines of [[-1, null], [NaN, null], [null, Infinity]]) expect(parseNetMsg({ t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines })).toBeNull();
+  });
+  it('giveUp: an unknown field changes nothing the receiver reads (the receiver picks its own end)', () => {
+    const msg = parseNetMsg({ t: 'giveUp', match: 7, winner: 1, lapsed: true });
+    expect(msg).toMatchObject({ t: 'giveUp', match: 7 });
   });
   it('rejects the variants no same-build peer sends (pause, resume)', () => {
     for (const v of [{ t: 'pause', reason: 'menu' }, { t: 'resume' }]) expect(parseNetMsg(v)).toBeNull();

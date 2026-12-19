@@ -928,6 +928,117 @@ test.describe('online duel in the app', () => {
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
+  // #2412: Give up in the online pause ends the match as a loss for the giver on both screens and keeps the link.
+  const giveUpFrom = async (page: Page) => {
+    if (!(await page.locator('#m-pause').isVisible())) await page.keyboard.press('Escape');
+    await expect(page.locator('#p-main')).toHaveText('Aufgeben');
+    await page.click('#p-main');
+  };
+  /** The pages run on a driven clock: let the message arrive, then paint the end board. */
+  const settleAndPaint = async (a: Side, b: Side) => { await settlePeerDelivery([a.page, b.page]); await advanceBoth([a.page, b.page], 32, 16); };
+  const bothEnded = async (a: Side, b: Side) => {
+    for (const p of [a.page, b.page]) {
+      await expect.poll(() => phase(p)).toBe('ended');
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false);
+      await expect(p.locator('#menu')).toHaveClass(/hidden/);
+    }
+  };
+
+  test('2412 a give-up after points ends both sides on the end screen: the giver loses with a partial reward, the other reads that it gave up', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([3, 2]));
+    const before = await Promise.all([a.page, b.page].map(storedResult));
+    await giveUpFrom(b.page);
+    await settleAndPaint(a, b);
+    await bothEnded(a, b);
+    await expect(b.page.locator('#oe-note')).toContainText('Du hast aufgegeben: Niederlage gewertet');
+    await expect(a.page.locator('#oe-note')).toContainText('Gegner hat aufgegeben: Sieg gewertet');
+    await expect(b.page.locator('#online-end-title')).toHaveText('Niederlage');
+    await expect(a.page.locator('#online-end-title')).toHaveText('Sieg!');
+    for (const p of [a.page, b.page]) await expect(p.locator('#oe-note')).not.toContainText('verlassen');
+    // The seat that gave up is paid for the points it played; the other seat wins; both count one game.
+    await expect.poll(async () => (await storedResult(b.page)).games).toBe(before[1]!.games + 1);
+    await expect.poll(async () => (await storedResult(a.page)).games).toBe(before[0]!.games + 1);
+    const [sa, sb] = await Promise.all([a.page, b.page].map(storedResult));
+    expect([sa.wins, sa.losses]).toEqual([before[0]!.wins + 1, before[0]!.losses]);
+    expect([sb.wins, sb.losses]).toEqual([before[1]!.wins, before[1]!.losses + 1]);
+    expect(sb.xp).toBeGreaterThan(before[1]!.xp);
+    expect(sb.xp - before[1]!.xp).toBeLessThan(sa.xp - before[0]!.xp);
+    // The link is still open, so the leaver's Rematch works without a new room.
+    for (const p of [a.page, b.page]) { await expect(p.locator('#oe-rematch')).toBeEnabled(); await expect(p.locator('#oe-newroom')).toBeHidden(); }
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('2412 a give-up before the first point pays nothing and counts for nobody, and the leaver reads that', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    const before = await Promise.all([a.page, b.page].map(storedResult));
+    await giveUpFrom(a.page);
+    await bothEnded(a, b);
+    await expect(a.page.locator('#oe-note')).toHaveText('Du hast aufgegeben: keine Belohnung');
+    await expect(b.page.locator('#oe-note')).toHaveText('Gegner hat aufgegeben: zählt nicht');
+    for (const p of [a.page, b.page]) await expect(p.locator('#online-end-title')).toHaveText('Ungewertet');
+    await a.page.waitForTimeout(500);   // real wait: a settlement would have landed by now
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  // An unranked give-up keeps the link: either side may ask first, and the new match starts when both asked.
+  for (const first of ['giver', 'other'] as const) {
+    test(`2412 after a give-up the ${first} asks for the rematch first and a new match starts on the same link`, async ({ browser }) => {
+      const [a, b] = await pauseMatch(browser, 'code');
+      for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([2, 1]));
+      await giveUpFrom(b.page);
+      await settleAndPaint(a, b);
+      await bothEnded(a, b);
+      const [one, two] = first === 'giver' ? [b, a] : [a, b];
+      await one.page.click('#oe-rematch');
+      await advanceBoth([a.page, b.page], 32, 16);   // paint the ask on the driven clock
+      await expect(one.page.locator('#oe-rematch')).toBeDisabled();
+      await expect(one.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
+      await two.page.click('#oe-rematch');
+      // The handshake of the new match needs the app clock: drive it until both run.
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(phase))).every(ph => ph === 'playing'), 0);
+      await advanceBoth([a.page, b.page], 32, 16);   // paint the new match over the end board
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true);
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.online.checksum(59))))).every(c => c !== null), 0);
+      const [ca, cb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum(59))));
+      expect(ca).not.toBeNull();
+      expect(ca).toBe(cb);
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
+
+  test('2412 a ranked match offers no rematch after a give-up, on either side', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    for (const p of [a.page, b.page]) await p.evaluate(() => { window.__wbDebug!.online.setRanked(); window.__wbDebug!.setScore([2, 1]); });
+    await giveUpFrom(b.page);
+    await settleAndPaint(a, b);
+    await bothEnded(a, b);
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#oe-rematch')).toBeDisabled();
+      await expect(p.locator('#oe-rematch')).toHaveText('Rematch');
+      await expect(p.locator('#oe-note')).toContainText('Ranked: keine Revanche möglich.');
+    }
+    await expect(b.page.locator('#oe-note')).toContainText('Du hast aufgegeben: Niederlage gewertet');
+    await expect(a.page.locator('#oe-note')).toContainText('Gegner hat aufgegeben: Sieg gewertet');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('2412 a lost connection after points still reads as a lost connection, not as a give-up', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([3, 2]));
+    await b.page.context().setOffline(true);
+    await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
+    await expect.poll(() => phase(a.page)).toBe('reconnecting');
+    await advanceBoth([a.page, b.page], 60_100);
+    await expect.poll(() => phase(a.page)).toBe('ended');
+    await advanceBoth([a.page, b.page], 32, 16);
+    await expect(a.page.locator('#oe-note')).toContainText('ohne Wertung');
+    await expect(a.page.locator('#oe-note')).not.toContainText('aufgegeben');
+    await expect(a.page.locator('#oe-newroom')).toBeVisible();
+    expect(a.errors).toEqual([]);
+  });
+
   /** A running match of two fresh pages, the host `a` (Turbo, best of 3), after the first ticks. */
   async function runningMatch(browser: Browser, controlled = false): Promise<[Side, Side]> {
     const beforeLoad = controlled ? installPauseClock : undefined;

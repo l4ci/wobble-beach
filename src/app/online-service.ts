@@ -710,6 +710,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const log = onlineMatchLog(app);
       if (log) d.download(`wobble-beach-log-${log.seed}-${log.side === 0 ? 'host' : 'guest'}.json`, JSON.stringify(log));
     },
+    giveUp() {
+      // The link, the attempt and the ticket watch stay: the end screen and the rematch handshake run on them. Settlement
+      // of the leaver's partial reward goes through the departure event of the tick, as for the staying side.
+      if (!match.giveUp()) return false;
+      d.changed();
+      return true;
+    },
     leave() {
       d.leaving?.();
       // Giving up in a match: the other side hears `leave` (`leaveOnline`); the link stays open a moment so it gets out.

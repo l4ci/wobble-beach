@@ -41,14 +41,20 @@ const HTML = boardHtml({
 });
 
 /** Spectators end the game; after a human match there is nothing left to give up. */
-export function pauseMainLabel(phase: string, mode: GameMode): string {
+export function pauseMainLabel(phase: string, mode: GameMode, linkUp = true): string {
   if (mode === 'bots') return t('menu.pause.endGame');
+  if (mode === 'online') return t(givesUpOnline(phase, linkUp) ? 'menu.pause.giveUp' : 'menu.pause.leave');
   return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');
 }
 
 /** Whether the footer button gives up the match (#2410): a local match with people in it that is not over; spectators and the result leave. */
 export function givesUp(phase: string, mode: GameMode): boolean {
   return mode !== 'bots' && mode !== 'online' && phase !== 'over';
+}
+
+/** Whether the footer button of an online pause gives up (#2412): the match is not over and the link is up; over, or with the link down (a give-up message would be lost), it leaves. */
+export function givesUpOnline(phase: string, linkUp: boolean): boolean {
+  return phase !== 'over' && linkUp;
 }
 
 export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
@@ -74,14 +80,14 @@ export function padLossHtml(lost: readonly [PadLossState | null, PadLossState | 
 export interface PausePorts {
   padClaim: Pick<PadClaimPort, 'lost'>;
   actions: Pick<UiActions, 'online' | 'resumeGame' | 'giveUp' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
-  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'phase'>;
+  query: Pick<SessionQuery, 'features' | 'matchOverview' | 'online' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
 /** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
 export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
-  applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
+  applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode, true);
   // A tournament asks which of its two players gives up (#2410); the question closes with the pause.
   let asking = false;
   const ask = (on: boolean, focus?: 'who' | 'main'): void => {
@@ -100,8 +106,13 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
   $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
   $('p-main').addEventListener('click', () => {
     const { mode } = ctx.session;
-    // Online, giving up tells the other side (`leave`) before the link goes.
-    if (mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); return; }
+    // Online (#2412): a running match is given up, both sides get the online end screen and the link stays. After the result, with the
+    // link down, or when the match is no longer live (the give-up reports false), there is only Leave.
+    if (mode === 'online') {
+      if (givesUpOnline(ctx.session.pausedFrom ?? ctx.query.phase, ctx.query.online.connectionAlive) && ctx.actions.online.giveUp()) return;
+      ctx.actions.online.leave(); ctx.actions.toMainMenu();
+      return;
+    }
     if (!givesUp(ctx.session.pausedFrom ?? ctx.query.phase, mode) || !ctx.query.matchOverview.pointPlayed) { ctx.actions.toMainMenu(); return; }
     if (mode === 'tournament') ask(true, 'who'); else ctx.actions.giveUp();
   });
@@ -115,7 +126,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-quests').hidden = !ctx.query.features.quests;
-      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
+      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive);
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
       ctx.query.matchOverview.participants.forEach((p, seat) => { $(`p-who-${seat}`).textContent = p.name; });
       $('p-who').hidden = !asking;
