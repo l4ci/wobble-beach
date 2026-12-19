@@ -96,17 +96,23 @@ export function resumable(m: OpenMatch): boolean {
   return true;
 }
 
-/** Every stored entry that reads; damaged ones are skipped, a damaged document reads as empty. Never throws. */
-export function readOpenMatches(kv: KeyValueStore): OpenMatch[] {
+/** What the store holds: the entries that read, and how many records or documents did not (they are lost, the player is told). */
+export interface OpenMatchRead { entries: OpenMatch[]; damaged: number }
+/** Reads every stored entry. A damaged entry is skipped and counted; a damaged document counts as one. Never throws. */
+export function inspectOpenMatches(kv: KeyValueStore): OpenMatchRead {
+  let raw: string | null;
+  try { raw = kv.get(KEYS.openMatch); } catch { return { entries: [], damaged: 0 }; }
+  if (raw === null) return { entries: [], damaged: 0 };
   try {
-    const raw = kv.get(KEYS.openMatch);
-    if (raw === null) return [];
     const doc: unknown = JSON.parse(raw);
-    if (!isObj(doc) || doc.version !== 1 || !Array.isArray(doc.entries)) return [];
-    const seen = new Set<string>();
-    return doc.entries.flatMap(e => { const m = parseOpenMatch(e); if (!m || seen.has(m.profileId)) return []; seen.add(m.profileId); return [m]; });
-  } catch { return []; }
+    if (!isObj(doc) || doc.version !== 1 || !Array.isArray(doc.entries)) return { entries: [], damaged: 1 };
+    const seen = new Set<string>(), entries: OpenMatch[] = [];
+    for (const e of doc.entries) { const m = parseOpenMatch(e); if (m && !seen.has(m.profileId)) { seen.add(m.profileId); entries.push(m); } }
+    return { entries, damaged: doc.entries.length - entries.length };
+  } catch { return { entries: [], damaged: 1 }; }
 }
+/** The entries that read; see `inspectOpenMatches`. */
+export const readOpenMatches = (kv: KeyValueStore): OpenMatch[] => inspectOpenMatches(kv).entries;
 /** False when the store refused the write (full or blocked). An empty list removes the key. */
 export function writeOpenMatches(kv: KeyValueStore, entries: readonly OpenMatch[]): boolean {
   try {

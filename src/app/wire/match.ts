@@ -6,6 +6,8 @@ import { createDebugSession } from '../debug-session';
 import { coreDebugMembers, createDebugApi } from '../debug-hook';
 import { createMatchLifecycle, type MatchLifecycle } from '../match-lifecycle';
 import { createLocalTickets } from '../local-tickets';
+import { createOpenMatches } from '../open-match';
+import { localStorageKv } from '../../storage/local-storage-repository';
 import { podiumClaim } from '../tournament-podium';
 import { nextMatch as upcomingMatch } from '../../tournament/bracket';
 import { toast } from '../../ui/components/toast';
@@ -65,6 +67,8 @@ export interface MatchGroup {
   navigationSlot: Slot<ReturnType<typeof createUrlNavigation>>;
   navigation: ReturnType<typeof createUrlNavigation>;
   session: ReturnType<typeof createSessionFacade>;
+  /** The open bot match of the shown profile (#2407): its store, and what the notice and the start controls read. */
+  openMatches: ReturnType<typeof createOpenMatches>;
   /** The one owner of match start and match end effects (#2095). */
   lifecycle: MatchLifecycle;
   debug: ReturnType<typeof createDebugSession>;
@@ -132,7 +136,11 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
   });
+  const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), profileId: () => profileAt(0)?.id ?? null, tickets });
+  h.core.onProfileDeleted(id => openMatches.dropProfile(id));
   const session = createSessionFacade({
+    openMatch: { entry: openMatches.entry, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
+      refused: () => toast(t('screens.menu.openMatchBlocked')), unusable: () => toast(t('screens.menu.openMatchLost')) },
     tickets, seatProfile, live: liveSeat,
     // Signed-in bot practice during an outage pays nothing, including in shadow economy.
     offlineStart: refusal => { if (liveSeat() || (S.mode === 'bot' && h.account.identity.view.session)) toastMatchStart(refusal); },
@@ -152,13 +160,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }),
   });
   const debug = createDebugSession(location.search);
-  const deps = createDeps({ ...h, debug, fxRng, tickets, unpaid: () => session.unpaid() });
+  const deps = createDeps({ ...h, debug, fxRng, tickets, openMatches, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
-  return { matchAdmissionSlot, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
+  return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, reducedMotion, navigationSlot, navigation, session, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; unpaid(): boolean }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -186,7 +194,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'debug' | 'fxRng'> & { tic
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => { if (kind === 'pause') refreshQuests(true); h.menu.menu.openMenu(kind); }, closeMenu: () => h.menu.menu.closeMenu(),
-    showTournamentUi, ticketEnded: end => h.tickets.ended(end),
+    showTournamentUi, ticketEnded: end => h.tickets.ended(end), openMatch: h.openMatches.sink,
     flashControlHint: humans => h.screens.showControlHint(humans),
   };
 }

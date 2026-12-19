@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
-import { createAppState, type AppState } from '../../../src/game/state';
+import { createAppState } from '../../../src/game/state';
 import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { adoptOpenMatch, rebuildMatch, snapshotOpenMatch, type OpenMatchSnapshot } from '../../../src/game/open-match';

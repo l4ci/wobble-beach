@@ -22,6 +22,8 @@ export interface AppCore {
    * Binds the server's economy and its result queue (#1346). Both need the identity, which the account wiring builds after
    * this core; until it calls this, and without an account API, every profile is `local`.
    */
+  /** Runs after a profile is deleted, with its id (the open match of that profile goes with it, #2407). */
+  onProfileDeleted(listener: (profileId: string) => void): void;
   connectServer(server: { economy: ServerEconomy; queue: Pick<ResultQueue, 'dropProfile'> }): void;
 }
 
@@ -30,14 +32,15 @@ export function createCore(host: Host): AppCore {
   const persistence = createPersistence(host);
   const boardHook: AppCore['boardHook'] = { run: null };
   let queue: Pick<ResultQueue, 'dropProfile'> | null = null;
+  const deleted: ((profileId: string) => void)[] = [];
   const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave, visited: id => economy.port.activated(id), server: id => economy.port.quests(id) });
   const economy = createEconomyPort({
     stats: p => statsIn(host.S.stats, p.id), saveProfile: () => { persistence.saveProfile(); boardHook.run?.(); }, saveStats: id => persistence.saveStatsOf(id),
     claimQuest: (id, instanceId, opts) => quests.claimQuest(id, instanceId, opts),
   });
   const profiles = createProfileService({
-    host, persistence, quests, boardChanged: () => boardHook.run?.(), economy: economy.port, profileDeleted: id => queue?.dropProfile(id),
+    host, persistence, quests, boardChanged: () => boardHook.run?.(), economy: economy.port, profileDeleted: id => { queue?.dropProfile(id); for (const listener of deleted) listener(id); },
     ui: { toast, profileButton: updateProfileButton, resultNotSaved: toastResultNotSaved, inputCapabilities: localInputCapabilities },
   });
-  return { host, persistence, quests, profiles, boardHook, connectServer(server) { economy.connect(server.economy); queue = server.queue; } };
+  return { host, persistence, quests, profiles, boardHook, onProfileDeleted: listener => { deleted.push(listener); }, connectServer(server) { economy.connect(server.economy); queue = server.queue; } };
 }

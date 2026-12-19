@@ -7,6 +7,8 @@ import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
+import { adoptOpenMatch, rebuildMatch, type RebuiltMatch } from '../game/open-match';
+import type { OpenMatch } from '../storage/open-match';
 
 /** The slice of url-navigation that session changes need. */
 export interface NavigationSink { changed(replace?: boolean): void }
@@ -27,7 +29,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   /** A local match was given up and settled (#2410): the match end report of the funnel, the next Random picks, the pointer. */
   afterGiveUp?(mode: GameMode): void;
   /** Once per match that really started: `rematch` from `startOrRestart` after game over, else `new`. A resume or a refused start reports nothing. */
-  matchStarted?(mode: GameMode, how: 'new' | 'rematch'): void;
+  matchStarted?(mode: GameMode, how: 'new' | 'rematch' | 'resume'): void;
   /** Admission for a fresh match (for example, an expired event needs new consent). Never gates a resume. */
   beforeNewMatch?(): boolean;
   /** Server tickets for local bot, 2p and tournament matches (#1346). Absent: every start is synchronous, as without an account. */
@@ -62,6 +64,23 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   skinParts?(): Promise<void> | null;
   /** That load failed (offline, a removed chunk): say so; `retry` tries the same start again. Absent: the start ends silently. */
   partsFailed?(retry: () => void): void;
+  /**
+   * The open bot match of the shown profile (#2407). While one exists, a free bot, career or weekly event match cannot start
+   * (`refused` says why); `continueOpenMatch` and `giveUpOpenMatch` rebuild it from its stored inputs.
+   */
+  openMatch?: {
+    entry(): OpenMatch | null;
+    /** Wall clock in ms since the epoch. */
+    now(): number;
+    /** The match is over for good: forget it. */
+    close(): void;
+    /** The continued match plays without a ticket where one was wanted: it pays nothing. */
+    markUnpaid(): void;
+    /** A start was refused because a match is open. */
+    refused(): void;
+    /** The stored match does not rebuild in this build: it is gone and has no score to settle. */
+    unusable(): void;
+  };
 }) {
   const { app, game } = d;
   let unpaidIdentity: number | null = null;
@@ -139,18 +158,54 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       }
       const before = app.session.matchIdentity;
       run(depsFor(now));
-      if (app.session.matchIdentity !== before) unpaidIdentity = now?.unpaid ? app.session.matchIdentity : null;
+      if (app.session.matchIdentity !== before) { unpaidIdentity = now?.unpaid ? app.session.matchIdentity : null; if (now?.unpaid) d.openMatch?.markUnpaid(); }
     };
     if (answer?.kind !== 'wait') { proceed(answer); return; }
     // `until` never rejects; a rejection still ends the wait and checks admission.
     const after = (): void => proceed(answer.resume());
     hold(answer.until, after, after, answer.cancel);
   }));
+  /** A free bot, career or weekly event start while a bot match is open (#2407): refused, with the reason. */
+  const openBlocks = (): boolean => {
+    if (app.session.mode !== 'bot' || !d.openMatch?.entry()) return false;
+    d.openMatch.refused();
+    return true;
+  };
+  /**
+   * Rebuilds the open match and puts it on the pause screen (#2407); `then` decides what follows. A match that does not rebuild is
+   * dropped with a message. A match past its limit has no live ticket any more: it ends as a give-up at once (`settle`), and a
+   * ticket that cannot book it takes no upload.
+   */
+  const reopen = (settle: boolean): void => {
+    const open = d.openMatch, entry = open?.entry();
+    if (!open || !entry || waiting !== null || app.session.match.phase !== 'menu') return;
+    const expired = open.now() >= entry.expiresAt;
+    let rebuilt: RebuiltMatch | null = null;
+    const rebuild = async (): Promise<void> => {
+      try { rebuilt = await rebuildMatch(entry.replay, () => new Promise<void>(resolve => { setTimeout(resolve, 0); })); } catch { rebuilt = null; }
+    };
+    withView(() => withParts(() => hold(rebuild(), () => {
+      if (!rebuilt) { open.close(); open.unusable(); announce(); return; }
+      const ticket = expired ? null : entry.ticket, deps = d.deps();
+      adoptOpenMatch(app, { profileOf: deps.profileOf, serverEconomy: deps.serverEconomy, records: !!deps.replay, openMenu: deps.openMenu }, entry.replay, rebuilt, entry.variant,
+        { daytime: entry.daytime, weekendFactor: entry.weekendFactor, bot: entry.bot, ticketId: ticket?.id ?? null });
+      if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}) });
+      unpaidIdentity = entry.unpaid || (expired && entry.ticket !== null) ? app.session.matchIdentity : null;
+      d.matchStarted?.('bot', 'resume');
+      if (settle || expired) {
+        // Before the first played point nothing counts: the match just closes, as a give-up of today leaves.
+        if (game.giveUpLeaves(app)) { game.toMainMenu(app, deps); open.close(); d.afterMainMenu(); announce(); return; }
+        if (game.giveUp(app, deps, 0)) { d.afterGiveUp?.('bot'); announce(); }
+        return;
+      }
+      announce(false);
+    })));
+  };
   const toMainMenu = (): void => { endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); };
   return {
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
     newGame(): boolean {
-      if (waiting !== null || d.beforeNewMatch?.() === false) return false;
+      if (waiting !== null || d.beforeNewMatch?.() === false || openBlocks()) return false;
       let started = false;
       start(deps => { started = tracked(() => game.newGame(app, deps)); announce(); });
       return started;
@@ -162,7 +217,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       const over = app.session.match.phase === 'over';
       // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
       if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
-      if (over && d.beforeNewMatch?.() === false) return;
+      if (over && (d.beforeNewMatch?.() === false || openBlocks())) return;
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });
@@ -172,7 +227,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     startMatch(): void {
       if (waiting !== null) return;
       const fresh = app.session.match.phase !== 'paused';
-      if (fresh && d.beforeNewMatch?.() === false) return;
+      if (fresh && (d.beforeNewMatch?.() === false || openBlocks())) return;
       if (fresh) start(deps => { tracked(() => game.startMatch(app, deps)); announce(false); });
       else { tracked(() => game.startMatch(app, d.deps())); announce(false); }
     },
@@ -186,10 +241,14 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     giveUp(giver?: Side): void {
       endWait();
       // Before the first played point nothing counts: it is the leave of today, with no result board (#2410).
-      if (game.giveUpLeaves(app)) { toMainMenu(); return; }
+      if (game.giveUpLeaves(app)) { const bot = app.session.mode === 'bot'; toMainMenu(); if (bot) d.openMatch?.close(); return; }
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },
+    /** The player continues the open bot match from the notice (#2407): it opens on the pause screen at its stored tick. */
+    continueOpenMatch(): void { reopen(false); },
+    /** The player gives the open bot match up from the notice: it ends as a give-up with the score it had (#2410), settled once. */
+    giveUpOpenMatch(): void { reopen(true); },
     leaveTournament(): void { endWait(); game.toMainMenu(app, d.deps()); },
     /** True while a live start waits for its ticket (#1540): the host ignores menu input that bypasses the wait layer. */
     starting(): boolean { return waiting !== null; },
