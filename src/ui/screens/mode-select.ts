@@ -71,7 +71,7 @@ export interface ModeSelectPorts {
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
-  /** The game in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
+  /** The match in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
   cloud?: Pick<CloudPorts, 'account' | 'leaderboard' | 'board'> | null;
   deviceEnv: UiContext['deviceEnv'];
@@ -125,7 +125,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
       return true;
     }
-    if (mode === 'bot') { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return false; } }   // a game in progress (#2407)
+    if (mode === 'bot') { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return false; } }   // a match in progress (#2407)
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
     const changed = s.mode !== mode || preparedMode !== mode;
     s.mode = mode;

@@ -1,4 +1,4 @@
-/** What the "game in progress" notice shows (#2407). `expired`: the time ran out; taking the result ends the match as a give-up. */
+/** What the "match in progress" notice shows (#2407). `expired`: the time ran out; taking the result ends the match as a give-up. */
 export interface OpenMatchView {
   state: 'open' | 'expired';
   opponent: string;

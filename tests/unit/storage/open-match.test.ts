@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as R from '../../../src/config/rules';
-import { eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
-import { createOpenMatchStore, OPEN_MATCH_LIFE_MS, parseOpenMatch, readOpenMatches, resumable, writeOpenMatches, type OpenMatch } from '../../../src/storage/open-match';
+import { eventForWeek, weeklyEventAt, WEEKEND_BONUS_FACTOR } from '@wobble/shared/protocol';
+import { createOpenMatchStore, OPEN_MATCH_CLAIM_MS, OPEN_MATCH_LIFE_MS, parseOpenMatch, readOpenMatches, resumable, writeOpenMatches, type OpenMatch } from '../../../src/storage/open-match';
 import { encodeReplay } from '../../../src/storage/replay-codec';
 import { KEYS } from '../../../src/storage/keys';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
@@ -18,7 +18,7 @@ function replay(ticks = 30, over: Partial<typeof rules> = {}) {
   });
 }
 const entry = (over: Partial<OpenMatch> = {}): OpenMatch => ({
-  profileId: 'p1', startedAt: 1_000, expiresAt: 1_000 + OPEN_MATCH_LIFE_MS, ticket: null, unpaid: false, variant: null, daytime: 'noon', weekendFactor: 1,
+  profileId: 'p1', startedAt: 1_000, expiresAt: 1_000 + OPEN_MATCH_LIFE_MS, ticket: null, unpaid: false, variant: null, daytime: 'noon', weekendFactor: 1, claim: null,
   bot: { name: 'BOT', skin: { id: 'b', parts: ['x'] } }, replay: replay(), ...over,
 });
 const memory = (): KeyValueStore & { map: Map<string, string> } => {
@@ -28,7 +28,7 @@ const memory = (): KeyValueStore & { map: Map<string, string> } => {
 
 describe('the open match record (#2407)', () => {
   it('round trips through the store', () => {
-    const kv = memory(), store = createOpenMatchStore(kv), m = entry({ ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: 9, career: { profileId: 'p1', opponentId: 'x' } }, unpaid: true });
+    const kv = memory(), store = createOpenMatchStore(kv), m = entry({ variant: { kind: 'career', opponent: 'x' }, claim: { tab: 'a', at: 5 }, ticket: { id: 't1', account: 'acc', profiles: ['p1', null], expiresAt: 9, career: { profileId: 'p1', opponentId: 'x' } }, unpaid: true });
     expect(store.put(m)).toBe(true);
     expect(store.get('p1')).toEqual(m);
     expect(store.get('other')).toBeNull();
@@ -87,5 +87,44 @@ describe('the open match record (#2407)', () => {
 
   it('does not resume a career opponent that the catalogue no longer has', () => {
     expect(resumable(entry({ variant: { kind: 'career', opponent: 'gone-opponent' } }))).toBe(false);
+  });
+
+  it('hands the match to one tab at a time and frees it when that tab stops writing (M4)', () => {
+    const kv = memory(), store = createOpenMatchStore(kv);
+    store.put(entry());
+    expect(store.claim('none', 'a', 10)).toBeNull();
+    expect(store.claim('p1', 'a', 10)?.claim).toEqual({ tab: 'a', at: 10 });
+    expect(store.claim('p1', 'b', 11)).toBeNull();                       // taken
+    expect(store.get('p1')?.claim).toEqual({ tab: 'a', at: 10 });         // the refused tab changes nothing
+    expect(store.claim('p1', 'a', 12)?.claim?.at).toBe(12);               // the same tab renews its claim
+    expect(store.claim('p1', 'b', 12 + OPEN_MATCH_CLAIM_MS - 1)).toBeNull();
+    expect(store.claim('p1', 'b', 12 + OPEN_MATCH_CLAIM_MS)?.claim?.tab).toBe('b');   // the first tab crashed: its claim ran out
+    store.remove('p1');
+    expect(store.claim('p1', 'b', 1)).toBeNull();
+  });
+
+  it('continues a match whose claim could not be written (full storage), unclaimed (M4)', () => {
+    const kv = memory(), store = createOpenMatchStore(kv);
+    store.put(entry());
+    kv.set = () => { throw new Error('full'); };
+    expect(store.claim('p1', 'a', 5)?.claim).toBeNull();
+  });
+
+  it('keeps a career confirmation only when it names this profile and the opponent of the match (L1)', () => {
+    const ticket = (c: { profileId: string; opponentId: string }) => ({ id: 't', account: null, profiles: ['p1', null] as [string, null], expiresAt: 9, career: c });
+    const mk = (c: { profileId: string; opponentId: string }) => parseOpenMatch(JSON.parse(JSON.stringify(entry({ variant: { kind: 'career', opponent: 'x' }, ticket: ticket(c) }))))!;
+    expect(mk({ profileId: 'p1', opponentId: 'x' }).ticket!.career).toEqual({ profileId: 'p1', opponentId: 'x' });
+    expect(mk({ profileId: 'p2', opponentId: 'x' }).ticket!.career).toBeUndefined();
+    expect(mk({ profileId: 'p1', opponentId: 'y' }).ticket!.career).toBeUndefined();
+    const free = parseOpenMatch(JSON.parse(JSON.stringify(entry({ variant: null, ticket: ticket({ profileId: 'p1', opponentId: 'x' }) }))))!;
+    expect(free.ticket!.career).toBeUndefined();
+  });
+
+  it('reads a weekend factor as 1 or the weekend factor, nothing else (L2)', () => {
+    const read = (f: number) => parseOpenMatch(JSON.parse(JSON.stringify(entry({ weekendFactor: f }))))!.weekendFactor;
+    expect(read(1)).toBe(1);
+    expect(read(WEEKEND_BONUS_FACTOR)).toBe(WEEKEND_BONUS_FACTOR);
+    expect(read(50)).toBe(1);
+    expect(read(1.5)).toBe(1);
   });
 });

@@ -112,9 +112,9 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
   if (mountEarly) await Promise.all([preloadScreens(), gameView.load().catch(() => undefined)]);
   menu.openMenu('start');
-  // A stored game in progress that did not read or that this build cannot rebuild is closed; it has no score to settle (#2407).
-  const lost = sweepOpenMatches();
-  if (lost.damaged + lost.unusable > 0) toast(t('screens.menu.openMatchLost'));
+  // A stored match in progress that did not read or that this build cannot rebuild is closed; it has no score to settle (#2407).
+  const dropClosedMatches = (): void => { const lost = sweepOpenMatches(); if (lost.damaged + lost.unusable > 0) toast(t('screens.menu.openMatchLost')); };
+  dropClosedMatches();
   openRoomLink();
   // 5. Scaling, start positions, font, loop
   resize(canvas());
@@ -154,6 +154,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     S.profiles = collection.profiles;
     S.profile = collection.profile;
     if (collection.stats) S.stats = collection.stats;
+    dropClosedMatches();   // the records of profiles that this collection does not hold have no owner to continue them (#2407)
     for (const [level, value] of nextStreaks) streaks[level] = value;
     if (settings) S.inputPreferences = settings.inputPreferences;
     S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile?.id ?? null);

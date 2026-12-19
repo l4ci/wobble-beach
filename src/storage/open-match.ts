@@ -1,4 +1,4 @@
-import { eventForWeek, isEventPlaylist, MATCH_TICKET_TTL_MS } from '@wobble/shared/protocol';
+import { eventForWeek, isEventPlaylist, MATCH_TICKET_TTL_MS, WEEKEND_BONUS_FACTOR } from '@wobble/shared/protocol';
 import { DAYTIMES, type Daytime } from '../data/daytime';
 import { careerOpponent } from '../data/career';
 import type { SkinRef } from '../config/types';
@@ -26,6 +26,8 @@ export interface OpenMatchTicket {
 export type OpenMatchVariant =
   | { kind: 'career'; opponent: string }
   | { kind: 'event'; weekId: string; catalogVersion: number; eventId: string; level: number };
+/** The tab that plays the match, and when it last wrote it: another tab does not continue the same match while this is fresh. */
+export interface OpenMatchClaim { tab: string; at: number }
 export interface OpenMatch {
   profileId: string;
   /** Wall clock (ms since the epoch) at the match start; the limit counts from here. */
@@ -36,14 +38,22 @@ export interface OpenMatch {
   unpaid: boolean;
   variant: OpenMatchVariant | null;
   daytime: Daytime;
+  /** 1 or the weekend factor: the only values the game produces. */
   weekendFactor: number;
+  /** Null: no tab plays it (a match that was only written, or by a build before the claim). */
+  claim: OpenMatchClaim | null;
   /** Name and look of the bot on side 1. */
   bot: { name: string; skin: SkinRef } | null;
   replay: ReplayDoc;
 }
 
-/** The player can continue for as long as the match ticket lives. */
+/** The limit of a match without a ticket; a match with one lives as long as the ticket does (the server needs its log before then). */
 export const OPEN_MATCH_LIFE_MS = MATCH_TICKET_TTL_MS;
+/**
+ * How long a tab's claim holds without a new write. The playing tab renews it at every write (point end, pause, hide); a tab that
+ * crashed stops renewing, so its match is free again after this time. Long enough for a paused match to wait in an open tab.
+ */
+export const OPEN_MATCH_CLAIM_MS = 5 * 60_000;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const natural = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -57,6 +67,9 @@ function ticketOf(v: unknown): OpenMatchTicket | null | undefined {
   const c = v.career;
   const career = isObj(c) && text(c.profileId) && text(c.opponentId) ? { career: { profileId: c.profileId, opponentId: c.opponentId } } : {};
   return { id: v.id, account: v.account, profiles: [v.profiles[0] as string | null, v.profiles[1] as string | null], expiresAt: v.expiresAt, ...career };
+}
+function claimOf(v: unknown): OpenMatchClaim | null {
+  return isObj(v) && text(v.tab) && natural(v.at) ? { tab: v.tab, at: v.at } : null;
 }
 function variantOf(v: unknown): OpenMatchVariant | null | undefined {
   if (v === null) return null;
@@ -77,11 +90,15 @@ export function parseOpenMatch(v: unknown): OpenMatch | null {
   const ticket = ticketOf(v.ticket), variant = variantOf(v.variant);
   if (ticket === undefined || variant === undefined) return null;
   if (!DAYTIMES.includes(v.daytime as Daytime) || typeof v.weekendFactor !== 'number' || !Number.isFinite(v.weekendFactor) || v.weekendFactor <= 0) return null;
+  const weekendFactor = v.weekendFactor === WEEKEND_BONUS_FACTOR ? WEEKEND_BONUS_FACTOR : 1;
   const b = v.bot;
   if (b !== null && !(isObj(b) && typeof b.name === 'string' && isObj(b.skin) && text(b.skin.id) && Array.isArray(b.skin.parts) && b.skin.parts.every(p => typeof p === 'string'))) return null;
   if (!validateReplayDoc(v.replay) || v.replay.rules.mode !== 'bot') return null;
+  // The career confirmation is kept only when it names this profile and this match's opponent: an edited one would lift another ladder.
+  const c = ticket?.career, own = variant?.kind === 'career' && c?.profileId === v.profileId && c.opponentId === variant.opponent;
+  if (ticket && c && !own) delete ticket.career;
   const bot = b === null ? null : { name: (b as { name: string }).name, skin: { id: (b as { skin: SkinRef }).skin.id, parts: [...(b as { skin: SkinRef }).skin.parts] } };
-  return { profileId: v.profileId, startedAt: v.startedAt, expiresAt: v.expiresAt, ticket, unpaid: v.unpaid, variant, daytime: v.daytime as Daytime, weekendFactor: v.weekendFactor, bot, replay: v.replay };
+  return { profileId: v.profileId, startedAt: v.startedAt, expiresAt: v.expiresAt, ticket, unpaid: v.unpaid, variant, daytime: v.daytime as Daytime, weekendFactor, claim: claimOf(v.claim), bot, replay: v.replay };
 }
 
 /**
@@ -127,6 +144,11 @@ export interface OpenMatchStore {
   /** Replaces the profile's entry. False when the store refused the write: the match runs on, but cannot be continued. */
   put(m: OpenMatch): boolean;
   remove(profileId: string): void;
+  /**
+   * Takes the profile's match for a tab that continues it: null when there is none or when another tab holds it (it wrote within
+   * `OPEN_MATCH_CLAIM_MS`). The claim is written before the match is rebuilt, so a second tab that asks next finds it taken.
+   */
+  claim(profileId: string, tab: string, now: number): OpenMatch | null;
 }
 export function createOpenMatchStore(kv: KeyValueStore): OpenMatchStore {
   return {
@@ -135,6 +157,13 @@ export function createOpenMatchStore(kv: KeyValueStore): OpenMatchStore {
     remove(profileId) {
       const all = readOpenMatches(kv), rest = all.filter(m => m.profileId !== profileId);
       if (rest.length !== all.length) writeOpenMatches(kv, rest);
+    },
+    claim(profileId, tab, now) {
+      const all = readOpenMatches(kv), m = all.find(x => x.profileId === profileId);
+      if (!m || (m.claim && m.claim.tab !== tab && now - m.claim.at < OPEN_MATCH_CLAIM_MS)) return null;
+      const taken: OpenMatch = { ...m, claim: { tab, at: Math.trunc(now) } };
+      // A refused write (full storage) leaves the match unclaimed, but the player still continues it.
+      return writeOpenMatches(kv, [...all.filter(x => x !== m), taken]) ? taken : m;
     },
   };
 }

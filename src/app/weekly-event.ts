@@ -18,7 +18,7 @@ export function createWeeklyEventPorts(d: {
   now(): number;
   online: EventActions;
   startMatch(): void;
-  /** A game in progress closes the bot start and says why (#2407). */
+  /** A match in progress closes the bot start and says why (#2407). */
   startClosed?(): boolean;
   /** Why the bot start is closed, or null. */
   botBlocked?(): string | null;

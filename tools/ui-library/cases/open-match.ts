@@ -9,18 +9,18 @@ import { mountHomeMenu } from '../case-setup';
 
 const NOW = Date.parse('2026-12-14T12:00:00Z');
 const view = (state: OpenMatchView['state']): OpenMatchView => ({ state, opponent: 'Mia', sets: [1, 0], score: [7, 5], expiresAt: NOW + (state === 'open' ? 5 * 3_600_000 + 20 * 60_000 : -60_000) });
-/** Fixture ports: the notice reads a fixed game in progress; the actions change nothing. */
+/** Fixture ports: the notice reads a fixed match in progress; the actions change nothing. */
 const ports = (state: OpenMatchView['state']): OpenMatchPorts => ({ view: () => view(state), now: () => NOW, continue() {}, giveUp() {} });
 
 const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['open', 'expired'] as const).map(state => ({
-  ...decl(`open-match-${screen}-${state}`), title: `Game in progress · ${screen} · ${state}`, group: 'Screens',
-  description: 'The notice for a started bot game on the home and the play screen: opponent, score, the time left, Continue and Give up (after a confirmation). Past the limit it offers the result. The play screen also shows the bot and career tiles closed with the reason.',
+  ...decl(`open-match-${screen}-${state}`), title: `Match in progress · ${screen} · ${state}`, group: 'Screens',
+  description: 'The notice for a started bot match on the home and the play screen: opponent, score, the time left, Resume and Give up (after a confirmation). Past the limit it offers the result. The play screen also shows the bot and career tiles closed with the reason.',
   sources: [{ file: 'src/ui/components/open-match-notice.ts', symbol: 'mountOpenMatchNotice' }, { file: `src/ui/screens/${screen === 'home' ? 'main-menu' : 'mode-select'}.ts`, symbol: screen === 'home' ? 'mountMainMenu' : 'mountModeSelect' }],
   owners: [screen === 'home' ? 'm-step1' : 'm-sub'],
   capabilities: 'Production screen and notice with fixed fixture ports; no store, ticket or sim.',
   expectations: state === 'open' ? [
     { state, selector: '[data-open-match]:not([hidden]) [data-om-title]', text: () => t('screens.menu.openMatchTitle') },
-    { state, selector: '[data-om-continue]', text: () => t('screens.menu.openMatchContinue') },
+    { state, selector: '[data-om-continue]', text: () => t('menu.pause.resume') },
     { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
     { state, selector: '[data-om-sure][hidden]' },
     ...(screen === 'play' ? [{ state, selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]' }] : []),

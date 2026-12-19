@@ -44,7 +44,6 @@ export const daScreens = {
   "screens.menu.ticketStartRefused": "Kampstart afvist: ikke bekræftet",
   "screens.menu.openMatchTitle": "Kamp i gang",
   "screens.menu.openMatchScore": "Mod {name} · Sæt {sets} · Point {points}",
-  "screens.menu.openMatchContinue": "Fortsæt",
   "screens.menu.openMatchSure": "At give op tæller som et nederlag.",
   "screens.menu.openMatchExpired": "Tiden er gået. Kampen slutter som en opgivelse.",
   "screens.menu.openMatchResult": "Vis resultat",

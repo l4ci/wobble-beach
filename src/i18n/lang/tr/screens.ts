@@ -44,7 +44,6 @@ export const trScreens = {
   "screens.menu.ticketStartRefused": "Maç başlatma reddedildi: doğrulanmadı",
   "screens.menu.openMatchTitle": "Maç sürüyor",
   "screens.menu.openMatchScore": "Rakip {name} · Setler {sets} · Puanlar {points}",
-  "screens.menu.openMatchContinue": "Devam et",
   "screens.menu.openMatchSure": "Pes etmek yenilgi sayılır.",
   "screens.menu.openMatchExpired": "Süre doldu. Maç pes etme olarak biter.",
   "screens.menu.openMatchResult": "Sonucu göster",

@@ -12,6 +12,10 @@ export interface OpenMatchesDeps {
   now(): number;
   /** The profile on side 0, whose open match shows; null: none (no entry is kept). */
   profileId(): string | null;
+  /** The profiles of the current collection: the record of any other profile has no owner to continue it. */
+  profileIds(): readonly string[];
+  /** This tab: a match is continued by one tab at a time. */
+  tab: string;
   tickets: Pick<LocalTickets, 'takenOf'>;
 }
 
@@ -19,6 +23,8 @@ export interface OpenMatches {
   /** The open match of the shown profile in any state, or null. */
   entry(): OpenMatch | null;
   view(): OpenMatchView | null;
+  /** The shown profile's match for this tab to continue; null when there is none or another tab plays it. */
+  claim(): OpenMatch | null;
   /** The game's sink: the session writes the match here. */
   sink: OpenMatchSink;
   /** The running match plays without a ticket where one was wanted: it pays nothing (kept for a continue). */
@@ -28,8 +34,9 @@ export interface OpenMatches {
   /** A deleted profile takes its open match with it. */
   dropProfile(profileId: string): void;
   /**
-   * Boot: drops the records that did not read and the matches this build cannot rebuild, for every profile. They have no score to
-   * settle. Returns how many of each, for the notice that says why the match is gone.
+   * Boot and a replaced collection: drops the records that did not read, the matches this build cannot rebuild and the records of
+   * profiles that the collection no longer holds (silently: their owner is gone). Returns how many of the first two, for the
+   * notice that says why the match is gone.
    */
   sweep(): { damaged: number; unusable: number };
 }
@@ -55,23 +62,25 @@ export function createOpenMatches(d: OpenMatchesDeps): OpenMatches {
         const profileId = d.profileId();
         if (profileId === null) return;
         const prev = store.get(profileId), same = prev !== null && prev.replay.id === snapshot.replay.id;
-        const startedAt = same ? prev.startedAt : Math.trunc(d.now());
+        const now = Math.trunc(d.now()), startedAt = same ? prev.startedAt : now;
         const ticket = snapshot.ticketId === null ? null : same && prev.ticket ? prev.ticket : ticketOf(snapshot.ticketId, d.tickets.takenOf(snapshot.ticketId), startedAt);
-        const next: OpenMatch = { profileId, startedAt, expiresAt: same ? prev.expiresAt : startedAt + OPEN_MATCH_LIFE_MS, ticket, unpaid: same ? prev.unpaid : false,
-          variant: snapshot.variant, daytime: snapshot.daytime, weekendFactor: snapshot.weekendFactor, bot: snapshot.bot, replay: snapshot.replay };
+        // The server wants the log before the ticket expires, so that is the limit (not the client start plus a day); no ticket, no server limit.
+        const next: OpenMatch = { profileId, startedAt, expiresAt: same ? prev.expiresAt : ticket ? ticket.expiresAt : startedAt + OPEN_MATCH_LIFE_MS, ticket, unpaid: same ? prev.unpaid : false,
+          claim: { tab: d.tab, at: now }, variant: snapshot.variant, daytime: snapshot.daytime, weekendFactor: snapshot.weekendFactor, bot: snapshot.bot, replay: snapshot.replay };
         // A refused write (full storage) keeps the older state of this match, which is still a valid earlier state of it.
         if (!store.put(next)) console.warn('The open match was not stored (storage is full)');
       },
       clear() { const id = d.profileId(); if (id !== null) store.remove(id); },
     },
+    claim() { const id = d.profileId(); return id === null ? null : store.claim(id, d.tab, d.now()); },
     markUnpaid() { const m = entry(); if (m && !m.unpaid) store.put({ ...m, unpaid: true }); },
     close() { const id = d.profileId(); if (id !== null) store.remove(id); },
     dropProfile: id => store.remove(id),
     sweep() {
       const { entries, damaged } = inspectOpenMatches(d.kv);
-      const keep = entries.filter(resumable);
+      const owners = new Set(d.profileIds()), owned = entries.filter(m => owners.has(m.profileId)), keep = owned.filter(resumable);
       if (damaged > 0 || keep.length < entries.length) writeOpenMatches(d.kv, keep);
-      return { damaged, unusable: entries.length - keep.length };
+      return { damaged, unusable: owned.length - keep.length };
     },
   };
 }

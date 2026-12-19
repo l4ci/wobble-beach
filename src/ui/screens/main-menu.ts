@@ -141,7 +141,7 @@ export interface MainMenuPorts {
   fullscreen?: UiContext['fullscreen'];
   referralOffer?: UiContext['referralOffer'];
   weeklyEvent?: UiContext['weeklyEvent'];
-  /** The game in progress (#2407): the notice, and the quick entries it closes. Absent: none. */
+  /** The match in progress (#2407): the notice, and the quick entries it closes. Absent: none. */
   openMatch?: OpenMatchPorts;
   deviceEnv: UiContext['deviceEnv'];
 }
@@ -330,7 +330,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       button.dataset.quick = mode;
       if (quickHtml[i] !== html) { button.innerHTML = html; quickHtml[i] = html; }
       const lock = mode === '2p' ? twoPlayerLock(ctx.deviceEnv()) : { locked: false, reason: null };
-      const closed = mode === 'bot' || mode === 'career' ? openMatchReason(ctx.openMatch) : null;   // a game in progress (#2407)
+      const closed = mode === 'bot' || mode === 'career' ? openMatchReason(ctx.openMatch) : null;   // a match in progress (#2407)
       const locked = lock.locked || closed !== null, reason = lock.reason ?? closed;
       button.classList.toggle('locked', locked);
       button.setAttribute('aria-disabled', String(locked));

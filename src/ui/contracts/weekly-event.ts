@@ -7,6 +7,6 @@ export interface WeeklyEventPorts {
   startBot(event: WeeklyEventDescriptor, level: number): void;
   quick(event: WeeklyEventDescriptor): void;
   host(event: WeeklyEventDescriptor): void;
-  /** Why the bot start is closed (a game in progress, #2407), or null. Absent: never closed. */
+  /** Why the bot start is closed (a match in progress, #2407), or null. Absent: never closed. */
   botBlocked?(): string | null;
 }

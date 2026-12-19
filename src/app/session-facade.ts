@@ -70,6 +70,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    */
   openMatch?: {
     entry(): OpenMatch | null;
+    /** The match for this tab to continue; null when another tab plays it: the notice of this tab then says the match cannot be continued. */
+    claim(): OpenMatch | null;
     /** Wall clock in ms since the epoch. */
     now(): number;
     /** The match is over for good: forget it. */
@@ -177,8 +179,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
    * ticket that cannot book it takes no upload.
    */
   const reopen = (settle: boolean): void => {
-    const open = d.openMatch, entry = open?.entry();
-    if (!open || !entry || waiting !== null || app.session.match.phase !== 'menu') return;
+    const open = d.openMatch;
+    if (!open?.entry() || waiting !== null || app.session.match.phase !== 'menu') return;
+    // Taken before the rebuild, which takes a while: a second tab that asks now finds the match held, and a crash here frees it again after a while.
+    const entry = open.claim();
+    if (!entry) { open.unusable(); return; }
     const expired = open.now() >= entry.expiresAt;
     let rebuilt: RebuiltMatch | null = null;
     const rebuild = async (): Promise<void> => {
@@ -245,7 +250,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       const mode = app.session.mode;
       if (game.giveUp(app, d.deps(), giver ?? null)) { d.afterGiveUp?.(mode); announce(); }
     },
-    /** A start that picks its bot variant first (a career opponent, the weekly event) asks before it does: true when a game in progress closes it, and says why (#2407). */
+    /** A start that picks its bot variant first (a career opponent, the weekly event) asks before it does: true when a match in progress closes it, and says why (#2407). */
     openClosesStart(): boolean {
       if (!d.openMatch?.entry()) return false;
       d.openMatch.refused();

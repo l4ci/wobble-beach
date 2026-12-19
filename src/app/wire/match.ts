@@ -57,6 +57,12 @@ import { estimateFor } from '../settlement';
 
 type Slot<T extends object> = ReturnType<typeof late<T>>;
 
+/** The id of this tab for the open match claim: it survives a reload (the session storage of the tab), so a reload continues at once. */
+function tabId(): string {
+  const key = 'wb.tab';
+  try { const own = sessionStorage.getItem(key); if (own) return own; const id = crypto.randomUUID(); sessionStorage.setItem(key, id); return id; } catch { return crypto.randomUUID(); }
+}
+
 export interface MatchGroup {
   matchAdmissionSlot: Slot<() => boolean>;
   fxSeed: number;
@@ -136,10 +142,10 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
   });
-  const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), profileId: () => profileAt(0)?.id ?? null, tickets });
+  const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), profileId: () => profileAt(0)?.id ?? null, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
   const session = createSessionFacade({
-    openMatch: { entry: openMatches.entry, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
+    openMatch: { entry: openMatches.entry, claim: openMatches.claim, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
       refused: () => toast(t('screens.menu.openMatchBlocked')), unusable: () => toast(t('screens.menu.openMatchLost')) },
     tickets, seatProfile, live: liveSeat,
     // Signed-in bot practice during an outage pays nothing, including in shadow economy.

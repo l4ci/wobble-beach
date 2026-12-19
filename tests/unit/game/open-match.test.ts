@@ -3,7 +3,7 @@ import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
 import { gameOver, giveUp, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, toMainMenu, type MatchTicketEnd, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { adoptOpenMatch, rebuildMatch, snapshotOpenMatch, type OpenMatchSnapshot } from '../../../src/game/open-match';
+import { adoptOpenMatch, rebuildMatch, REBUILD_CHUNK, snapshotOpenMatch, type OpenMatchSnapshot } from '../../../src/game/open-match';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { quantDrag } from '../../../src/sim/input-grid';
 import { mathRng, seededRng } from '../../../src/sim/rng';
@@ -167,12 +167,16 @@ describe('an open bot match (#2407)', () => {
     expect(await rebuildMatch(doc, turn)).not.toBeNull();
   });
 
-  it('plays in chunks and hands the event loop back between them', async () => {
-    const a = rig();
-    newGame(a.app, a.deps); a.tick(1200); pauseGame(a.app, a.deps);
+  it('plays in chunks and hands the event loop back after each one', async () => {
+    const a = rig({ points: 99, sets: 3 });
+    newGame(a.app, a.deps); a.tick(2 * REBUILD_CHUNK + 500); pauseGame(a.app, a.deps);
+    const doc = a.writes[a.writes.length - 1]!.replay, reported: number[] = [];
+    expect(doc.length).toBeGreaterThan(2 * REBUILD_CHUNK);
     let turns = 0;
-    const doc = a.writes[a.writes.length - 1]!.replay;
-    expect(await rebuildMatch(doc, async () => { turns++; })).not.toBeNull();
-    expect(turns).toBeGreaterThanOrEqual(0);
+    expect(await rebuildMatch(doc, async () => { turns++; }, played => { reported.push(played); })).not.toBeNull();
+    // a turn after every chunk that does not reach the end of the log, with the progress at each of them
+    expect(turns).toBe(Math.ceil(doc.length / REBUILD_CHUNK) - 1);
+    expect(turns).toBeGreaterThanOrEqual(2);
+    expect(reported).toEqual(Array.from({ length: turns }, (_, i) => (i + 1) * REBUILD_CHUNK));
   });
 });

@@ -23,11 +23,13 @@ function memoryKv(): KeyValueStore & { map: Map<string, string> } {
 }
 
 /** One page of the app: a session, its facade and the open-match service on a shared storage. */
-function page(kv: KeyValueStore, clock: { now: number }) {
+function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number } } = {}) {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
   s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
-  const open = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p1', tickets: { takenOf: () => null } });
+  const owners = opt.owners ?? ['p1'];
+  const open = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p1', profileIds: () => owners, tab: opt.tab ?? 'tab-a',
+    tickets: { takenOf: () => opt.taken ? { account: null, profiles: ['p1', null], expiresAt: opt.taken.expiresAt } as never : null } });
   const calls = { given: 0, settled: 0, refused: 0, unusable: 0, afterGiveUp: 0, started: [] as string[], menus: [] as string[] };
   const deps: G.SessionDeps = { rng, profileOf: () => PROFILE, burstConfetti: noop, buzz: noop, tourRecord: noop,
     recordProfileGame: () => { calls.settled++; }, recordGiveUp: () => { calls.given++; }, saveStreak: noop,
@@ -35,14 +37,14 @@ function page(kv: KeyValueStore, clock: { now: number }) {
     replay: { meta: () => ({ id: 'replay-1', createdAt: 1, build: 'test' }), save: noop }, openMatch: open.sink };
   const facade = createSessionFacade({ app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
-    openMatch: { entry: open.entry, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
+    openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
   const sinks: EffectSinks = { hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, blobColor: i => s.match.blobs[i].color, nameOf: i => s.playerNames[i],
     hitSound: noop, wallSound: noop, netSound: noop, pointSound: noop, matchEndSound: noop, countdownSound: noop, serveSound: noop,
     buzz: noop, spawnParticles: noop, sandSpray: noop, landNear: noop, onGameOver: w => G.gameOver(app, w, s.match.stats, deps), onNextSet: noop, onMatchRestarted: noop, onTournamentDue: noop };
   const controls = () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y > 300 }, idle] as const;
   const tick = (n = 1) => { for (let i = 0; i < n && s.match.phase !== 'over'; i++) G.tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks, openMatch: deps.openMatch }); };
   const untilPoint = () => { for (let i = 0; i < 100_000 && s.match.score[0] + s.match.score[1] === 0; i++) tick(); };
-  return { app, s, open, facade, calls, tick, untilPoint, deps };
+  return { app, s, open, facade, calls, tick, untilPoint, deps, owners };
 }
 
 async function started(kv = memoryKv(), clock = { now: 1_000_000 }) {
@@ -140,7 +142,7 @@ describe('the open bot match across a reload (#2407)', () => {
 
   it('keeps each profile its own match and drops it with the profile', async () => {
     const { kv, clock, a } = await started();
-    const other = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p2', tickets: { takenOf: () => null } });
+    const other = createOpenMatches({ kv, now: () => clock.now, profileId: () => 'p2', profileIds: () => ['p1', 'p2'], tab: 'tab-a', tickets: { takenOf: () => null } });
     expect(other.view()).toBeNull();
     other.dropProfile('p1');
     expect(a.open.view()).toBeNull();
@@ -161,10 +163,55 @@ describe('the open bot match across a reload (#2407)', () => {
 
   it('sweeps damaged records and matches of another sim version at boot, for the player to be told', async () => {
     const { kv, a } = await started();
+    a.owners.push('old', 'broken');
     const m = readOpenMatches(kv)[0]!;
     kv.map.set(KEYS.openMatch, JSON.stringify({ version: 1, entries: [{ ...m, profileId: 'old', replay: { ...m.replay, rules: { ...m.replay.rules, simVersion: 5 } } }, { ...m, profileId: 'broken', startedAt: -1 }, m] }));
     expect(a.open.sweep()).toEqual({ damaged: 1, unusable: 1 });
     expect(readOpenMatches(kv).map(e => e.profileId)).toEqual(['p1']);
     expect(a.open.sweep()).toEqual({ damaged: 0, unusable: 0 });
+  });
+
+  it('limits a match with a ticket by the ticket, which the server needs the log before (H2)', async () => {
+    const clock = { now: 1_000_000 }, limit = clock.now + 3_600_000, kv = memoryKv();
+    const b = page(kv, clock, { taken: { expiresAt: limit } });
+    b.facade.newGame(); b.untilPoint(); b.facade.pauseGame();
+    const stored = readOpenMatches(kv)[0]!;
+    expect(stored.expiresAt).toBe(clock.now + OPEN_MATCH_LIFE_MS);   // no ticket here: the limit of the match itself
+    kv.map.clear();
+    // the same match under a ticket id (the facade of this test holds no ticket service)
+    b.open.sink.write({ replay: stored.replay, ticketId: 't1', variant: null, daytime: stored.daytime, weekendFactor: 1, bot: stored.bot });
+    expect(b.open.entry()!.ticket!.expiresAt).toBe(limit);
+    expect(b.open.view()!.expiresAt).toBe(limit);
+    clock.now = limit;
+    expect(b.open.view()!.state).toBe('expired');
+  });
+
+  it('drops the record of a profile that the collection no longer holds, without a notice, and keeps the others (M1, AC-8)', async () => {
+    const { kv, a } = await started();
+    a.owners.splice(0, a.owners.length, 'p1', 'p2');   // a replaced collection that still holds the profile
+    expect(a.open.sweep()).toEqual({ damaged: 0, unusable: 0 });
+    expect(a.open.entry()).not.toBeNull();
+    a.owners.splice(0, a.owners.length, 'p2');         // sign-out or an account switch: the profile is gone
+    expect(a.open.sweep()).toEqual({ damaged: 0, unusable: 0 });
+    expect(readOpenMatches(kv)).toEqual([]);
+    expect(kv.map.has(KEYS.openMatch)).toBe(false);
+  });
+
+  it('lets one tab continue a match: a second tab finds it taken and leaves it alone (M4)', async () => {
+    const { kv, clock } = await started();
+    // the reloaded tab keeps its id (the session of the tab), so a reload continues at once; another tab does not
+    const b = page(kv, clock), c = page(kv, clock, { tab: 'tab-c' });
+    b.facade.continueOpenMatch();
+    c.facade.continueOpenMatch();
+    await settle();
+    expect(b.s.match.phase).toBe('paused');
+    expect(c.s.match.phase).toBe('menu');
+    expect(c.calls.unusable).toBe(1);
+    expect(c.calls.given).toBe(0);
+    expect(c.open.entry()).not.toBeNull();          // the match of the first tab is not closed by the second
+    c.facade.giveUpOpenMatch();
+    await settle();
+    expect(c.s.match.phase).toBe('menu');
+    expect(c.calls.given).toBe(0);
   });
 });
