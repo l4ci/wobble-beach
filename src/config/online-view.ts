@@ -38,7 +38,8 @@ export type OnlineRating =
  * Why the session ended (`game/state.ts` `OnlineEnd`): `over` only once the deciding checkpoint is verified on both sides and the
  * result is recorded; every other reason drops the held result, even when the simulation already reached `over`.
  */
-export type OnlineEndReason = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
+/** `gaveUp`: this side gave up (#2412); `peerGaveUp`: the other side did; both keep the link for the rematch. `left`: the other side closed the link. */
+export type OnlineEndReason = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left' | 'gaveUp' | 'peerGaveUp';
 export interface OnlineView {
   /** Whether the online server can be reached, as the client last saw it (`app/online-reach.ts`). Not match state: no reset clears it. */
   readonly reach: OnlineReach;

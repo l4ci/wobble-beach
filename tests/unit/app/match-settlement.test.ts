@@ -70,6 +70,8 @@ const endCases = {
     { winner: null },
   ],
   left: [{ winner: 0, end: { departureEnd: { winner: 0, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
+  gaveUp: [{ winner: 1, end: { departureEnd: { winner: 1, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
+  peerGaveUp: [{ winner: 0, end: { departureEnd: { winner: 0, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
   disconnected: [{ winner: 1, end: { departureEnd: { winner: 1, sets: [0, 0], score: [3, 7] } } }, { winner: null }],
   scoreless: [{ winner: null }], simultaneous: [{ winner: null }], desync: [{ winner: null }], abandoned: [{ winner: null }],
 } satisfies Record<OnlineEndReason, { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> }[]>;

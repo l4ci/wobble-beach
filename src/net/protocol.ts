@@ -79,6 +79,11 @@ export type NetMsg =
   /** This side gives up without statistics. The receiver picks its own end message: the peer cannot steer it. */
   | { t: 'leave'; match: number }
   /**
+   * This side gives up the match and keeps the link for the end screen and a rematch. The sender loses; the receiver ends the
+   * match as a departure the sender caused and picks its own end text: the message carries no result, score or winner.
+   */
+  | { t: 'giveUp'; match: number }
+  /**
    * This side settled `over`: it has the checkpoint of the deciding tick from the other side, and the channel is ordered, so
    * the other side already holds this side's. A link loss after that needs no relink. An old peer drops the unknown message.
    */
@@ -136,6 +141,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   accept: variant({}),
   start: variant({ delay: unchecked(), maxPredictionTicks: unchecked() }),
   leave: variant({ match }),
+  giveUp: variant({ match }),
   settled: variant({ match }),
   sync: variant({ match, next: count(), remoteNext: count(), verified: int(-1) }),
 });
