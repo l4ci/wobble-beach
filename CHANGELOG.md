@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.32.0 — 2026-12-19
+
+Play on nine arenas in changing light, wear 42 new cosmetics, and find every replay in one clean list.
+
+## New
+- Nine arenas: Beach, City, Coral Cove, Jungle, Canyon, Moon Base, Snow Mountain, Stadium and Lantern Lake. A standard match picks one at random and keeps it for the whole match, and each new set opens in a different light. Under Custom Rules → Environment you choose the arena and one of six times of day yourself.
+- Scenery reacts when you tap or click it: try the palm on Beach, the windows in City, the cactus in Canyon or the lighthouse in Coral Cove. New achievements count the arenas you have played and what you find there, and four more are hidden.
+- Every Career opponent has a home court with its own light.
+- The wardrobe has five new outfits and 42 new cosmetics. Categories now have two levels of chips, and selecting a set you do not own previews all of its parts on your wobble.
+- In a local two-player match, each gamepad can claim a side. A gamepad that reconnects during a pause gets its side back.
+- The room link and your invite link are also shown as a QR code.
+- Bot versus bot matches can use Custom Rules.
+- Display settings have a switch for screen shake.
+- Eight more weekly event modes start on 28 December.
+
+## Improved
+- Replays show one clean row per match, and the row marks your own side, also in online and tournament matches. Before you share a replay, the game explains what the link shows and how long it works, and the link stays on screen to copy.
+- The hint at the start of a match shows the controls of the input each player uses, and the help line is easier to read.
+- A notice that can do something has its own button and an × that only closes it. Reward notices at the end of a match sit in their own row and no longer cover the result.
+- When you give up a local match, you see the end screen with the rewards for what you played.
+- If an online match ends early because a player leaves, the points played until then are still rewarded.
+- The Online card shows your rank on Ranked, and signed-out players see the Friends tile on the main menu.
+- Custom matches count for the points quests.
+- Tournament setup tells you when a bracket is too small for the podium award.
+- After a declined challenge you can ask the same friend again after 2 minutes.
+- Santa and Elf moved to the Christmas tab, and the gingerbread items to Winter.
+- Settings hide the key bindings behind a button, and the menus use one word for each thing.
+
+## Fixed
+- The point text and the set announcement fade as one picture, without visible layers.
+- A cancelled touch in a two-player match no longer makes your wobble jump.
+- Menu changes made while your account save loads are kept.
+- A Career match no longer starts before your account session is ready.
+- A purchase is equipped on the profile that bought it.
+- Security, performance and server optimisations.
+
+## Stats
+343 commits, 1393 files changed, +22236 −2752 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.31.0...v0.32.0
+
 ## v0.31.0 — 2026-12-17
 
 Pick the rules before you challenge a friend, and play a Moon that floats without sending lobs back at you.
