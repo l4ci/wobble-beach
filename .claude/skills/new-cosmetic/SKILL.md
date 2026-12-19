@@ -30,7 +30,7 @@ The numbers envelop existing parts; the body frame also reserves room for clothi
 - `export const <id>: SkinPart = { id, anchor, swatch, draw(ctx, f) { … } }`.
 - Start with `ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);` and end with `ctx.restore()`, so the part follows the deformation.
 - Colors: `f.tint?.fill ?? <default color>`, `f.tint?.edge ?? <default edge>`. No `globalAlpha`.
-- `swatch`: base-variant dot color in locker room and shop, from the same constant as the `draw` default (`const FILL = '#…'`, then `swatch: FILL`); `tests/unit/ui/cosmetic-swatch.test.ts` checks the part draws it. Eyes set `swatch` in `EYE_STYLES`.
+- `swatch`: base-variant dot color in the Wardrobe, from the same constant as the `draw` default (`const FILL = '#…'`, then `swatch: FILL`); `tests/unit/ui/cosmetic-swatch.test.ts` checks the part draws it. Eyes set `swatch` in `EYE_STYLES`.
 - Directional parts mirror with `f.facing` (+1 right, −1 left); symmetric parts skip it.
 - Parts may extend past the collision circles; import nothing from `sim` or `game` (skins are render data, see `AGENTS.md`).
 
@@ -41,7 +41,7 @@ Eyes: an `EyeStyle.draw` draws one eye in local coordinates; `drawFace` sets pos
 An item's catalog data lives in one record (#1431). A new part needs exactly:
 
 1. Export overlay drawings as `SkinPart` from `src/render/skins/parts/*.ts` (step 2). `registry.ts` loads them on demand via `import.meta.glob` (one chunk per file, #2091) and fills `PARTS` by `part.id`; no hand-kept import. Run `pnpm gen:part-files` afterwards: it regenerates the id-to-file map `src/render/skins/part-files.ts`, and `tests/unit/render/part-files.test.ts` fails while it is stale. Several parts per file are fine. Exports without part shape (`id`, valid `anchor`, `swatch`, `draw`), e.g. `beginHat` or `*_BASE`, are ignored; duplicate IDs abort loading. This drawing index order is no catalog contract. Register eyes in `EYE_STYLES` (`eyes.ts`) and head shapes in `HEAD_SHAPES` (`head-shapes.ts`).
-2. `src/data/cosmetic-records.ts`: one line in `COSMETICS`, at the part's position in locker room and shop:
+2. `src/data/cosmetic-records.ts`: one line in `COSMETICS`, at the part's position in the Wardrobe:
    `{ kind: 'part', id: '<id>', slot: '<slot>', variants: [<variants>], tints: '<table>', rarity: '<tier>', season: '<season>', release: '<version>' }`.
    - `slot` must match the part's `anchor`.
    - `variants`: names from `VARIANT_COLORS` (`items.ts`, player palettes). Other colors via `tints`: `hair` (`HAIR_TINTS` in `colors.ts`, hair and beards, variant list `HAIR`), `lip`, `metal`, `leather`, `suit`, `pipe`, `shamrock` (tables in `items.ts`). A new color table goes into `items.ts` (`TINT_TABLES`) and the `TintTable` type (`cosmetic-records.ts`).
@@ -90,7 +90,7 @@ Check figure, color and crop. Commit all generated PNGs together with the genera
 
 ## 6. Verification
 
-`pnpm check && pnpm test:visual && pnpm test:engines` (rules in `AGENTS.md` "Verification"). Round workers run only targeted checks and `rota test run fast`; the merge gate runs the full matrix. Browser commands use the assigned port (`ROTA_PORT_BASE`, for Playwright also `PORT` and `SIGNAL_PORT`). An intended UI change renews only the affected references, in their own PNG-only commit.
+`pnpm check && pnpm test:visual && pnpm test:engines && pnpm test:suites` (rules in `AGENTS.md` "Verification"). Round workers run only targeted checks and `rota test run fast`; the merge gate runs the full matrix. Browser commands use the assigned port (`ROTA_PORT_BASE`, for Playwright also `PORT` and `SIGNAL_PORT`). An intended UI change renews only the affected references, in their own PNG-only commit.
 
 ## 7. Contact sheet in the PR
 

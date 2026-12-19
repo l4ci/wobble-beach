@@ -35,11 +35,15 @@ All commands and the verification rules: [AGENTS.md](AGENTS.md).
 - [Optional player accounts](docs/accounts.md)
 - [Daily and weekly quests](docs/quests.md)
 - [Deploy](docs/deploy.md)
+- [Releases and news drafts](docs/release.md)
 - [Account operations, mail and recovery](docs/account-operations.md)
 - [Admin metrics](docs/admin.md)
 - [Development and folder structure](docs/development.md)
 - [Architecture and decisions](docs/architecture.md)
 - [UI library](docs/ui-library.md)
+- [Translation glossary](docs/i18n-glossary.md)
+- [Online latency](docs/online-latency.md)
+- [Stats sync and claim gold](docs/stats-sync.md)
 
 ## Licence
 
