@@ -28,7 +28,7 @@ export const caseDecls = [
   kase('profile-invite-error', 'error'),
   kase('profile-invite-signed-out', 'signed-out'),
   kase('profile-invite-purist', 'purist'),
-  kase('profile-invite-toast', 'reward', 'opens-tab', 'closed-in-place'),
+  kase('profile-invite-toast', 'reward', 'opens-tab'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled')
 ];
 export const decl = caseDeclaration(caseDecls);
