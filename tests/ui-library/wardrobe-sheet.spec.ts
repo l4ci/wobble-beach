@@ -11,11 +11,14 @@ async function open(page: Page, width: number, height: number): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 }
-// The extra room of the portrait sheet (#2608): one chip row, the same for every category. Read from the sheet's own custom property.
-const chipRow = (page: Page) => page.locator('.cardwrap').evaluate(el => {
-  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--inv-chip-row)'; el.append(probe);
+// The second chip row (#2608) costs one control row: ctl-h plus its 19px of padding and margin.
+const secondRow = (page: Page) => page.locator('.cardwrap').evaluate(el => {
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;height:calc(var(--ctl-h) + 19px)'; el.append(probe);
   const h = probe.getBoundingClientRect().height; probe.remove(); return h;
 });
+// The sheet grows by that row only on a phone from 840px of height; elsewhere the grid gives it up (--inv-chip-row is 0px).
+const sheetGain = (page: Page) => page.locator('.cardwrap').evaluate(el => getComputedStyle(el).getPropertyValue('--inv-chip-row').trim() !== '0px');
+const chipRow = async (page: Page) => (await sheetGain(page)) ? secondRow(page) : 0;
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
 test('portrait: a bottom sheet with sand fill, ribbon and X, gold and Rarity in its title row; the scene is not dimmed', async ({ page }) => {
@@ -61,17 +64,26 @@ test('the item grid keeps 180px at 390px height; below that the sheet scrolls in
   expect((await box(page, '.inv-foot')).bottom).toBeLessThanOrEqual(390);
 });
 
-test('the sheet has one height for every category; the grid gains one chip row where there is no second row', async ({ page }) => {
-  await open(page, 390, 844);
-  const sheets = new Set<number>(), grids = new Map<string, number>();
-  for (const cat of ['head-top', 'color', 'ball', 'hair', 'body']) {
-    await pickTab(page, cat);
-    sheets.add(Math.round((await box(page, '.cardwrap')).h));
-    grids.set(cat, Math.round((await box(page, '#inv-grid')).h));
+for (const [width, height] of [[390, 844], [390, 700]] as const) {
+  test(`the sheet has one height for every category at ${width}x${height}; the grid is one chip row taller where there is no second row`, async ({ page }) => {
+    await open(page, width, height);
+    const sheets = new Set<number>(), grids = new Map<string, number>();
+    for (const cat of ['head-top', 'color', 'ball', 'hair', 'body']) {
+      await pickTab(page, cat);
+      sheets.add(Math.round((await box(page, '.cardwrap')).h));
+      grids.set(cat, Math.round((await box(page, '#inv-grid')).h));
+    }
+    expect([...sheets], 'one sheet height').toHaveLength(1);
+    expect(new Set(['head-top', 'color', 'hair', 'body'].map(c => grids.get(c))).size, 'Wobble categories share one grid height').toBe(1);
+    expect(grids.get('ball')! - grids.get('head-top')!, 'a category without a second row gets its room').toBeCloseTo(await secondRow(page), -1);
+  });
+}
+
+test('the sheet grows by the second chip row only on a phone from 840px of height (#2608)', async ({ page }) => {
+  for (const [width, height, gain] of [[390, 844, true], [393, 852, true], [414, 840, true], [414, 836, false], [390, 700, false], [320, 568, false], [768, 1024, false]] as const) {
+    await open(page, width, height);
+    expect(await sheetGain(page), `${width}x${height}`).toBe(gain);
   }
-  expect([...sheets], 'one sheet height').toHaveLength(1);
-  expect(new Set(['head-top', 'color', 'hair', 'body'].map(c => grids.get(c))).size, 'Wobble categories share one grid height').toBe(1);
-  expect(grids.get('ball')! - grids.get('head-top')!, 'a category without a second row gets its room').toBeCloseTo(await chipRow(page), -1);
 });
 
 test('landscape 844x390: a one-row category keeps a full row of items above the footer', async ({ page }) => {
@@ -132,15 +144,16 @@ for (const size of SIZES) {
       const rows = new Set([...document.querySelectorAll('#inv-grid .inv-tile')].map(t => t.getBoundingClientRect())
         .filter(t => t.top >= top - 0.5 && t.bottom <= bottom + 0.5).map(t => Math.round(t.top)));
       const shown = (s: string) => { const b = r(s); return b.top >= 0 && b.bottom <= innerHeight && getComputedStyle(document.querySelector(s)!).visibility === 'visible'; };
+      const gain = getComputedStyle(document.querySelector('.cardwrap')!).getPropertyValue('--inv-chip-row').trim() !== '0px';
       const scrolls = document.querySelector('#m-inventory')!.scrollHeight > document.querySelector('#m-inventory')!.clientHeight;
       const sheet = r('.cardwrap'), head = r('#m-inventory > .ov-head');
-      return { rows: rows.size, scrolls, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
+      return { rows: rows.size, scrolls, gain, buy: shown('#inv-buy'), cancel: shown('#inv-no'), strip: shown('#inv-vbar .inv-sw.on'), sheet: sheet.height, sheetTop: sheet.top, sheetLeft: sheet.left, headTop: head.top, headLeft: head.left };
     });
     const portrait = size.height > size.width;
-    // #2608: the portrait sheet is one chip row taller, so a full row shows above the footer on a two-row category too. The landscape
-    // panel keeps its height: a two-row category scrolls a little instead (the sizes case picks a Wobble category).
-    if (portrait) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
-    else expect(facts.scrolls, 'a two-row category scrolls the side panel').toBe(true);
+    // #2608: from 840px of height the portrait sheet is one chip row taller, so a full row shows above the footer on a two-row category. Below that
+    // (and in the landscape panel) the grid keeps its 180px minimum and the sheet scrolls a little, as it did on main at 320x568.
+    if (portrait && facts.gain) expect(facts.rows, 'full rows of items above the footer').toBeGreaterThanOrEqual(1);
+    else expect(facts.scrolls, 'a two-row category scrolls the sheet').toBe(true);
     expect([facts.buy, facts.cancel, facts.strip], 'Equip, Cancel and the picked colour are on screen').toEqual([true, true, true]);
     if (portrait) {
       // AC-4 and #2608: 60 % of the room inside the safe area up to 700 px of height, 52 % above, plus one chip row.
