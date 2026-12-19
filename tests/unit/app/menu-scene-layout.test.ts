@@ -148,3 +148,35 @@ it('reads a hidden home once per layout, so menu frames wake no hidden observer 
   expect(writes.length, 'a new layout reads once more').toBe(probe + 4);
   expect([home.hidden, brandHost.hidden]).toEqual([true, true]);
 });
+
+describe('layout observer (#2584)', () => {
+  const rectOf = (get: () => { left: number; top: number; right: number; bottom: number }) => ({ getBoundingClientRect: get, getAnimations: () => [] });
+  const fire = () => FakeResizeObserver.all.forEach(o => { if (!o.targets.has(canvas)) o.fire(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', { setTimeout: globalThis.setTimeout.bind(globalThis) }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('reports a changed layout in a task after the callback, not inside it', () => {
+    let panelLeft = 400;
+    const parts: Record<string, unknown> = { '#cardwrap': rectOf(() => ({ left: panelLeft, top: 0, right: 800, bottom: 600 })), '.cardwrap > .ptitle': rectOf(() => ({ left: 0, top: 0, right: 0, bottom: 0 })) };
+    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    const changed = vi.fn();
+    const layout = createMenuSceneLayout(() => canvas, changed);
+    layout.wardrobe();
+    panelLeft = 300;
+    fire();
+    expect(changed).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the camera alone when the layout the resize handler settled did not move', () => {
+    const parts: Record<string, unknown> = { '#cardwrap': rectOf(() => ({ left: 400, top: 0, right: 800, bottom: 600 })), '.cardwrap > .ptitle': rectOf(() => ({ left: 0, top: 0, right: 0, bottom: 0 })) };
+    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    const changed = vi.fn();
+    const layout = createMenuSceneLayout(() => canvas, changed);
+    layout.wardrobe();
+    fire();
+    vi.runAllTimers();
+    expect(changed).not.toHaveBeenCalled();
+  });
+});

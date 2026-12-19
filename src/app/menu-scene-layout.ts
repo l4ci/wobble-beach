@@ -37,7 +37,16 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   // `changed()` re-reads the home layout (it unhides the home chrome for a probe and may write `--home-k`): inside the callback WebKit reports
   // that as an uncaught "ResizeObserver loop" error (#2584). A task right after it, not a frame later, keeps the camera where the callback put it.
   let notify: number | undefined;
-  const observer = new ResizeObserver(() => { invalidate(); notify ??= window.setTimeout(() => { notify = undefined; changed(); }, 0); });
+  const observer = new ResizeObserver(() => {
+    notify ??= window.setTimeout(() => {
+      notify = undefined;
+      // A window resize was already settled in the resize handler (and the camera aimed): the camera moves again only for a layout that really differs.
+      const had = { home: homeStage, wardrobe };
+      invalidate();
+      const same = (!had.home || JSON.stringify(had.home) === JSON.stringify(homeViewport())) && (!had.wardrobe || JSON.stringify(had.wardrobe) === JSON.stringify(wardrobeViewport()));
+      if (!(had.home || had.wardrobe) || !same) changed();
+    }, 0);
+  });
   const element = (selector: string) => {
     const el = document.querySelector<HTMLElement>(selector);
     if (el && !observed.has(el)) { observed.add(el); observer.observe(el); }
@@ -102,6 +111,19 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = stage;
     return stage;
   }
+  function wardrobeViewport(): WardrobeViewport {
+    const m = metrics();
+    if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
+    // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
+    // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
+    // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
+    const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
+    const p = rect(panel, m), r = rect(ribbon, m);
+    const portrait = m.height > m.width;
+    wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
+      right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
+    return wardrobe;
+  }
   return {
     invalidate,
     /**
@@ -111,19 +133,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
      */
     settle(): void { invalidate(); homeViewport(); },
     home: homeViewport,
-    wardrobe(): WardrobeViewport {
-      const m = metrics();
-      if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
-      // The wardrobe is a bottom sheet (portrait) or a side panel (landscape) with its ribbon on the top edge (#1122);
-      // the scene is the free area beside or above it, so a portrait figure must also clear the ribbon.
-      // Gold and the rarity filter hang on the sheet's title row (#2607), so nothing stands above the figure.
-      const panel = element('#cardwrap')!, ribbon = element('.cardwrap > .ptitle')!;
-      const p = rect(panel, m), r = rect(ribbon, m);
-      const portrait = m.height > m.width;
-      wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: 8,
-        right: portrait ? m.width - 8 : p.left - 8, bottom: portrait ? Math.min(p.top, r.top) - 8 : m.height - 8 } };
-      return wardrobe;
-    },
+    wardrobe: wardrobeViewport,
     ball(screen: ScreenId, blobX: number): MenuBallPlacement {
       if (screenMeta(screen).ball === 'wardrobe') return restingMenuBall(blobX - 94);
       const m = metrics();
