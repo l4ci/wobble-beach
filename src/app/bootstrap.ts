@@ -12,7 +12,9 @@ import { drawFpsOverlay } from '../render/fps-overlay';
 import { prepareParticipantMarks } from '../render/participant-marks';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
+import { inputKey } from '../profile/input-selection';
 import { countryMark } from '../profile/participant-label';
+import { carryEdits, carryInputEdits, holdSave, type HeldSave } from '../profile/window-edits';
 import { loadAllSkinParts, loadSkinParts } from '../render/skins/registry';
 import { preloadSkinParts } from './skin-parts';
 import { createHost } from './host';
@@ -62,7 +64,7 @@ export async function boot(wireApp: (core: AppCore) => Wired, makeCore: () => Pr
 async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Promise<AppCore>): Promise<void> {
   const core = await makeCore(), host = core.host;
   const { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions, menuReady } = host;
-  const { collectSettings, saveProfile } = core.persistence;
+  const { collectSettings, saveProfile, saveStatsOf, saveSettings, reportSave } = core.persistence;
   const { applyProfileToPlayer1, refreshProfileButton } = core.profiles;
   const { initializeQuests, replaceQuestCollection, activateQuestProfile, observeQuestMatch } = core.quests;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) accountCloud?.resume(); });
@@ -133,10 +135,16 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
+  // The loads below take time (flag and skin images), and the menu stays usable meanwhile. What the player changes in
+  // that window is refused by the fence, so it is read against a copy taken here and put on top of the loaded save
+  // (`carryEdits` has the rule), then saved once the fence is open. Only those edits move: the rest of S never does (#2660).
+  const held = (): HeldSave => ({ profiles: S.profiles, activeId: S.profile?.id ?? null, stats: S.stats });
+  const deviceSettings = (): string => JSON.stringify({ ...collectSettings(), inputPreferences: null });
   onAccountCollectionChange(async reason => {
     if (reason !== 'incoming') { replaceQuestCollection(); prepareCollectionReload(); location.reload(); return false; }
     if (!accountCloud || !menuReady()) return false;
     const { scope, epoch } = accountCloud.view;
+    const base = holdSave(held()), baseInputs = structuredClone(S.inputPreferences), baseSettings = deviceSettings();
     const profiles = await repo.loadProfiles();
     const [settings, collection, nextStreaks] = await Promise.all([
       repo.loadSettings(collectSettings()),
@@ -145,10 +153,14 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     ]);
     await collection.ready;
     if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
+    const stats = collection.stats ?? S.stats;
+    const edits = carryEdits(base, held(), { profiles: collection.profiles, activeId: collection.profile?.id ?? null, stats });
+    const inputEdits = carryInputEdits(baseInputs, S.inputPreferences, settings?.inputPreferences ?? S.inputPreferences, collection.profiles.map(p => p.id));
+    const settingsEdited = deviceSettings() !== baseSettings;
     replaceQuestCollection();
     S.profiles = collection.profiles;
-    S.profile = collection.profile;
-    if (collection.stats) S.stats = collection.stats;
+    S.profile = collection.profiles.find(p => p.id === edits.activeId) ?? collection.profile;
+    S.stats = stats;
     for (const [level, value] of nextStreaks) streaks[level] = value;
     if (settings) S.inputPreferences = settings.inputPreferences;
     S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile?.id ?? null);
@@ -156,8 +168,15 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
     applyProfileToPlayer1(); refreshProfileButton(); applyColors(false);
     refreshAccountViews();
     syncBoard();
-    // Account hydration releases its write fence after this callback returns.
-    setTimeout(activateQuestProfile, 0);
+    // Account hydration releases its write fence after this callback returns; the carried edits are saved behind it.
+    // A save that still fails shows the usual notice and stays in memory only.
+    setTimeout(() => {
+      activateQuestProfile();
+      if (edits.profiles) saveProfile();
+      for (const id of edits.stats) saveStatsOf(id);
+      for (const id of inputEdits) reportSave(repo.setInputSelection(id, S.inputPreferences.choices[inputKey(id)] ?? []));
+      if (settingsEdited) void saveSettings();
+    }, 0);
     return true;
   });
   // Identity resolves in the background: play never waits, but guest uploads must wait so a
