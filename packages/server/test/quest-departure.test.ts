@@ -26,10 +26,10 @@ describe('questResultOf for a departure', () => {
 });
 
 /** The quest `typeId` made a target-200 quest with nothing counted yet. */
-function board(typeId: 'D01' | 'D02' | 'D09'): { state: QuestState; id: string } {
+function board(typeId: 'D01' | 'D02' | 'D09' | 'D10' | 'D11'): { state: QuestState; id: string } {
   const state = activateQuests(undefined, { profileId: PID, now: AT, zone: ZONE, intentional: false, inventory: docs.inventory }).state;
-  const def = questDefinition(typeId)!, period = state.daily;
-  const q = period.quests.find(x => x.slot === def.slot)!;
+  const def = questDefinition(typeId)!;
+  const q = state.daily.quests.find(x => x.slot === def.slot)!;
   Object.assign(q, { typeId, target: 200, gold: def.gold, progress: 0, distinct: [], params: {} });
   return { state, id: q.id };
 }
@@ -44,6 +44,11 @@ describe('server credit of a departure', () => {
     const { state, id } = board('D02');
     expect(credited(state, id, 0)).toBe(15 + 6);
     expect(credited(state, id, 1)).toBe(11 + 9);
+  });
+  it('counts the won sets (a sets goal) and the smashes (a smashes goal) for each seat', () => {
+    const sets = board('D10'), smashes = board('D11');
+    expect([credited(sets.state, sets.id, 0), credited(sets.state, sets.id, 1)]).toEqual([1, 0]);
+    expect([credited(smashes.state, smashes.id, 0), credited(smashes.state, smashes.id, 1)]).toEqual([4, 2]);
   });
   it('counts no match played and no win for either seat', () => {
     for (const type of ['D01', 'D09'] as const) {
