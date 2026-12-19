@@ -17,7 +17,7 @@ export const caseDecls = [
   kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
   kase('rotate-hint', 'shown', 'hidden', 'closed'),
   kase('game-over-buttons', 'bot', '2p', 'tournament', 'given-up-bot', 'given-up-2p', 'given-up-tournament', 'keyboard-open', 'pointer-open', 'loser-wins', 'one-set', 'hidden-bots', 'hidden-online', 'hidden-running'),
-  kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'first-win', 'progression-off', 'no-awards'),
+  kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'first-win', 'notice', 'progression-off', 'no-awards'),
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'),
   kase('touch-sticks', 'sticks', 'jump-button'),
   kase('reaction-picker-touch', 'closed', 'open', 'locked'),

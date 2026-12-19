@@ -426,6 +426,18 @@ export const reachGameOver = async (page: Page, step = 100) => {
   }, step);
   await expectShown(page, '#gameover');
 };
+/** The notice of a finished quest, in the two languages the result scenarios run in. */
+export const QUEST_READY_NOTICE = /^Quest (geschafft: 10 Gold abholen|complete: claim 10 gold)$/;
+/**
+ * The result board with the quest notice in its one notice slot (#2647). The match ends with two notices due: the quest
+ * notice comes when the quest save resolves (real time), the first-win notice 600 ms later on the harness clock. A bulk
+ * tick across the match end can run those 600 ms before the save resolves, so the engines disagreed on which notice took
+ * the slot. Stop on the winning frame and keep the clock frozen until the quest notice shows: the order a player gets.
+ */
+export const reachGameOverWithQuestNotice = async (page: Page) => {
+  await reachGameOver(page, 1);
+  await expect(page.locator('#toast .toast-item .tt')).toHaveText([QUEST_READY_NOTICE]);
+};
 /**
  * A real match finishes a quest and its progress saves; then the real persistence fence is held and the claim button pressed,
  * so the row shows the claim saving (#1408) without an invalid save document or presentation hook.
@@ -1194,10 +1206,11 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'game-over-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', locale: 'en-US',
     run: async (page) => {
-      await reachGameOver(page);
+      await reachGameOverWithQuestNotice(page);
       await page.mouse.click(200, 200);
       await tick(page, 100);
       await finishAnimations(page);
+      await expect(page.locator('#toast .toast-item .tt')).toHaveText([QUEST_READY_NOTICE]);
     },
   },
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
@@ -1205,13 +1218,14 @@ export const SCENARIOS: Scenario[] = [
     return [{
       name: `game-over${sfx}`, preset: 'twoPlayers', viewport, compare: 'ref', query: '?wbdebug=1',
       run: async (page) => {
-        await reachGameOver(page);
+        await reachGameOverWithQuestNotice(page);
         // AC-4: a tap on the canvas outside the buttons starts nothing; the overlay stays
         await page.mouse.click(200, 200);
         await tick(page, 2);
         await expectShown(page, '#gameover');
         await tick(page, 100);
         await finishAnimations(page);
+        await expect(page.locator('#toast .toast-item .tt')).toHaveText([QUEST_READY_NOTICE]);
         await expectAwardsClearOfButtons(page);
       },
     }];
