@@ -1,9 +1,9 @@
 import { preferredInputs } from '../profile/input-selection';
 import { effectivePairing, resolveActiveRef } from '../profile/player-slots';
 import type { SessionView } from './context';
-import type { TouchJump } from '../config/types';
+import type { Device, TouchJump } from '../config/types';
 import { DEFAULT_BINDINGS, type Bindings, type KeyBindings } from '../config/bindings';
-import { keyLabel } from '../config/binding-labels';
+import { buttonLabel, keyLabel } from '../config/binding-labels';
 import { t } from '../i18n';
 
 export interface ModeDefaultsEnv {
@@ -36,33 +36,73 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
   e.refreshHelp();
 }
 
-export interface HelpEnv { mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean; device0: string; tiltDenied: boolean; bindings: Readonly<Bindings> }
+export interface HelpEnv {
+  mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean;
+  /** The device of each local human by side; `null` for a side nobody steers here (bot, remote player, tournament overview). */
+  devices: readonly [Device | null, Device | null];
+  tiltDenied: boolean; bindings: Readonly<Bindings>;
+}
 
 const sameKeys = (a: Readonly<KeyBindings>, b: Readonly<KeyBindings>): boolean => (Object.keys(b) as (keyof KeyBindings)[]).every(k => a[k] === b[k]);
 /** Move and jump keys of one keyboard set for the help line (#838): "A D" and "W Space". */
 const moveKeys = (k: Readonly<KeyBindings>): string => `${keyLabel(k.left!)} ${keyLabel(k.right!)}`;
 const jumpKeys = (k: Readonly<KeyBindings>): string => [k.jump, k.jump2].filter((c): c is string => c !== null).map(keyLabel).join(' ');
+const padJump = (b: Readonly<Bindings>): string => [b.pad.jump, b.pad.jump2].filter((n): n is number => n !== null).map(buttonLabel).join(' ');
+/** Standard-mapping Start: the pad button that pauses (`MENU_BUTTONS` in src/input/gamepad.ts). */
+const PAD_PAUSE = 9;
+const SEP = ' · ';
 
-/** The keyboard help line; with rebound keys (#838) the two- and one-player lines name the effective keys. */
+/** The keyboard line of a side set to `auto` (every device steers): the pre-#2645 text, with rebound keys (#838) named. */
 function keyboardHelp(e: HelpEnv): string {
   if (e.mode === 'tournament') return t('menu.help.kb.tour');
-  if (e.mode === 'bots') return t('menu.help.kb.bots');
   const { wasd, arrows } = e.bindings;
   if (sameKeys(wasd, DEFAULT_BINDINGS.wasd) && sameKeys(arrows, DEFAULT_BINDINGS.arrows)) return t(e.two ? 'menu.help.kb.two' : 'menu.help.kb.solo');
   const keys = { wasdMove: moveKeys(wasd), wasdJump: jumpKeys(wasd), arrowsMove: moveKeys(arrows), arrowsJump: jumpKeys(arrows) };
   return t(e.two ? 'menu.help.kb.two.custom' : 'menu.help.kb.solo.custom', keys);
 }
 
-/** Controls hints by mode and the device actually chosen (after denied tilt it shows touch again). */
+/**
+ * Move and jump of one device as a fragment of a line. Touch names the player's own court half, as two people share the
+ * screen. `paired` fragments follow "P1: ", so they carry no label and no colon of their own.
+ */
+function devicePart(device: Device, b: Readonly<Bindings>, paired = false): string {
+  if (device === 'wasd' || device === 'arrows') return t('menu.help.keys', { move: moveKeys(b[device]), jump: jumpKeys(b[device]) });
+  if (device === 'gamepad') return t('menu.help.keys', { move: t('menu.ctrl.stickPad'), jump: padJump(b) });
+  if (device === 'mouse') return t(paired ? 'menu.help.mousePart' : 'menu.help.mouse');
+  return t('menu.help.touchPart');
+}
+/** The pause control the players in `devices` have at hand: Esc with a keyboard or mouse, Start on a pad, none on touch (the menu button). */
+function pausePart(devices: readonly Device[]): string[] {
+  if (devices.some(d => d === 'wasd' || d === 'arrows' || d === 'mouse')) return [t('menu.help.pause', { key: 'Esc' })];
+  return devices.includes('gamepad') ? [t('menu.help.pause', { key: buttonLabel(PAD_PAUSE) })] : [];
+}
+/** One player alone on this device: the whole screen is theirs, so touch and tilt keep their own full lines. */
+function soloLine(e: HelpEnv, device: Device): string {
+  if (device === 'tilt') return t('menu.help.touch.tilt');
+  if (device === 'touch') return t(e.touchJump === 'stick' ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo');
+  return [devicePart(device, e.bindings), ...pausePart([device])].join(SEP);
+}
+/** Two people at one device: each side names its own controls; two touch players keep the line about the two halves. */
+function localLine(e: HelpEnv, humans: readonly Device[]): string {
+  if (humans.every(d => d === 'touch')) return t(e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two');
+  const parts = humans.map(d => devicePart(d, e.bindings, humans.length === 2));
+  const line = parts.length === 2 ? t('menu.help.two', { p1: parts[0], p2: parts[1] }) : parts[0];
+  return [line, ...pausePart(humans)].join(SEP);
+}
+
+/**
+ * Controls hints by mode and by the device each local player steers with (#2645): a line names only controls that
+ * work (after denied tilt it shows touch). Both surfaces get that line; they differ only where no concrete device
+ * is known (bot vs bot, the tournament overview, a side on `auto`) and the pointer type of the screen picks one.
+ */
 export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
-  const bots2 = e.mode === 'bots';
-  const kb = keyboardHelp(e);
-  const touch = t(bots2 ? 'menu.help.touch.bots'
-    : e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two')
-    : e.device0 === 'tilt' && !e.tiltDenied ? 'menu.help.touch.tilt'
-    : e.touchJump === 'stick' ? 'menu.help.touch.soloStick'
-    : 'menu.help.touch.solo');
-  return { kb, touch };
+  if (e.mode === 'bots') return { kb: t('menu.help.kb.bots'), touch: t('menu.help.touch.bots') };
+  const humans = e.devices.filter((d): d is Device => d !== null).map(d => d === 'tilt' && e.tiltDenied ? 'touch' : d);
+  if (!humans.length || humans.includes('auto')) {
+    return { kb: keyboardHelp(e), touch: t(e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two') : e.touchJump === 'stick' ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo') };
+  }
+  const line = e.two ? localLine(e, humans) : soloLine(e, humans[0]);
+  return { kb: line, touch: line };
 }
 
 /** Writes the hints into the DOM. */
