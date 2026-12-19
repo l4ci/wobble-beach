@@ -22,9 +22,9 @@ import { closeButton } from '../components/close-button';
 import { paintItemThumbs } from '../cosmetic-tiles';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
-/** One tile: icon and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the 2-player tile's title is its lock reason while locked). */
+/** One tile: icon and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
 const tile = (mode: GameMode, icon: ModeIconId, name: TextKey, sub: TextKey) =>
-  `<button class="modebtn" data-mode="${mode}"${mode === '2p' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+  `<button class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}><span class="mode-art" aria-hidden="true">${modeIcon(icon)}</span><span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
  * The career card (#1725, #1818): the third tile of the Solo row, as big as vs Bot, with the next opponent's look, the
