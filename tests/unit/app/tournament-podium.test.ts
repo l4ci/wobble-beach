@@ -81,11 +81,19 @@ describe('podium after give-ups (#2410)', () => {
     expect(tournamentAwards(t)[0]!.gold).toBeGreaterThan(0);
     expect(podiumClaim(t)!.matches).toHaveLength(3);
   });
-  it('a run with no give-up is unchanged: the champion of a two-player bracket is claimed after one real win', () => {
-    const t = lobby(2, 'single', ['p0', 'p1']); startRun(t, seededRng(1));
-    playWithGiveUps(t, 0, new Set());
+  it('a run with no give-up and two real wins is unchanged: the podium pays and the claim lists both tickets', () => {
+    const t = four(); playWithGiveUps(t, 0, new Set());
     expect(podiumFirst(t)).toBe(0);
-    expect(podiumClaim(t)!.matches).toHaveLength(1);
+    expect(podiumClaim(t)!.matches).toHaveLength(2);
+  });
+  it('one real win and no give-up (a bye and one match): no podium award and no claim, as the server books none (#2655)', () => {
+    const t = lobby(3, 'single', ['p0', 'p1', 'p2']); startRun(t, seededRng(2));
+    const bye = t.rounds[0]!.find(m => m.a === null || m.b === null)!, who = (bye.a ?? bye.b) as number;
+    playWithGiveUps(t, who, new Set());
+    expect(podium(t).first).toBe(who);
+    expect(podiumFirst(t)).toBeNull();
+    expect(tournamentAwards(t).every(a => a.gold === 0)).toBe(true);
+    expect(podiumClaim(t)).toBeNull();
   });
 });
 
@@ -108,15 +116,18 @@ describe('podiumClaim (#1346 AC-7)', () => {
   });
 
   it('winnerSide is 0 when the winner stood on side a, else 1', () => {
-    const t = lobby(2, 'single', ['p0', 'p1']);
+    const sides = (t: Tournament) => podiumClaim(t)!.matches.map(m => m.winnerSide);
+    const t = lobby(4, 'single', ['p0', 'p1', 'p2', 'p3']);
     startRun(t, seededRng(1));
-    const who = t.rounds[0][0].b as number;   // wins from the b side
+    const who = t.rounds[0][0].b as number;   // wins from the b side in round 1
     play(t, who);
-    expect(podiumClaim(t)).toEqual({ profileId: `p${who}`, bracketId: 'br-1', matches: [{ ticketId: 't0', winnerSide: 1 }] });
-    const u = lobby(2, 'single', ['p0', 'p1']); startRun(u, seededRng(1));
+    expect(podiumClaim(t)).toMatchObject({ profileId: `p${who}`, bracketId: 'br-1' });
+    expect(sides(t)[0]).toBe(1);
+    const u = lobby(4, 'single', ['p0', 'p1', 'p2', 'p3']); startRun(u, seededRng(1));
     const whoA = u.rounds[0][0].a as number;
     play(u, whoA);
-    expect(podiumClaim(u)).toEqual({ profileId: `p${whoA}`, bracketId: 'br-1', matches: [{ ticketId: 't0', winnerSide: 0 }] });
+    expect(podiumClaim(u)).toMatchObject({ profileId: `p${whoA}`, bracketId: 'br-1' });
+    expect(sides(u)[0]).toBe(0);
   });
 
   it('double elimination: the winner path through the grand final (and the decider) in play order', () => {

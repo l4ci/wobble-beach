@@ -2,7 +2,7 @@ import type { MemoryAccountGuard } from './memory-account-guard';
 import { issuedBeforeOpening } from './issued-before-opening';
 import type { AccountCollection, TournamentFormat, TournamentMatchClaim } from '@wobble/shared';
 import { winnerPathFits } from '@wobble/shared';
-import { ECONOMY_VERSION, PODIUM_MIN_WINS, podiumCounts, tournamentAward } from '@wobble/shared/match';
+import { ECONOMY_VERSION, PODIUM_MIN_WINS, podiumCounts, podiumWinsEnough, tournamentAward } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { economyOf, postEntries, type LedgerEntry, type LedgerPost, type MemoryCutoverBook } from './ledger';
 import { holdsProfile } from './account-save-view';
@@ -92,10 +92,10 @@ export function decideRegistration(accountId: string, input: Pick<RegisterInput,
   if (state.bracketTickets.some(t => !listed.has(t.id) && (t.profileId === profileId || (t.opponentAccountId === accountId && t.opponentProfileId === profileId)))) return { kind: 'refused' };
   if (open) return { kind: 'unsettled' };
   if (!winnerPathFits(bracket.format, bracket.players, lost)) return { kind: 'refused' };
-  // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full.
+  // Maintainer decision on #1497: a path of one won match (a bye is no match) pays no podium; two or more pay in full (`podiumWinsEnough`, the device's rule too, #2655).
   // A match won by the other player's give-up (#2410) lets the path go on but is no won match for the minimum.
   const wins = lost.filter(l => !l).length;
-  return wins >= PODIUM_MIN_WINS && (givenUpWins === 0 || wins - givenUpWins >= PODIUM_MIN_WINS) ? { kind: 'book' } : { kind: 'refused' };
+  return podiumWinsEnough(wins, givenUpWins) ? { kind: 'book' } : { kind: 'refused' };
 }
 
 /**
