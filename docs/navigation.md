@@ -40,6 +40,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
 | `#/account` | Old alias of `#/profile/account`; the address is rewritten to it |
 | `#/leaderboard` | Leaderboard when the account service is enabled |
+| `#/friends` | Friends list when signed in or when the account service is enabled |
 | `#/p/<id>` | Public player profile, signed in or not; an unknown, malformed or private id shows not found |
 | `#/career` | Career; leads to mode selection when the career is hidden (Purist) |
 | `#/admin` | Administration only with current administrator authorization |
@@ -53,7 +54,8 @@ and continues once after profile creation. Replays, profiles, scores, settings
 drafts and match data are not serialized into routes.
 
 The home gold chip opens Wardrobe on New, falling back to the first active season
-and then Sets. The Wardrobe dock button and `#/inventory` keep opening Colors.
+and then Sets. The Wardrobe dock button and `#/inventory` open the tab last shown, the first
+time Color.
 
 A distinct user destination pushes one history entry. Initial normalization,
 guard fallbacks, language choices and automatic room/session changes replace it.
