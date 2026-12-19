@@ -146,14 +146,14 @@ describe('the open bot match across a reload (#2407)', () => {
     expect(a.open.view()).toBeNull();
   });
 
-  it('keeps the match when the player leaves a running one for the main menu, and closes it on a give-up before the first point', async () => {
+  it('abandons the match as before when the player leaves a running one for the main menu, and closes it on a give-up before the first point', async () => {
     const clock = { now: 5 }, kv = memoryKv(), a = page(kv, clock);
     a.facade.newGame(); a.tick(30);
     a.facade.toMainMenu();
-    expect(a.open.entry()).not.toBeNull();
+    expect(a.open.entry()).toBeNull();
     const b = page(kv, clock);
-    b.facade.continueOpenMatch(); await settle();
-    expect(b.s.match.phase).toBe('paused');
+    b.facade.newGame(); b.tick(30); b.facade.pauseGame();
+    expect(b.open.entry()).not.toBeNull();
     b.facade.giveUp();
     expect(b.open.entry()).toBeNull();
     expect(b.calls.given).toBe(0);

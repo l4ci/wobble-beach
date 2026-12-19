@@ -415,7 +415,8 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
 }
 export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   if (!endAttract(app.session) && app.session.mode === 'bots') deps.recordBotWatchTime?.();
-  keepOpenMatch(app, deps.openMatch);   // leaving a running bot match keeps it open, the notice offers to continue (#2407)
+  // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
+  if (app.session.mode === 'bot' && !app.session.attract) deps.openMatch?.clear();
   app.session.resumedRules = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);

@@ -118,7 +118,7 @@ describe('an open bot match (#2407)', () => {
     expect(to.writes[to.writes.length - 1]!.replay.rules.custom.points).toBe(11);
   });
 
-  it('keeps the match at a point end, at a pause and on leaving, and clears it at the end or a give-up', () => {
+  it('keeps the match at a point end and at a pause, and clears it at the end, a give-up or a leave', () => {
     const a = rig();
     newGame(a.app, a.deps);
     const afterStart = a.writes.length;
@@ -137,7 +137,8 @@ describe('an open bot match (#2407)', () => {
     newGame(b.app, b.deps); b.tick(100);
     const before = b.writes.length;
     toMainMenu(b.app, { rng: b.deps.rng, openMenu: noop, openMatch: b.deps.openMatch });
-    expect(b.writes.length).toBe(before + 1);
+    expect(b.writes.length).toBe(before);   // leaving abandons the match as before: nothing is kept
+    expect(b.counts().cleared).toBe(1);
     expect(b.app.session.resumedRules).toBeNull();
 
     const c = rig();
