@@ -5,7 +5,7 @@ import { hasAfkReceipt } from '../profile/stats';
 import { countedOnlineResult } from '../config/online-result';
 
 import type { Session } from '../game/state';
-import type { OnlineEvent } from '../game/online-terminal';
+import type { OnlineEvent, ScoredDeparture } from '../game/online-terminal';
 import type { MatchStats, Side } from '../sim/types';
 import type { SeatResult, SettlementService } from './settlement';
 import type { SaveRepository, SaveResult } from '../storage/repository';
@@ -36,6 +36,8 @@ export interface MatchSettlementDeps {
   givenUpSeats(giver: Side | null, stats: MatchStats): readonly SeatResult[];
   /** Runs once a paid give-up was settled: the quest credit for the points, sets, touches and smashes played. */
   afterGivenUp(giver: Side | null, stats: MatchStats): void;
+  /** Runs once a counted online departure was settled (the leaving seat and the staying one): the quest credit the server gives it (#2694). */
+  afterDeparture(departure: ScoredDeparture, stats: MatchStats): void;
   /** Runs once a paid played finish was settled: the quest credit. An unpaid one gets none (#2443); its quest match is abandoned when the match ends. */
   afterPlayed(winner: Side, stats: MatchStats): void;
   /** Whether the rules in play make a full match (the forfeit's `full`). */
@@ -181,6 +183,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
     if (!early) booked.publish();
     if (e.kind === 'played' && !e.unpaid) deps.afterPlayed(e.winner, e.stats);
     if (e.kind === 'giveup' && !e.unpaid) deps.afterGivenUp(e.giver, e.stats);
+    if (e.kind === 'departure') deps.afterDeparture(e.outcome, match.stats);
     const publish = early ? (cards: boolean) => booked.publish({ cards }) : null;
     if (await booked.saved) { publish?.(identity === S.matchIdentity); return 'settled'; }
     pending.push({ ids: seats.map(s => s.p.id), identity, publish, since });

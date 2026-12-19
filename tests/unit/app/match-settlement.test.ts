@@ -38,9 +38,9 @@ function fixture(server?: ServerEconomy) {
   const hour = vi.fn(() => 12), reportSave = vi.fn();
   const economy = economyPortOf({ S, persistence: { saveProfile, saveStatsOf: vi.fn() }, server });
   const booking = createSettlement({ session: S, repo, hour, reportSave, saveProfile, announceUnlocks, refreshProfileButton, economy });
-  const afterPlayed = vi.fn(), announceUnsaved = vi.fn();
+  const afterPlayed = vi.fn(), afterDeparture = vi.fn(), announceUnsaved = vi.fn();
   const settlement = createMatchSettlement({
-    session: S, repo, reportSave, settlement: booking, afterPlayed, givenUpSeats: () => [], afterGivenUp: vi.fn(), forfeitFull: () => true,
+    session: S, repo, reportSave, settlement: booking, afterPlayed, givenUpSeats: () => [], afterGivenUp: vi.fn(), afterDeparture, forfeitFull: () => true,
     // The played seats as profile-service builds them: this device's profile at its side.
     playedSeats: (winner, stats) => {
       const finished = { winner, state: S.match, stats }, played = { mode: S.mode, rules: ruleInputs(S), botLevel: 1 };
@@ -50,7 +50,7 @@ function fixture(server?: ServerEconomy) {
     schedule: (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
     now: () => Date.now(), announceUnsaved,   // the fake timers drive both clocks
   });
-  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave, afterPlayed, announceUnsaved };
+  return { S, repo, mine, settlement, announceUnlocks, refreshProfileButton, saveProfile, hour, reportSave, afterPlayed, afterDeparture, announceUnsaved };
 }
 
 /** The game's end event of an AFK or departure outcome. */
@@ -564,6 +564,27 @@ describe('AC-1 every match end writes the stats document exactly once', () => {
       expect(await settlement.leaving()).toBe('not-counted');
       expect(save).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('#2694 an early online end gives the quests what the server counts', () => {
+  const evidence = { sets: [1, 0] as [number, number], score: [6, 9] as [number, number], setScores: [[15, 11]] as [number, number][] };
+  it('credits a departure once, for the winner and the leaver alike', async () => {
+    for (const winner of [0, 1] as const) {
+      const { settlement, afterDeparture, S } = fixture();
+      const outcome = { kind: 'departure' as const, id: `${winner}:departure`, winner, evidence };
+      expect(await settlement.end(endOf(outcome))).toBe('settled');
+      expect(afterDeparture).toHaveBeenCalledTimes(1);
+      expect(afterDeparture).toHaveBeenCalledWith(outcome, S.match.stats);
+      expect(await settlement.end(endOf(outcome))).toBe('duplicate');
+      expect(afterDeparture).toHaveBeenCalledTimes(1);
+    }
+  });
+  it('gives an AFK end no quest credit', async () => {
+    const { settlement, afterDeparture } = fixture();
+    const afk: ScoredAfk = { kind: 'scored', id: '5:afk', winner: 0, basis: 'points', evidence };
+    await settlement.end(endOf(afk));
+    expect(afterDeparture).not.toHaveBeenCalled();
   });
 });
 
