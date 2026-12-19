@@ -934,6 +934,8 @@ test.describe('online duel in the app', () => {
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
     await page.click('#p-main');
   };
+  /** The pages run on a driven clock: let the message arrive, then paint the end board. */
+  const settleAndPaint = async (a: Side, b: Side) => { await settlePeerDelivery([a.page, b.page]); await advanceBoth([a.page, b.page], 32, 16); };
   const bothEnded = async (a: Side, b: Side) => {
     for (const p of [a.page, b.page]) {
       await expect.poll(() => phase(p)).toBe('ended');
@@ -943,10 +945,11 @@ test.describe('online duel in the app', () => {
   };
 
   test('2412 a give-up after points ends both sides on the end screen: the giver loses with a partial reward, the other reads that it gave up', async ({ browser }) => {
-    const [a, b] = await runningMatch(browser);
+    const [a, b] = await pauseMatch(browser, 'code');
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([3, 2]));
     const before = await Promise.all([a.page, b.page].map(storedResult));
     await giveUpFrom(b.page);
+    await settleAndPaint(a, b);
     await bothEnded(a, b);
     await expect(b.page.locator('#oe-note')).toContainText('Du hast aufgegeben: Niederlage gewertet');
     await expect(a.page.locator('#oe-note')).toContainText('Gegner hat aufgegeben: Sieg gewertet');
@@ -982,9 +985,10 @@ test.describe('online duel in the app', () => {
   // An unranked give-up keeps the link: either side may ask first, and the new match starts when both asked.
   for (const first of ['giver', 'other'] as const) {
     test(`2412 after a give-up the ${first} asks for the rematch first and a new match starts on the same link`, async ({ browser }) => {
-      const [a, b] = await runningMatch(browser);
+      const [a, b] = await pauseMatch(browser, 'code');
       for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([2, 1]));
       await giveUpFrom(b.page);
+      await settleAndPaint(a, b);
       await bothEnded(a, b);
       const [one, two] = first === 'giver' ? [b, a] : [a, b];
       await one.page.click('#oe-rematch');
@@ -995,7 +999,7 @@ test.describe('online duel in the app', () => {
         await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
         await expect.poll(() => phase(p)).toBe('playing');
       }
-      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.online.checksum())))).every(c => c !== null));
       const [ca, cb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
       expect(ca).toBe(cb);
       expect([...a.errors, ...b.errors]).toEqual([]);
@@ -1003,9 +1007,10 @@ test.describe('online duel in the app', () => {
   }
 
   test('2412 a ranked match offers no rematch after a give-up, on either side', async ({ browser }) => {
-    const [a, b] = await runningMatch(browser);
+    const [a, b] = await pauseMatch(browser, 'code');
     for (const p of [a.page, b.page]) await p.evaluate(() => { window.__wbDebug!.online.setRanked(); window.__wbDebug!.setScore([2, 1]); });
     await giveUpFrom(b.page);
+    await settleAndPaint(a, b);
     await bothEnded(a, b);
     for (const p of [a.page, b.page]) {
       await expect(p.locator('#oe-rematch')).toBeDisabled();
