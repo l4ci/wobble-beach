@@ -30,6 +30,11 @@ export const LOCAL_TICKET_DEADLINE_MS = 1_500;
  * A fetched ticket older than this is not used: the match would start its scene clock this far back (the ticket fixed the frame
  * when it was asked for). The unused ticket expires on the server and counts only against the local cap (`sameCap`).
  */
+/**
+ * How long a start waits for the account session the device expects (#2671). Past it the start goes ahead as without an
+ * account; the ticket wait that may follow has its own bound (`LOCAL_TICKET_DEADLINE_MS`).
+ */
+export const SESSION_WAIT_MS = 1_500;
 export const SPARE_MAX_AGE_MS = 5 * 60_000;
 
 /** The profile on each side (null: a guest or a bot). Bot: `[profile, null]`; 2p and tournament need at least one profile, never the same on both. */
@@ -90,6 +95,8 @@ export interface LocalTickets {
    * wait for the ticket or bracket request in flight (a tournament asks now), bounded by `LOCAL_TICKET_DEADLINE_MS`. Other starts go ahead
    * now. After waiting, `resume` reads the session again and takes the arrived ticket only if it still fits; it never waits.
    * Without a fitting ticket, signed-in bots refuse with a notice; regular bot practice can still use the known offline fallback.
+   * A seated bot start before the expected account session is known (`sessionPending`, #2671) first waits for it, bounded by
+   * `SESSION_WAIT_MS`, then decides as above; without the session in time it goes ahead as without an account.
    */
   start(s: Session, seat: SeatOf, live: () => boolean): StartAnswer;
   /**
@@ -127,11 +134,19 @@ export interface LocalTicketsDeps {
   settled?(profileId: string): void;
   /** A completed career win, fenced to the account that took its ticket. */
   careerWon?(profileId: string, opponentId: string): void;
+  /**
+   * The account session this device expects but has not been told yet (#2671): resolves once the session lookup has answered
+   * or failed, never rejects. Null when no start has to wait for it: signed out, no account on the device, the lookup is over.
+   * Absent: never waits.
+   */
+  sessionPending?(): Promise<void> | null;
   log: SeatLog;
   deadlineMs?: number;
   timers?: SeatTimers;
 }
 
+/** A start's wait for its ticket: `until` never rejects; `cancel` drops the ticket a cancelled start asked for. */
+interface TicketWait { until: Promise<void>; cancel(): void }
 interface Spare { grant: MatchTicketGrant; req: LocalTicketRequest; at: number; account: string | null; declared: string; expiresAt: number }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
 export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
@@ -285,13 +300,38 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     await pending();
   }
   /** The one deadline of a waiting start: it ends on whichever comes first, the requests in flight or the deadline. Never rejects. */
-  function bounded(idle: Promise<void>): Promise<void> {
+  function bounded(idle: Promise<void>, ms = deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS): Promise<void> {
     return new Promise(resolve => {
-      const h = timers.set(resolve, deps.deadlineMs ?? LOCAL_TICKET_DEADLINE_MS);
+      const h = timers.set(resolve, ms);
       const done = (): void => { timers.clear(h); resolve(); };
       void idle.then(done, done);
     });
   }
+  /**
+   * The wait of a start without a fitting ticket at hand, or null when it decides now. Live starts and signed-in bot starts wait
+   * for a fitting ticket (#2440), including shadow economy. A refused start must not play an unverified result. A take would ask
+   * for `next` (another personality draw), which the continuation would drop. The take after the wait asks for `next`.
+   */
+  function ticketWait(snap: StartSnapshot): TicketWait | null {
+    const req = snap.req;
+    if (!snap.ticketing || (!snap.live && !verifiedBot(snap)) || (req && spare && fits(spare, req))) return null;
+    // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
+    const other = requests.size > 0;
+    if (req && !other) fetchNext(req);
+    const idle = pending();
+    if (!idle) return null;
+    const generation = ticketGeneration;
+    return { until: bounded(req && other ? ownTicket(req, idle, generation) : idle), cancel() {
+      if (generation !== ticketGeneration) return;
+      ticketGeneration++; spare = null;
+    } };
+  }
+  /**
+   * A seated bot start (career included) while the device expects an account session that is not known yet (#2671): the lookup
+   * to wait for, else null. Such a start would wait for its ticket once signed in; any other start is decided as without one.
+   */
+  const sessionWait = (snap: StartSnapshot): Promise<void> | null =>
+    client && snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && deps.account() === null ? deps.sessionPending?.() ?? null : null;
   /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
   let opening: unknown = null;
   function primeTournament(s: Session, seat: SeatOf): void {
@@ -314,22 +354,21 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   return {
     start(s, seat, live) {
-      const snap = startSnapshot(s, seat, live), req = snap.req;
-      const verifyBot = verifiedBot(snap);
-      if (!snap.ticketing || (!snap.live && !verifyBot) || (req && spare && fits(spare, req))) return startNow(snap);
-      // Live starts and signed-in bot starts wait for a fitting ticket (#2440), including shadow economy.
-      // A refused start must not play an unverified result. A take would ask for `next` (another personality draw),
-      // which the continuation would drop. The take after the wait asks for `next`.
-      // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
-      const other = requests.size > 0;
-      if (req && !other) fetchNext(req);
-      const idle = pending();
-      const generation = ticketGeneration;
-      return idle ? { kind: 'wait', until: bounded(req && other ? ownTicket(req, idle, generation) : idle),
-        resume: () => startNow(startSnapshot(s, seat, live)), cancel() {
-        if (generation !== ticketGeneration) return;
-        ticketGeneration++; spare = null;
-      } } : startNow(snap);
+      const snap = startSnapshot(s, seat, live);
+      const resume = (): StartNow => startNow(startSnapshot(s, seat, live));
+      const session = sessionWait(snap);
+      if (session) {
+        // The session first, then the ticket this start asks for once it is signed in. Each wait has its own bound.
+        let stopped = false, ticket: TicketWait | null = null;
+        const until = bounded(session, SESSION_WAIT_MS).then(async () => {
+          if (stopped) return;
+          ticket = ticketWait(startSnapshot(s, seat, live));
+          if (ticket) await ticket.until;
+        });
+        return { kind: 'wait', until, resume, cancel() { stopped = true; ticket?.cancel(); } };
+      }
+      const wait = ticketWait(snap);
+      return wait ? { kind: 'wait', until: wait.until, resume, cancel: wait.cancel } : startNow(snap);
     },
     primeTournament,
     takenOf: id => taken.get(id) ?? null,

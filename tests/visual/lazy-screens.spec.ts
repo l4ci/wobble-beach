@@ -37,7 +37,7 @@ test('a late screen keeps the menu on show while it loads, then opens translated
   expect(`${label} ${text}`).not.toMatch(/\bscreens\.[a-zA-Z]+\.[a-zA-Z]/);
 });
 
-test('a screen that fails to load says so, and a tap on the notice tries again @desktop', async ({ page }, info) => {
+test('a screen that fails to load says so, and the retry button of the notice tries again @desktop', async ({ page }, info) => {
   // WebKit keeps the aborted module for the page and, under Playwright, even across the reload the app does on a repeated failure.
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await boot(page);
@@ -47,7 +47,8 @@ test('a screen that fails to load says so, and a tap on the notice tries again @
   await expect(notice).toBeVisible();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.unroute(INVENTORY_SCREEN);
-  await notice.click();
+  // #2646: the retry is the notice's own button; one tap on it tries again.
+  await notice.locator('.toast-action').click();
   await expect(page.locator('#m-inventory')).toBeVisible();
 });
 
@@ -79,7 +80,7 @@ test('the first match waits for the game view behind the start wait, then starts
   await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
 });
 
-test('a game view that fails to load says so, and a tap on the notice starts the match @desktop', async ({ page }, info) => {
+test('a game view that fails to load says so, and the retry button of the notice starts the match @desktop', async ({ page }, info) => {
   test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
   await boot(page);
   await page.route(GAME_VIEW, route => route.abort('internetdisconnected'));
@@ -89,7 +90,7 @@ test('a game view that fails to load says so, and a tap on the notice starts the
   await expect(page.locator('#start-wait')).toHaveJSProperty('hidden', true);
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await page.unroute(GAME_VIEW);
-  await notice.click();
+  await notice.locator('.toast-action').click();
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
 });
 

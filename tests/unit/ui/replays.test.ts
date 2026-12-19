@@ -8,8 +8,9 @@ import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 // The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
 vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
+import { dismissStack } from '../../../src/ui/dismiss-stack';
 import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
 import { fakePorts } from './fake-ports';
 import type { ReplaysPorts } from '../../../src/ui/screens/replays';
@@ -25,7 +26,8 @@ function context(purist = false) {
 }
 // #1962: the home mounts the UTC weekend notice on Saturday and Sunday; pin a Thursday so the fake document needs no createElement.
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2026-11-19T12:00:00Z')); });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLang('de'); });
+// An open share panel is a layer whose close reads the document: empty the stack before the document stub goes.
+afterEach(() => { while (dismissStack.back()); vi.unstubAllGlobals(); vi.useRealTimers(); setLang('de'); });
 describe('local replay list (#377)', () => {
   it('exposes replay visibility alongside the other purist features', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
@@ -204,29 +206,111 @@ describe('share a replay (#383)', () => {
     expect(replayList([doc('good', 1, 'Good')], () => 'ok', true, true)).toContain('data-replay-share="good"');
     expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true, true)).toMatch(/data-replay-share="bad" disabled/);
   });
-  it('issues one share on repeated clicks, copies the returned link and toasts', async () => {
+  const LINK = 'https://wobble-beach.gg/#replay=secret';
+  beforeEach(() => { vi.mocked(toast).mockClear(); });
+  const shareClick = { target: { closest: (selector: string) => selector === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } };
+  function sharing(share: (id: string) => Promise<string>, writeText: (text: string) => Promise<void>) {
     const d = dom(), c = context();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share };
+    const screen = mountReplays(d.root, c.ctx);
+    return { d, c, screen, ask: () => d.get('replays-list').fire('click', shareClick) };
+  }
+  it('2644 asks first: Share opens the panel in place of the list and publishes nothing, Cancel closes it', () => {
+    const share = vi.fn(async () => LINK), writeText = vi.fn().mockResolvedValue(undefined);
+    const { d, ask } = sharing(share, writeText);
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+    ask();
+    expect(d.get('rp-share').hidden).toBe(false); expect(d.get('replays-list').hidden).toBe(true);
+    expect(d.get('rp-share-match').textContent).toBe('gegen Good');
+    expect(d.get('rp-share-go').hidden).toBe(false); expect(d.get('rp-share-cancel').hidden).toBe(false);
+    expect(d.get('rp-share-made').hidden).toBe(true); expect(d.get('rp-share-copy').hidden).toBe(true);
+    d.get('rp-share-cancel').fire('click');
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+    expect(share).not.toHaveBeenCalled(); expect(writeText).not.toHaveBeenCalled();
+  });
+  it('2644 explains in the panel what becomes public', () => {
+    const d = dom(); mountReplays(d.root, context().ctx);
+    expect(d.html()).toMatch(/id="rp-share-text"[^>]*data-i18n="screens\.replays\.shareExplain"/);
+    for (const lang of ['de', 'en'] as const) { setLang(lang); expect(t('screens.replays.shareExplain')).toContain('30'); }
+    setLang('en');
+    expect(t('screens.replays.shareExplain')).toBe('Anyone with the link can watch this replay. It shows the recorded names and looks. The link works for 30 days, also after you delete the replay or your account.');
+  });
+  it('2644 publishes once on the yes, shows the link and copies it', async () => {
     let finish!: (url: string) => void;
     const share = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const { d, ask } = sharing(share, writeText);
+    ask(); d.get('rp-share-go').fire('click'); d.get('rp-share-go').fire('click');
+    expect(share).toHaveBeenCalledExactlyOnceWith('good');
+    expect(d.get('rp-share-go').disabled).toBe(true); expect(d.get('rp-share-cancel').disabled).toBe(true);
+    finish(LINK);
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith(LINK));
+    await vi.waitFor(() => expect(d.get('rp-share-status').textContent).toBe('Link kopiert. Er ist 30 Tage gültig.'));
+    expect(d.get('rp-share-link').textContent).toBe(LINK);
+    expect(d.get('rp-share-made').hidden).toBe(false); expect(d.get('rp-share-copy').hidden).toBe(false); expect(d.get('rp-share-done').hidden).toBe(false);
+    expect(d.get('rp-share-go').hidden).toBe(true); expect(d.get('rp-share-cancel').hidden).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
+    d.get('rp-share-done').fire('click');
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+  });
+  it('2644 a refused clipboard says the link exists; each further copy reuses the link and publishes nothing', async () => {
+    const share = vi.fn(async () => LINK);
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined);
+    const { d, ask } = sharing(share, writeText);
+    ask(); d.get('rp-share-go').fire('click');
+    await vi.waitFor(() => expect(d.get('rp-share-status').textContent).toBe('Der Link existiert, wurde aber nicht kopiert. Markiere ihn oder versuche es erneut.'));
+    expect(d.get('rp-share-status').hidden).toBe(false);
+    expect(d.get('rp-share-link').textContent).toBe(LINK);
+    d.get('rp-share-copy').fire('click');
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(d.get('rp-share-link').textContent).toBe(LINK);
+    d.get('rp-share-copy').fire('click');
+    await vi.waitFor(() => expect(d.get('rp-share-status').textContent).toBe('Link kopiert. Er ist 30 Tage gültig.'));
+    expect(writeText.mock.calls).toEqual([[LINK], [LINK], [LINK]]);
+    // Closed and asked again: the same link is there to copy, with no second share.
+    d.get('rp-share-done').fire('click'); ask();
+    expect(d.get('rp-share-link').textContent).toBe(LINK);
+    expect(d.get('rp-share-go').hidden).toBe(true); expect(d.get('rp-share-copy').hidden).toBe(false);
+    expect(share).toHaveBeenCalledExactlyOnceWith('good');
+    expect(toast).not.toHaveBeenCalled();
+  });
+  it('2644 a missing clipboard counts as a failed copy, not as a failed share', async () => {
+    const d = dom(), c = context(), share = vi.fn(async () => LINK);
+    vi.stubGlobal('navigator', {});
     c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share };
     mountReplays(d.root, c.ctx);
-    const event = { target: { closest: (selector: string) => selector === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } };
-    d.get('replays-list').fire('click', event); d.get('replays-list').fire('click', event);
-    expect(share).toHaveBeenCalledExactlyOnceWith('good');
-    finish('https://wobble-beach.gg/#replay=secret');
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith('https://wobble-beach.gg/#replay=secret'));
-    expect(toast).toHaveBeenLastCalledWith('Link kopiert. Er ist 30 Tage gültig.');
+    d.get('replays-list').fire('click', shareClick); d.get('rp-share-go').fire('click');
+    await vi.waitFor(() => expect(d.get('rp-share-status').textContent).toBe('Der Link existiert, wurde aber nicht kopiert. Markiere ihn oder versuche es erneut.'));
+    expect(d.get('rp-share-link').textContent).toBe(LINK); expect(toast).not.toHaveBeenCalled();
   });
-  it.each([[413, 'Zu groß zum Teilen.'], [429, 'Bitte versuche es später erneut.']])('maps HTTP %s to its toast without copying', async (status, message) => {
-    const d = dom(), c = context(), writeText = vi.fn();
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
-    c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share: vi.fn().mockRejectedValue({ status }) };
-    mountReplays(d.root, c.ctx);
-    d.get('replays-list').fire('click', { target: { closest: (s: string) => s === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } });
+  it.each([[413, 'Zu groß zum Teilen.'], [429, 'Bitte versuche es später erneut.'], [500, 'Der Replay-Link konnte nicht erstellt werden.']])('maps HTTP %s to its toast, closes the panel and copies nothing', async (status, message) => {
+    const writeText = vi.fn();
+    const { d, ask } = sharing(vi.fn().mockRejectedValue({ status }), writeText);
+    ask(); d.get('rp-share-go').fire('click');
     await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith(message));
     expect(writeText).not.toHaveBeenCalled();
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+  });
+  it('2644 Back closes the share panel through the dismiss stack first; the next Back goes to the screen', () => {
+    const { d, c, ask } = sharing(vi.fn(async () => LINK), vi.fn().mockResolvedValue(undefined));
+    d.get('m-replays').hidden = false;
+    expect(dismissStack.back(), 'no panel, no layer').toBe(false);
+    ask();
+    expect(dismissStack.back()).toBe(true);
+    expect(d.get('rp-share').hidden).toBe(true); expect(d.get('replays-list').hidden).toBe(false);
+    expect(dismissStack.back(), 'the panel left the stack').toBe(false);
+    // Cancel takes the layer off too.
+    ask(); d.get('rp-share-cancel').fire('click'); expect(dismissStack.back()).toBe(false);
+    // The close button is the screen's own Back (the app routes it through history): it never closes only the panel.
+    d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledWith('m-step1');
+  });
+  it('2644 a panel left open by a closed screen uses up no Back', () => {
+    const { d, ask } = sharing(vi.fn(async () => LINK), vi.fn().mockResolvedValue(undefined));
+    d.get('m-replays').hidden = false; ask();
+    d.get('m-replays').hidden = true;
+    expect(dismissStack.back()).toBe(false);
+    expect(d.get('rp-share').hidden).toBe(true);
   });
 });
 
@@ -257,6 +341,8 @@ describe('a row tells the result at a glance (#2612)', () => {
     const row = replayList([match('online', [2, 0], [0, 0], { ownSide: 1 })]);
     expect(row).toContain('rp-row rp-l'); expect(row).toContain('<span class="rp-res">Defeat</span>');
     expect(replayList([match('online', [0, 2], [0, 0], { ownSide: 1 })])).toContain('rp-row rp-w');
+    expect(replayList([match('tournament', [2, 1], [0, 0], { ownSide: 0 })])).toContain('rp-row rp-w');
+    expect(replayList([match('tournament', [2, 1], [0, 0])]), 'no side stored: neutral row').not.toMatch(/rp-row rp-[wl]|rp-res/);
   });
   it('shows a bot win with its stripe and word, and a neutral row with a trophy on the winner only', () => {
     setLang('en');
