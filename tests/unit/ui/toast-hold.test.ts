@@ -4,7 +4,7 @@ import { stubDocument } from './fake-dom';
 interface FakeEl {
   hidden: boolean; className: string; title: string; innerHTML: string; type: string; dataset: Record<string, string>; gone?: boolean;
   classList: { contains(c: string): boolean; add(c: string): void; remove(c: string): void; toggle(c: string, on?: boolean): void };
-  setAttribute(): void; addEventListener(): void; focus(): void; append(child: FakeEl): void; remove(): void; querySelector(): null;
+  setAttribute(): void; addEventListener(): void; focus(): void; append(child: FakeEl): void; remove(): void; querySelector(): null; contains(other: unknown): boolean;
 }
 /** Tiny element double: just what mountQueue touches. */
 function el(): FakeEl {
@@ -15,7 +15,7 @@ function el(): FakeEl {
       contains: c => classes.has(c), add: c => { classes.add(c); }, remove: c => { classes.delete(c); },
       toggle: (c, on) => { if (on ?? !classes.has(c)) classes.add(c); else classes.delete(c); },
     },
-    setAttribute() {}, addEventListener() {}, focus() {}, append() {}, remove() {}, querySelector: () => null,
+    setAttribute() {}, addEventListener() {}, focus() {}, append() {}, remove() {}, querySelector: () => null, contains: () => false,
   };
 }
 

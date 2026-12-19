@@ -9,7 +9,7 @@ function mergeToastMessages(messages: readonly ToastMsg[]): ToastMsg | undefined
 }
 
 const gold = (amount: number, kind = 'gold'): GainToast => ({ gain: 'achievement:trophy', title: `Gold ${amount}`, sub: '', merge: { kind, amount, title: total => `Gold ${total}` } });
-const quest = (sub: string, open?: () => void, show?: () => boolean): GainToast => ({ gain: 'quest:wins', title: 'Quest complete', sub, open, show, merge: { kind: 'quest-ready' } });
+const quest = (sub: string, run?: () => void, show?: () => boolean): GainToast => ({ gain: 'quest:wins', title: 'Quest complete', sub, action: run && { label: 'Claim', run }, show, merge: { kind: 'quest-ready' } });
 
 describe('pure toast merging (#2305)', () => {
   it('sums amounts without parsing translated copy or mutating inputs', () => {
@@ -27,7 +27,14 @@ describe('pure toast merging (#2305)', () => {
     const a = vi.fn(), b = vi.fn(); let enabled = true;
     const merged = mergeToastMessages([quest('Wins', a), quest('Rallies', b, () => enabled)]) as GainToast;
     expect(merged.title).toBe('Quest complete ×2'); expect(merged.sub).toBe('Wins · Rallies');
-    enabled = false; merged.open?.(); expect(a).toHaveBeenCalledOnce(); expect(b).not.toHaveBeenCalled();
+    expect(merged.action?.label).toBe('Claim');
+    enabled = false; merged.action?.run(); expect(a).toHaveBeenCalledOnce(); expect(b).not.toHaveBeenCalled();
+  });
+  it('runs each eligible action once per activation and offers none when no member has one (#2646)', () => {
+    const a = vi.fn(), b = vi.fn();
+    const merged = mergeToastMessages([quest('Wins', a), quest('Sets'), quest('Rallies', b)]) as GainToast;
+    merged.action?.run(); expect(a).toHaveBeenCalledOnce(); expect(b).toHaveBeenCalledOnce();
+    expect((mergeToastMessages([quest('Wins'), quest('Sets')]) as GainToast).action).toBeUndefined();
   });
   it('counts exact repeated text, leaving single messages untouched', () => {
     expect(mergeToastMessages(['Saved', 'Saved'])).toBe('Saved ×2');
@@ -54,6 +61,15 @@ describe('queued and visible toast merging (#2305)', () => {
     const measured = { durationMs: TOAST_DURATION_MS, mergeRestarts, originalLifetimeMs: expired.get(1), burstLifetimeMs: Math.max(...expired.values()) };
     console.info('#2305 timer measurement', JSON.stringify(measured));
     expect(measured).toEqual({ durationMs: 4000, mergeRestarts: 1, originalLifetimeMs: 5000, burstLifetimeMs: 5000 });
+  });
+  it('expiry, dismiss and the close handle never run an action, also for a merged toast (#2646)', () => {
+    const { queue, visible } = setup(); const a = vi.fn(), b = vi.fn(), c = vi.fn();
+    queue.push(quest('Wins', a)); queue.push(quest('Rallies', b));
+    vi.advanceTimersByTime(2 * TOAST_DURATION_MS); expect(visible.size).toBe(0);
+    queue.push(quest('Wins', a)); queue.push(quest('Rallies', b)); const [id] = visible.keys();
+    queue.dismiss(id!); expect(visible.size).toBe(0);
+    const close = queue.push(quest('Sets', c)); close(); expect(visible.size).toBe(0);
+    expect(a).not.toHaveBeenCalled(); expect(b).not.toHaveBeenCalled(); expect(c).not.toHaveBeenCalled();
   });
   it('updates a visible toast in its original slot and restarts its timer only once', () => {
     const { queue, visible, messages } = setup(); queue.push(gold(10)); const [id] = visible.keys();

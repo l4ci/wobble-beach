@@ -8,5 +8,5 @@ import { toast } from '../ui/components/toast';
  */
 export function loadFailed(retry: () => void, repeated: boolean): void {
   if (repeated && navigator.onLine) { location.reload(); return; }
-  toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry });
+  toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } });
 }

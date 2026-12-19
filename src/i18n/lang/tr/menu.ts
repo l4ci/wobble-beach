@@ -208,6 +208,7 @@ export const trMenu = {
   "menu.setup.notUsed": "Kullanılmaz",
   "menu.setup.time.seconds": "{n} sn",
   "menu.tsetup.noPrizeShort": "Altın sayı veya süre sınırında ödül yok.",
+  "menu.tsetup.awardWins": "Turnuva ödülü için {n} galibiyet gerekir. Rakipsiz tur sayılmaz.",
   "menu.setup.speedup": "Hızlanan seri",
   "menu.setup.jump": "Zıplama gücü",
   "menu.setup.jump.normal": "Normal",

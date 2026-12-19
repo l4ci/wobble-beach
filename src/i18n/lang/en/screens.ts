@@ -34,6 +34,9 @@ export const enScreens = {
   // ----- shared -----
   'screens.common.back': 'Back',
   'screens.common.close': 'Close',
+  'screens.common.noticeClaim': "Claim",
+  'screens.common.noticeRetry': "Retry",
+  'screens.common.noticeView': "View",
   'screens.common.loadFailed': "Couldn't load this screen",
   'screens.common.loadRetry': "Tap to try again",
   'screens.common.yourGold': 'Your gold',

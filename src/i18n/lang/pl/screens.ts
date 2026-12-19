@@ -34,6 +34,9 @@ export const plScreens = {
   // ----- shared -----
   'screens.common.back': "Wróć",
   'screens.common.close': "Zamknij",
+  'screens.common.noticeClaim': "Odbierz",
+  'screens.common.noticeRetry': "Ponów",
+  'screens.common.noticeView': "Zobacz",
   'screens.common.loadFailed': "Nie udało się wczytać tego ekranu",
   'screens.common.loadRetry': "Stuknij, aby spróbować ponownie",
   'screens.common.yourGold': "Twoje złoto",
