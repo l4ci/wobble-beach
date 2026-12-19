@@ -166,6 +166,7 @@ export function createFrame(d: FrameDeps) {
       d.pollReplayMenu?.();
       if (S.replayPlayer !== player) return; // Back may dispose the player during the menu action.
       updateParticles(fxState);
+      fxState.actors.length = 0;   // a replay runs no scenery plan, so no actor of the last live match stays frozen in it
       player.advance(events => {
         // Explicit allowlist: playback never enters live match/result/progression callbacks.
         for (const e of events) {
@@ -209,7 +210,7 @@ export function createFrame(d: FrameDeps) {
   }
   /** Ball/blob/trail positions at the start of the newest tick; the draw blends from here to the live ones. Render-side only. */
   const interp = createInterpolator();
-  const decorState: Scene['decor'] = { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, shells: fxState.shells, clouds, glitter, sandTex };
+  const decorState: Scene['decor'] = { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, actors: fxState.actors, shells: fxState.shells, clouds, glitter, sandTex };
   const decorInterp = createDecorInterpolator(decorState);
   const cameraInterp = createTickBlend<CameraView>(['x', 'y', 'zoom', 'ax', 'ay']);
   let cameraTick: CameraView | null = null;
@@ -240,6 +241,9 @@ export function createFrame(d: FrameDeps) {
     const art = arenaArt();
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
       scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
+    } else if (scene.lobby && art) {
+      // The home screen shows the beach in the menu's own time of day, until the art has loaded the old scene stands in.
+      scene.arena = { draw: art.drawArena, id: 'beach', owner: fxState, identity: 'home', reduced: d.reducedMotion?.() ?? false };
     } else art?.forgetArena(fxState);
     if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);

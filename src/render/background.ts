@@ -16,7 +16,7 @@ import type { View } from './view';
 
 export interface BackgroundEnv {
   view: View; fx: FxFlags; frame: number; sunFlash: number; flagFlapT: FxState['flagFlapT'];
-  clouds: Cloud[]; glitter: Glitter[]; gimmicks: Gimmick[]; sandTex: HTMLCanvasElement; rng: Rng;
+  clouds: Cloud[]; glitter: Glitter[]; gimmicks: Gimmick[]; actors: FxState['actors']; sandTex: HTMLCanvasElement; rng: Rng;
   /** Time of day of the set; menu and setup pass noon. */
   daytime: Daytime;
   shells?: readonly ShellDecoration[];

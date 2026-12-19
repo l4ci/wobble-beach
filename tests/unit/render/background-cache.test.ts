@@ -15,7 +15,7 @@ const tex = makeFakeCtx(800, 135).canvas as unknown as HTMLCanvasElement;
 const baseEnv = (): BackgroundEnv => ({
   view: { s: 1.3, ox: 4.5, oy: 12.25, x0: -3.46, y0: -9.4, x1: 618, y1: 560, dpr: 1 },
   fx: { sea: true, sun: true, clouds: true, shadows: true } as BackgroundEnv['fx'],
-  frame: 0, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], sandTex: tex,
+  frame: 0, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], actors: [], sandTex: tex,
   rng: { next: () => 0.5 } as BackgroundEnv['rng'], daytime: 'noon',
 });
 

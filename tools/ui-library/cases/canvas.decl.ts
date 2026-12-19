@@ -1,3 +1,4 @@
+import { ARENA_ACTORS } from '../../../src/config/arena-actors';
 import { ARENAS } from '../../../src/config/arenas';
 import { caseDeclaration, kase } from '../case-declaration.ts';
 import { DAYTIMES as DAYS, SEASON_IDS as SEASONS } from '../../../src/config/sky';
@@ -7,6 +8,8 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 19;
 export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'fish', 'jellyfish', 'octopus', 'worm', 'crab', 'clam', 'starfish', 'hermitCrab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'bats', 'hedgehog', 'pumpkins', 'fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa', 'partyCrab', 'bunny', 'snowman'] as const;
+/** Arena and actor pairs, one state each. */
+export const ACTOR_STATES = ARENAS.flatMap(arena => (ARENA_ACTORS[arena] ?? []).map(a => `${arena}-${a.id}`));
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
@@ -16,6 +19,8 @@ export const caseDecls = [
   kase('canvas-hud-match-point', 'desktop', 'phone'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
+  kase('canvas-arena-actors', ...ACTOR_STATES),
+  kase('canvas-arena-edges', ...ARENAS),
   kase('canvas-visitors', ...VISITORS),
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
   kase('canvas-beach', 'urchin', 'sand-dollar', 'hermit-walking', 'hermit-retracting', 'hermit-hidden', 'hermit-peeking', 'hermit-resumed', 'shells', 'clam-closed', 'clam-opening', 'clam-open', 'clam-pearl', 'clam-closing', 'starfish-resting', 'starfish-turning', 'starfish-settled', 'gimmicks-off'),

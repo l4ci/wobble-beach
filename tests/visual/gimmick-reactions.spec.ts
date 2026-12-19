@@ -89,7 +89,9 @@ const kitePaintY = (page: Page) => page.evaluate(() => {
     const wx = (x / v.dpr - v.ox) / v.s, wy = (y / v.dpr - v.oy) / v.s;
     if (wx < 520 || wx > 760 || wy < -100 || wy > 160) continue;
     const i = (y * c.width + x) * 4;
-    if (pixels[i] === 255 && ((pixels[i + 1] === 90 && pixels[i + 2] === 90) || (pixels[i + 1] === 210 && pixels[i + 2] === 31))) {
+    // The kite is painted behind the scene's haze, so its two colours are matched by hue, not exactly.
+    const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!;
+    if ((r > 200 && g < 150 && b < 150) || (r > 215 && g > 170 && g < 235 && b < 110)) {
       count++; sum += wy;
     }
   }

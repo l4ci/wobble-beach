@@ -64,20 +64,21 @@ export function createDecorInterpolator(source: Decor) {
   const confetti = createListBlend<Decor['confetti'][number]>(['x', 'y', 'rot', 'life']);
   const puffs = createListBlend<Decor['puffs'][number]>(['t']);
   const ripples = createListBlend<Decor['ripples'][number]>(['t']);
+  const actors = createListBlend<Decor['actors'][number]>(['t']);
   const clouds = createListBlend<Decor['clouds'][number]>(['x', 'wob'], (a, b) => a.img === b.img && Math.abs(a.x - b.x) < 100);
   const drawn: Decor = { ...source, flagFlapT: [0, 0] };
   let flag0 = 0, flag1 = 0, sun = 0, captured = false;
   return {
     capture(): void {
       particles.capture(source.particles); confetti.capture(source.confetti);
-      puffs.capture(source.puffs); ripples.capture(source.ripples); clouds.capture(source.clouds);
+      puffs.capture(source.puffs); ripples.capture(source.ripples); clouds.capture(source.clouds); actors.capture(source.actors);
       flag0 = source.flagFlapT[0]; flag1 = source.flagFlapT[1]; sun = source.sunFlash; captured = true;
     },
     view(alpha: number): Decor {
       if (!captured || alpha >= 1) return source;
       drawn.particles = particles.view(source.particles, alpha); drawn.confetti = confetti.view(source.confetti, alpha);
       drawn.puffs = puffs.view(source.puffs, alpha); drawn.ripples = ripples.view(source.ripples, alpha);
-      drawn.clouds = clouds.view(source.clouds, alpha);
+      drawn.clouds = clouds.view(source.clouds, alpha); drawn.actors = actors.view(source.actors, alpha);
       const a = Math.max(0, alpha);
       drawn.flagFlapT[0] = flag0 + (source.flagFlapT[0] - flag0) * a;
       drawn.flagFlapT[1] = flag1 + (source.flagFlapT[1] - flag1) * a;

@@ -30,6 +30,8 @@ Peers see identical gimmick types at identical ticks under the same sky. The hos
 
 `src/fx/scenery-plan.ts` derives type, tick, direction and spawn parameters solely from seed/tick. `sceneryFrom` derives the scenery seed from the match seed; handshake needs no extra randomness. Each device computes the plan; prediction, rollback and reconnection never duplicate spawns. Local filters apply only at spawn: disabling sea effects removes water gimmicks, reduced motion replaces fireworks/fireflies with the simple motif, disabling gimmicks removes everything. A second gimmick of the same type never appears.
 
+The background actors of an arena (train, rover, stadium wave, toucan, monkey, cable car, skier, hay bale chase, paper lanterns; `src/config/arena-actors.ts`) take their turns from the same plan. `actorTurn` in `src/fx/arena-actors.ts` reads only an entry's seed and the arena, so both peers agree. The plan itself is unchanged. An actor is absent between its turns, and with gimmicks off or reduced motion it never appears.
+
 Reactions (taps, hits, bursting, fright), splashes, collapsing castles, particles, clouds and confetti remain local. Trajectories may differ by a few pixels; only type/spawn tick synchronize. Local, bot and tournament matches retain local clocks/randomness.
 
 `OnlineLog` version 2 records host `daytime`/`seasons`; version 1 remains readable. Replay documents carry them as `scenery`, though playback currently shows no gimmicks. `tests/engines/scenery.spec.ts` compares checksums of the first 200 plan entries across Chromium, WebKit and Node.

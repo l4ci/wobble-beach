@@ -1,5 +1,6 @@
 import { arenaAllows } from '../../config/arena-visitors';
 import { seededRng, type Rng } from '../../sim/rng';
+import { ageActors, startActor } from '../arena-actors';
 import { consumeScenery, peekScenery, resolveSceneryType, type SceneryEntry } from '../scenery-plan';
 import { createShells } from '../shells';
 import { retain, type FxState } from '../state';
@@ -65,7 +66,7 @@ const STALE_TICKS = 60;
  */
 export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: number): void {
   const { fx, view } = env;
-  if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
+  if (!fx.gimmicks) { st.gimmicks.length = 0; st.actors.length = 0; return; }
   if (st.shells?.seed !== st.scenery.seed) st.shells = { seed: st.scenery.seed, items: createShells(seededRng(st.scenery.seed ^ 0x5e11), view) };
   if (env.arena || !fx.sea) retain(st.gimmicks, g => arenaAllows(env.arena, g.type) && (fx.sea || !needsSea(g.type)));
   const src = st.scenery;
@@ -73,9 +74,13 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv, tick?: nu
   if (!src.hold) {
     for (let d = peekScenery(src); d.atTick <= now; d = peekScenery(src)) {
       consumeScenery(src);
-      if (now - d.atTick < STALE_TICKS) spawnPlanned(st, env, { ...d, ...resolveSceneryType(d.drawn, { night: !!env.night, seasons: env.seasons ?? [] }) });
+      if (now - d.atTick < STALE_TICKS) {
+        spawnPlanned(st, env, { ...d, ...resolveSceneryType(d.drawn, { night: !!env.night, seasons: env.seasons ?? [] }) });
+        if (!env.reducedMotion) startActor(st, env.arena, d);   // reduced motion paints no actor, as before
+      }
     }
   }
+  ageActors(st, env.arena);
   const step = { st, rng, fx, view };
   for (const g of st.gimmicks) {
     g.t++;

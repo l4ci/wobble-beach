@@ -1,0 +1,22 @@
+import type { Arena } from './arenas';
+
+/** Background actors painted into an arena illustration. Each one takes a turn, crosses the scene once and leaves. */
+export type ArenaActorId = 'train' | 'wave' | 'toucan' | 'monkey' | 'cableCar' | 'skier' | 'hayBale' | 'lanterns' | 'rover';
+export interface ArenaActorDef { id: ArenaActorId; /** How long one turn lasts. */ seconds: number }
+/** Decor ticks per second: the actors age with the decor, like every gimmick. */
+export const ACTOR_TICKS_PER_SECOND = 60;
+
+/** The actors of each arena. An arena without a row has none. The turn lengths are those of the former endless loops. */
+export const ARENA_ACTORS: Partial<Record<Arena, readonly ArenaActorDef[]>> = {
+  city: [{ id: 'train', seconds: 10.1 }],
+  stadium: [{ id: 'wave', seconds: 6.65 }],
+  jungle: [{ id: 'toucan', seconds: 9 }, { id: 'monkey', seconds: 4.3 }],
+  snow: [{ id: 'cableCar', seconds: 15 }, { id: 'skier', seconds: 6.8 }],
+  canyon: [{ id: 'hayBale', seconds: 7.8 }],
+  lake: [{ id: 'lanterns', seconds: 11 }],
+  moon: [{ id: 'rover', seconds: 13.7 }],
+};
+export const actorSeconds = (arena: Arena, id: ArenaActorId): number | undefined => ARENA_ACTORS[arena]?.find(a => a.id === id)?.seconds;
+
+/** One running turn. `t` counts decor ticks since the actor entered. */
+export interface ArenaActor { id: ArenaActorId; t: number }
