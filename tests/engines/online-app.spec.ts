@@ -992,13 +992,13 @@ test.describe('online duel in the app', () => {
       await bothEnded(a, b);
       const [one, two] = first === 'giver' ? [b, a] : [a, b];
       await one.page.click('#oe-rematch');
+      await advanceBoth([a.page, b.page], 32, 16);   // paint the ask on the driven clock
       await expect(one.page.locator('#oe-rematch')).toBeDisabled();
       await expect(one.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
       await two.page.click('#oe-rematch');
-      for (const p of [a.page, b.page]) {
-        await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
-        await expect.poll(() => phase(p)).toBe('playing');
-      }
+      // The handshake of the new match needs the app clock: drive it until both run.
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(phase))).every(ph => ph === 'playing'), 0);
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true);
       await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.online.checksum())))).every(c => c !== null));
       const [ca, cb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
       expect(ca).toBe(cb);

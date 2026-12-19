@@ -48,7 +48,7 @@ const overview = (patch: OverviewPatch) => (): void => {
   setPadLoss([null, null]);
   render();
 };
-const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExpectation['act'] => () => {
+const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots' | 'online'): StateExpectation['act'] => () => {
   const { ctx, render } = cur(); (ctx.session as Mutable<UiContext['session']>).pausedFrom = pausedFrom; ctx.session.mode = mode; render();
 };
 async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
@@ -123,10 +123,13 @@ const pauseWho: LibraryCase = {
 };
 const pauseOnline: LibraryCase = {
   ...pauseMeta, ...decl('pause-online'), title: 'Pause · online match',
-  description: `Giving up an online match first tells the other side (online.leave), then returns to the menu. ${NOTE}`,
-   obligations: ['The transport that carries the leave message is covered by the net tests.'],
+  description: `Giving up a running online match emits online.giveUp: both players get the online end screen and the link stays for a rematch (#2412). Over the result the button reads Leave and emits online.leave, then returns to the menu. ${NOTE}`,
+   obligations: ['The transport that carries the giveUp and leave messages is covered by the net tests.'],
   capabilities: 'Real pause factory with the online action port captured as events.',
-  expectations: [{ state: 'online-leave', selector: '#p-main', text: key('menu.pause.giveUp') }],
+  expectations: [
+    { state: 'online-leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'online') },
+    { state: 'online-give-up', selector: '#p-main', text: key('menu.pause.giveUp'), act: phaseAndMode(null, 'online') },
+  ],
   mount: fixture => mountPauseCase(fixture, { mode: 'online', sessionMode: 'online' }),
 };
 
