@@ -152,8 +152,8 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
       Promise.all([...DIFF.keys()].map(async level => [level, await repo.loadStreak(level)] as const)),
     ]);
     await collection.ready;
-    if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
-    const stats = collection.stats ?? S.stats;
+    const stats = collection.stats;   // always loaded here (`statsFailure: 'throw'`); never the held stats, which are one side of the merge
+    if (!stats || scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
     const edits = carryEdits(base, held(), { profiles: collection.profiles, activeId: collection.profile?.id ?? null, stats });
     const inputEdits = carryInputEdits(baseInputs, S.inputPreferences, settings?.inputPreferences ?? S.inputPreferences, collection.profiles.map(p => p.id));
     const settingsEdited = deviceSettings() !== baseSettings;

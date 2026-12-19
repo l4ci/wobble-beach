@@ -6,7 +6,7 @@ import { ownedBalls } from './inventory';
 
 /** The part of a save the menu holds in memory and an incoming account save replaces. */
 export interface HeldSave { profiles: Profile[]; activeId: string | null; stats: Record<string, ProfileStats> }
-/** What `carryEdits` put on top of the incoming save: the active profile, and what must be saved once writes are open again. */
+/** What `carryEdits` put on top of the incoming save: the active profile, and what must be saved once writes are open again (`stats`: profiles created in the window). */
 export interface CarriedEdits { activeId: string | null; profiles: boolean; stats: string[] }
 
 /** Detached copy: the state at the start of the load window, against which the player's edits in the window are read. */
@@ -25,12 +25,15 @@ const ownsSkin = (skin: SkinRef, inventory: readonly string[]): boolean =>
  * that was already in memory before the window (and may be older than the incoming save) can reach `theirs`.
  * - Name, country, device, colour, ball, skin, the random flags and the active profile: the player's edit wins for that
  *   one field. A look the merged inventory does not own stays as the incoming save has it.
- * - Inventory only grows. Items added in the window are kept when the profile's stats did not change (nothing was paid
- *   on this device: the server booked the item, or it was free), or when the only change is gold spent that the incoming
- *   save can pay; that gold is then taken from the incoming amount. In every other case the items are left out.
+ * - Inventory only grows. Items added in the window are kept only when the profile's stats did not change in the window:
+ *   nothing was paid on this device (the server booked the item, or it was free). A purchase paid from local gold is
+ *   left out with its look, as before #2660: the incoming gold is never touched, so nothing is paid twice or half saved.
  * - A profile created in the window is added with its stats. A profile deleted in the window stays: the incoming save
  *   may hold newer progress for it. A profile the incoming save no longer has is not brought back.
- * - Stats other than that gold, streaks and quest state always come from the incoming save.
+ * - Stats, streaks and quest state always come from the incoming save.
+ *
+ * The edits are read as a difference of the menu state, so a write the app itself made in the window (a random pick
+ * drawn again, items mirrored from the server) counts like the player's; each would give the same result right after the load.
  */
 export function carryEdits(base: HeldSave, mine: HeldSave, theirs: HeldSave): CarriedEdits {
   const out: CarriedEdits = { activeId: theirs.activeId, profiles: false, stats: [] };
@@ -46,10 +49,7 @@ export function carryEdits(base: HeldSave, mine: HeldSave, theirs: HeldSave): Ca
     if (!t) continue;
     const added = m.inventory.filter(id => !b.inventory.includes(id) && !t.inventory.includes(id));
     if (added.length) {
-      const sb = base.stats[m.id], sm = mine.stats[m.id], st = theirs.stats[m.id];
-      const spent = (sb?.gold ?? 0) - (sm?.gold ?? 0), goldOnly = same({ ...sb, gold: 0 }, { ...sm, gold: 0 });
-      if (goldOnly && spent === 0) { t.inventory.push(...added); out.profiles = true; }
-      else if (goldOnly && spent > 0 && st && st.gold >= spent) { t.inventory.push(...added); st.gold -= spent; out.profiles = true; out.stats.push(m.id); }
+      if (same(base.stats[m.id], mine.stats[m.id])) { t.inventory.push(...added); out.profiles = true; }
     }
     if (m.name !== b.name) { t.name = m.name; out.profiles = true; }
     if (m.country !== b.country) { t.country = m.country; out.profiles = true; }
