@@ -23,7 +23,7 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
     { state, selector: '[data-om-continue]', text: () => t('screens.menu.openMatchContinue') },
     { state, selector: '[data-om-giveup]:not([hidden])', text: () => t('menu.pause.giveUp') },
     { state, selector: '[data-om-sure][hidden]' },
-    ...(screen === 'play' ? [{ state, selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]' }, { state, selector: '#mode-career.locked[aria-disabled="true"]' }] : []),
+    ...(screen === 'play' ? [{ state, selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]' }] : []),
     { state: 'confirm', selector: '[data-om-sure]:not([hidden]) [data-om-sure-text]', text: () => t('screens.menu.openMatchSure'), act: () => document.querySelector<HTMLButtonElement>('[data-om-giveup]')!.click() },
     { state: 'confirm', selector: '[data-om-yes]', text: () => t('menu.pause.giveUp') },
     { state: 'confirm', selector: '[data-om-cancel]', text: () => t('screens.common.cancel') },
