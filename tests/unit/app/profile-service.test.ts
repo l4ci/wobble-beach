@@ -61,16 +61,16 @@ function hostFixture(signedIn = false) {
   const applyColors = vi.fn((reroll: boolean) => G.applyColors(app, reroll, hostRng));
   const persistence = createPersistence({ app, repo, deviceRepo: repo });
   const { reportSave, saveProfile, saveStatsOf } = persistence;
-  const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>(), settleQuestGiveUp = vi.fn();
+  const activateQuestProfile = vi.fn(), settleQuestMatch = vi.fn<(winner: 0 | 1, stats: MatchStats) => void>(), settleQuestGiveUp = vi.fn(), settleQuestDeparture = vi.fn();
   const claimQuest = vi.fn(async () => 0);
   const profileService = createProfileService({
     host: { app, repo, applyColors, twoHumans: () => G.twoHumans(app) },
     persistence: { reportSave, saveProfile, saveStatsOf },
-    quests: { activateQuestProfile, settleQuestMatch, settleQuestGiveUp, quests: { claim: claimQuest } },
+    quests: { activateQuestProfile, settleQuestMatch, settleQuestGiveUp, settleQuestDeparture, quests: { claim: claimQuest } },
     ui,
     economy: { ...economyPortOf({ S: app.session, persistence: { saveProfile, saveStatsOf }, claimQuest }), careerGoldOnServer: () => signedIn },
   });
-  return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, settleQuestGiveUp, profileService, ...profileService };
+  return { hostRng, app, S: app.session, tour: app.session.tour, repo, applyColors, ...persistence, activateQuestProfile, settleQuestMatch, settleQuestGiveUp, settleQuestDeparture, profileService, ...profileService };
 }
 let { app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
   profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, recordGiveUp, settleQuestGiveUp, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture();

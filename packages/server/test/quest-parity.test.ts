@@ -7,6 +7,7 @@ import type { Outcome } from '../src/match-store';
 import { accountHarness } from './account-saves-contract';
 import { ZONE, finishedOf, profileBody } from './quest-fixtures';
 import { createQuestService } from '../../../src/app/quest-service';
+import { questDepartureResult } from '../../../src/profile/settle';
 import { questInventory } from '../../../src/profile/quest-inventory';
 import { newProfileStats } from '../../../src/profile/model';
 import { decodeProfiles } from '../../../src/storage/profile-codec';
@@ -29,7 +30,9 @@ const boards = (s: QuestState | null | undefined) => s && { daily: s.daily, week
 
 type Step =
   | { kind: 'visit'; at: number }
-  | { kind: 'match'; at: number; settleAt: number; mode: MatchTicketMode; custom?: typeof CUSTOM_OFF; level?: number; won: boolean; ending?: 'afk'; giveUp?: GiveUpAt };
+  | { kind: 'match'; at: number; settleAt: number; mode: MatchTicketMode; custom?: typeof CUSTOM_OFF; level?: number; won: boolean; ending?: 'afk'; giveUp?: GiveUpAt; departure?: Departure };
+/** An online early end (#2694: a give-up, a leave or a lost connection all verify as `departure`): where it stops, and which seat stays and wins. This device is seat 0. */
+type Departure = { at: GiveUpAt; winner: 0 | 1 };
 /** Where a local give-up (#2410) stops the match: in the running set or in a set break. Before the first point nothing is given up. */
 type GiveUpAt = 'mid' | 'break';
 
@@ -42,6 +45,9 @@ const GIVE_UP_STATE: Record<GiveUpAt, Pick<VerifiedResult, 'score' | 'sets' | 's
 };
 const giveUpResult = (id: string, mode: MatchTicketMode, at: GiveUpAt): VerifiedResult => ({
   ticketId: id, mode, version: V, winner: 1, ...GIVE_UP_STATE[at], smashes: [4, 2], touches: [41, 37], ticks: 100, playSeconds: 120, checksum: 123, ending: 'giveup', giver: 0,
+});
+const departureResult = (id: string, d: Departure): VerifiedResult => ({
+  ticketId: id, mode: 'online', version: V, winner: d.winner, ...GIVE_UP_STATE[d.at], smashes: [4, 2], ticks: 100, playSeconds: 120, checksum: 123, ending: 'departure',   // no touches: a departure result carries none
 });
 const seatEnd = (): SeatEnd => {
   const lk = (n: number) => { const b = Buffer.alloc(16); b.writeUInt32LE(n >>> 0); return b; };
@@ -97,6 +103,13 @@ async function client(pid: string, inventory: string[], steps: Step[]): Promise<
       await claimAll();
       continue;
     }
+    if (s.departure) {
+      // The client's own quest result of an online early end (`questDepartureResult`), from the evidence its game read at the end.
+      const d = departureResult('x', s.departure);
+      await svc.settle(questDepartureResult({ winner: d.winner, evidence: { score: d.score, setScores: d.setScores } }, { smashes: d.smashes }));
+      await claimAll();
+      continue;
+    }
     const r = result('x', s.mode, s.won);
     await svc.settle({ endKind: 'normal', winner: r.winner, setScores: r.setScores, touches: r.touches!, smashes: r.smashes });
     await claimAll();
@@ -121,7 +134,7 @@ async function server(pid: string, inventory: string[], steps: Step[], zoneDoc: 
     if (s.kind === 'visit') { expect(await f.store.quests.visit(f.proof, f.device, pid, s.at)).toBe('ok'); await claimAll(s.at); continue; }
     const id = `t${n++}`, custom = s.custom ?? CUSTOM_OFF;
     await m.issue(f.proof, f.device, { id, profileId: pid, declared, mode: s.mode, rules: { mode: s.mode, custom, turbo: false, setsMode: 1, level: s.level ?? 1 }, seed: 5, initialFrame: 0, version: V, issuedAt: s.at, expiresAt: s.at + MATCH_TICKET_TTL_MS, ranked: false }, 20);
-    const outcome: Outcome = { ok: true, result: s.giveUp ? giveUpResult(id, s.mode, s.giveUp) : result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
+    const outcome: Outcome = { ok: true, result: s.giveUp ? giveUpResult(id, s.mode, s.giveUp) : s.departure ? departureResult(id, s.departure) : result(id, s.mode, s.won, s.ending), end: s.mode === 'online' ? seatEnd() : null };
     const commit = (proof: typeof f.proof, dev: string) => m.commit(proof, dev, id, { digest: Buffer.alloc(32, 1), now: s.settleAt, serverVersion: V, outcome, length: 100, endings: DEFAULT_ENDINGS });
     if (s.mode === 'online') {
       await m.join(opponent, device, id, { now: s.at, clock: () => s.at, version: V, serverVersion: V, profileId: null, declared });
@@ -176,6 +189,26 @@ describe('server quests: parity with the client over local give-ups (#2410)', ()
       counted += [...(quests.daily.quests), ...(quests.weekly.quests)].reduce((n, q) => n + q.progress, 0);
     }
     // Not vacuous: some profile holds a quest the give-ups moved.
+    expect(counted).toBeGreaterThan(0);
+  });
+});
+
+/** #2694: online early ends. The leaving seat (the other seat wins) and the staying seat both count the points, sets and smashes; touches count 0. */
+const DEPARTURES: Step[] = ([['mid', 1], ['break', 1], ['mid', 0], ['mid', 1], ['break', 0], ['mid', 0]] as const).map(([at, winner], n) =>
+  ({ kind: 'match', at: MONDAY + (10 + n) * H, settleAt: MONDAY + (10 + n) * H + 300_000, mode: 'online', level: 1, won: winner === 0, departure: { at, winner } }) as Step);
+
+describe('server quests: parity with the client over online early ends (#2694)', () => {
+  it('credits a give-up, a leave and a lost connection as the client does, for the leaving and the staying seat', async () => {
+    let counted = 0;
+    for (const pid of ['p-alpha', 'p-beta', 'p-gamma', 'p-delta', 'p-eps', 'p-zeta', 'p-eta', 'p-theta']) {
+      const c = await client(pid, [], DEPARTURES);
+      const quests = c.stats.quests as QuestState;
+      const s = await server(pid, [], DEPARTURES, quests);
+      expect(boards(s.state), pid).toEqual(boards(quests));
+      expect(s.receipts, pid).toEqual(c.paid);
+      expect(s.gold, pid).toBe(c.stats.gold);
+      counted += [...(quests.daily.quests), ...(quests.weekly.quests)].reduce((n, q) => n + q.progress, 0);
+    }
     expect(counted).toBeGreaterThan(0);
   });
 });

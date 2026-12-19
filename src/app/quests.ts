@@ -3,7 +3,9 @@ import type { QuestState } from '../config/quests';
 import type { MatchStats, Side } from '../sim/types';
 import { matchLiveness } from '../game/match-liveness';
 import type { Session } from '../game/state';
+import type { ScoredDeparture } from '../game/online-terminal';
 import type { SaveRepository, SaveResult } from '../storage/repository';
+import { questDepartureResult } from '../profile/settle';
 import { createQuestService } from './quest-service';
 import { questGiveUpResult, questInventory, questParticipants, questResult } from './quest-context';
 
@@ -125,6 +127,11 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
     settleQuestGiveUp(giver: Side | null, stats: MatchStats): void {
       if (initialized) {
         run(quests.settle(questGiveUpResult(S, giver, stats)));
+      }
+    },
+    settleQuestDeparture(departure: ScoredDeparture, stats: MatchStats): void {
+      if (initialized) {
+        run(quests.settle(questDepartureResult(departure, stats)));
       }
     },
     observeQuestMatch,
