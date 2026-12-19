@@ -89,7 +89,7 @@ test.describe('profile visibility help on touch', () => {
 test('registry selectors enumerate every live member', async ({ page }) => {
   const counts: Record<string, string> = {
     'registry-colors': '/src/data/colors.ts', 'registry-balls': '/src/data/balls.ts', 'registry-items': '/src/data/items.ts',
-    'registry-countries': '/src/data/countries.ts', 'registry-achievements': '/src/data/achievements.ts', 'registry-devices': '/src/profile/input-selection.ts',
+    'registry-career': '/src/data/career.ts', 'registry-sets': '/src/data/cosmetic-sets.ts', 'registry-countries': '/src/data/countries.ts', 'registry-achievements': '/src/data/achievements.ts', 'registry-devices': '/src/profile/input-selection.ts',
   };
   await openCase(page, 'registry-colors');
   // computed-producers + hair-tint:base + one state per live hair tint
@@ -100,6 +100,8 @@ test('registry selectors enumerate every live member', async ({ page }) => {
       const mod = await import(/* @vite-ignore */ path) as Record<string, unknown>;
       const pick: Record<string, () => number> = {
         'registry-colors': () => (mod.COLOR_NAMES as string[]).length, 'registry-balls': () => (mod.BALL_IDS as string[]).length,
+        'registry-career': () => (mod.CAREER_OPPONENTS as unknown[]).length,
+        'registry-sets': () => (mod.COSMETIC_SETS as unknown[]).length,
         'registry-items': () => (mod.ITEMS as unknown[]).length, 'registry-countries': () => (mod.COUNTRY_CODES as unknown[]).length,
         'registry-achievements': () => (mod.ACH as unknown[]).length, 'registry-devices': () => (mod.INPUT_ORDER as unknown[]).length,
       };
@@ -957,3 +959,47 @@ for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-u
     }
   });
 }
+
+test('asset galleries show the live artwork, filter variants and find sets by their contents', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCase(page, 'home-profile', { query: 'locale=en' });
+  const browse = page.locator('#browser > summary');
+  await browse.click();
+  await page.getByRole('link', { name: 'Assets', exact: true }).click();
+  await expect(page.locator('#case-id')).toHaveText('registry-items');
+  const frame = preview(page);
+  const search = frame.getByLabel('Search assets');
+  const category = frame.getByLabel('Asset category');
+  const grid = frame.locator('.asset-grid');
+  await expect(search).toBeVisible();
+  await expect(frame.locator('.asset-tints')).toBeInViewport();
+  await expect(frame.locator('#menubtn')).toBeHidden();
+  expect(await grid.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await search.fill('cap:rot');
+  await expect(grid.locator('figure:visible code')).toHaveText(['cap:rot']);
+  await category.selectOption({ label: 'Eyes' });
+  await expect(frame.locator('output')).toContainText('No matches');
+  await search.fill('');
+  await expect(grid.locator('[data-registry-member="roundeyes"]')).toBeVisible();
+  await expect(grid.locator('[data-registry-member="cap"]')).toBeHidden();
+  await category.selectOption('');
+  for (const id of ['registry-items', 'registry-sets', 'registry-career', 'registry-colors']) {
+    if (id !== 'registry-items') {
+      await browse.click();
+      await page.locator(`[data-case-id="${id}"]`).click();
+    }
+    await expect(page.locator('#preview-state')).toHaveText('Rendered');
+    const result = await grid.locator('canvas').evaluateAll(nodes => nodes.map(node => {
+      const canvas = node as HTMLCanvasElement;
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      return pixels.some((channel, i) => i % 4 === 3 && channel !== 0);
+    }));
+    expect(result.length).toBe(await grid.locator('figure').count());
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every(Boolean), id).toBe(true);
+    if (id === 'registry-sets') {
+      await search.fill('cap:rot');
+      await expect(grid.locator('figure:visible code')).toHaveText(['lifeguard']);
+    }
+  }
+});

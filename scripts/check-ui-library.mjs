@@ -17,6 +17,8 @@ try {
   const [{ discover }, { scanCandidates }, { evaluateCoverage, ledgerGaps, LEDGER_PATH }, { loadCaseCatalog }, { cases }] = await Promise.all(['discover.ts', 'scan.ts', 'reconcile.ts', 'case-declarations.ts', 'manifest.ts'].map(load));
   const { caseDecls, obligations } = await loadCaseCatalog();
   ({ gaps, counts } = evaluateCoverage({ candidates: discover(root, scanCandidates), obligations, cases: caseDecls }));
+  const { soundCoverageGaps } = await load('sound-catalog.ts');
+  gaps.push(...soundCoverageGaps());
   gaps.push(...ledgerGaps(cases, readFileSync(`${root}/${LEDGER_PATH}`, 'utf8')));
 } finally {
   await server.close();
