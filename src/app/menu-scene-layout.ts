@@ -40,11 +40,12 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   const observer = new ResizeObserver(() => {
     notify ??= window.setTimeout(() => {
       notify = undefined;
-      // A window resize was already settled in the resize handler (and the camera aimed): the camera moves again only for a layout that really differs.
-      const had = { home: homeStage, wardrobe };
+      const before = homeStage, shown = element('#m-step1');
       invalidate();
-      const same = (!had.home || JSON.stringify(had.home) === JSON.stringify(homeViewport())) && (!had.wardrobe || JSON.stringify(had.wardrobe) === JSON.stringify(wardrobeViewport()));
-      if (!(had.home || had.wardrobe) || !same) changed();
+      // On the shown home a window resize was already settled in the resize handler and the camera aimed: it moves again only for a layout that
+      // really differs (the read needs no probe there). Behind a card, the screen camera decides in `changed()`.
+      if (before && shown && !shown.hidden && JSON.stringify(before) === JSON.stringify(homeViewport())) return;
+      changed();
     }, 0);
   });
   const element = (selector: string) => {

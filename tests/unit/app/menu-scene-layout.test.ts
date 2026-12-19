@@ -169,14 +169,20 @@ describe('layout observer (#2584)', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the camera alone when the layout the resize handler settled did not move', () => {
-    const parts: Record<string, unknown> = { '#cardwrap': rectOf(() => ({ left: 400, top: 0, right: 800, bottom: 600 })), '.cardwrap > .ptitle': rectOf(() => ({ left: 0, top: 0, right: 0, bottom: 0 })) };
+  it('leaves the camera alone when the shown home keeps the layout the resize handler settled', () => {
+    const still = (top: number, bottom: number) => ({ getBoundingClientRect: () => ({ left: 0, top, right: 400, bottom }), getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} }, hidden: false });
+    let quickTop = 500;
+    const parts: Record<string, unknown> = { '#m-brand .menu-brand': still(10, 120), '#m-step1 .home-quick': { ...still(0, 0), getBoundingClientRect: () => ({ left: 0, top: quickTop, right: 400, bottom: quickTop + 48 }) }, '#menu': still(0, 600), '#m-step1': still(0, 600) };
     vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
     const changed = vi.fn();
     const layout = createMenuSceneLayout(() => canvas, changed);
-    layout.wardrobe();
+    layout.home();
     fire();
     vi.runAllTimers();
     expect(changed).not.toHaveBeenCalled();
+    quickTop = 450;
+    fire();
+    vi.runAllTimers();
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 });
