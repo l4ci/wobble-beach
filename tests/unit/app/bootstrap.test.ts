@@ -16,6 +16,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 import { startLoop } from '../../../src/game/loop';
 import { boot } from '../../../src/app/bootstrap';
+import { createSaveReporter } from '../../../src/app/persistence';
 import { labelMark } from '../../../src/render/participant-marks';
 import type { Wired } from '../../../src/app/wiring';
 
@@ -171,7 +172,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(saveStatsOf).not.toHaveBeenCalled();
     expect(saveSettings).not.toHaveBeenCalled();
   });
-  it('keeps a purchase made while an incoming collection loads and pays it from the incoming gold (#2660)', async () => {
+  it('keeps an item the server booked while an incoming collection loads; gold stays the incoming amount (#2660)', async () => {
     const w = wired(); await start(() => w);
     const { handler, image, release } = loadWindow();
     const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'ES', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
@@ -182,16 +183,60 @@ describe('boot error boundary (#13 AC-3)', () => {
     await repo.saveStats('me', { ...newProfileStats(), gold: 400, goldEarned: 1000, games: 3 });
     const hydrating = handler('incoming');
     await vi.waitFor(() => expect(image.src).not.toBe(''));
-    S.profile.inventory.push('color:Raureif'); S.stats.me.gold -= 150;   // what a local purchase writes
+    S.profile.inventory.push('color:Raureif');   // what the mirror of a server booking writes: no local gold moves
     release();
     expect(await hydrating).toBe(true);
     expect(S.profile?.inventory).toContain('color:Raureif');
     expect(S.profile?.name).toBe('Renamed');
-    expect(S.stats.me).toMatchObject({ gold: 250, games: 3 });
-    await vi.waitFor(() => expect(saveStatsOf).toHaveBeenCalledWith('me'));
+    expect(S.stats.me).toMatchObject({ gold: 400, games: 3 });
+    await vi.waitFor(() => expect(saveProfile).toHaveBeenCalledOnce());
+    expect(saveStatsOf).not.toHaveBeenCalled();
+  });
+  it('loses the carried edit at the next load when its save is still refused, after the save notice (#2660)', async () => {
+    // The acknowledgement was refused, so the fence stays closed: the save behind the load fails like any fenced save.
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'BE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain', 'color:Raureif'] };
+    await repo.saveProfiles([mine], 'me');
+    S.profiles = [{ ...mine }]; S.profile = S.profiles[0]!;
+    const notify = vi.fn(), report = createSaveReporter(() => 0, notify);
+    vi.mocked(saveProfile).mockImplementationOnce(() => report(Promise.resolve({ ok: false, reason: 'local' })));
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.profile.color = 'Raureif';
+    release();
+    expect(await hydrating).toBe(true);
+    expect(S.profile?.color).toBe('Raureif');
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    // The unsaved edit is part of the next window's start state, so it is no edit of that window: the stored save wins.
+    expect(await handler('incoming')).toBe(true);
+    expect(S.profile?.color).toBe('Blau');
+    await new Promise(resolve => setTimeout(resolve, 0));
     expect(saveProfile).toHaveBeenCalledOnce();
   });
-  it('leaves out a purchase the incoming gold cannot pay (#2660)', async () => {
+  it('carries and saves nothing when the load is given up (#2660)', async () => {
+    const w = wired(); await start(() => w);
+    const { handler, image, release } = loadWindow();
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'PL', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain', 'color:Raureif'] };
+    await repo.saveProfiles([mine], 'me');
+    S.profiles = [{ ...mine }]; S.profile = S.profiles[0]!;
+    const held = S.profiles, heldStats = S.stats;
+    const hydrating = handler('incoming');
+    await vi.waitFor(() => expect(image.src).not.toBe(''));
+    S.profile.color = 'Raureif';
+    accountCloud.view.epoch++;
+    release();
+    expect(await hydrating).toBe(false);
+    expect(S.profiles).toBe(held);
+    expect(S.stats).toBe(heldStats);
+    expect(S.profile?.color).toBe('Raureif');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(saveProfile).not.toHaveBeenCalled();
+    expect(saveStatsOf).not.toHaveBeenCalled();
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(replaceQuestCollection).not.toHaveBeenCalled();
+  });
+  it('leaves out a purchase paid from local gold, as before (#2660)', async () => {
     const w = wired(); await start(() => w);
     const { handler, image, release } = loadWindow();
     const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'PT', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };

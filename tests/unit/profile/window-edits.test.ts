@@ -49,17 +49,25 @@ describe('carryEdits (#2660)', () => {
     expect(me).toMatchObject({ color: 'Blau', skin: { id: 'bumps', parts: [] }, inventory: lean });
     expect(edits.profiles).toBe(false);
   });
-  it('keeps a purchase and takes its price from the incoming gold', () => {
+  it('leaves out a purchase paid from local gold and never touches the incoming gold', () => {
     const { edits, theirs, me } = merge(mine => { mine.profiles[0]!.inventory.push('sunglasses'); mine.stats.me!.gold -= 150; }, save([profile()], { me: stats({ gold: 400, games: 3 }) }));
-    expect(me.inventory).toContain('sunglasses');
-    expect(theirs.stats.me).toMatchObject({ gold: 250, games: 3 });
-    expect(edits).toEqual({ activeId: 'me', profiles: true, stats: ['me'] });
+    expect(me.inventory).not.toContain('sunglasses');
+    expect(theirs.stats.me).toEqual(stats({ gold: 400, games: 3 }));
+    expect(edits).toEqual({ activeId: 'me', profiles: false, stats: [] });
   });
-  it('lets the bought item be equipped in the same window', () => {
-    const { me } = merge(mine => { const p = mine.profiles[0]!; p.inventory.push('sunglasses'); mine.stats.me!.gold -= 150; p.skin = { id: 'bumps', parts: ['sunglasses'] }; }, save([profile()]));
+  it('leaves out two paid purchases when the incoming save already owns one of them', () => {
+    // Paying the full window price from the incoming gold would pay the owned item twice; nothing is carried instead.
+    const { edits, theirs, me } = merge(mine => { mine.profiles[0]!.inventory.push('sunglasses', 'lei'); mine.stats.me!.gold -= 150; },
+      save([profile({ inventory: [...profile().inventory, 'sunglasses'] })], { me: stats({ gold: 400 }) }));
+    expect(me.inventory).not.toContain('lei');
+    expect(theirs.stats.me!.gold).toBe(400);
+    expect(edits).toEqual({ activeId: 'me', profiles: false, stats: [] });
+  });
+  it('lets an item the server booked in the window be equipped in the same window', () => {
+    const { me } = merge(mine => { const p = mine.profiles[0]!; p.inventory.push('sunglasses'); p.skin = { id: 'bumps', parts: ['sunglasses'] }; }, save([profile()]));
     expect(me.skin).toEqual({ id: 'bumps', parts: ['sunglasses'] });
   });
-  it('leaves out a purchase the incoming gold cannot pay, and the look that wears it', () => {
+  it('leaves out a paid purchase the incoming gold cannot pay, and the look that wears it', () => {
     const { edits, theirs, me } = merge(mine => { const p = mine.profiles[0]!; p.inventory.push('sunglasses'); mine.stats.me!.gold -= 150; p.skin = { id: 'bumps', parts: ['sunglasses'] }; }, save([profile()], { me: stats({ gold: 100 }) }));
     expect(me.inventory).not.toContain('sunglasses');
     expect(me.skin).toEqual({ id: 'bumps', parts: [] });
@@ -77,8 +85,9 @@ describe('carryEdits (#2660)', () => {
     expect(theirs.stats.me!.gold).toBe(40);
     expect(edits).toEqual({ activeId: 'me', profiles: true, stats: [] });
   });
-  it('leaves out added items when the stats changed in more than gold spent', () => {
-    const { me, theirs } = merge(mine => { mine.profiles[0]!.inventory.push('sunglasses'); mine.stats.me!.gold += 50; mine.stats.me!.games += 1; }, save([profile()]));
+  it('leaves out added items when a gold gain and a spend in the window cancel out', () => {
+    // A gain raises `goldEarned` with the gold, so equal gold is still a changed stats document.
+    const { me, theirs } = merge(mine => { const st = mine.stats.me!; st.gold += 50; st.goldEarned = (st.goldEarned ?? 0) + 50; st.gold -= 50; mine.profiles[0]!.inventory.push('sunglasses'); }, save([profile()]));
     expect(me.inventory).not.toContain('sunglasses');
     expect(theirs.stats.me).toEqual(stats());
   });
