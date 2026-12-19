@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
-import { SCENARIOS, finishAnimations } from './scenarios';
+import { QUEST_READY_NOTICE, SCENARIOS, finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
 // Portrait phone, and phone landscape (#1578 AC-4): the low height must keep the footer buttons clear of the cards.
@@ -52,9 +52,11 @@ for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [
     const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));
     expect(clipped, 'reward blocks fit their columns').toBe(false);
     await page.screenshot({ path: info.outputPath('result-layout.png') });
-    // #2647: the notice of the scenario (first win, finished quest) has its own row under the score. It covers no score,
+    // #2647: the notice of the scenario (the finished quest) has its own row under the score. It covers no score,
     // stats line, reward card or button, and the buttons keep their place when it leaves.
     await expect(page.locator('#toast .toast-item'), 'the scenario shows one notice on the board').toHaveCount(1);
+    // Which notice: the finished quest in every engine, never the first-win notice that is due 600 ms later.
+    await expect(page.locator('#toast .toast-item .tt')).toHaveText([QUEST_READY_NOTICE]);
     const measureNotice = () => page.evaluate(() => {
       const rect = (el: Element) => el.getBoundingClientRect();
       const item = document.querySelector('#toast .toast-item'), toast = item && !document.getElementById('toast')!.hidden ? rect(item) : null;
