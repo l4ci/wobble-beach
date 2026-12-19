@@ -5,6 +5,7 @@ import type { Gimmick, GimmickType } from '../../config/gimmick-state';
 import { brushes, type Paint } from './brushes';
 import { ACTOR_TICKS_PER_SECOND, type ArenaActor, type ArenaActorId } from '../../config/arena-actors';
 import { discoveries, type Bottle } from './discoveries';
+import { fadeMask } from './fade';
 import { visitorPainter } from './visitors';
 
 interface Spot {
@@ -26,6 +27,8 @@ interface Layers {
   sky?: HTMLCanvasElement;
   water?: HTMLCanvasElement;
   basin?: HTMLCanvasElement;
+  /** Middle scenery of arenas without water (skyline, stands, ridges): behind the gimmicks like the sky, unlike the beach and foreground. */
+  mid?: HTMLCanvasElement;
   clouds: number[][];
   lamps: [number, number, number, number, boolean][];
   panes: (Spot & { id: string; w: number; h: number })[];
@@ -748,6 +751,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       rect(x, 385, 75, 60, near, 4);
       for (let i = 0; i < 6; i++) rect(x + 6, 391 + i * 7, 62, 3, '#695784');
     }
+    cachePass('mid');
     floorArt('sand');
     groundShadow();
   }
@@ -843,6 +847,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.fillText('WOBBLE BEACH', x + 74, 458);
     }
     rect(0, 439, 1000, 26, '#24214c45');
+    cachePass('mid');
     floorArt('sand');
     rect(0, 465, 1000, 135, grad(465, 600, '#ffdf7940', '#ffe49c55'));
     for (const x of [260, 740]) oval(x, 483, 220, 18, '#fff7c337');
@@ -1243,6 +1248,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     ])
       pine(x, 461, h, tone('#1f5174', '#563a6e', '#142853'), true);
     path('M-5 399 Q133 452 351 438 T732 435 Q922 443 1010 399 V469 H-5Z', tone('#edfaff', '#fff2ef', '#bfd0f1'));
+    cachePass('mid');
     floorArt('snow');
     groundShadow();
     for (const x of [8, 988]) pine(x, 531, 148, '#28416c', true);
@@ -1606,6 +1612,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         r = range(3, 20);
       oval(x, range(443, 464), r, r * 0.28, '#36306655');
     }
+    cachePass('mid');
     floorArt('moon');
     for (const x of [25, 75, 951, 988]) {
       const y = range(514, 594);
@@ -1697,6 +1704,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       line(ink, 3, 0, -180, 0, -192);
       dot(0, -193, 3, ink);
     });
+    cachePass('mid');
     floorArt('sand');
     shoreline();
     groundShadow();
@@ -2178,7 +2186,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     }
   }
 
-  function cachePass(name: 'sky' | 'basin' | 'water') {
+  function cachePass(name: 'sky' | 'basin' | 'water' | 'mid') {
     if (!collecting) return;
     const c = surface(ctx.canvas.width);
     c.getContext('2d')!.drawImage(ctx.canvas, 0, 0);
@@ -2274,6 +2282,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       ctx.drawImage(layers.water, 0, 0, 1000, 600);
       if (fx.sea) wavelets(t);
     }
+    if (layers.mid) ctx.drawImage(layers.mid, 0, 0, 1000, 600);
   }
   /** The beach and the foreground, painted over the gimmicks of the sky and the sea. */
   function drawFront(t: number, front: HTMLCanvasElement) {
@@ -2582,14 +2591,6 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   // fading inward: whatever the art ends in (a cloud, a palm top, a mountain) melts into the extension instead of being cut.
   const BLEND = 64,
     unit = width / 1000;
-  const mask = (c: CanvasRenderingContext2D, stops: [number, number][]) => {
-    const g = c.createLinearGradient(0, 0, 0, c.canvas.height);
-    for (const [at, a] of stops) g.addColorStop(at, `rgba(0,0,0,${a})`);
-    c.globalCompositeOperation = 'destination-in';
-    c.fillStyle = g;
-    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    c.globalCompositeOperation = 'source-over';
-  };
   /** Paints into a canvas that holds `height` art units, with the art's units scaled to its pixels. */
   function extension(height: number, paintIn: (c: CanvasRenderingContext2D) => void) {
     const c = document.createElement('canvas');
@@ -2617,7 +2618,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
         g.fill();
       }
     const a = EXTEND_TOP / skyHeight;
-    mask(g.canvas.getContext('2d')!, [[0, 0], [a * 0.3, 0.32], [a * 0.65, 0.82], [a, 1], [a + (1 - a) * 0.4, 0.62], [a + (1 - a) * 0.75, 0.2], [1, 0]]);
+    fadeMask(g, [[0, 0], [a * 0.3, 0.32], [a * 0.65, 0.82], [a, 1], [a + (1 - a) * 0.4, 0.62], [a + (1 - a) * 0.75, 0.2], [1, 0]]);
   });
   const groundHeight = BLEND + EXTEND_BOTTOM;
   const groundBelow = extension(groundHeight, (g) => {
@@ -2654,7 +2655,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
     g.fillStyle = shade;
     g.fillRect(0, BLEND, 1000, EXTEND_BOTTOM);
     const b = BLEND / groundHeight;
-    mask(g, [[0, 0], [b * 0.35, 0.2], [b * 0.7, 0.62], [b, 1], [b + (1 - b) * 0.35, 0.86], [b + (1 - b) * 0.75, 0.3], [1, 0]]);
+    fadeMask(g, [[0, 0], [b * 0.35, 0.2], [b * 0.7, 0.62], [b, 1], [b + (1 - b) * 0.35, 0.86], [b + (1 - b) * 0.75, 0.3], [1, 0]]);
   });
   return {
     shadow: sunlight(),
@@ -2676,24 +2677,30 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       return activateSpot(hit, x, y);
     },
     /** Sky, clouds and water. The sea and sky gimmicks go over this and under `paintFront`. */
-    paintBack(seconds: number, reduced: boolean) {
+    paintBack(seconds: number, reduced: boolean, y0: number) {
       still = reduced;
       agePulses(Math.max(0, seconds - clock));
       clock = seconds;
+      // The sky above the art belongs to the back: satellites and meteors enter in it, under whatever comes in front.
+      if (y0 < 0) {
+        const rows = Math.round((EXTEND_TOP * skyAbove.height) / skyHeight);
+        ctx.drawImage(skyAbove, 0, 0, skyAbove.width, rows, 0, -EXTEND_TOP, 1000, EXTEND_TOP);
+        if (fx.clouds && key !== 'moon') {
+          for (let j = 1; j * 90 < Math.min(-y0, EXTEND_TOP); j++)
+            alpha(0.24 * (1 - (j * 90) / EXTEND_TOP), () => cloud(((j * 331 + (still ? 0 : clock * 5 * CLOUD_SPEED)) % 1320) - 160, -j * 90, 1.4, 1.45));
+        }
+      }
       drawBack(reduced ? 0 : clock);
     },
     /** The beach and foreground, then the actors that cross the scene and the taps. */
     paintFront(y0: number, y1: number, actors: readonly ArenaActor[]) {
       const t = still ? 0 : clock;
       drawFront(t, front);
-      // Portrait and zoomed-out views show more sky above the scene and more ground below, fading out into the page.
-      // They go over the foreground so that nothing in the art ends in a cut at the top or the bottom.
+      // The extra ground below, and the blend over the art's top edge, go over the foreground so that nothing in the art ends in a
+      // cut at the top or the bottom. The sky above the art was painted with the back.
       if (y0 < 0) {
-        ctx.drawImage(skyAbove, 0, -EXTEND_TOP, 1000, skyHeight);
-        if (fx.clouds && key !== 'moon') {
-          for (let j = 1; j * 90 < Math.min(-y0, EXTEND_TOP); j++)
-            alpha(0.24 * (1 - (j * 90) / EXTEND_TOP), () => cloud(((j * 331 + (still ? 0 : clock * 5 * CLOUD_SPEED)) % 1320) - 160, -j * 90, 1.4, 1.45));
-        }
+        const rows = Math.round((EXTEND_TOP * skyAbove.height) / skyHeight);
+        ctx.drawImage(skyAbove, 0, rows, skyAbove.width, skyAbove.height - rows, 0, 0, 1000, BLEND);
       }
       if (y1 > 600) ctx.drawImage(groundBelow, 0, 600 - BLEND, 1000, groundHeight);
       if (fx.gimmicks && !still) {

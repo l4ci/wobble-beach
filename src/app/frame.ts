@@ -1,4 +1,4 @@
-import { arenaArt } from './arena-load';
+import { arenaArt, homeArenaHeld, releaseHomeArena } from './arena-load';
 import { arenaOf, fixedDaytime } from '../config/arenas';
 import { createImpactMotion } from '../fx/impact-motion';
 import { effectiveBotLevel } from '../game/weekly-event';
@@ -27,7 +27,7 @@ import { updateParticles } from '../fx/particles';
 import { updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
 import { updateGimmicks } from '../fx/gimmicks';
-import { resetScenery, sceneryFrom } from '../fx/scenery-plan';
+import { restartScenery, sceneryFrom } from '../fx/scenery-plan';
 import { view, applyCamera, hudView, setCourtZoom, type CameraView } from '../render/view';
 import { newMatchState } from '../sim/match';
 import { BALL_STYLES } from '../render/ball-styles';
@@ -194,7 +194,7 @@ export function createFrame(d: FrameDeps) {
       rng, onEvents: botReactions ? events => botReactions.observe(events, match) : undefined, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: impactSinks, openMatch: d.openMatch,
       updateDecor(tickFrame) {
         const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
-        if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
+        if (fxState.scenery.seed !== scenerySeed) restartScenery(fxState, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(clouds, fxRng, view);
         updateGimmicks(fxState, fxRng, { arena: S.arena, fx: shownFlags(), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
@@ -241,10 +241,13 @@ export function createFrame(d: FrameDeps) {
     const art = arenaArt();
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
       scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
-    } else if (scene.lobby && art) {
-      // The home screen shows the beach in the menu's own time of day, until the art has loaded the old scene stands in.
+    } else if (scene.lobby && art && !homeArenaHeld()) {
+      // The home screen shows the beach in the menu's own time of day. Art that came late is held back while home is on screen.
       scene.arena = { draw: art.drawArena, id: 'beach', owner: fxState, identity: 'home', reduced: d.reducedMotion?.() ?? false };
-    } else art?.forgetArena(fxState);
+    } else {
+      if (!scene.lobby) releaseHomeArena();   // another scene is up: the late art may take the home next time
+      art?.forgetArena(fxState);
+    }
     if (hud) requestParticipantMarks(hud.hudLabels(scene.names, scene.levels, scene.countries, scene.rules, scene.showLevel, scene.replay).map(label => label.mark));
     if (scene.reactions) for (const bubble of scene.reactions) if (bubble) requestReactionBubbles([bubble.id]);
     return scene;

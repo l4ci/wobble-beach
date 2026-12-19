@@ -25,7 +25,8 @@ test('actor catalog paints each actor into its arena', async ({ page }) => {
 
 test('edge catalog fades the scene into the page without a line at the art edge', async ({ page }) => {
   await openVerifiedFrame(page, 'canvas-arena-edges', ARENAS[0]!, 'noon');
-  const sheets = page.locator('canvas[data-arena-edge][data-drawn]');
+  const sheets = page.locator('canvas[data-arena-edge][data-drawn]:not([data-arena-edge="beach-wide"])');
+  await expect(page.locator('canvas[data-arena-edge][data-drawn]')).toHaveCount(ARENAS.length + 1);
   await expect(sheets).toHaveCount(ARENAS.length);
   const faults = await sheets.evaluateAll((nodes) => nodes.flatMap((node) => {
     const canvas = node as HTMLCanvasElement, c = canvas.getContext('2d')!;
@@ -44,6 +45,27 @@ test('edge catalog fades the scene into the page without a line at the art edge'
     return out;
   }));
   expect(faults).toEqual([]);
+});
+
+test('edge catalog fades wide art smoothly at the bottom and the top', async ({ page }) => {
+  await openVerifiedFrame(page, 'canvas-arena-edges', 'beach-wide', 'noon');
+  const worst = await page.locator('canvas[data-arena-edge="beach-wide"][data-drawn]').evaluate((node) => {
+    const canvas = node as HTMLCanvasElement, c = canvas.getContext('2d')!;
+    const alphaAt = (x: number, y: number) => c.getImageData(x, y, 1, 1).data[3]!;
+    // Scale 0.65, canvas 1300 x 780: the art lies between the rows given by the view: y0 = (600 - 780 / 0.65) / 2.
+    const y0 = (600 - 780 / 0.65) / 2, artTop = Math.round(-y0 * 0.65), artBottom = Math.round((600 - y0) * 0.65);
+    let step = 0, last = 255, rise = 0;
+    for (const x of [200, 650, 1100]) {
+      last = 255;
+      for (let y = artBottom + 2; y < canvas.height; y++) { const a = alphaAt(x, y); step = Math.max(step, Math.abs(a - last)); rise = Math.max(rise, a - last); last = a; }
+      last = 0;
+      for (let y = 0; y < artTop - 2; y++) { const a = alphaAt(x, y); step = Math.max(step, Math.abs(a - last)); rise = Math.max(rise, last - a); last = a; }
+    }
+    return { step, rise, bottomEdge: alphaAt(650, canvas.height - 1), topEdge: alphaAt(650, 0) };
+  });
+  expect(worst.bottomEdge).toBe(0);
+  expect(worst.topEdge).toBe(0);
+  expect(worst.step, 'no step in the fade (clouds in the sky may add a few)').toBeLessThan(30);
 });
 
 test('visitor catalog covers the full production spawn table', async ({ page }) => {

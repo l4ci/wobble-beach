@@ -60,7 +60,7 @@ function makeStage(ctx: CanvasRenderingContext2D, scene: ArenaScene, env: Backgr
       ctx.scale(scale, 1);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      art.paintBack(frame / 60, reduced);
+      art.paintBack(frame / 60, reduced, view.y0);
       ctx.restore();
       // The sky and sea gimmicks are painted behind the beach and the foreground.
       this.layer(env, false);

@@ -100,3 +100,32 @@ describe('arena actors take their turns from the scenery plan', () => {
     }
   });
 });
+
+describe('actors and match boundaries', () => {
+  it('drops a running actor when the scenery restarts for a rematch', async () => {
+    const { restartScenery } = await import('../../../src/fx/scenery-plan');
+    const st = createFxState();
+    st.actors.push({ id: 'train', t: 100 });
+    restartScenery(st, 777);
+    expect(st.actors).toEqual([]);
+    expect(st.scenery.seed).toBe(777);
+    expect(st.scenery.tick).toBe(0);
+  });
+
+  it('ends an actor that does not belong to the arena, and one without an arena', () => {
+    const rng = seededRng(1);
+    const a = createFxState(), b = createFxState();
+    resetScenery(a.scenery, 1); resetScenery(b.scenery, 1);
+    a.actors.push({ id: 'train', t: 1 });
+    b.actors.push({ id: 'rover', t: 1 });
+    updateGimmicks(a, rng, env('moon'));   // the train has no length in the moon arena
+    updateGimmicks(b, rng, env(undefined));
+    expect(a.actors).toEqual([]);
+    expect(b.actors).toEqual([]);
+    const c = createFxState();
+    resetScenery(c.scenery, 1);
+    c.actors.push({ id: 'rover', t: 1 });
+    updateGimmicks(c, rng, env('moon'));
+    expect(c.actors).toEqual([{ id: 'rover', t: 2 }]);
+  });
+});

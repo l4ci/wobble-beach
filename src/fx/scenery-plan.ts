@@ -2,7 +2,7 @@ import type { SeasonId } from '../data/seasons';
 import { seededRng } from '../sim/rng';
 import { NIGHT_SWAP, SEASON_SWAP, SPAWN_POOL } from './gimmicks/table';
 import type { GimmickType } from './gimmicks/types';
-import type { SceneryDraw, ScenerySource } from '../config/fx-state';
+import type { FxState, SceneryDraw, ScenerySource } from '../config/fx-state';
 export type { SceneryDraw, ScenerySource } from '../config/fx-state';
 
 /**
@@ -53,6 +53,8 @@ export function* sceneryPlan(seed: number, env: SceneryEnv): Generator<SceneryEn
 
 /** Restarts the plan from `seed` (a new online match, or the boot seed of a local session). */
 export function resetScenery(src: ScenerySource, seed: number): void { src.seed = seed; src.tick = 0; src.next = null; src.draws = null; }
+/** A new match or rematch: the plan restarts and no actor of the last match keeps running into it. */
+export function restartScenery(st: FxState, seed: number): void { resetScenery(st.scenery, seed); st.actors.length = 0; }
 /** The next draw not yet consumed. */
 export function peekScenery(src: ScenerySource): SceneryDraw {
   src.draws ??= sceneryDraws(src.seed);

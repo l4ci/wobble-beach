@@ -223,7 +223,7 @@ const canvasArenaEdges: LibraryCase = {
   description: 'Each arena on a tall screen, on the dark page behind the canvas. The sky above and the ground below extend past the art and fade into the page, with no straight line where the art ends.',
   sources: [{ file: 'src/render/arenas/index.ts', symbol: 'drawArena' }],
   owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers on a portrait view, drawn over the page colour.',
-  expectations: ARENAS.map(state=>({state,selector:`canvas[data-arena-edge="${state}"][data-drawn="true"]`})),
+  expectations: [...ARENAS,'beach-wide'].map(state=>({state,selector:`canvas[data-arena-edge="${state}"][data-drawn="true"]`})),
   async mount(){
     const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
     const grid=sheet('Arena edges'),owner=createFxState();
@@ -235,6 +235,13 @@ const canvasArenaEdges: LibraryCase = {
       drawArena(paint,{id,owner,identity:0,reduced:false},{view:{s,ox:0,oy:-y0*s,x0:0,x1:180/s,y0,y1:y0+vh,dpr:1},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
       drawn(canvas);
     }
+    // Art on a canvas over 1250 px wide is built at 1500 and painted through a scale: its edges must fade the same way.
+    const {canvas,paint}=figure(grid,'arenaEdge','beach-wide',1300,780);
+    canvas.style.background='#0b1a2a';canvas.style.width='650px';canvas.style.height='390px';
+    const s=.65,vh=780/s,y0=(600-vh)/2;
+    paint.setTransform(s,0,0,s,325,-y0*s);
+    drawArena(paint,{id:'beach',owner,identity:1,reduced:false},{view:{s,ox:325,oy:-y0*s,x0:-500,x1:1500,y0,y1:y0+vh,dpr:1},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+    drawn(canvas);
     forgetArena(owner);
   },
 };

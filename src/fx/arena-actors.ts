@@ -25,5 +25,8 @@ export function startActor(st: FxState, arena: Arena | undefined, entry: Pick<Sc
 /** Ages the running turns and drops the finished ones (and the ones of another arena). */
 export function ageActors(st: FxState, arena: Arena | undefined): void {
   for (const a of st.actors) a.t++;
-  retain(st.actors, a => !!arena && a.t < actorSeconds(arena, a.id)! * ACTOR_TICKS_PER_SECOND);
+  retain(st.actors, a => {
+    const seconds = arena === undefined ? undefined : actorSeconds(arena, a.id);
+    return seconds !== undefined && a.t < seconds * ACTOR_TICKS_PER_SECOND;   // an actor of another arena has no length and ends
+  });
 }
