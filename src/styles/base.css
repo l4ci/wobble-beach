@@ -27,8 +27,8 @@
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere).
      --panel-floor raises that room while the search pill shows (online.css, #1719). */
-  /* Settings clears the logo block above k = 1: app/menu-scene-layout.ts publishes where it ends (#2584). */
-  #menu:has(#m-settings:not([hidden])){--panel-floor:var(--brand-clear,0px)}
+  /* Settings and the player card clear the logo block above k = 1 (the Purist badge hangs under the tagline): app/menu-scene-layout.ts publishes where it ends (#2584). */
+  #menu:has(:is(#m-settings,#m-profile):not([hidden])){--panel-floor:var(--brand-clear,0px)}
   #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:calc(36px + env(safe-area-inset-top));padding:max(var(--panel-top),var(--panel-floor,0px)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));animation:dim-in var(--motion-panel) ease}
   /* While any shared app control (menu button or settings gear, 32px at 12px) is on screen the close X must clear them, else the controls cover it. */
   body:not(.settings-online-pause):has(#app-controls :is(#menubtn:not(.hidden),#settings-button:not([hidden]))) #menu:has(.cv:not([hidden])){--panel-top:calc(72px + env(safe-area-inset-top))}

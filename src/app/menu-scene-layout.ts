@@ -101,6 +101,12 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   }
   return {
     invalidate,
+    /**
+     * Re-reads the home layout now and publishes `--home-k` and `--brand-clear` for the new window. The resize handler calls it, outside any observer:
+     * left to the ResizeObserver below, the same writes resize the observed boxes inside the callback, which WebKit reports as an uncaught
+     * "ResizeObserver loop" error when the window shrinks with a card open (#2584).
+     */
+    settle(): void { invalidate(); homeViewport(); },
     home: homeViewport,
     wardrobe(): WardrobeViewport {
       const m = metrics();

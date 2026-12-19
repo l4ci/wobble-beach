@@ -135,7 +135,8 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
     expectPx(s.bar.target, 32, s.bar.z, 'swatch target');   // measured at 1280x800: 38.390625 for 38.4; at 1024x768 37.375 for 37.38
     expect(s.colors.overflow).toBe(false);
     expect(s.items.fits).toBe(true);
-    expect(s.items.resolution).toBeGreaterThanOrEqual(s.items.thumb);
+    // The backing store is rounded to whole pixels, the shown size is fractional above factor 1: measured 121 for 121.47 at 1280x800 (0.47 px).
+    expect(s.items.resolution).toBeGreaterThanOrEqual(s.items.thumb - 0.5);
     if (Math.min(s.width, s.height) < 600) {
       expect(s.items.thumb).toBe(64);
       expect(s.items.dot).toBe(9);
