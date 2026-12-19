@@ -10,7 +10,7 @@ import type { StoredTicket } from '../src/match-store';
 // Achievement progress on the server (#1481, option A): the server pays only the tiers its own counters reach, a frozen
 // pre-cutover baseline plus the counters of verified tickets settled since. The uploaded statistics never pay.
 
-const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
+const custom = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 };
 interface Play { mode?: MatchTicketMode; level?: number; turbo?: boolean; setsMode?: 1 | 3 | 5; custom?: typeof custom; side?: 0 | 1; issuedAt?: number }
 const ticketOf = (id: string, p: Play = {}): StoredTicket => {
   const mode = p.mode ?? 'bot', issuedAt = p.issuedAt ?? 100;
@@ -42,6 +42,7 @@ const tier = (r: ProgressRow, id: string, purchased: string[] = []) => reachedTi
 describe('1481 achievement progress: what the server counts', () => {
   // One case per countable achievement: the tickets that reach its first tier, and the same play one short of it.
   const cases: [string, (p: AchievementProgress | null) => AchievementProgress | null, (p: AchievementProgress | null) => AchievementProgress | null][] = [
+    ['arenas', () => [0, 1, 2].reduce<AchievementProgress | null>((p, arena) => count(1, () => won(), { custom: { ...custom, on: true, arena } }, p), null), () => count(3, () => won())],
     ['games', () => count(10, () => lost()), () => count(9, () => lost())],
     ['wins', () => count(1, () => won()), () => count(1, () => lost())],
     ['points', () => count(7, () => won()), () => count(6, () => won())], // 15 points a win: 105 and 90
@@ -58,6 +59,26 @@ describe('1481 achievement progress: what the server counts', () => {
     ['zero', () => count(1, () => lost({ score: [0, 15], setScores: [[0, 15]] })), () => count(1, () => lost())],
     ['time', () => count(2, () => won({ playSeconds: 1800 })), () => count(2, () => won({ playSeconds: 1799 }))],
   ];
+  it('counts seeded standard arenas and the career opponent’s home arena once each', () => {
+    let progress: AchievementProgress | null = null;
+    for (const seed of [1, 10, 5]) {
+      progress = advanceProgress(progress, { ...ticketOf(String(seed)), seed }, 0, won(), null, false);
+    }
+    expect(tier(row(progress), 'arenas')).toBe(0);
+    const career = { ...ticketOf('ragnar'), career: { id: 'ragnar', next: true } };
+    progress = advanceProgress(progress, career, 0, won(), null, false);
+    expect(tier(row(progress), 'arenas')).toBe(1);
+    expect(progress?.counters.secret).toMatchObject({ arena_city: 1, arena_canyon: 1, arena_snow: 1 });
+  });
+  it('joins distinct arenas across baseline and verified tickets, skipping repeats and early endings', () => {
+    const base = baseline({ secret: { arena_beach: 1, arena_city: 1 } });
+    const city = count(1, () => won(), { custom: { ...custom, on: true, arena: 1 } });
+    expect(tier(row(city, base), 'arenas')).toBe(0);
+    const moon = { custom: { ...custom, on: true, arena: 7 } };
+    expect(tier(row(count(1, () => won({ ending: 'giveup', giver: 0 }), moon, city), base), 'arenas')).toBe(0);
+    expect(tier(row(count(1, () => won(), moon, city), base), 'arenas')).toBe(1);
+  });
+
   it('names every countable achievement once, and no others', () => {
     expect(cases.map(c => c[0]).sort()).toEqual(Object.keys(COUNTED).sort());
   });

@@ -82,14 +82,14 @@ describe('challenge presence protocol', () => {
       const send = { t: 'challenge-send', publicId: offer.publicId, rules };
       expect(parsePresenceClientMsg(JSON.stringify(send))).toEqual(send);
       expect(parsePresenceServerMsg(JSON.stringify(offer))).toEqual(offer);
-      expect(Buffer.byteLength(JSON.stringify(send))).toBe(88);
-      expect(Buffer.byteLength(JSON.stringify(offer))).toBe(220);
+      expect(Buffer.byteLength(JSON.stringify(send))).toBe(rules[0] === '2' ? 90 : 88);
+      expect(Buffer.byteLength(JSON.stringify(offer))).toBe(rules[0] === '2' ? 222 : 220);
       expect(Buffer.byteLength(JSON.stringify(offer))).toBeLessThanOrEqual(PRESENCE_MAX_BYTES);
     }
     const rules = encodeChallengeRules(selections.at(-1))!;
     const offer = { t: 'challenge-offer', id: 'i'.repeat(64), publicId: 'p'.repeat(22), expiresAt: Number.MAX_SAFE_INTEGER, serverTime: Number.MAX_SAFE_INTEGER, rules };
     const send = { t: 'challenge-send', publicId: offer.publicId, rules };
-    for (const bad of ['', 'custom', rules + '0', '2' + rules.slice(1), '1' + 'z'.repeat(18), {}, null, 1, 'é'.repeat(19)]) {
+    for (const bad of ['', 'custom', rules + '0', '3' + rules.slice(1), '1' + 'z'.repeat(18), {}, null, 1, 'é'.repeat(19)]) {
       expect(parsePresenceClientMsg(JSON.stringify({ ...send, rules: bad }))).toBeNull();
       expect(parsePresenceServerMsg(JSON.stringify({ ...offer, rules: bad }))).toBeNull();
     }

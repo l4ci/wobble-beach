@@ -19,7 +19,7 @@ async function pick(page: Page, host: string, label: string): Promise<void> {
   await page.locator(`${host} [role=option]`, { hasText: label }).click();
 }
 
-test('change rules opens the popup with the fifteen rules; a change shows at once in the pill line', async ({ page }) => {
+test('change rules opens the popup with the seventeen rules; a change shows at once in the pill line', async ({ page }) => {
   await open(page);
   const edit = page.getByRole('button', { name: 'Regeln ändern' });
   await expect(edit, 'expected the change-rules button on the pill line').toBeVisible();
@@ -27,9 +27,9 @@ test('change rules opens the popup with the fifteen rules; a change shows at onc
   const dialog = page.getByRole('dialog', { name: 'Regeln' });
   await expect(dialog, "expected dialog 'Regeln' to be visible").toBeVisible();
   await expect(edit).toHaveAttribute('aria-expanded', 'true');
-  // The same fifteen controls as the solo setup: speed, sets, points, lead, gravity, ball, touches, net height, bounce, wobble size, golden point, time limit, catch-up, speed-up rally, jump power.
-  await expect(dialog.locator('.row.cu')).toHaveCount(15);
-  await expect(dialog.locator('[role=combobox]')).toHaveCount(11);
+  // The same seventeen controls as the solo setup: speed, sets, points, lead, gravity, ball, touches, net height, bounce, wobble size, golden point, time limit, catch-up, speed-up rally, jump power, arena and time of day.
+  await expect(dialog.locator('.row.cu')).toHaveCount(17);
+  await expect(dialog.locator('[role=combobox]')).toHaveCount(13);
   await expect(dialog.locator('#tcu-deuce .chip')).toHaveCount(2);
   await expect(dialog.locator('#tcu-points [role=combobox]')).toContainText('bis 21');
   await pick(page, '#tcu-points', 'bis 10');
@@ -214,3 +214,15 @@ const STATES: readonly (readonly [string, readonly string[]])[] = [
 for (const [id, states] of STATES) for (const state of states) {
   test(`catalog state ${id} · ${state} verifies`, async ({ page }) => { await openVerifiedFrame(page, id, state); });
 }
+
+test('arena and time of day appear in the shared rule editor and tournament summary', async ({ page }) => {
+  await open(page, 'en', [390, 844]);
+  await page.locator('#t-rules-edit').click();
+  await page.locator('#tab-tcu-environment').click();
+  await expect(page.locator('#tcu-arena [role=option]')).toHaveCount(10);
+  await expect(page.locator('#tcu-daytime [role=option]')).toHaveCount(7);
+  await pick(page, '#tcu-arena', 'Snow Mountain');
+  await pick(page, '#tcu-daytime', 'Dusk');
+  await expect(page.locator('#t-pills')).toContainText('Snow Mountain');
+  await expect(page.locator('#t-pills')).toContainText('Dusk');
+});

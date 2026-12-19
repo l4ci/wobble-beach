@@ -8,6 +8,10 @@ import { collectPageErrors } from '../support/page-errors';
 // `/career` leads to the play screen, the start port refuses).
 
 const entry = (page: Page) => page.locator('#m-sub #mode-career[data-mode="career"]');
+const court = (page: Page) => page.evaluate(() => {
+  const { arena, daytime } = window.__wbDebug!.session();
+  return [arena, daytime];
+});
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match.phase);
 
 async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> {
@@ -47,6 +51,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
   expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.session().matchVariant))).toBe('sunny');
+  expect(await court(page)).toEqual(['beach', 'noon']);
   await winMatch(page);
   await expect(page.locator('#gameover .award .careergold')).toHaveText('First win over Sunny: +40 gold');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').careerStep)).toBe(1);
@@ -64,6 +69,7 @@ test('after a career match the home quick-play row offers Career; it opens the c
   const errors = collectPageErrors(page);
   await boot(page, false, '#/career');
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]').click({ timeout: BOOT_TIMEOUT_MS });
+  expect(await court(page)).toEqual(['beach', 'noon']);
   await winMatch(page);
   const counts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!) as { playCounts: Record<string, number>; lastPlayedMode: string });
   await expect.poll(async () => (await counts()).playCounts.career).toBe(1);
@@ -92,6 +98,7 @@ test('after a career match the home quick-play row offers Career; it opens the c
   await next.locator('button[data-career="remy"]').click();
   await expect(page).toHaveURL(/#\/match\/bot$/);
   expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.session().matchVariant))).toBe('remy');
+  expect(await court(page)).toEqual(['city', 'afternoon']);
   expect(errors).toEqual([]);
 });
 

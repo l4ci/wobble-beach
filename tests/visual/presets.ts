@@ -38,7 +38,7 @@ const FX_OFF = { gimmicks: false, clouds: false, sun: false, sea: false, shadows
 const FX_SCENERY = { ...FX_OFF, clouds: true, sun: true, sea: true, shadows: true };
 const FX_GIMMICKS = { ...FX_SCENERY, gimmicks: true };
 
-function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, purist = false, fx = FX_OFF): string {
+function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, purist = false, fx = FX_OFF, beach = false): string {
   return JSON.stringify({
     level: 1,
     setsMode: 1,
@@ -59,7 +59,7 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
     tourFormat: 'single',
     ballChoice,
     coopProf: ['__active', null],
-    custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 },
+    custom: { on: beach, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1 },
   });
 }
 
@@ -153,9 +153,9 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
   twoPlayersCustom: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('"custom":{"on":false,"speed":1,"sets":1,"points":15,"deuce":true,"gravity":1,"ball":1,"touches":3,"net":1,"bounce":1,"blob":1}', '"custom":{"on":true,"speed":1.5,"sets":3,"points":21,"deuce":false,"gravity":0.7,"ball":1.6,"touches":99,"net":1,"bounce":1,"blob":1}') },
   /** Guest names that wrap to two lines in the HUD (#152). */
   twoLongNames: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('["Volker","Gast"]', '["Maximilian Mustermann","Alexandra Beispiel"]') },
-  /** Like twoPlayers, but with sky, sea, clouds, sun and shadows (daytime scenarios, #166). */
-  twoPlayersGimmicks: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_GIMMICKS) },
-  twoPlayersScenery: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_SCENERY) },
+  /** Beach visitors and lighting scenarios explicitly select Beach. */
+  twoPlayersGimmicks: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_GIMMICKS, true) },
+  twoPlayersScenery: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_SCENERY, true) },
   /** Both sides with a profile: the match end shows two reward cards. */
   twoProfiles: {
     ...withProfile('2p'),

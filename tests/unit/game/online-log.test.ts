@@ -233,7 +233,7 @@ describe('finished online replays (#380)', () => {
     for (const p of peers) {
       const log = logOf(p);
       expect(log).toMatchObject({ v: 2, daytime: 'dusk', seasons: ['winter'] });
-      expect(replayFromOnlineLog(log)?.scenery).toEqual({ daytime: 'dusk', seasons: ['winter'] });
+      expect(replayFromOnlineLog(log)?.scenery).toEqual({ arena: 'beach', daytime: 'dusk', later: [], seasons: ['winter'] });
       const v1: OnlineLog = { ...log, v: 1 };
       delete v1.daytime; delete v1.seasons;
       const doc = replayFromOnlineLog(v1);

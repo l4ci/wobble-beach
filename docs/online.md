@@ -26,7 +26,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Shared scenery
 
-Peers see identical gimmick types at identical ticks under the same sky. The host sends `daytime` and active `seasons` in `hello`; its clock applies throughout the match. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
+Peers see identical gimmick types at identical ticks under the same sky. The host sends the opening `daytime` and active `seasons` in `hello`. Both peers use the match seed to pick the same arena and shuffle the remaining times of day. The arena lasts the whole match. Each new set gets a different light unless Custom fixes it. The guest returns to local time afterward. Invalid/missing fields reject `hello` as `invalid`. No protocol-version change is needed: handshake already rejects mixed builds.
 
 `src/fx/scenery-plan.ts` derives type, tick, direction and spawn parameters solely from seed/tick. `sceneryFrom` derives the scenery seed from the match seed; handshake needs no extra randomness. Each device computes the plan; prediction, rollback and reconnection never duplicate spawns. Local filters apply only at spawn: disabling sea effects removes water gimmicks, reduced motion replaces fireworks/fireflies with the simple motif, disabling gimmicks removes everything. A second gimmick of the same type never appears.
 

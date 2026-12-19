@@ -1,3 +1,4 @@
+import type { ArenaScene, drawArena } from './arenas';
 import type { BallDeformation } from '../fx/impact-motion';
 import { GROUND } from '../config/constants';
 import { paletteFor } from '../data/colors';
@@ -33,6 +34,7 @@ export interface Scene extends HudScene {
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
   /** Time of day of the set (noon in the menu). */
   daytime: Daytime;
+  arena?: ArenaScene & { draw: typeof drawArena };
   /** Local colour effects; disabled by Purist mode, including during replay. */
   colorEffects?: boolean;
   menuBall?: MenuBall;
@@ -63,10 +65,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   setViewTransform(ctx, view);
   ctx.save();
-  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
+  const background = { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, shells: decor.shells?.items, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime };
+  const arena = scene.arena?.draw(ctx, scene.arena, background);
+  if (!arena) drawBackground(ctx, background);
   // Keep the full-bleed background covered; only court objects move under the fixed sky and HUD.
   if (scene.impactShake) ctx.translate(scene.impactShake.x / view.s, scene.impactShake.y / view.s);
-  const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // none at night
+  const shadow = arena ? arena.shadow : fx.shadows ? daytimeLook(scene.daytime).shadow : null;
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
   if (!scene.lobby) drawNet(ctx, shadow, false, rules.netTop);
@@ -129,7 +133,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
-  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
+  if (arena) arena.foreground();
+  else drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
   ctx.restore();
   if (!scene.attract) scene.drawHud?.(ctx, scene);
   if (scene.veil) {

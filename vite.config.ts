@@ -78,6 +78,7 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
   for (const id of moduleIds) {
     const lang = /\/src\/i18n\/lang\/(\w+)\/index\.ts$/.exec(id)?.[1];
     if (lang) return { stage: 'language', name: lang };
+    if (id.endsWith('/src/render/arenas/index.ts')) return { stage: 'arenas', name: 'illustrations' };
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
     if (screen) return { stage: 'screen', name: screen };

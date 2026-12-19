@@ -1,3 +1,4 @@
+import { ARENAS, type Arena } from '../config/arenas';
 import { DAYTIMES, type Daytime } from '../data/daytime';
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { isBallId, type BallId } from '../data/balls';
@@ -50,8 +51,8 @@ export interface ReplayDoc {
   ownSide?: Side;
   /** Bracket label at match start and zero-based position in the tournament order. */
   tournament?: { round: string; matchIndex: number };
-  /** The sky an online match showed (the host's); local replays keep the local sky and omit it. The scenery seed derives from `seed`. */
-  scenery?: { daytime: Daytime; seasons: SeasonId[] };
+  /** Older recordings carry only the opening sky. A fixed light has no later entries. */
+  scenery?: { arena?: Arena; daytime: Daytime; later?: Daytime[]; seasons: SeasonId[] };
 }
 /** The `publicIds` field of a new replay: absent when neither side has a public id, so such a replay keeps the old shape. */
 export const replayPublicIds = (ids: [string | null, string | null]): Pick<ReplayDoc, 'publicIds'> =>
@@ -90,6 +91,8 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;
   if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;
   if (v.scenery !== undefined && (!object(v.scenery) || !DAYTIMES.includes(v.scenery.daytime as Daytime)
+    || (v.scenery.arena !== undefined && !ARENAS.includes(v.scenery.arena as Arena))
+    || (v.scenery.later !== undefined && (!Array.isArray(v.scenery.later) || v.scenery.later.length > 4 || !v.scenery.later.every(d => DAYTIMES.includes(d as Daytime))))
     || !Array.isArray(v.scenery.seasons) || v.scenery.seasons.length > SEASON_IDS.length || !v.scenery.seasons.every(s => SEASON_IDS.includes(s as SeasonId)))) return false;
   if (v.countries !== undefined && !pair(v.countries, c => c === null || (string(c) && c !== '' && countryCode(c, '') === c))) return false;
   if (v.publicIds !== undefined && !pair(v.publicIds, id => id === null || isPublicId(id))) return false;

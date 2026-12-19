@@ -39,7 +39,7 @@ export const finishedOf = (s: QuestState | null | undefined) =>
 function step(previous: QuestState | undefined, id: string, inventory: string[], m: ClientMatch): { state: QuestState; gold: number } {
   const inv = inventoryOf(id, inventory), side = m.side ?? 0, r = m.result;
   const start = activateQuests(previous, { profileId: id, now: m.issuedAt, zone: previous?.zone ?? ZONE, inventory: inv, intentional: false, event: questEventAt(m.issuedAt) }).state;
-  const custom = m.custom ?? { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1 };
+  const custom = m.custom ? { arena: 0, daytime: 0, ...m.custom } : { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 };
   const capture = captureQuestMatch(start, {
     matchId: r.ticketId, profileId: id, side, rules: { mode: m.mode, custom, turbo: false, setsMode: 1 },
     loadout: { color: m.declared.loadout.color, items: [m.declared.loadout.skin, ...m.declared.loadout.parts], ball: m.declared.loadout.ball },

@@ -37,6 +37,12 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     await page.evaluate(async () => { await document.fonts.ready; await document.fonts.load('64px "Luckiest Guy"'); window.__tick(5); });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    const court = () => page.evaluate(() => {
+      const { arena, daytime } = window.__wbDebug!.session();
+      return { arena, daytime };
+    });
+    const first = await court();
+    expect(first.arena).toBeDefined();
     await page.evaluate(() => { window.__wbDebug!.setScore([9, 0]); });
     const phase = await page.evaluate(() => {
       for (let n = 0; n < 1500 && window.__wbDebug!.setBreak().phase !== 'setend'; n++) window.__tick(1);
@@ -47,6 +53,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     const start = await page.evaluate(() => window.__wbDebug!.setBreak());
     expect(start.text).toBe(`${name.toUpperCase()}\n${locale.startsWith('de') ? 'GEWINNT SATZ 1' : 'WON SET 1'}`);
     expect(start.age).toBe(30);
+    expect(await court()).toEqual(first);
     const paints = await page.evaluate(() => { window.__setPaint = []; window.__tick(1); return window.__setPaint; });
     const result = paints.find(p => /^(GEWINNT SATZ|WON SET) 1$/.test(p.text));
     expect(result).toBeDefined();
@@ -65,6 +72,9 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).text).toBe(start.text);
     await page.evaluate(() => window.__tick(40));
     expect((await page.evaluate(() => window.__wbDebug!.setBreak())).text).toBeNull();
+    const second = await court();
+    expect(second.arena).toBe(first.arena);
+    expect(second.daytime).not.toBe(first.daytime);
     expect(errors).toEqual([]);
   });
 }

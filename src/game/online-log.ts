@@ -1,5 +1,6 @@
+import { matchArena } from '../config/arenas';
 import { legacyBallIndex, type BallId } from '../data/balls';
-import type { Daytime } from '../data/daytime';
+import { setDaytimes, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { checksumMatch } from '../sim/checksum';
 import { configFromRules, type InputLog } from '../sim/replay';
@@ -22,7 +23,7 @@ export interface OnlineLog extends InputLog {
   v: 1 | 2;
   /** Build id of both sides (the handshake refuses two builds). */
   build: string;
-  /** The host's sky, shown by both sides for the whole match (v2). */
+  /** The host's opening light and the seasons for the match (v2). */
   daytime?: Daytime;
   seasons?: SeasonId[];
   /** The side of the device that wrote the file; the frames hold both sides either way. */
@@ -87,10 +88,15 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   const rng = seededRng(log.seed), cfg = configFromRules(log.rules, log.names);
   const match = newMatchState(colors, log.names), recorder = new ReplayRecorder();
   match.frame = log.initialFrame ?? 0;
+  const opening = log.daytime;
+  const lights = opening && setDaytimes(log.rules, log.seed, () => opening);
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
     ownSide: log.side, initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: legacyBallIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
-    ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}),
+    ...(lights && log.seasons ? { scenery: {
+      arena: matchArena(log.rules.custom, log.seed), daytime: lights[0]!, seasons: [...log.seasons],
+      later: lights.slice(1),
+    } } : {}),
     ...replayPublicIds([log.cosmetics[0].publicId ?? null, log.cosmetics[1].publicId ?? null]) }, rng);
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);

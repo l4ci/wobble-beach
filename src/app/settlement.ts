@@ -36,7 +36,7 @@ export interface Booked {
 }
 
 export interface SettlementDeps {
-  session: Pick<Session, 'stats' | 'weekendFactor' | 'lastAwards' | 'profile'>;
+  session: Pick<Session, 'arena' | 'stats' | 'weekendFactor' | 'lastAwards' | 'profile'>;
   repo: Pick<SaveRepository, 'saveStats'>;
   /** The local hour of the result (hour feats); read once per seat, so each side keeps its own reading. */
   hour: () => number;
@@ -75,7 +75,7 @@ export function createSettlement(d: SettlementDeps) {
       case 'giveup': return d.economy.settle(p, st, () => settleGame(st, { ...input, name, side }, { ...ctx, unpaid }));
       case 'game': {
         const { career, ...game } = input;
-        return d.economy.settle(p, st, () => settleGame(st, { ...game, name, side }, { ...ctx, ...career, unpaid }));
+        return d.economy.settle(p, st, () => settleGame(st, { ...game, result: { ...game.result, arena: S.arena ?? 'beach' }, name, side }, { ...ctx, ...career, unpaid }));
       }
     }
   }

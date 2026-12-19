@@ -68,6 +68,9 @@ export const ACH: readonly AchievementDef[] = [
   def('rematch', 'achievement:cycle'),
   def('houserules', 'achievement:scroll'),
   def('newsreader', 'achievement:scroll'),
+  def('arenas', 'achievement:globe'),
+  def('coconuts', 'achievement:hand'),
+  def('lanterns', 'achievement:flame'),
   // Hidden achievements: shown only once unlocked
   def('sun', 'achievement:sun'),
   def('logoball', 'achievement:ball'),
@@ -79,6 +82,10 @@ export const ACH: readonly AchievementDef[] = [
   def('zero', 'achievement:zero'),
   def('credits', 'achievement:credits'),
   def('polyglot', 'achievement:polyglot'),
+  def('beacon', 'achievement:sun'),
+  def('radio', 'achievement:moon'),
+  def('cactus', 'achievement:cycle'),
+  def('windows', 'achievement:bolt'),
   def('time', 'achievement:clock', { fmt: fmtTime }),
   def('screensaver', 'achievement:tv', { fmt: fmtTime }),
 ];
