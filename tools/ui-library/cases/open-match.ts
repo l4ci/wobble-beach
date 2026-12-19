@@ -3,7 +3,7 @@ import { decl } from './open-match.decl';
 export { order } from './open-match.decl';
 import type { LibraryCase } from '../types';
 import type { OpenMatchPorts, OpenMatchView } from '../../../src/ui/contracts/open-match';
-import { screenModel } from '../screen-fixture';
+import { careerPorts, screenModel, weeklyEventPorts } from '../screen-fixture';
 import { serviceModel } from '../net-fixture';
 import { mountHomeMenu } from '../case-setup';
 
@@ -41,7 +41,11 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
   async mount(fixture) {
     const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true }) : await screenModel(fixture, { profile: true });
     model.ctx.openMatch = ports(state);
-    if (model.ctx.weeklyEvent) model.ctx.weeklyEvent = { ...model.ctx.weeklyEvent, botBlocked: () => t('screens.menu.openMatchBlocked') };   // as the app wires it
+    if (screen === 'play') {
+      // The play screen as the app wires it: the career card and the weekly event, whose bot start the notice's reason closes.
+      model.ctx.career = careerPorts(fixture);
+      model.ctx.weeklyEvent = { ...weeklyEventPorts(fixture, () => NOW), botBlocked: () => t('screens.menu.openMatchBlocked') };
+    }
     const root = document.getElementById('menu')!;
     const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
     if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);
