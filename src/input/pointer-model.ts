@@ -34,9 +34,9 @@ export function mouseDragMoved(side: Pick<Side, 'moved' | 'downX' | 'downY'>, x:
   return side.moved || Math.hypot(x - side.downX, y - side.downY) > TAP_PX;
 }
 
-/** Co-op stick taps also jump on cancel, matching the existing adapter. */
-export function stickTapJump(side: Pick<Side, 'moved' | 'downT'>, twoHumans: boolean, now: number): boolean {
-  return twoHumans && !side.moved && now - side.downT < 180;
+/** Co-op stick tap. A browser cancellation ends the contact without a jump: the player did not lift the finger (#2650). */
+export function stickTapJump(side: Pick<Side, 'moved' | 'downT'>, event: { type: string }, twoHumans: boolean, now: number): boolean {
+  return event.type === 'pointerup' && twoHumans && !side.moved && now - side.downT < 180;
 }
 
 export function mouseTapJump(

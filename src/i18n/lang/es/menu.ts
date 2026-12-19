@@ -215,6 +215,7 @@ export const esMenu = {
   "menu.setup.notUsed": "No se usa",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Sin premio con punto de oro o límite.",
+  "menu.tsetup.awardWins": "El premio de torneo pide {n} victorias. Un pase directo no cuenta.",
   "menu.setup.speedup": "Rally veloz",
   "menu.setup.jump": "Fuerza de salto",
   "menu.setup.jump.normal": "Normal",

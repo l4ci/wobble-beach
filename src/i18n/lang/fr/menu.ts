@@ -215,6 +215,7 @@ export const frMenu = {
   "menu.setup.notUsed": "Sans objet",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Aucun prix avec point en or ou chrono.",
+  "menu.tsetup.awardWins": "Le prix de tournoi demande {n} victoires. Une exemption ne compte pas.",
   "menu.setup.speedup": "Échange rapide",
   "menu.setup.jump": "Force de saut",
   "menu.setup.jump.normal": "Normale",

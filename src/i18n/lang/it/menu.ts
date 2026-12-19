@@ -215,6 +215,7 @@ export const itMenu = {
   "menu.setup.notUsed": "Non usato",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Nessun premio con golden point o limite.",
+  "menu.tsetup.awardWins": "Il premio del torneo richiede {n} vittorie. Un turno libero non conta.",
   "menu.setup.speedup": "Scambio rapido",
   "menu.setup.jump": "Forza di salto",
   "menu.setup.jump.normal": "Normale",

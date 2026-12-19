@@ -223,6 +223,7 @@ export const daMenu = {
   "menu.setup.notUsed": "Bruges ikke",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "Ingen præmie med golden point eller tidsgrænse.",
+  "menu.tsetup.awardWins": "Turneringspræmien kræver {n} sejre. En frirunde tæller ikke.",
   "menu.setup.speedup": "Hurtig rally",
   "menu.setup.jump": "Springkraft",
   "menu.setup.jump.normal": "Normal",

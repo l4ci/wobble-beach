@@ -236,6 +236,7 @@ export const enMenu = {
   "menu.setup.notUsed": "Not used",
   "menu.setup.time.seconds": "{n} s",
   "menu.tsetup.noPrizeShort": "No prize with golden point or time limit.",
+  "menu.tsetup.awardWins": "The tournament prize needs {n} wins. A bye does not count.",
   "menu.setup.speedup": "Speed-up rally",
   "menu.setup.jump": "Jump power",
   "menu.setup.jump.normal": "Normal",
