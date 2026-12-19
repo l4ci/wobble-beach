@@ -36,7 +36,7 @@ export const frScreens = {
   "screens.common.noticeRetry": "Réessayer",
   "screens.common.noticeView": "Voir",
   "screens.common.loadFailed": "Impossible de charger cet écran",
-  "screens.common.loadRetry": "Touchez pour réessayer",
+  "screens.common.loadRetry": "Vérifiez votre connexion",
   "screens.common.yourGold": "Ton or",
   "screens.common.gold": "{n} or",
   "screens.menu.goldPending": "+{n} en attente",

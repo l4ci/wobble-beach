@@ -119,7 +119,7 @@ export const trAccount = {
   "referral.paid": "Altın alındı",
   "referral.open": "Devam ediyor",
   "referral.toast": "Davet ödüllendirildi",
-  "referral.toastSub": "{n} {n|davet|davet} sana altın kazandırdı. Görmek için dokun.",
+  "referral.toastSub": "{n} {n|davet|davet} sana altın kazandırdı.",
   "referral.offer.title": "Davet",
   "referral.offer.body": "{name} adlı oyuncunun davetini kabul ediyor musun? Kabul edersen ikiniz de {gold} altın alırsınız.",
   "referral.offer.bodyNameless": "Daveti kabul ediyor musun? Kabul edersen ikiniz de {gold} altın alırsınız.",

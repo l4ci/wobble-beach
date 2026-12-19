@@ -35,7 +35,7 @@ export const itScreens = {
   'screens.common.noticeRetry': "Riprova",
   'screens.common.noticeView': "Vedi",
   'screens.common.loadFailed': "Impossibile caricare questa schermata",
-  'screens.common.loadRetry': "Tocca per riprovare",
+  'screens.common.loadRetry': "Controlla la connessione",
   'screens.common.yourGold': 'Il tuo oro',
   'screens.common.gold': '{n} oro',
   'screens.menu.goldPending': '+{n} in sospeso',

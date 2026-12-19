@@ -36,7 +36,7 @@ export const trScreens = {
   "screens.common.noticeRetry": "Yeniden dene",
   "screens.common.noticeView": "Gör",
   "screens.common.loadFailed": "Bu ekran yüklenemedi",
-  "screens.common.loadRetry": "Tekrar denemek için dokun",
+  "screens.common.loadRetry": "Bağlantını kontrol et",
   "screens.common.yourGold": "Altının",
   "screens.common.gold": "{n} altın",
   "screens.menu.goldPending": "+{n} bekliyor",

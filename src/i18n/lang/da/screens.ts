@@ -36,7 +36,7 @@ export const daScreens = {
   'screens.common.noticeRetry': "Prøv igen",
   'screens.common.noticeView': "Se",
   'screens.common.loadFailed': "Skærmen kunne ikke indlæses",
-  'screens.common.loadRetry': "Tryk for at prøve igen",
+  'screens.common.loadRetry': "Tjek din forbindelse",
   'screens.common.yourGold': "Dit guld",
   'screens.common.gold': "{n} guld",
   'screens.menu.goldPending': "+{n} afventer",

@@ -81,23 +81,23 @@ describe('t / tList', () => {
   });
   it('renders five Polish referrals with the many form', async () => {
     await loadLang('pl'); setLang('pl');
-    expect(t('referral.toastSub', { n: 5 })).toBe('5 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.');
+    expect(t('referral.toastSub', { n: 5 })).toBe('5 zaproszeń dało ci złoto.');
   });
   it.each([
-    [0, '0 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [1, '1 zaproszenie dało ci złoto. Dotknij, aby zobaczyć.'],
-    [2, '2 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
-    [3, '3 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
-    [4, '4 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
-    [11, '11 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [12, '12 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [14, '14 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [21, '21 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [22, '22 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
-    [25, '25 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [101, '101 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
-    [102, '102 zaproszenia dały ci złoto. Dotknij, aby zobaczyć.'],
-    [112, '112 zaproszeń dało ci złoto. Dotknij, aby zobaczyć.'],
+    [0, '0 zaproszeń dało ci złoto.'],
+    [1, '1 zaproszenie dało ci złoto.'],
+    [2, '2 zaproszenia dały ci złoto.'],
+    [3, '3 zaproszenia dały ci złoto.'],
+    [4, '4 zaproszenia dały ci złoto.'],
+    [11, '11 zaproszeń dało ci złoto.'],
+    [12, '12 zaproszeń dało ci złoto.'],
+    [14, '14 zaproszeń dało ci złoto.'],
+    [21, '21 zaproszeń dało ci złoto.'],
+    [22, '22 zaproszenia dały ci złoto.'],
+    [25, '25 zaproszeń dało ci złoto.'],
+    [101, '101 zaproszeń dało ci złoto.'],
+    [102, '102 zaproszenia dały ci złoto.'],
+    [112, '112 zaproszeń dało ci złoto.'],
   ] as const)('uses Polish plural boundaries for %i referrals', async (n, expected) => {
     await loadLang('pl'); setLang('pl');
     expect(t('referral.toastSub', { n })).toBe(expected);

@@ -195,13 +195,15 @@ const openSetup = async (page: Page, mode: string) => {
   await click(page, `.modebtn[data-mode="${mode}"]`);
   await tick(page, 2);
 };
+/** `screens.device.touch` in the 8 languages (the 320px quest notice check runs the match in each). */
+const TOUCH_DEVICE = 'Touch|Táctil|Dokunmatik|Dotyk|Tactile';
 const startMatch = async (page: Page, mode: string) => {
   await openSetup(page, mode);
   if (mode === '2p' && page.url().includes('/dist/')) {
     // Gameplay references keep their original controls; players now resolve assignments explicitly.
     const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
     const slots = page.locator('#m-slots > .slot');
-    for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
+    for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : [TOUCH_DEVICE, TOUCH_DEVICE]).entries()) {
       await pickSetupInput(slots.nth(i).locator(':scope > .chips').last(), new RegExp(label));
     }
   }
@@ -426,8 +428,13 @@ export const reachGameOver = async (page: Page, step = 100) => {
   }, step);
   await expectShown(page, '#gameover');
 };
-/** The notice of a finished quest, in the two languages the result scenarios run in. */
-export const QUEST_READY_NOTICE = /^Quest (geschafft: 10 Gold abholen|complete: claim 10 gold)$/;
+/** The notice of a finished quest (10 gold) in each of the 8 languages; the result scenarios run in de and en, the 320px width check in all. */
+export const QUEST_READY_TEXTS = {
+  de: 'Quest geschafft: 10 Gold abholen', en: 'Quest complete: claim 10 gold', es: 'Misión completada: cobra 10 de oro',
+  it: 'Missione completata: riscuoti 10 oro', pl: 'Zadanie wykonane: odbierz 10 złota', fr: 'Quête terminée\u00a0: 10 or à prendre',
+  tr: 'Görev tamam: 10 altını al', da: 'Mission klaret: hent 10 guld',
+} as const;
+export const QUEST_READY_NOTICE = new RegExp(`^(${Object.values(QUEST_READY_TEXTS).join('|')})$`);
 /**
  * The result board with the quest notice in its one notice slot (#2647). The match ends with two notices due: the quest
  * notice comes when the quest save resolves (real time), the first-win notice 600 ms later on the harness clock. A bulk

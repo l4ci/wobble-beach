@@ -118,7 +118,7 @@ export const plAccount = {
   "referral.paid": "Złoto otrzymane",
   "referral.open": "W toku",
   "referral.toast": "Nagroda za zaproszenie",
-  "referral.toastSub": "{n} {n|zaproszenie dało|zaproszenia dały|zaproszeń dało} ci złoto. Dotknij, aby zobaczyć.",
+  "referral.toastSub": "{n} {n|zaproszenie dało|zaproszenia dały|zaproszeń dało} ci złoto.",
   "referral.offer.title": "Zaproszenie",
   "referral.offer.body": "Przyjąć zaproszenie od {name}? Jeśli je przyjmiesz, oboje dostaniecie {gold} złota.",
   "referral.offer.bodyNameless": "Przyjąć zaproszenie? Jeśli je przyjmiesz, oboje dostaniecie {gold} złota.",
