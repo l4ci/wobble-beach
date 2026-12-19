@@ -583,6 +583,7 @@ export const SCENARIOS: Scenario[] = [
     } },
     { name: `gold-match-${viewport}`, preset: 'metallicGold', viewport, compare: 'ref', run: async page => {
       await startMatch(page, 'bot'); await tick(page, 10);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());   // the start hint is not this scenario's subject (#2645): canvas-countdown and canvas-play-2p show it
     } },
   ]),
 
@@ -797,6 +798,7 @@ export const SCENARIOS: Scenario[] = [
     compare: 'ref',
     run: async (page) => {
       await startMatch(page, 'bot');
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());   // the start hint is not this scenario's subject (#2645): canvas-countdown and canvas-play-2p show it
       await tick(page, 30);
     },
   },
@@ -892,6 +894,7 @@ export const SCENARIOS: Scenario[] = [
     run: async page => {
       if (contact === 'smash-reduced') await page.emulateMedia({ reducedMotion: 'reduce' });
       await startMatch(page, '2p'); await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());   // the start hint is not this scenario's subject (#2645): canvas-countdown and canvas-play-2p show it
       const toolbar = await page.locator('#menubtn').boundingBox();
       const result = await page.evaluate(kind => {
         const S = window.__wbDebug!.session(), m = S.match;
@@ -1181,6 +1184,14 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // #2645: in a portrait window the two legends start under the court, clear of the wobbles, the serve ball and the score.
+    name: 'canvas-hint-2p-mobile', preset: 'twoPlayers', viewport: 'mobile', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+    },
+  },
+  {
     name: 'game-over-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', locale: 'en-US',
     run: async (page) => {
       await reachGameOver(page);
@@ -1232,6 +1243,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'play-hud-long-names', preset: 'twoLongNames', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await startMatch(page, '2p');
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());   // the start hint is not this scenario's subject (#2645): canvas-countdown and canvas-play-2p show it
       await tick(page, 100);
       await page.evaluate(() => window.__wbDebug!.showReason('Ball auf der Seite von Alexandra Beispiel'));
       await tick(page, 2);
