@@ -149,12 +149,13 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(labelMark({ kind: 'flag', code: 'FR' })?.image).toBe(image);
   });
   it('keeps a colour equipped while an incoming collection loads', async () => {
+    // A decoded flag stays cached for the module's lifetime: each case that waits on the decode uses a country of its own.
     const w = wired(); await start(() => w);
     let release!: () => void;
     const decoded = new Promise<void>(resolve => { release = resolve; });
     const image = { src: '', decode: () => decoded };
     vi.stubGlobal('Image', class { constructor() { return image; } });
-    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'FR', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain', 'color:Raureif'] };
+    const mine: Profile = { id: 'me', name: 'Me', color: 'Blau', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain', 'color:Raureif'] };
     await repo.saveProfiles([mine], 'me');
     S.profiles = [{ ...mine }]; S.profile = S.profiles[0]!;
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
