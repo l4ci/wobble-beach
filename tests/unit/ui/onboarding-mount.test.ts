@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountOnboarding, type OnboardingPorts } from '../../../src/ui/screens/onboarding';
 import { fakeDom } from './fake-dom';
 import { loadLang, setLang, t } from '../../../src/i18n';
@@ -28,7 +28,14 @@ function withLanguageSelect(d: ReturnType<typeof fakeDom>) {
   for (const id of ['ob-lang']) Object.assign(d.get(id), { add: vi.fn(), options: [] });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// A mount's wait ticks (real timers, up to a minute) look elements up through the global `document`. One that outlives its test
+// would repaint the next test's nodes (send button, status line) with the old mount's state, so every timer a test starts ends with it.
+const timers = new Set<ReturnType<typeof setTimeout>>();
+beforeEach(() => {
+  const start = globalThis.setTimeout;
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((...args: Parameters<typeof setTimeout>) => { const id = start(...args); timers.add(id); return id; }) as typeof setTimeout);
+});
+afterEach(() => { for (const id of timers) clearTimeout(id); timers.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('onboarding mount', () => {
   it('mounts with its create button and opens a draft on render', () => {
@@ -354,6 +361,8 @@ describe('onboarding mount', () => {
           actions: { requestLink: vi.fn(async () => { view.status = 'sent'; }),
             submitCode: vi.fn(async () => { view.status = opts.code ?? 'idle'; if (opts.session) view.session = { accountId: 'a', isAdmin: false, csrfToken: 'c' }; }) } };
         const m = mounted(account as unknown as NonNullable<OnboardingPorts['cloud']>['account']);
+        // The reset a real mount gets from its markup: the mail view starts hidden, so the waits on it wait for the mail (the double starts every node shown).
+        m.d.get('ob-new').fire('click');
         m.d.get('ob-login').fire('click'); email(m.d, 'me@example.com'); submit(m.d);
         return { ...m, account, view, saves };
       }
