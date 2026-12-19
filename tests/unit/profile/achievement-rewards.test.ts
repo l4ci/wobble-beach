@@ -15,9 +15,9 @@ describe('achievement tier gold (#1406)', () => {
     expect([1, 2, 3, 4].map(n => achTierGold(def('goldearned'), n))).toEqual([0, 0, 0, 0]);
   });
 
-  it('all tiers together pay 6,220 gold (6,590 by the table, less the 370 goldearned would have paid)', () => {
+  it('all tiers together pay 6,930 gold (7,300 by the table, less the 370 goldearned would have paid)', () => {
     const total = ACH.reduce((n, a) => n + a.tiers.reduce((m, _t, i) => m + achTierGold(a, i + 1), 0), 0);
-    expect(total).toBe(6220);
+    expect(total).toBe(6930);
   });
 });
 
