@@ -152,7 +152,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #2091: random bot looks, seated profiles and a career opponent may wear any part; usually loaded at idle after boot.
     skinParts: () => (allSkinPartsLoaded() ? null : loadAllSkinParts()),
     // The load failed (offline, a removed chunk): the same notice as a screen that cannot load; a tap tries the start again.
-    partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), open: retry }),
+    partsFailed: retry => toast({ notice: 'mark:warning', title: t('screens.common.loadFailed'), sub: t('screens.common.loadRetry'), action: { label: t('screens.common.noticeRetry'), run: retry } }),
   });
   const debug = createDebugSession(location.search);
   const deps = createDeps({ ...h, debug, fxRng, tickets, unpaid: () => session.unpaid() });

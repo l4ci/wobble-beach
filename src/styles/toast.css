@@ -15,3 +15,15 @@
 /* Single-field notices (quests, profile saves) may use the same two-line budget. */
 #toast .tt:only-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 #toast .toast-close{flex:none;font-size:20px;line-height:1;opacity:.6}
+/* #2646: a toast that offers an action is a group, not a button. Its action and its × are two 32px controls, --ctl-gap apart;
+   the icon and the copy take no press. A toast without an action stays one button, × glyph included. */
+/* Less padding above and below: a two-line title beside the 32px buttons keeps the 48px height the result board leaves room for. */
+#toast .toast-offer{padding-block:3px;cursor:default}
+/* The two buttons take width from the copy, so its lines wrap instead of ending in an ellipsis; a lone title keeps its two-line budget. */
+#toast .toast-offer :is(.tt,.ts){white-space:normal;overflow-wrap:anywhere}
+#toast :is(.toast-action,button.toast-close){position:relative;box-sizing:border-box;height:32px;margin:0;color:inherit;font:inherit;line-height:1;cursor:pointer}
+#toast .toast-action{flex:none;padding:0 12px;background:#fff;border:2px solid var(--ink);border-radius:16px;font-weight:700;white-space:nowrap}
+#toast button.toast-close{width:32px;padding:0;background:none;border:0;border-radius:50%;font-size:20px}
+#toast :is(.toast-action,button.toast-close):focus-visible{outline:3px solid var(--o);outline-offset:2px;opacity:1}
+/* Touch: both hit areas grow to 44px high and meet at the midpoint of their gap; the extender paints nothing. */
+@media (pointer:coarse){#toast :is(.toast-action,button.toast-close)::before{content:"";position:absolute;inset:-6px -4px}}

@@ -185,10 +185,10 @@ const inviteCases: LibraryCase[] = [
   inviteCase('profile-invite-purist', 'Purist', 'Purist hides the invite tab, like the rest of the economy; asking for it lands on the profile settings.', [
     { state: 'purist', selector: '#pf-tab-settings[aria-selected=true]', absent: '#pf-tab-invite' },
   ], inviteMount(inviteView([]), { purist: true })),
-  inviteCase('profile-invite-toast', 'reward toast', 'At the next signed-in visit after a payout, a toast says how many invitations paid gold; a tap opens the invite tab (the app opens it only in an idle menu). Purist suppresses the toast.', [
+  inviteCase('profile-invite-toast', 'reward toast', 'At the next signed-in visit after a payout, a toast says how many invitations paid gold; its View button opens the invite tab (the app opens it only in an idle menu); its × only closes it (#2646, states action-closed and action-merged-closed of feedback-toast). Purist suppresses the toast.', [
     { state: 'reward', selector: '#toast.show .achtoast .tt', text: () => t('referral.toast') },
     { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 5 }) },
-    { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-item') },
+    { state: 'opens-tab', selector: '#pf-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-action') },
   ], async fixture => {
     const { toast } = await import('../../../src/ui/components/toast');
     const profile = await mountProfileHandle(fixture, 'settings', { account: 'signed-in', referral: inviteView([INVITE_ROWS.paid]) });

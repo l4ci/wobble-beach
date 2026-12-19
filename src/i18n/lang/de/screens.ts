@@ -33,6 +33,9 @@ export const deScreens = {
   // ----- Shared -----
   'screens.common.back': 'Zurück',
   'screens.common.close': 'Schließen',
+  'screens.common.noticeClaim': "Abholen",
+  'screens.common.noticeRetry': "Nochmal",
+  'screens.common.noticeView': "Ansehen",
   'screens.common.loadFailed': "Diese Ansicht konnte nicht laden",
   'screens.common.loadRetry': "Tippen, um es erneut zu versuchen",
   'screens.common.yourGold': 'Dein Gold',
